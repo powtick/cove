@@ -1,6 +1,6 @@
 // Uploads, downloads and `file_uses` on a real Postgres (PGlite by default) and a temporary files directory. One
 // domain, one user: a paired client reads any stored content; uploads are not owned.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { InputPart } from "@agent-bridge/protocol";
 
 import { insertDevice } from "../../../src/hub/db/repos/devices.js";
-import { getUpload, recordUses } from "../../../src/hub/db/repos/files.js";
+import { completeUpload, getUpload, recordUses } from "../../../src/hub/db/repos/files.js";
 import { insertNode } from "../../../src/hub/db/repos/nodes.js";
 import { type AttachmentAccessDeps, checkAttachments, clientDownload, nodeDownload } from "../../../src/hub/files/access.js";
 import { LocalAttachmentStore } from "../../../src/hub/files/store.js";
@@ -17,11 +17,13 @@ import { type UploadStep, Uploads } from "../../../src/hub/files/uploads.js";
 import type { Outcome } from "../../../src/hub/outcome.js";
 import type { SqlDatabase } from "../../../src/platform/db.js";
 import { DEFAULT_ATTACHMENT_MAX_BYTES, MAX_ATTACHMENTS_PER_MESSAGE, UNSENT_UPLOAD_TTL_MS } from "../../../src/shared/constants.js";
-import { openSchemaDatabase, type TestDatabase } from "../../db/database.js";
+import { createSchemaTemplate, type TestDatabase, useDatabaseTemplate } from "../../db/database.js";
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-let nowMs = Date.parse("2026-12-07T09:00:00.000Z");
+const START = Date.parse("2020-12-07T09:00:00.000Z");
+let nowMs = START;
 const clock = { now: () => new Date(nowMs) };
+const openDatabase = useDatabaseTemplate(() => createSchemaTemplate(seed));
 let harness: TestDatabase;
 let db: SqlDatabase;
 let root: string;
@@ -54,33 +56,31 @@ async function uploaded(name: string, bytes: Uint8Array, mime = "application/oct
   return step.file.ref;
 }
 
-beforeAll(async () => {
-  harness = await openSchemaDatabase();
-  db = harness.db;
-  const now = clock.now();
+async function seed(fixture: SqlDatabase): Promise<void> {
+  const now = new Date(START);
   for (const id of ["d1", "d2"]) {
-    await insertDevice(db, { id, hardware_id: `hw-${id}`, name: id, platform: "macos" }, now);
-    await insertNode(db, { device_id: id, host_id: `host-${id}`, version: "0.1.0", protocol: 1, install: "direct" }, now);
+    await insertDevice(fixture, { id, hardware_id: `hw-${id}`, name: id, platform: "macos" }, now);
+    await insertNode(fixture, { device_id: id, host_id: `host-${id}`, version: "0.1.0", protocol: 1, install: "direct" }, now);
   }
-  await db.query(
+  await fixture.query(
     `insert into sessions (id, node_device_id, created_by, opened_at, created_at, updated_at)
      values ('s1', 'd1', '{"kind":"device","device":"d1"}'::text::jsonb, $1, $1, $1)`,
     [now.toISOString()],
   );
-});
-
-afterAll(async () => {
-  await harness.close();
-});
+}
 
 beforeEach(async () => {
+  nowMs = START;
+  counter = 0;
+  harness = await openDatabase();
+  db = harness.db;
   root = await mkdtemp(join(tmpdir(), "cove-uploads-"));
   store = new LocalAttachmentStore(root);
   uploads = new Uploads({ db, clock, newId, store });
 });
 
 afterEach(async () => {
-  await rm(root, { recursive: true, force: true });
+  await Promise.all([harness.close(), rm(root, { recursive: true, force: true })]);
 });
 
 describe("uploads", () => {
@@ -131,7 +131,6 @@ describe("uploads", () => {
     nowMs += UNSENT_UPLOAD_TTL_MS;
     expect(await uploads.offset(upload)).toEqual({ ok: false, error: "not_found" });
     expect(await uploads.append(upload, 0, body(enc("a")))).toEqual({ ok: false, error: "not_found" });
-    nowMs -= UNSENT_UPLOAD_TTL_MS;
   });
 
   test("the same content twice is stored once; each upload keeps its own name", async () => {
@@ -145,22 +144,21 @@ describe("uploads", () => {
 
   test("after a restart, a finished upload whose content was not placed is placed; orphans go", async () => {
     const bytes = enc("placed after a crash");
+    const ref = sha(bytes);
     const { upload } = value(await uploads.create({ name: "c.txt", mime: "text/plain", size: bytes.length }));
     await store.append(upload, 0, body(bytes), bytes.length);
-    await db.query("insert into files (ref, size, mime, kind, created_at, updated_at) values ($1, $2, 'text/plain', 'file', now(), now())", [sha(bytes), bytes.length]);
-    await db.query("update uploads set ref = $2, received = $3 where id = $1", [upload, sha(bytes), bytes.length]);
+    await db.transaction((tx) => completeUpload(tx, upload, { ref, size: bytes.length, mime: "text/plain", kind: "file" }, clock.now()));
     await store.append("gone-upload", 0, body(enc("x")), 1);
     await uploads.recover();
-    expect(await readFile(store.pathOf(sha(bytes)), "utf8")).toBe("placed after a crash");
+    expect(await readFile(store.pathOf(ref), "utf8")).toBe("placed after a crash");
     expect(await store.partials()).toEqual([]);
+    nowMs += UNSENT_UPLOAD_TTL_MS;
+    expect(await uploads.cleanup()).toEqual({ uploads: 1, files: 1 });
   });
 });
 
 describe("cleanup", () => {
   test("expired uploads go; content goes once nothing uses it, content a session uses stays", async () => {
-    // What the tests before left behind goes first.
-    nowMs += 2 * UNSENT_UPLOAD_TTL_MS;
-    while ((await uploads.cleanup()).files > 0);
     const unsent = enc("never sent");
     const sent = enc("sent in s1");
     const unsentRef = await uploaded("unsent.txt", unsent);
@@ -190,6 +188,8 @@ describe("cleanup and a finishing upload", () => {
     // No upload refers to it any more, but it was written moments ago: an upload may be placing it now.
     expect((await uploads.cleanup()).files).toBe(0);
     expect(await readFile(store.pathOf(ref), "utf8")).toBe("uploaded twice, a week apart");
+    nowMs += UNSENT_UPLOAD_TTL_MS;
+    expect(await uploads.cleanup()).toEqual({ uploads: 0, files: 1 });
   });
 });
 
