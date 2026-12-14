@@ -142,7 +142,7 @@ export function buildBundle(directory: string, specified: string | undefined, si
   }
 }
 
-/** Exactly the files uploaded by Actions, built alongside the destination for atomic publication. */
+/** Build backend assets and their manifest alongside the destination for atomic publication. */
 export function releaseAttachments(outputDir: string, version: string, signer: ReturnType<typeof releaseSigner>, build = compile) {
   const dest = resolve(outputDir);
   if (existsSync(dest)) throw new Error("Choose a new directory for the release assets.");

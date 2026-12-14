@@ -20,7 +20,7 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 - **Model providers**: provider → model registration with encrypted keys, grouped model menus, switching service or model mid-session with a recorded receipt.
 - **Notifications**: APNs for iPhone and a desktop notification stream that follows presence.
 - **Devices and domains**: device topology, node join, hardware-ID merging, "Update all", several domains with per-domain state, and a per-domain name and avatar.
-- **Releases**: one gated workflow ships the signed hub and node binaries, a multi-architecture hub image, a notarized Mac DMG and an internal iOS build at one version; hubs fetch releases automatically, and the install scripts verify downloads with OpenSSL or OpenSSH.
+- **One gated release workflow** ships the signed hub and node binaries, a multi-architecture hub image and an internal iOS build at one version. It includes a notarized Mac DMG by default. Hubs fetch releases automatically, and the install scripts verify downloads with OpenSSL or OpenSSH.
 - **Backups**: daily backups of the database and data directory with an encrypted key bundle and retention.
 
 ## Next
@@ -39,7 +39,8 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 - **Scheduled tasks**: `task/*` and `cove task`, the scheduler, run history and the client module ([schedules.md](architecture/schedules.md)).
 - **IM channel**: a generic channel interface, Feishu first ([extensions.md](architecture/extensions.md)).
 - **iPad**: split-view and three-column layouts and gestures, after the iPhone and desktop apps.
-- **First official release**: set up the protected `release` environment and ship everything from a green `main` commit; check Gatekeeper on a fresh Apple silicon Mac, the internal iOS build on iPhone and iPad and its build number in the release notes, anonymous pulls of the public hub image on both architectures, and a hub install and node join with stock macOS tools.
+- **Ship the first official release** (`0.1.1`) from a green `main` commit through the protected `release` environment with `mac=false`. Check the internal iOS build on iPhone and iPad, its build number and the Mac source link in the notes, anonymous pulls of the public hub image on both architectures, and a hub install and node join with stock macOS tools.
+- **Ship the notarized Mac DMG** in the next normal release and check Gatekeeper on a fresh Apple silicon Mac.
 - **Public iOS app**: a public iOS distribution, so the iPhone app no longer has to be built from source.
 - **Hub**: write the audit record in the same short transaction as the operation's state ([operations.md](architecture/operations.md)); resume sessions of a removed device on another device (today `session/resume` returns `not_resumable`).
 
