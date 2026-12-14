@@ -25,11 +25,16 @@ async function suiteStore(open: typeof openStoreDatabase): Promise<PostgresAbpSt
   return new PostgresAbpStore((await opening).db);
 }
 
+// On PostgreSQL every append is its own transaction, so the range case commits three times per
+// sequence number. At 600 records per stream it stays well under 5 s on PostgreSQL and still
+// checks two nonzero bytes at the midpoint. On PGlite, 60 gives 15 turns and 10 unarchived
+// summaries, enough to cross the 7- and 9-row page boundaries.
+const volume = usesPostgres() ? 600 : 60;
 for (const [phase, open] of [
   ["baseline", openStoreDatabase],
   ["upgraded", openUpgraded],
 ] as const) {
-  for (const store of storeSuite(() => suiteStore(open), usesPostgres() ? {} : { volume: 20 })) test(`store suite (${phase}): ${store.name}`, store.run);
+  for (const store of storeSuite(() => suiteStore(open), { volume })) test(`store suite (${phase}): ${store.name}`, store.run);
 }
 
 test("the ABP store schema version is written when the tables are created", async () => {
