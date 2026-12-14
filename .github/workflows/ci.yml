@@ -59,7 +59,7 @@ jobs:
 
           {
             echo "design=$(match '^(design/|apple/|\.github/workflows/ci\.yml$)')"
-            echo "backend=$(match '^(backend/|desktop/|tools/mock-hub/|deploy/|THIRD_PARTY_NOTICES\.md$|design/fixtures/|design/strings/|design/tokens/|abp/packages/|abp/adapters/|scripts/|package\.json$|bun\.lock$|biome\.jsonc$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)')"
+            echo "backend=$(match '^(backend/|desktop/|tools/mock-hub/|deploy/|THIRD_PARTY_NOTICES\.md$|design/fixtures/|design/strings/|design/tokens/|abp/packages/|abp/adapters/|scripts/|package\.json$|bun\.lock$|biome\.jsonc$|tsconfig\.base\.json$|\.github/workflows/(ci|release)\.yml$)')"
             echo "desktop=$(match '^(desktop/|design/fixtures/|design/strings/|design/tokens/|package\.json$|bun\.lock$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)')"
             echo "abp=$(match '^(abp/|package\.json$|bun\.lock$|biome\.jsonc$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)')"
             echo "abp_swift=$(match '^(abp/swift/|abp/schema/|abp/spec/client-cases/|abp/tools/codegen/|\.github/workflows/ci\.yml$)')"

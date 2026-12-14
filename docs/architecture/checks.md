@@ -19,7 +19,7 @@ This document is the single checklist of Cove's automated checks: what each rule
 
 ### GitHub Actions jobs
 
-The [CI workflow](../../.github/workflows/ci.yml) runs on pushes to `main` or `fix/ci-*` and on pull requests. `docs` and `boundary` always run; the rest run based on the `changes` result. When a new branch is first pushed and the comparison baseline cannot be determined, and for CI verification branches pushed to `fix/ci-*`, all jobs run. CI and release workflows pin each external action to a full commit SHA, record its version in a comment and set a timeout for every job. A change to `THIRD_PARTY_NOTICES.md` selects the backend job, which runs the release packaging tests.
+The [CI workflow](../../.github/workflows/ci.yml) runs on pushes to `main` or `fix/ci-*` and on pull requests. `docs` and `boundary` always run; the rest run based on the `changes` result. When a new branch is first pushed and the comparison baseline cannot be determined, and for CI verification branches pushed to `fix/ci-*`, all jobs run. CI and release workflows pin each external action to a full commit SHA, record its version in a comment and set a timeout for every job. Changes to [release.yml](../../.github/workflows/release.yml) or `THIRD_PARTY_NOTICES.md` select the backend job, which runs the offline workflow and packaging tests.
 
 | Job | What it checks | What the local gate doesn't cover |
 |---|---|---|

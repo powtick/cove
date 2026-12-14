@@ -95,9 +95,10 @@ function run(key: keyof typeof jobs, match: string, extra: NodeJS.ProcessEnv = {
 }
 
 test.each([
-  ["apple/Package.swift", "true"],
-  ["docs/README.md", "false"],
-])("CI filters a large push starting with %s", (first, expected) => {
+  ["apple/Package.swift", "true", "false"],
+  ["docs/README.md", "false", "false"],
+  [".github/workflows/release.yml", "false", "true"],
+])("CI filters a large push starting with %s", (first, apple, backend) => {
   const before = "b".repeat(40);
   const context: Record<string, string> = { event_name: "push", "event.before": before, sha };
   const shell = filter.replace(/\$\{\{ github\.(\S+) \}\}/g, (_, key: string) => context[key] ?? "");
@@ -121,9 +122,9 @@ esac
   const result = Bun.spawnSync(["/bin/bash", "-e"], { cwd: dir, env, stdin: Buffer.from(shell) });
   expect(result.exitCode).toBe(0);
   const outputs = readFileSync(env.GITHUB_OUTPUT, "utf8").trim().split("\n");
-  expect(outputs).toContain(`covekit=${expected}`);
-  expect(outputs).toContain(`design=${expected}`);
-  expect(outputs).toContain("backend=false");
+  expect(outputs).toContain(`covekit=${apple}`);
+  expect(outputs).toContain(`design=${apple}`);
+  expect(outputs).toContain(`backend=${backend}`);
 });
 
 test("only the owner can dispatch a release and only the final job can write", () => {
