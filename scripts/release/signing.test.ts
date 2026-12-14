@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RELEASE_REPOSITORY } from "@cove/backend/release";
@@ -47,17 +47,17 @@ COVE_NOTARY_PROFILE = do-not-upload
 afterEach(() => rmSync(home, { recursive: true, force: true }));
 
 function run(script: string, arg: string, env: NodeJS.ProcessEnv = {}, stdin = "") {
-  // The PATH contains only our fakes. Even a missing stub cannot reach the real gh or security.
+  // Only the test directory is on PATH. Even a missing stub cannot reach the real gh or security.
   const result = Bun.spawnSync([process.execPath, "--conditions=source", join(import.meta.dir, script), arg], {
     env: { HOME: home, PATH: home, RUNNER_TEMP: home, GITHUB_OUTPUT: output, ...env },
     stdin: Buffer.from(stdin),
   });
   const log = result.stdout.toString() + result.stderr.toString();
-  for (const value of [password, pem.trim(), cert.toString("base64"), issuer, id, team, prefix, "do-not-upload"]) expect(log).not.toContain(value);
+  for (const value of [password, pem.trim(), readFileSync(file, "base64"), issuer, id, team, prefix, "do-not-upload"]) expect(log).not.toContain(value);
   return { log, status: result.exitCode };
 }
 
-function bootstrap(pass = password, env: NodeJS.ProcessEnv = {}) {
+function stubOpenSSL() {
   writeFileSync(join(home, "expected"), password, { mode: 0o600 });
   fake(
     "openssl",
@@ -67,6 +67,21 @@ IFS= read -r value
 [ "$value" = "$(/bin/cat "$HOME/expected")" ] || exit 11
 `,
   );
+}
+
+function createRc2Export() {
+  const openssl = Bun.which("openssl")!;
+  // Put the real openssl on the upload helper's isolated PATH.
+  symlinkSync(openssl, join(home, "openssl"));
+  const req = [openssl, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-subj", "/CN=Cove Test", "-keyout", "key.pem", "-out", "cert.pem"];
+  expect(Bun.spawnSync(req, { cwd: home }).exitCode).toBe(0);
+  const args = [openssl, "pkcs12", "-export", "-certpbe", "PBE-SHA1-RC2-40", "-inkey", "key.pem", "-in", "cert.pem", "-out", file, "-passout", "stdin"];
+  const options = { cwd: home, stdin: Buffer.from(`${password}\n`) };
+  // LibreSSL supports RC2-40 without the OpenSSL 3 provider flag.
+  if (!Bun.spawnSync([...args, "-legacy"], options).success) expect(Bun.spawnSync(args, options).exitCode).toBe(0);
+}
+
+function bootstrap(pass = password, env: NodeJS.ProcessEnv = {}) {
   fake(
     "gh",
     `
@@ -81,6 +96,7 @@ printf '%s\\n' "$*" >> "$HOME/calls"
 }
 
 test("bootstrap only sends the release allowlist over stdin to the intended GitHub environment", () => {
+  stubOpenSSL();
   const { status, log } = bootstrap(`${password}\n`);
   expect(log).toContain("Configured app signing");
   expect(status).toBe(0);
@@ -108,6 +124,7 @@ test("bootstrap only sends the release allowlist over stdin to the intended GitH
 });
 
 test("bootstrap checks the password before writing anything and stops on the first gh failure without leaking stderr", () => {
+  stubOpenSSL();
   for (const invalid of ["", "wrong", "line\nbreak"]) {
     expect(bootstrap(invalid).status).toBe(1);
     expect(existsSync(join(home, "calls"))).toBe(false);
@@ -116,6 +133,22 @@ test("bootstrap checks the password before writing anything and stops on the fir
   expect(failure.status).toBe(1);
   expect(failure.log).toContain("Could not set release secret COVE_ASC_PRIVATE_KEY");
   expect(existsSync(join(home, "secret-COVE_MAC_P12_BASE64"))).toBe(false);
+});
+
+test("bootstrap accepts an RC2-40 .p12 like a Keychain Access export", () => {
+  createRc2Export();
+  const { status, log } = bootstrap();
+  expect(log).toContain("Configured app signing");
+  expect(status).toBe(0);
+  expect(readFileSync(join(home, "secret-COVE_MAC_P12_BASE64"), "utf8")).toBe(readFileSync(file, "base64"));
+});
+
+test("bootstrap rejects a wrong password for an RC2-40 .p12 before calling gh", () => {
+  createRc2Export();
+  const { status, log } = bootstrap("wrong");
+  expect(status).toBe(1);
+  expect(log.trim()).toBe("Cannot verify the .p12 and its password with openssl.");
+  expect(existsSync(join(home, "calls"))).toBe(false);
 });
 
 function runner(action: string, pass = password) {

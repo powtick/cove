@@ -73,7 +73,7 @@ Use an Apple Developer team with a **Developer ID Application** certificate, the
 )
 ```
 
-The helper validates the configuration, team key and export password, then sends each value to `gh` on standard input. It targets only the existing `release` environment of the repository named by `RELEASE_REPOSITORY`. It leaves the backend key untouched. Each run generates a fresh transfer key, so wait for pending releases and re-runs to finish before rotating credentials. If you remove an optional group ID from the configuration, also clear its old variable in GitHub.
+The helper validates the configuration, team key and export password (using `openssl pkcs12 -legacy` when needed for RC2-40 exports from Keychain Access), then sends each value to `gh` on standard input. It targets only the existing `release` environment of the repository named by `RELEASE_REPOSITORY`. It leaves the backend key untouched. Each run generates a fresh transfer key, so wait for pending releases and re-runs to finish before rotating credentials. If you remove an optional group ID from the configuration, also clear its old variable in GitHub.
 
 | Environment entry | Kind | Source and use |
 | --- | --- | --- |
