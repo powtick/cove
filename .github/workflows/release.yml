@@ -117,7 +117,7 @@ jobs:
   mac:
     needs: verify
     if: github.triggering_actor == github.repository_owner
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     environment: release
     permissions:
@@ -127,6 +127,18 @@ jobs:
     outputs:
       artifact: ${{ steps.stage.outputs.artifact-id }}
     steps:
+      - &select-xcode
+        name: Select Xcode for release
+        env:
+          XCODE_VERSION: "27.2"
+        run: |
+          set -euo pipefail
+          export DEVELOPER_DIR="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          if ! xcodebuild -version | grep -Fx "Xcode $XCODE_VERSION"; then
+            echo "::error::Xcode $XCODE_VERSION is required at $DEVELOPER_DIR." >&2
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -180,7 +192,7 @@ jobs:
   ios:
     needs: verify
     if: github.triggering_actor == github.repository_owner
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     environment: release
     permissions:
@@ -191,6 +203,7 @@ jobs:
       artifact: ${{ steps.stage.outputs.artifact-id }}
       attempt: ${{ github.run_attempt }}
     steps:
+      - *select-xcode
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -198,10 +211,9 @@ jobs:
         with:
           bun-version: "1.4"
       - run: bun install --frozen-lockfile
-      - name: Prepare Xcode and XcodeGen
+      - name: Prepare XcodeGen
         run: |
           set -euo pipefail
-          xcodebuild -version
           if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
           xcodegen --version
       - name: Archive and verify the app and notification service without uploading
@@ -225,7 +237,7 @@ jobs:
   testflight:
     needs: [verify, backend, mac, ios]
     if: github.triggering_actor == github.repository_owner
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     environment: release
     permissions:
@@ -236,6 +248,7 @@ jobs:
     outputs:
       build: ${{ steps.distribute.outputs.build }}
     steps:
+      - *select-xcode
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

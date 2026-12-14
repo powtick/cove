@@ -106,7 +106,9 @@ gh workflow run release.yml --ref main -f version=1.2.3
 
 The workflow injects `X.Y.Z` into every build. For Actions run number `r` and attempt `a`, the app build number is `(1000 + floor(r / 100)).(r % 100).a`. For example, the second attempt of run 42 uses `1000.42.2`. A new attempt gets a distinct iOS build number. Reserve this range for this workflow. Keep its run counter intact. The scripts never commit versions or build numbers.
 
-Linux builds the four signed backend binaries and the two-architecture hub image. Hosted Macs build the signed, notarized and stapled DMG and check the iOS app and notification extension in parallel. Only encrypted intermediate artifacts pass between jobs. After all three builds succeed, Xcode uploads to internal TestFlight and the workflow waits for processing and verifies membership in the existing internal group. The final job checks the digests and tag, pushes the hub image and publishes the complete GitHub Release last.
+Linux builds the four signed backend binaries and the two-architecture hub image. The `mac`, `ios` and `testflight` jobs run on GitHub's [arm64 `xcode-27` image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). Each selects Xcode 27.2 (Swift 6.4.2) with `DEVELOPER_DIR` and stops if that version is unavailable. Local iOS archives require Xcode 27 because Swift 6.3.3 in Xcode 26.6 crashes during archiving.
+
+The `mac` job builds, signs, notarizes and staples the DMG. In parallel, the `ios` job archives and checks the iOS app and its notification extension. Only encrypted intermediate artifacts pass between jobs. After all three builds succeed, Xcode uploads to internal TestFlight and the workflow waits for processing and verifies membership in the existing internal group. The final job checks the digests and tag, pushes the hub image and publishes the complete GitHub Release last.
 
 | Destination | What to expect |
 | --- | --- |
@@ -183,7 +185,10 @@ into the file, arguments or logs.
 | `COVE_ASC_ISSUER_ID`, `COVE_ASC_KEY_PATH`, `COVE_ASC_KEY_ID` | App Store Connect team API key, used by both platforms. A single `AuthKey_<KeyID>.p8` in `~/.appstoreconnect/private_keys/` (mode 600) is found automatically |
 | `COVE_ASC_GROUP_ID` | Internal TestFlight group, when there is more than one |
 
-- **Desktop.** `bun run desktop:dist` packages the app for Apple silicon into
+- **Desktop.** Packaging uses macOS utilities and electron-builder without calling `xcodebuild`.
+  For notarization, install the Command Line Tools for Xcode or full Xcode. Check that
+  `xcrun --find notarytool` and `xcrun --find stapler` both resolve.
+  `bun run desktop:dist` packages the app for Apple silicon into
   `desktop/dist/Cove-<version>-arm64<suffix>/` (the DMG and `mac-arm64/Cove.app`) and publishes nothing.
   `--release` builds, signs with Developer ID, notarizes and staples the DMG and checks the app with `spctl`;
   missing credentials are an error. `--sign-only` signs with Developer ID without notarizing (suffix
