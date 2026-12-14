@@ -88,7 +88,7 @@ The helper validates the configuration, team key and export password (using `ope
 | `COVE_ASC_ISSUER_ID` | Variable | Team key issuer UUID |
 | `COVE_ASC_GROUP_ID` | Optional variable | Existing internal TestFlight group ID |
 
-The Mac job imports the identity into a temporary keychain. The signing jobs write the API key in a private directory and delete temporary credentials in a final step that always runs. Xcode signs the verified iOS archive at export with automatic provisioning and the team API key. This requires no stored iOS distribution certificate or provisioning profile.
+The Mac job saves the user keychain search list before creating a temporary keychain. It imports the identity there, puts that keychain first while keeping the existing entries, and checks that it contains exactly one valid code signing identity. The team check, electron-builder and DMG signing all use that keychain explicitly. Both signing jobs write the API key in a private directory. The final cleanup step always runs after signing setup, removes temporary credentials and restores the Mac job's original search list. A cleanup failure fails the job. Xcode signs the verified iOS archive at export with automatic provisioning and the team API key. This requires no stored iOS distribution certificate or provisioning profile.
 
 ### Ship a version
 
@@ -106,7 +106,9 @@ gh workflow run release.yml --ref main -f version=1.2.3
 
 The workflow injects `X.Y.Z` into every build. For Actions run number `r` and attempt `a`, the app build number is `(1000 + floor(r / 100)).(r % 100).a`. For example, the second attempt of run 42 uses `1000.42.2`. A new attempt gets a distinct iOS build number. Reserve this range for this workflow. Keep its run counter intact. The scripts never commit versions or build numbers.
 
-Linux builds the four signed backend binaries and the two-architecture hub image. Hosted Macs build the signed, notarized and stapled DMG and check the iOS app and notification extension in parallel. Only encrypted intermediate artifacts pass between jobs. After all three builds succeed, Xcode uploads to internal TestFlight and the workflow waits for processing and verifies membership in the existing internal group. The final job checks the digests and tag, pushes the hub image and publishes the complete GitHub Release last.
+Linux builds the four signed backend binaries and the two-architecture hub image. The `mac`, `ios` and `testflight` jobs run on GitHub's [arm64 `xcode-27` image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). Each selects Xcode 27.2 (Swift 6.4.2) with `DEVELOPER_DIR` and stops if that version is unavailable. Local iOS archives require Xcode 27 because Swift 6.3.3 in Xcode 26.6 crashes during archiving.
+
+The `mac` job builds, signs, notarizes and staples the DMG. In parallel, the `ios` job archives and checks the iOS app and its notification extension. Only encrypted intermediate artifacts pass between jobs. After all three builds succeed, Xcode uploads to internal TestFlight and the workflow waits for processing and verifies membership in the existing internal group. The final job checks the digests and tag, pushes the hub image and publishes the complete GitHub Release last.
 
 | Destination | What to expect |
 | --- | --- |
@@ -121,6 +123,8 @@ The third-party notices travel with every product: each `cove` executable embeds
 ### Recover from a failed run
 
 A build failure stops the run before TestFlight, GHCR or release publication. Check the failed job first. Apple, GHCR and GitHub commit changes independently. A late failure can leave a processed TestFlight build, a registry tag or a GitHub draft. Check those destinations before repeating a step. If only the final job failed, use **Re-run failed jobs** while the encrypted artifacts are available (one day) to reuse the verified iOS build. Re-running the TestFlight job builds a fresh archive for the new attempt. For a group assignment alone, `COVE_APP_VERSION=X.Y.Z bun run ios:testflight --assign BUILD` checks and assigns an existing upload using your local team API key. It does not publish a GitHub Release.
+
+For Mac signing failures, check the failed command and the counts in the signing step. The temporary keychain must appear in the search list after setup. Zero identities means the import yielded no certificate and private key pair. One identity with zero valid identities points to a certificate validity or trust problem. If the identity is valid but team selection fails, check that the export contains a Developer ID Application certificate for `DEVELOPMENT_TEAM`. The import step keeps the raw output of `security -i` private. Packaging and notarization tools can show the signer's name, team ID and certificate hash in the job log. The signing step masks the temporary keychain password and API key path in Actions.
 
 Nothing is rolled back automatically. If a failed run left a draft release or a tag behind, remove it by hand before shipping that version again, for example `gh release delete vX.Y.Z --cleanup-tag`: an existing tag blocks publishing the same version.
 
@@ -183,7 +187,10 @@ into the file, arguments or logs.
 | `COVE_ASC_ISSUER_ID`, `COVE_ASC_KEY_PATH`, `COVE_ASC_KEY_ID` | App Store Connect team API key, used by both platforms. A single `AuthKey_<KeyID>.p8` in `~/.appstoreconnect/private_keys/` (mode 600) is found automatically |
 | `COVE_ASC_GROUP_ID` | Internal TestFlight group, when there is more than one |
 
-- **Desktop.** `bun run desktop:dist` packages the app for Apple silicon into
+- **Desktop.** Packaging uses macOS utilities and electron-builder without calling `xcodebuild`.
+  For notarization, install the Command Line Tools for Xcode or full Xcode. Check that
+  `xcrun --find notarytool` and `xcrun --find stapler` both resolve.
+  `bun run desktop:dist` packages the app for Apple silicon into
   `desktop/dist/Cove-<version>-arm64<suffix>/` (the DMG and `mac-arm64/Cove.app`) and publishes nothing.
   `--release` builds, signs with Developer ID, notarizes and staples the DMG and checks the app with `spctl`;
   missing credentials are an error. `--sign-only` signs with Developer ID without notarizing (suffix

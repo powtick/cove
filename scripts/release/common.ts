@@ -13,7 +13,8 @@ export const icon = join(root, "apple/App/Assets.xcassets/AppIcon.appiconset/App
 
 interface RunOptions {
   cwd?: string;
-  capture?: boolean;
+  // "tee" also prints the captured output, including when the tool fails.
+  capture?: boolean | "tee";
 }
 
 export async function entrypoint(fallback: string, body: (args: string[]) => void | Promise<void>): Promise<void> {
@@ -27,7 +28,11 @@ export async function entrypoint(fallback: string, body: (args: string[]) => voi
 
 export function run(command: string, args: string[], { cwd = root, capture = false }: RunOptions = {}): string {
   const result = spawnSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", capture ? "pipe" : "inherit", "inherit"] });
-  if (result.error || result.status !== 0) throw new Error(`${command} failed (${result.error?.message ?? result.status ?? result.signal})`);
+  if (capture === "tee" && result.stdout) process.stdout.write(result.stdout);
+  if (result.error || result.status !== 0) {
+    const error: NodeJS.ErrnoException | undefined = result.error;
+    throw new Error(`${command} failed (${error?.code ?? error?.message ?? result.status ?? result.signal})`);
+  }
   return result.stdout?.trim() ?? "";
 }
 
@@ -147,8 +152,8 @@ export function apiKey(config: Settings, home = homedir()): ApiKey | undefined {
   }
 }
 
-// GitHub already masks environment secrets. Register short-lived credentials
-// generated on the runner before using them. Both hex and JWTs are single-line.
+// GitHub masks configured secrets. Register generated passwords, tokens and
+// temporary API key paths before a workflow step or tool can log them.
 export function maskCredential(value: string): void {
-  if (Bun.env.GITHUB_ACTIONS === "true") console.log(`::add-mask::${value}`);
+  if (Bun.env.GITHUB_ACTIONS === "true") console.log(`::add-mask::${value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
 }
