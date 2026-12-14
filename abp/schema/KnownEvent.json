@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "KnownEvent.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session_updated"
+        },
+        "patch": {
+          "$ref": "SessionPatch.json"
+        }
+      },
+      "required": [
+        "type",
+        "patch"
+      ],
+      "description": "Top-level fields of the session changed (state, capabilities, config, …)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "turn_started"
+        },
+        "turn": {
+          "$ref": "Turn.json"
+        }
+      },
+      "required": [
+        "type",
+        "turn"
+      ],
+      "description": "A turn started."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "turn_updated"
+        },
+        "turn": {
+          "$ref": "Turn.json"
+        }
+      },
+      "required": [
+        "type",
+        "turn"
+      ],
+      "description": "A turn changed (ended, usage arrived); replaces it."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "item_added"
+        },
+        "item": {
+          "$ref": "Item.json"
+        }
+      },
+      "required": [
+        "type",
+        "item"
+      ],
+      "description": "A new item."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "item_updated"
+        },
+        "item": {
+          "$ref": "Item.json"
+        }
+      },
+      "required": [
+        "type",
+        "item"
+      ],
+      "description": "An item changed; replaces it when `rev` is higher."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "interaction_opened"
+        },
+        "interaction": {
+          "$ref": "Interaction.json"
+        }
+      },
+      "required": [
+        "type",
+        "interaction"
+      ],
+      "description": "The agent waits on an interaction."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "interaction_updated"
+        },
+        "interaction": {
+          "$ref": "Interaction.json"
+        }
+      },
+      "required": [
+        "type",
+        "interaction"
+      ],
+      "description": "An interaction changed (settled, withdrawn, expired, answer routes changed); replaces it when `rev` is higher."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "input_updated"
+        },
+        "input": {
+          "$ref": "PendingInput.json"
+        }
+      },
+      "required": [
+        "type",
+        "input"
+      ],
+      "description": "A pending input changed."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "filtered"
+        },
+        "event_type": {
+          "type": "string",
+          "description": "Type of the event left out."
+        },
+        "item": {
+          "description": "The item it was about.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "event_type"
+      ],
+      "description": "Placeholder for an event this subscription filters out (`sync.filter@1`); it only advances the cursor."
+    }
+  ]
+}

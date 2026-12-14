@@ -1,0 +1,82 @@
+{
+  "actions": [
+    {
+      "at_ms": 10625,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 10650,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 10685,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "paste",
+      "text": "Use invoke_subagent TypeName self to launch one child with Role perm_child. Tell it to use run_command to execute exactly rm scratch.txt in the current workspace. Wait for it. Do not run it yourself.",
+      "bytes": "G1syMDB+VXNlIGludm9rZV9zdWJhZ2VudCBUeXBlTmFtZSBzZWxmIHRvIGxhdW5jaCBvbmUgY2hpbGQgd2l0aCBSb2xlIHBlcm1fY2hpbGQuIFRlbGwgaXQgdG8gdXNlIHJ1bl9jb21tYW5kIHRvIGV4ZWN1dGUgZXhhY3RseSBybSBzY3JhdGNoLnR4dCBpbiB0aGUgY3VycmVudCB3b3Jrc3BhY2UuIFdhaXQgZm9yIGl0LiBEbyBub3QgcnVuIGl0IHlvdXJzZWxmLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 10710,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 22342,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "keys",
+      "keys": [
+        "ctrl+k"
+      ],
+      "bytes": "Cw=="
+    },
+    {
+      "at_ms": 22472,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 22494,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 27501,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "type",
+      "text": "/quit",
+      "note": "exit command",
+      "bytes": "L3F1aXQ="
+    },
+    {
+      "at_ms": 27501,
+      "session": "01a26c7e-b8dc-7b7b-9690-2215bf57a89a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+id: session.actions
+version: 1.0.0
+status: preview
+level: session
+summary: Run the agent's own features (compact, clear, goals, review and so on) as named actions, and show their state.
+
+requires: []
+
+adapter_requirements:
+  all: ["input:action"]
+  conditions:
+    - Each action in `Session.actions` says whether it is `available` now.
+
+params: {}
+
+methods:
+  - session/action
+notifications:
+  - session/status
+events:
+  - session_updated
+  - input_updated
+  - item_added
+
+errors:
+  action_unavailable: The action is not in `Session.actions`, or not `available` now.
+  invalid_params: "`ext` without `input_id` (an action that types nothing leaves no record), or a required parameter is missing."
+
+behavior:
+  - An unknown or unavailable action answers `action_unavailable`.
+  - "`ext` is accepted only together with `input_id`; otherwise `invalid_params`."
+  - An action that types into the agent is an input, with a receipt and the queue rules of a prompt, and is never interleaved with prompts in the terminal.
+  - State to show lives in `Session.extras`; outputs without a type of their own become `card` items; a suggested next prompt comes as `suggestion` in `session/status`.
+
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - unknown actions are unavailable; ext needs input_id
+  related: []
+  missing:
+    - An action that types is queued like a prompt and never interleaved with prompts.
+    - "`Session.extras`, `card` items and suggestions."
+
+scenarios:
+  - compaction
+  - clear
+  - goal
+  - review
+  - prompt-suggestion
+
+agents:
+  claude-code:
+    mark: ✅
+    note: Set and clear a goal, compact, clear, review (each a slash command); prompt suggestions read from the screen.
+  codex:
+    mark: ✅
+    note: Goals (`/goal`), compact, clear, review (the uncommitted changes).
+  agy:
+    mark: ✅
+    note: "Compact and clear; agy has no goals and no review command."
+
+degradation:
+  - Without it, clients show no action buttons; users type the commands instead (`session.commands@1` or a prompt).

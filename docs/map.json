@@ -1,0 +1,159 @@
+{
+  "stale_days": 30,
+  "limits": [
+    {
+      "pattern": "AGENTS.md",
+      "max_lines": 60
+    },
+    {
+      "pattern": "README.md",
+      "max_lines": 100
+    },
+    {
+      "pattern": "design/README.md",
+      "max_lines": 120
+    },
+    {
+      "pattern": "docs/README.md",
+      "max_lines": 100
+    },
+    {
+      "pattern": "docs/product.md",
+      "max_lines": 100
+    },
+    {
+      "pattern": "docs/roadmap.md",
+      "max_lines": 120
+    },
+    {
+      "pattern": "docs/decisions.md",
+      "max_lines": 150
+    },
+    {
+      "pattern": "docs/architecture/api.md",
+      "max_lines": 620
+    },
+    {
+      "pattern": "docs/architecture/tables.md",
+      "max_lines": 600
+    },
+    {
+      "pattern": "docs/architecture/*.md",
+      "max_lines": 150
+    },
+    {
+      "pattern": "design/fixtures/*.md",
+      "max_lines": 150
+    },
+    {
+      "pattern": "design/*.md",
+      "max_lines": 380
+    },
+    {
+      "pattern": ".claude/skills/*/SKILL.md",
+      "max_lines": 100
+    }
+  ],
+  "mappings": [
+    {
+      "code": ["backend/src/hub/**"],
+      "docs": ["docs/architecture/overview.md", "docs/architecture/boundary.md", "docs/architecture/storage.md", "docs/architecture/push.md", "docs/architecture/agent-comms.md"]
+    },
+    {
+      "code": ["backend/src/node/**"],
+      "docs": ["docs/architecture/overview.md", "docs/architecture/boundary.md", "docs/architecture/sessions.md", "docs/architecture/terminals.md", "docs/architecture/storage.md"]
+    },
+    {
+      "code": ["backend/src/node/terminal-hosts/**"],
+      "docs": ["docs/architecture/terminals.md", "docs/architecture/sessions.md"]
+    },
+    {
+      "code": ["backend/src/ops/**", "backend/src/cli/**", "backend/scripts/**"],
+      "docs": ["docs/architecture/operations.md", "docs/architecture/api.md", "docs/architecture/overview.md", "docs/architecture/agent-comms.md", "docs/architecture/sessions.md"]
+    },
+    {
+      "code": ["backend/src/shared/**", "backend/src/platform/**"],
+      "docs": ["docs/architecture/development.md", "docs/architecture/overview.md", "docs/architecture/api.md"]
+    },
+    {
+      "code": ["backend/src/cli.ts"],
+      "docs": ["docs/architecture/overview.md", "docs/architecture/sessions.md", "docs/architecture/development.md"]
+    },
+    {
+      "code": ["deploy/**"],
+      "docs": ["docs/architecture/deployment.md"]
+    },
+    {
+      "code": ["desktop/**"],
+      "docs": ["docs/architecture/overview.md", "docs/architecture/development.md", "design/README.md", "design/components.md", "design/files.md", "design/background.md", "design/flows.md"]
+    },
+    {
+      "code": ["apple/Sources/CoveKit/**", "apple/NotificationService/**", "apple/Cove.entitlements"],
+      "docs": ["docs/architecture/overview.md", "docs/architecture/push.md"]
+    },
+    {
+      "code": ["apple/App/**"],
+      "docs": ["design/README.md", "design/components.md", "design/files.md", "design/background.md", "design/flows.md", "design/foundations.md", "design/motion.md", "design/states.md"]
+    },
+    {
+      "code": ["package.json", "tsconfig.base.json", "apple/Package.swift", "apple/project.yml", ".github/workflows/ci.yml"],
+      "docs": ["docs/architecture/development.md", "README.md"]
+    },
+    {
+      "code": ["abp/packages/**"],
+      "docs": ["abp/README.md", "abp/packages/README.md", "abp/spec/README.md", "abp/spec/bridge.md", "abp/spec/adapter.md", "abp/spec/conformance.md", "abp/DECISIONS.md"]
+    },
+    {
+      "code": ["abp/adapters/**"],
+      "docs": ["abp/README.md", "abp/adapters/README.md", "abp/spec/adapter.md", "abp/spec/capabilities/README.md", "abp/DECISIONS.md"]
+    },
+    {
+      "code": ["abp/swift/**"],
+      "docs": ["abp/swift/README.md", "abp/README.md", "abp/DECISIONS.md"]
+    },
+    {
+      "code": ["abp/tools/**"],
+      "docs": ["abp/tools/README.md", "abp/tools/codegen/README.md", "abp/tools/dev/README.md", "abp/AGENTS.md", "abp/DECISIONS.md"]
+    },
+    {
+      "code": ["abp/schema/**"],
+      "docs": ["abp/schema/README.md", "abp/spec/README.md", "abp/DECISIONS.md"]
+    },
+    {
+      "code": ["abp/examples/**"],
+      "docs": ["abp/examples/README.md", "abp/README.md"]
+    },
+    {
+      "code": ["backend/src/hub/extensions/**", "backend/src/ops/**"],
+      "docs": ["docs/architecture/extensions.md", "docs/architecture/operations.md", "docs/architecture/overview.md"]
+    },
+    {
+      "code": ["backend/src/hub/db/**"],
+      "docs": ["docs/architecture/database.md", "docs/architecture/tables.md", "docs/architecture/storage.md"]
+    },
+    {
+      "code": ["backend/src/hub/schedules/**"],
+      "docs": ["docs/architecture/schedules.md"]
+    },
+    {
+      "code": ["backend/src/hub/backup/**"],
+      "docs": ["docs/architecture/storage.md", "docs/architecture/deployment.md"]
+    },
+    {
+      "code": ["scripts/**", "biome.jsonc", "apple/.swift-format"],
+      "docs": ["docs/architecture/checks.md", "docs/architecture/conventions.md", "docs/architecture/development.md"]
+    },
+    {
+      "code": ["backend/src/node/fs/**"],
+      "docs": ["docs/architecture/files.md", "docs/architecture/operations.md"]
+    },
+    {
+      "code": ["backend/src/hub/services/**", "backend/src/node/agents/**"],
+      "docs": ["docs/architecture/models.md", "docs/architecture/sessions.md", "docs/architecture/storage.md"]
+    },
+    {
+      "code": ["backend/src/hub/modules/**"],
+      "docs": ["docs/architecture/extensions.md", "docs/architecture/overview.md"]
+    }
+  ]
+}

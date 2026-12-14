@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Profile.json",
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "SupportStatus.json"
+    },
+    "agent_version": {
+      "description": "Version the profile was resolved for.",
+      "type": "string"
+    },
+    "capabilities": {
+      "description": "Session capabilities offered.",
+      "$ref": "Capabilities.json"
+    },
+    "withheld": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Reason names (open): `not_supported_by_agent`, `untested_version`, `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …"
+          },
+          "message": {
+            "description": "For people (\"available once the hook is installed\").",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Unmet requirements of the closest requirement group.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "capability",
+          "reasons"
+        ]
+      },
+      "description": "Session capabilities not offered, and why (undeclared ones as `not_supported_by_agent`)."
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Notes from the adapter."
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "Diagnostic.json"
+      },
+      "description": "Why the version policy or requirements narrowed capabilities."
+    }
+  },
+  "required": [
+    "status",
+    "capabilities",
+    "withheld",
+    "notes",
+    "diagnostics"
+  ],
+  "description": "An agent definition resolved for one session."
+}

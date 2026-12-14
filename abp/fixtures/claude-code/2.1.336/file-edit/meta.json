@@ -1,0 +1,20 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent creates a file and then changes it (allowed by the launch settings).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)"
+  ]
+}

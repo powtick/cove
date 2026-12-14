@@ -1,0 +1,17 @@
+{
+  "$expect" : "H17=0",
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Devices" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "设备" } }
+      }
+    },
+    "%@ is offline" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ 离线" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

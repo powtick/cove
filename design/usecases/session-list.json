@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "topic": "session-list",
+  "description": "Multi-domain session list merging, grouping (domain + device + workspace -> worktree/branch -> session), ordering by opened_at / archived_at, empty worktrees, collapsed branch lead, and default expansion.",
+  "cases": [
+    {
+      "id": "multi-domain-grouping-and-opening-order",
+      "description": "Two domains with the same repo name never merge; active sessions sort by (opened_at ASC, id ASC); status or newer last_activity_at does not reorder; empty checkouts stay out of the tree, even when the project has no sessions.",
+      "input": {
+        "filter_domain": null,
+        "domains": [{ "id": "dom-a", "name": "Workshop", "reachable": true }, { "id": "dom-b", "name": "Lab", "reachable": true }],
+        "devices": [
+          { "id": "dev-1", "domain": "dom-a", "name": "Mac mini", "online": true },
+          { "id": "dev-2", "domain": "dom-a", "name": "MacBook Pro", "online": true },
+          { "id": "dev-3", "domain": "dom-b", "name": "build-01", "online": true }
+        ],
+        "workspaces": [
+          {
+            "id": "ws-a1",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "repo": "harbor",
+            "worktrees": [
+              { "id": "wt-a1-main", "branch": "main", "main": true },
+              { "id": "wt-a1-feat", "branch": "feat/auth", "main": false },
+              { "id": "wt-a1-empty-z", "branch": "chore/docs", "main": false },
+              { "id": "wt-a1-empty-a", "branch": "alpha/cleanup", "main": false }
+            ]
+          },
+          {
+            "id": "ws-a2",
+            "domain": "dom-a",
+            "device": "dev-2",
+            "repo": "harbor",
+            "worktrees": [{ "id": "wt-a2-main", "branch": "main", "main": true }]
+          },
+          {
+            "id": "ws-b1",
+            "domain": "dom-b",
+            "device": "dev-3",
+            "repo": "harbor",
+            "worktrees": [{ "id": "wt-b1-main", "branch": "main", "main": true }, { "id": "wt-b1-fix", "branch": "fix/cache", "main": false }]
+          }
+        ],
+        "sessions": [
+          {
+            "id": "s-2",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "worktree": "wt-a1-main",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:10:00.000Z",
+            "archived_at": null,
+            "attention": "needs_you",
+            "since": "2026-12-07T01:55:00.000Z"
+          },
+          {
+            "id": "s-1",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "worktree": "wt-a1-main",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "archived_at": null,
+            "attention": "idle",
+            "since": "2026-12-07T01:05:00.000Z"
+          },
+          {
+            "id": "s-3",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "worktree": "wt-a1-feat",
+            "branch": "feat/auth",
+            "opened_at": "2026-12-07T00:50:00.000Z",
+            "archived_at": null,
+            "attention": "idle",
+            "since": "2026-12-07T00:55:00.000Z"
+          },
+          {
+            "id": "s-4",
+            "domain": "dom-b",
+            "device": "dev-3",
+            "workspace": "ws-b1",
+            "worktree": "wt-b1-fix",
+            "branch": "fix/cache",
+            "opened_at": "2026-12-07T00:40:00.000Z",
+            "archived_at": null,
+            "attention": "working",
+            "since": "2026-12-07T01:58:00.000Z"
+          },
+          {
+            "id": "s-arch-old",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "worktree": "wt-a1-main",
+            "branch": "main",
+            "opened_at": "2026-12-06T10:00:00.000Z",
+            "archived_at": "2026-12-06T12:00:00.000Z",
+            "attention": "idle",
+            "since": "2026-12-06T12:00:00.000Z"
+          },
+          {
+            "id": "s-arch-new",
+            "domain": "dom-b",
+            "device": "dev-3",
+            "workspace": "ws-b1",
+            "worktree": "wt-b1-main",
+            "branch": "main",
+            "opened_at": "2026-12-06T11:00:00.000Z",
+            "archived_at": "2026-12-07T01:30:00.000Z",
+            "attention": "idle",
+            "since": "2026-12-07T01:30:00.000Z"
+          }
+        ]
+      },
+      "expected": {
+        "groups": [
+          {
+            "domain": "dom-b",
+            "device": "dev-3",
+            "workspace": "ws-b1",
+            "repo": "harbor",
+            "branches": [
+              {
+                "worktree": "wt-b1-fix",
+                "branch": "fix/cache",
+                "session_ids": ["s-4"],
+                "lead_session_id": "s-4",
+                "default_expanded": true
+              }
+            ]
+          },
+          {
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "repo": "harbor",
+            "branches": [
+              {
+                "worktree": "wt-a1-feat",
+                "branch": "feat/auth",
+                "session_ids": ["s-3"],
+                "lead_session_id": "s-3",
+                "default_expanded": false
+              },
+              {
+                "worktree": "wt-a1-main",
+                "branch": "main",
+                "session_ids": ["s-1", "s-2"],
+                "lead_session_id": "s-2",
+                "default_expanded": true
+              }
+            ]
+          },
+          {
+            "domain": "dom-a",
+            "device": "dev-2",
+            "workspace": "ws-a2",
+            "repo": "harbor",
+            "branches": []
+          }
+        ],
+        "archived_ids": ["s-arch-new", "s-arch-old"]
+      }
+    },
+    {
+      "id": "single-domain-filter-and-tie-breakers",
+      "description": "Filtering to one domain excludes other domains; equal opened_at breaks ties by id ASC; equal urgency for lead breaks ties by most recent since DESC then id ASC.",
+      "input": {
+        "filter_domain": "dom-a",
+        "domains": [{ "id": "dom-a", "name": "Workshop", "reachable": true }, { "id": "dom-b", "name": "Lab", "reachable": true }],
+        "devices": [{ "id": "dev-1", "domain": "dom-a", "name": "Mac mini", "online": true }, { "id": "dev-3", "domain": "dom-b", "name": "build-01", "online": true }],
+        "workspaces": [
+          {
+            "id": "ws-a1",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "repo": "lantern",
+            "worktrees": [{ "id": "wt-1", "branch": "main", "main": true }]
+          },
+          {
+            "id": "ws-b1",
+            "domain": "dom-b",
+            "device": "dev-3",
+            "repo": "lantern",
+            "worktrees": [{ "id": "wt-2", "branch": "main", "main": true }]
+          }
+        ],
+        "sessions": [
+          {
+            "id": "s-b",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "worktree": "wt-1",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "archived_at": null,
+            "attention": "error",
+            "since": "2026-12-07T01:20:00.000Z"
+          },
+          {
+            "id": "s-a",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "worktree": "wt-1",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "archived_at": null,
+            "attention": "error",
+            "since": "2026-12-07T01:10:00.000Z"
+          },
+          {
+            "id": "s-other",
+            "domain": "dom-b",
+            "device": "dev-3",
+            "workspace": "ws-b1",
+            "worktree": "wt-2",
+            "branch": "main",
+            "opened_at": "2026-12-07T00:00:00.000Z",
+            "archived_at": null,
+            "attention": "needs_you",
+            "since": "2026-12-07T01:59:00.000Z"
+          },
+          {
+            "id": "s-arch-a",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "worktree": "wt-1",
+            "branch": "main",
+            "opened_at": "2026-12-06T09:00:00.000Z",
+            "archived_at": "2026-12-06T15:00:00.000Z",
+            "attention": "idle",
+            "since": "2026-12-06T15:00:00.000Z"
+          },
+          {
+            "id": "s-arch-b",
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "worktree": "wt-1",
+            "branch": "main",
+            "opened_at": "2026-12-06T08:00:00.000Z",
+            "archived_at": "2026-12-06T15:00:00.000Z",
+            "attention": "idle",
+            "since": "2026-12-06T15:00:00.000Z"
+          }
+        ]
+      },
+      "expected": {
+        "groups": [
+          {
+            "domain": "dom-a",
+            "device": "dev-1",
+            "workspace": "ws-a1",
+            "repo": "lantern",
+            "branches": [
+              {
+                "worktree": "wt-1",
+                "branch": "main",
+                "session_ids": ["s-a", "s-b"],
+                "lead_session_id": "s-b",
+                "default_expanded": true
+              }
+            ]
+          }
+        ],
+        "archived_ids": ["s-arch-b", "s-arch-a"]
+      }
+    },
+    {
+      "id": "offline-device-keeps-list-position-and-last-known-expansion",
+      "description": "Sessions on an offline device remain listed in opening order; their offline urgency becomes idle, but default_expanded uses their last known state so going offline does not fold open branches.",
+      "input": {
+        "filter_domain": null,
+        "domains": [{ "id": "dom-a", "name": "Workshop", "reachable": true }],
+        "devices": [{ "id": "dev-off", "domain": "dom-a", "name": "build-02", "online": false }],
+        "workspaces": [
+          {
+            "id": "ws-off",
+            "domain": "dom-a",
+            "device": "dev-off",
+            "repo": "fieldnotes",
+            "worktrees": [{ "id": "wt-off-main", "branch": "main", "main": true }, { "id": "wt-off-idle", "branch": "chore/ci", "main": false }]
+          }
+        ],
+        "sessions": [
+          {
+            "id": "s-off-1",
+            "domain": "dom-a",
+            "device": "dev-off",
+            "workspace": "ws-off",
+            "worktree": "wt-off-main",
+            "branch": "main",
+            "opened_at": "2026-12-07T01:00:00.000Z",
+            "archived_at": null,
+            "attention": "working",
+            "since": "2026-12-07T01:10:00.000Z"
+          },
+          {
+            "id": "s-off-2",
+            "domain": "dom-a",
+            "device": "dev-off",
+            "workspace": "ws-off",
+            "worktree": "wt-off-idle",
+            "branch": "chore/ci",
+            "opened_at": "2026-12-07T01:05:00.000Z",
+            "archived_at": null,
+            "attention": "idle",
+            "since": "2026-12-07T01:06:00.000Z"
+          }
+        ]
+      },
+      "expected": {
+        "groups": [
+          {
+            "domain": "dom-a",
+            "device": "dev-off",
+            "workspace": "ws-off",
+            "repo": "fieldnotes",
+            "branches": [
+              {
+                "worktree": "wt-off-main",
+                "branch": "main",
+                "session_ids": ["s-off-1"],
+                "lead_session_id": "s-off-1",
+                "default_expanded": true
+              },
+              {
+                "worktree": "wt-off-idle",
+                "branch": "chore/ci",
+                "session_ids": ["s-off-2"],
+                "lead_session_id": "s-off-2",
+                "default_expanded": false
+              }
+            ]
+          }
+        ],
+        "archived_ids": []
+      }
+    }
+  ]
+}

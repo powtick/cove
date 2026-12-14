@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 8567,
+      "session": "01a26c75-6a27-7d95-9dc9-1d0068af8e7a",
+      "action": "paste",
+      "text": "Use run_command with WaitMsBeforeAsync=1, asynchronous once on this exact command: cat ready; echo APPLE. A test host controls this named pipe. Reply STARTED immediately and do not wait or poll.",
+      "bytes": "G1syMDB+VXNlIHJ1bl9jb21tYW5kIHdpdGggV2FpdE1zQmVmb3JlQXN5bmM9MSwgYXN5bmNocm9ub3VzIG9uY2Ugb24gdGhpcyBleGFjdCBjb21tYW5kOiBjYXQgcmVhZHk7IGVjaG8gQVBQTEUuIEEgdGVzdCBob3N0IGNvbnRyb2xzIHRoaXMgbmFtZWQgcGlwZS4gUmVwbHkgU1RBUlRFRCBpbW1lZGlhdGVseSBhbmQgZG8gbm90IHdhaXQgb3IgcG9sbC4bWzIwMX4="
+    },
+    {
+      "at_ms": 8579,
+      "session": "01a26c75-6a27-7d95-9dc9-1d0068af8e7a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 23216,
+      "session": "01a26c75-6a27-7d95-9dc9-1d0068af8e7a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 23234,
+      "session": "01a26c75-6a27-7d95-9dc9-1d0068af8e7a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

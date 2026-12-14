@@ -1,0 +1,79 @@
+id: interaction.question
+version: 1.0.0
+status: preview
+level: session
+summary: Answer an agent's question from a client.
+
+requires: []
+
+adapter_requirements:
+  any:
+    - ["hook_hold:PermissionRequest", "input:respond"]
+    - ["screen", "terminal.write", "input:respond"]
+  conditions:
+    - Question types beyond what the parameters declare can be answered only at the terminal.
+
+params_schema: AnswerParams
+params:
+  multi_select:
+    type: boolean
+    optional: true
+    meaning: A question may take several options.
+  multi_question:
+    type: boolean
+    optional: true
+    meaning: Several questions may be asked at once.
+  free_text:
+    type: boolean
+    optional: true
+    meaning: An answer may be free text.
+
+methods:
+  - interaction/respond
+notifications: []
+events:
+  - interaction_opened
+  - interaction_updated
+
+errors:
+  stale_request: "`occurrence` is not the current one; nothing is answered."
+  interaction_resolving: Another answer is being handed to the agent (retryable).
+  already_resolved: The interaction already has a resolution; `data.current` is the one in effect.
+  invalid_params: Not exactly one answer per question, several options for a single choice, an empty required answer, or an option the question does not have; the state does not change.
+  unknown_interaction: No interaction with this id.
+  dialog_gone: Answering by keys, the question was no longer on screen.
+  capability_missing: The question is beyond what the parameters declare (several options, several questions, free text); it can be answered only at the terminal.
+
+behavior:
+  - The rules of `interaction.permission@1` hold; first answer wins, `occurrence`, correction from the agent's record, the terminal first, no decision taken for the user.
+  - Each question gets exactly one answer; a single choice takes one option; a required question cannot be left empty; otherwise `invalid_params`, and the state does not change.
+  - A question beyond what the parameters declare (several options, several questions, free text) is shown, but answerable only at the terminal; a client answer gets `capability_missing`.
+  - A parameter is set to true only once the recorded scenario for it passes.
+
+conformance:
+  suite: packages/conformance/src/capabilities/interaction.ts
+  cases:
+    - one answer per question, options from the question; the answer is typed
+    - a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only
+  related:
+    - "packages/conformance/test/repository.test.ts (a child question stays open through parent completion until the answer)"
+  missing:
+    - The shared rules (first answer wins, occurrence, the terminal first) for questions.
+
+scenarios:
+  - question
+  - question-subagent
+
+agents:
+  claude-code:
+    mark: ✅
+    note: "Only through the held hook: several choices, several questions and free text recorded."
+  codex:
+    mark: ⚠️
+    note: "0.167.0 has a numbered plan-mode dialog with one choice per question and free text. On 0.177.3 an asynchronous question takes a normal prompt."
+  agy:
+    mark: ✅
+    note: "Keys, one question at a time: a choice's number, several choices toggled then → or Enter, free text as `Write-in...`."
+
+degradation:
+  - Questions are still shown, with `answerable` not including `client`; clients say to answer in the terminal.

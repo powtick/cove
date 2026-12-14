@@ -1,0 +1,21 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The review command on an uncommitted change, to see the records it produces.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26c91-fd5c-7eda-8421-c595111d6485",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "session/action: ok"
+  ]
+}

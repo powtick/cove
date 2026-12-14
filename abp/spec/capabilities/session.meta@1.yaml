@@ -1,0 +1,51 @@
+id: session.meta
+version: 1.0.0
+status: preview
+level: session
+summary: Rename and archive a session on the ABP side, and write the product's own data into `Session.ext`.
+
+requires: []
+
+adapter_requirements: none (bridge logic)
+
+params: {}
+
+methods:
+  - session/set_meta
+notifications: []
+events:
+  - session_updated
+
+errors: {}
+
+behavior:
+  - Setting `title` makes `title_source = user`; titles from the agent or the bridge no longer overwrite it.
+  - "`title: null` drops the user's title; an earlier title is not restored, the next one from another source is taken."
+  - Setting `archived` sets `archived_at`, and `sessions/list` no longer lists the session by default.
+  - "`ext` merges by namespace key; a `null` value removes that key; other keys stay. The merged `ext` is carried in `SessionSummary.ext` as well."
+  - Only the ABP side changes; the agent's native session is never renamed.
+  - Changes reach every client through `session_updated`, and through `sessions/changed` for those watching the list.
+  - Metadata changes (and initial `Session.ext`) are recorded in the raw log so re-decoding a session preserves `Session.ext`, user-set titles and `archived_at`.
+
+conformance:
+  suite: packages/conformance/src/capabilities/sync.ts
+  cases:
+    - a user title is not overwritten; null gives it back; archived sessions leave the default list
+  related: []
+  missing: []
+
+scenarios: []
+
+agents:
+  claude-code:
+    mark: ✅
+  codex:
+    mark: ✅
+  agy:
+    mark: ✅
+  shell:
+    mark: ✅
+    note: The title and archive mark are bridge metadata, independent of any chat or input capability.
+
+degradation:
+  - Without it, clients show the title from the agent or the bridge and cannot archive; names and flags a client keeps for itself are not shared with other clients.

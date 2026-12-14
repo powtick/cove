@@ -1,0 +1,23 @@
+{
+  "name": "agent-bridge-protocol",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "bun tools/dev/src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "bun test",
+    "build": "tsc -b packages/*/tsconfig.build.json adapters/*/tsconfig.build.json",
+    "schema": "bun tools/codegen/schema.ts",
+    "codegen": "bun tools/codegen/swift.ts",
+    "format": "biome check --write --linter-enabled=false",
+    "lint": "biome ci",
+    "check:packages": "bun tools/package-check/check.ts",
+    "format:swift": "cd swift/AgentBridgeKit && swift format --in-place --recursive --parallel Package.swift Sources Tests",
+    "lint:swift": "cd swift/AgentBridgeKit && swift format lint --strict --recursive --parallel Package.swift Sources Tests",
+    "smoke:node": "node tools/node-smoke/smoke.mjs",
+    "test:node-sqlite": "node tools/dev/test/node-sqlite.mjs",
+    "record": "bun tools/dev/src/record/cli.ts",
+    "upgrade-check": "bun tools/fixtures/upgrade.ts"
+  }
+}

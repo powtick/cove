@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TurnUsage.json",
+  "type": "object",
+  "properties": {
+    "input_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "output_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "cache_read_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "cache_write_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "reasoning_tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "completeness": {
+      "type": "string",
+      "description": "Whether this is all of the turn's usage. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `partial`.",
+      "examples": [
+        "complete",
+        "partial",
+        "unavailable"
+      ]
+    },
+    "cost": {
+      "description": "Cost as the agent reported it. ABP never estimates; a product's own estimate goes into `Turn.ext`.",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ]
+    }
+  },
+  "required": [
+    "completeness"
+  ],
+  "description": "Token usage of a turn."
+}

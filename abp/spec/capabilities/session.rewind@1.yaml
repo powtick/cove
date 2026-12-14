@@ -1,0 +1,68 @@
+id: session.rewind
+version: 1.0.0
+status: preview
+level: session
+summary: Rewind the conversation to before a turn, optionally sending an edited input in its place; previewed first, then confirmed.
+
+requires: []
+
+adapter_requirements:
+  all: ["screen", "terminal.write", "input:rewind"]
+
+params_schema: RewindParams
+params:
+  files:
+    type: boolean
+    meaning: The agent can restore files too, so the preview offers `restore` as well as `keep`.
+
+methods:
+  - session/rewind
+notifications:
+  - session/reset
+events:
+  - input_updated
+
+errors:
+  preview_stale: The timeline changed since the preview; nothing is done.
+  unknown_turn: "`to` is not a turn of this session."
+  invalid_params: "`files` is not one of the options the preview offered."
+  not_idle: "The agent is working (a turn runs or an interaction waits) when the rewind is confirmed; `data.current` is the session's `state`; nothing is done. A client interrupts first."
+
+behavior:
+  - Two steps; the preview returns a token, the turns that would go, the file options and the withdrawn text, and the confirm carries the token. Rewinds happen only at whole-turn boundaries.
+  - A change to the timeline after the preview makes the confirm answer `preview_stale`, and nothing is done.
+  - After a confirmed rewind every subscriber gets `session/reset` with reason `rewound` and subscribes again; the timeline has a new epoch.
+  - With `resend`, the new input is sent right after the rewind, before any queued input.
+  - "`files` defaults to `keep`."
+  - A rewind done in the agent itself is reported by the decoder and also starts a new epoch.
+
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - "while the agent works, a rewind is refused with not_idle and the session's state, and nothing is typed"
+    - a rewind in the agent starts a new epoch without the removed turns; subscribers are told to subscribe again
+  related:
+    - "session.rewind@1 (races.ts): when the epoch changes, subscribers are told to subscribe again and a client back with a cursor of the old epoch gets a snapshot, never events of both epochs"
+  missing:
+    - A rewind confirmed from a client (the case rewinds in the agent).
+    - "`resend` goes out after the rewind and before queued inputs."
+    - Restoring files.
+
+scenarios:
+  - rewind
+  - rewind-remote
+  - edit-resend
+
+agents:
+  claude-code:
+    mark: ✅
+    note: "`/rewind`, the turn's prompt selected by its text; restores code where it changed."
+  codex:
+    mark: ✅
+    note: The transcript view (Esc Esc, ←, Enter); files are not restored.
+  agy:
+    mark: ✅
+    note: "`/rewind`, ↑ to the prompt, Enter; the conversation only (`files: false`); agy numbers its next step again from the rewind point."
+
+degradation:
+  - Without it, clients cannot rewind; the user rewinds in the terminal and clients follow through `session/reset`.

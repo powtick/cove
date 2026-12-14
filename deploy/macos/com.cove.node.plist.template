@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>__LABEL__</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>__COVE_BIN__</string>
+    <string>node</string>
+    <string>run</string>
+    <string>--node-dir</string>
+    <string>__NODE_DIR__</string>
+    <string>--home</string>
+    <string>__HOME__</string>
+  </array>
+
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
+
+  <key>KeepAlive</key>
+  <dict>
+    <key>PathState</key>
+    <dict>
+      <key>__NODE_DIR__/identity.json</key>
+      <true/>
+    </dict>
+  </dict>
+
+  <key>ProcessType</key>
+  <string>Interactive</string>
+
+  <key>ThrottleInterval</key>
+  <integer>2</integer>
+
+  <key>WorkingDirectory</key>
+  <string>__HOME__</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>CODEX_HOME</key>
+    <string>__CODEX_HOME__</string>
+    <key>HOME</key>
+    <string>__HOME__</string>
+    <key>PATH</key>
+    <string>__PATH__</string>
+    <key>COVE_NODE_DIR</key>
+    <string>__NODE_DIR__</string>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>__LOG_DIR__/node.stdout.log</string>
+
+  <key>StandardErrorPath</key>
+  <string>__LOG_DIR__/node.stderr.log</string>
+</dict>
+</plist>

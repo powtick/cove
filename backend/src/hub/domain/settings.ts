@@ -1,0 +1,49 @@
+// Domain settings (docs/architecture/tables.md `domain_settings`, api.md `domain/update_settings`): the checks the
+// schema cannot make, and the first values when the domain is made. Pure; whether the backup directory is writable
+// is asked of the file system by the caller (`dir_unwritable`).
+import type * as z from "zod";
+
+import { type BackupSettingsSchema, type ConnectionSettingsSchema, SETTING_DEFAULTS } from "../../ops/index.js";
+
+export type BackupSettings = z.infer<typeof BackupSettingsSchema>;
+export type ConnectionSettings = z.infer<typeof ConnectionSettingsSchema>;
+
+/** A setting that fails a check, by field name (`invalid_settings { field }`). */
+export interface SettingProblem {
+  readonly error: "invalid_settings";
+  readonly field: string;
+}
+
+/** The backup directory has to be an absolute path on the hub's device. */
+export function backupProblem(value: BackupSettings): SettingProblem | undefined {
+  if (!value.path.startsWith("/") || value.path.includes("\0")) return { error: "invalid_settings", field: "path" };
+  return undefined;
+}
+
+/** A domain name as stored: trimmed; `undefined` when nothing is left. */
+export function domainName(typed: string): string | undefined {
+  const name = typed.trim();
+  return name === "" ? undefined : name;
+}
+
+export interface InitialSettings {
+  readonly name: { readonly name: string };
+  readonly backup: BackupSettings;
+  readonly connection: ConnectionSettings;
+  readonly recovery: { readonly method: "random" | "passphrase" };
+}
+
+/** What `cove hub setup` writes: the defaults, backups under the data directory unless the hub's config says otherwise. */
+export function initialSettings(input: {
+  readonly name: string;
+  readonly backup_path: string;
+  readonly recovery: "random" | "passphrase";
+  readonly connection?: Partial<ConnectionSettings> | undefined;
+}): InitialSettings {
+  return {
+    name: { name: input.name },
+    backup: { ...SETTING_DEFAULTS.backup, path: input.backup_path },
+    connection: { ...SETTING_DEFAULTS.connection, ...input.connection },
+    recovery: { method: input.recovery },
+  };
+}

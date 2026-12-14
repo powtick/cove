@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InputReceipt.json",
+  "type": "object",
+  "properties": {
+    "input_id": {
+      "type": "string"
+    },
+    "state": {
+      "description": "`queued` or `sending` when newly accepted; for a repeated `input_id`, the current state.",
+      "$ref": "InputState.json"
+    },
+    "item": {
+      "description": "The user message, once delivered.",
+      "type": "string"
+    },
+    "replayed": {
+      "type": "boolean",
+      "description": "True when the same `input_id` was sent before; this is the existing receipt and nothing was typed."
+    },
+    "ext": {
+      "description": "Extension data of the input, verbatim.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "input_id",
+    "state",
+    "replayed"
+  ],
+  "description": "Answer to an input method: the input was accepted (stored), not yet delivered. Later changes arrive as `input_updated`."
+}

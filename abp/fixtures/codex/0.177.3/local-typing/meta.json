@@ -1,0 +1,21 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Text typed locally and left in the input box (the input draft), while a client attached to the terminal sends input that is not typed (no terminal.input@1 for an untested version); then the text is cleared.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c76-5695-71c6-a9d8-252125321d72",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "a client's prompt over the draft: accepted, then queued"
+  ]
+}

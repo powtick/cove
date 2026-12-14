@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LaunchSpec.json",
+  "type": "object",
+  "properties": {
+    "program": {
+      "type": "string",
+      "description": "Executable name or path."
+    },
+    "args": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Arguments."
+    },
+    "env": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Environment variables to add (always `ABP_SESSION_ID`)."
+    },
+    "cwd": {
+      "description": "Working directory.",
+      "type": "string"
+    },
+    "framing": {
+      "description": "Framing of the agent connection on stdin/stdout; absent for terminal launches.",
+      "$ref": "Framing.json"
+    }
+  },
+  "required": [
+    "program",
+    "args",
+    "env"
+  ],
+  "description": "What to run, as data. Where and how it runs is the product's choice; the product connects a PTY (terminal form) or stdin/stdout (structured forms). Never anything that writes the user's global configuration."
+}

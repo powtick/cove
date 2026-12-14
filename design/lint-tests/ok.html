@@ -1,0 +1,15 @@
+<!-- expect: H5=0 H6=0 H9=0 H14=0 H15=0   正对照：中文只在注释里，界面文字从文字表取 -->
+<style>
+:root{
+  --a:#fff; --b:rgba(0,0,0,.1);
+}
+/* motion: Question card / permission card appearing */
+.card.enter{animation:rise var(--t-enter) var(--ease-out)}
+.x{color:var(--a);transition:none}
+.frame{background:#000} /* lint:frame 画框 */
+</style>
+<div id="app" aria-label=""></div>
+<script type="module">
+import { t } from "./i18n.js"; // 注释里可以写中文
+if(!a&&b!==c)x(t("search"))
+</script>

@@ -1,0 +1,535 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "KnownItemBody.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "user_message"
+        },
+        "text": {
+          "type": "string",
+          "description": "What the user wrote, without the agent's own wrapping and injected context."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "Attachment.json"
+          }
+        },
+        "input_id": {
+          "description": "The client input this message delivered, when matched (local terminal typing has none).",
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string",
+          "description": "Route it took: `prompt` (started a turn), `steer` (joined the running turn), `queued` (waited and started the next turn). Absent when unknown. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+          "examples": [
+            "prompt",
+            "steer",
+            "queued"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "description": "Who entered it: `client` (an ABP client), `terminal` (typed locally), `agent` (another agent, as recorded by the agent itself), `system` (injected, for example a background task waking the agent). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `terminal`.",
+          "examples": [
+            "client",
+            "terminal",
+            "agent",
+            "system"
+          ]
+        },
+        "from": {
+          "description": "For `origin: agent`: which agent or session it came from, as the agent's own records say.",
+          "type": "object",
+          "properties": {
+            "session": {
+              "type": "string"
+            },
+            "agent": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "type",
+        "text",
+        "origin"
+      ],
+      "description": "A user message."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "agent_message"
+        },
+        "text": {
+          "type": "string",
+          "description": "Markdown."
+        },
+        "phase": {
+          "type": "string",
+          "description": "Progress notes or the final answer. Absent when the agent does not tell them apart. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+          "examples": [
+            "commentary",
+            "final"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "description": "Text from the agent."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "reasoning"
+        },
+        "text": {
+          "description": "Reasoning text, as far as available.",
+          "type": "string"
+        },
+        "summary": {
+          "type": "boolean",
+          "description": "`text` is a summary, not the original."
+        },
+        "redacted": {
+          "description": "There was reasoning but its text is not available.",
+          "type": "boolean"
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "summary"
+      ],
+      "description": "The agent's reasoning."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "tool_call"
+        },
+        "call_id": {
+          "type": "string",
+          "description": "Native call id; adapters derive one from the position when the agent has none."
+        },
+        "name": {
+          "type": "string",
+          "description": "Native tool name."
+        },
+        "kind": {
+          "$ref": "ToolKind.json"
+        },
+        "title": {
+          "type": "string",
+          "description": "One-line title: `Run npm test`, `Edit src/a.ts`."
+        },
+        "status": {
+          "$ref": "ToolStatus.json"
+        },
+        "input": {
+          "default": null,
+          "description": "Tool input, verbatim; `null` when only the result is known.",
+          "$ref": "JsonValue.json"
+        },
+        "locations": {
+          "description": "Files the call touches.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "$ref": "Path.json"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "path"
+            ]
+          }
+        },
+        "content": {
+          "description": "Normalized result blocks.",
+          "type": "array",
+          "items": {
+            "$ref": "ToolContent.json"
+          }
+        },
+        "output": {
+          "description": "Verbatim output, when it cannot be normalized.",
+          "$ref": "Bounded.json"
+        },
+        "error": {
+          "description": "Why it failed.",
+          "type": "string"
+        },
+        "interaction": {
+          "description": "The approval interaction of this call.",
+          "type": "string"
+        },
+        "subagent": {
+          "description": "For `task`: the sub-agent.",
+          "$ref": "SubagentInfo.json"
+        },
+        "mcp": {
+          "description": "For MCP tools: server and tool.",
+          "type": "object",
+          "properties": {
+            "server": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "server",
+            "tool"
+          ]
+        },
+        "background": {
+          "description": "Started in the background.",
+          "type": "boolean"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+        },
+        "ended_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+        },
+        "duration_ms": {
+          "description": "Duration as the agent recorded it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "call_id",
+        "name",
+        "kind",
+        "title",
+        "status"
+      ],
+      "description": "A tool call. A result that arrives later updates the same item (`rev` + 1)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "Source of a notification. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `background`.",
+          "examples": [
+            "background",
+            "monitor",
+            "schedule",
+            "subagent"
+          ]
+        },
+        "task": {
+          "description": "Background task id, when known.",
+          "type": "string"
+        },
+        "agent": {
+          "description": "Sub-agent id, when known.",
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "background_event"
+        },
+        "text": {
+          "type": "string",
+          "description": "The visible notification, without agent-specific wrappers."
+        },
+        "seq": {
+          "description": "Monitor event number within this task, starting at 1.",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "type",
+        "text"
+      ],
+      "description": "A background notification received in this turn, including the one that woke it."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "plan_document"
+        },
+        "text": {
+          "type": "string",
+          "description": "Markdown."
+        },
+        "path": {
+          "description": "Where the agent wrote the plan as a file.",
+          "$ref": "Path.json"
+        },
+        "status": {
+          "type": "string",
+          "description": "Plan status. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `proposed`.",
+          "examples": [
+            "proposed",
+            "approved",
+            "rejected",
+            "superseded"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "description": "A plan written in plan mode (not a to-do list)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "compaction"
+        },
+        "trigger": {
+          "type": "string",
+          "description": "What started it. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `auto`.",
+          "examples": [
+            "manual",
+            "auto"
+          ]
+        },
+        "tokens_before": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tokens_after": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "trigger"
+      ],
+      "description": "The context was compacted."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "boundary"
+        },
+        "kind": {
+          "type": "string",
+          "description": "What happened: context `clear`ed, `resume` of an older native session, `fork`, `rewind`, or the native id changed for another reason. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `native_changed`.",
+          "examples": [
+            "clear",
+            "resume",
+            "fork",
+            "rewind",
+            "native_changed"
+          ]
+        },
+        "native_id": {
+          "description": "Native id after the boundary.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "kind"
+      ],
+      "description": "A divider on the timeline."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "config_changed"
+        },
+        "key": {
+          "type": "string",
+          "description": "Config option id: `model`, `effort`, `mode`, …"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "key",
+        "to"
+      ],
+      "description": "A config option changed."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "notice"
+        },
+        "level": {
+          "type": "string",
+          "description": "Severity. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `info`.",
+          "examples": [
+            "info",
+            "warning"
+          ]
+        },
+        "name": {
+          "description": "Stable name: `hook_error`, `command_output`, `interrupted`, … (open).",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "level",
+        "text"
+      ],
+      "description": "Something to show on the timeline, for example the output of a local command."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "error"
+        },
+        "name": {
+          "type": "string",
+          "description": "`api_error`, `overloaded`, `rate_limited`, `usage_limit`, `auth`, `context_full`, `refusal`, `internal`, … (open)."
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "resets_at": {
+          "description": "For usage limits: when it resets, when it can be expressed in UTC.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "resets_text": {
+          "description": "The reset time as shown, when it cannot be converted.",
+          "type": "string"
+        },
+        "ends_turn": {
+          "description": "Whether the error ended the turn. Default true.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "name",
+        "message"
+      ],
+      "description": "An error from the agent."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "card"
+        },
+        "kind": {
+          "type": "string",
+          "description": "`review`, `goal`, `_<ns>.<x>`, … (open). Unknown kinds render as a generic card."
+        },
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "description": "Markdown."
+        },
+        "data": {
+          "description": "Structured details, interpreted by `kind`; clients may ignore them.",
+          "$ref": "JsonObject.json"
+        },
+        "actions": {
+          "description": "Agent actions offered on the card (`AgentAction.id`).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "kind",
+        "text"
+      ],
+      "description": "Output of an agent feature that has no type of its own."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "interaction"
+        },
+        "interaction": {
+          "type": "string",
+          "description": "Interaction id."
+        }
+      },
+      "required": [
+        "type",
+        "interaction"
+      ],
+      "description": "Where an interaction sits on the timeline."
+    }
+  ]
+}

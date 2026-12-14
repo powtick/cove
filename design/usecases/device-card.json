@@ -1,0 +1,336 @@
+{
+  "version": 1,
+  "topic": "device-card",
+  "description": "Deriving role cards (hub / node / client), status, update badges, visible agent icons, resource ownership, and control visibility from ops/ Device.",
+  "cases": [
+    {
+      "id": "hub-and-node-online-with-mixed-agents-and-backup-failed",
+      "description": "Hub+node device produces both hub and node cards; resources attach to the node card once; uninstalled agents are omitted; unlogged installed agents are dimmed; the hub device cannot remove its node.",
+      "input": {
+        "caller_member": "0190a8f0-0000-7000-8000-000000000010",
+        "hub_reachable": true,
+        "backup_failed": true,
+        "hub_update": "done",
+        "device": {
+          "id": "0190a8f0-0000-7000-8000-000000000020",
+          "name": "Mac mini",
+          "platform": "macos",
+          "arch": "arm64",
+          "os_version": "26.1",
+          "model": "Mac mini",
+          "is_hub": true,
+          "hub": { "version": "0.3.0", "install": "docker" },
+          "node": {
+            "version": "0.3.0",
+            "online": true,
+            "last_seen_at": "2026-12-07T02:00:00.000Z",
+            "update": "done",
+            "agents": [
+              {
+                "agent": "claude-code",
+                "name": "Claude Code",
+                "installed": true,
+                "installable": true,
+                "version": "2.1.12",
+                "login": { "state": "ok", "method": "subscription" },
+                "checked_at": "2026-12-07T01:58:00.000Z"
+              },
+              {
+                "agent": "codex",
+                "name": "Codex",
+                "installed": false,
+                "installable": true,
+                "login": { "state": "required" },
+                "checked_at": "2026-12-07T01:58:00.000Z"
+              },
+              {
+                "agent": "agy",
+                "name": "agy",
+                "installed": true,
+                "installable": true,
+                "version": "1.5.21",
+                "login": { "state": "required" },
+                "checked_at": "2026-12-07T01:58:00.000Z"
+              }
+            ]
+          },
+          "clients": [],
+          "resources": {
+            "cpu": { "per_core": [20, 24], "load": [1.0, 0.9, 0.8] },
+            "memory": { "used_bytes": 10737418240, "total_bytes": 34359738368 },
+            "disk": { "used_bytes": 107374182400, "total_bytes": 549755813888, "free_bytes": 442381631488 },
+            "uptime_s": 86400,
+            "sampled_at": "2026-12-07T02:00:00.000Z"
+          },
+          "online": true,
+          "last_seen_at": "2026-12-07T02:00:00.000Z",
+          "local": false,
+          "version": 2
+        }
+      },
+      "expected": {
+        "roles": ["hub", "node"],
+        "usage_role": "node",
+        "hub_card": {
+          "status": "online",
+          "dimmed": false,
+          "show_backup_failed": true,
+          "update_badge": "updated"
+        },
+        "node_card": {
+          "status": "online",
+          "dimmed": false,
+          "wire": "solid",
+          "show_resources": true,
+          "update_badge": "updated",
+          "tags": [],
+          "agents": [{ "agent": "claude-code", "dimmed": false }, { "agent": "agy", "dimmed": true }],
+          "controls": {
+            "can_rename": true,
+            "can_manage_agents": true,
+            "can_remove_node": false
+          }
+        },
+        "client_cards": []
+      }
+    },
+    {
+      "id": "local-node-and-current-client-updating",
+      "description": "Local MacBook Pro holds node and current client roles; current client cannot be revoked; node shows local tag and updating badge.",
+      "input": {
+        "caller_member": "0190a8f0-0000-7000-8000-000000000010",
+        "hub_reachable": true,
+        "backup_failed": false,
+        "hub_update": null,
+        "device": {
+          "id": "0190a8f0-0000-7000-8000-000000000021",
+          "name": "MacBook Pro",
+          "platform": "macos",
+          "arch": "arm64",
+          "os_version": "26.1",
+          "model": "MacBook Pro",
+          "is_hub": false,
+          "node": {
+            "version": "0.2.0",
+            "online": true,
+            "last_seen_at": "2026-12-07T02:00:00.000Z",
+            "update": "updating",
+            "agents": [
+              {
+                "agent": "claude-code",
+                "name": "Claude Code",
+                "installed": true,
+                "installable": true,
+                "version": "2.1.12",
+                "login": { "state": "ok" },
+                "checked_at": "2026-12-07T01:59:00.000Z"
+              }
+            ]
+          },
+          "clients": [
+            {
+              "id": "0190a8f0-0000-7000-8000-000000000030",
+              "kind": "desktop",
+              "app_version": "0.2.0",
+              "member": "0190a8f0-0000-7000-8000-000000000010",
+              "paired_at": "2026-11-27T02:00:00.000Z",
+              "last_seen_at": "2026-12-07T02:00:00.000Z",
+              "online": true,
+              "current": true
+            }
+          ],
+          "resources": {
+            "cpu": { "per_core": [30, 50], "load": [1.5, 1.2, 1.0] },
+            "memory": { "used_bytes": 21474836480, "total_bytes": 38654705664 },
+            "disk": { "used_bytes": 429496729600, "total_bytes": 1073741824000, "free_bytes": 644245094400 },
+            "uptime_s": 172800,
+            "sampled_at": "2026-12-07T02:00:00.000Z"
+          },
+          "online": true,
+          "last_seen_at": "2026-12-07T02:00:00.000Z",
+          "local": true,
+          "version": 1
+        }
+      },
+      "expected": {
+        "roles": ["node", "client"],
+        "usage_role": "node",
+        "hub_card": null,
+        "node_card": {
+          "status": "online",
+          "dimmed": false,
+          "wire": "solid",
+          "show_resources": true,
+          "update_badge": "updating",
+          "tags": ["local"],
+          "agents": [{ "agent": "claude-code", "dimmed": false }],
+          "controls": {
+            "can_rename": true,
+            "can_manage_agents": true,
+            "can_remove_node": true
+          }
+        },
+        "client_cards": [
+          {
+            "id": "0190a8f0-0000-7000-8000-000000000030",
+            "is_current": true,
+            "can_revoke": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "offline-node-hides-resources-and-agents",
+      "description": "Offline node dims the card, uses dashed wire, hides resources/agents/update badge, and disables live agent management while allowing rename/remove.",
+      "input": {
+        "caller_member": "0190a8f0-0000-7000-8000-000000000010",
+        "hub_reachable": true,
+        "backup_failed": false,
+        "hub_update": null,
+        "device": {
+          "id": "0190a8f0-0000-7000-8000-000000000022",
+          "name": "build-01",
+          "platform": "linux",
+          "arch": "x64",
+          "os_version": "Ubuntu 24.04",
+          "is_hub": false,
+          "node": {
+            "version": "0.2.0",
+            "online": false,
+            "last_seen_at": "2026-12-06T02:00:00.000Z",
+            "update": "failed",
+            "agents": [
+              {
+                "agent": "claude-code",
+                "name": "Claude Code",
+                "installed": true,
+                "installable": true,
+                "version": "2.1.12",
+                "login": { "state": "ok" },
+                "checked_at": "2026-12-06T02:00:00.000Z"
+              }
+            ]
+          },
+          "clients": [],
+          "online": false,
+          "last_seen_at": "2026-12-06T02:00:00.000Z",
+          "local": false,
+          "version": 1
+        }
+      },
+      "expected": {
+        "roles": ["node"],
+        "usage_role": "node",
+        "hub_card": null,
+        "node_card": {
+          "status": "offline",
+          "dimmed": true,
+          "wire": "dashed",
+          "show_resources": false,
+          "update_badge": null,
+          "tags": [],
+          "agents": [],
+          "controls": {
+            "can_rename": true,
+            "can_manage_agents": false,
+            "can_remove_node": true
+          }
+        },
+        "client_cards": []
+      }
+    },
+    {
+      "id": "hub-unreachable-dims-cards-hides-resources-and-disables-controls",
+      "description": "When hub is unreachable, cards dim with dashed wires, hide resources, backup failure, and update badges, and disable all controls.",
+      "input": {
+        "caller_member": "0190a8f0-0000-7000-8000-000000000010",
+        "hub_reachable": false,
+        "backup_failed": true,
+        "hub_update": "failed",
+        "device": {
+          "id": "0190a8f0-0000-7000-8000-000000000023",
+          "name": "iPhone",
+          "platform": "ios",
+          "os_version": "26.1",
+          "model": "iPhone",
+          "is_hub": false,
+          "clients": [
+            {
+              "id": "0190a8f0-0000-7000-8000-000000000031",
+              "kind": "ios",
+              "app_version": "0.2.0",
+              "member": "0190a8f0-0000-7000-8000-000000000010",
+              "paired_at": "2026-12-01T02:00:00.000Z",
+              "last_seen_at": "2026-12-07T01:54:00.000Z",
+              "online": false,
+              "current": false
+            }
+          ],
+          "online": false,
+          "last_seen_at": "2026-12-07T01:54:00.000Z",
+          "local": false,
+          "version": 1
+        }
+      },
+      "expected": {
+        "roles": ["client"],
+        "usage_role": null,
+        "hub_card": null,
+        "node_card": null,
+        "client_cards": [
+          {
+            "id": "0190a8f0-0000-7000-8000-000000000031",
+            "is_current": false,
+            "can_revoke": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "own-other-client-can-be-revoked-when-hub-reachable",
+      "input": {
+        "caller_member": "0190a8f0-0000-7000-8000-000000000010",
+        "hub_reachable": true,
+        "backup_failed": false,
+        "hub_update": null,
+        "device": {
+          "id": "0190a8f0-0000-7000-8000-000000000023",
+          "name": "iPhone",
+          "platform": "ios",
+          "os_version": "26.1",
+          "model": "iPhone",
+          "is_hub": false,
+          "clients": [
+            {
+              "id": "0190a8f0-0000-7000-8000-000000000031",
+              "kind": "ios",
+              "app_version": "0.2.0",
+              "member": "0190a8f0-0000-7000-8000-000000000010",
+              "paired_at": "2026-12-01T02:00:00.000Z",
+              "last_seen_at": "2026-12-07T01:54:00.000Z",
+              "online": false,
+              "current": false
+            }
+          ],
+          "online": false,
+          "last_seen_at": "2026-12-07T01:54:00.000Z",
+          "local": false,
+          "version": 1
+        }
+      },
+      "expected": {
+        "roles": ["client"],
+        "usage_role": null,
+        "hub_card": null,
+        "node_card": null,
+        "client_cards": [
+          {
+            "id": "0190a8f0-0000-7000-8000-000000000031",
+            "is_current": false,
+            "can_revoke": true
+          }
+        ]
+      }
+    }
+  ]
+}

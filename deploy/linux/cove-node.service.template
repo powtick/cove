@@ -1,0 +1,20 @@
+[Unit]
+Description=Cove Node Daemon
+ConditionPathExists=__NODE_DIR__/identity.json
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart="__COVE_BIN__" node run --node-dir "__NODE_DIR__" --home "__HOME__"
+WorkingDirectory=__HOME__
+Environment="CODEX_HOME=__CODEX_HOME__"
+Environment="HOME=__HOME__"
+Environment="PATH=__PATH__"
+Environment="COVE_NODE_DIR=__NODE_DIR__"
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

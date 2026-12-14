@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RespondParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "interaction": {
+      "type": "string"
+    },
+    "occurrence": {
+      "type": "string",
+      "description": "The occurrence the client saw; another one gives `stale_request`."
+    },
+    "option": {
+      "description": "Permission, plan approval, dialog: the option id.",
+      "type": "string"
+    },
+    "answers": {
+      "description": "Questions: one answer each.",
+      "type": "array",
+      "items": {
+        "$ref": "Answer.json"
+      }
+    },
+    "values": {
+      "description": "Form: values by field id.",
+      "$ref": "JsonObject.json"
+    },
+    "action": {
+      "description": "Form: overall action. Default `accept`.",
+      "type": "string",
+      "enum": [
+        "accept",
+        "decline",
+        "cancel"
+      ]
+    },
+    "reason": {
+      "description": "Reason or feedback; dropped where the capability's `accepts_reason` is false.",
+      "type": "string"
+    },
+    "allow_persist": {
+      "description": "The user confirmed an option that writes configuration.",
+      "type": "boolean"
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    },
+    "ext": {
+      "description": "Becomes `resolution.ext`.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "session",
+    "interaction",
+    "occurrence"
+  ],
+  "description": "Parameters of `interaction/respond`."
+}

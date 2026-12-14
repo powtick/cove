@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BackgroundState.json",
+  "type": "object",
+  "properties": {
+    "count": {
+      "description": "Unfinished top-level work, including waits. Count a background sub-agent once.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "tasks": {
+      "description": "Unfinished work for which details are available.",
+      "not": {
+        "type": "array",
+        "contains": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "completed",
+                "failed",
+                "cancelled"
+              ]
+            }
+          }
+        }
+      },
+      "type": "array",
+      "items": {
+        "$ref": "BackgroundTask.json"
+      }
+    },
+    "ended": {
+      "description": "Most recently ended tasks, newest first. Each has a terminal status.",
+      "allOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "not": {
+                  "const": "running"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "examples": [
+        [
+          {
+            "id": "job",
+            "kind": "shell",
+            "status": "completed",
+            "exit_code": 0
+          }
+        ]
+      ],
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "$ref": "BackgroundTask.json"
+      }
+    },
+    "incomplete": {
+      "description": "The list is incomplete: tasks not listed may still run.",
+      "type": "boolean"
+    },
+    "unordered": {
+      "description": "The native launch order of tasks is unverified. Independent of list completeness. Absent means false.",
+      "type": "boolean"
+    }
+  },
+  "description": "Background work independent of the foreground turn."
+}

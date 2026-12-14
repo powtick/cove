@@ -1,0 +1,11 @@
+{"seq":1,"channel":"osc","observed_at":"2026-12-12T23:00:44.077Z","label":"blocked","data":{"text":"state=blocked:kind=auth:app=antigravity:msg=U2lnbiBpbiByZXF1aXJlZA=="},"term_seq":4}
+{"seq":2,"channel":"screen","observed_at":"2026-12-12T23:00:49.064Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":false}}"},"term_seq":23}
+{"seq":3,"channel":"osc","observed_at":"2026-12-12T23:00:52.816Z","label":"idle","data":{"text":"state=idle:app=antigravity"},"term_seq":37}
+{"seq":4,"channel":"screen","observed_at":"2026-12-12T23:00:52.821Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":true},\"observed\":{\"version\":\"1.5.30\",\"model\":\"gemini-4-neon-low\",\"effort\":\"low\",\"mode\":\"default\"},\"busy\":false}"},"term_seq":38}
+{"seq":5,"channel":"input","observed_at":"2026-12-12T23:00:52.822Z","label":"local_input","data":{"text":"{\"kind\":\"local_input\"}"},"term_seq":38}
+{"seq":6,"channel":"screen","observed_at":"2026-12-12T23:00:53.131Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":false,\"text\":\"/\"},\"observed\":{\"version\":\"1.5.30\"},\"busy\":false}"},"term_seq":39}
+{"seq":7,"channel":"screen","observed_at":"2026-12-12T23:00:54.396Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":false,\"text\":\"/hel\"},\"observed\":{\"version\":\"1.5.30\"},\"busy\":false}"},"term_seq":41}
+{"seq":8,"channel":"input","observed_at":"2026-12-12T23:00:55.463Z","label":"local_input","data":{"text":"{\"kind\":\"local_input\"}"},"term_seq":42}
+{"seq":9,"channel":"screen","observed_at":"2026-12-12T23:00:55.840Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":true},\"observed\":{\"version\":\"1.5.30\",\"model\":\"gemini-4-neon-low\",\"effort\":\"low\",\"mode\":\"auto\"},\"busy\":false}"},"term_seq":43}
+{"seq":10,"channel":"osc","observed_at":"2026-12-12T23:00:56.271Z","label":"idle","data":{"text":"state=idle:app=antigravity"},"term_seq":46}
+{"seq":11,"channel":"screen","observed_at":"2026-12-12T23:00:56.574Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":true},\"observed\":{\"version\":\"1.5.30\"},\"busy\":false}"},"term_seq":46}

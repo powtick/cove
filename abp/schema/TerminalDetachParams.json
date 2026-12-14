@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalDetachParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Parameters of `terminal/detach`."
+}

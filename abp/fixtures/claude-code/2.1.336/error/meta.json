@@ -1,0 +1,21 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A tool fails (a command that exits non-zero); the agent reports it.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26c84-1a30-7e79-a226-1b460dc086fb",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "API errors cannot be triggered on demand here: only a failing tool is recorded"
+  ]
+}

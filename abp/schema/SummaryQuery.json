@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SummaryQuery.json",
+  "type": "object",
+  "properties": {
+    "host": {
+      "type": "string"
+    },
+    "workspace": {
+      "type": "string"
+    },
+    "archived": {
+      "description": "true: only archived; false: only not archived; absent: both.",
+      "type": "boolean"
+    },
+    "before": {
+      "description": "Page token.",
+      "type": "string"
+    },
+    "limit": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "limit"
+  ],
+  "description": "A query of the summary table."
+}

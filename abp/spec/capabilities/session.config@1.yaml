@@ -1,0 +1,71 @@
+id: session.config
+version: 1.0.0
+status: preview
+level: session
+summary: Change the model, the reasoning effort, the permission mode and other settings of a running session.
+
+requires: []
+
+adapter_requirements:
+  conditions:
+    - Each setting in `Session.config` says whether it is `settable` and how it `applies` (`now` or `restart`).
+    - "`now` settings need `input:set_config`, using only routes that never write the user's global configuration."
+    - "`restart` settings need `bridge.lifecycle@1`, an `input:exit` step machine, and a session the bridge started."
+
+params: {}
+
+methods:
+  - session/set_config
+notifications: []
+events:
+  - session_updated
+  - item_added
+
+errors:
+  timed_out: A `now` change could not be confirmed from the agent's record or the screen; `value_source` is unchanged.
+  invalid_params: An unknown setting, or a value that is not one of its choices.
+  not_idle: The setting cannot be applied during the current turn, or a restart is already applying a setting.
+  action_unavailable: The setting is not `settable` now.
+  not_resumable: A `restart` setting, but the agent's own session id is not known.
+
+behavior:
+  - "A permission mode choice with full_access: true identifies the agent’s full access mode. At most one per option. Absence means false. Display the supplied label."
+  - A `now` setting answers success only after the agent's own record or the screen shows the new value; otherwise `timed_out`, and `value_source` stays as it was.
+  - A `restart` setting waits for the turn to end and the queue to drain, lets the agent exit and resumes the same native session with the new launch settings; the session id stays, the `run` changes, and the result says `restarted`.
+  - The new launch settings carry the changed value and the current values of other restart settings and settings explicitly advertised by the host for launch. This keeps the session's permissions and model settings across the restart.
+  - When a decoder reports a setting without choices, the bridge can fill them from the host's advertised launch choices for that setting.
+  - The permission mode from launch remains visible until the agent reports a mode, even if the model or effort arrives first.
+  - An in-place strategy that needs an idle agent refuses with `not_idle` before it types into a running turn.
+  - Inputs that arrive during a restart are queued.
+  - No route writes the user's global default configuration; scenarios compare the configuration files before and after.
+  - The bridge pauses the session's input queue while it changes a setting, so a late Enter never lands on a picker.
+  - The result carries the whole `config`, because the agent may change other settings too.
+  - Modes the agent does not have are never imitated (for example by answering permission requests automatically).
+
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - a setting is changed in the running agent and confirmed by its record
+  related: []
+  missing:
+    - "`timed_out` when the change is not confirmed, with `value_source` unchanged."
+    - A `restart` setting, with the session id kept and inputs queued meanwhile.
+
+scenarios:
+  - set-mode
+  - set-model
+  - set-effort
+
+agents:
+  claude-code:
+    mark: ✅
+    note: "`now`: the permission mode (Shift+Tab, confirmed by the status line), the effort (the `/model` picker's `s`, this session only); `restart`: the model (`--model`). `/model` and `/effort` with an argument save the user's default and are not used."
+  codex:
+    mark: ✅
+    note: "All `now`, confirmed by the screen: the model and the effort through the `/model` picker's `s` (this session only), the permission preset through `/permissions`, plan mode (`collaboration`) with Shift+Tab. Max can be under Advanced Reasoning."
+  agy:
+    mark: ✅
+    note: "`now`: the agent mode with Shift+Tab, confirmed by the status line; `restart`: the model and the effort (`--model <model>-<effort>`; `/model` and `/effort` write the default)."
+
+degradation:
+  - Without it, clients show `Session.config` read-only; settings are changed in the terminal.

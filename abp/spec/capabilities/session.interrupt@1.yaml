@@ -1,0 +1,58 @@
+id: session.interrupt
+version: 1.0.0
+status: preview
+level: session
+summary: Stop the turn in progress.
+
+requires: []
+
+adapter_requirements:
+  all: ["terminal.write", "screen", "input:interrupt", "osc"]
+
+params: {}
+
+methods:
+  - session/interrupt
+notifications: []
+events:
+  - turn_updated
+  - interaction_updated
+  - session_updated
+
+errors:
+  not_working: The agent is not working, or `turn` names a turn that has already ended; no key is pressed.
+  only_background: Only background work is left; there is no foreground turn to stop.
+
+behavior:
+  - When the agent is not working, `not_working`, and no key is pressed.
+  - The turn records the first interrupt action as interrupt.at and carries its optional request ext verbatim in interrupt.ext. Subscribers and history retain it when the outcome is unknown.
+  - The empty result means the interrupt keys were pressed; the outcome comes with `turn_updated`.
+  - After an interrupt the turn ends `interrupted` (with evidence) or `unknown`; its pending interactions become `cancelled`; the queue pauses.
+  - An interrupt never makes an idle agent exit, and never opens the rewind picker.
+
+conformance:
+  suite: packages/conformance/src/capabilities/input.ts
+  cases:
+    - "not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue pauses"
+  related: []
+  missing:
+    - "`only_background` when only background work is left."
+    - The turn ends `unknown` when there is no evidence of the interrupt.
+
+scenarios:
+  - interrupt
+  - interrupt-with-background
+
+agents:
+  claude-code:
+    mark: ✅
+    note: Esc; the session record has an interrupt marker.
+  codex:
+    mark: ✅
+    note: Esc; `turn_aborted` and the `Interrupt` hook.
+  agy:
+    mark: ✅
+    note: "Esc, only while it works; OSC 7501 going to `idle` is the only evidence."
+
+degradation:
+  - Without it, clients cannot stop a turn; they send the user to the terminal (or to `terminal.input@1`).

@@ -1,0 +1,3 @@
+{"type":"terminal_write","session":"01a26c76-5695-71c6-a9d8-252125321d72","bytes":"G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5OiBmcm9tIGEgY2xpZW50G1syMDF+","durable":true}
+{"type":"terminal_write","session":"01a26c76-5695-71c6-a9d8-252125321d72","bytes":"DQ=="}
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}

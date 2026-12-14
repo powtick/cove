@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InputPart.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "description": "Text."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "file"
+        },
+        "path": {
+          "type": "string",
+          "description": "Path relative to the workspace root."
+        }
+      },
+      "required": [
+        "type",
+        "path"
+      ],
+      "description": "A reference to a workspace file (`input.mentions@1`); the adapter writes it the agent's way (`@path`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "image"
+        },
+        "ref": {
+          "type": "string",
+          "description": "Opaque reference from the product's upload."
+        },
+        "mime": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ref",
+        "mime"
+      ],
+      "description": "An image (`input.attachments@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "attachment"
+        },
+        "ref": {
+          "type": "string",
+          "description": "Opaque reference from the product's upload."
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ref",
+        "name"
+      ],
+      "description": "Another file (`input.attachments@1`)."
+    }
+  ],
+  "description": "One part of an input. Parts of unknown types are refused with `invalid_params`."
+}

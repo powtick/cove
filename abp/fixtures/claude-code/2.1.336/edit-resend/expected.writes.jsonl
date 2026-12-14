@@ -1,0 +1,17 @@
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"G103NTAxOz8H"}
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h5","status":200,"headers":{},"body":""}
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"G1syMDB+L3Jld2luZBtbMjAxfg==","durable":true}
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"DQ=="}
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"G1tB"}
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"DQ=="}
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"MQ=="}
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"FQ=="}
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5OiBlZGl0ZWQbWzIwMX4="}
+{"type":"terminal_write","session":"01a26c86-3105-7a9a-95ae-db56924d1e82","bytes":"DQ=="}
+{"type":"hook_response","hook_id":"h6","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h7","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h8","status":200,"headers":{},"body":""}

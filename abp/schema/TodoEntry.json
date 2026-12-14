@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TodoEntry.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Entry id, when the agent gives one.",
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "description": "What to do."
+    },
+    "status": {
+      "type": "string",
+      "description": "Entry status. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `pending`.",
+      "examples": [
+        "pending",
+        "in_progress",
+        "completed",
+        "cancelled"
+      ]
+    },
+    "active_text": {
+      "description": "How to say it while in progress (`Running the tests`).",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text",
+    "status"
+  ],
+  "description": "One entry of a to-do list."
+}

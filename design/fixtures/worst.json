@@ -1,0 +1,1443 @@
+{
+  "now": "2026-12-05T10:30:00Z",
+  "time_zone": "UTC",
+  "domains": [
+    {
+      "id": "studio",
+      "name": "工坊",
+      "profile": {
+        "name": "林间小屋的米拉（周末才开机的那台 Mac mini）"
+      }
+    },
+    {
+      "id": "lab",
+      "name": "远程构建与基准测试集群实验室",
+      "profile": {
+        "name": "mchen",
+        "photo": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23C9D6EA'/><circle cx='46' cy='18' r='8' fill='%23F2C46D'/><path d='M0 50 L20 26 L34 42 L44 32 L64 52 V64 H0Z' fill='%235B6B8C'/><path d='M0 58 L16 44 L30 56 L46 46 L64 60 V64 H0Z' fill='%233E4A66'/><path d='M20 26 L25 32 L22 31 L18 34 L15 32Z' fill='%23FFFFFF'/></svg>"
+      }
+    },
+    {
+      "id": "home",
+      "name": "家里",
+      "profile": {
+        "name": "mira"
+      }
+    },
+    {
+      "id": "office",
+      "name": "工作室",
+      "profile": {
+        "name": "陈米拉"
+      }
+    },
+    {
+      "id": "nas",
+      "name": "NAS",
+      "profile": {
+        "name": "admin"
+      },
+      "hub": "unreachable"
+    },
+    {
+      "id": "cloud",
+      "name": "云上的预发布测试环境（只在发版前一周打开）",
+      "profile": {
+        "name": "mira"
+      },
+      "hub": "client_outdated"
+    },
+    {
+      "id": "gpu",
+      "name": "GPU 训练机房",
+      "profile": {
+        "name": "mira"
+      }
+    },
+    {
+      "id": "pi",
+      "name": "树莓派",
+      "profile": {
+        "name": "pi"
+      },
+      "hub": "hub_outdated"
+    },
+    {
+      "id": "edge",
+      "name": "边缘节点",
+      "profile": {
+        "name": "mira"
+      }
+    }
+  ],
+  "machines": [
+    {
+      "id": "m1",
+      "domain": "studio",
+      "name": "Mac mini"
+    },
+    {
+      "id": "m2",
+      "domain": "studio",
+      "name": "build-server-with-a-really-long-hostname-07.internal.example"
+    },
+    {
+      "id": "m3",
+      "domain": "lab",
+      "name": "Mac Studio"
+    },
+    {
+      "id": "w-home",
+      "domain": "home",
+      "name": "iMac"
+    },
+    {
+      "id": "w-gpu",
+      "domain": "gpu",
+      "name": "gpu-trainer-01"
+    },
+    {
+      "id": "w-edge",
+      "domain": "edge",
+      "name": "edge-gateway"
+    },
+    {
+      "id": "w-cloud",
+      "domain": "cloud",
+      "name": "staging-runner"
+    },
+    {
+      "id": "w-pi",
+      "domain": "pi",
+      "name": "raspberrypi"
+    }
+  ],
+  "worktrees": [
+    {
+      "id": "wt01",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service",
+      "main": true
+    },
+    {
+      "id": "wt02",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service.worktrees/feature-very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026"
+    },
+    {
+      "id": "wt03",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service.worktrees/fix-handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts"
+    },
+    {
+      "id": "wt04",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "x",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service.worktrees/x"
+    },
+    {
+      "id": "wt05",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service",
+      "main": true
+    },
+    {
+      "id": "wt06",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service.worktrees/feature-very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026"
+    },
+    {
+      "id": "wt07",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service.worktrees/fix-handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts"
+    },
+    {
+      "id": "wt08",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "x",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service.worktrees/x"
+    },
+    {
+      "id": "wt09",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "path": "~/code/tidepool",
+      "main": true
+    },
+    {
+      "id": "wt10",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "feat/batch-2",
+      "path": "~/code/tidepool.worktrees/feat-batch-2"
+    },
+    {
+      "id": "wt11",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "release/2026.12",
+      "path": "~/code/tidepool.worktrees/release-2026.12"
+    },
+    {
+      "id": "wt12",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "path": "~/code/a",
+      "main": true
+    },
+    {
+      "id": "wt13",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "feat/batch-3",
+      "path": "~/code/a.worktrees/feat-batch-3"
+    },
+    {
+      "id": "wt14",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "release/2026.12",
+      "path": "~/code/a.worktrees/release-2026.12"
+    },
+    {
+      "id": "wt15",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "path": "~/code/fieldnotes",
+      "main": true
+    },
+    {
+      "id": "wt16",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "feat/batch-4",
+      "path": "~/code/fieldnotes.worktrees/feat-batch-4"
+    },
+    {
+      "id": "wt17",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "release/2026.12",
+      "path": "~/code/fieldnotes.worktrees/release-2026.12"
+    },
+    {
+      "id": "wt18",
+      "machine": "w-home",
+      "repo": "dotfiles",
+      "branch": "main",
+      "path": "~/code/dotfiles",
+      "main": true
+    },
+    {
+      "id": "wt19",
+      "machine": "w-gpu",
+      "repo": "trainer",
+      "branch": "main",
+      "path": "~/code/trainer",
+      "main": true
+    },
+    {
+      "id": "wt20",
+      "machine": "w-edge",
+      "repo": "gateway",
+      "branch": "main",
+      "path": "~/code/gateway",
+      "main": true
+    },
+    {
+      "id": "wt21",
+      "machine": "w-cloud",
+      "repo": "release-check",
+      "branch": "main",
+      "path": "~/code/release-check",
+      "main": true
+    },
+    {
+      "id": "wt22",
+      "machine": "w-pi",
+      "repo": "home-sensors",
+      "branch": "main",
+      "path": "~/code/home-sensors",
+      "main": true
+    }
+  ],
+  "projects": [
+    {
+      "machine": "m1",
+      "name": "observability-platform-ingestion-gateway-and-alerting-service",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/observability-platform-ingestion-gateway-and-alerting-service",
+        "branches": ["main", "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026", "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts", "x"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "m2",
+      "name": "observability-platform-ingestion-gateway-and-alerting-service",
+      "path": "~/code/observability-platform-ingestion-gateway-and-alerting-service",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/observability-platform-ingestion-gateway-and-alerting-service",
+        "branches": ["main", "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026", "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts", "x"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "m3",
+      "name": "tidepool",
+      "path": "~/code/tidepool",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/tidepool",
+        "branches": ["main", "feat/batch-2", "release/2026.12"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "m3",
+      "name": "a",
+      "path": "~/code/a",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/a",
+        "branches": ["main", "feat/batch-3", "release/2026.12"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "m1",
+      "name": "fieldnotes",
+      "path": "~/code/fieldnotes",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/fieldnotes",
+        "branches": ["main", "feat/batch-4", "release/2026.12"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "w-home",
+      "name": "dotfiles",
+      "path": "~/code/dotfiles",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/dotfiles",
+        "branches": ["main"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "w-gpu",
+      "name": "trainer",
+      "path": "~/code/trainer",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/trainer",
+        "branches": ["main"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "w-edge",
+      "name": "gateway",
+      "path": "~/code/gateway",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/gateway",
+        "branches": ["main"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "w-cloud",
+      "name": "release-check",
+      "path": "~/code/release-check",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/release-check",
+        "branches": ["main"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "w-pi",
+      "name": "home-sensors",
+      "path": "~/code/home-sensors",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/home-sensors",
+        "branches": ["main"],
+        "remote": []
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "id": "w001",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "codex",
+      "title": "搜索索引对混合文字的规范化处理",
+      "opened_at": "2026-12-01T07:40:00Z",
+      "phase": "stopped",
+      "since": "2026-12-04T09:13:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w002",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "agy",
+      "title": "补测试",
+      "opened_at": "2026-12-01T07:33:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T08:14:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w003",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:26:00Z",
+      "phase": "running",
+      "since": "2026-12-05T09:21:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w004",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "codex",
+      "title": "Investigate why the ingestion gateway drops 0.3% of events under sustained load 并给出复现步骤",
+      "opened_at": "2026-12-01T07:19:00Z",
+      "phase": "running",
+      "since": "2026-12-05T08:28:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w005",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "agy",
+      "title": "整理 2026 年第四季度的性能基线并和上一季度对比，找出回退最大的十个接口",
+      "opened_at": "2026-12-01T07:12:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T09:35:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w006",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-03T08:23:00Z",
+      "phase": "stopped",
+      "since": "2026-12-03T09:18:00Z",
+      "seen_at": "2026-12-03T09:18:00Z"
+    },
+    {
+      "id": "w007",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "claude",
+      "title": "重写分页游标",
+      "opened_at": "2026-12-01T07:38:00Z",
+      "phase": "stopped",
+      "since": "2026-12-02T09:31:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w008",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "codex",
+      "title": "看下日志",
+      "opened_at": "2026-12-01T07:31:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T08:56:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w009",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "agy",
+      "title": "Investigate why the ingestion gateway drops 0.3% of events under sustained load 并给出复现步骤",
+      "opened_at": "2026-12-01T07:24:00Z",
+      "phase": "running",
+      "since": "2026-12-05T09:03:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w010",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:17:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T08:10:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w011",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "claude",
+      "title": "把告警路由规则从旧的 YAML 配置迁移到新的规则引擎并保持向后兼容，同时补齐所有边界情况的测试",
+      "opened_at": "2026-12-02T07:33:00Z",
+      "phase": "stopped",
+      "since": "2026-12-02T08:23:00Z",
+      "seen_at": "2026-12-02T08:23:00Z"
+    },
+    {
+      "id": "w012",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "codex",
+      "title": "重写分页游标",
+      "opened_at": "2026-12-01T07:03:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T08:36:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w013",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:36:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T09:31:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w014",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts",
+      "agent": "claude",
+      "title": "搜索索引对混合文字的规范化处理",
+      "opened_at": "2026-12-03T07:31:00Z",
+      "phase": "stopped",
+      "since": "2026-12-03T08:02:00Z",
+      "seen_at": "2026-12-03T08:02:00Z"
+    },
+    {
+      "id": "w015",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts",
+      "agent": "codex",
+      "title": "补测试",
+      "opened_at": "2026-12-01T07:22:00Z",
+      "phase": "stopped",
+      "since": "2026-12-02T08:15:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w016",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "x",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:15:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T08:28:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w017",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "x",
+      "agent": "claude",
+      "title": "Investigate why the ingestion gateway drops 0.3% of events under sustained load 并给出复现步骤",
+      "opened_at": "2026-12-01T07:08:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T09:59:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w018",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "x",
+      "agent": "codex",
+      "title": "整理 2026 年第四季度的性能基线并和上一季度对比，找出回退最大的十个接口",
+      "opened_at": "2026-12-01T07:01:00Z",
+      "phase": "running",
+      "since": "2026-12-05T08:06:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w019",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:34:00Z",
+      "phase": "running",
+      "since": "2026-12-05T09:13:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w020",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "claude",
+      "title": "修",
+      "opened_at": "2026-12-01T07:27:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T08:20:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w021",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "codex",
+      "title": "zsh",
+      "opened_at": "2026-12-04T06:53:00Z",
+      "phase": "stopped",
+      "since": "2026-12-04T07:33:00Z",
+      "seen_at": "2026-12-04T07:33:00Z"
+    },
+    {
+      "id": "w022",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-03T06:59:00Z",
+      "phase": "stopped",
+      "since": "2026-12-03T07:46:00Z",
+      "seen_at": "2026-12-03T07:46:00Z"
+    },
+    {
+      "id": "w023",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "claude",
+      "title": "把告警路由规则从旧的 YAML 配置迁移到新的规则引擎并保持向后兼容，同时补齐所有边界情况的测试",
+      "opened_at": "2026-12-01T07:06:00Z",
+      "phase": "stopped",
+      "since": "2026-12-02T07:59:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w024",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+      "agent": "codex",
+      "title": "重写分页游标",
+      "opened_at": "2026-12-01T07:39:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T08:48:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w025",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:32:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T09:55:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w026",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts",
+      "agent": "claude",
+      "title": "合并上游改动",
+      "opened_at": "2026-12-01T07:25:00Z",
+      "phase": "running",
+      "since": "2026-12-05T08:02:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w027",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "fix/handle-unicode-normalization-in-search-index-tokenizer-for-mixed-scripts",
+      "agent": "codex",
+      "title": "搜索索引对混合文字的规范化处理",
+      "opened_at": "2026-12-01T07:18:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T09:09:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w028",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "x",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:11:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T08:16:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w029",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "x",
+      "agent": "claude",
+      "title": "看下日志",
+      "opened_at": "2026-12-04T05:21:00Z",
+      "phase": "stopped",
+      "since": "2026-12-04T06:17:00Z",
+      "seen_at": "2026-12-04T06:17:00Z"
+    },
+    {
+      "id": "w030",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "x",
+      "agent": "codex",
+      "title": "Investigate why the ingestion gateway drops 0.3% of events under sustained load 并给出复现步骤",
+      "opened_at": "2026-12-01T07:37:00Z",
+      "phase": "stopped",
+      "since": "2026-12-03T06:30:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w031",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:30:00Z",
+      "phase": "stopped",
+      "since": "2026-12-02T06:43:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w032",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "claude",
+      "title": "补测试",
+      "opened_at": "2026-12-01T07:23:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T08:44:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w033",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "codex",
+      "title": "修",
+      "opened_at": "2026-12-01T07:16:00Z",
+      "phase": "running",
+      "since": "2026-12-05T09:51:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w034",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "feat/batch-2",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:09:00Z",
+      "phase": "running",
+      "since": "2026-12-05T08:58:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w035",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "feat/batch-2",
+      "agent": "claude",
+      "title": "整理 2026 年第四季度的性能基线并和上一季度对比，找出回退最大的十个接口",
+      "opened_at": "2026-12-01T07:02:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T09:05:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w036",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "feat/batch-2",
+      "agent": "codex",
+      "title": "把告警路由规则从旧的 YAML 配置迁移到新的规则引擎并保持向后兼容，同时补齐所有边界情况的测试",
+      "opened_at": "2026-12-05T06:23:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T06:48:00Z",
+      "seen_at": "2026-12-05T06:48:00Z"
+    },
+    {
+      "id": "w037",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "release/2026.12",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-04T04:29:00Z",
+      "phase": "stopped",
+      "since": "2026-12-04T05:01:00Z",
+      "seen_at": "2026-12-04T05:01:00Z"
+    },
+    {
+      "id": "w038",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "release/2026.12",
+      "agent": "claude",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:21:00Z",
+      "phase": "stopped",
+      "since": "2026-12-03T05:14:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w039",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "release/2026.12",
+      "agent": "codex",
+      "title": "合并上游改动",
+      "opened_at": "2026-12-01T07:14:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T09:33:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w040",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "agent": "claude",
+      "title": "把告警路由规则从旧的 YAML 配置迁移到新的规则引擎并保持向后兼容，同时补齐所有边界情况的测试",
+      "opened_at": "2026-12-01T07:07:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T08:40:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w041",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "agent": "codex",
+      "title": "重写分页游标",
+      "opened_at": "2026-12-01T07:40:00Z",
+      "phase": "running",
+      "since": "2026-12-05T09:47:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w042",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "agent": "agy",
+      "title": "看下日志",
+      "opened_at": "2026-12-01T07:33:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T08:54:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w043",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "feat/batch-3",
+      "agent": "claude",
+      "title": "合并上游改动",
+      "opened_at": "2026-12-01T07:26:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T09:01:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w044",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "feat/batch-3",
+      "agent": "codex",
+      "title": "搜索索引对混合文字的规范化处理",
+      "opened_at": "2026-12-05T04:51:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T05:32:00Z",
+      "seen_at": "2026-12-05T05:32:00Z"
+    },
+    {
+      "id": "w045",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "feat/batch-3",
+      "agent": "agy",
+      "title": "补测试",
+      "opened_at": "2026-12-01T07:12:00Z",
+      "phase": "stopped",
+      "since": "2026-12-04T05:45:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w046",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "release/2026.12",
+      "agent": "claude",
+      "title": "看下日志",
+      "opened_at": "2026-12-01T07:05:00Z",
+      "phase": "stopped",
+      "since": "2026-12-03T05:58:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w047",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "release/2026.12",
+      "agent": "codex",
+      "title": "Investigate why the ingestion gateway drops 0.3% of events under sustained load 并给出复现步骤",
+      "opened_at": "2026-12-01T07:38:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T09:29:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w048",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "release/2026.12",
+      "agent": "agy",
+      "title": "整理 2026 年第四季度的性能基线并和上一季度对比，找出回退最大的十个接口",
+      "opened_at": "2026-12-01T07:31:00Z",
+      "phase": "running",
+      "since": "2026-12-05T08:36:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w049",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "codex",
+      "title": "补测试",
+      "opened_at": "2026-12-01T07:24:00Z",
+      "phase": "running",
+      "since": "2026-12-05T09:43:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w050",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "agy",
+      "title": "修",
+      "opened_at": "2026-12-01T07:17:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T08:50:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w051",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-02T08:13:00Z",
+      "phase": "stopped",
+      "since": "2026-12-02T09:03:00Z",
+      "seen_at": "2026-12-02T09:03:00Z"
+    },
+    {
+      "id": "w052",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "feat/batch-4",
+      "agent": "codex",
+      "title": "整理 2026 年第四季度的性能基线并和上一季度对比，找出回退最大的十个接口",
+      "opened_at": "2026-12-05T08:19:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:16:00Z",
+      "seen_at": "2026-12-05T09:16:00Z"
+    },
+    {
+      "id": "w053",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "feat/batch-4",
+      "agent": "agy",
+      "title": "把告警路由规则从旧的 YAML 配置迁移到新的规则引擎并保持向后兼容，同时补齐所有边界情况的测试",
+      "opened_at": "2026-12-01T07:36:00Z",
+      "phase": "stopped",
+      "since": "2026-12-04T09:29:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w054",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "feat/batch-4",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:29:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T08:18:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w055",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "release/2026.12",
+      "agent": "codex",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:22:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T09:25:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w056",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "release/2026.12",
+      "agent": "agy",
+      "title": "合并上游改动",
+      "opened_at": "2026-12-01T07:15:00Z",
+      "phase": "running",
+      "since": "2026-12-05T08:32:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w057",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "release/2026.12",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T07:08:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T09:39:00Z",
+      "seen_at": "2026-12-01T08:00:00Z"
+    },
+    {
+      "id": "w901",
+      "machine": "w-home",
+      "repo": "dotfiles",
+      "branch": "main",
+      "agent": "claude",
+      "title": "整理 shell 别名",
+      "opened_at": "2026-12-04T08:00:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T09:40:00Z",
+      "seen_at": "2026-12-04T08:00:00Z"
+    },
+    {
+      "id": "w902",
+      "machine": "w-gpu",
+      "repo": "trainer",
+      "branch": "main",
+      "agent": "codex",
+      "title": "混合精度训练在第 3 轮发散",
+      "opened_at": "2026-12-04T08:00:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T09:40:00Z",
+      "seen_at": "2026-12-04T08:00:00Z"
+    },
+    {
+      "id": "w903",
+      "machine": "w-edge",
+      "repo": "gateway",
+      "branch": "main",
+      "agent": "claude",
+      "title": "升级证书轮换脚本",
+      "opened_at": "2026-12-04T08:00:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:40:00Z",
+      "seen_at": "2026-12-04T08:00:00Z"
+    },
+    {
+      "id": "w904",
+      "machine": "w-cloud",
+      "repo": "release-check",
+      "branch": "main",
+      "agent": "claude",
+      "title": "发版前跑一遍冒烟测试",
+      "opened_at": "2026-12-04T08:00:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:40:00Z",
+      "seen_at": "2026-12-05T09:40:00Z"
+    },
+    {
+      "id": "w905",
+      "machine": "w-pi",
+      "repo": "home-sensors",
+      "branch": "main",
+      "agent": "codex",
+      "title": "温湿度传感器每小时掉一次线",
+      "opened_at": "2026-12-04T08:00:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:40:00Z",
+      "seen_at": "2026-12-05T09:40:00Z"
+    }
+  ],
+  "archived": [
+    {
+      "id": "wa00",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "claude",
+      "title": "把告警路由规则从旧的 YAML 配置迁移到新的规则引擎并保持向后兼容，同时补齐所有边界情况的测试",
+      "opened_at": "2026-11-28T09:01:00Z",
+      "phase": "stopped",
+      "since": "2026-11-28T10:00:00Z",
+      "seen_at": "2026-11-28T10:00:00Z",
+      "closed_at": "2026-11-28T10:00:00Z"
+    },
+    {
+      "id": "wa01",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "codex",
+      "title": "修",
+      "opened_at": "2026-11-27T10:34:00Z",
+      "phase": "stopped",
+      "since": "2026-11-27T11:00:00Z",
+      "seen_at": "2026-11-27T11:00:00Z",
+      "closed_at": "2026-11-27T11:00:00Z"
+    },
+    {
+      "id": "wa02",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "agy",
+      "title": "Investigate why the ingestion gateway drops 0.3% of events under sustained load 并给出复现步骤",
+      "opened_at": "2026-11-26T11:27:00Z",
+      "phase": "stopped",
+      "since": "2026-11-26T12:00:00Z",
+      "seen_at": "2026-11-26T12:00:00Z",
+      "closed_at": "2026-11-26T12:00:00Z"
+    },
+    {
+      "id": "wa03",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "agent": "shell",
+      "title": "搜索索引对混合文字的规范化处理",
+      "opened_at": "2026-11-25T12:20:00Z",
+      "phase": "stopped",
+      "since": "2026-11-25T13:00:00Z",
+      "seen_at": "2026-11-25T13:00:00Z",
+      "closed_at": "2026-11-25T13:00:00Z"
+    },
+    {
+      "id": "wa04",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "claude",
+      "title": "重写分页游标",
+      "opened_at": "2026-11-24T13:13:00Z",
+      "phase": "stopped",
+      "since": "2026-11-24T14:00:00Z",
+      "seen_at": "2026-11-24T14:00:00Z",
+      "closed_at": "2026-11-24T14:00:00Z"
+    },
+    {
+      "id": "wa05",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "codex",
+      "title": "zsh",
+      "opened_at": "2026-11-23T14:06:00Z",
+      "phase": "stopped",
+      "since": "2026-11-23T15:00:00Z",
+      "seen_at": "2026-11-23T15:00:00Z",
+      "closed_at": "2026-11-23T15:00:00Z"
+    },
+    {
+      "id": "wa06",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "agy",
+      "title": "整理 2026 年第四季度的性能基线并和上一季度对比，找出回退最大的十个接口",
+      "opened_at": "2026-11-22T15:39:00Z",
+      "phase": "stopped",
+      "since": "2026-11-22T16:00:00Z",
+      "seen_at": "2026-11-22T16:00:00Z",
+      "closed_at": "2026-11-22T16:00:00Z"
+    },
+    {
+      "id": "wa07",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "shell",
+      "title": "补测试",
+      "opened_at": "2026-11-21T16:32:00Z",
+      "phase": "stopped",
+      "since": "2026-11-21T17:00:00Z",
+      "seen_at": "2026-11-21T17:00:00Z",
+      "closed_at": "2026-11-21T17:00:00Z"
+    },
+    {
+      "id": "wa08",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "agent": "claude",
+      "title": "看下日志",
+      "opened_at": "2026-11-20T09:25:00Z",
+      "phase": "stopped",
+      "since": "2026-11-20T10:00:00Z",
+      "seen_at": "2026-11-20T10:00:00Z",
+      "closed_at": "2026-11-20T10:00:00Z"
+    },
+    {
+      "id": "wa09",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "codex",
+      "title": "合并上游改动",
+      "opened_at": "2026-11-19T10:18:00Z",
+      "phase": "stopped",
+      "since": "2026-11-19T11:00:00Z",
+      "seen_at": "2026-11-19T11:00:00Z",
+      "closed_at": "2026-11-19T11:00:00Z"
+    },
+    {
+      "id": "wa10",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "agy",
+      "title": "把告警路由规则从旧的 YAML 配置迁移到新的规则引擎并保持向后兼容，同时补齐所有边界情况的测试",
+      "opened_at": "2026-11-18T11:11:00Z",
+      "phase": "stopped",
+      "since": "2026-11-18T12:00:00Z",
+      "seen_at": "2026-11-18T12:00:00Z",
+      "closed_at": "2026-11-18T12:00:00Z"
+    },
+    {
+      "id": "wa11",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "shell",
+      "title": "修",
+      "opened_at": "2026-11-17T12:04:00Z",
+      "phase": "stopped",
+      "since": "2026-11-17T13:00:00Z",
+      "seen_at": "2026-11-17T13:00:00Z",
+      "closed_at": "2026-11-17T13:00:00Z"
+    },
+    {
+      "id": "wa12",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "claude",
+      "title": "Investigate why the ingestion gateway drops 0.3% of events under sustained load 并给出复现步骤",
+      "opened_at": "2026-11-16T13:37:00Z",
+      "phase": "stopped",
+      "since": "2026-11-16T14:00:00Z",
+      "seen_at": "2026-11-16T14:00:00Z",
+      "closed_at": "2026-11-16T14:00:00Z"
+    },
+    {
+      "id": "wa13",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "agent": "codex",
+      "title": "搜索索引对混合文字的规范化处理",
+      "opened_at": "2026-11-15T14:30:00Z",
+      "phase": "stopped",
+      "since": "2026-11-15T15:00:00Z",
+      "seen_at": "2026-11-15T15:00:00Z",
+      "closed_at": "2026-11-15T15:00:00Z"
+    },
+    {
+      "id": "wa14",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "agy",
+      "title": "重写分页游标",
+      "opened_at": "2026-11-14T15:23:00Z",
+      "phase": "stopped",
+      "since": "2026-11-14T16:00:00Z",
+      "seen_at": "2026-11-14T16:00:00Z",
+      "closed_at": "2026-11-14T16:00:00Z"
+    },
+    {
+      "id": "wa15",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-11-13T16:16:00Z",
+      "phase": "stopped",
+      "since": "2026-11-13T17:00:00Z",
+      "seen_at": "2026-11-13T17:00:00Z",
+      "closed_at": "2026-11-13T17:00:00Z"
+    },
+    {
+      "id": "wa16",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "claude",
+      "title": "整理 2026 年第四季度的性能基线并和上一季度对比，找出回退最大的十个接口",
+      "opened_at": "2026-11-12T09:09:00Z",
+      "phase": "stopped",
+      "since": "2026-11-12T10:00:00Z",
+      "seen_at": "2026-11-12T10:00:00Z",
+      "closed_at": "2026-11-12T10:00:00Z"
+    },
+    {
+      "id": "wa17",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "codex",
+      "title": "补测试",
+      "opened_at": "2026-11-11T10:02:00Z",
+      "phase": "stopped",
+      "since": "2026-11-11T11:00:00Z",
+      "seen_at": "2026-11-11T11:00:00Z",
+      "closed_at": "2026-11-11T11:00:00Z"
+    },
+    {
+      "id": "wa18",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "agent": "agy",
+      "title": "看下日志",
+      "opened_at": "2026-11-10T11:35:00Z",
+      "phase": "stopped",
+      "since": "2026-11-10T12:00:00Z",
+      "seen_at": "2026-11-10T12:00:00Z",
+      "closed_at": "2026-11-10T12:00:00Z"
+    },
+    {
+      "id": "wa19",
+      "machine": "m1",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "shell",
+      "title": "合并上游改动",
+      "opened_at": "2026-11-09T12:28:00Z",
+      "phase": "stopped",
+      "since": "2026-11-09T13:00:00Z",
+      "seen_at": "2026-11-09T13:00:00Z",
+      "closed_at": "2026-11-09T13:00:00Z"
+    },
+    {
+      "id": "wa20",
+      "machine": "m1",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "claude",
+      "title": "把告警路由规则从旧的 YAML 配置迁移到新的规则引擎并保持向后兼容，同时补齐所有边界情况的测试",
+      "opened_at": "2026-11-28T13:21:00Z",
+      "phase": "stopped",
+      "since": "2026-11-28T14:00:00Z",
+      "seen_at": "2026-11-28T14:00:00Z",
+      "closed_at": "2026-11-28T14:00:00Z"
+    },
+    {
+      "id": "wa21",
+      "machine": "m2",
+      "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+      "branch": "main",
+      "agent": "codex",
+      "title": "修",
+      "opened_at": "2026-11-27T14:14:00Z",
+      "phase": "stopped",
+      "since": "2026-11-27T15:00:00Z",
+      "seen_at": "2026-11-27T15:00:00Z",
+      "closed_at": "2026-11-27T15:00:00Z"
+    },
+    {
+      "id": "wa22",
+      "machine": "m3",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "agy",
+      "title": "Investigate why the ingestion gateway drops 0.3% of events under sustained load 并给出复现步骤",
+      "opened_at": "2026-11-26T15:07:00Z",
+      "phase": "stopped",
+      "since": "2026-11-26T16:00:00Z",
+      "seen_at": "2026-11-26T16:00:00Z",
+      "closed_at": "2026-11-26T16:00:00Z"
+    },
+    {
+      "id": "wa23",
+      "machine": "m3",
+      "repo": "a",
+      "branch": "main",
+      "agent": "shell",
+      "title": "搜索索引对混合文字的规范化处理",
+      "opened_at": "2026-11-25T16:40:00Z",
+      "phase": "stopped",
+      "since": "2026-11-25T17:00:00Z",
+      "seen_at": "2026-11-25T17:00:00Z",
+      "closed_at": "2026-11-25T17:00:00Z"
+    }
+  ]
+}

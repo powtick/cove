@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BackgroundStopParams.json",
+  "type": "object",
+  "properties": {
+    "per_task": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "shell",
+          "subagent",
+          "monitor",
+          "schedule"
+        ]
+      },
+      "description": "Kinds that can be stopped individually. Empty for a bulk-only adapter."
+    },
+    "stop_all": {
+      "type": "boolean",
+      "description": "Can stop every background shell command together."
+    }
+  },
+  "required": [
+    "per_task",
+    "stop_all"
+  ],
+  "description": "Parameters of `session.background_stop@1`."
+}

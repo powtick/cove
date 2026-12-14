@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AgentExtra.json",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "`goal`, `_<ns>.<x>`, … (open)."
+    },
+    "label": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "description": "Markdown."
+    },
+    "status": {
+      "description": "Open: for a goal `active`, `paused`, `completed`.",
+      "type": "string"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    }
+  },
+  "required": [
+    "key",
+    "label",
+    "text",
+    "updated_at"
+  ],
+  "description": "Agent state worth showing on the session (a goal, …)."
+}

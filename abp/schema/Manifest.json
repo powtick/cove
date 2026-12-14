@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Manifest.json",
+  "type": "object",
+  "properties": {
+    "supported": {
+      "description": "Versions the adapter is meant to handle `[min, below)`. Absent: none yet.",
+      "$ref": "VersionRange.json"
+    },
+    "tested": {
+      "description": "Versions verified with the recorded scenarios.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "description": "What an adapter claims about agent versions. A form may override the top-level manifest."
+}

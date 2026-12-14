@@ -1,0 +1,20 @@
+{
+  "search": "Search",
+  "done": "Done 🎉",
+  "only_en": "Only English",
+  "picker": "Choose a Machine",
+  "access": "Who can use it",
+  "keep": "Keep messages for",
+  "running": "{n} running",
+  "revoke": "{name} will have to pair again",
+  "rename": "Rename",
+  "who": "Who",
+  "state": "needs action",
+  "unseen": "unread",
+  "busy": "{n} running",
+  "waiting": "{n} sessions need action or failed",
+  "notifyDone": "Completed",
+  "detail": { "efforts": { "high": "High" } },
+  "hubVersion": "Hub version",
+  "disk": "Disk"
+}

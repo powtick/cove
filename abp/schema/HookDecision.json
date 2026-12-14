@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HookDecision.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "none"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "No decision: the agent goes on as without the hook."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "allow"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "question": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "question"
+            ]
+          }
+        },
+        "updated_input": {
+          "description": "Edited tool parameters (`interaction.edit_input@1`).",
+          "$ref": "JsonValue.json"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "Allow; with answers for questions."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "deny"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "Deny."
+    }
+  ],
+  "description": "The bridge's decision on a held hook, before the adapter writes it the agent's way."
+}

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SubagentInfo.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Sub-agent id."
+    },
+    "name": {
+      "description": "Name supplied by the agent. Names may repeat.",
+      "type": "string"
+    },
+    "type": {
+      "description": "Agent type, separate from the display name.",
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "description": "Sub-agent status. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `unknown`.",
+      "examples": [
+        "running",
+        "completed",
+        "failed",
+        "cancelled",
+        "unknown"
+      ]
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "duration_ms": {
+      "description": "Duration reported by the agent.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "last_activity_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "current_step": {
+      "description": "Latest known step.",
+      "type": "string"
+    },
+    "result": {
+      "description": "Result reported by the sub-agent.",
+      "type": "string"
+    },
+    "parent": {
+      "description": "The direct parent's sub-agent id. Absent at the root.",
+      "type": "string"
+    },
+    "depth": {
+      "description": "Nesting depth, starting at 1 for direct children of the main agent.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "session": {
+      "description": "The sub-agent's own session, when it is bridged as one.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "description": "A sub-agent in the session index or on the tool call that started it."
+}

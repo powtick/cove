@@ -1,0 +1,4 @@
+{
+  "about": "Hits that existed when a check-code rule was introduced: rule -> file -> count. Counts only go down; see scripts/check-code.py.",
+  "counts": {}
+}

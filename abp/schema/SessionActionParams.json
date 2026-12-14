@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionActionParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "action": {
+      "type": "string",
+      "description": "`AgentAction.id`."
+    },
+    "params": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "input_id": {
+      "description": "For actions that type into the agent: tracked as an input.",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    },
+    "ext": {
+      "description": "Only together with `input_id` (an action that types nothing produces no record); else `invalid_params`.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "session",
+    "action"
+  ],
+  "description": "Parameters of `session/action`."
+}

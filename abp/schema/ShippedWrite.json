@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ShippedWrite.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_raw"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "record": {
+          "$ref": "RawRecord.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "record"
+      ],
+      "description": "Append a raw record."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_event"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "envelope": {
+          "$ref": "EventEnvelope.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "envelope"
+      ],
+      "description": "Append an event."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_term"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "entry": {
+          "$ref": "TermEntry.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "entry"
+      ],
+      "description": "Append a terminal log entry."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_turn"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "turn": {
+          "$ref": "Turn.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "epoch",
+        "turn"
+      ],
+      "description": "Write the latest version of a turn into the projection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_item"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "item": {
+          "$ref": "Item.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "epoch",
+        "item"
+      ],
+      "description": "Write the latest version of an item into the projection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_interaction"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "interaction": {
+          "$ref": "Interaction.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "epoch",
+        "interaction"
+      ],
+      "description": "Write the latest version of an interaction into the projection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "begin_epoch"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "decoder": {
+          "type": "string",
+          "description": "`<name>@<version>` of the decoder."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "epoch",
+        "decoder"
+      ],
+      "description": "A new epoch starts: store its events and projection from now on; older epochs may be deleted."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_cursor"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "path": {
+          "type": "string"
+        },
+        "cursor": {
+          "$ref": "FileCursor.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "path",
+        "cursor"
+      ],
+      "description": "Remember where reading a session record file stands."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "put_summary"
+        },
+        "summary": {
+          "$ref": "SessionSummary.json"
+        }
+      },
+      "required": [
+        "type",
+        "summary"
+      ],
+      "description": "Overwrite a session's row in the summary table."
+    }
+  ],
+  "description": "A store write a shipped store ships: a store output of the bridge, unchanged."
+}

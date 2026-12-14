@@ -1,0 +1,578 @@
+{
+  "now": "2026-12-05T10:30:00Z",
+  "time_zone": "UTC",
+  "domains": [
+    {
+      "id": "studio",
+      "name": "Studio",
+      "profile": {
+        "name": "mira"
+      }
+    },
+    {
+      "id": "lab",
+      "name": "Lab",
+      "profile": {
+        "name": "mchen",
+        "photo": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23C9D6EA'/><circle cx='46' cy='18' r='8' fill='%23F2C46D'/><path d='M0 50 L20 26 L34 42 L44 32 L64 52 V64 H0Z' fill='%235B6B8C'/><path d='M0 58 L16 44 L30 56 L46 46 L64 60 V64 H0Z' fill='%233E4A66'/><path d='M20 26 L25 32 L22 31 L18 34 L15 32Z' fill='%23FFFFFF'/></svg>"
+      }
+    }
+  ],
+  "machines": [
+    {
+      "id": "mini",
+      "domain": "studio",
+      "name": "Mac mini"
+    },
+    {
+      "id": "mbp",
+      "domain": "studio",
+      "name": "MacBook Pro"
+    },
+    {
+      "id": "studio",
+      "domain": "lab",
+      "name": "Mac Studio"
+    },
+    {
+      "id": "build-01",
+      "domain": "lab",
+      "name": "build-01"
+    },
+    {
+      "id": "build-02",
+      "domain": "lab",
+      "name": "build-02",
+      "status": "offline"
+    }
+  ],
+  "worktrees": [
+    {
+      "id": "wt01",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "main",
+      "path": "~/code/harbor",
+      "main": true
+    },
+    {
+      "id": "wt02",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "fix/retry-backoff",
+      "path": "~/code/harbor.worktrees/fix-retry-backoff"
+    },
+    {
+      "id": "wt03",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "feat/export-csv",
+      "path": "~/code/harbor.worktrees/feat-export-csv"
+    },
+    {
+      "id": "wt04",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "chore/deps",
+      "path": "~/code/harbor.worktrees/chore-deps"
+    },
+    {
+      "id": "wt05",
+      "machine": "mbp",
+      "repo": "harbor",
+      "branch": "main",
+      "path": "~/code/harbor",
+      "main": true
+    },
+    {
+      "id": "wt06",
+      "machine": "mbp",
+      "repo": "lantern",
+      "branch": "main",
+      "path": "~/code/lantern",
+      "main": true
+    },
+    {
+      "id": "wt07",
+      "machine": "mbp",
+      "repo": "lantern",
+      "branch": "feat/plugin-api",
+      "path": "~/code/lantern.worktrees/feat-plugin-api"
+    },
+    {
+      "id": "wt08",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "main",
+      "path": "~/code/tidepool",
+      "main": true
+    },
+    {
+      "id": "wt09",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "perf/virtual-list",
+      "path": "~/code/tidepool.worktrees/perf-virtual-list"
+    },
+    {
+      "id": "wt10",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "fix/a11y-labels",
+      "path": "~/code/tidepool.worktrees/fix-a11y-labels"
+    },
+    {
+      "id": "wt11",
+      "machine": "build-01",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "path": "~/code/fieldnotes",
+      "main": true
+    },
+    {
+      "id": "wt12",
+      "machine": "build-01",
+      "repo": "fieldnotes",
+      "branch": "docs/getting-started",
+      "path": "~/code/fieldnotes.worktrees/docs-getting-started"
+    }
+  ],
+  "projects": [
+    {
+      "machine": "mbp",
+      "name": "lantern",
+      "path": "~/code/lantern",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/lantern",
+        "branches": ["main", "feat/plugin-api"],
+        "remote": ["origin/next"]
+      }
+    },
+    {
+      "machine": "mbp",
+      "name": "harbor",
+      "path": "~/code/harbor",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/harbor",
+        "branches": ["main", "release/2.4"],
+        "remote": ["origin/feat/webhooks", "origin/release/2.3"]
+      }
+    },
+    {
+      "machine": "mbp",
+      "name": "notes",
+      "path": "~/notes"
+    },
+    {
+      "machine": "mini",
+      "name": "harbor",
+      "path": "~/code/harbor",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/harbor",
+        "branches": ["main", "fix/retry-backoff", "feat/export-csv", "chore/deps", "release/2.4"],
+        "remote": ["origin/feat/webhooks", "origin/release/2.3"]
+      }
+    },
+    {
+      "machine": "build-01",
+      "name": "fieldnotes",
+      "path": "~/code/fieldnotes",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/fieldnotes",
+        "branches": ["main", "docs/getting-started"],
+        "remote": ["origin/gh-pages"]
+      }
+    },
+    {
+      "machine": "studio",
+      "name": "tidepool",
+      "path": "~/code/tidepool",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/tidepool",
+        "branches": ["main", "perf/virtual-list", "fix/a11y-labels"],
+        "remote": []
+      }
+    }
+  ],
+  "folders": [
+    {
+      "machine": "mbp",
+      "path": "~",
+      "folders": [
+        {
+          "name": "code"
+        },
+        {
+          "name": "Documents"
+        },
+        {
+          "name": "notes"
+        }
+      ]
+    },
+    {
+      "machine": "mbp",
+      "path": "~/code",
+      "folders": [
+        {
+          "name": "atlas",
+          "git": true
+        },
+        {
+          "name": "harbor",
+          "git": true
+        },
+        {
+          "name": "kvm",
+          "git": true
+        },
+        {
+          "name": "lantern",
+          "git": true
+        },
+        {
+          "name": "sketches"
+        }
+      ]
+    },
+    {
+      "machine": "mini",
+      "path": "~",
+      "folders": [
+        {
+          "name": "code"
+        },
+        {
+          "name": "Downloads"
+        }
+      ]
+    },
+    {
+      "machine": "mini",
+      "path": "~/code",
+      "folders": [
+        {
+          "name": "harbor",
+          "git": true
+        },
+        {
+          "name": "homelab",
+          "git": true
+        },
+        {
+          "name": "scratch"
+        },
+        {
+          "name": "infra-tools",
+          "git": true
+        },
+        {
+          "name": "lab"
+        },
+        {
+          "name": "mobile"
+        },
+        {
+          "name": "monitoring",
+          "git": true
+        },
+        {
+          "name": "notes"
+        },
+        {
+          "name": "observability",
+          "git": true
+        },
+        {
+          "name": "ops",
+          "git": true
+        },
+        {
+          "name": "playground"
+        },
+        {
+          "name": "preview"
+        },
+        {
+          "name": "release"
+        },
+        {
+          "name": "research"
+        },
+        {
+          "name": "server",
+          "git": true
+        },
+        {
+          "name": "snapshots"
+        },
+        {
+          "name": "static-site",
+          "git": true
+        },
+        {
+          "name": "toolbox",
+          "git": true
+        },
+        {
+          "name": "web",
+          "git": true
+        }
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "id": "s01",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "fix/retry-backoff",
+      "agent": "claude",
+      "title": "Add jitter to retry backoff",
+      "opened_at": "2026-12-05T10:00:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T10:24:00Z",
+      "seen_at": "2026-12-05T10:20:00Z"
+    },
+    {
+      "id": "s02",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "main",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-05T08:43:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:10:00Z",
+      "seen_at": "2026-12-05T09:12:00Z"
+    },
+    {
+      "id": "s03",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "main",
+      "agent": "codex",
+      "title": "Review webhook signature checks",
+      "opened_at": "2026-12-05T09:56:00Z",
+      "phase": "running",
+      "since": "2026-12-05T10:00:00Z",
+      "seen_at": "2026-12-05T10:12:00Z"
+    },
+    {
+      "id": "s04",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "feat/export-csv",
+      "agent": "claude",
+      "title": "Paginate the CSV export",
+      "opened_at": "2026-12-05T09:56:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T10:21:00Z",
+      "seen_at": "2026-12-05T10:05:00Z"
+    },
+    {
+      "id": "s05",
+      "machine": "mbp",
+      "repo": "harbor",
+      "branch": "main",
+      "agent": "agy",
+      "title": "Get integration tests passing locally",
+      "opened_at": "2026-12-05T10:00:00Z",
+      "phase": "failed",
+      "since": "2026-12-05T10:18:00Z",
+      "seen_at": "2026-12-05T10:02:00Z",
+      "task": "t6"
+    },
+    {
+      "id": "s06",
+      "machine": "mbp",
+      "repo": "lantern",
+      "branch": "main",
+      "agent": "claude",
+      "title": "Tidy up the CLI help text",
+      "opened_at": "2026-12-04T16:18:00Z",
+      "phase": "stopped",
+      "since": "2026-12-04T16:40:00Z",
+      "seen_at": "2026-12-04T16:45:00Z"
+    },
+    {
+      "id": "s07",
+      "machine": "mbp",
+      "repo": "lantern",
+      "branch": "feat/plugin-api",
+      "agent": "codex",
+      "title": "Plugin API draft",
+      "opened_at": "2026-12-05T10:06:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T10:26:00Z",
+      "seen_at": "2026-12-05T10:10:00Z"
+    },
+    {
+      "id": "s08",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "perf/virtual-list",
+      "agent": "claude",
+      "title": "Long list drops frames on scroll",
+      "opened_at": "2026-12-05T09:53:00Z",
+      "phase": "running",
+      "since": "2026-12-05T10:01:00Z",
+      "seen_at": "2026-12-05T10:01:00Z"
+    },
+    {
+      "id": "s09",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "perf/virtual-list",
+      "agent": "shell",
+      "title": "bun run bench",
+      "opened_at": "2026-12-05T09:51:00Z",
+      "phase": "running",
+      "since": "2026-12-05T10:27:00Z",
+      "seen_at": "2026-12-05T10:27:00Z"
+    },
+    {
+      "id": "s10",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "fix/a11y-labels",
+      "agent": "codex",
+      "title": "Add screen reader labels",
+      "opened_at": "2026-12-05T10:12:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T10:29:00Z",
+      "seen_at": "2026-12-05T10:15:00Z"
+    },
+    {
+      "id": "s11",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "main",
+      "agent": "agy",
+      "title": "Upgrade the build toolchain",
+      "opened_at": "2026-12-05T09:00:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:50:00Z",
+      "seen_at": "2026-12-05T09:20:00Z",
+      "task": "t3"
+    },
+    {
+      "id": "s12",
+      "machine": "build-01",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "claude",
+      "title": "Getting started, chapter 2",
+      "opened_at": "2026-12-02T15:08:00Z",
+      "phase": "stopped",
+      "since": "2026-12-02T15:30:00Z",
+      "seen_at": "2026-12-02T15:40:00Z"
+    },
+    {
+      "id": "s13",
+      "machine": "build-01",
+      "repo": "fieldnotes",
+      "branch": "docs/getting-started",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-11-28T17:36:00Z",
+      "phase": "stopped",
+      "since": "2026-11-28T18:00:00Z",
+      "seen_at": "2026-11-28T18:00:00Z"
+    },
+    {
+      "id": "s14",
+      "machine": "build-01",
+      "repo": "fieldnotes",
+      "branch": "main",
+      "agent": "claude",
+      "title": "Publish the getting-started guide",
+      "opened_at": "2026-12-05T10:16:00Z",
+      "phase": "asking",
+      "since": "2026-12-05T10:22:00Z",
+      "seen_at": "2026-12-05T10:18:00Z"
+    },
+    {
+      "id": "s15",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "main",
+      "agent": "agy",
+      "title": "Deploy a preview environment",
+      "opened_at": "2026-12-05T10:06:12Z",
+      "phase": "asking",
+      "since": "2026-12-05T10:27:00Z",
+      "seen_at": "2026-12-05T10:25:00Z"
+    }
+  ],
+  "archived": [
+    {
+      "id": "a01",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "chore/deps",
+      "agent": "claude",
+      "title": "Bump dependencies to the latest minor",
+      "opened_at": "2026-12-04T01:00:00Z",
+      "phase": "stopped",
+      "since": "2026-12-04T15:20:00Z",
+      "seen_at": "2026-12-04T15:20:00Z",
+      "closed_at": "2026-12-04T15:20:00Z",
+      "task": "t1"
+    },
+    {
+      "id": "a02",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "chore/css-vars",
+      "agent": "codex",
+      "title": "Remove old style variables",
+      "opened_at": "2026-12-03T10:22:00Z",
+      "phase": "stopped",
+      "since": "2026-12-03T11:00:00Z",
+      "seen_at": "2026-12-03T11:00:00Z",
+      "closed_at": "2026-12-03T11:00:00Z"
+    },
+    {
+      "id": "a03",
+      "machine": "mbp",
+      "repo": "lantern",
+      "branch": "main",
+      "agent": "shell",
+      "title": "zsh",
+      "opened_at": "2026-12-01T18:25:00Z",
+      "phase": "stopped",
+      "since": "2026-12-01T19:10:00Z",
+      "seen_at": "2026-12-01T19:10:00Z",
+      "closed_at": "2026-12-01T19:10:00Z"
+    },
+    {
+      "id": "a04",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "chore/deps",
+      "agent": "claude",
+      "title": "Dependency check",
+      "opened_at": "2026-12-02T01:00:00Z",
+      "phase": "stopped",
+      "since": "2026-12-02T01:24:00Z",
+      "seen_at": "2026-12-02T01:30:00Z",
+      "closed_at": "2026-12-02T01:30:00Z",
+      "task": "t1"
+    },
+    {
+      "id": "a05",
+      "machine": "mbp",
+      "repo": "lantern",
+      "branch": "spike/dark-theme",
+      "agent": "codex",
+      "title": "Try a dark theme",
+      "opened_at": "2026-11-29T13:00:00Z",
+      "phase": "stopped",
+      "since": "2026-11-30T09:00:00Z",
+      "seen_at": "2026-11-30T09:00:00Z",
+      "closed_at": "2026-11-30T09:00:00Z",
+      "branch_gone": true
+    }
+  ]
+}

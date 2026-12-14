@@ -1,0 +1,73 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please report vulnerabilities privately through GitHub: open the repository's **Security** tab and choose
+**Report a vulnerability**. Do not open a public issue, pull request or discussion for a security problem.
+
+Include what you found, the affected component (hub, node, `cove` CLI, desktop app, iOS app, install
+scripts, the Agent Bridge Protocol packages), the version or commit, and the steps to reproduce. The
+maintainer will acknowledge the report, keep you updated in the advisory, and credit you when the fix is
+published unless you prefer otherwise.
+
+## Supported versions
+
+Only the latest [GitHub Release](https://github.com/powtick/cove/releases/latest) receives security fixes.
+A release ships the hub and node binaries, the hub image and the apps at one version. A signed hub checks for and downloads new releases automatically, but
+installs them only when you start an update ("Update all" in a client or `cove hub upgrade`); the hub and
+every node in the domain then update together. Apps are updated separately: install the Mac app from the
+release's notarized DMG, and build the iPhone app from source, which has no public download yet.
+
+## Security model
+
+Cove is built for one person who controls every device in a domain. Read this before you expose a hub
+beyond your own network.
+
+- **One user per domain.** A domain has exactly one user, the person who set up the hub. There are no
+  accounts, passwords, roles or sharing.
+- **Paired devices trust each other completely.** Every paired client can read and drive every session,
+  file and setting in the domain. Every agent running in a session can use the
+  `cove` CLI to create, read, message, interrupt and close the other sessions in the domain. Revoke a lost
+  client from another client's device module, and remove a node you no longer trust.
+- **Agents run as you.** Nodes start agents under your operating-system account, with whatever access that
+  account has. When you don't pick a permission mode for a new session, Cove uses the mode the agent
+  declares as full access, so check the mode before the first message. The file browser reads anywhere on
+  the device and writes inside your home directory; it never opens well-known secret directories, but it is
+  not a sandbox.
+- **Transport.** The hub serves TLS only, with a self-signed certificate. Pairing links and QR codes carry
+  the hub's public-key fingerprint, and clients and nodes accept only that key; no public CA is involved.
+  Pairing codes and node join codes are single-use and expire after 10 minutes, redemption is rate-limited,
+  and the hub stores only hashes of credentials. Clients keep their credential in the iOS Keychain or
+  Electron `safeStorage`.
+- **Local access.** Hub administration goes through a Unix socket in the hub's data directory and the CLI
+  through a node socket; both are mode 0600, so the operating-system account is the trust boundary.
+- **Secrets at rest.** API keys you register for third-party model providers are encrypted on the hub with
+  a master key in the hub's data directory. They are sent to a node only when a session starts and are
+  visible to that agent's process.
+- **Backups are not fully encrypted.** Only the key bundle in a backup is encrypted with the recovery key:
+  the certificate's private key, `master.key`, the APNs key and the database password. The database dump,
+  attachments, `config.json` and the public certificate are stored unencrypted, next to the hub's data by
+  default. The recovery key is not part of the backup; a random one is shown only once at setup, so store it
+  elsewhere. Treat the backup directory like the data directory. Restoring from a backup is not available yet.
+- **Signed releases, and what the first install checks.** Release binaries are signed with Ed25519, as a
+  raw signature and as an OpenSSH signature from the same key. An installed hub verifies a release before
+  offering it to the domain, and nodes verify every update before replacing themselves. On first install:
+  - the hub install script in Docker mode uses the hub image it pulls by version tag without checking it
+    against the release signature;
+  - a direct install, the image build it falls back to, and a node's install script verify the downloaded
+    binary with OpenSSL or, where OpenSSL lacks Ed25519 (macOS's LibreSSL), with `ssh-keygen`, and stop
+    when the check fails;
+  - the install scripts themselves are only as trustworthy as where you got them: the hub script from
+    GitHub Releases, the node script over a connection pinned to the hub's key.
+  A custom release source (`COVE_RELEASE_API`, `release.api_url`) also accepts plain HTTP, and a token is
+  sent with its first request: configure only sources you trust, over HTTPS. The public source needs no
+  token.
+- **Installation edits agent configuration.** Installing a node may also install herdr-core (`hc`), the
+  terminal manager. Installing a node, every node start and `cove doctor --fix` add one hook entry per event to each installed agent's global configuration (`~/.claude/settings.json`,
+  `$CODEX_HOME/hooks.json` plus trust hashes in `config.toml`, `~/.gemini/config/hooks.json`) and install
+  a `cove` skill next to it. Other entries are preserved and the previous file is backed up; uninstalling
+  removes only Cove's entries. See [terminals.md](docs/architecture/terminals.md).
+- **No relay.** Cove does not tunnel or relay traffic. You decide how devices reach the hub (local network,
+  Tailscale or another overlay network, or port forwarding).
+- **The mock hub is for development only.** `bun run mock-hub` uses fixed development credentials and
+  prints them; never expose it.

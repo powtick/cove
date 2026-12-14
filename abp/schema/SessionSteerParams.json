@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionSteerParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "input_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Client-chosen, unique within the session; also the input's idempotency key."
+    },
+    "parts": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "InputPart.json"
+      }
+    },
+    "turn": {
+      "description": "Only into this turn.",
+      "type": "string"
+    },
+    "expected_run": {
+      "description": "Only act while `Session.run.id` is this; otherwise `stale_request`.",
+      "type": "string"
+    },
+    "ext": {
+      "description": "Extension data, carried verbatim onto the input (`PendingInput`, the receipt, the user message, and the turn it starts).",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "session",
+    "input_id",
+    "parts"
+  ],
+  "description": "Parameters of `session/steer`."
+}

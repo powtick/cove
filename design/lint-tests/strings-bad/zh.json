@@ -1,0 +1,21 @@
+{
+  "$expect": "H9=6 H15=2 H17=4 H18=13 H19=2",
+  "search": "搜索",
+  "done": "完成！",
+  "only_zh": "只有中文",
+  "picker": "选机器",
+  "access": "谁能用",
+  "keep": "消息留多久",
+  "running": "{n} 个在跑",
+  "revoke": "{name} 要重新配对才能再连",
+  "rename": "改名",
+  "who": "谁",
+  "state": "需要你",
+  "unseen": "做完未看",
+  "busy": "{n} 个工作中",
+  "waiting": "{n} 个会话等你或出错",
+  "notifyDone": "做完",
+  "detail": { "efforts": { "high": "高" } },
+  "hubVersion": "hub 版本",
+  "disk": "磁盘"
+}

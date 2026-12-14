@@ -1,0 +1,99 @@
+{
+  "actions": [
+    {
+      "at_ms": 12686,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 12700,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 12723,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "paste",
+      "text": "Use invoke_subagent TypeName self to launch one child with Role perm_child. Tell it to use run_command to execute exactly rm scratch.txt in the current workspace. Wait for it. Do not run it yourself. Do not retry a denied command.",
+      "bytes": "G1syMDB+VXNlIGludm9rZV9zdWJhZ2VudCBUeXBlTmFtZSBzZWxmIHRvIGxhdW5jaCBvbmUgY2hpbGQgd2l0aCBSb2xlIHBlcm1fY2hpbGQuIFRlbGwgaXQgdG8gdXNlIHJ1bl9jb21tYW5kIHRvIGV4ZWN1dGUgZXhhY3RseSBybSBzY3JhdGNoLnR4dCBpbiB0aGUgY3VycmVudCB3b3Jrc3BhY2UuIFdhaXQgZm9yIGl0LiBEbyBub3QgcnVuIGl0IHlvdXJzZWxmLiBEbyBub3QgcmV0cnkgYSBkZW5pZWQgY29tbWFuZC4bWzIwMX4="
+    },
+    {
+      "at_ms": 12732,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 25153,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "alt+j"
+      ],
+      "bytes": "G2o="
+    },
+    {
+      "at_ms": 25230,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "2"
+      ],
+      "bytes": "Mg=="
+    },
+    {
+      "at_ms": 25409,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 25475,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "paste",
+      "text": "Use manage_subagents list to check perm_child only, then report its status. Do not run any shell commands, do not create or restart a child and do not delete anything.",
+      "bytes": "G1syMDB+VXNlIG1hbmFnZV9zdWJhZ2VudHMgbGlzdCB0byBjaGVjayBwZXJtX2NoaWxkIG9ubHksIHRoZW4gcmVwb3J0IGl0cyBzdGF0dXMuIERvIG5vdCBydW4gYW55IHNoZWxsIGNvbW1hbmRzLCBkbyBub3QgY3JlYXRlIG9yIHJlc3RhcnQgYSBjaGlsZCBhbmQgZG8gbm90IGRlbGV0ZSBhbnl0aGluZy4bWzIwMX4="
+    },
+    {
+      "at_ms": 25488,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 33733,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 33738,
+      "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

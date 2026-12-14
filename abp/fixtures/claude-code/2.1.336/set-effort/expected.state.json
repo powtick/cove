@@ -1,0 +1,761 @@
+{
+  "session": {
+    "id": "01a26c97-6081-7d92-b13c-9cfd67e7a7b8",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.336",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-12T23:30:03.078Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-12T23:30:05.140Z",
+    "last_activity_at": "2026-12-12T23:30:03.078Z",
+    "title": "Effort",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "native": {
+      "id": "01a26c97-6081-7d92-b13c-9cfd67e7a7b8",
+      "confidence": "confirmed"
+    },
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "context": {
+      "used_tokens": 13958,
+      "source": "agent",
+      "updated_at": "2026-12-12T23:30:03.041Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 47
+  },
+  "turns": [
+    {
+      "id": "e7390b9f-657e-46d5-85ef-23e9c12c4b9c",
+      "pos": 11,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-12T23:29:51.897Z",
+      "ended_at": "2026-12-12T23:29:58.397Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 13662,
+        "output_tokens": 163,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 160,
+        "completeness": "complete"
+      },
+      "duration_ms": 6527
+    },
+    {
+      "id": "69ca0ead-3387-4a12-b6f9-9437c03f65a1",
+      "pos": 26,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-12T23:30:01.299Z",
+      "ended_at": "2026-12-12T23:30:01.299Z",
+      "stop_reason": "end_turn"
+    },
+    {
+      "id": "f7aa1f38-fdd5-41b5-9398-cc39b1cfc3a2",
+      "pos": 35,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-12T23:30:02.574Z",
+      "ended_at": "2026-12-12T23:30:03.078Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 13956,
+        "output_tokens": 2,
+        "cache_read_tokens": 0,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 512
+    }
+  ],
+  "items": [
+    {
+      "id": "101af9fc-e878-4962-9969-6ea27896d631",
+      "turn": "e7390b9f-657e-46d5-85ef-23e9c12c4b9c",
+      "pos": 14,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-12T23:29:51.897Z",
+      "final": true,
+      "fallback": "Reply with exactly one word: effort",
+      "body": {
+        "type": "user_message",
+        "text": "Reply with exactly one word: effort",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "f24c72e2-d68e-4227-ab9e-5935b9d87a1d",
+      "turn": "e7390b9f-657e-46d5-85ef-23e9c12c4b9c",
+      "pos": 22,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:29:58.353Z",
+      "final": true,
+      "fallback": "The user wants exactly one word: \"effort\". But wait, there's context about setting effort? The request is \"Reply with exactly one word: effort\". They literally want the word \"effort\". The directory is \"set-effort\". Maybe there's a setting to set effort? But the instruction is explicit: reply with exactly one word: effort.\n\nLet me just do that.\n\nBut the claude-api skill trigger: prompt contains \"deepseek-flash[1m]\"? The user's message doesn't name Claude/Anthropic. The system says model is deepseek-flash[1m]. The trigger mentions `[1m]`. But the user is not asking about an LLM—just replying one word. No need.\n\nJust answer \"effort\".",
+      "body": {
+        "type": "reasoning",
+        "text": "The user wants exactly one word: \"effort\". But wait, there's context about setting effort? The request is \"Reply with exactly one word: effort\". They literally want the word \"effort\". The directory is \"set-effort\". Maybe there's a setting to set effort? But the instruction is explicit: reply with exactly one word: effort.\n\nLet me just do that.\n\nBut the claude-api skill trigger: prompt contains \"deepseek-flash[1m]\"? The user's message doesn't name Claude/Anthropic. The system says model is deepseek-flash[1m]. The trigger mentions `[1m]`. But the user is not asking about an LLM—just replying one word. No need.\n\nJust answer \"effort\".",
+        "summary": false,
+        "tokens": 160
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          35
+        ]
+      }
+    },
+    {
+      "id": "7cc7c2ab-0745-437d-bb64-7cbee46756a6",
+      "turn": "e7390b9f-657e-46d5-85ef-23e9c12c4b9c",
+      "pos": 24,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:29:58.360Z",
+      "final": true,
+      "fallback": "effort",
+      "body": {
+        "type": "agent_message",
+        "text": "effort",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          36
+        ]
+      }
+    },
+    {
+      "id": "26f5dfcf-c296-459a-ab65-73cb774d8121",
+      "turn": "69ca0ead-3387-4a12-b6f9-9437c03f65a1",
+      "pos": 29,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-12T23:30:01.299Z",
+      "final": true,
+      "fallback": "/model",
+      "body": {
+        "type": "user_message",
+        "text": "/model",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          57
+        ]
+      }
+    },
+    {
+      "id": "9f96029c-3a92-4589-824a-d88194187e6c",
+      "turn": "69ca0ead-3387-4a12-b6f9-9437c03f65a1",
+      "pos": 30,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-12T23:30:01.299Z",
+      "final": true,
+      "fallback": "Set model to `deepseek-flash[1m]` for this session only with `low` effort",
+      "body": {
+        "type": "notice",
+        "level": "info",
+        "name": "command_output",
+        "text": "Set model to `deepseek-flash[1m]` for this session only with `low` effort"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          58
+        ]
+      }
+    },
+    {
+      "id": "1bf292c4-8e27-4cfa-b25b-d5364dad363b",
+      "turn": "f7aa1f38-fdd5-41b5-9398-cc39b1cfc3a2",
+      "pos": 38,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-12T23:30:02.574Z",
+      "final": true,
+      "fallback": "Reply with exactly one word: changed",
+      "body": {
+        "type": "user_message",
+        "text": "Reply with exactly one word: changed",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          65
+        ]
+      }
+    },
+    {
+      "id": "31162a43-b9bc-4c6f-b4a6-aa94cd801e80",
+      "turn": "f7aa1f38-fdd5-41b5-9398-cc39b1cfc3a2",
+      "pos": 42,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:30:03.031Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          71
+        ]
+      }
+    },
+    {
+      "id": "ed9a35e0-690f-49cb-85b7-2b17a453a062",
+      "turn": "f7aa1f38-fdd5-41b5-9398-cc39b1cfc3a2",
+      "pos": 44,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:30:03.041Z",
+      "final": true,
+      "fallback": "changed",
+      "body": {
+        "type": "agent_message",
+        "text": "changed",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          72
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

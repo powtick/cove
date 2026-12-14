@@ -1,0 +1,66 @@
+{
+  "description": "The bridge's ping is answered; other requests get method_not_found.",
+  "steps": [
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": "ping-1",
+            "method": "ping",
+            "params": {}
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "session/hello",
+            "params": {}
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "send",
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": "ping-1",
+                "result": {}
+              }
+            }
+          ]
+        },
+        {
+          "type": "send",
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 7,
+                "error": {
+                  "code": -32601,
+                  "message": "method session/hello is not supported by this client",
+                  "data": {
+                    "name": "method_not_found"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

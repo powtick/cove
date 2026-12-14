@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SteeringParams.json",
+  "type": "object",
+  "properties": {
+    "joins": {
+      "type": "string",
+      "enum": [
+        "immediate",
+        "tool_boundary"
+      ],
+      "description": "When steering joins the turn: right away, or at the next tool call boundary (else it becomes the next turn)."
+    }
+  },
+  "required": [
+    "joins"
+  ],
+  "description": "Parameters of `session.steering@1`."
+}

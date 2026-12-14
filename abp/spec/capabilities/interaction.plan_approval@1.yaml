@@ -1,0 +1,62 @@
+id: interaction.plan_approval
+version: 1.0.0
+status: preview
+level: session
+summary: Approve or reject an agent's plan from a client.
+
+requires: []
+
+adapter_requirements:
+  all: ["screen", "terminal.write", "input:respond"]
+
+params: {}
+
+methods:
+  - interaction/respond
+notifications: []
+events:
+  - interaction_opened
+  - interaction_updated
+
+errors:
+  stale_request: "`occurrence` is not the current one; nothing is answered."
+  interaction_resolving: Another answer is being handed to the agent (retryable).
+  already_resolved: The interaction already has a resolution; `data.current` is the one in effect.
+  invalid_params: The option is not offered, or an option that `requires_text` comes without `reason`; the state does not change.
+  unknown_interaction: No interaction with this id.
+  dialog_gone: Answering by keys, the plan dialog was no longer on screen.
+
+behavior:
+  - The rules of `interaction.permission@1` hold; first answer wins, `occurrence`, correction from the agent's record.
+  - An option that `requires_text` (telling the agent what to change) needs a `reason`, else `invalid_params`. The card has no `accepts_reason`: a `reason` with any other option is dropped.
+  - Where the agent's UI takes no text, its own refusal stays an option without text, and the adapter adds an option that `requires_text` next to it: the same keys, then the feedback as the next message once the agent is free. That message is the client's (`origin: client`).
+  - An option with `next_mode` also switches the permission mode when chosen.
+  - The plan's text is in `subject.plan`; the plan itself is a `plan_document` item.
+
+conformance:
+  suite: packages/conformance/src/capabilities/interaction.ts
+  cases:
+    - a plan to approve shows its text; an option that requires_text needs a reason; the first answer wins and is typed as keys
+  related: []
+  missing:
+    - An option with `next_mode` switches the permission mode.
+    - The resolution is corrected from the agent's record.
+  skipped_on_echo: Echo does not declare the card, and its script has no `planApproval` or `takeAnswer`; the case runs with a script that has them.
+
+scenarios:
+  - plan-approval
+  - plan-feedback
+
+agents:
+  claude-code:
+    mark: ✅
+    note: Keys 1 or 2 (they choose the next mode), or 3 with the feedback pasted after it.
+  codex:
+    mark: ✅
+    note: "The menu at the end of a plan (after the turn); keys; next to `No, stay in Plan mode`, `Tell Codex what to change` (`requires_text`): the same row, then the feedback as the next message."
+  agy:
+    mark: ✅
+    note: "After the turn, the review panel (`/artifact`): `y` or `n`; agy sends `[Approved]`/`[Rejected] <file>`; `Tell agy what to change` (`requires_text`) is `n`, then the feedback as the next message."
+
+degradation:
+  - Plan approvals are still shown, with `answerable` not including `client`; clients say to answer in the terminal.

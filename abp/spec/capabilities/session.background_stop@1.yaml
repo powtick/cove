@@ -1,0 +1,56 @@
+id: session.background_stop
+version: 1.0.1
+status: preview
+level: session
+summary: Stop one identified task or explicitly stop all background shell commands.
+
+requires: [status.background@1]
+adapter_requirements:
+  all: ["screen", "terminal.write", "input:background_stop"]
+  conditions:
+    - The adapter can verify the exact target or the scope of the native bulk operation.
+
+params_schema: BackgroundStopParams
+params:
+  per_task:
+    type: string[]
+    meaning: "Kinds with an individual stop: shell, subagent, monitor, schedule. Empty for bulk only."
+  stop_all:
+    type: boolean
+    meaning: The agent can stop all background shell commands together.
+
+methods: [session/background_stop]
+notifications: []
+events: [session_updated, item_updated]
+
+errors:
+  invalid_target: The native view cannot identify this task unambiguously. No stop key is sent.
+  unknown_task: No task or sub-agent with this id in the session.
+  task_not_stoppable: The target is over, its kind lacks individual stop or this entry cannot be stopped now.
+  capability_missing: The request asks for all commands and stop_all is false.
+
+behavior:
+  - Supply exactly one of a task id and all set to true. A single stop never becomes a bulk stop or a foreground interrupt.
+  - Single stop needs the advertised kind and a stoppable active entry. An indexed running child can be targeted by id.
+  - Use the id recorded at launch. A picker requires a verified mapping from native launch ids to the complete running list. Labels and command text cannot select a row. Dismiss the picker opened for the request on success or failure.
+  - If a target depends on the order of multiple tasks, return invalid_target when background.unordered is true at lookup or becomes true during navigation.
+  - The bulk operation applies only to shell commands. It leaves agents, monitors and schedules alone.
+  - An empty result acknowledges the stop request. Only native evidence settles the task.
+
+conformance:
+  suite: packages/conformance/src/capabilities/background.ts
+  cases:
+    - "the requested stop affects exactly the advertised targets"
+  related: ["packages/conformance/test/background.test.ts (scope, target checks and idempotency)", "adapters/agy/test/input.test.ts (target disappears during navigation)"]
+  missing: []
+  skipped_on_echo: Echo does not declare this card and its script has no `background` method. A synthetic script exercises the suite.
+
+scenarios: [background-stop, background-truncated, background-id-probe, background-stop-all, background-identical, subagent-stop, monitor-stop, schedule-cancel, schedule-identical, schedule-parallel]
+
+agents:
+  claude-code: { mark: ✅, note: "Individual shell, sub-agent and monitor. No bulk stop." }
+  codex: { mark: ✅, note: "Bulk shell stop only. A second app-server cannot address terminals owned by the running process." }
+  agy: { mark: ✅, note: "Individual shell and schedule. Match running rows by descending task number in one conversation. No reliable direct child stop." }
+
+degradation:
+  - Offer only the exact scopes supported. Without this capability no background stop is available.

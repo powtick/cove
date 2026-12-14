@@ -1,0 +1,22 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A completed child receives a follow-up from the parent model using its native relay tool.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c95-0867-7653-9e88-a5abd2255510",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "The parent called its relay tool. No direct input to the child was sent by a client.",
+    "codex queue --thread <child> --message ... --resume: direct app-server input is not allowed for unloaded spawned sub-agents"
+  ]
+}

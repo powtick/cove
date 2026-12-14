@@ -1,0 +1,25 @@
+{
+  "name": "@agent-bridge/adapter-echo",
+  "version": "0.0.1",
+  "description": "Test-only fake agent built on the adapter contract. Never published.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*",
+    "@agent-bridge/term": "workspace:*",
+    "@agent-bridge/adapter": "workspace:*"
+  }
+}

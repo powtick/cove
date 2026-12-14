@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionPatch.json",
+  "type": "object",
+  "properties": {
+    "host": {
+      "anyOf": [
+        {
+          "$ref": "Host.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "agent": {
+      "$ref": "AgentInfo.json"
+    },
+    "native": {
+      "anyOf": [
+        {
+          "$ref": "NativeRef.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "workspace": {
+      "anyOf": [
+        {
+          "$ref": "Workspace.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "title_source": {
+      "anyOf": [
+        {
+          "$ref": "TitleSource.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "origin": {
+      "anyOf": [
+        {
+          "$ref": "SessionOrigin.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "parent": {
+      "description": "A parent written in the agent's own records (a sub-agent bridged as a session). Parents a product arranges go into `ext`.",
+      "anyOf": [
+        {
+          "$ref": "ParentRef.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "run": {
+      "description": "The live process; absent when there is none.",
+      "anyOf": [
+        {
+          "$ref": "Run.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "state": {
+      "$ref": "SessionState.json"
+    },
+    "config": {
+      "description": "Current settings (`session.config@1`).",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "ConfigOption.json"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "context": {
+      "anyOf": [
+        {
+          "$ref": "ContextUsage.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "limits": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "UsageLimit.json"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "todos": {
+      "anyOf": [
+        {
+          "$ref": "TodoList.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "commands": {
+      "description": "Available slash commands (`session.commands@1`).",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "SlashCommand.json"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actions": {
+      "description": "Agent actions (`session.actions@1`).",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "AgentAction.json"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "extras": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "AgentExtra.json"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "resumable": {
+      "description": "Can be resumed after the process ended (`bridge.lifecycle@1`).",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "queue_paused": {
+      "anyOf": [
+        {
+          "$ref": "QueuePaused.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "capabilities": {
+      "description": "Session capabilities in effect.",
+      "$ref": "Capabilities.json"
+    },
+    "withheld": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "WithheldCapability.json"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last change of this object."
+    },
+    "last_activity_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last activity with content (a new item, a turn change); equals `created_at` until then."
+    },
+    "close": {
+      "description": "The terminate request for this run, retained after exit and cleared on a successful relaunch.",
+      "anyOf": [
+        {
+          "$ref": "OperationRequest.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "archived_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ext": {
+      "description": "Merged by namespace; `null` removes a namespace.",
+      "$ref": "ExtPatch.json"
+    }
+  },
+  "description": "Changes to the session object. Per top-level field: absent = unchanged, `null` = cleared, a value replaces the whole field (objects such as `state` and `capabilities` too). Only `ext` merges, by namespace."
+}

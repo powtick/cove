@@ -1,0 +1,365 @@
+import type { EventEnvelope } from "@agent-bridge/protocol";
+import type { OpParams } from "../../../ops/index.js";
+import { ApnsRejected, type MobilePush } from "../../../platform/apns.js";
+import type { Scheduler } from "../../../platform/clock.js";
+import type { SecretBox } from "../../../platform/crypto.js";
+import type { SqlDatabase, SqlRunner } from "../../../platform/db.js";
+import type { Clock } from "../../../shared/clock.js";
+import { CLEANUP_BATCH, CLEANUP_INTERVAL_MS, NOTIFICATIONS_KEEP_DAYS } from "../../../shared/constants.js";
+import type { PushMessage } from "../../../shared/schemas/push.js";
+import { priorBackground } from "../../db/abp-store/background.js";
+import { getClient, setNotifyPrefs } from "../../db/repos/clients.js";
+import { getJobByKey, type JobRow } from "../../db/repos/jobs.js";
+import { type Notice, occurrenceReceipt } from "../../db/repos/notification-model.js";
+import {
+  activeNotices,
+  desktopSnapshot,
+  type NoticeDelivery,
+  noticesByKey,
+  notificationSession,
+  posted,
+  type Recipient,
+  recipients,
+  rememberOccurrences,
+  retiredKeys,
+  type SessionInfo,
+  turnReplies,
+  writeNotices,
+  writeRecipients,
+} from "../../db/repos/notifications.js";
+import { forgetPushClient, pushRegistration, pushTargets, registerPush } from "../../db/repos/push-clients.js";
+import type { ClosingReason } from "../../gateway/gateway.js";
+import type { JobOutcome } from "../../jobs/runner.js";
+import { ok, refuse } from "../../outcome.js";
+import { pageNotices } from "./background.js";
+import { notificationKey } from "./identity.js";
+import { address, firstSentence, newestNotices, PresenceBoard, planDelivery, replyTurn } from "./policy.js";
+import { cancelSends, enqueue, jobTarget, postponeEscalations } from "./queue.js";
+import { NotifyStreams } from "./streams.js";
+
+interface PushDeps {
+  db: SqlDatabase;
+  clock: Clock;
+  scheduler: Scheduler;
+  domain: string;
+  newId: () => string;
+  box: SecretBox;
+  wake: () => void;
+  mobile?: MobilePush | undefined;
+}
+
+const DONE = { kind: "done" } as const;
+
+class ApnsUnconfigured extends Error {
+  constructor() {
+    super("apns_unconfigured");
+    this.name = this.message;
+  }
+}
+
+function mobileMessage(n: Notice, recipient: Recipient, keyId: string, withdraw: boolean): PushMessage {
+  // An accepted alert may have outlived the worker that sent it. Reconcile this id silently on ambiguous retries.
+  const wasAttempted = recipient.attempted === n.id;
+  const previous = withdraw ? (wasAttempted ? recipient.previous : (recipient.attempted ?? recipient.previous)) : (recipient.previous ?? (wasAttempted ? n.id : null));
+  return {
+    domain: n.domain,
+    session: n.session,
+    request: n.request,
+    occurrence: n.occurrence,
+    id: n.id,
+    kind: n.kind,
+    key_id: keyId,
+    action: withdraw ? "withdrawn" : previous ? "updated" : "posted",
+    ...(previous && { previous_id: previous }),
+  };
+}
+
+/** Final transcript entries may arrive after their turn was already announced. */
+async function fillReplyPreviews(tx: SqlRunner, { session, epoch }: { session: string; epoch: number }, latest: Notice[], before: Map<string, Notice>, replyKeys: Set<string>) {
+  const fresh = new Set(latest.map((n) => n.key));
+  for (const key of replyKeys) {
+    const old = before.get(key);
+    if (old?.kind === "done" && !old.closed && !fresh.has(key)) latest.push({ ...old });
+  }
+  const replies = await turnReplies(
+    tx,
+    session,
+    epoch,
+    latest.filter((n) => n.kind === "done").map((n) => n.request),
+  );
+  for (const notice of latest) {
+    const old = before.get(notice.key);
+    if (notice.kind === "done") {
+      notice.preview = firstSentence(replies.get(notice.request));
+      if (old?.id === notice.id && old.preview !== notice.preview) notice.revision = old.revision + 1;
+    }
+  }
+}
+
+function retentionCutoff(now: Date): Date {
+  const cutoff = new Date(now);
+  cutoff.setUTCDate(cutoff.getUTCDate() - NOTIFICATIONS_KEEP_DAYS);
+  return cutoff;
+}
+
+export class PushCoordinator {
+  readonly presence = new PresenceBoard();
+  readonly #streams: NotifyStreams;
+  #tail: Promise<unknown> = Promise.resolve();
+  constructor(private readonly deps: PushDeps) {
+    this.#streams = new NotifyStreams(deps.scheduler, (key) => this.presence.disconnect(key));
+  }
+
+  // Order committed changes and SSE snapshots. No network I/O holds a transaction or the publisher queue.
+  #serial<T>(work: () => Promise<T> | T): Promise<T> {
+    const next = this.#tail.then(work);
+    this.#tail = next.catch(() => undefined);
+    return next;
+  }
+
+  register(client: string, p: OpParams<"push/register">) {
+    return registerPush(this.deps, client, p);
+  }
+
+  async unregister(client: string) {
+    return this.deps.db.transaction(async (tx) => {
+      const who = await getClient(tx, client);
+      if (who?.kind !== "ios") return refuse("forbidden");
+      await forgetPushClient(tx, client);
+      return ok({ result: {} });
+    });
+  }
+
+  reportDesktop(client: string, active: boolean) {
+    const connection = this.#streams.presenceKey(client);
+    return connection === undefined ? refuse("forbidden") : this.report(connection, client, { active });
+  }
+
+  async report(connection: string | symbol, client: string, p: OpParams<"presence/report">) {
+    const now = this.deps.clock.now();
+    this.presence.report(connection, client, p.active, p.foreground_session, now.getTime());
+    if (p.active) await this.#serial(() => postponeEscalations(this.deps.db, client, now));
+    if (p.active && p.foreground_session) await this.seen(p.foreground_session, now.toISOString());
+    return ok({ result: {} });
+  }
+
+  closeStreams(reason: ClosingReason, clients?: readonly string[]) {
+    return this.#serial(() => this.#streams.close(reason, clients));
+  }
+
+  prefs(client: string, prefs: OpParams<"client/set_notify_prefs">["prefs"]) {
+    return this.#serial(async () => {
+      const { db, clock } = this.deps;
+      const removed = await db.transaction(async (tx) => {
+        if (!(await setNotifyPrefs(tx, client, prefs, clock.now()))) return undefined;
+        return tx.query(
+          `delete from notification_deliveries r using notifications n,clients c where r.notification_key=n.key and r.client_id=$1 and c.id=r.client_id
+           and c.kind='desktop' and n.state='posted' and not (case n.kind when 'pending' then c.notify_pending when 'done' then c.notify_done else c.notify_error end)
+           returning n.id`,
+          [client],
+        );
+      });
+      if (!removed) return refuse("not_found");
+      if (removed.count) this.#streams.send(client, "withdrawn", { ids: removed.rows.map((r) => r.id) });
+      return ok({ result: { prefs } });
+    });
+  }
+
+  open(client: string, signal: AbortSignal) {
+    return this.#serial(async () => {
+      const who = await getClient(this.deps.db, client);
+      if (!who || who.revoked_at) return refuse("credential_revoked");
+      if (who.kind !== "desktop") return refuse("forbidden");
+      const items = await desktopSnapshot(this.deps.db, this.deps.domain, client);
+      return ok(this.#streams.open(client, items, signal));
+    });
+  }
+
+  async seen(session: string, through: string): Promise<void> {
+    await this.#serial(async () => {
+      const info = await notificationSession(this.deps.db, session);
+      if (!info) return;
+      const changes = await this.deps.db.transaction(async (tx) => {
+        const notes = await activeNotices(tx, this.deps.domain, session, through);
+        return this.#withdraw(tx, notes);
+      });
+      this.#publish(changes, info);
+    });
+  }
+
+  async answered(session: string, request: string, occurrence: string): Promise<void> {
+    await this.#serial(async () => {
+      const { db, domain } = this.deps;
+      const info = await notificationSession(db, session);
+      if (!info) return;
+      const changes = await db.transaction(async (tx) => {
+        const key = notificationKey(domain, session, "pending", request);
+        const n = (await noticesByKey(tx, domain, [key])).get(key);
+        return n && !n.closed && n.occurrence === occurrence ? this.#withdraw(tx, [n]) : [];
+      });
+      this.#publish(changes, info);
+    });
+  }
+
+  async #withdraw(tx: SqlRunner, notes: Notice[]) {
+    const targets = await recipients(
+      tx,
+      notes.map((n) => n.key),
+    );
+    const changes = notes.map((n) => ({ notice: { ...n, closed: true }, clients: targets.get(n.key) ?? [] }));
+    await this.#save(tx, changes);
+    return changes;
+  }
+
+  /** The cursor and all decisions for this committed page advance in the same transaction. */
+  async page(session: string, epoch: number, seq: number, events: EventEnvelope[]) {
+    const { db, domain } = this.deps;
+    const replyKeys = new Set<string>();
+    for (const env of events) {
+      const turn = replyTurn(env);
+      if (turn) replyKeys.add(notificationKey(domain, session, "done", turn));
+    }
+    const first = events[0]?.seq ?? 1;
+    const withCards = events.some((e) => e.event.type === "interaction_opened" || e.event.type === "interaction_updated");
+    const prior = withCards && first > 1 ? await priorBackground(db, session, epoch, first) : undefined;
+    const notices = pageNotices(domain, events, prior);
+    await this.#serial(async () => {
+      const page = await db.transaction(async (tx) => {
+        await tx.query("update sessions set notify_epoch=$2,notify_seq=$3 where id=$1", [session, epoch, seq]);
+        if (!notices.length && !replyKeys.size) return undefined;
+        const before = await noticesByKey(tx, domain, [...notices.map((n) => n.key), ...replyKeys]);
+        if (!notices.length && !before.size) return undefined;
+        const info = await notificationSession(tx, session);
+        if (!info) return undefined;
+        const retired = await retiredKeys(
+          tx,
+          notices.flatMap((n) => [n.key, occurrenceReceipt(n.id)]),
+        );
+        const latest = newestNotices(notices, retired);
+        await fillReplyPreviews(tx, { session, epoch }, latest, before, replyKeys);
+        if (!latest.length) return undefined;
+        const keys = latest.map((n) => n.key);
+        const deployed = await recipients(tx, keys);
+        const targets = await pushTargets(tx);
+        const routing = { targets, info, presence: this.presence, now: this.deps.clock.now().getTime() };
+        const changes = latest.flatMap((notice) => {
+          const change = planDelivery(notice, before.get(notice.key), deployed.get(notice.key) ?? [], routing);
+          return change ? [change] : [];
+        });
+        await this.#save(tx, changes);
+        return { changes, info };
+      });
+      if (page) this.#publish(page.changes, page.info);
+    });
+  }
+
+  async #save(tx: SqlRunner, changes: NoticeDelivery[]) {
+    if (!changes.length) return;
+    const { clock, newId } = this.deps;
+    const now = clock.now();
+    await writeNotices(
+      tx,
+      changes.map((c) => c.notice),
+      now,
+    );
+    await writeRecipients(tx, changes, now);
+    await rememberOccurrences(tx, changes);
+    await cancelSends(tx, changes);
+    await enqueue(tx, changes, now, newId);
+  }
+
+  #publish(changes: NoticeDelivery[], info: SessionInfo) {
+    for (const { notice: n, clients } of changes) {
+      for (const r of clients) {
+        if (r.mobile) continue;
+        if (n.closed) this.#streams.send(r.client, "withdrawn", { ids: [n.id] });
+        else this.#streams.send(r.client, "posted", posted(n, info, r));
+      }
+    }
+    if (changes.length) this.deps.wake();
+  }
+
+  async escalate(job: JobRow): Promise<JobOutcome> {
+    const { key, client } = jobTarget(job);
+    const { db, domain, clock, newId } = this.deps;
+    return this.#serial(() =>
+      db.transaction(async (tx) => {
+        const n = (await noticesByKey(tx, domain, [key])).get(key);
+        if (!n || n.closed || this.presence.viewing(n.session)) return DONE;
+        const now = clock.now();
+        const current = await getJobByKey(tx, "push_escalate", key);
+        if (!current || current.id !== job.id) return DONE;
+        const due = new Date(current.run_at);
+        if (due > now) return { kind: "again", at: due };
+        const assigned = (await recipients(tx, [key])).get(key) ?? [];
+        if (!assigned.some((r) => r.client === client && !r.mobile)) return DONE;
+        const selected = (await pushTargets(tx)).filter((t) => t.platform === "ios" && t.prefs[n.kind] && !assigned.some((r) => r.client === t.id)).map(address);
+        const changes = [{ notice: n, clients: selected }];
+        await writeRecipients(tx, changes, now);
+        await enqueue(tx, changes, now, newId);
+        if (selected.length) this.deps.wake();
+        return DONE;
+      }),
+    );
+  }
+
+  async deliver(job: JobRow): Promise<JobOutcome> {
+    const on = jobTarget(job);
+    const { db } = this.deps;
+    const planned = await this.#serial(() => db.transaction((tx) => this.#mobileDelivery(tx, on, job.kind === "push_withdraw")));
+    if (!planned) return DONE;
+    const { registration, delivery, provider } = planned;
+    const result = await provider.send(registration, delivery).catch(async (error) => {
+      if (error instanceof ApnsRejected && !planned.wasAttempted && job.kind === "push_send") {
+        await this.#serial(() =>
+          db.query("update notification_deliveries set attempted_id=$4 where notification_key=$1 and client_id=$2 and attempted_id=$3", [on.key, on.client, on.id, planned.lastAttempt]),
+        );
+      }
+      throw error;
+    });
+    if (result.invalid && (result.timestamp === undefined || result.timestamp >= registration.at)) {
+      await db.query("delete from push_registrations where client_id=$1 and generation=$2", [on.client, registration.generation]);
+    }
+    return DONE;
+  }
+
+  async #mobileDelivery(tx: SqlRunner, on: ReturnType<typeof jobTarget>, withdraw: boolean) {
+    const { box, domain, clock } = this.deps;
+    const n = (await noticesByKey(tx, domain, [on.key])).get(on.key);
+    if (!n || n.closed !== withdraw || n.id !== on.id) return undefined;
+    const recipient = ((await recipients(tx, [n.key], on.client)).get(n.key) ?? [])[0];
+    if (!recipient) return undefined;
+    const registration = await pushRegistration(tx, box, on.client);
+    if (!registration || (!withdraw && (!registration.prefs[n.kind] || this.presence.viewing(n.session)))) return undefined;
+    const info = await notificationSession(tx, n.session);
+    if (!info) return undefined;
+    const provider = this.deps.mobile;
+    if (!provider) throw new ApnsUnconfigured();
+    const wasAttempted = recipient.attempted === n.id;
+    const message = mobileMessage(n, recipient, registration.key_id, withdraw);
+    if (!withdraw) await tx.query("update notification_deliveries set attempted_id=$3,updated_at=$4 where notification_key=$1 and client_id=$2", [n.key, on.client, n.id, clock.now().toISOString()]);
+    return {
+      registration,
+      provider,
+      wasAttempted,
+      lastAttempt: recipient.attempted,
+      delivery: {
+        message,
+        body: { title: info.title, device: info.device, agent: info.agent, interaction_kind: n.interaction_kind, background: n.background, preview: n.preview },
+        sound: registration.prefs.sound,
+      },
+    };
+  }
+
+  async cleanup(): Promise<JobOutcome> {
+    const { db, clock } = this.deps;
+    const now = clock.now();
+    const deleted = await this.#serial(() =>
+      db.query(
+        `with removed as (delete from notifications where key in (select key from notifications where withdrawn_at<$1 order by withdrawn_at,key limit $2) returning key,session_id) insert into notification_receipts(key,session_id) select key,session_id from removed on conflict do nothing`,
+        [retentionCutoff(now).toISOString(), CLEANUP_BATCH],
+      ),
+    );
+    return { kind: "again", at: new Date(now.getTime() + (deleted.count >= CLEANUP_BATCH ? 0 : CLEANUP_INTERVAL_MS)) };
+  }
+}

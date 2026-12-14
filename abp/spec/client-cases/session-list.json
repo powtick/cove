@@ -1,0 +1,202 @@
+{
+  "description": "Listing and watching: changes with consecutive seq update the list; a jump asks to list again.",
+  "steps": [
+    {
+      "do": "command",
+      "command": {
+        "method": "sessions/list",
+        "params": {}
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "sessions/list",
+                "params": {}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "sessions": [],
+              "cursor": {
+                "epoch": 5,
+                "seq": 2
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "list_changed"
+        },
+        {
+          "type": "response",
+          "request": 1,
+          "result": {
+            "sessions": [],
+            "cursor": {
+              "epoch": 5,
+              "seq": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "sessions/watch",
+        "params": {
+          "watch": true,
+          "after": {
+            "epoch": 5,
+            "seq": 2
+          }
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 2,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "sessions/watch",
+                "params": {
+                  "watch": true,
+                  "after": {
+                    "epoch": 5,
+                    "seq": 2
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "cursor": {
+                "epoch": 5,
+                "seq": 2
+              },
+              "reset": false
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "response",
+          "request": 2,
+          "result": {
+            "cursor": {
+              "epoch": 5,
+              "seq": 2
+            },
+            "reset": false
+          }
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "sessions/changed",
+            "params": {
+              "cursor": {
+                "epoch": 5,
+                "seq": 3
+              },
+              "upsert": [
+                {
+                  "id": "s1",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "pending_interactions": 1,
+                  "pending_inputs": 0,
+                  "read_only": false,
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "sessions/changed",
+            "params": {
+              "cursor": {
+                "epoch": 5,
+                "seq": 5
+              },
+              "remove": [
+                "s1"
+              ]
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "list_changed"
+        },
+        {
+          "type": "list_reset"
+        }
+      ]
+    }
+  ]
+}

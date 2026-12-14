@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2157,
+      "session": "01a26c72-cf3b-72e4-a395-1402e63ad4f1",
+      "action": "paste",
+      "text": "Use Bash with run_in_background=true once on this exact command: cat ready; echo APPLE. A test host controls this named pipe. Reply STARTED immediately and do not wait or poll.",
+      "bytes": "G1syMDB+VXNlIEJhc2ggd2l0aCBydW5faW5fYmFja2dyb3VuZD10cnVlIG9uY2Ugb24gdGhpcyBleGFjdCBjb21tYW5kOiBjYXQgcmVhZHk7IGVjaG8gQVBQTEUuIEEgdGVzdCBob3N0IGNvbnRyb2xzIHRoaXMgbmFtZWQgcGlwZS4gUmVwbHkgU1RBUlRFRCBpbW1lZGlhdGVseSBhbmQgZG8gbm90IHdhaXQgb3IgcG9sbC4bWzIwMX4="
+    },
+    {
+      "at_ms": 2212,
+      "session": "01a26c72-cf3b-72e4-a395-1402e63ad4f1",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11044,
+      "session": "01a26c72-cf3b-72e4-a395-1402e63ad4f1",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 11059,
+      "session": "01a26c72-cf3b-72e4-a395-1402e63ad4f1",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

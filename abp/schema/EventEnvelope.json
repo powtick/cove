@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "EventEnvelope.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string"
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Timeline generation."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Event number within the epoch, from 1 and increasing by 1."
+    },
+    "event": {
+      "$ref": "Event.json"
+    }
+  },
+  "required": [
+    "session",
+    "epoch",
+    "seq",
+    "event"
+  ],
+  "description": "Parameters of `session/event`: a numbered event."
+}

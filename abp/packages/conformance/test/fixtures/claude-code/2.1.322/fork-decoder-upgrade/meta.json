@@ -1,0 +1,7 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.322",
+  "source": "terminal",
+  "description": "An offline bridge recording that starts with a fork stored by claude-code/terminal@1.1.0. Only the first event of epoch 1 identifies the parent and fork point. The current bridge rebuilds both archived messages, accepts a new prompt, and serves the child to a client in epoch 2.",
+  "hook_token": "world-token"
+}

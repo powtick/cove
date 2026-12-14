@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AttachmentParams.json",
+  "type": "object",
+  "properties": {
+    "images": {
+      "type": "boolean",
+      "description": "Image parts are accepted."
+    },
+    "files": {
+      "type": "boolean",
+      "description": "Other file attachments are accepted."
+    },
+    "image_formats": {
+      "description": "MIME types accepted for `image` parts (e.g. `image/png`). Absent means any image MIME type.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "file_formats": {
+      "description": "MIME types accepted for `attachment` parts. Absent means any file type.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "image_max_bytes": {
+      "description": "Largest `image` part, in bytes. Falls back to `max_bytes` when absent.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "file_max_bytes": {
+      "description": "Largest `attachment` part, in bytes. Falls back to `max_bytes` when absent; when both are absent, the agent imposes no file size limit.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "max_bytes": {
+      "description": "Default largest attachment, in bytes, when `image_max_bytes` or `file_max_bytes` is absent.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "max_count": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "description": "The most attachments in one input."
+    }
+  },
+  "required": [
+    "images",
+    "files",
+    "max_count"
+  ],
+  "description": "Parameters of `input.attachments@1`."
+}

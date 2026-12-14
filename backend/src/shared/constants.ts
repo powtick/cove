@@ -1,0 +1,246 @@
+// Values shared across the backend (hub, node, cli). Define each one here once and import it;
+// do not repeat the number elsewhere. Values clients also need are exported with the `ops/` schemas.
+// Values a domain setting can change are only the defaults here; the hub reads the setting at run time.
+
+import type { TerminalDisplay } from "@agent-bridge/protocol";
+import coveBinPath from "../../../deploy/cove-bin.txt" with { type: "text" };
+
+/** Installed executable, relative to the selected user home. */
+export const DEFAULT_COVE_BIN = coveBinPath.trim();
+/** Environment key shared by node launchers, terminal children and the CLI. */
+export const NODE_DIR_ENV = "COVE_NODE_DIR";
+
+export const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+const MIB = 1024 * 1024;
+
+/** Port of the client WebSocket (`/abp`). */
+export const DEFAULT_PORT = 47600;
+export const RELEASE_REPOSITORY = "powtick/cove";
+export const RELEASE_API = "https://api.github.com";
+export const RELEASE_INTERVAL_MS = 6 * HOUR_MS;
+export const RELEASE_THROTTLE_MS = MINUTE_MS;
+export const RELEASE_CACHE_KEEP = 3;
+export const RELEASE_DOWNLOAD_MS = 5 * MINUTE_MS;
+export const RELEASE_MAX_BYTES = 256 * MIB;
+/** Bound the local command's wait, independently of the background downloads. */
+export const RELEASE_CHECK_WAIT_MS = 10 * MINUTE_MS;
+export const RELEASE_TOKEN_MAX_BYTES = 4096;
+export const AGENT_CONFIG_BACKUPS = 3;
+/** Time to allow a new terminal to reach its first prompt or show a recognized dialog. */
+export const AGENT_STARTUP_TIMEOUT_MS = 10 * SECOND_MS;
+export const HOOK_MAX_BODY_BYTES = 16 * MIB;
+
+/** How long the node holds a hook for a person's decision before answering "no decision" (below the timeout). */
+export const HOOK_HOLD_MAX_MS = 570 * SECOND_MS;
+
+/** One-time device pairing codes and machine join codes stay valid this long. */
+export const PAIRING_CODE_TTL_MS = 10 * MINUTE_MS;
+export const JOIN_CODE_TTL_MS = 10 * MINUTE_MS;
+
+/** Maximum size of a stored profile picture, published by profile/get. */
+export const AVATAR_MAX_BYTES = 2 * MIB;
+
+/** Plain-file attachments: the size limit is a domain setting (`attachment_max_bytes`); images follow the agent's own limit. The count per message is fixed. */
+export const DEFAULT_ATTACHMENT_MAX_BYTES = 500 * MIB;
+export const MAX_ATTACHMENTS_PER_MESSAGE = 10;
+/** Phone photos are converted to JPEG with the long edge scaled down to this. */
+export const PHOTO_MAX_LONG_EDGE_PX = 2048;
+/** Uploaded files never sent with a message are deleted after this. */
+export const UNSENT_UPLOAD_TTL_MS = 7 * DAY_MS;
+/** An attachment's file name is at most this many characters. */
+export const ATTACHMENT_NAME_MAX_CHARS = 255;
+
+/** Domain settings for automatic backups. */
+export const DEFAULT_BACKUP_DAILY = true;
+export const DEFAULT_BACKUP_KEEP_DAILY = 7;
+export const DEFAULT_BACKUP_KEEP_WEEKLY = 4;
+/** A recovery passphrase is at least this long; scrypt turns it into the key (N, r, p; storage.md “Recovery keys”). */
+export const RECOVERY_PASSPHRASE_MIN_LENGTH = 16;
+export const RECOVERY_SCRYPT = { n: 2 ** 17, r: 8, p: 1 } as const;
+/** The daily backup runs at this hour, the hub device's local time. */
+export const BACKUP_DAILY_LOCAL_HOUR = 3;
+
+/** Scheduled tasks keep this many of their latest runs. */
+export const TASK_RUNS_KEPT = 500;
+
+/** The schema check gives up on a table lock after this instead of blocking reads and writes. */
+export const SCHEMA_LOCK_TIMEOUT_MS = 5 * SECOND_MS;
+
+/** `_cove` API version: one integer, raised only for removals, renames, type or meaning changes. The hub speaks one. */
+export const COVE_API_VERSION = 2;
+/**
+ * Version range of the node ↔ hub control protocol (`/node`): raised when a frame or an `op_call`'s params or result
+ * change in a way the other side cannot read. Both ends speak one version.
+ */
+export const NODE_PROTOCOL_MIN = 3;
+export const NODE_PROTOCOL_MAX = NODE_PROTOCOL_MIN;
+
+/** `_cove` lists: default and largest page. */
+export const PAGE_DEFAULT_LIMIT = 50;
+export const PAGE_MAX_LIMIT = 200;
+/** Retained task output and individual monitor texts, in UTF-16 code units. */
+export const TASK_OUTPUT_MAX_CHARS = 64 * 1024;
+export const MONITOR_EVENT_MAX_CHARS = 4096;
+/** Maximum UTF-8 bytes a client reads back for one tool field (diff or output). */
+export const ITEM_CONTENT_MAX_BYTES = 8 * MIB;
+/** `session/read`: turns returned when the caller names none, and the most it may ask for. */
+export const READ_TURNS_DEFAULT = 1;
+export const READ_TURNS_MAX = 100;
+/** `cove wait` and `--wait`: seconds before reporting the state reached, and how often the CLI asks again. */
+export const CLI_WAIT_DEFAULT_TIMEOUT_S = 100;
+export const CLI_WAIT_POLL_INTERVAL_MS = 500;
+/** How long a waited-on session may be missing from the hub's list before it counts as not found (a new session's summary arrives after it starts). */
+export const CLI_WAIT_MISSING_GRACE_MS = 5 * SECOND_MS;
+/** Changes the hub keeps per topic for a reconnecting client to catch up; older ones answer `reset`. */
+export const WATCH_REPLAY_MAX = 1000;
+
+/** Resource bars: below the first threshold green, up to the second amber, from the second red (percent). */
+export const RESOURCE_WARN_PERCENT = 70;
+export const RESOURCE_CRITICAL_PERCENT = 90;
+/** Nodes report resources this often, and this often while a client watches live. */
+export const RESOURCES_INTERVAL_S = 60;
+export const RESOURCES_LIVE_INTERVAL_S = 5;
+/** Nodes probe their agents this often (and at start, after a setup terminal, before starting a session). */
+export const AGENT_PROBE_INTERVAL_MS = 10 * MINUTE_MS;
+export const AGENT_MODEL_PROBE_TIMEOUT_MS = 15_000;
+
+/** File panel: larger files are read-only and read in chunks; a NUL byte in the first bytes marks a file binary. */
+export const FS_EDIT_MAX_BYTES = MIB;
+export const FS_BINARY_SNIFF_BYTES = 8 * 1024;
+/** File panel watches merge changes within this window. */
+export const FS_WATCH_COALESCE_MS = 500;
+/** `fs/search` returns at most this many candidates when the caller gives no limit. */
+export const FS_SEARCH_DEFAULT_LIMIT = 20;
+
+/** One-time tokens: invitations and node join commands. */
+/** File panel download links expire after this. */
+export const FS_DOWNLOAD_TTL_MS = 10 * MINUTE_MS;
+/** Bound temporary spool disk usage even when many downloads are prepared at once. */
+export const FS_DOWNLOAD_MAX_SLOTS = 16;
+/** A node reads a verified file in bounded chunks while uploading it to the hub. */
+export const FS_DOWNLOAD_CHUNK_BYTES = 64 * 1024;
+
+/** Request ids are remembered (hub `requests`, node `requests.json`) this long. */
+export const REQUEST_KEEP_MS = DAY_MS;
+/** Audit entries and withdrawn notifications are kept this long. */
+export const AUDIT_KEEP_DAYS = 180;
+export const NOTIFICATIONS_KEEP_DAYS = 7;
+/** Cleanup jobs delete at most this many rows per transaction, so no run holds locks for long. */
+export const CLEANUP_BATCH = 500;
+/** How often each cleanup job runs when its last run left nothing behind. */
+export const CLEANUP_INTERVAL_MS = HOUR_MS;
+/** The hub's job runner takes this many due `jobs` rows at a time. */
+export const JOB_BATCH = 50;
+/** The runner looks at `jobs` at least this often, even when nothing is due sooner (a clock that jumped, a lost wake). */
+export const JOB_MAX_SLEEP_MS = HOUR_MS;
+/** A failed job waits this long before its first retry, doubling up to the max (kinds may declare their own). */
+export const JOB_RETRY_FIRST_MS = MINUTE_MS;
+export const JOB_RETRY_MAX_MS = HOUR_MS;
+/** A job that gave up stays in `jobs` (state `failed`, for diagnostics) this long. */
+export const FAILED_JOB_KEEP_MS = 7 * DAY_MS;
+/** How often the hub forgets rate-limit entries whose window has passed. */
+export const LIMITER_PRUNE_INTERVAL_MS = MINUTE_MS;
+/** How often the hub lets time pass for its aggregator: pings, silent links, reconnecting. */
+export const HUB_TICK_INTERVAL_MS = 250;
+/** Recheck advertised interfaces even when no application traffic crosses the hub. */
+export const HUB_ADDRESS_INTERVAL_MS = 15 * SECOND_MS;
+export const TAILSCALE_STATUS_TIMEOUT_MS = 2 * SECOND_MS;
+/** A notification's preview (the start of a question or reply) is cut to this many characters. */
+export const NOTIFY_PREVIEW_MAX_CHARS = 140;
+/** Interval between SSE heartbeat comments on a notification stream. */
+export const NOTIFY_HEARTBEAT_MS = 30 * SECOND_MS;
+/** Interval for coalescing presence reports during continuous activity. */
+export const PRESENCE_REPORT_INTERVAL_MS = 30 * SECOND_MS;
+/** A phone is notified when the desktop alert was not acted on for this long. */
+export const PUSH_ESCALATE_MS = 3 * MINUTE_MS;
+export const APNS_JWT_REFRESH_MS = 50 * MINUTE_MS;
+export const APNS_REQUEST_TIMEOUT_MS = 15 * SECOND_MS;
+
+/** `task/preview` and `task/get`: upcoming runs shown by default, and at most. */
+export const TASK_PREVIEW_DEFAULT = 3;
+export const TASK_PREVIEW_MAX = 10;
+
+/** Business database connections give up on a statement or a lock after these. */
+export const DB_STATEMENT_TIMEOUT_MS = 5 * SECOND_MS;
+export const DB_LOCK_TIMEOUT_MS = 2 * SECOND_MS;
+
+/**
+ * Rate limits for one-time codes, per source address (pairing, node join): after this many failures within the
+ * window, each further attempt waits, doubling from the base delay up to the longest. A success clears the count.
+ */
+export const CODE_FREE_FAILURES_PER_ADDRESS = 20;
+export const CODE_FAILURE_WINDOW_MS = 15 * MINUTE_MS;
+export const CODE_BACKOFF_BASE_MS = 30 * SECOND_MS;
+export const CODE_BACKOFF_MAX_MS = 15 * MINUTE_MS;
+/** Credentials and one-time tokens are this many random bytes; only their SHA-256 is stored. */
+export const SECRET_BYTES = 32;
+/** A credential's `last_used_at` is written at most this often. */
+export const CREDENTIAL_TOUCH_MS = MINUTE_MS;
+/** Connections the hub keeps open. PGlite serves one at a time, so development and tests pass 1. */
+export const DB_POOL_SIZE = 10;
+
+/** The Postgres advisory lock the schema check holds, so only one hub works on the schema at a time ("COVE"). */
+export const SCHEMA_ADVISORY_LOCK_KEY = 0x434f5645;
+/** Format version stamped on every node local JSON file (`~/.cove/node/*.json`). */
+export const NODE_LOCAL_FORMAT_VERSION = 1;
+
+/** The herdr-core protocol generation and the oldest version this Cove uses (terminals.md §3). */
+export const HC_PROTOCOL_GENERATION = 1;
+export const MIN_HC_VERSION = "0.1.23";
+export const HC_LAUNCHD_LABEL = "com.cove.hc";
+/** Raw terminal output the bridge keeps for replay (1 MiB). */
+export const NODE_TERMINAL_REPLAY_BYTES = MIB;
+/** Default PTY size when no size was given yet: a client takes control and sets its own as soon as it shows the terminal. */
+export const NODE_DEFAULT_COLS = 120;
+export const NODE_DEFAULT_ROWS = 36;
+/** Lines of scrollback the node's emulator keeps per terminal, for the picture a client gets when it attaches. */
+export const NODE_TERMINAL_SCROLLBACK = 2000;
+/** Paper colors and the host's nominal cell until a viewer reports device pixels. */
+export const DEFAULT_TERMINAL_DISPLAY: TerminalDisplay = { fg: "#25272c", bg: "#ffffff", cursor: "#25272c", cell: [10, 20] };
+/** What agent terminals say they are when the inherited environment says nothing better (or `dumb`). */
+export const CHILD_TERM = "xterm-256color";
+/** Every client draws the terminal with xterm.js, which shows 24-bit color. */
+export const CHILD_COLORTERM = "truecolor";
+/** How long a terminal host may take to answer a call before it counts as unavailable. */
+export const TERMINAL_HOST_TIMEOUT_MS = 5 * SECOND_MS;
+/** Deadline for reading local Git worktree metadata. */
+export const GIT_INSPECT_TIMEOUT_MS = 5 * SECOND_MS;
+/** Allow a hand-started foreground agent to exit before escalating its signal. */
+export const TERMINAL_FOREGROUND_GRACE_MS = 5 * SECOND_MS;
+/** Reconnect backoff for a terminal host's connections. */
+export const TERMINAL_HOST_RECONNECT_INITIAL_MS = SECOND_MS;
+export const TERMINAL_HOST_RECONNECT_MAX_MS = 30 * SECOND_MS;
+
+/** Control-link reconnect backoff bounds. */
+export const NODE_RECONNECT_INITIAL_MS = SECOND_MS;
+export const NODE_RECONNECT_MAX_MS = 30 * SECOND_MS;
+/** Periodic tick interval for the bridge engine and shipped store. */
+export const NODE_TICK_INTERVAL_MS = 250;
+/** Check whether a hand-started agent has returned its terminal to the shell. */
+export const TERMINAL_FOREGROUND_INTERVAL_MS = 2 * SECOND_MS;
+/** Number of acknowledged records between outbox checkpoints. */
+export const OUTBOX_CHECKPOINT_EVERY = 256;
+/** Default timeout waiting for a node control-link request (`launch_params`, `cli_call`, ...). */
+export const NODE_REQUEST_TIMEOUT_MS = 30 * SECOND_MS;
+/** A launch the hub never heard back about is forgotten after this; by then its `sessions` row decides. */
+export const LAUNCH_IN_FLIGHT_TTL_MS = 10 * MINUTE_MS;
+/** Time without progress allowed while connecting to the hub or reading an HTTP reply. */
+export const HUB_TRANSPORT_TIMEOUT_MS = 15 * SECOND_MS;
+/** Bounds a line of JSON on the local hub administration socket. */
+export const ADMIN_MAX_FRAME_BYTES = 64 * 1024;
+/** Bounds one hub WebSocket message independently of the ABP frames it may carry. */
+export const HUB_WS_MAX_MESSAGE_BYTES = 32 * MIB;
+/** The largest HTTP body the hub's listener takes; uploads check the domain's attachment limit themselves. */
+export const HUB_MAX_REQUEST_BODY_BYTES = 16 * 1024 * MIB;
+/** The oldest app versions the hub lets connect (`min_client`): none is turned away while nothing is released. */
+export const MIN_CLIENT_VERSION = { desktop: "0.0.0", ios: "0.0.0" } as const;
+
+/** A supervised process asks its service manager to start the installed update. */
+export const UPDATE_RESTART_EXIT = 75;
+/** Maximum time for a trial's pre-migration backup and schema changes together. */
+export const HUB_UPDATE_PREPARATION_MS = 10 * MINUTE_MS;
+/** Time to hear from a trial, and then to become healthy after preparation. */
+export const HUB_UPDATE_HEALTH_MS = 30 * SECOND_MS;

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SlashCommand.json",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Without the slash."
+    },
+    "description": {
+      "type": "string"
+    },
+    "input_hint": {
+      "description": "Hint for the arguments.",
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "description": "Where the command comes from. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "builtin",
+        "skill",
+        "user",
+        "project",
+        "plugin",
+        "mcp"
+      ]
+    },
+    "interactive": {
+      "description": "Opens a screen in the terminal (a picker); cannot be run remotely, use `session/set_config` or `session/action`.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "name",
+    "source"
+  ],
+  "description": "A slash command the agent offers."
+}

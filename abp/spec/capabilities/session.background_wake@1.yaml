@@ -1,0 +1,41 @@
+id: session.background_wake
+version: 1.0.0
+status: preview
+level: session
+summary: Identify a system turn started by a background notification.
+
+requires: []
+adapter_requirements:
+  conditions:
+    - Native evidence identifies a notification as the cause of a new turn.
+
+params: {}
+methods: []
+notifications: []
+events: [turn_started, turn_updated, item_added]
+errors: {}
+
+behavior:
+  - An idle session awakened by a task, monitor, schedule or sub-agent has a system initiator and Turn.wake.
+  - Keep a visible background_event in the receiving turn. The optional wake.event references its item id.
+  - A notification joining an active turn adds an event without changing its initiator or wake.
+  - A completion with no delivery updates state without starting a turn.
+
+conformance:
+  suite: packages/conformance/src/capabilities/background.ts
+  cases:
+    - "idle delivery creates a system turn linked to the visible event"
+    - "a notification during a foreground turn stays in that turn"
+  related: ["packages/conformance/test/background.test.ts (system turn and final update)"]
+  missing: [A single wake can carry several distinct notifications.]
+  skipped_on_echo: Echo does not declare this card and its script has no `background` method. A synthetic script exercises the suite.
+
+scenarios: [background-wake, background-wake-mid-turn, monitor-event, schedule-timer, subagent]
+
+agents:
+  claude-code: { mark: ✅, note: A task notification can start a turn or join one in progress. }
+  codex: { mark: ❌, note: Completions update records without waking a turn. }
+  agy: { mark: ✅, note: System message with a task or child sender. }
+
+degradation:
+  - Use observed turn and task state. Never infer a wake from completion or a system initiator alone.

@@ -1,0 +1,49 @@
+id: input.mentions
+version: 1.0.0
+status: preview
+level: session
+summary: Refer to a workspace file in an input.
+
+requires:
+  - session.prompt@1
+
+adapter_requirements: none from the requirement groups; the adapter turns a `file` part into the agent's own reference form (for example `@path`)
+
+params: {}
+
+methods:
+  - session/prompt
+notifications: []
+events:
+  - item_added
+
+errors: {}
+
+behavior:
+  - A `file` part is a path relative to the workspace; the adapter types it in the agent's reference form.
+  - The delivered `user_message` carries the reference.
+
+conformance:
+  suite: packages/conformance/src/capabilities/input.ts
+  cases:
+    - a file part is typed in the agent's reference form and the delivered user_message carries the reference
+  related:
+    - "protocol (input.ts): file, image and attachment parts need their cards: without them the prompt is refused with capability_missing and nothing is typed"
+  missing: []
+
+scenarios:
+  - mention-file
+
+agents:
+  claude-code:
+    mark: ✅
+    note: "`@path` in the pasted text; a paste opens no completion menu."
+  codex:
+    mark: ✅
+    note: "`@path` pasted as text (a paste opens no completion menu); the model reads the file."
+  agy:
+    mark: ✅
+    note: "`@path` in the pasted text; agy reads the file."
+
+degradation:
+  - Without it, `file` parts are refused with `capability_missing`; clients may write the path into the text.

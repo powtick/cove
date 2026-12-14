@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "WithheldCapability.json",
+  "type": "object",
+  "properties": {
+    "capability": {
+      "type": "string"
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Reason names (open): `not_supported_by_agent`, `untested_version`, `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …"
+    },
+    "message": {
+      "description": "For people (\"available once the hook is installed\").",
+      "type": "string"
+    }
+  },
+  "required": [
+    "capability",
+    "reasons"
+  ],
+  "description": "A capability the session does not offer, and why."
+}

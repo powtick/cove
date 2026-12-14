@@ -1,0 +1,8 @@
+/* expect: H5=0 H6=0 H9=0   正对照：主题里的 token、关闭动画、长属性登记 */
+:root{--ink:#3A47B8}
+[data-theme="dark"]{--ink:hsl(232 80% 80%)}
+@media (prefers-contrast:more){:root{--ink:#1E2566}}
+.workbench{transition: none}
+.row{animation: none; color:var(--ink)}
+/* motion: Question card / permission card appearing */
+.card.enter{animation-name:rise;animation-duration:var(--t-enter)}

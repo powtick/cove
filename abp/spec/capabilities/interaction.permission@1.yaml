@@ -1,0 +1,100 @@
+id: interaction.permission
+version: 1.1.0
+status: preview
+level: session
+summary: Answer an agent's permission request from a client.
+
+requires: []
+
+adapter_requirements:
+  any:
+    - ["hook_hold:PermissionRequest", "input:respond"]
+    - ["screen", "terminal.write", "input:respond"]
+  conditions:
+    - The user's permission settings make the agent ask (a fact condition, such as the permission mode).
+    - The hook route needs the hook installed and holding allowed.
+
+params_schema: AnswerParams
+params:
+  accepts_reason:
+    type: boolean
+    optional: true
+    meaning: A `reason` reaches the agent; when false it is dropped. Today only a held hook can carry one.
+  subagent_source:
+    type: string
+    optional: true
+    meaning: "hook uses the PermissionRequest agent_id. screen_only uses unambiguous screen evidence. Absence gives no attribution guarantee."
+
+methods:
+  - interaction/respond
+notifications: []
+events:
+  - interaction_opened
+  - interaction_updated
+
+errors:
+  stale_request: "`occurrence` is not the current one; no key is pressed and no hook is answered."
+  interaction_resolving: Another answer is being handed to the agent (retryable); wait for `interaction_updated`.
+  already_resolved: The interaction already has a resolution; `data.current` is the one in effect.
+  persist_not_confirmed: The option writes configuration (`persists`) and `allow_persist` is not true.
+  invalid_params: The option is not in `options`, or an option that `requires_text` comes without `reason`; the state does not change.
+  unknown_interaction: No interaction with this id.
+  dialog_gone: The matching dialog could not be confirmed when answering by keys.
+
+behavior:
+  - A child's request stays one interaction in the parent session. Set subagent.id only when the actual requester is known.
+  - With screen_only, omit subagent on ambiguity. A shared name, selected view or latest active child alone cannot identify the requester.
+  - A failed response with no native evidence that the request ended restores the same card to `pending` with a new `occurrence`. A partial terminal redraw is not a resolution.
+  - When two clients answer at once, one succeeds; the other gets `interaction_resolving` while the answer is being handed over and `already_resolved` after it (with `data.current`); every subscriber gets the same `interaction_updated`.
+  - When a held hook runs out of budget and the answer moves to keys, the interaction gets a new `occurrence`; answers to the old one get `stale_request`.
+  - When the agent's own record disagrees with the answer the bridge sent, the resolution is corrected (`rev` goes up); it never goes back to `pending`.
+  - A wrong `occurrence` answers `stale_request`; no key is pressed and no hook is answered.
+  - Answered at the terminal first, the interaction is `resolved` with `by.route = terminal`, and a held hook gets no decision.
+  - An invalid answer answers `invalid_params`, and the state does not change.
+  - An option that `persists` (writes the user's or the project's configuration) can be chosen only with `allow_persist`, else `persist_not_confirmed`.
+  - An outcome nobody chose is marked `default` and is never recorded as denied; ABP never decides for the user.
+  - An interaction that is over never goes back to `pending`.
+  - Interactions are always shown; `answerable` says whether a client can answer now.
+  - An answer cannot be withdrawn.
+  - The adapter marks options that persist truthfully, keeps a held hook's budget below the hook's own timeout, and keeps watching the screen after answering.
+
+conformance:
+  suite: packages/conformance/src/capabilities/interaction.ts
+  cases:
+    - "two clients answer: one wins, the other gets already_resolved with the resolution; everyone sees the same card"
+    - a wrong occurrence is stale and nothing is answered; invalid options are refused; persisting options need allow_persist
+    - "answered at the terminal first: resolved by the terminal, the held hook gets no decision, a late client answer is already_resolved"
+    - a held hook that runs out of budget goes back with no decision and the interaction is a new occurrence
+  related:
+    - "packages/conformance/test/repository.test.ts (a completed turn's late update preserves a running child's permission)"
+    - "adapters/agy/test/decoder.test.ts (ambiguous screen attribution and child cancellation after denial)"
+    - "protocol (interaction.ts): an interaction that is over never goes back to pending"
+    - "interaction.permission@1 (restart.ts): after a restart an interaction still waiting is shown again as a new occurrence: the old occurrence is stale, and the agent's own answer settles it"
+    - "interaction.permission@1 (races.ts): an answer retried with its idempotency key after the reply was lost is answered once: the same result, one answer to the agent"
+  missing:
+    - Nested requests.
+    - The resolution is corrected from the agent's record without going back to `pending`.
+    - An outcome nobody chose is marked `default`.
+    - "`reason` reaches the agent only with `accepts_reason`."
+
+scenarios:
+  - permission-subagent
+  - subagent-cancelled
+  - permission-allow
+  - permission-deny
+  - permission-terminal-first
+  - permission-hold-expire
+
+agents:
+  claude-code:
+    mark: ✅
+    note: The held hook or keys on the dialog. PermissionRequest.agent_id identifies the child.
+  codex:
+    mark: ✅
+    note: Keys on the dialog. The unheld PermissionRequest hook runs before the dialog and supplies the child agent_id.
+  agy:
+    mark: ✅
+    note: "Keys on the dialog. No permission hook, so child attribution is screen_only when offered. Option 3 persists a rule. Denial ends the turn and takes no reason."
+
+degradation:
+  - Permission requests are still shown, with `answerable` not including `client`; clients say to answer in the terminal and show no buttons.

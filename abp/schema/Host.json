@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Host.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Opaque id given by the product; globally unique, and stable across restarts of the same bridge instance."
+    },
+    "name": {
+      "description": "Display name.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "description": "A bridge instance (not a machine: one machine may run several). Single-bridge products may leave it out."
+}

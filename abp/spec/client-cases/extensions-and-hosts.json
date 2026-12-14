@@ -1,0 +1,214 @@
+{
+  "description": "Extension requests, extension notifications (`_<ns>/...`) and `hosts/changed` are surfaced; unknown standard notifications are ignored.",
+  "config": {
+    "request_timeout_ms": 100
+  },
+  "steps": [
+    {
+      "do": "request",
+      "method": "_atrium/watch",
+      "params": {
+        "topic": "devices"
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "_atrium/watch",
+                "params": {
+                  "topic": "devices"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "response",
+          "request": 1,
+          "result": {
+            "cursor": {
+              "epoch": 1,
+              "seq": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "hosts/changed",
+            "params": {
+              "host": {
+                "host": {
+                  "id": "h1",
+                  "name": "Workstation"
+                },
+                "status": "connected",
+                "mirror": true,
+                "capabilities": {
+                  "bridge.lifecycle@1": {
+                    "agents": []
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "_atrium/changed",
+            "params": {
+              "topic": "devices",
+              "upserts": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "_atrium/ping"
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "future/unknown",
+            "params": {
+              "ignored": true
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "hosts/changed",
+            "params": {
+              "bad": true
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "host_changed",
+          "host": {
+            "host": {
+              "id": "h1",
+              "name": "Workstation"
+            },
+            "status": "connected",
+            "capabilities": {
+              "bridge.lifecycle@1": {
+                "agents": []
+              }
+            },
+            "mirror": true
+          }
+        },
+        {
+          "type": "notification",
+          "method": "_atrium/changed",
+          "params": {
+            "topic": "devices",
+            "upserts": [
+              {
+                "id": "d1"
+              }
+            ]
+          }
+        },
+        {
+          "type": "notification",
+          "method": "_atrium/ping"
+        },
+        {
+          "type": "protocol_error"
+        }
+      ]
+    },
+    {
+      "do": "request",
+      "method": "_atrium/slow",
+      "params": {
+        "id": "x"
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 2,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "_atrium/slow",
+                "params": {
+                  "id": "x"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "tick",
+      "now_ms": 100,
+      "expect": [
+        {
+          "type": "timed_out",
+          "request": 2
+        }
+      ]
+    }
+  ]
+}

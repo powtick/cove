@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StoreOpenResult.json",
+  "type": "object",
+  "properties": {
+    "protocol_version": {
+      "type": "string",
+      "description": "The version both speak."
+    }
+  },
+  "required": [
+    "protocol_version"
+  ],
+  "description": "Result of `store/open`."
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Capabilities.json",
+  "description": "Capability map. Key `capability.id@major`, value the parameter object (`{}` when there are none). Unsupported capabilities are absent. Receivers drop malformed entries.",
+  "propertyNames": {
+    "pattern": "^_?[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*@[1-9][0-9]*$"
+  },
+  "additionalProperties": {
+    "type": "object"
+  },
+  "type": "object"
+}

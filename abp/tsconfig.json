@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "types": ["bun"],
+    "paths": {
+      "@agent-bridge/protocol": ["./packages/protocol/src/index.ts"],
+      "@agent-bridge/wire": ["./packages/wire/src/index.ts"],
+      "@agent-bridge/client": ["./packages/client/src/index.ts"],
+      "@agent-bridge/raw": ["./packages/raw/src/index.ts"],
+      "@agent-bridge/term": ["./packages/term/src/index.ts"],
+      "@agent-bridge/adapter": ["./packages/adapter/src/index.ts"],
+      "@agent-bridge/bridge": ["./packages/bridge/src/index.ts"],
+      "@agent-bridge/conformance": ["./packages/conformance/src/index.ts"],
+      "@agent-bridge/aggregator": ["./packages/aggregator/src/index.ts"],
+      "@agent-bridge/adapter-claude-code": ["./adapters/claude-code/src/index.ts"],
+      "@agent-bridge/adapter-agy": ["./adapters/agy/src/index.ts"],
+      "@agent-bridge/adapter-codex": ["./adapters/codex/src/index.ts"],
+      "@agent-bridge/adapter-echo": ["./adapters/echo/src/index.ts"],
+      "@agent-bridge/adapter-shell": ["./adapters/shell/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/src", "packages/*/test", "adapters/*/src", "adapters/*/test", "examples", "tools"]
+}

@@ -1,0 +1,1738 @@
+{
+  "$description": "示例对话：电脑端和移动端的会话页共用。按会话 id 对应 sample 数据；没有对话的会话（比如 worst 数据）由界面按标题补一条。时间都是 ISO，不读真时钟。终端是 agent 原生界面的示意，带 ANSI 颜色。终端示意里的 {prompt}、{cwd}、{branch} 由界面换成该会话的第一句话、目录和分支。",
+  "toolSequence": {
+    "turns": [
+      {
+        "from": { "kind": "you", "at": "2026-12-05T10:28:30Z" },
+        "text": "看看测试怎么跑。",
+        "took": 32,
+        "steps": [
+          { "tool": "read", "label": "读取 api.ts", "files": [{ "path": "src/api.ts" }] },
+          { "tool": "read", "label": "读取 types.ts", "files": [{ "path": "src/types.ts" }] },
+          { "tool": "read", "label": "读取 model.ts", "files": [{ "path": "src/model.ts" }] },
+          { "tool": "read", "label": "读取 store.ts", "files": [{ "path": "src/store.ts" }] },
+          { "tool": "read", "label": "读取 app.ts", "files": [{ "path": "src/app.ts" }] },
+          { "tool": "read", "label": "读取 tests.ts", "files": [{ "path": "src/tests.ts" }] },
+          { "tool": "commentary", "text": "我再核对两个视图。" },
+          { "tool": "read", "label": "读取 layout.ts", "files": [{ "path": "src/layout.ts" }] },
+          { "tool": "read", "label": "读取 ui.ts", "files": [{ "path": "src/ui.ts" }] },
+          { "tool": "read", "label": "读取 config.ts", "error": "File not found", "result": "失败" },
+          { "tool": "run", "label": "运行 bun test", "command": "bun test", "pending": true, "result": "等允许" }
+        ]
+      }
+    ]
+  },
+  "process": {
+    "turns": [
+      {
+        "from": { "kind": "you", "device": "Mac", "at": "2026-12-04T16:20:00Z" },
+        "text": "检查接口访问权限。",
+        "steps": [
+          { "tool": "read", "label": "读取 api.md", "files": [{ "path": "api.md" }], "ms": 35 },
+          { "tool": "read", "label": "读取 auth.md", "files": [{ "path": "auth.md" }], "ms": 35 },
+          { "tool": "read", "label": "读取 session.md", "files": [{ "path": "session.md" }], "ms": 35 },
+          { "tool": "read", "label": "读取 config.md", "files": [{ "path": "config.md" }], "ms": 35 },
+          { "tool": "read", "label": "读取 errors.md", "files": [{ "path": "errors.md" }], "ms": 35 },
+          { "tool": "read", "label": "读取 events.md", "files": [{ "path": "events.md" }], "ms": 35 },
+          { "tool": "commentary", "text": "文档里的权限说明一致。我再核对入口和配置。" },
+          { "tool": "read", "label": "读取 index.ts", "files": [{ "path": "index.ts" }], "ms": 35 },
+          { "tool": "read", "label": "读取 handler.ts", "files": [{ "path": "handler.ts" }], "ms": 35 },
+          { "tool": "read", "label": "读取 local.env", "files": [{ "path": "local.env" }], "error": "ENOENT" },
+          { "tool": "read", "label": "读取 secrets.env", "files": [{ "path": "secrets.env" }], "waiting": true }
+        ],
+        "took": 32
+      }
+    ],
+    "pending": { "kind": "permission", "command": "cat secrets.env", "cwd": "~/code/harbor", "reason": "核对访问权限" }
+  },
+  "flow": {
+    "turns": [
+      {
+        "from": { "kind": "you", "device": "Mac", "at": "2026-12-04T16:20:00Z" },
+        "text": "把命令行帮助里的说明统一成一句话。",
+        "steps": [
+          { "tool": "think", "label": "", "ms": 3000 },
+          { "tool": "commentary", "text": "我先核对 **14 条命令** 的说明。" },
+          { "tool": "read", "label": "读取 src/cli/help.ts", "path": "src/cli/help.ts", "ms": 30 }
+        ],
+        "took": 61,
+        "reply": [{ "md": "已更新[help.ts](file:///home/dev/lantern/src/cli/help.ts#L3)，每条说明都用动词开头。" }]
+      },
+      {
+        "from": { "kind": "you", "device": "Mac", "at": "2026-12-04T16:22:00Z" },
+        "text": "不用再改了。",
+        "reply": [{ "md": "No response requested." }]
+      }
+    ]
+  },
+  "dialog": {
+    "kind": "dialog",
+    "title": "Hooks need review",
+    "prompt": "12 hooks are new or changed",
+    "selected": "review",
+    "options": [{ "id": "trust", "label": "Trust all and continue", "persists": true }, { "id": "review", "label": "Review hooks", "persists": false }]
+  },
+  "sessions": {
+    "s01": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:02:00Z"
+          },
+          "text": "重试退避现在是固定的 2 的幂，几个 worker 同时失败会一起重试，把下游打满。给它加上抖动，先写测试。",
+          "steps": [
+            {
+              "tool": "search",
+              "label": "搜索 backoff",
+              "result": "4 处",
+              "query": "backoff",
+              "where": "src/ test/",
+              "ms": 120,
+              "hits": [
+                {
+                  "path": "src/retry.ts",
+                  "line": 11,
+                  "text": "export function backoff(attempt: number, opts: BackoffOptions): number {"
+                },
+                {
+                  "path": "src/queue/worker.ts",
+                  "line": 42,
+                  "text": "      const delay = backoff(job.attempts, this.retry);"
+                },
+                {
+                  "path": "src/queue/worker.ts",
+                  "line": 58,
+                  "text": "    await sleep(backoff(attempt, this.retry));"
+                },
+                {
+                  "path": "test/retry.test.ts",
+                  "line": 12,
+                  "text": "describe(\"backoff\", () => {"
+                }
+              ]
+            },
+            {
+              "tool": "read",
+              "label": "读取 3 个文件",
+              "ms": 40,
+              "files": [
+                {
+                  "path": "src/retry.ts",
+                  "from": 1,
+                  "to": 32
+                },
+                {
+                  "path": "src/queue/worker.ts",
+                  "from": 30,
+                  "to": 75
+                },
+                {
+                  "path": "test/retry.test.ts"
+                }
+              ]
+            },
+            {
+              "tool": "edit",
+              "label": "编辑 test/retry.test.ts",
+              "result": "+24",
+              "path": "test/retry.test.ts",
+              "ms": 30
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun test test/retry.test.ts",
+              "result": "2 失败",
+              "command": "bun test test/retry.test.ts",
+              "exit": 1,
+              "ms": 412,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "test/retry.test.ts:",
+                "\u001b[32m✓\u001b[0m backoff > grows with the attempt \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > never exceeds maxDelay \u001b[2m[0.22ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > attempt 0 waits at most base \u001b[2m[0.32ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > stops after maxAttempts \u001b[2m[0.42ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > rethrows the last error \u001b[2m[0.52ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > waits between attempts \u001b[2m[0.62ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > aborts on signal \u001b[2m[0.72ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > passes the attempt number \u001b[2m[0.82ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > resolves with the first success \u001b[2m[0.92ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > does not wait after the last attempt \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[31m✗\u001b[0m backoff > delays stay within [0, base·2^n] \u001b[2m[0.31ms]\u001b[0m",
+                "  error: expect(received).toBe(expected)",
+                "  ",
+                "  Expected: 0",
+                "  Received: 800",
+                "  ",
+                "        at test/retry.test.ts:35:36",
+                "\u001b[31m✗\u001b[0m backoff > two workers do not retry at the same time \u001b[2m[0.31ms]\u001b[0m",
+                "  error: expect(received).not.toBe(expected)",
+                "  ",
+                "  Expected: not 400",
+                "  ",
+                "        at test/retry.test.ts:44:28",
+                "",
+                " \u001b[32m10 pass\u001b[0m",
+                " \u001b[31m2 fail\u001b[0m",
+                "Ran 12 tests across 1 file. \u001b[2m[412.00ms]\u001b[0m"
+              ]
+            },
+            {
+              "tool": "edit",
+              "label": "编辑 src/retry.ts",
+              "result": "+18 −4",
+              "path": "src/retry.ts",
+              "ms": 30
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun test test/retry.test.ts",
+              "result": "12 通过",
+              "command": "bun test test/retry.test.ts",
+              "exit": 0,
+              "ms": 388,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "test/retry.test.ts:",
+                "\u001b[32m✓\u001b[0m backoff > grows with the attempt \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > never exceeds maxDelay \u001b[2m[0.22ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > attempt 0 waits at most base \u001b[2m[0.32ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > stops after maxAttempts \u001b[2m[0.42ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > rethrows the last error \u001b[2m[0.52ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > waits between attempts \u001b[2m[0.62ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > aborts on signal \u001b[2m[0.72ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > passes the attempt number \u001b[2m[0.82ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > resolves with the first success \u001b[2m[0.92ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > does not wait after the last attempt \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > delays stay within [0, base·2^n] \u001b[2m[0.22ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > two workers do not retry at the same time \u001b[2m[0.32ms]\u001b[0m",
+                "",
+                " \u001b[32m12 pass\u001b[0m",
+                " \u001b[2m0 fail\u001b[0m",
+                "Ran 12 tests across 1 file. \u001b[2m[388.00ms]\u001b[0m"
+              ]
+            }
+          ],
+          "took": 134,
+          "reply": [
+            {
+              "md": "加好了。退避改成「完全抖动」：每次在 `0` 到 `base · 2^attempt` 之间均匀取一个值，上限仍是 `maxDelay`。\n\n```ts src/retry.ts\nexport function backoff(attempt: number, opts: BackoffOptions, random = Math.random): number {\n  const ceiling = Math.min(opts.maxDelay, opts.base * 2 ** attempt);\n  return Math.floor(random() * ceiling);\n}\n```\n\n- 随机数从参数传进来，测试里换成固定序列，不读真随机。\n- 新增两条测试：延迟在区间内；两个 worker 不会同时重试。\n\n要把这个分支推上去开 PR 吗？我需要运行 `git push`。"
+            }
+          ],
+          "changes": [
+            {
+              "path": "src/retry.ts",
+              "add": 18,
+              "del": 4,
+              "diff": [
+                "@@ -8,10 +8,24 @@ export interface BackoffOptions {",
+                "   maxDelay: number;",
+                " }",
+                " ",
+                "-export function backoff(attempt: number, opts: BackoffOptions): number {",
+                "-  return Math.min(opts.maxDelay, opts.base * 2 ** attempt);",
+                "+/**",
+                "+ * Full jitter: a uniform delay in [0, base·2^attempt], capped at maxDelay.",
+                "+ * `random` is injected so tests can pin it.",
+                "+ */",
+                "+export function backoff(attempt: number, opts: BackoffOptions, random = Math.random): number {",
+                "+  const ceiling = Math.min(opts.maxDelay, opts.base * 2 ** attempt);",
+                "+  return Math.floor(random() * ceiling);",
+                " }"
+              ]
+            },
+            {
+              "path": "test/retry.test.ts",
+              "add": 24,
+              "del": 0,
+              "diff": [
+                "@@ -31,3 +31,27 @@ describe(\"backoff\", () => {",
+                "+  test(\"delays stay within [0, base·2^n]\", () => {",
+                "+    const seq = [0, 0.5, 0.999];",
+                "+    const random = () => seq.shift() ?? 0;",
+                "+    expect(backoff(3, opts, random)).toBe(0);",
+                "+    expect(backoff(3, opts, random)).toBe(400);",
+                "+  });"
+              ]
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "permission",
+        "command": "git push -u origin fix/retry-backoff",
+        "cwd": "~/code/harbor.worktrees/fix-retry-backoff",
+        "reason": "推送分支，好开 PR",
+        "scopes": [
+          {
+            "label": "本会话内都允许 git push",
+            "persists": false
+          },
+          {
+            "label": "这个仓库里都允许 git push",
+            "persists": true
+          }
+        ]
+      }
+    },
+    "s10": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "iPhone",
+            "at": "2026-12-05T10:14:00Z"
+          },
+          "text": "工具栏的图标按钮读屏只念「按钮」。补上名字。",
+          "steps": [
+            {
+              "tool": "search",
+              "label": "搜索 <IconButton",
+              "result": "17 处",
+              "query": "<IconButton",
+              "where": "src/",
+              "ms": 90,
+              "hits": [
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 14,
+                  "text": "      <IconButton icon={Bold} onClick={toggleBold} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 15,
+                  "text": "      <IconButton icon={Italic} onClick={toggleItalic} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 16,
+                  "text": "      <IconButton icon={Underline} onClick={toggleUnderline} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 19,
+                  "text": "      <IconButton icon={Link} onClick={openLink} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 22,
+                  "text": "      <IconButton icon={List} onClick={toggleList} label=\"Bulleted list\" />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 23,
+                  "text": "      <IconButton icon={ListOrdered} onClick={toggleOrdered} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 26,
+                  "text": "      <IconButton icon={Undo} onClick={undo} label=\"Undo\" />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 27,
+                  "text": "      <IconButton icon={Redo} onClick={redo} label=\"Redo\" />"
+                },
+                {
+                  "path": "src/toolbar/History.tsx",
+                  "line": 9,
+                  "text": "    <IconButton icon={History} onClick={open} />"
+                },
+                {
+                  "path": "src/toolbar/Zoom.tsx",
+                  "line": 11,
+                  "text": "      <IconButton icon={ZoomIn} onClick={zoomIn} />"
+                },
+                {
+                  "path": "src/toolbar/Zoom.tsx",
+                  "line": 12,
+                  "text": "      <IconButton icon={ZoomOut} onClick={zoomOut} />"
+                },
+                {
+                  "path": "src/toolbar/Zoom.tsx",
+                  "line": 13,
+                  "text": "      <IconButton icon={Maximize} onClick={fit} label=\"Fit to window\" />"
+                },
+                {
+                  "path": "src/panel/Header.tsx",
+                  "line": 21,
+                  "text": "      <IconButton icon={X} onClick={close} />"
+                },
+                {
+                  "path": "src/panel/Header.tsx",
+                  "line": 22,
+                  "text": "      <IconButton icon={Pin} onClick={pin} label=\"Pin panel\" />"
+                },
+                {
+                  "path": "src/sidebar/Footer.tsx",
+                  "line": 8,
+                  "text": "    <IconButton icon={Settings} onClick={openSettings} />"
+                },
+                {
+                  "path": "src/sidebar/Footer.tsx",
+                  "line": 9,
+                  "text": "    <IconButton icon={HelpCircle} onClick={openHelp} label=\"Help\" />"
+                },
+                {
+                  "path": "src/ui/IconButton.tsx",
+                  "line": 6,
+                  "text": "export function IconButton({ icon, label, onClick }: IconButtonProps) {"
+                }
+              ]
+            },
+            {
+              "tool": "read",
+              "label": "读取 2 个文件",
+              "ms": 30,
+              "files": [
+                {
+                  "path": "src/ui/IconButton.tsx"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "from": 1,
+                  "to": 40
+                }
+              ]
+            }
+          ],
+          "took": 52,
+          "reply": [
+            {
+              "md": "17 个图标按钮里有 11 个没有名字。名字有两种放法，影响后面每个按钮怎么写，先问你一下。"
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "question",
+        "questions": [
+          {
+            "header": "读屏名字",
+            "question": "读屏名字放在哪里？",
+            "options": [
+              {
+                "label": "组件必填 label",
+                "desc": "渲染成 aria-label，漏写时类型检查报错",
+                "recommended": true
+              },
+              {
+                "label": "按钮里放读屏文字",
+                "desc": "视觉上隐藏的一段文字，跟着界面一起翻译"
+              },
+              {
+                "label": "两种都支持",
+                "desc": "默认 aria-label，传了隐藏文字就用它"
+              }
+            ],
+            "free": true
+          }
+        ]
+      }
+    },
+    "s07": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:08:00Z"
+          },
+          "text": "插件接口先出个草案：插件能注册命令、能读配置，不能直接碰文件系统。先给我看计划。",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "读取 4 个文件",
+              "ms": 60,
+              "files": [
+                {
+                  "path": "src/cli.ts"
+                },
+                {
+                  "path": "src/config.ts"
+                },
+                {
+                  "path": "src/commands/index.ts"
+                },
+                {
+                  "path": "src/commands/help.ts",
+                  "from": 1,
+                  "to": 37
+                }
+              ]
+            },
+            {
+              "tool": "search",
+              "label": "搜索 registerCommand",
+              "result": "没有结果",
+              "query": "registerCommand",
+              "where": "src/ packages/",
+              "ms": 70,
+              "hits": []
+            }
+          ],
+          "took": 98,
+          "reply": [
+            {
+              "md": "看完了现有的命令注册和配置读取，计划写好了。"
+            },
+            {
+              "plan": {
+                "title": "插件接口 v0 实施计划",
+                "markdown": "# 插件接口 v0 实施计划\n\n## 目标\n\n- 插件能注册命令、读写自己的配置。\n- 插件碰不到文件系统。\n\n## 设计\n\n### 每个插件一个 worker\n\n插件在独立的 worker 里跑，通过消息和主进程通信。\n\n### 配置\n\n插件可以读写 `plugins.<name>`。\n\n## 实施步骤\n\n1. 清单和类型。\n2. worker 加载器。\n3. 命令注册接入。\n4. 配置读写。\n5. 文档和示例。\n",
+                "revised": true
+              }
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:21:00Z"
+          },
+          "text": "worker 太重了，先用同进程的受限上下文。配置只读，写配置以后再说。",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "读取 3 个文件",
+              "ms": 40,
+              "files": [
+                {
+                  "path": "src/config/load.ts"
+                },
+                {
+                  "path": "src/commands/index.ts",
+                  "from": 1,
+                  "to": 41
+                },
+                {
+                  "path": "src/cli.ts",
+                  "from": 20,
+                  "to": 64
+                }
+              ]
+            },
+            {
+              "tool": "search",
+              "label": "搜索 node:vm",
+              "result": "0 处",
+              "query": "node:vm",
+              "where": "src/",
+              "ms": 50,
+              "hits": []
+            },
+            {
+              "tool": "fetch",
+              "label": "抓取 nodejs.org/api/vm.html",
+              "result": "12 KB",
+              "ms": 830,
+              "input": {
+                "url": "https://nodejs.org/api/vm.html",
+                "prompt": "Is node:vm a security boundary?"
+              },
+              "output": [
+                "# VM (executing JavaScript)",
+                "",
+                "Stability: 2 - Stable",
+                "",
+                "The node:vm module enables compiling and running code within V8 Virtual Machine contexts.",
+                "",
+                "The node:vm module is not a security mechanism. Do not use it to run untrusted code."
+              ]
+            }
+          ],
+          "took": 291,
+          "reply": [
+            {
+              "md": "按你说的改了，第二版："
+            },
+            {
+              "plan": {
+                "title": "插件接口 v0 实施计划",
+                "markdown": "# 插件接口 v0 实施计划\n\n第二版。按你的意见改了两处：插件不再各开一个 worker，改成同进程里的受限上下文；配置只读，写配置留到 v1。\n\n## 目标\n\n- 第三方插件能注册自己的命令，出现在 `lantern help` 里，和内置命令一样补全。\n- 插件能读自己那一段配置（`plugins.<name>`），读不到别的插件的。\n- 插件默认拿不到文件系统和网络；用户在配置里显式放开才有。\n- 没装插件时，启动时间和现在一样（冷启动 120ms 以内）。\n\n## 不做\n\n- 插件市场、自动更新、签名校验。\n- 插件之间互相调用。\n- 写配置、注册配置项的界面。\n- Windows 原生路径（先只测 macOS 和 Linux）。\n\n## 现状\n\n### 命令注册\n\n所有命令在 `src/commands/index.ts` 里静态登记，`help` 遍历这张表生成。补全脚本在构建时生成，运行时不再读表。\n\n### 配置读取\n\n`src/config/load.ts` 一次读完 `~/.config/lantern/config.toml`，结果是一个冻结的对象，到处直接传。没有按段取的接口。\n\n### 启动流程\n\n1. 解析参数。\n2. 读配置。\n3. 查命令表，执行。\n\n插件要插在第 2、3 步之间。\n\n## 设计\n\n### 插件放在哪\n\n- 用户插件：`~/.config/lantern/plugins/<name>/`。\n- 项目插件：仓库里的 `.lantern/plugins/<name>/`，只有在配置里 `trust_project_plugins = true` 时才加载。\n\n### 清单\n\n每个插件目录里一个 `plugin.json`：\n\n```json\n{\n  \"name\": \"jira\",\n  \"version\": \"0.1.0\",\n  \"main\": \"index.js\",\n  \"lantern\": \">=2.4 <3\",\n  \"permissions\": []\n}\n```\n\n- `name` 只能是小写字母、数字和短横线，和目录名一致。\n- `lantern` 是能用的版本范围，不满足就跳过并在 `lantern doctor` 里报出来。\n- `permissions` 是插件想要的权限，实际给不给由用户配置决定。\n\n### 生命周期\n\n1. 启动时只扫描清单，不加载代码。\n2. 用户执行的命令属于某个插件时，才加载那个插件的 `main`。\n3. 加载后调用 `activate(ctx)`，插件在里面注册命令。\n4. 命令执行完，进程照常退出；没有常驻。\n\n这样没用到插件时，只多一次目录扫描。\n\n### 上下文对象 ctx\n\n插件只能通过 `ctx` 和 lantern 打交道：\n\n- `ctx.registerCommand(name, handler, options)`：注册命令，名字自动加插件前缀（`jira:sync`）。\n- `ctx.config.get(key)`：读自己那一段配置，返回冻结的值。\n- `ctx.log`：写到 lantern 的日志，带插件名。\n- `ctx.fs`、`ctx.fetch`：只有在权限放开时才存在，否则是 `undefined`。\n\n### 权限\n\n#### 默认\n\n什么都不给。插件代码在受限上下文里跑，拿不到 `require`、`process`、全局 `fetch`。\n\n#### 放开文件系统\n\n```toml\n[plugins.jira]\nallow_fs = [\"~/work/notes\"]\n```\n\n`ctx.fs` 只能读写列出的目录，路径先规范化再比对，`..` 和符号链接跳出去的一律拒绝。\n\n#### 放开网络\n\n```toml\n[plugins.jira]\nallow_net = [\"jira.example.com\"]\n```\n\n`ctx.fetch` 只允许列出的主机，重定向到别的主机时拒绝。\n\n### 隔离方式\n\n用 `node:vm` 开一个新上下文，只放进 `ctx` 和少量安全的全局对象（`URL`、`TextEncoder`、`structuredClone`）。\n\n- 这不是安全边界，挡不住恶意插件，只挡住「不小心」。文档里要写清楚。\n- 真正的隔离（独立进程、系统沙箱）放到 v1 再评估。\n\n### 错误处理\n\n- 清单写错：跳过这个插件，`lantern doctor` 报出原因，别的插件照常。\n- `activate` 抛错：这个插件的命令都不注册，报一行错误，不影响内置命令。\n- 命令执行抛错：和内置命令一样打印错误，退出码 1。\n\n## 实施步骤\n\n### 第一步：类型和清单解析\n\n- 新建 `src/plugins/manifest.ts`，用 zod 写清单的 schema。\n- 版本范围用现有的 `semver` 依赖判断。\n- 测试：合法清单、缺字段、名字不合法、版本不满足。\n\n### 第二步：扫描和懒加载\n\n- `src/plugins/scan.ts` 只读清单，返回插件列表和它们声明的命令名。\n- 命令名要在清单里声明，才能在不加载代码的情况下出现在 `help` 和补全里。\n- 测试：两个目录都有插件、同名插件（用户目录优先）、项目插件没被信任。\n\n### 第三步：受限上下文\n\n- `src/plugins/sandbox.ts` 用 `node:vm` 建上下文，注入 `ctx`。\n- 测试：插件里访问 `require`、`process` 都是 `undefined`；`ctx.fs` 默认不存在。\n\n### 第四步：命令注册接入\n\n- 命令表从静态对象改成「内置表 + 插件声明」合并的结果。\n- `help` 按来源分组：内置在前，插件在后，标出插件名。\n- 补全脚本改成运行时读命令表（有缓存，冷启动不变慢）。\n\n### 第五步：配置读取\n\n- 给 `config` 加按段取的接口，插件只能拿到 `plugins.<name>`。\n- 读到的值深度冻结。\n\n### 第六步：文件系统和网络权限\n\n- `ctx.fs` 包一层路径检查，所有路径先 `realpath` 再比对。\n- `ctx.fetch` 包一层主机检查，手动处理重定向。\n- 测试：符号链接跳出、`..` 跳出、重定向到别的主机。\n\n### 第七步：文档和示例插件\n\n- `docs/plugins.md`：怎么写一个插件、权限怎么放开、隔离的边界在哪。\n- `examples/plugins/hello/`：一个只注册一条命令的最小插件。\n\n## 测试\n\n### 单元测试\n\n每一步自带测试，放在对应模块旁边，不连网、不读真实的家目录（用临时目录）。\n\n### 集成测试\n\n- 装上示例插件，跑 `lantern help`、`lantern hello`，比对输出。\n- 冷启动时间：没装插件和装了 5 个插件各跑 20 次，取中位数，差距超过 10ms 算失败。\n\n### 手动验证\n\n- macOS 和 Linux 各装一次示例插件。\n- 故意写坏清单，看 `lantern doctor` 的提示。\n\n## 风险\n\n- `node:vm` 不是安全边界：已在文档里写明，v1 再做真正的隔离。\n- 补全脚本改成运行时读表，可能让补全变慢：加缓存，并在集成测试里量。\n- 命令名冲突：插件命令一律带前缀，和内置命令不会撞。\n\n## 回滚\n\n插件加载整个在 `plugins.enabled` 开关后面，默认关。出问题时关掉开关就回到现在的行为，不用回退代码。\n\n## 待你确认\n\n- 项目插件默认不信任，要在配置里打开。可以吗？\n- 插件命令的前缀用冒号（`jira:sync`）还是空格（`jira sync`）？计划里先按冒号写。\n"
+              }
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "plan",
+        "title": "插件接口 v0 实施计划",
+        "options": [
+          {
+            "id": "approve_auto",
+            "label": "批准并自动改"
+          },
+          {
+            "id": "approve_ask",
+            "label": "批准、每次改动问我"
+          },
+          {
+            "id": "keep_planning",
+            "label": "继续规划"
+          }
+        ]
+      }
+    },
+    "s04": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T09:58:00Z"
+          },
+          "text": "导出 CSV 一次读全表，大账号会超时。改成按游标分页，每页 1000 行。",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "读取 3 个文件",
+              "ms": 50,
+              "files": [
+                {
+                  "path": "src/export/csv.ts"
+                },
+                {
+                  "path": "src/db/orders.ts",
+                  "from": 1,
+                  "to": 96
+                },
+                {
+                  "path": "test/export.test.ts"
+                }
+              ]
+            },
+            {
+              "tool": "edit",
+              "label": "编辑 src/db/orders.ts",
+              "result": "+21",
+              "path": "src/db/orders.ts",
+              "ms": 30
+            },
+            {
+              "tool": "edit",
+              "label": "编辑 src/export/csv.ts",
+              "result": "+28 −2",
+              "path": "src/export/csv.ts",
+              "ms": 30
+            },
+            {
+              "tool": "edit",
+              "label": "编辑 test/export.test.ts",
+              "result": "+22",
+              "path": "test/export.test.ts",
+              "ms": 30
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun test test/export.test.ts",
+              "result": "9 通过",
+              "command": "bun test test/export.test.ts",
+              "exit": 0,
+              "ms": 352,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "test/export.test.ts:",
+                "\u001b[32m✓\u001b[0m csv > writes the header once \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > escapes quotes and commas \u001b[2m[0.22ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > three pages of rows \u001b[2m[0.32ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > an empty table \u001b[2m[0.42ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > exactly 1000 rows \u001b[2m[0.52ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > 1001 rows makes two pages \u001b[2m[0.62ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > stops when the client goes away \u001b[2m[0.72ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m orders > after cursor \u001b[2m[0.82ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m orders > limit \u001b[2m[0.92ms]\u001b[0m",
+                "",
+                " \u001b[32m9 pass\u001b[0m",
+                " \u001b[2m0 fail\u001b[0m",
+                "Ran 9 tests across 1 file. \u001b[2m[352.00ms]\u001b[0m"
+              ]
+            }
+          ],
+          "took": 187,
+          "reply": [
+            {
+              "md": "改好了，导出现在边读边写，内存占用和表大小无关。\n\n- [x] `listOrders` 支持 `after` 游标和 `limit`\n- [x] CSV 按页写入响应流\n- [x] 测试：3 页数据、空表、正好 1000 行\n- [ ] 压测 50 万行（需要预发环境）\n\n游标用的是 `(created_at, id)`，同一时间写入的订单也不会漏或重。"
+            }
+          ],
+          "changes": [
+            {
+              "path": "src/db/orders.ts",
+              "add": 21,
+              "del": 0,
+              "diff": [
+                "@@ -40,3 +40,24 @@ export async function getOrder(id: string) {",
+                "+export async function listOrders(db: Db, after: Cursor | null, limit: number) {",
+                "+  return db.query(",
+                "+    `select * from orders",
+                "+     where ($1::timestamptz is null or (created_at, id) > ($1, $2))",
+                "+     order by created_at, id limit $3`,",
+                "+    [after?.createdAt ?? null, after?.id ?? null, limit],",
+                "+  );",
+                "+}"
+              ]
+            },
+            {
+              "path": "src/export/csv.ts",
+              "add": 28,
+              "del": 2,
+              "diff": [
+                "@@ -12,8 +12,34 @@ export async function exportCsv(db: Db, out: Writable) {",
+                "-  const rows = await db.query(\"select * from orders order by created_at\");",
+                "-  out.write(toCsv(rows));",
+                "+  let after: Cursor | null = null;",
+                "+  out.write(header());",
+                "+  for (;;) {",
+                "+    const page = await listOrders(db, after, PAGE);",
+                "+    if (page.length === 0) break;",
+                "+    out.write(toCsv(page));",
+                "+    after = cursorOf(page.at(-1));",
+                "+  }"
+              ]
+            },
+            {
+              "path": "test/export.test.ts",
+              "add": 22,
+              "del": 0,
+              "diff": [
+                "@@ -18,3 +18,25 @@ describe(\"exportCsv\", () => {",
+                "+  test(\"writes three pages in order\", async () => {",
+                "+    const db = await seed(2500);",
+                "+    const out = await collect((w) => exportCsv(db, w));",
+                "+    expect(lines(out)).toHaveLength(2501);",
+                "+  });"
+              ]
+            }
+          ],
+          "ops": [
+            {
+              "session": "s08",
+              "at": "2026-12-05T10:12:00Z",
+              "what": "把权限模式改成了「自动允许编辑」"
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:06:00Z"
+          },
+          "text": "每页改成 500 行，大表跑一遍，再整理一份改动小结给我。",
+          "steps": [
+            {
+              "tool": "think",
+              "label": "思考",
+              "ms": 12000,
+              "thinking": "先确认中断以后能不能接着导。游标存在任务记录里，每页写完再存，所以中断最多重导一页。\n\n要注意两点：\n\n- `id` 必须单调递增，否则按 `id > cursor` 会漏行；\n- 写文件和存游标不在一个事务里，重导的那一页会**重复**，所以续导前要把文件截到上一页的末尾。\n\n大表那一遍要跑两分多钟，先跑。"
+            },
+            {
+              "tool": "run",
+              "label": "运行 cove create \"把 main 部署到预览环境，给评审试试导出。\"",
+              "result": "已创建",
+              "command": "cove create \"把 main 部署到预览环境，给评审试试导出。\" --agent agy --cwd ~/code/harbor",
+              "exit": 0,
+              "ms": 420,
+              "output": ["{", "  \"session\": {", "    \"summary\": {", "      \"id\": \"019a3c1e-5b7d-7f20-9c41-2d8e6a0b4f15\",", "      \"agent\": \"agy\"", "    }", "  }", "}"]
+            },
+            {
+              "tool": "create",
+              "label": "",
+              "session": "s15"
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun run export --table events --page-size 500",
+              "result": "4,000,000 行",
+              "command": "bun run export --table events --page-size 500 --out /tmp/events.csv",
+              "exit": 0,
+              "ms": 161000,
+              "output": [
+                "\u001b[1mexport\u001b[0m events → /tmp/events.csv \u001b[2m(page size 500)\u001b[0m",
+                "page     1/8000  rows       500  query 4 ms  write 2 ms  heap 31 MB",
+                "page   104/8000  rows    52,000  query 3 ms  write 2 ms  heap 31 MB",
+                "page   207/8000  rows   103,500  query 3 ms  write 2 ms  heap 31 MB",
+                "page   310/8000  rows   155,000  query 4 ms  write 2 ms  heap 31 MB",
+                "page   413/8000  rows   206,500  query 3 ms  write 2 ms  heap 32 MB",
+                "page   516/8000  rows   258,000  query 3 ms  write 2 ms  heap 32 MB",
+                "page   619/8000  rows   309,500  query 4 ms  write 2 ms  heap 32 MB",
+                "page   722/8000  rows   361,000  query 3 ms  write 2 ms  heap 32 MB",
+                "page   825/8000  rows   412,500  query 3 ms  write 2 ms  heap 33 MB",
+                "page   928/8000  rows   464,000  query 4 ms  write 2 ms  heap 33 MB",
+                "page  1031/8000  rows   515,500  query 3 ms  write 2 ms  heap 33 MB",
+                "page  1134/8000  rows   567,000  query 3 ms  write 2 ms  heap 33 MB",
+                "page  1237/8000  rows   618,500  query 4 ms  write 2 ms  heap 34 MB",
+                "page  1340/8000  rows   670,000  query 3 ms  write 2 ms  heap 34 MB",
+                "page  1443/8000  rows   721,500  query 3 ms  write 2 ms  heap 34 MB",
+                "page  1546/8000  rows   773,000  query 4 ms  write 2 ms  heap 34 MB",
+                "page  1649/8000  rows   824,500  query 3 ms  write 2 ms  heap 35 MB",
+                "page  1752/8000  rows   876,000  query 3 ms  write 2 ms  heap 35 MB",
+                "page  1855/8000  rows   927,500  query 4 ms  write 2 ms  heap 35 MB",
+                "page  1958/8000  rows   979,000  query 3 ms  write 2 ms  heap 35 MB",
+                "page  2061/8000  rows 1,030,500  query 3 ms  write 2 ms  heap 36 MB",
+                "page  2164/8000  rows 1,082,000  query 4 ms  write 2 ms  heap 36 MB",
+                "page  2267/8000  rows 1,133,500  query 3 ms  write 2 ms  heap 36 MB",
+                "page  2370/8000  rows 1,185,000  query 3 ms  write 2 ms  heap 36 MB",
+                "page  2473/8000  rows 1,236,500  query 4 ms  write 2 ms  heap 37 MB",
+                "page  2576/8000  rows 1,288,000  query 3 ms  write 2 ms  heap 37 MB",
+                "page  2679/8000  rows 1,339,500  query 3 ms  write 2 ms  heap 37 MB",
+                "page  2782/8000  rows 1,391,000  query 4 ms  write 2 ms  heap 37 MB",
+                "page  2885/8000  rows 1,442,500  query 3 ms  write 2 ms  heap 38 MB",
+                "page  2988/8000  rows 1,494,000  query 3 ms  write 2 ms  heap 38 MB",
+                "page  3091/8000  rows 1,545,500  query 4 ms  write 2 ms  heap 38 MB",
+                "page  3194/8000  rows 1,597,000  query 3 ms  write 2 ms  heap 38 MB",
+                "page  3297/8000  rows 1,648,500  query 3 ms  write 2 ms  heap 39 MB",
+                "page  3400/8000  rows 1,700,000  query 4 ms  write 2 ms  heap 39 MB",
+                "page  3503/8000  rows 1,751,500  query 3 ms  write 2 ms  heap 39 MB",
+                "page  3606/8000  rows 1,803,000  query 3 ms  write 2 ms  heap 39 MB",
+                "page  3709/8000  rows 1,854,500  query 4 ms  write 2 ms  heap 40 MB",
+                "page  3812/8000  rows 1,906,000  query 3 ms  write 2 ms  heap 40 MB",
+                "page  3915/8000  rows 1,957,500  query 3 ms  write 2 ms  heap 40 MB",
+                "page  4018/8000  rows 2,009,000  query 4 ms  write 2 ms  heap 40 MB",
+                "page  4121/8000  rows 2,060,500  query 3 ms  write 2 ms  heap 41 MB",
+                "page  4224/8000  rows 2,112,000  query 3 ms  write 2 ms  heap 41 MB",
+                "page  4327/8000  rows 2,163,500  query 4 ms  write 2 ms  heap 41 MB",
+                "page  4430/8000  rows 2,215,000  query 3 ms  write 2 ms  heap 41 MB",
+                "page  4533/8000  rows 2,266,500  query 3 ms  write 2 ms  heap 42 MB",
+                "page  4636/8000  rows 2,318,000  query 4 ms  write 2 ms  heap 42 MB",
+                "page  4739/8000  rows 2,369,500  query 3 ms  write 2 ms  heap 42 MB",
+                "page  4842/8000  rows 2,421,000  query 3 ms  write 2 ms  heap 42 MB",
+                "page  4945/8000  rows 2,472,500  query 4 ms  write 2 ms  heap 43 MB",
+                "page  5048/8000  rows 2,524,000  query 3 ms  write 2 ms  heap 43 MB",
+                "page  5151/8000  rows 2,575,500  query 3 ms  write 2 ms  heap 43 MB",
+                "page  5254/8000  rows 2,627,000  query 4 ms  write 2 ms  heap 43 MB",
+                "page  5357/8000  rows 2,678,500  query 3 ms  write 2 ms  heap 44 MB",
+                "page  5460/8000  rows 2,730,000  query 3 ms  write 2 ms  heap 44 MB",
+                "page  5563/8000  rows 2,781,500  query 4 ms  write 2 ms  heap 44 MB",
+                "page  5666/8000  rows 2,833,000  query 3 ms  write 2 ms  heap 44 MB",
+                "page  5769/8000  rows 2,884,500  query 3 ms  write 2 ms  heap 45 MB",
+                "page  5872/8000  rows 2,936,000  query 4 ms  write 2 ms  heap 45 MB",
+                "page  5975/8000  rows 2,987,500  query 3 ms  write 2 ms  heap 45 MB",
+                "page  6078/8000  rows 3,039,000  query 3 ms  write 2 ms  heap 45 MB",
+                "page  6181/8000  rows 3,090,500  query 4 ms  write 2 ms  heap 46 MB",
+                "page  6284/8000  rows 3,142,000  query 3 ms  write 2 ms  heap 46 MB",
+                "page  6387/8000  rows 3,193,500  query 3 ms  write 2 ms  heap 46 MB",
+                "page  6490/8000  rows 3,245,000  query 4 ms  write 2 ms  heap 46 MB",
+                "page  6593/8000  rows 3,296,500  query 3 ms  write 2 ms  heap 47 MB",
+                "page  6696/8000  rows 3,348,000  query 3 ms  write 2 ms  heap 47 MB",
+                "page  6799/8000  rows 3,399,500  query 4 ms  write 2 ms  heap 47 MB",
+                "page  6902/8000  rows 3,451,000  query 3 ms  write 2 ms  heap 47 MB",
+                "page  7005/8000  rows 3,502,500  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7108/8000  rows 3,554,000  query 4 ms  write 2 ms  heap 48 MB",
+                "page  7211/8000  rows 3,605,500  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7314/8000  rows 3,657,000  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7417/8000  rows 3,708,500  query 4 ms  write 2 ms  heap 48 MB",
+                "page  7520/8000  rows 3,760,000  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7623/8000  rows 3,811,500  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7726/8000  rows 3,863,000  query 4 ms  write 2 ms  heap 48 MB",
+                "page  7829/8000  rows 3,914,500  query 3 ms  write 2 ms  heap 48 MB",
+                "page  8000/8000  rows 4,000,000  query 3 ms  write 2 ms  heap 48 MB",
+                "\u001b[32m✓\u001b[0m 4,000,000 rows in 2m41s, peak 48 MB"
+              ]
+            },
+            {
+              "tool": "think",
+              "label": "",
+              "ms": 1200,
+              "thinking": ""
+            }
+          ],
+          "took": 175,
+          "reply": [
+            {
+              "md": "# 导出 CSV 分页：改动小结\n\n分页按游标走，不再一次把整张表读进内存。下面是改了什么、怎么验的，以及还剩的两件事。\n\n## 改了什么\n\n1. 查询改成游标分页\n   1. `exportRows()` 每次取 `pageSize` 行（默认 **500**），按 `id` 递增。\n   2. 游标存在任务记录里，中断后从上次的 `id` 接着导。\n2. 写文件改成流式\n   - 每页写完立刻 `flush`，内存峰值从 **1.2 GB** 降到 **48 MB**。\n   - 表头只在第一页写一次。\n3. 进度回报：每页结束发一次 `export.progress`，带已导出的行数。\n\n### 涉及的文件\n\n- `src/export/csv.ts`：游标和流式写入\n- `src/export/cursor.ts`：新文件，游标的读写\n- `test/export.test.ts`：新加的 6 条测试\n\n## 验证\n\n| 场景 | 行数 | 用时 | 内存峰值 |\n|---|---:|---:|---:|\n| 小表 | 1,200 | 0.4 秒 | 31 MB |\n| 中表 | 250,000 | 9.8 秒 | 44 MB |\n| 大表 | 4,000,000 | 2 分 41 秒 | 48 MB |\n\n每一页的耗时都很平，没有越往后越慢的情况（用的是 **本机 Postgres 18**，不是线上库）。\n\n| 页号 | 起始 id | 结束 id | 行数 | 查询耗时 | 写入耗时 | 累计行数 | 累计用时 | 内存 | 游标已保存 | 备注 |\n|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|\n| 1 | 1 | 500 | 500 | 3 ms | 2 ms | 500 | 5 ms | 31 MB | 是 | 写表头 |\n| 2 | 501 | 1000 | 500 | 3 ms | 2 ms | 1,000 | 10 ms | 32 MB | 是 | — |\n| 8000 | 3,999,501 | 4,000,000 | 500 | 4 ms | 2 ms | 4,000,000 | 2 分 41 秒 | 48 MB | 是 | 最后一页，关闭文件 |\n\n## 还剩的\n\n- [x] 游标分页和流式写入\n- [x] 中断后续导\n- [ ] 导出时可以选列（要先和你确认界面）\n- [ ] 大于 1 GB 的文件自动分卷\n\n> **注意：**续导依赖 `id` 单调递增。如果以后换成 UUID 主键，游标要改成按 `created_at, id` 两列排序，否则会漏行。\n\n关键的一段：\n\n```ts\nexport async function* exportRows(db: Db, table: string, opts: ExportOptions): AsyncGenerator<Row[]> {\n  let cursor = opts.resumeFrom ?? 0;\n  for (;;) {\n    const rows = await db.query<Row>(\n      `select * from ${quoteIdent(table)} where id > $1 order by id limit $2`,\n      [cursor, opts.pageSize],\n    );\n    if (rows.length === 0) return;\n    yield rows;\n    cursor = rows[rows.length - 1].id;\n    await saveCursor(db, opts.taskId, cursor); // 中断后从这里接着导\n  }\n}\n```\n\n本地重跑大表的命令：\n\n```\nbun run export --table events --page-size 500 --out /tmp/events.csv\n```\n\n---\n\n参考：PostgreSQL 文档里的 [Keyset Pagination](https://www.postgresql.org/docs/current/queries-limit.html)，以及之前的讨论记录 `docs/export.md`。导出 4,000,000 行时的内存曲线：\n\n![内存曲线](data:image/svg+xml;utf8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='160'%20viewBox='0%200%20480%20160'%3E%3Crect%20width='480'%20height='160'%20fill='%23f2f3f6'/%3E%3Cpolyline%20fill='none'%20stroke='%23474b53'%20stroke-width='3'%20points='0,40%2040,120%2080,124%20120,122%20160,125%20200,123%20240,124%20280,122%20320,125%20360,123%20400,124%20440,122%20480,124'/%3E%3C/svg%3E)"
+            }
+          ]
+        }
+      ],
+      "mode": "edits",
+      "goal": {
+        "text": "导出 50 万行订单不超时，内存不随表变大",
+        "done": false
+      }
+    },
+    "s08": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T09:55:00Z"
+          },
+          "text": "长列表滚到两千行以后明显掉帧，查一下原因。",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "读取 2 个文件",
+              "ms": 40,
+              "files": [
+                {
+                  "path": "src/list/VirtualList.tsx",
+                  "from": 1,
+                  "to": 180
+                },
+                {
+                  "path": "src/list/measure.ts"
+                }
+              ]
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun run bench --rows 5000",
+              "result": "p95 41ms",
+              "command": "bun run bench --rows 5000",
+              "exit": 0,
+              "ms": 9400,
+              "output": [
+                "\u001b[2m$ bun bench/scroll.ts --rows 5000\u001b[0m",
+                "scrolling 5000 rows, 600 frames …",
+                "",
+                "rows 5000  frames 600  p50 18.2ms  p95 41.0ms",
+                "\u001b[33mmeasure() called 4,812 times per scroll\u001b[0m",
+                "\u001b[2mdone in 9.4s\u001b[0m"
+              ]
+            }
+          ],
+          "took": 241,
+          "reply": [
+            {
+              "md": "找到一个：每次滚动都把可见行重新量一遍高度，`measure()` 一次滚动调用了将近五千次。"
+            }
+          ],
+          "attachments": [
+            {
+              "name": "滚动卡顿.png",
+              "size": 418304,
+              "image": true,
+              "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120'><rect width='160' height='120' fill='%231E1F24'/><rect width='160' height='16' fill='%232B2D33'/><circle cx='9' cy='8' r='3' fill='%23E5675A'/><circle cx='19' cy='8' r='3' fill='%23E8B04B'/><circle cx='29' cy='8' r='3' fill='%23888C94'/><path d='M8 74 H152' stroke='%23E8B04B' stroke-width='1' stroke-dasharray='3 3'/><rect x='10' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/><rect x='22' y='88' width='8' height='16' rx='1' fill='%234F7DD9'/><rect x='34' y='91' width='8' height='13' rx='1' fill='%234F7DD9'/><rect x='46' y='46' width='8' height='58' rx='1' fill='%23E5675A'/><rect x='58' y='89' width='8' height='15' rx='1' fill='%234F7DD9'/><rect x='70' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/><rect x='82' y='42' width='8' height='62' rx='1' fill='%23E5675A'/><rect x='94' y='88' width='8' height='16' rx='1' fill='%234F7DD9'/><rect x='106' y='91' width='8' height='13' rx='1' fill='%234F7DD9'/><rect x='118' y='89' width='8' height='15' rx='1' fill='%234F7DD9'/><rect x='130' y='49' width='8' height='55' rx='1' fill='%23E5675A'/><rect x='142' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/></svg>"
+            },
+            {
+              "name": "performance-trace.json",
+              "size": 2411724
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "iPhone",
+            "at": "2026-12-05T10:00:00Z"
+          },
+          "text": "先把量过的高度缓存起来，再跑一次基准对比。",
+          "steps": [
+            {
+              "tool": "edit",
+              "label": "编辑 src/list/measure.ts",
+              "result": "+16 −3",
+              "path": "src/list/measure.ts",
+              "diff": [
+                "@@ -1,8 +1,21 @@",
+                " import type { Row } from \"./types\";",
+                "",
+                "+/** Heights already measured, by row key: scrolling reads them instead of the layout. */",
+                "+const heights = new Map<string, number>();",
+                "+",
+                " export function measure(row: Row, el: HTMLElement): number {",
+                "-  return el.getBoundingClientRect().height;",
+                "+  const cached = heights.get(row.key);",
+                "+  if (cached !== undefined) return cached;",
+                "+  const height = el.getBoundingClientRect().height;",
+                "+  heights.set(row.key, height);",
+                "+  return height;",
+                " }",
+                "-",
+                "-export const MEASURE_EVERY_FRAME = true;",
+                "+",
+                "+/** Forget a row's height when its content changes. */",
+                "+export function forget(key: string): void {",
+                "+  heights.delete(key);",
+                "+}"
+              ],
+              "ms": 40
+            }
+          ],
+          "live": true,
+          "stream": "高度按行 id 缓存，行内容变了才作废。现在跑基准看"
+        }
+      ],
+      "working": {
+        "kind": "execute",
+        "object": "bun run bench --rows 5000",
+        "since": "2026-12-05T10:29:08Z"
+      }
+    },
+    "s03": {
+      "turns": [
+        {
+          "from": {
+            "kind": "letter",
+            "session": "s05",
+            "at": "2026-12-05T09:58:00Z"
+          },
+          "attachments": [
+            {
+              "name": "webhook.jpg",
+              "size": 1843200,
+              "image": true,
+              "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' fill='%23F4B183'/><rect y='64' width='120' height='56' fill='%23B65F4A'/><circle cx='84' cy='46' r='14' fill='%23FFE3A3'/><path d='M0 90 L30 62 L52 80 L76 56 L120 92 V120 H0Z' fill='%23553A5E'/></svg>"
+            },
+            { "name": "webhook.log", "size": 2048 }
+          ],
+          "text": "集成测试里 webhook 用例在本机全挂，报签名不匹配。像是时间戳容差太小，帮忙看一下签名校验那块？"
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T09:59:00Z"
+          },
+          "text": "顺着这封来信，把签名校验整个过一遍。",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "读取 src/webhook/verify.ts",
+              "ms": 20,
+              "files": [
+                {
+                  "path": "src/webhook/verify.ts",
+                  "from": 1,
+                  "to": 58
+                }
+              ]
+            },
+            {
+              "tool": "fetch",
+              "label": "抓取 docs.example.com/webhooks/signing",
+              "result": "失败",
+              "ms": 640,
+              "input": {
+                "url": "https://docs.example.com/webhooks/signing"
+              },
+              "error": "Request failed with status code 404 (Not Found)\nGET https://docs.example.com/webhooks/signing"
+            }
+          ],
+          "took": 48,
+          "reply": [
+            {
+              "md": "先看了 `verify.ts` 的结构：签名、时间戳、容差三段。接着查容差。"
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "task",
+            "task": "t2",
+            "at": "2026-12-05T10:00:00Z"
+          },
+          "text": "汇报一下进度：做到哪了、卡在哪、还要多久。",
+          "steps": [
+            {
+              "tool": "search",
+              "label": "搜索 tolerance",
+              "result": "2 处",
+              "query": "tolerance",
+              "where": "src/ test/",
+              "ms": 60,
+              "hits": [
+                {
+                  "path": "src/webhook/verify.ts",
+                  "line": 7,
+                  "text": "const TOLERANCE_MS = 5_000;"
+                },
+                {
+                  "path": "test/webhook.test.ts",
+                  "line": 19,
+                  "text": "  const tolerance = 300; // seconds"
+                }
+              ]
+            }
+          ],
+          "live": true,
+          "stream": "问题在这里：容差写的是 `5`，单位却是毫秒"
+        }
+      ],
+      "working": {
+        "kind": "read",
+        "object": "webhook.test.ts",
+        "since": "2026-12-05T10:29:40Z"
+      }
+    },
+    "s05": {
+      "turns": [
+        {
+          "from": {
+            "kind": "task",
+            "task": "t6",
+            "at": "2026-12-05T10:00:00Z"
+          },
+          "text": "把集成测试完整跑一遍，失败的逐个查原因，能修的修掉。",
+          "steps": [
+            {
+              "tool": "run",
+              "label": "运行 docker compose up -d db",
+              "result": "完成",
+              "command": "docker compose up -d db",
+              "exit": 0,
+              "ms": 2300,
+              "output": ["[+] Running 2/2", " \u001b[32m✔\u001b[0m Network harbor_default    \u001b[32mCreated\u001b[0m", " \u001b[32m✔\u001b[0m Container harbor-db-1   \u001b[32mStarted\u001b[0m"]
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun test --filter integration",
+              "result": "出错",
+              "command": "bun test --filter integration",
+              "exit": 1,
+              "ms": 3100,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "test/integration/orders.test.ts:",
+                "\u001b[31m✗\u001b[0m orders > creates an order \u001b[2m[12.40ms]\u001b[0m",
+                "  \u001b[31merror: connect ECONNREFUSED 127.0.0.1:5433\u001b[0m",
+                "      at TCPConnectWrap.afterConnect",
+                "\u001b[31m✗\u001b[0m orders > lists orders after a cursor \u001b[2m[0.80ms]\u001b[0m",
+                "  \u001b[31merror: connect ECONNREFUSED 127.0.0.1:5433\u001b[0m",
+                "\u001b[2m… 12 more failed the same way\u001b[0m",
+                "",
+                " \u001b[2m0 pass\u001b[0m",
+                " \u001b[31m14 fail\u001b[0m",
+                "Ran 14 tests across 3 files. \u001b[2m[3.10s]\u001b[0m"
+              ]
+            },
+            {
+              "tool": "other",
+              "label": "检查端口 5433",
+              "result": "没有在听",
+              "ms": 15,
+              "name": "check_port",
+              "input": {
+                "host": "127.0.0.1",
+                "port": 5433
+              },
+              "output": ["closed: nothing is listening on 127.0.0.1:5433", "harbor-db-1 publishes 5432/tcp"]
+            }
+          ],
+          "took": 76,
+          "reply": []
+        }
+      ],
+      "error": {
+        "code": "agent_exited",
+        "detail": ["exit code 1", "Error: connect ECONNREFUSED 127.0.0.1:5433", "    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1611:16)", "compose 里映射的是 5432。"]
+      }
+    },
+    "s06": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-04T16:20:00Z"
+          },
+          "text": "命令行帮助里的说明长短不一，统一成一句话。",
+          "steps": [
+            {
+              "tool": "edit",
+              "label": "编辑 src/cli/help.ts",
+              "result": "+14 −19",
+              "path": "src/cli/help.ts",
+              "ms": 30
+            }
+          ],
+          "took": 61,
+          "reply": [
+            {
+              "md": "每条说明都改成了一句话，动词开头，不带句号。"
+            }
+          ],
+          "changes": [
+            {
+              "path": "src/cli/help.ts",
+              "add": 14,
+              "del": 19,
+              "diff": ["@@ -3,6 +3,4 @@ export const HELP = {", "-  init: \"This command initializes a new project in the current directory.\",", "+  init: \"Create a project in this folder\","]
+            }
+          ]
+        }
+      ]
+    },
+    "s11": {
+      "turns": [
+        {
+          "from": {
+            "kind": "task",
+            "task": "t3",
+            "at": "2026-12-05T09:00:00Z"
+          },
+          "text": "把构建工具链升到最新稳定版，改完跑一遍构建和测试，把破坏性变化列出来。",
+          "steps": [
+            {
+              "tool": "edit",
+              "label": "编辑 package.json",
+              "result": "+4 −4",
+              "path": "package.json",
+              "ms": 20
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun install",
+              "result": "完成",
+              "command": "bun install",
+              "exit": 0,
+              "ms": 1210,
+              "output": [
+                "\u001b[1mbun install\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "\u001b[32m+\u001b[0m @biomejs/biome@2.4.0",
+                "\u001b[32m+\u001b[0m esbuild@0.27.2",
+                "\u001b[32m+\u001b[0m typescript@7.0.1",
+                "\u001b[32m+\u001b[0m vite@8.4.1",
+                "",
+                "4 packages installed \u001b[2m[1.21s]\u001b[0m"
+              ]
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun run build",
+              "result": "1.8s",
+              "command": "bun run build",
+              "exit": 0,
+              "ms": 1800,
+              "output": [
+                "\u001b[2m$ vite build\u001b[0m",
+                "\u001b[36mvite v8.4.1\u001b[0m building for production...",
+                "\u001b[32m✓\u001b[0m 318 modules transformed.",
+                "\u001b[2mdist/\u001b[0mindex.html                0.46 kB",
+                "\u001b[2mdist/\u001b[0massets/index-3f9a.css   12.08 kB \u001b[2m│ gzip:  3.11 kB\u001b[0m",
+                "\u001b[2mdist/\u001b[0massets/index-8c1e.js   148.20 kB \u001b[2m│ gzip: 47.90 kB\u001b[0m",
+                "\u001b[32m✓ built in 1.80s\u001b[0m"
+              ]
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun test",
+              "result": "214 通过",
+              "command": "bun test",
+              "exit": 0,
+              "ms": 2410,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "\u001b[32m✓\u001b[0m test/list/virtual.test.ts \u001b[2m(14)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/list/measure.test.ts \u001b[2m(9)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/list/scroll.test.ts \u001b[2m(11)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/list/keyboard.test.ts \u001b[2m(8)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/sort.test.ts \u001b[2m(12)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/filter.test.ts \u001b[2m(10)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/columns.test.ts \u001b[2m(7)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/resize.test.ts \u001b[2m(6)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/select.test.ts \u001b[2m(9)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/form/field.test.ts \u001b[2m(8)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/form/validate.test.ts \u001b[2m(13)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/form/submit.test.ts \u001b[2m(5)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/form/date.test.ts \u001b[2m(7)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/menu/open.test.ts \u001b[2m(6)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/menu/keyboard.test.ts \u001b[2m(9)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/menu/submenu.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/dialog/focus.test.ts \u001b[2m(5)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/dialog/escape.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/tooltip/delay.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/tooltip/position.test.ts \u001b[2m(6)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/tabs/select.test.ts \u001b[2m(5)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/tabs/keyboard.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/theme/tokens.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/theme/dark.test.ts \u001b[2m(2)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/i18n/plural.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/i18n/format.test.ts \u001b[2m(6)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/build/entry.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/build/css.test.ts \u001b[2m(2)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/a11y/labels.test.ts \u001b[2m(5)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/a11y/roles.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/a11y/contrast.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/debounce.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/clamp.test.ts \u001b[2m(2)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/id.test.ts \u001b[2m(2)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/storage.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/events.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/raf.test.ts \u001b[2m(2)\u001b[0m",
+                "",
+                " \u001b[32m214 pass\u001b[0m",
+                " \u001b[2m0 fail\u001b[0m",
+                "Ran 214 tests across 37 files. \u001b[2m[2.41s]\u001b[0m"
+              ]
+            }
+          ],
+          "took": 205,
+          "reply": [
+            {
+              "md": "四个包都升好了，构建时间从 2.3 秒降到 1.8 秒，测试全过。"
+            }
+          ],
+          "changes": [
+            {
+              "path": "package.json",
+              "add": 4,
+              "del": 4,
+              "diff": ["@@ -21,8 +21,8 @@", "-    \"vite\": \"^8.3.0\",", "+    \"vite\": \"^8.4.1\","]
+            }
+          ]
+        }
+      ]
+    },
+    "s12": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-02T15:10:00Z"
+          },
+          "text": "写新手指南第二章：第一次同步。",
+          "steps": [
+            {
+              "tool": "write",
+              "label": "新建 docs/guide/02-sync.md",
+              "result": "+32",
+              "path": "docs/guide/02-sync.md",
+              "content": [
+                "# 第二章：第一次同步",
+                "",
+                "这一章把笔记同步到第二台设备上。做完以后，两台设备上的笔记会自动保持一致。",
+                "",
+                "## 连接",
+                "",
+                "1. 在第一台设备上打开「设置 → 同步」，点「添加设备」。",
+                "2. 屏幕上会出现一个二维码和一串配对码，十分钟内有效。",
+                "3. 在第二台设备上安装 fieldnotes，第一次打开时选「从另一台设备同步」。",
+                "4. 扫二维码，或者手动输入配对码。",
+                "",
+                "连上以后，两台设备都会在「设置 → 同步」里列出对方。",
+                "",
+                "## 第一次同步",
+                "",
+                "第一次同步会把第一台设备上的所有笔记传过去，笔记多的时候要等一会儿。",
+                "",
+                "- 同步时可以照常写笔记，新写的会排在后面一起传。",
+                "- 中途断网不要紧，连上以后从断开的地方接着传。",
+                "- 附件（图片、PDF）最后传，先传完的笔记可以先看。",
+                "",
+                "传完以后，状态栏的同步图标变成实心。",
+                "",
+                "## 看懂冲突",
+                "",
+                "两台设备同时改了同一条笔记，fieldnotes 不会替你选。",
+                "",
+                "- 笔记上方会出现一条提示：「这条笔记在两台设备上都改了」。",
+                "- 点开以后左右对照，选一边保留，或者两边合在一起。",
+                "- 没处理的冲突不影响别的笔记同步。",
+                "",
+                "下一章讲怎么用标签整理笔记。"
+              ],
+              "ms": 20
+            }
+          ],
+          "took": 143,
+          "reply": [
+            {
+              "md": "第二章写好了，分三节：连接、第一次同步、看懂冲突。"
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-02T15:40:00Z"
+          },
+          "text": "第三节再配一张冲突提示的截图。",
+          "unsent": {
+            "code": "delivery_timeout"
+          }
+        }
+      ]
+    },
+    "s14": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:16:00Z"
+          },
+          "text": "第二章写完了。发布前把设置定下来：放在哪、示例覆盖哪些平台、部署用的 token。",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "读取 6 个文件",
+              "ms": 60,
+              "files": [
+                {
+                  "path": "docs/guide/01-install.md"
+                },
+                {
+                  "path": "docs/guide/02-first-note.md"
+                },
+                {
+                  "path": "docs/guide/03-sync.md"
+                },
+                {
+                  "path": "docs/site.config.yml"
+                },
+                {
+                  "path": "deploy/docs.yml",
+                  "from": 1,
+                  "to": 40
+                },
+                {
+                  "path": "README.md",
+                  "from": 1,
+                  "to": 60
+                }
+              ]
+            },
+            {
+              "tool": "search",
+              "label": "搜索 platform:",
+              "result": "3 处",
+              "query": "platform:",
+              "where": "docs/",
+              "ms": 40,
+              "hits": [
+                {
+                  "path": "docs/guide/01-install.md",
+                  "line": 5,
+                  "text": "platform: [macos, linux]"
+                },
+                {
+                  "path": "docs/guide/02-first-note.md",
+                  "line": 4,
+                  "text": "platform: [macos]"
+                },
+                {
+                  "path": "docs/site.config.yml",
+                  "line": 12,
+                  "text": "  platform: macos"
+                }
+              ]
+            }
+          ],
+          "took": 64,
+          "reply": [
+            {
+              "md": "看了现有的文档站配置。有三件事要你定，定完我改配置、补示例，再提交。"
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "question",
+        "questions": [
+          {
+            "header": "发布位置",
+            "question": "新手指南发布到哪里？",
+            "options": [
+              {
+                "label": "文档站的 /guide",
+                "desc": "和现有文档放在一起，跟着主分支自动部署",
+                "recommended": true
+              },
+              {
+                "label": "单独的子域名",
+                "desc": "guide.fieldnotes.dev，要另配证书和部署"
+              },
+              {
+                "label": "只放在仓库里",
+                "desc": "README 链过去，不部署"
+              }
+            ],
+            "free": false
+          },
+          {
+            "header": "示例平台",
+            "question": "示例代码要覆盖哪些平台？",
+            "multi": true,
+            "options": [
+              {
+                "label": "macOS",
+                "desc": "用 Homebrew 安装"
+              },
+              {
+                "label": "Linux",
+                "desc": "apt 和 dnf 各写一段"
+              },
+              {
+                "label": "Windows（WSL）",
+                "desc": "只写 WSL，不写原生 PowerShell"
+              }
+            ],
+            "free": true
+          },
+          {
+            "header": "部署 token",
+            "question": "部署到文档站用的 token？只用这一次，不写进仓库。",
+            "options": [],
+            "free": true,
+            "secret": true
+          }
+        ]
+      }
+    },
+    "s15": {
+      "turns": [
+        {
+          "from": {
+            "kind": "letter",
+            "session": "s04",
+            "at": "2026-12-05T10:06:12Z"
+          },
+          "text": "把 main 部署到预览环境，给评审试试导出。",
+          "attachments": [
+            {
+              "name": "preview.png",
+              "size": 418304,
+              "image": true,
+              "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120'><rect width='160' height='120' fill='%231E1F24'/><rect width='160' height='16' fill='%232B2D33'/><circle cx='9' cy='8' r='3' fill='%23E5675A'/><circle cx='19' cy='8' r='3' fill='%23E8B04B'/><circle cx='29' cy='8' r='3' fill='%23888C94'/><path d='M8 74 H152' stroke='%23E8B04B' stroke-width='1' stroke-dasharray='3 3'/><rect x='10' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/><rect x='22' y='88' width='8' height='16' rx='1' fill='%234F7DD9'/><rect x='34' y='91' width='8' height='13' rx='1' fill='%234F7DD9'/><rect x='46' y='46' width='8' height='58' rx='1' fill='%23E5675A'/><rect x='58' y='89' width='8' height='15' rx='1' fill='%234F7DD9'/><rect x='70' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/><rect x='82' y='42' width='8' height='62' rx='1' fill='%23E5675A'/><rect x='94' y='88' width='8' height='16' rx='1' fill='%234F7DD9'/><rect x='106' y='91' width='8' height='13' rx='1' fill='%234F7DD9'/><rect x='118' y='89' width='8' height='15' rx='1' fill='%234F7DD9'/><rect x='130' y='49' width='8' height='55' rx='1' fill='%23E5675A'/><rect x='142' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/></svg>"
+            },
+            {
+              "name": "deploy.csv",
+              "size": 29,
+              "previewText": "service,status\npreview,ready\n"
+            }
+          ],
+          "steps": [
+            {
+              "tool": "read",
+              "label": "读取 deploy/preview.yml",
+              "ms": 20,
+              "files": [
+                {
+                  "path": "deploy/preview.yml"
+                }
+              ]
+            },
+            {
+              "tool": "mcp",
+              "label": "调用 deploy · list_targets",
+              "result": "2 个目标",
+              "ms": 310,
+              "mcp": {
+                "server": "deploy",
+                "tool": "list_targets"
+              },
+              "input": {
+                "project": "harbor",
+                "include_archived": false
+              },
+              "json": [
+                {
+                  "name": "preview",
+                  "url": "https://preview.harbor.example.com",
+                  "region": "eu-west",
+                  "keeps": 3
+                },
+                {
+                  "name": "staging",
+                  "url": "https://staging.harbor.example.com",
+                  "region": "eu-west",
+                  "keeps": 5
+                }
+              ]
+            },
+            {
+              "tool": "run",
+              "label": "运行 bun run build",
+              "result": "构建完成",
+              "command": "bun run build",
+              "exit": 0,
+              "ms": 1800,
+              "output": [
+                "\u001b[2m$ vite build\u001b[0m",
+                "\u001b[36mvite v8.4.1\u001b[0m building for production...",
+                "\u001b[32m✓\u001b[0m 214 modules transformed.",
+                "\u001b[2mout:\u001b[0m dist/",
+                "\u001b[32m✓ bundled 214 modules in 1.8s\u001b[0m"
+              ]
+            }
+          ],
+          "took": 41,
+          "reply": [
+            {
+              "md": "构建好了。部署前要你填几项。"
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "form",
+        "title": "部署预览环境",
+        "fields": [
+          {
+            "id": "target",
+            "label": "部署到",
+            "type": "choice",
+            "required": true,
+            "default": "preview",
+            "choices": [
+              {
+                "value": "preview",
+                "label": "预览环境"
+              },
+              {
+                "value": "staging",
+                "label": "预发布环境"
+              }
+            ]
+          },
+          {
+            "id": "subdomain",
+            "label": "子域名",
+            "description": "小写字母、数字和连字符",
+            "type": "string",
+            "required": true,
+            "min": 3,
+            "max": 24,
+            "default": "harbor-preview"
+          },
+          {
+            "id": "keep",
+            "label": "保留旧版本",
+            "type": "integer",
+            "min": 1,
+            "max": 10,
+            "default": 3
+          },
+          {
+            "id": "notify",
+            "label": "部署完通知评审",
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "id": "token",
+            "label": "部署 token",
+            "type": "string",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    }
+  },
+  "terminals": {
+    "claude": [
+      "\u001b[38;5;173m✻\u001b[0m \u001b[1mWelcome to the agent\u001b[0m\u001b[2m  ·  /help for commands\u001b[0m",
+      "",
+      "\u001b[2m  cwd: {cwd}\u001b[0m",
+      "",
+      "> {prompt}",
+      "",
+      "\u001b[38;5;173m⏺\u001b[0m Search(pattern: \"backoff\")",
+      "\u001b[2m  ⎿  Found 4 matches\u001b[0m",
+      "\u001b[38;5;173m⏺\u001b[0m Read(src/retry.ts)",
+      "\u001b[2m  ⎿  Read 42 lines\u001b[0m",
+      "\u001b[38;5;173m⏺\u001b[0m Update(src/retry.ts)",
+      "\u001b[2m  ⎿  Updated src/retry.ts with 18 additions and 4 removals\u001b[0m",
+      "      12 \u001b[31m-  return Math.min(opts.maxDelay, opts.base * 2 ** attempt);\u001b[0m",
+      "      12 \u001b[32m+  const ceiling = Math.min(opts.maxDelay, opts.base * 2 ** attempt);\u001b[0m",
+      "      13 \u001b[32m+  return Math.floor(random() * ceiling);\u001b[0m",
+      "\u001b[38;5;173m⏺\u001b[0m Bash(bun test test/retry.test.ts)",
+      "\u001b[2m  ⎿  \u001b[0m\u001b[32m12 pass\u001b[0m\u001b[2m  0 fail  ·  31ms\u001b[0m",
+      "",
+      "\u001b[38;5;173m⏺\u001b[0m Done. Backoff now uses full jitter, capped at maxDelay.",
+      "",
+      "\u001b[2m╭──────────────────────────────────────────────────────────╮\u001b[0m",
+      "\u001b[2m│\u001b[0m >                                                        \u001b[2m│\u001b[0m",
+      "\u001b[2m╰──────────────────────────────────────────────────────────╯\u001b[0m",
+      "\u001b[2m  ? for shortcuts\u001b[0m"
+    ],
+    "codex": [
+      "\u001b[1m>_ codex\u001b[0m\u001b[2m  (workspace-write)  {cwd}\u001b[0m",
+      "",
+      "\u001b[36muser\u001b[0m",
+      "{prompt}",
+      "",
+      "\u001b[35mthinking\u001b[0m",
+      "\u001b[2mLooking for where the check lives.\u001b[0m",
+      "",
+      "\u001b[33mexec\u001b[0m rg -n \"tolerance\" src",
+      "\u001b[2msrc/webhook/verify.ts:14:const TOLERANCE = 5;\u001b[0m",
+      "\u001b[2msrc/webhook/verify.ts:31:  if (Math.abs(now - ts) > TOLERANCE) {\u001b[0m",
+      "",
+      "\u001b[36mcodex\u001b[0m",
+      "The tolerance is 5, but `now - ts` is in milliseconds.",
+      "",
+      "\u001b[2m▌\u001b[0m "
+    ],
+    "agy": [
+      "\u001b[1;34mAntigravity\u001b[0m\u001b[2m  · {cwd}\u001b[0m",
+      "",
+      "\u001b[2m› \u001b[0m{prompt}",
+      "",
+      "\u001b[34m●\u001b[0m run  bun test --filter integration",
+      "\u001b[31m  error: connect ECONNREFUSED 127.0.0.1:5433\u001b[0m",
+      "\u001b[2m  0 pass · 14 fail\u001b[0m",
+      "",
+      "\u001b[2m› \u001b[0m"
+    ],
+    "shell": [
+      "\u001b[2m{cwd}\u001b[0m \u001b[34m{branch}\u001b[0m \u001b[2m$\u001b[0m bun run bench --rows 5000",
+      "$ bun run src/bench/list.ts --rows 5000",
+      "",
+      "  rows      frames   p50       p95",
+      "  1000      600      8.1ms     12.4ms",
+      "  2000      600      11.6ms    23.9ms",
+      "  5000      600      18.2ms    \u001b[31m41.0ms\u001b[0m",
+      "",
+      "  measure() calls per scroll: \u001b[33m4812\u001b[0m",
+      "",
+      "\u001b[2m{cwd}\u001b[0m \u001b[34m{branch}\u001b[0m \u001b[2m$\u001b[0m "
+    ]
+  },
+  "commands": [
+    {
+      "name": "/compact",
+      "desc": "压缩上下文，留下要点"
+    },
+    {
+      "name": "/clear",
+      "desc": "清空对话，重新开始"
+    },
+    {
+      "name": "/review",
+      "desc": "审查这个分支的改动"
+    },
+    {
+      "name": "/goal",
+      "desc": "设一个目标，做到为止"
+    },
+    {
+      "name": "/permissions",
+      "interactive": true,
+      "desc": "选择权限模式"
+    },
+    {
+      "name": "/help",
+      "interactive": true,
+      "desc": "查看终端帮助"
+    },
+    {
+      "name": "/model",
+      "interactive": true,
+      "desc": "切换模型和思考强度"
+    },
+    {
+      "name": "/init",
+      "desc": "生成项目说明文件"
+    },
+    {
+      "name": "/undo",
+      "desc": "撤回上一轮的改动"
+    }
+  ]
+}

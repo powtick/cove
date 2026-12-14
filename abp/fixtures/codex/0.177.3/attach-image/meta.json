@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "An input with one image: the path of a PNG in the workspace pasted into the input box (the agents attach a pasted image path).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c7c-77e9-76fe-92d7-539c5e1172bf",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AnswerParams.json",
+  "type": "object",
+  "properties": {
+    "accepts_reason": {
+      "description": "A `reason` reaches the agent.",
+      "type": "boolean"
+    },
+    "subagent_source": {
+      "description": "Source of sub-agent attribution for permissions. Absent gives no guarantee.",
+      "type": "string",
+      "enum": [
+        "hook",
+        "screen_only"
+      ]
+    },
+    "multi_select": {
+      "description": "For questions: several options can be chosen.",
+      "type": "boolean"
+    },
+    "multi_question": {
+      "description": "For questions: several questions at once.",
+      "type": "boolean"
+    },
+    "free_text": {
+      "description": "For questions: free text answers.",
+      "type": "boolean"
+    }
+  },
+  "description": "Parameters of the `interaction.*@1` answer capabilities."
+}

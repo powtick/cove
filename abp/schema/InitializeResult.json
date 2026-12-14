@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InitializeResult.json",
+  "type": "object",
+  "properties": {
+    "protocol_version": {
+      "type": "string"
+    },
+    "server": {
+      "$ref": "ServerInfo.json"
+    },
+    "host": {
+      "$ref": "Host.json"
+    },
+    "capabilities": {
+      "description": "Bridge capabilities (`bridge.sessions@1`, …).",
+      "default": {},
+      "$ref": "Capabilities.json"
+    },
+    "connection": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The connection id the product gave: for logs, and to recognize itself in `typing` and `controller`."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "limits": {
+      "$ref": "Limits.json"
+    }
+  },
+  "required": [
+    "protocol_version",
+    "server",
+    "connection",
+    "limits"
+  ],
+  "description": "Result of `initialize`."
+}

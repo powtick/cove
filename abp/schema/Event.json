@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Event.json",
+  "anyOf": [
+    {
+      "$ref": "KnownEvent.json"
+    },
+    {
+      "$ref": "UnknownEvent.json"
+    }
+  ],
+  "description": "A numbered event of a session's timeline, tagged by `type`. Unknown types are kept verbatim."
+}

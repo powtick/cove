@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client sends an ordinary file with a space in its name. Only its staged path goes into the prompt.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a26dd5-92c9-7979-92a2-c81ad49df6d1"
+}

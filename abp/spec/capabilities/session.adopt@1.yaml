@@ -1,0 +1,60 @@
+id: session.adopt
+version: 1.0.0
+status: preview
+level: session
+summary: Take over a session the user started outside the bridge, once its process has exited, and make it writable.
+
+requires:
+  - bridge.lifecycle@1
+
+adapter_requirements:
+  conditions:
+    - The session is external (`origin.kind = external`) and its process has exited.
+    - The adapter can resume the native session, with the same launch as `session/resume`.
+
+params: {}
+
+methods:
+  - session/adopt
+notifications: []
+events:
+  - session_updated
+
+errors:
+  already_live: The external process is still running, including a run attached through bridge.terminal_takeover@1.
+  invalid_target: The session is not external.
+  not_resumable: The native session cannot be found.
+  launch_failed: The product could not start the agent (retryable).
+
+behavior:
+  - "`session/adopt` answers `already_live` while the native session's process is alive: there is never a second writer."
+  - Adopting an exited external session resumes it with the same session id and a new `run`. From then on the session is writable.
+  - The bridge passes the permission mode from `Session.config` to the launcher when known and omits it otherwise.
+  - While observed, the session's agent version is unknown to the bridge (`agent.support = untested`); the adopted run is the version installed here, as listed in `bridge.lifecycle@1`'s `agents`.
+  - The `ext` of `session/adopt` goes to the product with `launch`; a retry with the same `idempotency_key` returns the same session and launches once.
+
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - "an observed session is adopted only once its process ended: already_live before, then the same id gets a writable run and ext goes with the launch"
+  related:
+    - "protocol (lifecycle.ts): a session the bridge only observes is live while its hooks arrive, with the activity they show; when they stay away its presence cannot be told"
+  missing: []
+
+scenarios:
+  - external-session
+  - adopt-external
+
+agents:
+  claude-code:
+    mark: ✅
+    note: After its process exits, `--resume` under the bridge.
+  codex:
+    mark: ✅
+    note: After it exits, `codex resume`.
+  agy:
+    mark: ✅
+    note: "After its process ended, `--conversation`."
+
+degradation:
+  - Without it, external sessions stay read-only; the user continues them in their own terminal.

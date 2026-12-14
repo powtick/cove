@@ -1,0 +1,42 @@
+id: status.background
+version: 1.1.0
+status: preview
+level: session
+summary: Keep active background work and recent completions on the session.
+
+requires: []
+adapter_requirements:
+  conditions:
+    - The decoder observes task identities and lifecycle changes independently of the foreground turn.
+
+params: {}
+methods: []
+notifications: []
+events: [session_updated, item_updated]
+errors: {}
+
+behavior:
+  - SessionState.background.tasks holds unfinished work, including waits. Count only top-level entries and count a background sub-agent once.
+  - A task retains its id and the starting tool item id when known. Set background.incomplete when the list may omit active tasks. An incomplete list cannot prove that a task finished.
+  - Preserve native launch order when needed for addressing. Set background.unordered while that order is unverified. This optional flag is independent of completeness and can be ignored for counting and display.
+  - Move a finished task to ended with its terminal status. Keep the newest entries first up to MAX_ENDED_TASKS.
+  - A child returning does not establish that its shell or monitor ended. A native completion matching the task and its launch can settle it even when the agent routes the notification to the child.
+  - Completion can update a task without starting another turn. Waking is a separate capability.
+
+conformance:
+  suite: packages/conformance/src/capabilities/background.ts
+  cases:
+    - "parallel commands keep their identities from launch to completion"
+  related: ["packages/conformance/test/background.test.ts (counts and retention)", "packages/adapter/test/background.test.ts (partial observations)"]
+  missing: []
+  skipped_on_echo: Echo does not declare this card and its script has no `background` method. A synthetic script exercises the suite.
+
+scenarios: [background-terminate, background-identical, subagent-background, background-multiple, background-wake, background-failure, background-output, background-settled]
+
+agents:
+  claude-code: { mark: ✅, note: Task snapshots and notifications. }
+  codex: { mark: ✅, note: Terminal sessions and completed command records. }
+  agy: { mark: ✅, note: Running task records and completion messages. }
+
+degradation:
+  - Show any available count and tool results. Do not infer a complete task list.

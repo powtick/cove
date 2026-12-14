@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BackgroundTask.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable within the session. A background sub-agent uses its sub-agent id."
+    },
+    "kind": {
+      "type": "string",
+      "description": "Background command, sub-agent, generic task, stream monitor or scheduled prompt. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `unknown`.",
+      "examples": [
+        "shell",
+        "subagent",
+        "task",
+        "monitor",
+        "schedule",
+        "unknown"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "Defaults to running in tasks. Required in ended. List membership determines liveness for unknown values. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "running",
+        "completed",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "label": {
+      "description": "Short display label.",
+      "type": "string"
+    },
+    "command": {
+      "description": "The command as recorded.",
+      "type": "string"
+    },
+    "description": {
+      "description": "The agent's description of the work.",
+      "type": "string"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "duration_ms": {
+      "description": "Elapsed time reported by the agent.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "exit_code": {
+      "description": "Command exit status when reported.",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "tool_call": {
+      "description": "Id of the item that started the work.",
+      "type": "string"
+    },
+    "parent": {
+      "description": "Id of the immediate enclosing sub-agent. Absent at the root.",
+      "type": "string"
+    },
+    "last_line": {
+      "description": "Last observed line of command output.",
+      "type": "string"
+    },
+    "events": {
+      "description": "Monitor event count.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "last_event_at": {
+      "description": "Time of the latest monitor event.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_event_text": {
+      "description": "Latest monitor event text.",
+      "type": "string"
+    },
+    "expires_at": {
+      "description": "When the monitor expires.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "mode": {
+      "type": "string",
+      "description": "One-shot or recurring schedule. Unknown modes show only the supplied details. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "once",
+        "cron"
+      ]
+    },
+    "cron": {
+      "description": "The recurring schedule's cron expression.",
+      "type": "string"
+    },
+    "next_fire_at": {
+      "description": "Next scheduled delivery when known.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "prompt": {
+      "description": "The prompt the schedule delivers.",
+      "type": "string"
+    },
+    "stoppable": {
+      "description": "This task can be stopped individually now. Absent means false. Also requires session.background_stop@1 for its kind.",
+      "type": "boolean"
+    },
+    "incomplete": {
+      "description": "Only partial evidence is available for this task.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "kind"
+  ],
+  "description": "One piece of background work, identified across updates and completion."
+}

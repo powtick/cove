@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ToolKind.json",
+  "type": "string",
+  "description": "Normalized tool kind. In particular, `execute` runs a command, `task` starts a sub-agent, `monitor` watches a stream and `schedule` arranges prompt delivery. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `other`.",
+  "examples": [
+    "read",
+    "edit",
+    "delete",
+    "move",
+    "search",
+    "execute",
+    "fetch",
+    "web_search",
+    "task",
+    "monitor",
+    "schedule",
+    "todo",
+    "plan",
+    "question",
+    "think",
+    "other"
+  ]
+}

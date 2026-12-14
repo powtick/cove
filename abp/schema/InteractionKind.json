@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InteractionKind.json",
+  "type": "string",
+  "description": "What the agent waits for: `permission` to run a tool call, an answer to a `question`, `plan_approval`, a `form`, another on-screen `dialog` (trust a folder, review hooks, …), or `auth` (sign in). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `dialog`.",
+  "examples": [
+    "permission",
+    "question",
+    "plan_approval",
+    "form",
+    "dialog",
+    "auth"
+  ]
+}

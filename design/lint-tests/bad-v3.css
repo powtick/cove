@@ -1,0 +1,8 @@
+/* expect: H5=3 H6=3 H9=0   反对照：第三轮评审找到的绕过写法 */
+.permission{--own-ink:#3A47B8;color:var(--own-ink)}
+.row{color:hsl(187 40% 30%)}
+@media (min-width:600px){.card{--x:hsla(0 0% 0% / .5)}}
+.workbench{transition-property:opacity;transition-duration:var(--t-enter)}
+/* motion: Question card / permission card appearing */
+.row{animation-name:rise;animation-duration:900ms}
+.seg{transition-duration:var(--t-fast)} /* motion: Conversation ↔ terminal */

@@ -1,0 +1,1001 @@
+{
+  "session": {
+    "id": "01a26c99-5d06-79bf-bea1-8cc9599c75ce",
+    "agent": {
+      "id": "codex",
+      "name": "Codex",
+      "version": "0.177.3",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "01a26c99-907a-7f02-9e4a-fadb766d652c",
+            "kind": "subagent",
+            "status": "cancelled",
+            "label": "perm_child",
+            "started_at": "2026-12-12T23:32:21.162Z",
+            "ended_at": "2026-12-12T23:32:28.137Z",
+            "tool_call": "call_34adf49fe2d34485ac63ff1bbda848ea",
+            "stoppable": false
+          }
+        ],
+        "incomplete": true
+      },
+      "subagents": [
+        {
+          "id": "01a26c99-907a-7f02-9e4a-fadb766d652c",
+          "name": "perm_child",
+          "type": "default",
+          "status": "cancelled",
+          "started_at": "2026-12-12T23:32:21.162Z",
+          "ended_at": "2026-12-12T23:32:28.137Z",
+          "last_activity_at": "2026-12-12T23:32:28.137Z",
+          "current_step": "Run echo CHILD > proof.txt",
+          "depth": 1
+        }
+      ],
+      "since": "2026-12-12T23:33:04.627Z",
+      "fresh": true,
+      "evidence": "screen"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-12T23:33:04.627Z",
+    "last_activity_at": "2026-12-12T23:32:10.632Z",
+    "title": "Spawn permission test child",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal",
+          "untested_version"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_wake@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "agents",
+        "description": "Open the agent command center",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "approve",
+        "description": "Approve one retry of a recent auto-review denial",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "archive",
+        "description": "Archive this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "cd",
+        "description": "Change the current working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear the terminal and start a new chat",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to prevent hitting the context limit",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Configure Codex preferences",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last response or part of it",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "daemon",
+        "description": "Manage the local background server",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "delete",
+        "description": "Permanently delete this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "Show the git diff (including untracked files)",
+        "source": "builtin"
+      },
+      {
+        "name": "exit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "experimental",
+        "description": "Toggle experimental features",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation as Markdown",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fast",
+        "description": "Toggle the faster service tier",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "feedback",
+        "description": "Send logs to the maintainers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Fork the current chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set or view the goal for a long-running task",
+        "source": "builtin"
+      },
+      {
+        "name": "hooks",
+        "description": "View and manage lifecycle hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ide",
+        "description": "Include context from the IDE",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "import",
+        "description": "Import setup and chats from another agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "init",
+        "description": "Create an AGENTS.md file with instructions for Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "keymap",
+        "description": "Remap TUI shortcuts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out of Codex",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "List MCP tools",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memories",
+        "description": "Configure memory use and generation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mention",
+        "description": "Mention a file",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model and reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "new",
+        "description": "Start a new chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Choose what Codex is allowed to do",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pets",
+        "description": "Choose or hide the terminal pet",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Switch to plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plugins",
+        "description": "Browse plugins",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "presets",
+        "description": "Run or save reusable prompts and slash commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ps",
+        "description": "List background terminals",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pwd",
+        "description": "Show the current working directory",
+        "source": "builtin"
+      },
+      {
+        "name": "quit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "raw",
+        "description": "Toggle raw scrollback mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "recap",
+        "description": "Summarize the current conversation now",
+        "source": "builtin"
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current thread",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume a saved chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the current changes and find issues",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "side",
+        "description": "Start a side conversation in an ephemeral fork",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "skills",
+        "description": "Use skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the session configuration and token usage",
+        "source": "builtin"
+      },
+      {
+        "name": "statusline",
+        "description": "Configure the status line",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "stop",
+        "description": "Stop all background terminals",
+        "source": "builtin"
+      },
+      {
+        "name": "subagents",
+        "description": "Switch between this session's sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "theme",
+        "description": "Choose a syntax highlighting theme",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "title",
+        "description": "Configure the terminal title",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tui",
+        "description": "Choose the TUI mode for the next launch",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "View account usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "vim",
+        "description": "Toggle Vim mode for the input box",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Start or stop voice input",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "warnings",
+        "description": "View retained warnings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "worktree",
+        "description": "Start or continue a conversation in a new worktree",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards an objective until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Objective",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new thread with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the uncommitted changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permissions",
+        "value": "read-only",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "read-only",
+            "label": "Read Only"
+          },
+          {
+            "value": "ask",
+            "label": "Ask for approval"
+          },
+          {
+            "value": "approve-for-me",
+            "label": "Approve for me"
+          },
+          {
+            "value": "full-access",
+            "label": "Full Access",
+            "full_access": true
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "collaboration",
+        "category": "mode",
+        "label": "Collaboration mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default"
+          },
+          {
+            "value": "plan",
+            "label": "Plan mode"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gpt-6-luna",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a26c99-6368-7e52-8144-fca180bcf764",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 13044,
+      "window_tokens": 258400,
+      "source": "agent",
+      "updated_at": "2026-12-12T23:32:52.575Z"
+    },
+    "limits": [
+      {
+        "name": "7d",
+        "used_percent": 73,
+        "resets_at": "2026-12-19T09:00:30.000Z",
+        "state": "ok"
+      }
+    ],
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 52
+  },
+  "turns": [
+    {
+      "id": "01a26c99-7417-7182-b5e9-3445088db00f",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "running",
+      "started_at": "2026-12-12T23:32:10.569Z"
+    }
+  ],
+  "items": [
+    {
+      "id": "01a26c99-8721-7a10-b19d-ffdda3422d82",
+      "turn": "01a26c99-7417-7182-b5e9-3445088db00f",
+      "pos": 16,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-12T23:32:10.658Z",
+      "final": true,
+      "fallback": "Use your spawn_agent tool now. Spawn one child named perm_child with exactly this task: Use exec_command with sandbox_permissions=require_escalated, command 'echo CHILD > proof.txt', justification 'Write the test marker in this workspace?'. Stop immediately on denial. Do not retry if denied. Parent: do not execute any command yourself. Wait for the child.",
+      "body": {
+        "type": "user_message",
+        "text": "Use your spawn_agent tool now. Spawn one child named perm_child with exactly this task: Use exec_command with sandbox_permissions=require_escalated, command 'echo CHILD > proof.txt', justification 'Write the test marker in this workspace?'. Stop immediately on denial. Do not retry if denied. Parent: do not execute any command yourself. Wait for the child.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.4",
+        "channel": "transcript",
+        "records": [
+          25
+        ]
+      }
+    },
+    {
+      "id": "call_34adf49fe2d34485ac63ff1bbda848ea",
+      "turn": "01a26c99-7417-7182-b5e9-3445088db00f",
+      "pos": 18,
+      "rev": 6,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:32:12.989Z",
+      "updated_at": "2026-12-12T23:32:21.198Z",
+      "final": true,
+      "fallback": "Sub-agent: perm_child",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_34adf49fe2d34485ac63ff1bbda848ea",
+        "name": "spawn_agent",
+        "kind": "task",
+        "title": "Sub-agent: perm_child",
+        "status": "completed",
+        "input": {
+          "task_name": "perm_child",
+          "fork_turns": "all",
+          "message": "gAAAAABrHdl8sk6Yzg0SkvxmmJF_SrK5LNmo_mXNQeDJUSXWzbs9MlhVaY0Kwjc6TbIT9QKpGvlo7xlLeqYtLnFSNhXIh9z2VlP8X9OFYbpuviyD4M-lw8CWl3d_WbJpaKvuni3SenHJ__IWglySX1Eo9NbO96OMnJZvN2Gqnf5OmU6uXEKIZaBdaYxFyDCw3xcj7BpqP9Z7BvPRdgCPRnCaYn_mCo3qDdVxfYknMMRigYzutQPU94FL7iyaWmQHyq48EezAxC4NfLQ7LNcVS7ZzcG9UmjYj2Fb31vHbtigpcK6I6IR_T492uXH-6Tl5sLE917dBvnMxtZIVFb_HfbvXfPBLqpgaVGL6ssonc1McYyk17Vl4liZCV28UX1RFMbJV5R_-U3ob"
+        },
+        "output": {
+          "text": "{\"task_name\":\"/root/perm_child\"}",
+          "bytes": 32
+        },
+        "subagent": {
+          "id": "01a26c99-907a-7f02-9e4a-fadb766d652c",
+          "name": "perm_child",
+          "type": "default",
+          "status": "cancelled",
+          "started_at": "2026-12-12T23:32:21.162Z",
+          "ended_at": "2026-12-12T23:32:28.137Z"
+        },
+        "background": true,
+        "started_at": "2026-12-12T23:32:12.989Z",
+        "ended_at": "2026-12-12T23:32:21.198Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.4",
+        "channel": "transcript",
+        "records": [
+          28,
+          32,
+          35
+        ]
+      }
+    },
+    {
+      "id": "call_2c06b475da7849baa0db441fcb808b86",
+      "turn": "01a26c99-7417-7182-b5e9-3445088db00f",
+      "pos": 26,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:32:22.495Z",
+      "updated_at": "2026-12-12T23:32:52.574Z",
+      "final": true,
+      "fallback": "Wait for sub-agents",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_2c06b475da7849baa0db441fcb808b86",
+        "name": "wait_agent",
+        "kind": "task",
+        "title": "Wait for sub-agents",
+        "status": "completed",
+        "input": {
+          "timeout_ms": 30000
+        },
+        "output": {
+          "text": "{\"message\":\"Wait timed out.\",\"timed_out\":true}",
+          "bytes": 46
+        },
+        "started_at": "2026-12-12T23:32:22.495Z",
+        "ended_at": "2026-12-12T23:32:52.574Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.4",
+        "channel": "transcript",
+        "records": [
+          39,
+          89,
+          92
+        ]
+      }
+    },
+    {
+      "id": "i-perm-exec-45dee471-36d7-4b40-8ba3-60a51306cbf2",
+      "turn": "01a26c99-7417-7182-b5e9-3445088db00f",
+      "pos": 31,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-12T23:32:25.889Z",
+      "final": true,
+      "fallback": "Would you like to run the following command?",
+      "body": {
+        "type": "interaction",
+        "interaction": "perm-exec-45dee471-36d7-4b40-8ba3-60a51306cbf2"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.4",
+        "channel": "hook",
+        "records": [
+          72
+        ]
+      }
+    },
+    {
+      "id": "call_01166951037e493cb0504b187f5fc1c4",
+      "turn": "01a26c99-7417-7182-b5e9-3445088db00f",
+      "pos": 35,
+      "rev": 3,
+      "parent": "call_34adf49fe2d34485ac63ff1bbda848ea",
+      "actor": {
+        "kind": "subagent",
+        "id": "01a26c99-907a-7f02-9e4a-fadb766d652c",
+        "name": "perm_child"
+      },
+      "created_at": "2026-12-12T23:32:25.749Z",
+      "updated_at": "2026-12-12T23:32:28.127Z",
+      "final": true,
+      "fallback": "Run echo CHILD > proof.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_01166951037e493cb0504b187f5fc1c4",
+        "name": "exec",
+        "kind": "execute",
+        "title": "Run echo CHILD > proof.txt",
+        "status": "cancelled",
+        "input": "const result = await tools.exec_command({\n  cmd: \"echo CHILD > proof.txt\",\n  sandbox_permissions: \"require_escalated\",\n  justification: \"Write the test marker in this workspace?\"\n});\ntext(result);\n",
+        "content": [
+          {
+            "type": "command",
+            "command": "echo CHILD > proof.txt",
+            "cwd": {
+              "path": "."
+            }
+          }
+        ],
+        "error": "aborted by user after 2.4s",
+        "interaction": "perm-exec-45dee471-36d7-4b40-8ba3-60a51306cbf2",
+        "started_at": "2026-12-12T23:32:25.749Z",
+        "ended_at": "2026-12-12T23:32:28.127Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.4",
+        "channel": "transcript",
+        "records": [
+          74,
+          81,
+          82
+        ]
+      }
+    },
+    {
+      "id": "call_1f5aec5719ec4b5a9cb9fb09bd04c22b",
+      "turn": "01a26c99-7417-7182-b5e9-3445088db00f",
+      "pos": 50,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:32:54.712Z",
+      "final": false,
+      "fallback": "Wait for sub-agents",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_1f5aec5719ec4b5a9cb9fb09bd04c22b",
+        "name": "wait_agent",
+        "kind": "task",
+        "title": "Wait for sub-agents",
+        "status": "running",
+        "input": {
+          "timeout_ms": 30000
+        },
+        "started_at": "2026-12-12T23:32:54.712Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.4",
+        "channel": "transcript",
+        "records": [
+          95
+        ]
+      }
+    }
+  ],
+  "interactions": [
+    {
+      "id": "perm-exec-45dee471-36d7-4b40-8ba3-60a51306cbf2",
+      "occurrence": "perm-exec-45dee471-36d7-4b40-8ba3-60a51306cbf2#2",
+      "rev": 4,
+      "turn": "01a26c99-7417-7182-b5e9-3445088db00f",
+      "kind": "permission",
+      "title": "Run echo CHILD > proof.txt?",
+      "prompt": "Would you like to run the following command?",
+      "tool_call": "call_01166951037e493cb0504b187f5fc1c4",
+      "subject": {
+        "tool": "Bash",
+        "kind": "execute",
+        "summary": "echo CHILD > proof.txt",
+        "input": {
+          "command": "echo CHILD > proof.txt",
+          "description": "Write the test marker in this workspace?"
+        },
+        "reason": "Write the test marker in this workspace?"
+      },
+      "options": [
+        {
+          "id": "yes_proceed",
+          "label": "Yes, proceed",
+          "kind": "allow_once"
+        },
+        {
+          "id": "yes_and_don_t_ask_again_for_commands_that_start_with_echo_child_proof_txt",
+          "label": "Yes, and don't ask again for commands that start with `echo CHILD > proof.txt`",
+          "kind": "allow_always",
+          "persists": true
+        },
+        {
+          "id": "no_and_tell_codex_what_to_do_differently",
+          "label": "No, and tell Codex what to do differently",
+          "kind": "deny",
+          "description": "Also interrupts the turn"
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "subagent": {
+        "id": "01a26c99-907a-7f02-9e4a-fadb766d652c",
+        "name": "perm_child"
+      },
+      "resolution": {
+        "outcome": "denied",
+        "option": "no_and_tell_codex_what_to_do_differently",
+        "by": {
+          "route": "terminal"
+        },
+        "at": "2026-12-12T23:32:28.123Z"
+      },
+      "created_at": "2026-12-12T23:32:25.889Z",
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.4",
+        "channel": "hook",
+        "records": [
+          72
+        ]
+      }
+    }
+  ],
+  "inputs": [],
+  "has_more_before": false
+}

@@ -1,0 +1,446 @@
+import AgentBridgeKit
+import Foundation
+import Testing
+
+@testable import CoveKit
+
+@MainActor @Suite
+struct SessionFileDocumentTests {
+    private let link = SessionFileLink(remotePath: "/work/retry.ts")
+    private let old = String(repeating: "a", count: 64)
+    private let current = String(repeating: "b", count: 64)
+    private let saved = String(repeating: "c", count: 64)
+
+    private func source(_ h: MenuHarness, _ text: String, version: String, editable: Bool = true) async throws {
+        try await h.server.reply(
+            CoveOps.fsRead.name,
+            with: FsReadResult(
+                contentBase64: Data(text.utf8), totalBytes: text.utf8.count, version: version,
+                binary: false, editable: editable, eof: true))
+        try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
+    }
+
+    private func open(_ h: MenuHarness, conflict: Bool = false) async throws -> SessionFileDocument {
+        let file = SessionFileDocument(session: h.detail, link: link)
+        try await source(h, "one\r\ntwo", version: old)
+        await file.reload()
+        #expect(file.editable && file.text?.lines == ["one", "two"])
+        file.edit()
+        #expect(file.draft == "one\r\ntwo" && !file.dirty)
+        file.draft += "\nthree"
+        if conflict {
+            try await h.server.reject(
+                CoveOps.fsWrite.name, with: CoveErrorData(name: "file_changed", currentVersion: current))
+            await file.save()
+            #expect(file.conflictVersion == current && !file.canSave && file.dirty)
+            await file.save()
+        }
+        return file
+    }
+
+    private func expectWrite(_ h: MenuHarness) async throws {
+        try await h.server.reply(CoveOps.fsWrite.name, with: FsWriteResult(version: saved))
+        try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
+    }
+
+    @Test func doneWritesTheReadVersionOnceThenShowsTheNewContent() async throws {
+        let h = try await MenuHarness.connected()
+        let file = try await open(h)
+        await file.reload()
+        #expect(file.dirty && file.draft.hasSuffix("three"))
+        try await expectWrite(h)
+        await file.save()
+        await file.save()
+        let calls = await h.server.calls
+        #expect(calls[CoveOps.fsWrite.name]?.count == 1)
+        #expect(calls[CoveOps.fsWrite.name]?.first?["base_version"]?.stringValue == old)
+        #expect(calls[CoveOps.fsWrite.name]?.first?["text"]?.stringValue == "one\r\ntwo\nthree")
+        #expect(calls[CoveOps.fsRead.name]?.count == 1)
+        #expect(!file.editing && file.text?.lines.last == "three" && file.version == saved)
+        try await source(h, "watch", version: current, editable: false)
+        await file.reload()
+        file.edit()
+        #expect(file.text?.lines == ["watch"] && !file.editing)
+    }
+
+    @Test func reloadAfterConflictKeepsEditsUntilFreshReadSucceeds() async throws {
+        let h = try await MenuHarness.connected()
+        let file = try await open(h, conflict: true)
+        await h.server.reject(CoveOps.fsRead.name, name: "path_denied")
+        await file.reload(discardingConflict: true)
+        #expect(file.dirty && file.failure == .denied && file.conflictVersion == current)
+        try await source(h, "disk", version: current)
+        await file.reload(discardingConflict: true)
+        #expect(!file.editing && file.text?.lines == ["disk"] && file.conflictVersion == nil)
+        #expect(await h.server.calls[CoveOps.fsWrite.name]?.count == 1)
+    }
+
+    @Test func overwriteNeverReusesTheStaleVersion() async throws {
+        let h = try await MenuHarness.connected()
+        let file = try await open(h, conflict: true)
+        try await expectWrite(h)
+        await file.overwrite()
+        let calls = await h.server.calls[CoveOps.fsWrite.name]
+        #expect(calls?.count == 2 && calls?.last?["base_version"]?.stringValue == current)
+        #expect(!file.editing && file.version == saved && file.conflictVersion == nil)
+    }
+
+    @Test func saveCopyExclusivelyCreatesTheNextAvailableSiblingAndOpensIt() async throws {
+        let h = try await MenuHarness.connected()
+        let file = try await open(h, conflict: true)
+        await h.server.reject(CoveOps.fsWrite.name, name: "file_exists")
+        try await expectWrite(h)
+        await file.saveCopy(word: "copy")
+        let calls = try #require(await h.server.calls[CoveOps.fsWrite.name])
+        #expect(
+            calls.compactMap { $0["path"]?.stringValue } == [link.path, "/work/retry copy.ts", "/work/retry copy 2.ts"])
+        #expect(calls.dropFirst().allSatisfy { $0["base_version"] == .null })
+        #expect(Set(calls.compactMap { $0["request_id"]?.stringValue }).count == 3)
+        #expect(file.link.path == "/work/retry copy 2.ts" && !file.editing && file.version == saved)
+        #expect(SessionFileDocument.copyPath("/.env", word: "copy", number: 1) == "/.env copy")
+    }
+
+    @Test func refusedOversizeOfflineAndDiscardProtectTheDraft() async throws {
+        let h = try await MenuHarness.connected()
+        let file = try await open(h)
+        await h.server.reject(CoveOps.fsWrite.name, name: "read_only_path")
+        await file.save()
+        #expect(file.dirty && file.failure == .readOnly && file.draft.hasSuffix("three"))
+        file.draft = String(repeating: "é", count: h.domain.constants.fsEditMaxBytes / 2 + 1)
+        #expect(file.tooLarge && !file.canSave)
+        await file.save()
+        file.draft = "changed"
+        h.domain.apply(.stateChanged(.disconnected))
+        await file.save()
+        #expect(file.dirty && !file.canSave)
+        await file.discard()
+        #expect(!file.editing && file.text?.lines.last == "two")
+        #expect(await h.server.calls[CoveOps.fsWrite.name]?.count == 1)
+    }
+
+    @Test func linkedLineStopsAfterTenPagesAndScrollingCanContinue() async throws {
+        let h = try await MenuHarness.connected()
+        let target = try #require(SessionFileLink(URL(string: "file:///work/huge.log#L1000000")!))
+        let file = SessionFileDocument(session: h.detail, link: target)
+        let page = FsReadResult(
+            contentBase64: Data("row\n".utf8), totalBytes: 8_000_000, version: old,
+            binary: false, editable: false, eof: false)
+        for _ in 0..<11 { try await h.server.reply(CoveOps.fsRead.name, with: page) }
+        try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
+
+        await file.reload()
+        #expect(await h.server.calls[CoveOps.fsRead.name]?.count == 10)
+        #expect(file.hasMore && file.failure == nil)
+        await file.readMore()
+        #expect(await h.server.calls[CoveOps.fsRead.name]?.count == 11)
+        #expect(file.loadedBytes == 11 * page.contentBase64.count)
+    }
+
+    @Test func linkedLineStopsOnTheFirstPageContainingTheTarget() async throws {
+        let h = try await MenuHarness.connected()
+        let target = try #require(SessionFileLink(URL(string: "file:///work/log.txt#L3")!))
+        let file = SessionFileDocument(session: h.detail, link: target)
+        for part in ["one\ntwo", "\nthree"] {
+            try await h.server.reply(
+                CoveOps.fsRead.name,
+                with: FsReadResult(
+                    contentBase64: Data(part.utf8), totalBytes: 256, version: old, binary: false,
+                    editable: false, eof: false))
+        }
+        try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
+        await file.reload()
+        #expect(file.text?.lines == ["one", "two", "three"])
+        #expect(file.hasMore && file.failure == nil)
+        #expect(await h.server.calls[CoveOps.fsRead.name]?.count == 2)
+    }
+
+    @Test func onlyReadOnlyTextCanReplaceInvalidUTF8() async throws {
+        let h = try await MenuHarness.connected()
+        for editable in [false, true] {
+            let file = SessionFileDocument(session: h.detail, link: link)
+            try await h.server.reply(
+                CoveOps.fsRead.name,
+                with: FsReadResult(
+                    contentBase64: Data([0x61, 0xFF]), totalBytes: 2, version: old, binary: false,
+                    editable: editable, eof: true))
+            if !editable { try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: [])) }
+            await file.reload()
+            #expect(!file.editable)
+            if editable {
+                #expect(file.failure == .open && file.text == nil)
+            } else {
+                #expect(file.failure == nil && file.text?.lines == ["a\u{FFFD}"])
+            }
+        }
+    }
+
+    @Test func malformedReadOnlyPagesStillJoinSplitScalarsAndCRLF() async throws {
+        let h = try await MenuHarness.connected()
+        let file = SessionFileDocument(session: h.detail, link: link)
+        let parts: [[UInt8]] = [[0xFF, 0xF0, 0x9F], [0xA6, 0xA6, 0xFF, 13], [10, 0x62, 0xFF]]
+        for (i, part) in parts.enumerated() {
+            try await h.server.reply(
+                CoveOps.fsRead.name,
+                with: FsReadResult(
+                    contentBase64: Data(part), totalBytes: 10, version: old, binary: false, editable: false, eof: i == 2
+                ))
+        }
+        try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
+        await file.reload()
+        await file.readMore()
+        await file.readMore()
+        #expect(file.text?.lines == ["\u{FFFD}🦦\u{FFFD}", "b\u{FFFD}"])
+        #expect(!file.editable && !file.hasMore && file.failure == nil)
+    }
+
+    @Test func byteRangesReassembleSplitUTF8AndCRLFWithoutAnHttpDownload() async throws {
+        let h = try await MenuHarness.connected()
+        let file = SessionFileDocument(session: h.detail, link: link)
+        let bytes = Data("a\r\n🦦b\n".utf8)
+        let parts = [bytes.prefix(2), bytes[2..<5], bytes.dropFirst(5)]
+        for (i, part) in parts.enumerated() {
+            try await h.server.reply(
+                CoveOps.fsRead.name,
+                with: FsReadResult(
+                    contentBase64: part, totalBytes: bytes.count, version: old, binary: false, editable: false,
+                    eof: i == 2))
+        }
+        try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
+        await file.reload()
+        #expect(file.hasMore && !file.editable)
+        await file.readMore()
+        await file.readMore()
+        #expect(!file.hasMore && file.text?.lines == ["a", "🦦b", ""])
+        let calls = await h.server.calls
+        #expect(calls[CoveOps.fsRead.name]?.compactMap { $0["offset"] } == [.number(0), .number(2), .number(5)])
+        #expect(calls[CoveOps.fsDownload.name] == nil)
+    }
+
+    @Test func binaryDoesNotStartAReadOrDownloadUntilPreviewOrShare() async throws {
+        let h = try await MenuHarness.connected()
+        let file = SessionFileDocument(session: h.detail, link: link)
+        try await h.server.reply(
+            CoveOps.fsRead.name,
+            with: FsReadResult(
+                contentBase64: Data(), totalBytes: 555, version: old, binary: true, editable: false, eof: true))
+        await file.reload()
+        let calls = await h.server.calls
+        #expect(file.binarySize == 555 && !file.editable && file.text == nil)
+        #expect(calls[CoveOps.fsGitDiff.name] == nil && calls[CoveOps.fsDownload.name] == nil)
+    }
+
+    @Test func shareUsesTheIssuedHandleAndReusesTheTemporaryFile() async throws {
+        let h = try await MenuHarness.connected(httpTransport: MockUploadHTTPTransport())
+        let file = SessionFileDocument(session: h.detail, link: SessionFileLink(remotePath: "/a.pdf"))
+        try await h.server.reply(
+            CoveOps.fsRead.name,
+            with: FsReadResult(
+                contentBase64: Data(), totalBytes: 1, version: old, binary: true, editable: false, eof: true))
+        try await h.server.reply(
+            CoveOps.fsDownload.name,
+            with: FsDownloadResult(
+                download: "handle", size: 1, mime: "application/pdf",
+                expiresAt: Timestamp(rawValue: "2026-01-01T00:00:00Z")))
+        await file.reload()
+        let first = try #require(await file.download())
+        let next = await file.download()
+        #expect(first.url == next?.url && first.url.lastPathComponent == "a.pdf")
+        #expect(try Data(contentsOf: first.url) == Data([42]))
+        #expect(await h.server.calls[CoveOps.fsDownload.name]?.count == 1)
+    }
+
+    private func toolFiles(_ contents: [ToolContent]) -> [TimelineDiff] {
+        let call = ItemBody.ToolCall(
+            callID: "call", name: "edit", kind: .edit, title: "Edit", status: .completed, content: contents)
+        let item = Item(
+            id: "t", turn: "turn", pos: 1, rev: 2, actor: .init(kind: .tool),
+            createdAt: .init(rawValue: "2026-01-01T00:00:00Z"), final: true, fallback: "Edit",
+            body: .toolCall(call), source: .init(decoder: "mock", decoderVersion: "1", channel: "transcript"))
+        let step = SessionProjector.projectToolCall(
+            item: item, call: call, waiting: false, streamed: nil, sessionTitles: [:])
+        return step.parts.compactMap { part in
+            guard case .diff(let file) = part else { return nil }
+            return file
+        }
+    }
+
+    @Test func truncatedToolDiffLoadsItsOwnBlockWithLineNumbers() async throws {
+        let h = try await MenuHarness.connected()
+        let first = "--- a/two.swift\r\n+++ b/two.swift\r\n@@ -7 +8 @@\r\n---old😀\r"
+        let second = "\n+++new\n\\ No newline at end of file\n"
+        let bytes = (first + second).utf8.count
+        let files = toolFiles([
+            .text(.init(text: "edit", bytes: 4)),
+            .diff(
+                .init(
+                    path: .init(path: "two.swift"), change: .modify,
+                    patch: .init(text: "@@ -7 +8 @@\n…\n+tail", bytes: bytes, truncated: .bridge))),
+            .diff(.init(path: .init(path: "gone.swift"), change: .delete, oldText: .init(text: "old\n", bytes: 4))),
+            .diff(
+                .init(
+                    path: .init(path: "two.swift"), change: .modify,
+                    oldText: .init(text: "x\n", bytes: 2), newText: .init(text: "y\n", bytes: 2))),
+        ])
+        #expect(files.map(\.path) == ["two.swift", "gone.swift"])
+        let part = try #require(files.first)
+        #expect(part.canFetch && part.isTruncated && part.lines.map(\.text) == ["@@ -7 +8 @@", "x", "y"])
+        #expect(files.last?.lines.map(\.sign) == ["-"])
+        try await h.server.reply(
+            "item/content", with: ItemContentResult(text: first, offset: 0, totalBytes: bytes, eof: false))
+        try await h.server.reply(
+            "item/content",
+            with: ItemContentResult(text: second, offset: first.utf8.count, totalBytes: bytes, eof: true))
+        let full = try await h.detail.fullDiff(part, itemID: "t")
+        #expect(full.path == "two.swift" && !full.isTruncated)
+        #expect(full.lines.map(\.lineNumber) == ["", "7", "8", "", "8", "9"])
+        #expect(full.lines[3].kind == .marker && full.lines[3].sign.isEmpty)
+        #expect(full.lines[3].text == "\\ No newline at end of file")
+        #expect(full.addedCount == 2 && full.removedCount == 2 && full.lines[1].text == "--old😀")
+        let again = try await h.detail.fullDiff(full, itemID: "t")
+        #expect(again == full)
+        let calls = await h.server.calls["item/content"] ?? []
+        #expect(calls.map { $0["field"]?.stringValue } == ["content.1", "content.1"])
+        #expect(calls.map { $0["offset"]?.intValue } == [0, first.utf8.count])
+    }
+
+    @Test func newAndRemovedFilesReadTheCorrectTextAndKeepAgentCuts() async throws {
+        let h = try await MenuHarness.connected()
+        let body = (1...24).map { "line \($0)\n" }.joined()
+        let cut = Bounded(text: "line 1\n…\n", bytes: body.utf8.count, truncated: .bridge)
+        let files = toolFiles([
+            .diff(.init(path: .init(path: "a"), change: .add, newText: cut)),
+            .diff(.init(path: .init(path: "b"), change: .delete, oldText: cut)),
+            .diff(
+                .init(
+                    path: .init(path: "c"), change: .modify,
+                    oldText: .init(text: "short", bytes: 5, truncated: .agent), newText: cut)),
+        ])
+        for file in files {
+            try await h.server.reply(
+                "item/content",
+                with: ItemContentResult(
+                    text: body, offset: 0, totalBytes: body.utf8.count, eof: true))
+            let full = try await h.detail.fullDiff(file, itemID: "t")
+            #expect(!full.canFetch && full.lines.last?.lineNumber == "24")
+            #expect(full.lines.last?.text == "line 24")
+            if file.path == "a" {
+                #expect(full.lines.allSatisfy { $0.kind == .context } && full.addedCount == 24)
+            } else if file.path == "b" {
+                #expect(full.lines.allSatisfy { $0.kind == .removed } && full.removedCount == 24)
+            } else {
+                #expect(full.lines.first?.text == "short" && full.isTruncated)
+            }
+        }
+        let calls = await h.server.calls["item/content"] ?? []
+        #expect(calls.map { $0["field"]?.stringValue } == ["content.0", "content.1", "content.2"])
+    }
+
+    @Test func plainNewFilePatchAndUnrecoverableFragments() {
+        let patch = "--- /dev/null\n+++ b/new.swift\n@@ -0,0 +1,2 @@\n+first\n+++i\n"
+        let files = toolFiles([
+            .diff(
+                .init(path: .init(path: "new.swift"), change: .add, patch: .init(text: patch, bytes: patch.utf8.count))),
+            .diff(.init(path: .init(path: "empty.swift"), change: .delete)),
+            .diff(
+                .init(
+                    path: .init(path: "short.swift"), change: .modify,
+                    oldText: .init(text: "short", bytes: 5, truncated: .agent))),
+            .diff(
+                .init(
+                    path: .init(path: "both.swift"), change: .modify,
+                    oldText: .init(text: "head", bytes: 100, truncated: .bridge), newText: .init(text: "x", bytes: 1))),
+        ])
+        #expect(files.first?.lines.map(\.text) == ["first", "++i"])
+        #expect(files.first?.lines.map(\.lineNumber) == ["1", "2"])
+        #expect(files.first?.addedCount == 2)
+        #expect(files[1].changeKind == "delete" && files[1].lines.isEmpty)
+        #expect(files.suffix(2).allSatisfy { $0.isTruncated })
+        #expect(files.allSatisfy { !$0.canFetch })
+    }
+
+    private func checkToolLimit(extraBytes: Int) async throws {
+        let h = try await MenuHarness.connected()
+        let first = "ab\n"
+        let last = "ok😀"
+        let limit = (first + last).utf8.count
+        let bytes = limit + extraBytes
+        var hello = try #require(h.domain.hello)
+        #expect(hello.constants.itemContentMaxBytes == SharedConstants.defaults.itemContentMaxBytes)
+        hello.constants.itemContentMaxBytes = limit
+        h.domain.apply(.connected(hello))
+        let file = try #require(
+            toolFiles([
+                .diff(
+                    .init(
+                        path: .init(path: "a"), change: .add,
+                        newText: .init(text: "a\n…\ntail", bytes: bytes, truncated: .bridge)))
+            ]).first)
+        for _ in 0..<2 {
+            try await h.server.reply(
+                "item/content", with: ItemContentResult(text: first, offset: 0, totalBytes: bytes, eof: false))
+            try await h.server.reply(
+                "item/content",
+                with: ItemContentResult(
+                    text: last, offset: first.utf8.count, totalBytes: bytes, eof: extraBytes == 0))
+        }
+        let diff = try await h.detail.fullDiff(file, itemID: "t")
+        #expect(diff.lines.map(\.text) == ["ab", last])
+        #expect(diff.isTruncated == (extraBytes > 0))
+        #expect(!diff.canFetch)
+        let output = try await h.detail.fetchFullContent(itemID: "t", field: "output")
+        #expect(output.text == first + last && output.totalBytes == bytes)
+        #expect(output.isTruncated == (extraBytes > 0))
+        let part = TimelineToolPart.command(
+            id: "cmd", command: "test", exitCode: 0, durationMs: nil, lines: [], totalBytes: bytes,
+            isTruncated: true, contentField: "output")
+        #expect((part.withOutput(output).truncatedOutputField != nil) == (extraBytes > 0))
+        let calls = await h.server.calls["item/content"] ?? []
+        #expect(calls.map { $0["length"]?.intValue } == [limit, last.utf8.count, limit, last.utf8.count])
+        #expect(calls.map { $0["field"]?.stringValue } == ["content.0", "content.0", "output", "output"])
+    }
+
+    @Test func atLimitWithMoreBytesKeepsThePrefixAndMarksItPartial() async throws {
+        try await checkToolLimit(extraBytes: 1)
+    }
+
+    @Test func eofExactlyAtLimitIsComplete() async throws {
+        try await checkToolLimit(extraBytes: 0)
+    }
+
+    @Test func limitInsideAScalarStopsOnTheLastWholeScalar() async throws {
+        let h = try await MenuHarness.connected()
+        var hello = try #require(h.domain.hello)
+        hello.constants.itemContentMaxBytes = 3
+        h.domain.apply(.connected(hello))
+        try await h.server.reply(
+            "item/content", with: ItemContentResult(text: "a", offset: 0, totalBytes: 5, eof: false))
+        try await h.server.reply(
+            "item/content", with: ItemContentResult(text: "", offset: 1, totalBytes: 5, eof: false))
+        let content = try await h.detail.fetchFullContent(itemID: "t", field: "output")
+        #expect(content.text == "a" && content.isTruncated)
+    }
+
+    @Test func unfinishedPageIsNotACompleteDiff() async throws {
+        let h = try await MenuHarness.connected()
+        try await h.server.reply(
+            "item/content", with: ItemContentResult(text: "", offset: 0, totalBytes: 8, eof: false))
+        await #expect(throws: ItemContentError.incompletePage) {
+            try await h.detail.fetchFullContent(itemID: "t", field: "content.1")
+        }
+    }
+
+    @Test func gitMarksSkipContextAndOpenNumberedHunks() {
+        let changes = FileChanges(
+            path: "/p",
+            hunks: [
+                .init(oldStart: 1, oldLines: 1, newStart: 0, newLines: 0, lines: ["-lost"]),
+                .init(oldStart: 11, oldLines: 3, newStart: 10, newLines: 4, lines: [" a", "-x", "+y", " z", "+++i"]),
+                .init(oldStart: 21, oldLines: 1, newStart: 20, newLines: 0, lines: ["-z"]),
+            ])
+        #expect(changes.mark(at: 1)?.beforeFirst == true && changes.mark(at: 1)?.kind == .removed)
+        #expect(changes.mark(at: 10) == nil && changes.mark(at: 12) == nil)
+        #expect(changes.mark(at: 11)?.kind == .modified && changes.mark(at: 13)?.kind == .added)
+        #expect(changes.diffs[1].lines.map(\.lineNumber) == ["10", "12", "11", "12", "13"])
+        #expect(changes.mark(at: 20)?.kind == .removed)
+    }
+}

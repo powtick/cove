@@ -1,0 +1,895 @@
+{
+  "description": "terminal/attach and terminal/take_control name the terminal channel, also without a subscription; terminal/detach, session/unsubscribe and subscribing again without the terminal drop it.",
+  "steps": [
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s1"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s1"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "terminal/attach",
+        "params": {
+          "session": "s1"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 2,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "terminal/attach",
+                "params": {
+                  "session": "s1"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "terminal/attach",
+        "params": {
+          "session": "s2"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 3,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "terminal/attach",
+                "params": {
+                  "session": "s2"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s3",
+          "terminal": true
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 4,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s3",
+                  "terminal": true
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "terminal/take_control",
+        "params": {
+          "session": "s4"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 5,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "terminal/take_control",
+                "params": {
+                  "session": "s4"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s5",
+          "terminal": true
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 6,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s5",
+                  "terminal": true
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s6",
+          "terminal": true
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 7,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 7,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s6",
+                  "terminal": true
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s1",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 2,
+            "result": {
+              "channel": 2,
+              "writable": true,
+              "cols": 80,
+              "rows": 24,
+              "controller": {
+                "kind": "local"
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 3,
+            "result": {
+              "channel": 3,
+              "writable": true,
+              "cols": 80,
+              "rows": 24,
+              "controller": {
+                "kind": "local"
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s3",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              },
+              "terminal": {
+                "channel": 4,
+                "writable": true,
+                "cols": 80,
+                "rows": 24,
+                "controller": {
+                  "kind": "local"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "result": {
+              "channel": 5,
+              "writable": true,
+              "cols": 80,
+              "rows": 24,
+              "controller": {
+                "kind": "local"
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s5",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              },
+              "terminal": {
+                "channel": 6,
+                "writable": true,
+                "cols": 80,
+                "rows": 24,
+                "controller": {
+                  "kind": "local"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s6",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              },
+              "terminal": {
+                "channel": 7,
+                "writable": true,
+                "cols": 80,
+                "rows": 24,
+                "controller": {
+                  "kind": "local"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "response",
+          "request": 1,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s1",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            }
+          }
+        },
+        {
+          "type": "response",
+          "request": 2,
+          "result": {
+            "channel": 2,
+            "writable": true,
+            "cols": 80,
+            "rows": 24,
+            "controller": {
+              "kind": "local"
+            }
+          }
+        },
+        {
+          "type": "response",
+          "request": 3,
+          "result": {
+            "channel": 3,
+            "writable": true,
+            "cols": 80,
+            "rows": 24,
+            "controller": {
+              "kind": "local"
+            }
+          }
+        },
+        {
+          "type": "session_changed",
+          "session": "s3"
+        },
+        {
+          "type": "response",
+          "request": 4,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s3",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            },
+            "terminal": {
+              "channel": 4,
+              "writable": true,
+              "cols": 80,
+              "rows": 24,
+              "controller": {
+                "kind": "local"
+              }
+            }
+          }
+        },
+        {
+          "type": "response",
+          "request": 5,
+          "result": {
+            "channel": 5,
+            "writable": true,
+            "cols": 80,
+            "rows": 24,
+            "controller": {
+              "kind": "local"
+            }
+          }
+        },
+        {
+          "type": "session_changed",
+          "session": "s5"
+        },
+        {
+          "type": "response",
+          "request": 6,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s5",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            },
+            "terminal": {
+              "channel": 6,
+              "writable": true,
+              "cols": 80,
+              "rows": 24,
+              "controller": {
+                "kind": "local"
+              }
+            }
+          }
+        },
+        {
+          "type": "session_changed",
+          "session": "s6"
+        },
+        {
+          "type": "response",
+          "request": 7,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s6",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            },
+            "terminal": {
+              "channel": 7,
+              "writable": true,
+              "cols": 80,
+              "rows": 24,
+              "controller": {
+                "kind": "local"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "terminal/detach",
+        "params": {
+          "session": "s3"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 8,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 8,
+                "method": "terminal/detach",
+                "params": {
+                  "session": "s3"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "session/unsubscribe",
+        "params": {
+          "session": "s5"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 9,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "session/unsubscribe",
+                "params": {
+                  "session": "s5"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s6"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 10,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s6"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 8,
+            "result": {}
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "result": {}
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s6",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "response",
+          "request": 8,
+          "result": {}
+        },
+        {
+          "type": "response",
+          "request": 9,
+          "result": {}
+        },
+        {
+          "type": "session_changed",
+          "session": "s6"
+        },
+        {
+          "type": "response",
+          "request": 10,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s6",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "terminals": {
+    "s1": 2,
+    "s2": 3,
+    "s3": null,
+    "s4": 5,
+    "s5": null,
+    "s6": null
+  }
+}

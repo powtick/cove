@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Resolution.json",
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "description": "How it ended. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `unknown`.",
+      "examples": [
+        "allowed",
+        "denied",
+        "answered",
+        "cancelled",
+        "unknown"
+      ]
+    },
+    "cancel_reason": {
+      "type": "string",
+      "description": "Why a pending interaction was cancelled. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "interrupted",
+        "session_closed",
+        "host_removed",
+        "turn_ended"
+      ]
+    },
+    "option": {
+      "description": "Chosen option id.",
+      "type": "string"
+    },
+    "answers": {
+      "description": "Answers to questions.",
+      "type": "array",
+      "items": {
+        "$ref": "Answer.json"
+      }
+    },
+    "values": {
+      "description": "Form values by field id.",
+      "$ref": "JsonObject.json"
+    },
+    "reason": {
+      "description": "Reason for a refusal, or feedback.",
+      "type": "string"
+    },
+    "by": {
+      "type": "object",
+      "properties": {
+        "route": {
+          "type": "string",
+          "description": "Where the decision came from. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `unknown`.",
+          "examples": [
+            "client",
+            "terminal",
+            "agent",
+            "timeout",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "route"
+      ],
+      "description": "Which route decided. Who it was is the product's business (`ext`)."
+    },
+    "default": {
+      "description": "Nobody answered: a fallback, not a person's decision. Never recorded as a refusal.",
+      "type": "boolean"
+    },
+    "edited": {
+      "description": "Approved with edited parameters (`interaction/approve_edited`).",
+      "type": "boolean"
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "ext": {
+      "description": "Extension data of the answer that settled it, verbatim; kept when the agent's record corrects the resolution.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "outcome",
+    "by",
+    "at"
+  ],
+  "description": "How an interaction was settled. A later authoritative record from the agent may correct it (`rev` + 1)."
+}

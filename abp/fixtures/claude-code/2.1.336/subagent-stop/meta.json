@@ -1,0 +1,20 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Pick one named child and stop it at the terminal.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26c7e-867e-7f46-9a9f-8c4745954f4a",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)"
+  ]
+}

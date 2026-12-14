@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RewindParams.json",
+  "type": "object",
+  "properties": {
+    "files": {
+      "type": "boolean",
+      "description": "The agent can restore files too, so the preview offers `restore` as well as `keep`."
+    }
+  },
+  "required": [
+    "files"
+  ],
+  "description": "Parameters of `session.rewind@1`."
+}

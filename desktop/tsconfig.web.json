@@ -1,0 +1,32 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "allowJs": true,
+    "checkJs": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "paths": {
+      "@design/*": ["../design/*"]
+    }
+  },
+  "include": [
+    "src/renderer/src",
+    "src/shared",
+    "../design/fixtures/attention.js",
+    "../design/fixtures/domains.js",
+    "../design/fixtures/profile.js",
+    "../design/fixtures/schedule.js",
+    "../design/fixtures/targets.js",
+    "../design/strings/format.js",
+    "../design/tokens/marks.js"
+  ]
+}

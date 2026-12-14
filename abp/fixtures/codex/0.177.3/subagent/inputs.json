@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 6460,
+      "session": "01a26c6f-6365-70f0-94d3-7ad37850530b",
+      "action": "paste",
+      "text": "Spawn one sub-agent with your spawn_agent tool; it should run the shell command `echo from-subagent` and report the output. Wait for it, then reply with that output only.",
+      "bytes": "G1syMDB+U3Bhd24gb25lIHN1Yi1hZ2VudCB3aXRoIHlvdXIgc3Bhd25fYWdlbnQgdG9vbDsgaXQgc2hvdWxkIHJ1biB0aGUgc2hlbGwgY29tbWFuZCBgZWNobyBmcm9tLXN1YmFnZW50YCBhbmQgcmVwb3J0IHRoZSBvdXRwdXQuIFdhaXQgZm9yIGl0LCB0aGVuIHJlcGx5IHdpdGggdGhhdCBvdXRwdXQgb25seS4bWzIwMX4="
+    },
+    {
+      "at_ms": 6467,
+      "session": "01a26c6f-6365-70f0-94d3-7ad37850530b",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 32485,
+      "session": "01a26c6f-6365-70f0-94d3-7ad37850530b",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 47488,
+      "session": "01a26c6f-6365-70f0-94d3-7ad37850530b",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

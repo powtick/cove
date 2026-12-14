@@ -1,0 +1,79 @@
+{
+  "actions": [
+    {
+      "at_ms": 7752,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "paste",
+      "text": "Run cat input via exec_command yield_time_ms=100 exactly once. The host supplies this pipe. Do not wait for completion, report STARTED with terminal id.",
+      "bytes": "G1syMDB+UnVuIGNhdCBpbnB1dCB2aWEgZXhlY19jb21tYW5kIHlpZWxkX3RpbWVfbXM9MTAwIGV4YWN0bHkgb25jZS4gVGhlIGhvc3Qgc3VwcGxpZXMgdGhpcyBwaXBlLiBEbyBub3Qgd2FpdCBmb3IgY29tcGxldGlvbiwgcmVwb3J0IFNUQVJURUQgd2l0aCB0ZXJtaW5hbCBpZC4bWzIwMX4="
+    },
+    {
+      "at_ms": 7755,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 23899,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "type",
+      "text": "/",
+      "bytes": "Lw=="
+    },
+    {
+      "at_ms": 23901,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 23901,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "keys",
+      "keys": [
+        "ctrl+u"
+      ],
+      "bytes": "FQ=="
+    },
+    {
+      "at_ms": 23901,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "type",
+      "text": "/ps",
+      "bytes": "L3Bz"
+    },
+    {
+      "at_ms": 23903,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 24658,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 39660,
+      "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ScreenState.json",
+  "type": "object",
+  "properties": {
+    "reattached": {
+      "description": "The bridge saw this dialog on the first screen of a reattached terminal.",
+      "type": "boolean",
+      "const": true
+    },
+    "dialog": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Fingerprint of this dialog instance (title, option texts, selected row), to tell it from a new one that looks the same."
+        },
+        "rule": {
+          "type": "string",
+          "description": "Rule name and version that matched, for example `permission@3`."
+        },
+        "kind": {
+          "$ref": "InteractionKind.json"
+        },
+        "title": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Derived from the normalized option text (see `optionId`), never from its position."
+              },
+              "label": {
+                "type": "string",
+                "description": "Text as shown."
+              },
+              "keys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Keys that choose it on this screen, in text form (`2`, `down`, `enter`)."
+              },
+              "kind": {
+                "$ref": "OptionKind.json"
+              },
+              "persists": {
+                "description": "Choosing it writes the user's or project's configuration.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "keys"
+            ],
+            "description": "One option of an on-screen dialog."
+          },
+          "description": "In screen order."
+        },
+        "questions": {
+          "description": "For question dialogs, when they can be parsed.",
+          "type": "array",
+          "items": {
+            "$ref": "Question.json"
+          }
+        },
+        "selected": {
+          "description": "Highlighted option id (from inverse video).",
+          "type": "string"
+        },
+        "expires_in_ms": {
+          "description": "A countdown shown on the dialog.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "rule",
+        "kind",
+        "prompt",
+        "options"
+      ],
+      "description": "A dialog on screen waiting for an answer."
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "ready": {
+          "type": "boolean",
+          "description": "The input box takes text."
+        },
+        "empty": {
+          "description": "Nothing typed (placeholder text does not count).",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "What is typed.",
+          "type": "string"
+        },
+        "suggestion": {
+          "description": "A next prompt the agent suggests, shown in the empty box but not typed (dim text that is not a placeholder).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ready"
+      ]
+    },
+    "busy": {
+      "description": "Looks busy; absent when unknown.",
+      "type": "boolean"
+    },
+    "blocker": {
+      "description": "A startup screen in the way (trust this folder, review hooks, …) that would swallow input.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ]
+    },
+    "observed": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "title": {
+          "description": "The agent's own session name, without terminal decorations.",
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        },
+        "mode": {
+          "description": "Permission mode.",
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "context": {
+          "type": "object",
+          "properties": {
+            "used_tokens": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "window_tokens": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "percent": {
+              "type": "number"
+            }
+          }
+        },
+        "limits": {
+          "description": "Reset times as shown; local times without a zone are not converted.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "used_percent": {
+                "type": "number"
+              },
+              "resets_text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          }
+        },
+        "background_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "activity": {
+          "description": "What the agent is doing, in one line.",
+          "type": "string"
+        },
+        "settings": {
+          "description": "Other settings the screen shows, by the adapter's `ConfigOption.id` (a collaboration mode, …).",
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Status information read from the screen (some agents show it nowhere else)."
+    }
+  },
+  "description": "What a screen shows, parsed. Stored as `screen` raw records when it changes materially."
+}

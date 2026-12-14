@@ -1,0 +1,6 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "description": "Decoder excerpt. A retried prompt and an immediate steer precede both user lines. The agent queues the steer for its next turn. Text and identifiers replaced."
+}

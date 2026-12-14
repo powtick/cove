@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Three cron schedules with one summary. Inspect and cancel the middle row.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a26e27-ccdd-7f7e-a99b-a21c3126dfe8"
+}

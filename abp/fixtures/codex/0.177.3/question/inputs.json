@@ -1,0 +1,70 @@
+{
+  "actions": [
+    {
+      "at_ms": 12177,
+      "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+      "action": "type",
+      "text": "/plan",
+      "bytes": "L3BsYW4="
+    },
+    {
+      "at_ms": 12283,
+      "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 28530,
+      "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+      "action": "paste",
+      "text": "Use your request_user_input tool to ask me one question: which color do I prefer, with the options Red and Blue. Then reply with my answer only.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgcmVxdWVzdF91c2VyX2lucHV0IHRvb2wgdG8gYXNrIG1lIG9uZSBxdWVzdGlvbjogd2hpY2ggY29sb3IgZG8gSSBwcmVmZXIsIHdpdGggdGhlIG9wdGlvbnMgUmVkIGFuZCBCbHVlLiBUaGVuIHJlcGx5IHdpdGggbXkgYW5zd2VyIG9ubHkuG1syMDF+"
+    },
+    {
+      "at_ms": 28565,
+      "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 42021,
+      "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+      "action": "paste",
+      "text": "Blue",
+      "bytes": "G1syMDB+Qmx1ZRtbMjAxfg=="
+    },
+    {
+      "at_ms": 42069,
+      "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 47346,
+      "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 62351,
+      "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Another input sent while the agent works, with the agent's key that queues it, delivered after the turn ends (an agent that takes input at the next tool boundary gets a first turn without a tool call).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a26c83-6d9a-7ca8-aaf7-d9dcb1b967ac",
+  "notes": [
+    "session/prompt: ok",
+    "the client's prompt while the agent works: queued"
+  ]
+}

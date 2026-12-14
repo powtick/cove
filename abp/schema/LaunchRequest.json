@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LaunchRequest.json",
+  "type": "object",
+  "properties": {
+    "abp_session": {
+      "type": "string",
+      "description": "ABP session id; goes into the hook request header or `ABP_SESSION_ID`."
+    },
+    "cwd": {
+      "description": "Working directory, resolved by the product.",
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "new",
+        "resume",
+        "fork"
+      ],
+      "description": "Start fresh, continue `native_session`, or fork it."
+    },
+    "native_session": {
+      "description": "For `resume` and `fork`: the agent's own session id.",
+      "type": "string"
+    },
+    "config": {
+      "description": "Launch settings (model, effort, mode, …).",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "hooks": {
+      "description": "Optional connection details for the HTTP hook relay used by this launch.",
+      "$ref": "HookEndpoint.json"
+    },
+    "args": {
+      "description": "Extra arguments from the user, appended last.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "env": {
+      "description": "Extra environment variables.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "abp_session",
+    "mode"
+  ],
+  "description": "What the adapter's `launch` gets."
+}

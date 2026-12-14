@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 10874,
+      "session": "01a26c66-8272-7fde-9106-7f83f2e2371a",
+      "action": "paste",
+      "text": "Use exec_command with yield_time_ms=100 for each, using separate calls (return two terminal ids) to launch two independent background shell commands in this workspace: 'cat signal-a; echo OUTPUT_ALPHA' and 'cat signal-b; echo OUTPUT_BETA'. Both wait for external input via named pipes. Do not run other commands, do not wait for results and do not poll. Reply STARTED with their ids immediately.",
+      "bytes": "G1syMDB+VXNlIGV4ZWNfY29tbWFuZCB3aXRoIHlpZWxkX3RpbWVfbXM9MTAwIGZvciBlYWNoLCB1c2luZyBzZXBhcmF0ZSBjYWxscyAocmV0dXJuIHR3byB0ZXJtaW5hbCBpZHMpIHRvIGxhdW5jaCB0d28gaW5kZXBlbmRlbnQgYmFja2dyb3VuZCBzaGVsbCBjb21tYW5kcyBpbiB0aGlzIHdvcmtzcGFjZTogJ2NhdCBzaWduYWwtYTsgZWNobyBPVVRQVVRfQUxQSEEnIGFuZCAnY2F0IHNpZ25hbC1iOyBlY2hvIE9VVFBVVF9CRVRBJy4gQm90aCB3YWl0IGZvciBleHRlcm5hbCBpbnB1dCB2aWEgbmFtZWQgcGlwZXMuIERvIG5vdCBydW4gb3RoZXIgY29tbWFuZHMsIGRvIG5vdCB3YWl0IGZvciByZXN1bHRzIGFuZCBkbyBub3QgcG9sbC4gUmVwbHkgU1RBUlRFRCB3aXRoIHRoZWlyIGlkcyBpbW1lZGlhdGVseS4bWzIwMX4="
+    },
+    {
+      "at_ms": 10957,
+      "session": "01a26c66-8272-7fde-9106-7f83f2e2371a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 24100,
+      "session": "01a26c66-8272-7fde-9106-7f83f2e2371a",
+      "action": "type",
+      "text": "/ps",
+      "bytes": "L3Bz"
+    },
+    {
+      "at_ms": 24114,
+      "session": "01a26c66-8272-7fde-9106-7f83f2e2371a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 26116,
+      "session": "01a26c66-8272-7fde-9106-7f83f2e2371a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 28133,
+      "session": "01a26c66-8272-7fde-9106-7f83f2e2371a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

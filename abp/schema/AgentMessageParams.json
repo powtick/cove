@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AgentMessageParams.json",
+  "type": "object",
+  "properties": {
+    "while_running": {
+      "type": "string",
+      "enum": [
+        "queue",
+        "reject"
+      ],
+      "description": "Whether a running sub-agent can queue a message or the request is refused."
+    }
+  },
+  "required": [
+    "while_running"
+  ],
+  "description": "Parameters of `session.agent_message@1`."
+}

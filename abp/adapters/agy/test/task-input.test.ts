@@ -1,0 +1,115 @@
+import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { decoderName, type InputContext, type Observation, resolveProfile, type Step } from "@agent-bridge/adapter";
+import { blankSession, decodeSnapshot, loadFixture } from "@agent-bridge/conformance";
+import { type BackgroundTask, rawRecordText } from "@agent-bridge/protocol";
+import type { ScreenSnapshot } from "@agent-bridge/term";
+import { nodeFs } from "../../../tools/fixtures/node-fs.js";
+import { agy, input, parseScreen, TESTED_VERSIONS } from "../src/index.js";
+
+function recording(name: string) {
+  const version = TESTED_VERSIONS.at(-1)!;
+  const loaded = loadFixture(nodeFs, join(import.meta.dir, "../../../fixtures/agy", version, name));
+  if (!loaded.ok) throw new Error(loaded.error);
+  const { raw, screens } = loaded.value;
+  const cancelled = raw.filter((r) => r.channel === "hook" && r.label === "PostToolUse" && rawRecordText(r)?.includes("Cron schedule cancelled"));
+  const profile = resolveProfile(agy, { form: "terminal", agent_version: version });
+  const before = (index: number) => {
+    const decoder = agy.forms.terminal.decoder({ profile, name: decoderName(agy, "terminal") });
+    const { session } = decodeSnapshot(decoder, blankSession("s", "terminal", { id: "agy", support: "supported" }), raw.slice(0, raw.indexOf(cancelled[index]!)));
+    const hook = JSON.parse(rawRecordText(cancelled[index]!)!);
+    const task = session.state.background!.tasks!.find((t) => t.id === `${hook.conversationId}/task-${hook.stepIdx}`)!;
+    return { task, context: { session, profile } as InputContext };
+  };
+  return { before, frame: (label: string) => screens.find((s) => s.name.includes(`-${label}.`))!.screen };
+}
+
+const view = (screen: ScreenSnapshot, extra: Partial<Observation> = {}): Observation => ({
+  now_ms: 0,
+  cancelled: false,
+  timed_out: false,
+  screen_changed: true,
+  screen,
+  screen_state: parseScreen(screen),
+  ...extra,
+});
+const key = (step: Step) => (step.type === "do" ? step.actions.map((a) => (a.type === "keys" ? a.keys[0]!.key : a.type)) : step.type);
+const identical = recording("schedule-identical");
+const parallel = recording("schedule-parallel");
+const ready = identical.frame("scheduled");
+const command = { ...ready, lines: ["> /tasks", "> /tasks View background tasks"] };
+function open(context: InputContext, task: BackgroundTask) {
+  const stop = input.background_stop!(context, { task });
+  expect(key(stop.step(view(ready)))).toEqual(["type"]);
+  expect(key(stop.step(view(command, { screen_state: { input: { ready: true, empty: false, text: "/tasks" } } })))).toEqual(["enter"]);
+  return stop;
+}
+
+test("the cancellation hook identifies the middle of three rows with identical times and summaries", () => {
+  const { task, context } = identical.before(0);
+  expect(task.prompt).toBe("Reply only BERRY");
+  const stop = open(context, task);
+  const screens = ["picker", "picker", "second", "cancelled", "final"].map(identical.frame);
+  expect(screens.map((s) => key(stop.step(view(s))))).toEqual([["down"], "wait", ["k"], ["escape"], "done"]);
+});
+
+test("the newest id is first, including after the middle row completed", () => {
+  const { task, context } = parallel.before(1);
+  expect(task.prompt).toBe("Reply only CHERRY");
+  const stop = open(context, task);
+  const screens = ["cancelled", "first", "stopped-first", "final"].map(parallel.frame);
+  expect(screens.map((s) => key(stop.step(view(s))))).toEqual([["up"], ["k"], ["escape"], "done"]);
+});
+
+test("the last identical row needs two distinct cursor moves, even across a numeric id boundary", () => {
+  const { context } = identical.before(0);
+  const tasks = context.session.state.background!.tasks!.map((t, i) => ({ ...t, id: `conversation/task-${8 + i}` }));
+  context.session.state.background!.tasks = [tasks[1]!, tasks[0]!, tasks[2]!];
+  const stop = open(context, tasks[0]!);
+  const second = identical.frame("second");
+  const lines = [...second.lines];
+  const i = lines.findIndex((line) => line.startsWith("> ●"));
+  [lines[i], lines[i + 1]] = [lines[i + 1]!, lines[i]!];
+  expect([identical.frame("picker"), second, second, { ...second, lines }].map((s) => key(stop.step(view(s))))).toEqual([["down"], ["down"], "wait", ["k"]]);
+});
+
+test("a missing row, a changed list or an expired lookup closes without killing a neighbour", () => {
+  for (const reason of ["missing", "changed", "timeout"]) {
+    const { task, context } = identical.before(0);
+    const stop = open(context, task);
+    const picker = identical.frame("picker");
+    if (reason !== "missing") expect(key(stop.step(view(picker)))).toEqual(["down"]);
+    const next = reason === "missing" ? parallel.frame("cancelled") : reason === "changed" ? parallel.frame("second") : picker;
+    expect(key(stop.step(view(next, { timed_out: reason === "timeout" })))).toEqual(["escape"]);
+    expect(stop.step(view(ready))).toMatchObject({ type: "abort", abort: { reason: "invalid_target" } });
+  }
+});
+
+test("unrelated native ids or an incomplete snapshot cannot establish schedule order", () => {
+  for (const reason of ["scope", "id", "incomplete"]) {
+    const { task, context } = identical.before(0);
+    const bg = context.session.state.background!;
+    if (reason === "incomplete") bg.incomplete = true;
+    else bg.tasks![0]!.id = reason === "scope" ? "other/task-2" : "unknown";
+    expect(input.background_stop!(context, { task }).step(view(ready))).toMatchObject({ type: "abort", abort: { reason: "invalid_target" } });
+  }
+});
+
+test("terminate submits /exit while OSC still reports a working schedule and hooks cancel the remaining ids", () => {
+  const sample = recording("background-terminate");
+  const { task, context } = sample.before(0);
+  expect(task.id).toEndWith("/task-6");
+  const stop = open(context, task);
+  expect(["picker", "stop-newest", "closed"].map((name) => key(stop.step(view(sample.frame(name)))))).toEqual([["k"], ["escape"], "done"]);
+  const closed = sample.frame("closed");
+  const { context: after } = sample.before(1);
+  expect(after.session.state.background?.count).toBe(2);
+  const exit = input.exit!(after);
+  expect(exit.step(view(closed, { status: { state: "working" } as NonNullable<Observation["status"]> }))).toMatchObject({
+    type: "do",
+    actions: [
+      { type: "paste", text: "/exit" },
+      { type: "keys", keys: [{ key: "enter" }] },
+    ],
+  });
+});

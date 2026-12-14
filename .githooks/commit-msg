@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+set -eu
+
+# Check that staged code changes update the matching docs in docs/map.json;
+# when no doc update is needed, write `docs: no update needed` in the commit message to skip it.
+python3 scripts/check-docs.py --staged --commit-msg-file "$1"

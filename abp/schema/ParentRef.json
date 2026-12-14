@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ParentRef.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string"
+    },
+    "item": {
+      "description": "The item in the parent session that started this one.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "For a sub-agent of the agent's own bridged as a session: its parent."
+}

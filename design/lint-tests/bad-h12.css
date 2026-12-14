@@ -1,0 +1,8 @@
+/* expect: H5=1 H6=0 H9=0 H12=9   反对照：绿色（含带绿的灰、旧墨青主色），token 里定义也不行；名字只是以 git 开头、不是 git 标记的（--github-*）也不行；开关的系统绿不写在 --system-* 里也不行；系统色用在开关以外（勾选标记）也不行 */
+:root{--accent:#19635D; --page:#E6EAE9; --bubble:rgba(238,242,241,1)}
+[data-theme="dark"]{--accent:hsl(169 38% 66%)}
+html[data-accent="mint"]{--accent:#3EB489}
+:root{--color-switch-on:#34C759}
+.badge{background:#2E7A4E}
+.choice-mark[data-checked]{background:var(--color-system-accent)}
+:root{--github-badge:#2E7A4E}

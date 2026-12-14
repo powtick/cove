@@ -1,0 +1,8 @@
+/* expect: H5=0 H6=0 H9=0 H12=0   正对照：纯中性灰、非绿主色、状态色；成功/新增/代码高亮的语义色、文件栏的 git 标记、资源占用三档色、终端 ANSI 绿、系统色（只在开关上用：手机开关的系统绿、电脑端开关的系统强调色）和系统外壳（红绿灯）不算 */
+:root{--page:#E9E9E9; --text:#0D0D0D; --accent:#4250C8; --wait:#E8991B; --err:#D0392B; --t-grn:#2E7A4E; --ok:#2E9E5B; --add-bg:rgba(46,160,67,.15); --diff-add:#3FB950; --syn-str:#7EC699; --res-low:#5BC88A; --res-mid:#E3D04A; --git-add:#5BC88A; --git-mod:#6AA7F8}
+[data-theme="dark"]{--win:#212121; --fill:rgba(255,255,255,.05); --t-grn:#7CCB9A; --system-switch:#30D158; --system-accent:#0A84FF}
+.switch[aria-checked="true"]{background:var(--color-system-switch)}
+.lights i:nth-child(3){background:#28C840} /* lint:frame 系统红绿灯 */
+.term .g{color:var(--t-grn)}
+:root{--color-system-accent:var(--system-accent)}
+.m-switch input:checked + i, .switch[data-checked]{background:var(--color-system-accent)}

@@ -1,0 +1,8 @@
+{
+  "agent": "echo",
+  "agent_version": "1.0.0",
+  "source": "terminal",
+  "description": "A terminal turn: session start with a record file, the OSC 7501 probe answered, a prompt from a client typed and delivered, a tool call and its result, a permission held and answered by the client, a reply, and the end of the turn.",
+  "home": "/path/to/user",
+  "hook_token": "world-token"
+}

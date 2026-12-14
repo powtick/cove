@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HostsChangedParams.json",
+  "type": "object",
+  "properties": {
+    "host": {
+      "$ref": "HostInfo.json"
+    }
+  },
+  "required": [
+    "host"
+  ],
+  "description": "Parameters of `hosts/changed`: an upstream bridge changed."
+}

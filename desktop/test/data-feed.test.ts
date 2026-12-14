@@ -1,0 +1,294 @@
+import { describe, expect, test } from "bun:test";
+import { utf8Decode, utf8Encode } from "@agent-bridge/protocol";
+import { MOCK_DEFAULTS } from "@cove/mock-hub";
+import { memoryBackend } from "../src/renderer/src/data/cache";
+import { SessionFeed, TAIL_TURNS } from "../src/renderer/src/data/feed";
+import { startHubData } from "../src/renderer/src/data/hub";
+import { timelineOf } from "../src/renderer/src/data/timeline";
+import { localDevices } from "../src/renderer/src/data/view";
+import { terminalDisplay } from "../src/renderer/src/detail/terminal-grid";
+import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
+
+/** The mock hub's sample sessions (tools/mock-hub/src/seed.ts). */
+const S = {
+  permission: "0190a8f0-0000-7000-8000-000000000201",
+  shell: "0190a8f0-0000-7000-8000-000000000202",
+  working: "0190a8f0-0000-7000-8000-000000000203",
+  idle: "0190a8f0-0000-7000-8000-000000000204",
+  question: "0190a8f0-0000-7000-8000-000000000205",
+  error: "0190a8f0-0000-7000-8000-000000000206",
+  form: "0190a8f0-0000-7000-8000-000000000207",
+  plan: "0190a8f0-0000-7000-8000-000000000208",
+} as const;
+
+/** One mock domain, connected, with the session page's feed on it. */
+async function setup() {
+  const wire = new MockWire();
+  const bridge = new MockBridge(wire, domainInfo());
+  const runtime = startHubData({ bridge, clock: new StepClock(), version: "0.1.0", cache: () => memoryBackend() });
+  const feed = new SessionFeed(runtime);
+  runtime.onEngine((hubId, output) => feed.onEngine(hubId, output));
+  await runtime.refresh();
+  await wire.settle();
+  const ctx = { hubId: HUB_ID, deviceName: (id: string) => runtime.store.getState().domains[HUB_ID]?.data.devices[id]?.name ?? "" };
+  const view = () => {
+    const s = feed.store.getState();
+    return s.snapshot ? timelineOf(s.snapshot, ctx, s.status) : undefined;
+  };
+  const link = () => {
+    const l = runtime.link(HUB_ID);
+    if (!l) throw new Error("no link");
+    return l;
+  };
+  const prompt = async (session: string, text: string, n: number) => {
+    const sent = link().command({ method: "session/prompt", params: { session, input_id: `0190a8f0-0000-7000-8000-${String(n).padStart(12, "0")}`, parts: [{ type: "text", text }] } });
+    await wire.settle();
+    return sent;
+  };
+  const open = async (id: string, terminal = false) => {
+    feed.open(HUB_ID, id, terminal);
+    await wire.settle();
+    return view();
+  };
+  return { wire, bridge, runtime, feed, view, link, prompt, open };
+}
+
+describe("the session on screen", () => {
+  test("opening it subscribes and shows its conversation; closing lets it go", async () => {
+    const h = await setup();
+    const v = await h.open(S.idle);
+    expect(h.feed.store.getState().phase).toBe("live");
+    expect(v?.transcript.turns.length).toBeGreaterThan(0);
+    const turn = v?.transcript.turns[0];
+    expect(turn?.from.kind).toBe("you");
+    expect(turn?.text).not.toBe("");
+    expect(turn?.reply?.length).toBeGreaterThan(0);
+    expect(turn?.took).toBeNumber();
+    h.feed.close();
+    await h.wire.settle();
+    expect(h.wire.methods).toContain("session/unsubscribe");
+    expect(h.feed.store.getState().open).toBeNull();
+  });
+
+  test("a permission waiting on you is the card, with the command it asks to run", async () => {
+    const h = await setup();
+    const v = await h.open(S.permission);
+    expect(v?.transcript.pending?.kind).toBe("permission");
+    expect(v?.card?.kind).toBe("permission");
+    if (v?.transcript.pending?.kind !== "permission") throw new Error("no card");
+    expect(v.transcript.pending.command).not.toBe("");
+  });
+
+  test("a question, a form and a plan are cards of their own kind; the plan is in the conversation too", async () => {
+    const h = await setup();
+    const q = await h.open(S.question);
+    expect(q?.transcript.pending?.kind).toBe("question");
+    if (q?.transcript.pending?.kind === "question") expect(q.transcript.pending.questions[0]?.options.length).toBeGreaterThan(0);
+    const f = await h.open(S.form);
+    expect(f?.transcript.pending?.kind).toBe("form");
+    if (f?.transcript.pending?.kind === "form") expect(f.transcript.pending.fields.map((x) => x.type)).toContain("boolean");
+    const p = await h.open(S.plan);
+    expect(p?.transcript.pending?.kind).toBe("plan");
+    expect(p?.transcript.turns.some((t) => t.reply?.some((b) => "plan" in b))).toBe(true);
+  });
+
+  test("a working session has its turn running and the working line; one that failed has its error", async () => {
+    const h = await setup();
+    const w = await h.open(S.working);
+    expect(w?.transcript.working).toBeDefined();
+    expect(w?.transcript.turns.at(-1)?.live).toBe(true);
+    expect(w?.transcript.turns.at(-1)?.steps?.[0]?.tool).toBe("run");
+    const e = await h.open(S.error);
+    // The error's name picks the sentence on screen; the name and the hub's message stay in the details.
+    expect(e?.transcript.error).toEqual({ code: "auth", detail: ["auth", "Sign-in expired on Mac mini"] });
+  });
+
+  test("what happens next arrives as it happens: a message and the agent's reply", async () => {
+    const h = await setup();
+    const before = (await h.open(S.idle))?.transcript.turns.length ?? 0;
+    await h.prompt(S.idle, "hello there", 1);
+    const v = h.view();
+    expect(v?.transcript.turns).toHaveLength(before + 1);
+    const last = v?.transcript.turns.at(-1);
+    expect(last?.text).toBe("hello there");
+    expect(last?.from).toMatchObject({ kind: "you", device: h.runtime.store.getState().domains[HUB_ID]?.data.devices[MOCK_DEFAULTS.deviceMbpId]?.name });
+    // Sent from this window's own device: known by its id, so the bubble does not name it.
+    const from = last?.from;
+    expect(from?.kind === "you" && from.deviceId !== undefined && localDevices(h.runtime.store.getState()).has(from.deviceId)).toBe(true);
+    expect(JSON.stringify(last?.reply)).toContain("echo: hello there");
+    expect(v?.turnIds.at(-1)).toBeString();
+  });
+
+  test("the link going keeps the conversation on screen; a new link subscribes again", async () => {
+    const h = await setup();
+    await h.open(S.idle);
+    const shown = h.view()?.transcript.turns.length;
+    h.wire.drop();
+    expect(h.feed.store.getState().phase).toBe("away");
+    expect(h.view()?.transcript.turns.length).toBe(shown);
+    const subscribes = h.wire.methods.filter((m) => m === "session/subscribe").length;
+    h.bridge.open();
+    await h.wire.settle();
+    expect(h.wire.methods.filter((m) => m === "session/subscribe").length).toBe(subscribes + 1);
+    expect(h.feed.store.getState().phase).toBe("live");
+    expect(h.view()?.transcript.turns.length).toBe(shown);
+  });
+
+  test("older turns come a page at a time", async () => {
+    const h = await setup();
+    await h.open(S.idle);
+    for (let n = 1; n <= TAIL_TURNS + 2; n++) await h.prompt(S.idle, `message ${n}`, n);
+    h.feed.close();
+    const v = await h.open(S.idle);
+    expect(v?.transcript.turns).toHaveLength(TAIL_TURNS);
+    expect(h.feed.store.getState().snapshot?.has_more_before).toBe(true);
+    const read = h.feed.older();
+    expect(h.feed.store.getState().older).toBe(true);
+    await h.feed.older();
+    await h.wire.settle();
+    await read;
+    expect(h.wire.methods.filter((m) => m === "session/history")).toHaveLength(1);
+    expect(h.feed.store.getState().older).toBe(false);
+    expect(h.view()?.transcript.turns.length).toBe(TAIL_TURNS + 3);
+    expect(h.feed.store.getState().snapshot?.has_more_before).toBe(false);
+  });
+
+  test("a page of older turns goes above: the turns shown keep who they are, so the reading place stays", async () => {
+    const h = await setup();
+    await h.open(S.idle);
+    for (let n = 1; n <= TAIL_TURNS + 2; n++) await h.prompt(S.idle, `message ${n}`, n);
+    h.feed.close();
+    const keys = (await h.open(S.idle))?.transcript.turns.map((t) => t.key);
+    expect(new Set(keys).size).toBe(TAIL_TURNS);
+    const read = h.feed.older();
+    await h.wire.settle();
+    await read;
+    expect(
+      h
+        .view()
+        ?.transcript.turns.slice(-TAIL_TURNS)
+        .map((t) => t.key),
+    ).toEqual(keys ?? []);
+  });
+
+  test("the terminal: the screen so far, then what you type echoed back", async () => {
+    const h = await setup();
+    const screen: string[] = [];
+    h.feed.onScreen((bytes) => screen.push(utf8Decode(bytes)));
+    await h.open(S.shell, true);
+    const terminal = h.feed.store.getState().terminal;
+    expect(terminal?.channel).toBeNumber();
+    expect(screen.length).toBeGreaterThan(0);
+    h.feed.type(utf8Encode("ls\r"));
+    await h.wire.settle();
+    expect(screen.join("")).toContain("ls");
+  });
+});
+
+describe("the terminal of the session on screen", () => {
+  /** What reached one screen, as text, and the requests that went out. */
+  async function shell(terminal: boolean) {
+    const h = await setup();
+    const screen: string[] = [];
+    const off = h.feed.onScreen((bytes) => screen.push(utf8Decode(bytes)));
+    await h.open(S.shell, terminal);
+    const count = (method: string) => h.wire.methods.filter((m) => m === method).length;
+    return { ...h, screen, off, count };
+  }
+
+  test("a new picture on a new channel is drawn even when it comes in the same read as the answer naming the channel", async () => {
+    const h = await shell(true);
+    const first = h.feed.store.getState().terminal?.channel;
+    h.feed.type(utf8Encode("echo one\r"));
+    await h.wire.settle();
+    h.screen.length = 0;
+    h.wire.coalesce = true;
+    const redraw = h.feed.redraw();
+    await h.wire.settle();
+    await redraw;
+    const next = h.feed.store.getState().terminal?.channel;
+    expect(next).not.toBe(first);
+    expect(h.screen[0]?.startsWith("\x1bc")).toBe(true);
+    expect(h.screen.join("")).toContain("echo one");
+    // Keys go on the new channel.
+    h.feed.type(utf8Encode("echo two\r"));
+    await h.wire.settle();
+    expect(h.screen.join("")).toContain("echo two");
+  });
+
+  test("turning to the terminal attaches it without reading the conversation again; it stays attached when turning back", async () => {
+    const h = await shell(false);
+    const subscribes = h.count("session/subscribe");
+    expect(h.feed.store.getState().terminal).toBeUndefined();
+    expect(h.screen).toEqual([]);
+    h.feed.open(HUB_ID, S.shell, true);
+    await h.wire.settle();
+    expect(h.count("session/subscribe")).toBe(subscribes);
+    expect(h.count("terminal/attach")).toBe(1);
+    expect(h.screen[0]?.startsWith("\x1bc")).toBe(true);
+    // Back to the conversation: nothing is detached, output keeps coming and is kept.
+    h.feed.open(HUB_ID, S.shell, false);
+    h.feed.type(utf8Encode("kept\r"));
+    await h.wire.settle();
+    expect(h.wire.methods).not.toContain("terminal/detach");
+    // A screen that comes up again draws at once from what came since the picture, without asking for one.
+    const later: string[] = [];
+    h.feed.onScreen((bytes) => later.push(utf8Decode(bytes)));
+    expect(later[0]?.startsWith("\x1bc")).toBe(true);
+    expect(later.join("")).toContain("kept");
+    expect(h.count("terminal/attach")).toBe(1);
+  });
+
+  const light = terminalDisplay("light", { width: 1192, height: 846 }, 149, 47, 1)!;
+  const dark = terminalDisplay("dark", { width: 1192, height: 846 }, 149, 47, 1)!;
+  const retina = terminalDisplay("dark", { width: 1190, height: 833 }, 140, 45, 2)!;
+
+  test("take control with the measured display, then send only the newest size and display while dragging", async () => {
+    const h = await setup();
+    h.feed.open(HUB_ID, S.shell, true);
+    h.feed.resize(132, 40, light);
+    expect(h.wire.methods).not.toContain("terminal/take_control");
+    await h.wire.settle();
+    expect(h.feed.store.getState().terminal).toMatchObject({ cols: 132, rows: 40 });
+    h.feed.resize(132, 40, light);
+    h.feed.resize(100, 30, light);
+    h.feed.resize(101, 30, light);
+    h.feed.resize(102, 30, dark);
+    const requests = () => h.wire.requests.filter((r) => r.method.startsWith("terminal/"));
+    expect(requests()).toHaveLength(2);
+    await h.wire.settle();
+    expect(requests()).toEqual([
+      { method: "terminal/take_control", params: { session: S.shell, cols: 132, rows: 40, display: light } },
+      { method: "terminal/resize", params: { session: S.shell, cols: 100, rows: 30, display: light } },
+      { method: "terminal/resize", params: { session: S.shell, cols: 102, rows: 30, display: dark } },
+    ]);
+  });
+
+  test("unchanged rows and columns still report the first display, a theme switch and a new pixel grid", async () => {
+    const h = await shell(true);
+    const { cols, rows, channel } = h.feed.store.getState().terminal!;
+    for (const display of [light, dark, retina, { ...retina }]) {
+      h.feed.resize(cols, rows, display);
+      await h.wire.settle();
+    }
+    expect(light).toMatchObject({ cell: [8, 18] });
+    expect(retina).toMatchObject({ cell: [17, 37] });
+    expect(dark.bg).not.toBe(light.bg);
+    expect(h.count("terminal/take_control")).toBe(1);
+    expect(h.wire.requests.filter((r) => r.method === "terminal/resize").map((r) => r.params)).toEqual([dark, retina].map((display) => ({ session: S.shell, cols, rows, display })));
+    h.feed.onEngine(HUB_ID, { type: "terminal_state", state: { channel, cols, rows, controller: { kind: "client", conn: "another" } } });
+    h.feed.resize(cols, rows, light);
+    await h.wire.settle();
+    expect(h.count("terminal/resize")).toBe(2);
+    expect(h.count("terminal/take_control")).toBe(1);
+    h.feed.open(HUB_ID, S.shell, false);
+    h.wire.drop();
+    h.wire.connect();
+    await h.wire.settle();
+    expect(h.count("terminal/take_control")).toBe(1);
+    h.feed.open(HUB_ID, S.shell, true);
+    h.feed.resize(cols, rows, light);
+    await h.wire.settle();
+    expect(h.count("terminal/take_control")).toBe(2);
+  });
+});

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionCloseParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "detach",
+        "terminate"
+      ]
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    },
+    "ext": {
+      "description": "Terminate request metadata, kept on Session.close.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "session",
+    "mode"
+  ],
+  "description": "Parameters of `session/close`."
+}

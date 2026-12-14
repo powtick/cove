@@ -1,0 +1,59 @@
+id: terminal.view
+version: 1.0.0
+status: preview
+level: session
+summary: Watch the session's terminal.
+
+requires: []
+
+adapter_requirements:
+  all: ["terminal.read"]
+  conditions:
+    - The built-in `shell` adapter declares it too.
+
+params: {}
+
+methods:
+  - terminal/attach
+  - terminal/detach
+  - session/subscribe
+notifications:
+  - terminal/state
+events: []
+
+errors:
+  no_terminal: The session has no terminal now (its process is gone, or it was detached).
+
+behavior:
+  - Attaching (`terminal/attach`, or subscribing with `terminal` set) gives a channel of this connection, then one whole picture before live output.
+  - Channels belong to a connection, are given on attach, and are never reused on that connection.
+  - The picture starts with a full reset and the terminal modes, so the client resets its emulator before drawing.
+  - The terminal stream is not resumed; after reconnecting, a client attaches again and gets a new picture.
+  - A client that falls behind is paused, and gets a new picture once its sends drain.
+  - Remote clients never answer terminal queries; their emulators have automatic replies turned off.
+  - "`TerminalInfo.writable` says whether the terminal can be written at all, not whether this client may."
+  - A `shell` session follows every terminal rule and has no semantic events besides `session_updated`.
+
+conformance:
+  suite: packages/conformance/src/capabilities/terminal.ts
+  cases:
+    - attaching gives a channel of this connection, then the picture before live output; channels are not reused
+  related:
+    - "protocol (lifecycle.ts): a plain shell has the terminal plane and nothing else (several clients, remote input, the local user first); its semantic capabilities are withheld as not supported"
+  missing:
+    - A client that falls behind is paused and redrawn.
+    - Reconnecting gives a new picture.
+
+scenarios:
+  - local-typing
+
+agents:
+  claude-code:
+    mark: ✅
+  codex:
+    mark: ✅
+  agy:
+    mark: ✅
+
+degradation:
+  - Without it, clients show only the timeline.

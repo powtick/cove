@@ -1,0 +1,16 @@
+// Shared types of the `_cove` operations, one file per domain (docs/architecture/api.md §1.6).
+
+export { type TerminalDisplay, TerminalDisplaySchema } from "@agent-bridge/protocol";
+export type { AgentFileStatus, CoveWorkspace, DeviceAgent, Resources, UpdateTargetState, Worktree } from "../../shared/schemas/index.js";
+export { AgentFileStatusSchema, CoveWorkspaceSchema, DeviceAgentSchema, ResourcesSchema, UpdateTargetStateSchema, WorktreeSchema } from "../../shared/schemas/index.js";
+export * from "./actor.js";
+export * from "./cancel-reason.js";
+export { checkoutOf } from "./checkout.js";
+export * from "./common.js";
+export * from "./device.js";
+export * from "./domain.js";
+export * from "./provider.js";
+export * from "./session.js";
+export * from "./switch-reason.js";
+export * from "./task.js";
+export * from "./worktree.js";

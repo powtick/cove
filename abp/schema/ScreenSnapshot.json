@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ScreenSnapshot.json",
+  "type": "object",
+  "properties": {
+    "cols": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "Width in cells."
+    },
+    "rows": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535,
+      "description": "Height in cells."
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "One string per row, trailing spaces trimmed."
+    },
+    "cursor": {
+      "default": {
+        "row": 0,
+        "col": 0
+      },
+      "type": "object",
+      "properties": {
+        "row": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Row from the top, zero-based."
+        },
+        "col": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535,
+          "description": "Column from the left, zero-based."
+        },
+        "visible": {
+          "description": "Whether the cursor is shown. Absent means shown.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "row",
+        "col"
+      ],
+      "description": "Cursor position, zero-based."
+    },
+    "alt_screen": {
+      "description": "Whether the alternate screen is active. Absent means not active.",
+      "type": "boolean"
+    },
+    "title": {
+      "description": "Window title set by the program.",
+      "type": "string"
+    },
+    "styles": {
+      "description": "Styled runs per row (same length as `lines` when present). Absent: no style information.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535,
+              "description": "Start in `lines[row]`, in code points (a wide character is one code point but two columns)."
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535,
+              "description": "Length in code points."
+            },
+            "dim": {
+              "type": "boolean"
+            },
+            "inverse": {
+              "type": "boolean"
+            },
+            "bold": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "start",
+            "length"
+          ],
+          "description": "A run of styled text in one row."
+        }
+      }
+    }
+  },
+  "required": [
+    "cols",
+    "rows",
+    "lines"
+  ],
+  "description": "The visible screen at one moment."
+}

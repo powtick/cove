@@ -1,0 +1,39 @@
+id: item.monitor
+version: 1.0.0
+status: preview
+level: session
+summary: Report a stream monitor and the events it delivers.
+
+requires: [status.background@1]
+adapter_requirements:
+  conditions:
+    - The decoder recognizes a native stream monitor and its notifications.
+
+params: {}
+methods: []
+notifications: []
+events: [session_updated, item_added]
+errors: {}
+
+behavior:
+  - Use monitor for the tool and background task. Report events, last_event_at, last_event_text and expires_at as known.
+  - Each delivered notification is a visible background_event. A delivery need not end the monitor or start a turn.
+  - Record expiration and cancellation separately from delivery.
+
+conformance:
+  suite: packages/conformance/src/capabilities/background.ts
+  cases:
+    - "numbered stream deliveries update one monitor before expiry"
+  related: ["packages/protocol/test/background.test.ts (visible notifications)"]
+  missing: [Two simultaneous monitors keep independent sequence numbers.]
+  skipped_on_echo: Echo does not declare this card and its script has no `background` method. A synthetic script exercises the suite.
+
+scenarios: [monitor-start, monitor-event, monitor-stop, monitor-expire]
+
+agents:
+  claude-code: { mark: ✅, note: Monitor tool and event notifications. }
+  codex: { mark: ❌ }
+  agy: { mark: ❌ }
+
+degradation:
+  - Show generic tool data. Never infer monitoring from a long-running command.

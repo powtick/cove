@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ToolStatus.json",
+  "type": "string",
+  "description": "Tool call status: `pending` (waiting for approval or not started), `running`, `completed`, `failed`, `denied` (approval refused), `cancelled` (interrupted), `unknown` (over without a result record). Unknown values count as `running` while the item is not final, `unknown` once it is. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+  "examples": [
+    "pending",
+    "running",
+    "completed",
+    "failed",
+    "denied",
+    "cancelled",
+    "unknown"
+  ]
+}

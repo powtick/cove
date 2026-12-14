@@ -1,0 +1,8 @@
+{
+  "agent": "echo",
+  "agent_version": "1.0.0",
+  "source": "terminal",
+  "description": "Three turns typed at the terminal, then a rewind in the agent to before the second one: a new epoch with only the first turn.",
+  "home": "/path/to/user",
+  "hook_token": "world-token"
+}

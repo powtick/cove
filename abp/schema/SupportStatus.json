@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SupportStatus.json",
+  "type": "string",
+  "enum": [
+    "supported",
+    "untested",
+    "unsupported"
+  ],
+  "description": "How well the adapter supports the agent at hand: `supported` (in range and tested), `untested` (in range, or version unknown, but not tested), `unsupported` (outside the range)."
+}

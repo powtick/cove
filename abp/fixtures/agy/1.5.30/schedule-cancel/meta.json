@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Observe the cancel lifecycle in the native scheduler.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa"
+}

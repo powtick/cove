@@ -1,0 +1,44 @@
+// Device identity, errors and command payloads shared with local platform and CLI code.
+import { ErrorDataSchema } from "@agent-bridge/protocol";
+import * as z from "zod";
+import { InstallKindSchema, PlatformSchema } from "./device.js";
+
+import { CoveWorkspaceSchema } from "./workspace.js";
+
+export const RepoDiscoverParamsSchema = z.object({ cwd: z.string().startsWith("/") });
+export const RepoDiscoverResultSchema = RepoDiscoverParamsSchema.extend({ workspace: CoveWorkspaceSchema });
+
+const Id = z.string().min(1);
+const Version = z.string().min(1).describe("Semantic version of `cove`.");
+
+/** Errors on this connection: an ABP error name plus the fields that error carries. */
+export const NodeErrorSchema = ErrorDataSchema.loose();
+export type NodeError = z.infer<typeof NodeErrorSchema>;
+
+/** Device facts the node reports in `hello` and when joining (`POST /node/join`). */
+export const NodeFactsSchema = z.object({
+  node_version: Version,
+  hostname: z.string(),
+  platform: PlatformSchema,
+  arch: z.string(),
+  os_version: z.string(),
+  model: z.string().optional(),
+  hardware_id: z.string().optional().describe("macOS hardware UUID or Linux machine-id; absent when unreadable."),
+  install: InstallKindSchema,
+});
+
+export const AgentSetupParamsSchema = z.object({
+  kind: z.enum(["install", "login"]),
+  agent: Id,
+  session: Id.optional().describe("Allocated by the hub, so early login hints can be routed before the setup reply."),
+});
+export type AgentSetupParams = z.infer<typeof AgentSetupParamsSchema>;
+
+/**
+ * `worktree/discard`: a session failed to start in a worktree just made for it; the node takes the worktree away
+ * again if nothing has touched it since (api.md §3.2).
+ */
+export const WorktreeDiscardParamsSchema = z.object({ made_by: Id.describe("The request id of the `worktree/create` step that made it.") });
+export const WorktreeDiscardResultSchema = z.object({
+  discarded: z.boolean().describe("false: it was touched, or the node no longer knows what it started from, so it stays."),
+});

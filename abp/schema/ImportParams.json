@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ImportParams.json",
+  "type": "object",
+  "properties": {
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The agents whose history can be imported."
+    }
+  },
+  "required": [
+    "agents"
+  ],
+  "description": "Parameters of `bridge.import@1`: agents whose history can be imported."
+}

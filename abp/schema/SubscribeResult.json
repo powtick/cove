@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SubscribeResult.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "const": "replay"
+        },
+        "cursor": {
+          "$ref": "Cursor.json"
+        },
+        "terminal": {
+          "$ref": "TerminalInfo.json"
+        }
+      },
+      "required": [
+        "mode",
+        "cursor"
+      ],
+      "description": "Missed events from `after` up to `cursor` follow as notifications, then `session/synced` (also after zero events)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "const": "snapshot"
+        },
+        "snapshot": {
+          "$ref": "SessionSnapshot.json"
+        },
+        "reset": {
+          "description": "Why there was no replay, when `after` was given.",
+          "$ref": "ResetReason.json"
+        },
+        "terminal": {
+          "$ref": "TerminalInfo.json"
+        }
+      },
+      "required": [
+        "mode",
+        "snapshot"
+      ],
+      "description": "A snapshot; live events follow."
+    }
+  ],
+  "description": "Result of `session/subscribe`."
+}

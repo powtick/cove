@@ -1,0 +1,64 @@
+id: session.commands
+version: 1.0.0
+status: preview
+level: session
+summary: List the agent's slash commands and run one as an input.
+
+requires: []
+
+adapter_requirements:
+  all: ["input:command"]
+  conditions:
+    - The list comes from the adapter's command source (a static table per agent version, plus skills and command files where the agent has them) and from what the decoder reads in the session record.
+
+params: {}
+
+methods:
+  - session/command
+notifications: []
+events:
+  - session_updated
+  - input_updated
+  - item_added
+
+errors:
+  command_unknown: The name is not in `Session.commands`.
+  command_interactive: The command opens a terminal UI such as a picker; that feature goes through `session/set_config` or `session/action`.
+  stale_request: "`expected_run` is no longer `Session.run.id`."
+
+behavior:
+  - A command not in the list answers `command_unknown`; an `interactive` one answers `command_interactive`.
+  - A command is an input; it has an `input_id`, a receipt and the queue rules of a prompt, and is never interleaved with prompts in the terminal.
+  - "`Session.commands` lists the commands available now (the built-in table, the agent's command files, and commands its records name); changes come with `session_updated`, and the list survives a bridge restart."
+  - A prompt whose text starts with `/` and names an `interactive` command answers `command_interactive`, and nothing is typed; other commands in a prompt are typed as they are.
+
+conformance:
+  suite:
+    - packages/conformance/src/capabilities/input.ts
+    - packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - unknown commands and commands that open a picker are refused; others are typed like inputs
+    - "Session.commands: the built-in commands, the command files where the agent keeps them, and the commands its records name"
+    - a prompt whose text starts with / naming a command that opens a picker is refused with command_interactive; other commands are typed as they are
+  related: []
+  missing:
+    - A command sent while the agent is busy is queued like a prompt and never interleaved with prompts.
+
+scenarios:
+  - slash-command
+  - commands-list
+  - local-command-output
+
+agents:
+  claude-code:
+    mark: ✅
+    note: The static table, command files and the skills its records list; run by pasting `/name args` and Enter. Pickers (`/model`, `/effort`, …) are interactive.
+  codex:
+    mark: ✅
+    note: The built-in commands of 0.167 (command files and presets are not slash commands there); running one.
+  agy:
+    mark: ✅
+    note: "The built-in commands of its `/` menu (a static table; workflow files are no longer listed, skills are directories); running one types it."
+
+degradation:
+  - Without it, clients have no command list; a user can still type `/name` as a prompt (`session.prompt@1`), and commands that open a terminal UI are refused.

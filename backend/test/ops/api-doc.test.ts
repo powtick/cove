@@ -1,0 +1,140 @@
+// docs/architecture/api.md and the table say the same: every operation listed there is in the table and the other
+// way round, with the same callers, human-only mark, paging, milestone, errors and scope; likewise the ABP methods,
+// topics, notifications, HTTP routes and node messages.
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import type * as z from "zod";
+import { CLI_ABP_METHODS } from "../../src/ops/abp-policy.js";
+import { ABP_POLICY, type Caller, CLIENT_ROUTES, GENERAL_ERRORS, isErrorName, NODE_ROUTES, NOTIFICATIONS, OPS, type OpSpec, type Scope, TOPICS } from "../../src/ops/index.js";
+import { HubToNodeSchema, NodeToHubSchema } from "../../src/ops/node-control.js";
+
+const DOC = readFileSync(new URL("../../../docs/architecture/api.md", import.meta.url), "utf8");
+const SCOPES: readonly Scope[] = ["self"];
+
+interface Row {
+  readonly section: string;
+  readonly cells: Readonly<Record<string, string>>;
+}
+
+/** Rows of every table, by the heading (`### 3.2 …`) they are under and their header names. */
+function tables(doc: string): Row[] {
+  const rows: Row[] = [];
+  let section = "";
+  let header: string[] | undefined;
+  for (const line of doc.split("\n")) {
+    if (line.startsWith("#")) section = line.replace(/^#+\s*/, "");
+    if (!line.startsWith("|")) {
+      header = undefined;
+      continue;
+    }
+    const cells = line
+      .split(/(?<!\\)\|/)
+      .slice(1, -1)
+      .map((c) => c.trim());
+    if (header === undefined) header = cells;
+    else if (!cells.every((c) => /^-+$/.test(c))) rows.push({ section, cells: Object.fromEntries(header.map((h, i) => [h, cells[i] ?? ""])) });
+  }
+  return rows;
+}
+
+const spans = (text: string): string[] => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
+const ROWS = tables(DOC);
+const rowsIn = (prefix: string) => ROWS.filter((r) => r.section.startsWith(prefix));
+
+/** Operation rows of §1.4 and §3.2–§3.8, one per operation name in the first cell. */
+function opRows(): [string, Row][] {
+  const sections = ["1.4", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8"];
+  return sections.flatMap((s) => rowsIn(s)).flatMap((row) => spans(row.cells.Operation ?? "").map((name): [string, Row] => [name, row]));
+}
+
+function callersOf(who: string): Caller[] {
+  const head = who.split(";")[0]!.replace(/\(.*?\)/g, "");
+  const map: Record<string, Caller> = { C: "client", CLI: "cli", T: "task" };
+  return head.split("·").map((part) => map[part.trim()]!);
+}
+
+function milestoneOf(row: Row): string {
+  if (row.section.startsWith("3.6")) return "M6";
+  if (row.section.startsWith("3.7")) return "M4";
+  if (row.section.startsWith("3.8")) return row.cells.Operation!.includes("(M1)") ? "M1" : "M2";
+  return /M\d[ab]?/.exec(row.cells.M ?? "")![0];
+}
+
+const OP_ROWS = opRows();
+const table = OPS as Record<string, OpSpec>;
+
+describe("api.md operations", () => {
+  test("every operation in api.md is in the table and every one in the table is in api.md", () => {
+    expect(
+      opRows()
+        .map(([name]) => name)
+        .sort(),
+    ).toEqual(Object.keys(OPS).sort());
+  });
+
+  test.each(OP_ROWS)("%s: callers, human-only, paging and milestone agree", (name, row) => {
+    const op = table[name]!;
+    const who = row.cells["Who / permission"] ?? row.cells.Who!;
+    expect([...op.callers].sort()).toEqual(callersOf(who).sort());
+    expect(op.human_only).toBe(who.includes("humans only"));
+    expect(op.paged).toBe((row.cells.Page ?? "") === "Paginated");
+    expect<string>(op.milestone).toBe(milestoneOf(row));
+  });
+
+  test.each(OP_ROWS)("%s: errors agree", (name, row) => {
+    const op = table[name]!;
+    const listed = new Set(spans(row.cells["Errors (besides common)"] ?? row.cells.Errors ?? "").map((s) => s.split(" ")[0]!));
+    const doc = [...listed].filter((e) => isErrorName(e) && !(GENERAL_ERRORS as readonly string[]).includes(e));
+    const code = op.errors.filter((e) => e !== "host_unreachable");
+    expect<string[]>([...code].sort()).toEqual(doc.sort());
+  });
+
+  test.each(OP_ROWS)("%s: scope agrees where api.md names one", (name, row) => {
+    const who = row.cells["Who / permission"] ?? "";
+    const named = spans(who.split(";").slice(1).join(";")).filter((s): s is Scope => (SCOPES as readonly string[]).includes(s));
+    expect([...table[name]!.scope].sort()).toEqual(named.sort());
+  });
+});
+
+describe("api.md subscriptions, notifications, HTTP and node messages", () => {
+  test("every CLI ABP method is admitted and documented in the CLI allowlist", () => {
+    const cli = DOC.split("\n").find((line) => line.includes("via `cli_call`") && line.includes("session/background_stop"))!;
+    for (const method of CLI_ABP_METHODS) {
+      expect(ABP_POLICY[method].kind).toBe("pass");
+      expect(spans(cli)).toContain(method);
+    }
+  });
+
+  test("ABP methods (§3.1, plus initialize and ping answered by the gateway)", () => {
+    const listed = rowsIn("3.1").flatMap((r) => spans(r.cells.Method ?? ""));
+    expect([...listed, "initialize", "ping"].sort()).toEqual(Object.keys(ABP_POLICY).sort());
+  });
+
+  test("topics (§4.2)", () => {
+    expect(
+      rowsIn("4.2")
+        .flatMap((r) => spans(r.cells.topic ?? "").slice(0, 1))
+        .sort(),
+    ).toEqual(Object.keys(TOPICS).sort());
+  });
+
+  test("notifications (§4.4, plus `_cove/changed` of §4.2)", () => {
+    const listed = rowsIn("4.4").flatMap((r) => spans(r.cells.Notification ?? "").map((s) => s.replace(/^_cove\//, "")));
+    expect([...listed, "changed"].sort()).toEqual(Object.keys(NOTIFICATIONS).sort());
+  });
+
+  test("HTTP routes (§5.1, §5.2)", () => {
+    const listed = rowsIn("5.").flatMap((r) => spans(r.cells["Method path"] ?? "").slice(0, 1));
+    expect(listed.sort()).toEqual([...Object.keys(CLIENT_ROUTES), ...Object.keys(NODE_ROUTES)].sort());
+  });
+
+  test("node control messages (§6)", () => {
+    const types = (schema: z.ZodUnion) =>
+      schema.options.flatMap((o) => {
+        const type = (o as { shape?: { type?: { value?: unknown } } }).shape?.type?.value;
+        return typeof type === "string" ? [type] : [];
+      });
+    const listed = rowsIn("6").flatMap((r) => spans(r.cells.type ?? ""));
+    expect(listed.sort()).toEqual([...types(NodeToHubSchema), ...types(HubToNodeSchema)].sort());
+  });
+});

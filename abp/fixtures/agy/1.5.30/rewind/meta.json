@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Two turns, then a rewind in the agent's own UI to before the second one.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a26c84-8ddb-74cc-bf72-21d844d9fbd9"
+}

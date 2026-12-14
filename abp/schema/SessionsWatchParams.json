@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionsWatchParams.json",
+  "type": "object",
+  "properties": {
+    "watch": {
+      "type": "boolean"
+    },
+    "after": {
+      "description": "Push changes after this list position.",
+      "$ref": "Cursor.json"
+    }
+  },
+  "required": [
+    "watch"
+  ],
+  "description": "Parameters of `sessions/watch`."
+}

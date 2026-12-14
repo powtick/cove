@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionStatus.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string"
+    },
+    "activity_detail": {
+      "description": "What the agent is doing, in one line; `null` clears it.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "At most 160 characters."
+            },
+            "tool": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string",
+              "format": "date-time",
+              "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+            }
+          },
+          "required": [
+            "text",
+            "since"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "progress": {
+      "description": "Percent; `null` when not known.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "terminal_title": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "suggestion": {
+      "description": "The agent's suggestion for the next prompt; a client takes it by sending it as a prompt.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "text"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "typing": {
+      "description": "Someone is typing into the terminal; `null` when they stopped.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "where": {
+              "type": "string",
+              "description": "At the local terminal, or through terminal input frames from a client. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+              "examples": [
+                "local",
+                "remote"
+              ]
+            },
+            "conn": {
+              "description": "For `remote`: the connection.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "where"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "awaiting_prompt": {
+      "description": "The bridge is holding input until the first terminal prompt. Cleared when the wait ends.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "input_draft": {
+      "description": "The agent's input box holds text that was not submitted (from the screen).",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Transient status (`session/status`): not numbered, not stored, sent only to clients that declared `session.status@1`. Fields that are absent did not change."
+}

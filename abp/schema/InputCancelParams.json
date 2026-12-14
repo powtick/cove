@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InputCancelParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "input_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "session",
+    "input_id"
+  ],
+  "description": "Parameters of `input/cancel`."
+}

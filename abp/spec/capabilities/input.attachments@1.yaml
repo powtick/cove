@@ -1,0 +1,92 @@
+id: input.attachments
+version: 1.0.0
+status: preview
+level: session
+summary: Send images and files with an input.
+
+requires:
+  - session.prompt@1
+
+adapter_requirements:
+  conditions:
+    - The product implements `stage_attachment`; it places the file where the agent can read it and answers `attachment_staged` with the path.
+    - The adapter writes each staged path into the input the way the agent expects (e.g. an image path pasted on its own, or a file path in a line of text).
+
+params_schema: AttachmentParams
+params:
+  images:
+    type: boolean
+    meaning: Image parts are accepted.
+  files:
+    type: boolean
+    meaning: Other file attachments are accepted.
+  image_formats:
+    type: array<string>
+    optional: true
+    meaning: MIME types accepted for `image` parts. Absent means any image MIME type.
+  file_formats:
+    type: array<string>
+    optional: true
+    meaning: MIME types accepted for `attachment` parts. Absent means any file type.
+  image_max_bytes:
+    type: integer
+    optional: true
+    meaning: Largest `image` part, in bytes. Falls back to `max_bytes` when absent.
+  file_max_bytes:
+    type: integer
+    optional: true
+    meaning: Largest `attachment` part, in bytes. Falls back to `max_bytes` when absent; when both are absent, the agent imposes no file size limit.
+  max_bytes:
+    type: integer
+    optional: true
+    meaning: Default largest attachment, in bytes, when `image_max_bytes` or `file_max_bytes` is absent.
+  max_count:
+    type: integer
+    meaning: The most attachments in one input.
+
+methods:
+  - session/prompt
+notifications: []
+events:
+  - item_added
+
+errors:
+  invalid_params: An image when `images` is false, a file attachment when `files` is false, a MIME type excluded by `image_formats` or `file_formats`, or more than `max_count` attachments; nothing is typed or staged.
+  attachment_unavailable: The product could not place the file where the agent can read it, or the staged file exceeds its size limit (`image_max_bytes` / `file_max_bytes`, falling back to `max_bytes`); the input fails with this name and nothing is typed.
+
+behavior:
+  - Parts beyond the parameters (`images`, `files`, `image_formats`, `file_formats`, `max_count`) are refused with `invalid_params` when the prompt is sent.
+  - Before typing, the bridge asks the product to stage each attachment (`stage_attachment`, answered by `attachment_staged` with a path) and, for each attachment whose kind has a size limit (`image_max_bytes` / `file_max_bytes` / `max_bytes`), the size of its staged file (`stat_file`).
+  - An attachment that cannot be staged, or exceeds its size limit, fails the input with `attachment_unavailable` before anything is typed, and pauses the queue.
+  - The adapter writes staged paths into the input. Only an `image` part uses native image handling, even when an `attachment` has an image MIME type.
+  - 'An adapter that writes file paths as text appends one `Attachment: <staged path>` line per ordinary file after the unchanged prompt, in part order. It uses no `@` prefix, quotes or separate paste for the path. If the input contains only files, the first line begins with `Attachment:`.'
+  - The delivered `user_message` carries references to its attachments.
+  - "`ref` is the product's opaque reference from its own upload; ABP never carries file contents."
+
+conformance:
+  suite: packages/conformance/src/capabilities/input.ts
+  cases:
+    - an image part is taken with the input and the delivered user_message carries the attachment
+    - an ordinary file alone sends its staged path and the delivered user_message keeps the upload reference
+    - an attachment the product cannot stage fails the input with attachment_unavailable before anything is typed
+    - "attachments stay within the card's parameters: no images or files when it says so, at most max_count, at most max_bytes each"
+  related:
+    - "protocol (input.ts): file, image and attachment parts need their cards: without them the prompt is refused with capability_missing and nothing is typed"
+
+scenarios:
+  - attach-image
+  - attach-file
+
+agents:
+  claude-code:
+    mark: ✅
+    note: "Images (`image/png`, `image/jpeg`, `image/gif`, `image/webp` up to 5 MiB; each staged path pasted on its own becomes `[Image #N]`) and ordinary files of any MIME type (path only on an `Attachment:` line, no file size limit on the card)."
+  codex:
+    mark: ✅
+    note: "Images (`image/png`, `image/jpeg`, `image/gif`, `image/webp` up to 5 MiB; each staged path pasted alone becomes `[Image #N]`) and ordinary files of any MIME type (path only on an `Attachment:` line, no file size limit on the card)."
+  agy:
+    mark: ✅
+    note: "Images (`image/png`, `image/jpeg`, `image/webp`, `image/heic`, `image/heif` up to 5 MiB; staged path pasted alone is attached as `media`) and ordinary files of any MIME type (path only on an `Attachment:` line, no file size limit on the card)."
+
+degradation:
+  - Without it, `image` and `attachment` parts are refused with `capability_missing`; clients hide the attach button.

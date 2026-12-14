@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "UnknownItemBody.json",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "type"
+  ],
+  "additionalProperties": {
+    "$ref": "JsonValue.json"
+  },
+  "description": "An item type this version does not know, kept verbatim including its `type`."
+}

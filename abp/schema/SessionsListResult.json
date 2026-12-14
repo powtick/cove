@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionsListResult.json",
+  "type": "object",
+  "properties": {
+    "sessions": {
+      "type": "array",
+      "items": {
+        "$ref": "SessionSummary.json"
+      },
+      "description": "Newest `last_activity_at` first."
+    },
+    "next": {
+      "type": "string"
+    },
+    "cursor": {
+      "description": "Position of the list stream when this page was read.",
+      "$ref": "Cursor.json"
+    }
+  },
+  "required": [
+    "sessions",
+    "cursor"
+  ],
+  "description": "Result of `sessions/list`."
+}

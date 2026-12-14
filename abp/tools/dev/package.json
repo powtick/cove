@@ -1,0 +1,23 @@
+{
+  "name": "@agent-bridge/dev",
+  "version": "0.0.0",
+  "description": "Developer tool: runs an agent in a PTY in your terminal with the ABP bridge behind it. Never published.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@agent-bridge/adapter": "workspace:*",
+    "@agent-bridge/adapter-agy": "workspace:*",
+    "@agent-bridge/adapter-claude-code": "workspace:*",
+    "@agent-bridge/adapter-codex": "workspace:*",
+    "@agent-bridge/adapter-echo": "workspace:*",
+    "@agent-bridge/aggregator": "workspace:*",
+    "@agent-bridge/bridge": "workspace:*",
+    "@agent-bridge/client": "workspace:*",
+    "@agent-bridge/conformance": "workspace:*",
+    "@agent-bridge/protocol": "workspace:*",
+    "@agent-bridge/raw": "workspace:*",
+    "@agent-bridge/term": "workspace:*",
+    "@xterm/headless": "^6.0.0"
+  }
+}

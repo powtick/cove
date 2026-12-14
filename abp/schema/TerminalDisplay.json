@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalDisplay.json",
+  "type": "object",
+  "properties": {
+    "fg": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "examples": [
+        "#1A2b3C"
+      ]
+    },
+    "bg": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "examples": [
+        "#1A2b3C"
+      ]
+    },
+    "cursor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "examples": [
+        "#1A2b3C"
+      ]
+    },
+    "cell": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 4294967295
+        }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Cell width and height in device pixels."
+    }
+  },
+  "required": [
+    "fg",
+    "bg",
+    "cursor",
+    "cell"
+  ],
+  "description": "The size controller's default foreground, background and cursor colors (#rrggbb) and cell size."
+}

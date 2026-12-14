@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SubscribeParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "after": {
+      "description": "Replay after this position (the last event applied); absent for a snapshot.",
+      "$ref": "Cursor.json"
+    },
+    "tail_turns": {
+      "description": "Turns in the snapshot. Default the bridge's `tail_turns` (20).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "terminal": {
+      "description": "Also attach to the terminal plane.",
+      "type": "boolean"
+    },
+    "filter": {
+      "$ref": "SubscribeFilter.json"
+    },
+    "fold": {
+      "description": "Fold finished turns in the snapshot (`history.fold@1`).",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Parameters of `session/subscribe`."
+}

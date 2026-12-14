@@ -1,0 +1,49 @@
+id: history.fold
+version: 1.0.0
+status: preview
+level: session
+summary: Fold ended turns down to the user message and the answer, and expand one on demand.
+
+requires: []
+
+adapter_requirements: none (bridge logic)
+
+params: {}
+
+methods:
+  - session/turn
+  - session/subscribe
+  - session/history
+notifications: []
+events: []
+
+errors:
+  unknown_turn: "`session/turn` names no turn of this session."
+  epoch_changed: "`epoch` is not the session's current epoch; the client subscribes again."
+
+behavior:
+  - With `fold` on, ended turns keep only the user message, the last answer and the interactions; the rest becomes one `TurnFold` summary per turn.
+  - The running turn is never folded.
+  - "`session/turn` gives exactly the items the turn has when it is not folded."
+  - The bridge computes folds from its projection; they do not depend on the agent.
+
+conformance:
+  suite: packages/conformance/src/capabilities/sync.ts
+  cases:
+    - folded turns keep the user message and the answer; session/turn gives the same items as unfolded
+  related: []
+  missing:
+    - The running turn is not folded.
+
+scenarios: []
+
+agents:
+  claude-code:
+    mark: ✅
+  codex:
+    mark: ✅
+  agy:
+    mark: ✅
+
+degradation:
+  - Without it, clients get whole turns and may fold them themselves.

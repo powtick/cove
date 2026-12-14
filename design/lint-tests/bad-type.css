@@ -1,0 +1,4 @@
+/* expect: H5=0 H16=3   反对照：电脑端用了触屏角色、老的角色名和写死的字号 */
+.row{font-size:var(--text-body)}
+.time{font-size:var(--text-detail)}
+.title{font-size:20px}

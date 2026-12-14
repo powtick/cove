@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Path.json",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Inside the workspace: relative to its root. Outside: the path the agent reported, with the home directory written as `~`."
+    },
+    "outside": {
+      "description": "True when the path is outside the workspace.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "path"
+  ],
+  "description": "A file path in normalized fields. Verbatim tool input and output are not rewritten and may hold absolute paths."
+}

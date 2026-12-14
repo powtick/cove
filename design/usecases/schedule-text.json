@@ -1,0 +1,203 @@
+{
+  "version": 1,
+  "topic": "schedule-text",
+  "description": "Human-readable wording of ops/ Rule in Chinese and English (detail sentence with timezone shown only when different from local_timezone, plus compact list-row label).",
+  "cases": [
+    {
+      "id": "daily-same-timezone",
+      "input": {
+        "rule": { "kind": "daily", "time": "09:00" },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每天 09:00", "en": "Every day at 09:00" },
+        "compact": { "zh": "每天 09:00", "en": "Daily 09:00" }
+      }
+    },
+    {
+      "id": "daily-different-timezone",
+      "input": {
+        "rule": { "kind": "daily", "time": "09:00" },
+        "timezone": "America/New_York",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每天 09:00（America/New_York）", "en": "Every day at 09:00 (America/New_York)" },
+        "compact": { "zh": "每天 09:00", "en": "Daily 09:00" }
+      }
+    },
+    {
+      "id": "weekdays-same-timezone",
+      "input": {
+        "rule": { "kind": "weekdays", "time": "08:30" },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每个工作日 08:30", "en": "Every weekday at 08:30" },
+        "compact": { "zh": "工作日 08:30", "en": "Weekdays 08:30" }
+      }
+    },
+    {
+      "id": "weekly-single-day",
+      "input": {
+        "rule": { "kind": "weekly", "days": [6], "time": "18:00" },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每周六 18:00", "en": "Every Sat at 18:00" },
+        "compact": { "zh": "周六 18:00", "en": "Sat 18:00" }
+      }
+    },
+    {
+      "id": "weekly-multiple-days-sorted-mon-to-sun",
+      "description": "Days are normalized to Monday-first order (1, 2, 3, 4, 5, 6, 0).",
+      "input": {
+        "rule": { "kind": "weekly", "days": [0, 5, 1], "time": "17:00" },
+        "timezone": "Europe/London",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每周一、五、日 17:00（Europe/London）", "en": "Every Mon, Fri, Sun at 17:00 (Europe/London)" },
+        "compact": { "zh": "周一、五、日 17:00", "en": "Mon, Fri, Sun 17:00" }
+      }
+    },
+    {
+      "id": "every-one-minute",
+      "input": {
+        "rule": { "kind": "every", "minutes": 1 },
+        "timezone": "UTC",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每分钟", "en": "Every minute" },
+        "compact": { "zh": "每分钟", "en": "Every min" }
+      }
+    },
+    {
+      "id": "every-30-minutes",
+      "input": {
+        "rule": { "kind": "every", "minutes": 30 },
+        "timezone": "UTC",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每 30 分钟", "en": "Every 30 minutes" },
+        "compact": { "zh": "每 30 分钟", "en": "Every 30m" }
+      }
+    },
+    {
+      "id": "every-one-hour",
+      "input": {
+        "rule": { "kind": "every", "minutes": 60 },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每小时", "en": "Every hour" },
+        "compact": { "zh": "每小时", "en": "Hourly" }
+      }
+    },
+    {
+      "id": "every-two-hours",
+      "input": {
+        "rule": { "kind": "every", "minutes": 120 },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每 2 小时", "en": "Every 2 hours" },
+        "compact": { "zh": "每 2 小时", "en": "Every 2h" }
+      }
+    },
+    {
+      "id": "once-same-timezone",
+      "description": "2026-12-08 is a Tuesday.",
+      "input": {
+        "rule": { "kind": "once", "at": "2026-12-08T10:00" },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "12月8日 周二 10:00 运行一次", "en": "Once, Tue, Dec 8, 10:00" },
+        "compact": { "zh": "12/8 10:00", "en": "Dec 8, 10:00" }
+      }
+    },
+    {
+      "id": "once-different-timezone",
+      "input": {
+        "rule": { "kind": "once", "at": "2026-12-08T10:00" },
+        "timezone": "America/Los_Angeles",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "12月8日 周二 10:00（America/Los_Angeles）运行一次", "en": "Once, Tue, Dec 8, 10:00 (America/Los_Angeles)" },
+        "compact": { "zh": "12/8 10:00", "en": "Dec 8, 10:00" }
+      }
+    },
+    {
+      "id": "cron-translates-common-weekly",
+      "description": "Common cron '0 18 * * 6' translates to natural weekly wording.",
+      "input": {
+        "rule": { "kind": "cron", "expr": "0 18 * * 6" },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每周六 18:00", "en": "Every Sat at 18:00" },
+        "compact": { "zh": "周六 18:00", "en": "Sat 18:00" }
+      }
+    },
+    {
+      "id": "cron-translates-common-weekdays",
+      "input": {
+        "rule": { "kind": "cron", "expr": "30 9 * * 1-5" },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每个工作日 09:30", "en": "Every weekday at 09:30" },
+        "compact": { "zh": "工作日 09:30", "en": "Weekdays 09:30" }
+      }
+    },
+    {
+      "id": "cron-translates-common-every-15-minutes",
+      "input": {
+        "rule": { "kind": "cron", "expr": "*/15 * * * *" },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "每 15 分钟", "en": "Every 15 minutes" },
+        "compact": { "zh": "每 15 分钟", "en": "Every 15m" }
+      }
+    },
+    {
+      "id": "cron-complex-stays-cron",
+      "description": "Monthly / complex cron cannot be phrased simply; compact label shows 'cron' / 'Cron'.",
+      "input": {
+        "rule": { "kind": "cron", "expr": "0 9 1 * *" },
+        "timezone": "UTC",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "cron 0 9 1 * *（UTC）", "en": "Cron 0 9 1 * * (UTC)" },
+        "compact": { "zh": "cron", "en": "Cron" }
+      }
+    },
+    {
+      "id": "cron-invalid",
+      "input": {
+        "rule": { "kind": "cron", "expr": "61 * * *" },
+        "timezone": "Asia/Shanghai",
+        "local_timezone": "Asia/Shanghai"
+      },
+      "expected": {
+        "detail": { "zh": "时间格式无效", "en": "Invalid time" },
+        "compact": { "zh": "时间格式无效", "en": "Invalid time" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionSnapshot.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "$ref": "Session.json"
+    },
+    "cursor": {
+      "description": "Where the snapshot stands; events after it follow.",
+      "$ref": "Cursor.json"
+    },
+    "turns": {
+      "default": [],
+      "description": "The last `tail_turns` turns, oldest first; the newest is last.",
+      "type": "array",
+      "items": {
+        "$ref": "Turn.json"
+      }
+    },
+    "items": {
+      "default": [],
+      "description": "Items of those turns, by `pos`.",
+      "type": "array",
+      "items": {
+        "$ref": "Item.json"
+      }
+    },
+    "interactions": {
+      "default": [],
+      "description": "Interactions of those turns, plus every one still waiting for an answer wherever it is.",
+      "type": "array",
+      "items": {
+        "$ref": "Interaction.json"
+      }
+    },
+    "inputs": {
+      "default": [],
+      "description": "Every pending input (queued, sending, unknown or a retryable failure).",
+      "type": "array",
+      "items": {
+        "$ref": "PendingInput.json"
+      }
+    },
+    "has_more_before": {
+      "type": "boolean",
+      "description": "Older turns exist."
+    },
+    "before": {
+      "description": "Token for `session/history`.",
+      "type": "string"
+    },
+    "status": {
+      "description": "Latest transient status, for clients that declared `session.status@1`.",
+      "$ref": "SessionStatus.json"
+    },
+    "folds": {
+      "description": "With `fold`: summaries of the folded turns.",
+      "type": "array",
+      "items": {
+        "$ref": "TurnFold.json"
+      }
+    }
+  },
+  "required": [
+    "session",
+    "cursor",
+    "has_more_before"
+  ],
+  "description": "A session's state at a cursor: the session object and the tail of its timeline."
+}

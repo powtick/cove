@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Actor.json",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "$ref": "ActorKind.json"
+    },
+    "id": {
+      "description": "Sub-agent id, for `subagent`. ABP does not identify people: a `user` actor has no id.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Display name.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "description": "Who produced an item, started a turn or answered an interaction."
+}

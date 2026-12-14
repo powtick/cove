@@ -1,0 +1,21 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A permission request with a client watching: answered at the terminal first; the client's answer comes late and is refused.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "ask",
+  "session": "01a26c90-3f36-7730-956f-42da2f29aa0d",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "the client's late answer: {\"code\":-32010,\"message\":\"already settled\",\"data\":{\"name\":\"already_resolved\",\"current\":{\"outcome\":\"allowed\",\"option\":\"yes\",\"by\":{\"route\":\"terminal\"},\"at\":\"2026-"
+  ]
+}

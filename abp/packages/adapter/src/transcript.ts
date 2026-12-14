@@ -1,0 +1,154 @@
+/**
+ * Session record files as a raw source (terminal form). The adapter says
+ * where the agent keeps them, which paths may be read, which directories to
+ * list for more files, how a file splits into records, and how to recognize
+ * a file that was replaced; the product only reads bytes when asked.
+ */
+import { isJsonObject, type JsonObject, utf8Decode } from "@agent-bridge/protocol";
+
+import type { FollowRequest } from "./decoder.js";
+import type { Env } from "./resolve.js";
+
+/** What path rules get. */
+export interface PathContext {
+  /** Home directory of the user the agent runs as. */
+  readonly home: string;
+  /** Agent version and facts from the product (config directories, …). */
+  readonly env: Env;
+}
+
+/** A file the bridge reads for a session, as it follows it. */
+export interface TranscriptFile {
+  readonly path: string;
+  /** `main`, the role a decoder's follow request named, `watch` for a file found by listing a watched directory, or `base` for another session's file read once (`DecodeOutput.bases`). */
+  readonly role: FollowRequest["role"] | "watch" | "base";
+  /** The follow request's key (a sub-agent id, a tool call id). */
+  readonly key?: string;
+}
+
+/** Complete records found in a buffer, and how many bytes they used. */
+export interface SplitResult {
+  readonly records: readonly Uint8Array[];
+  readonly consumed: number;
+}
+
+export interface TranscriptSource {
+  /** Directories the bridge may read, as configured (config directory facts come through `env.facts`). */
+  roots(ctx: PathContext): readonly string[];
+  /** Whether `path` may be read. Default: {@link pathWithin} the roots. A forged hook cannot make the bridge read other files. */
+  accepts?(path: string, ctx: PathContext): boolean;
+  /** Directories to list for files of this session (sub-agent files, new segments in a new date directory). */
+  watch?(main: string, ctx: PathContext & { readonly now_ms: number }): string[];
+  /**
+   * Whether a new file found in a watched directory belongs to the session
+   * whose main file is `main` (a watched directory may be shared with other
+   * sessions). Default: every file {@link accepts} allows.
+   */
+  belongs?(main: string, path: string): boolean;
+  /**
+   * Splits buffered bytes of a file into complete records. Default:
+   * {@link splitLines}. A source whose files differ (session records, and
+   * plain text the agent saved) tells them apart by the role the file was
+   * followed in.
+   */
+  split?(buffer: Uint8Array, file: TranscriptFile): SplitResult;
+  /** Fingerprint of a file from its first complete record, to notice a replaced file. Default: {@link recordDigest}. */
+  ident?(first_record: Uint8Array): string;
+}
+
+/** Records larger than this are dropped (a `record_dropped` raw record says where). */
+export const MAX_RECORD_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Splits on `\n`. Each complete line is one record (without the newline;
+ * empty lines are dropped); a trailing partial line stays in the buffer.
+ */
+export function splitLines(buffer: Uint8Array): SplitResult {
+  const records: Uint8Array[] = [];
+  let start = 0;
+  for (let i = 0; i < buffer.length; i++) {
+    if (buffer[i] !== 0x0a) continue;
+    if (i > start) records.push(buffer.slice(start, i));
+    start = i + 1;
+  }
+  return { records, consumed: start };
+}
+
+/** FNV-1a (64 bit) of the bytes, as 16 hex digits: a fingerprint, not a security measure. */
+export function recordDigest(bytes: Uint8Array): string {
+  // 64-bit FNV-1a as two 32-bit halves. The prime is 0x100000001b3 = 0x100·2^32 + 0x1b3.
+  let hi = 0xcbf29ce4;
+  let lo = 0x84222325;
+  for (const b of bytes) {
+    lo = (lo ^ b) >>> 0;
+    const [carry, low] = mul32(lo, 0x1b3);
+    hi = (Math.imul(hi, 0x1b3) + carry + Math.imul(lo, 0x100)) >>> 0;
+    lo = low;
+  }
+  return hi.toString(16).padStart(8, "0") + lo.toString(16).padStart(8, "0");
+}
+
+/** 32×32 → 64 bits as `[high, low]` (no BigInt). */
+function mul32(a: number, b: number): [number, number] {
+  const al = a & 0xffff;
+  const ah = a >>> 16;
+  const bl = b & 0xffff;
+  const bh = b >>> 16;
+  const u = al * bl;
+  const v = ah * bl + Math.floor(u / 0x10000);
+  const w = al * bh + (v & 0xffff);
+  const hi = (ah * bh + Math.floor(v / 0x10000) + Math.floor(w / 0x10000)) >>> 0;
+  const lo = (((w & 0xffff) << 16) | (u & 0xffff)) >>> 0;
+  return [hi, lo];
+}
+
+/**
+ * Whether `path` is an absolute POSIX path strictly inside one of `roots`.
+ * Paths with `.` or `..` segments, empty segments, backslashes or NUL are
+ * refused outright rather than normalised.
+ */
+export function pathWithin(path: string, roots: readonly string[]): boolean {
+  if (!path.startsWith("/") || /[\\\0]/.test(path)) return false;
+  const segments = path.split("/").slice(1);
+  if (segments.some((s) => s === "" || s === "." || s === "..")) return false;
+  return roots.some((root) => {
+    const base = root.endsWith("/") ? root : `${root}/`;
+    return root.startsWith("/") && path.startsWith(base) && path.length > base.length;
+  });
+}
+
+/** The last segment of a POSIX path (`/a/b/c` → `c`; a trailing slash is dropped first). */
+export function baseName(path: string): string {
+  return path.replace(/\/+$/, "").slice(path.replace(/\/+$/, "").lastIndexOf("/") + 1);
+}
+
+/** The directory part of a POSIX path (`/a/b/c` → `/a/b`); `""` for a bare name. */
+export function dirName(path: string): string {
+  const trimmed = path.replace(/\/+$/, "");
+  return trimmed.slice(0, trimmed.lastIndexOf("/"));
+}
+
+/** Joins a home directory and a relative path with exactly one `/`. */
+export function underHome(home: string, relative: string): string {
+  return `${home.replace(/\/+$/, "")}/${relative.replace(/^\/+/, "")}`;
+}
+
+/** The complete JSON objects of a chunk of JSON lines (a line cut by the chunk, or not an object, is skipped). */
+export function jsonLines(bytes: Uint8Array): JsonObject[] {
+  const out: JsonObject[] = [];
+  for (const text of utf8Decode(bytes).split("\n")) {
+    if (text.trim() === "") continue;
+    try {
+      const value = JSON.parse(text) as unknown;
+      if (isJsonObject(value)) out.push(value);
+    } catch {
+      // a line cut by the chunk
+    }
+  }
+  return out;
+}
+
+/** Whether a transcript source accepts `path` (its own rule, or within its roots). */
+export function transcriptAccepts(source: TranscriptSource, path: string, ctx: PathContext): boolean {
+  return source.accepts ? source.accepts(path, ctx) : pathWithin(path, source.roots(ctx));
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "QueuePaused.json",
+  "type": "object",
+  "properties": {
+    "input_id": {
+      "description": "Input holding the queue after a failed or unconfirmed send. Match its id and revision to retry.",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string",
+      "description": "`interrupted`, `send_failed`, `delivery_unknown`, `restarted` (the bridge restarted), `exited` (the process ended). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "interrupted",
+        "send_failed",
+        "delivery_unknown",
+        "restarted",
+        "exited"
+      ]
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "description": "The input queue is paused. A late delivery can clear an uncertain send. Use input/resume to resume explicitly."
+}

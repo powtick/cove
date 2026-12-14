@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InstallPlan.json",
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "The file to write."
+    },
+    "before": {
+      "description": "What was read. Before writing, the product reads again and gives up if it changed.",
+      "type": "string"
+    },
+    "after": {
+      "type": "string",
+      "description": "The whole file after the change."
+    },
+    "changed": {
+      "type": "boolean",
+      "description": "False when there is nothing to do (installing twice)."
+    },
+    "summary": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The changes in words, for the product's consent screen."
+    }
+  },
+  "required": [
+    "path",
+    "after",
+    "changed",
+    "summary"
+  ],
+  "description": "A change to a configuration file, as data: the product asks the user, then writes it. Only entries carrying ABP's marker are touched."
+}

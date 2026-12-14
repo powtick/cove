@@ -1,0 +1,21 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A rewind in the agent's UI, then the withdrawn prompt edited and sent again.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a26c7d-8881-737b-a571-3e1f36035901",
+  "notes": [
+    "session/rewind: ok",
+    "session/rewind: ok"
+  ]
+}

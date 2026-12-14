@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "topic": "attachments",
+  "description": "Routing a candidate file to an ABP 'image' part vs 'attachment' part (or client-side rejection) based on MIME, size, input.attachments@1 capability params, domain upload limit, and user 'as_file' choice.",
+  "max_attachments_per_message": 10,
+  "cases": [
+    {
+      "id": "supported-png-within-image-limit-sends-as-image",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "image_formats": ["image/png", "image/jpeg", "image/gif", "image/webp"],
+          "image_max_bytes": 5242880,
+          "max_count": 10
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "screen.png", "mime": "image/png", "size_bytes": 1048576, "as_file": false }
+      },
+      "expected": { "ok": true, "part": "image" }
+    },
+    {
+      "id": "png-forced-as-file-sends-as-attachment",
+      "description": "When the user picks 'Send as file', even a supported small image is sent as an ABP attachment part.",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "image_formats": ["image/png", "image/jpeg", "image/gif", "image/webp"],
+          "image_max_bytes": 5242880,
+          "max_count": 10
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "screen.png", "mime": "image/png", "size_bytes": 1048576, "as_file": true }
+      },
+      "expected": { "ok": true, "part": "attachment" }
+    },
+    {
+      "id": "image-exceeding-image-max-bytes-falls-back-to-attachment-when-files-allowed",
+      "description": "An 8 MiB PNG exceeds the 5 MiB image_max_bytes, so when files are enabled without a smaller file_max_bytes it sends as an attachment part.",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "image_formats": ["image/png", "image/jpeg", "image/gif", "image/webp"],
+          "image_max_bytes": 5242880,
+          "max_count": 10
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "huge.png", "mime": "image/png", "size_bytes": 8388608, "as_file": false }
+      },
+      "expected": { "ok": true, "part": "attachment" }
+    },
+    {
+      "id": "image-exceeding-image-max-bytes-rejected-when-images-only",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": false,
+          "image_formats": ["image/png", "image/jpeg"],
+          "image_max_bytes": 5242880,
+          "max_count": 10
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "huge.png", "mime": "image/png", "size_bytes": 8388608, "as_file": false }
+      },
+      "expected": { "ok": false, "reason": "too_large", "limit_bytes": 5242880 }
+    },
+    {
+      "id": "unsupported-image-mime-svg-sends-as-attachment",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "image_formats": ["image/png", "image/jpeg", "image/gif", "image/webp"],
+          "image_max_bytes": 5242880,
+          "max_count": 10
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "diagram.svg", "mime": "image/svg+xml", "size_bytes": 12000, "as_file": false }
+      },
+      "expected": { "ok": true, "part": "attachment" }
+    },
+    {
+      "id": "large-pdf-within-domain-limit-sends-as-attachment",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "image_formats": ["image/png", "image/jpeg", "image/gif", "image/webp"],
+          "image_max_bytes": 5242880,
+          "max_count": 10
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 2,
+        "file": { "name": "spec.pdf", "mime": "application/pdf", "size_bytes": 26214400, "as_file": false }
+      },
+      "expected": { "ok": true, "part": "attachment" }
+    },
+    {
+      "id": "pdf-rejected-when-agent-only-accepts-images",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": false,
+          "image_formats": ["image/png", "image/jpeg"],
+          "image_max_bytes": 5242880,
+          "max_count": 10
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "spec.pdf", "mime": "application/pdf", "size_bytes": 102400, "as_file": false }
+      },
+      "expected": { "ok": false, "reason": "unsupported" }
+    },
+    {
+      "id": "file-exceeding-domain-limit-rejected-too-large",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "image_max_bytes": 5242880,
+          "max_count": 10
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "archive.tar.gz", "mime": "application/gzip", "size_bytes": 629145600, "as_file": false }
+      },
+      "expected": { "ok": false, "reason": "too_large", "limit_bytes": 524288000 }
+    },
+    {
+      "id": "file-exceeding-capability-max-bytes-fallback-rejected",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "max_bytes": 10485760,
+          "max_count": 4
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "dump.log", "mime": "text/plain", "size_bytes": 12582912, "as_file": false }
+      },
+      "expected": { "ok": false, "reason": "too_large", "limit_bytes": 10485760 }
+    },
+    {
+      "id": "session-without-attachment-capability-rejected-unsupported",
+      "description": "Plain shell sessions omit input.attachments@1.",
+      "input": {
+        "capabilities": null,
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 0,
+        "file": { "name": "note.txt", "mime": "text/plain", "size_bytes": 128, "as_file": false }
+      },
+      "expected": { "ok": false, "reason": "unsupported" }
+    },
+    {
+      "id": "exceeding-capability-max-count-rejected-too-many",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "max_bytes": 10485760,
+          "max_count": 4
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 4,
+        "file": { "name": "fifth.txt", "mime": "text/plain", "size_bytes": 128, "as_file": false }
+      },
+      "expected": { "ok": false, "reason": "too_many" }
+    },
+    {
+      "id": "exceeding-product-max-10-rejected-too-many",
+      "input": {
+        "capabilities": {
+          "images": true,
+          "files": true,
+          "max_count": 20
+        },
+        "domain_attachment_max_bytes": 524288000,
+        "existing_count": 10,
+        "file": { "name": "eleventh.txt", "mime": "text/plain", "size_bytes": 128, "as_file": false }
+      },
+      "expected": { "ok": false, "reason": "too_many" }
+    }
+  ]
+}

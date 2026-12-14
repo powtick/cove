@@ -1,0 +1,177 @@
+// Types and small helpers of the node's terminal layer, kept apart from the state machine in sessions.ts.
+import type { ScreenSnapshot } from "@agent-bridge/term";
+
+import type { Scheduler } from "../../platform/clock.js";
+import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS } from "../../shared/constants.js";
+import type { Logger } from "../../shared/log.js";
+import { TERMINAL_SESSION_LABEL, type TerminalHost, type TerminalRecord } from "../terminal-hosts/host.js";
+import { NodeTerminal } from "./emulator.js";
+import type { TerminalRecords, TerminalSessionRecord, TerminalSetupMeta } from "./records.js";
+
+export interface StartTerminalParams {
+  readonly session: string;
+  readonly agent: string;
+  readonly run: string;
+  readonly workspaceId?: string;
+  readonly subdir?: string;
+  readonly nativeId?: string;
+  readonly setup?: TerminalSetupMeta;
+  /** When false (default), a program that already exited before we attached fails `start()`. */
+  readonly allowImmediateExit?: boolean;
+  readonly program: string;
+  readonly args: readonly string[];
+  readonly cwd?: string;
+  readonly env: Readonly<Record<string, string>>;
+  readonly cols: number;
+  readonly rows: number;
+}
+
+export interface StartedTerminal {
+  readonly pid?: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly alive: boolean;
+  readonly exitCode?: number;
+  readonly signal?: number | string;
+  /** What the host painted when we attached; empty for a fresh terminal. */
+  readonly firstScreen: Uint8Array;
+  readonly snapshot: ScreenSnapshot;
+}
+
+export interface ReattachedTerminal {
+  readonly session: string;
+  readonly record: TerminalSessionRecord;
+  readonly cols: number;
+  readonly rows: number;
+  readonly alive: boolean;
+  readonly exitCode?: number;
+  readonly signal?: number | string;
+  readonly firstScreen: Uint8Array;
+  readonly snapshot: ScreenSnapshot;
+}
+
+export interface TerminalSessionCallbacks {
+  readonly onOutput?: (session: string, bytes: Uint8Array, snapshot: ScreenSnapshot) => void;
+  readonly onResized?: (session: string, cols: number, rows: number, snapshot: ScreenSnapshot) => void;
+  /** The screen was rebuilt from the host's paint (after its restart); no output was forwarded for it. */
+  readonly onSnapshot?: (session: string, snapshot: ScreenSnapshot) => void;
+  /** The host came back after a start that could not reach it: these sessions can be opened now. */
+  readonly onReattached?: (terminal: ReattachedTerminal) => void;
+  /** A complete startup listing is available, even if no terminal survived. */
+  readonly onStartupInventory?: () => void;
+  /** The program ended; a promise it returns settles (never rejects) once the session's exit was handled. */
+  readonly onExited?: (session: string, info: { readonly run?: string; readonly shellSession?: string; readonly exitCode?: number; readonly signal?: number | string }) => Promise<void> | void;
+}
+
+export interface SessionTerminalsOptions {
+  readonly records: TerminalRecords;
+  readonly host: TerminalHost;
+  readonly scheduler: Scheduler;
+  readonly callbacks?: TerminalSessionCallbacks;
+  readonly log?: Logger;
+}
+
+/** What a host reported about an exit, without its other fields. */
+export type ExitFacts = { readonly exitCode?: number; readonly signal?: number | string };
+
+/** The exit information a host reported, without its other fields. */
+export function exitInfo(info: ExitFacts): ExitFacts {
+  return {
+    ...(info.exitCode === undefined ? {} : { exitCode: info.exitCode }),
+    ...(info.signal === undefined ? {} : { signal: info.signal }),
+  };
+}
+
+/** Why a session closed, in the form the bridge reports (`exit:<code>` / `signal:<name>`). */
+export function exitReason(info: ExitFacts): string {
+  return info.signal !== undefined ? `signal:${info.signal}` : info.exitCode !== undefined ? `exit:${info.exitCode}` : "exited";
+}
+
+function sessionLabel(record: TerminalRecord): string | undefined {
+  const session = record.labels[TERMINAL_SESSION_LABEL];
+  return session !== undefined && session.length > 0 ? session : undefined;
+}
+
+/** The host's records keyed by the Cove session they belong to. */
+export function terminalsBySession(records: readonly TerminalRecord[], local: readonly TerminalSessionRecord[]): Map<string, TerminalRecord> {
+  const out = new Map<string, TerminalRecord>();
+  const external = new Map(local.filter((r) => r.foreground_pid !== undefined).map((r) => [r.terminal, r]));
+  for (const record of records) {
+    const session = sessionLabel(record);
+    if (session !== undefined) out.set(session, record);
+    const agent = external.get(record.terminal);
+    if (agent && agent.shell_session === session) out.set(agent.session, record);
+  }
+  return out;
+}
+
+/**
+ * Whether the live host terminal still runs the program this record started. A kept terminal (herdr-app
+ * turns keep on when it adopts one) is replaced by a recovery shell in place after a loss, at the same
+ * address but with a new pid; `signaled` means it is still waiting for that shell.
+ */
+export function sameProgram(record: TerminalSessionRecord, match: TerminalRecord): boolean {
+  if (match.state !== "live") return false;
+  if (record.foreground_pid !== undefined && (record.foreground_pid !== match.foreground?.pid || sessionLabel(match) !== record.shell_session)) return false;
+  if (match.keep === true && match.reason === "signaled") return false;
+  return record.pid === undefined || match.pid === undefined || record.pid === match.pid;
+}
+
+export function isGone(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "kind" in error && (error.kind === "finished" || error.kind === "not_found");
+}
+
+export function mergeExit(first: ExitFacts, second: ExitFacts): ExitFacts {
+  const exitCode = second.exitCode ?? first.exitCode;
+  const signal = second.signal ?? first.signal;
+  return {
+    ...(exitCode === undefined ? {} : { exitCode }),
+    ...(signal === undefined ? {} : { signal }),
+  };
+}
+
+/** A blank screen of the given size, for a session whose terminal is already gone. */
+export function emptySnapshot(cols: number, rows: number): ScreenSnapshot {
+  const screen = new NodeTerminal(cols, rows);
+  const snapshot = screen.snapshot();
+  screen.dispose();
+  return snapshot;
+}
+
+/** The node's record of a terminal it started for a session. */
+export function recordFor(params: StartTerminalParams, hostRecord: TerminalRecord): TerminalSessionRecord {
+  return {
+    session: params.session,
+    terminal: hostRecord.terminal,
+    ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }),
+    agent: params.agent,
+    run: params.run,
+    ...(params.workspaceId === undefined ? {} : { workspace_id: params.workspaceId }),
+    ...(params.cwd === undefined ? {} : { cwd: params.cwd }),
+    ...(params.subdir === undefined ? {} : { subdir: params.subdir }),
+    ...(params.nativeId === undefined ? {} : { native_id: params.nativeId }),
+    ...(params.setup === undefined ? {} : { setup: params.setup }),
+  };
+}
+
+/** The program was already gone when we first looked: an immediate exit, unless the caller allows one. */
+export function beforeAttachExit(params: StartTerminalParams, hostRecord: TerminalRecord, snapshot: ScreenSnapshot): StartedTerminal {
+  const ended = exitInfo(hostRecord);
+  if (params.allowImmediateExit !== true) throw new Error(`agent exited during startup (${ended.signal === undefined ? `exit code ${ended.exitCode ?? 0}` : `signal ${ended.signal}`})`);
+  return {
+    ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }),
+    cols: hostRecord.cols,
+    rows: hostRecord.rows,
+    alive: false,
+    ...ended,
+    firstScreen: new Uint8Array(),
+    snapshot,
+  };
+}
+
+export function deadTerminal(record: TerminalSessionRecord, match: TerminalRecord | undefined): ReattachedTerminal {
+  const ended = match === undefined ? {} : exitInfo(match);
+  const cols = match?.cols ?? NODE_DEFAULT_COLS;
+  const rows = match?.rows ?? NODE_DEFAULT_ROWS;
+  return { session: record.session, record, cols, rows, alive: false, ...ended, firstScreen: new Uint8Array(), snapshot: emptySnapshot(cols, rows) };
+}

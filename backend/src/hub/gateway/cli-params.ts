@@ -1,0 +1,74 @@
+// Resolve only CLI references. App calls, node-authenticated caller ids and issued letter ids keep their wire meaning.
+import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
+import { addressCliSession } from "../../ops/cli-session.js";
+import { isCliAbpMethod, OPS } from "../../ops/index.js";
+import type { SqlRunner } from "../../platform/db.js";
+import { cliLaunchMode } from "../../shared/agent-modes.js";
+import { resolveSessionRef } from "../db/repos/session-names.js";
+import { jsonObject, type NodeDeps } from "../handlers/context.js";
+import { type Outcome, ok } from "../outcome.js";
+import { resolveProviderRef } from "../services/repo.js";
+import { sessionSummary } from "../sessions/model.js";
+import { isOpName } from "./calls.js";
+import { cliAnswer } from "./cli-answer.js";
+import { cliCreateParams, cliRepoBranchesParams, cliWorktreeCreateParams } from "./cli-places.js";
+import { stringOf } from "./frames.js";
+import type { Principal } from "./policy/index.js";
+
+export async function cliParams(deps: NodeDeps & { db: SqlRunner }, principal: Principal, method: string, params: JsonValue): Promise<Outcome<JsonValue>> {
+  const { db } = deps;
+  if (method === "session/create") {
+    const create = await cliCreateParams(deps, principal, params);
+    return create.ok ? ok(jsonObject(create.value)) : create;
+  }
+  if (!isJsonObject(params)) return ok(params);
+  // The CLI names a repository by a directory; a raw call may still name the workspace.
+  if (method === "repo/branches" && "cwd" in params) {
+    const branches = await cliRepoBranchesParams(db, principal, params);
+    return branches.ok ? ok(jsonObject(branches.value)) : branches;
+  }
+  if (method === "worktree/create" && "cwd" in params) {
+    const made = await cliWorktreeCreateParams(db, principal, params);
+    return made.ok ? ok(jsonObject(made.value)) : made;
+  }
+  if (isOpName(method)) {
+    const spec = OPS[method];
+    if (!spec.callers.includes("cli") || !spec.params.safeParse(params).success) return ok(params);
+  } else if (!isCliAbpMethod(method)) return ok(params);
+  const refs = await resolveCliRefs(db, method, params);
+  return method === "interaction/respond" && refs.ok ? cliAnswer(db, refs.value) : refs;
+}
+
+async function resolveCliRefs(db: SqlRunner, method: string, params: JsonObject): Promise<Outcome<JsonObject>> {
+  let addressed = params;
+  const session = stringOf(params, "session");
+  if (session !== undefined) {
+    const id = await resolveSessionRef(db, session);
+    if (!id.ok) return id;
+    if (id.value !== session) addressed = addressCliSession(method, params, id.value);
+    if (method === "session/resume") return ok(await cliResumeParams(db, id.value, addressed));
+  }
+  const by = method === "session/list" ? stringOf(params, "by") : undefined;
+  if (by !== undefined && by !== "me") {
+    const creator = await resolveSessionRef(db, by);
+    if (!creator.ok) return creator;
+    addressed = { ...addressed, by: creator.value };
+  }
+  return ok(addressed);
+}
+
+async function cliResumeParams(db: SqlRunner, session: string, params: JsonObject): Promise<JsonObject> {
+  const service = stringOf(params, "service");
+  const config = isJsonObject(params.config) ? params.config : undefined;
+  const mode = stringOf(config, "mode");
+  const mapBypass = mode === "bypass";
+  if (service === undefined && !mapBypass) return params;
+  const summary = await sessionSummary(db, session);
+  if (!summary) return params;
+  const agent = summary.agent.id;
+  return {
+    ...params,
+    ...(service !== undefined && { service: await resolveProviderRef(db, agent, service) }),
+    ...(mapBypass && { config: { ...config, mode: cliLaunchMode(agent, mode) ?? mode } }),
+  };
+}

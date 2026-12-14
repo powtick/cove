@@ -1,0 +1,8 @@
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h5","status":200,"headers":{},"body":""}
+{"type":"terminal_write","session":"01a26c85-e964-7fc0-8cdc-43a0f97cb973","bytes":"G1syMDB+L2V4aXQbWzIwMX4="}
+{"type":"terminal_write","session":"01a26c85-e964-7fc0-8cdc-43a0f97cb973","bytes":"DQ=="}
+{"type":"hook_response","hook_id":"h6","status":200,"headers":{},"body":""}

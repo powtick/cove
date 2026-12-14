@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Answer.json",
+  "type": "object",
+  "properties": {
+    "question": {
+      "type": "string",
+      "description": "`Question.id`."
+    },
+    "options": {
+      "description": "Chosen option ids: one for `single`, any number for `multi`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "text": {
+      "description": "Free text.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "question"
+  ],
+  "description": "The answer to one question."
+}

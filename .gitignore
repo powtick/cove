@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.pyc
+
+# Node / Bun
+node_modules/
+# Release output (desktop/dist/ and dist/ios/) and exported copies
+dist/
+*.app/
+*.dmg
+*.xcarchive/
+*.ipa
+# electron-vite build output
+desktop/out/
+*.tsbuildinfo
+*.bun-build
+
+# Swift / Xcode
+.build/
+.swiftpm/
+*.xcodeproj/
+DerivedData/
+# Per-user release and signing settings
+release.xcconfig
+apple/Local.xcconfig
+*.p8
+*.pem
+*.p12
+*.key
+
+# OS
+.DS_Store
+
+# Local developer runs
+.cove-dev/
+.abp-dev/
+# Browser automation scratch output
+.playwright-mcp/

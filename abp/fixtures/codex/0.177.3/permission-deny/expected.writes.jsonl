@@ -1,0 +1,9 @@
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h5","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h6","status":200,"headers":{},"body":""}
+{"type":"terminal_write","session":"01a26c75-8c65-7f5b-a350-e3751858f024","bytes":"G1syNzsxOjF1"}
+{"type":"hook_response","hook_id":"h7","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h8","status":200,"headers":{},"body":""}

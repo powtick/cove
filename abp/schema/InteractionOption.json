@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InteractionOption.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Derived from the normalized option text, so the same option keeps its id when shown again."
+    },
+    "label": {
+      "type": "string",
+      "description": "Text as shown."
+    },
+    "kind": {
+      "$ref": "OptionKind.json"
+    },
+    "description": {
+      "type": "string"
+    },
+    "persists": {
+      "description": "Choosing it writes the user's or project's configuration; a client must say so and send `allow_persist`.",
+      "type": "boolean"
+    },
+    "requires_text": {
+      "description": "Choosing it needs a text in `reason` (for example what to change in a plan).",
+      "type": "boolean"
+    },
+    "next_mode": {
+      "description": "For plan approval: the permission mode entered after approving.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "label",
+    "kind"
+  ],
+  "description": "One choice of an interaction."
+}

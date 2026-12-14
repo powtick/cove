@@ -1,0 +1,47 @@
+/* Only the visible line travels. Leave the section spacing and the phone's hit target in the list. */
+.tree-scroll [data-project-drag],
+.scroller [data-project-drag] {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  z-index: 2;
+  pointer-events: none;
+  height: auto;
+  min-height: 0;
+  box-shadow: var(--shadow-xs);
+}
+
+/* Paint the row tint over its own list background so text underneath never shows through. */
+.tree-scroll [data-project-drag] {
+  padding-block: var(--spacing-tight);
+  border-radius: 0;
+  background: linear-gradient(var(--color-sel), var(--color-sel)), var(--color-side);
+}
+
+.scroller [data-project-drag] {
+  padding-block: 0;
+  background: linear-gradient(var(--color-fill2), var(--color-fill2)), var(--color-win);
+}
+
+/* The device label sits on two stacked tints while lifted. */
+.tree-scroll [data-project-drag] .h-tag,
+.scroller [data-project-drag] .machine-tag {
+  color: var(--color-text2);
+}
+
+[data-project-source] {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tree-scroll[data-project-sorting] [role="none"],
+  .tree-scroll[data-project-stepping] [role="none"],
+  .tree-scroll [data-project-settling] {
+    transition: transform var(--duration-fast) var(--ease-out); /* motion: Drag-reordering projects (desktop sidebar) */
+  }
+
+  .scroller[data-project-sorting] [data-key],
+  .scroller [data-project-settling] {
+    transition: transform var(--duration-fast) var(--ease-out); /* motion: Drag-reordering projects (iPhone home) */
+  }
+}

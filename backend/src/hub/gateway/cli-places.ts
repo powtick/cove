@@ -1,0 +1,143 @@
+// Turn the CLI's device and directory into ordinary params before dispatch through the gateway: the session's place
+// for `session/create`, the repository for `repo/branches` and `worktree/create`.
+import { posix } from "node:path";
+import type { JsonValue } from "@agent-bridge/protocol";
+import { CliCreateParamsSchema } from "../../ops/cli-create.js";
+import { type CliHere, CliRepoBranchesParamsSchema, CliWorktreeCreateParamsSchema } from "../../ops/cli-worktree.js";
+import type { NewWorktree, OpParams, Place } from "../../ops/index.js";
+import type { SqlRunner } from "../../platform/db.js";
+import { cliLaunchMode } from "../../shared/agent-modes.js";
+import { RepoDiscoverResultSchema } from "../../shared/schemas/node.js";
+import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
+import { nodeDeviceByRef } from "../db/repos/nodes.js";
+import { workspacesOf } from "../db/repos/workspaces.js";
+import type { NodeDeps } from "../handlers/context.js";
+import { forwardToNode } from "../handlers/worktrees.js";
+import { type Outcome, ok, refuse } from "../outcome.js";
+import { resolveProviderRef } from "../services/repo.js";
+import { deviceOf, type Principal } from "./policy/principal.js";
+
+interface Root {
+  root: string;
+  workspace: CoveWorkspace;
+  worktree?: string;
+}
+
+interface Directory extends Root {
+  subdir: string;
+}
+
+/** Nested repositories and linked checkouts belong to the closest registered root. */
+function closestDirectory(workspaces: readonly CoveWorkspace[], cwd: string): Directory | undefined {
+  let closest: Directory | undefined;
+  for (const workspace of workspaces) {
+    const roots: Root[] = workspace.kind === "dir" ? [{ root: workspace.path, workspace }] : workspace.worktrees.map((wt) => ({ root: wt.path, workspace, worktree: wt.id }));
+    for (const root of roots) {
+      const subdir = posix.relative(root.root, cwd);
+      if (subdir === ".." || subdir.startsWith("../") || posix.isAbsolute(subdir)) continue;
+      if (closest === undefined || root.root.length > closest.root.length) closest = { ...root, subdir };
+    }
+  }
+  return closest;
+}
+
+type WantedWorktree = Omit<NewWorktree, "workspace">;
+
+/** A plain directory has no branches and no worktrees but itself; Cove does not `git init` it. */
+function notARepo(dir: Directory): Outcome<never> {
+  return refuse("not_a_repo", { message: `${dir.workspace.path} is not a git repository, so it has no branches or worktrees` });
+}
+
+/** A new worktree in the directory's repository; a new branch is based on the directory's branch unless named. */
+function newWorktreeIn(dir: Directory, wanted: WantedWorktree): Outcome<NewWorktree> {
+  if (dir.workspace.kind !== "git") return notARepo(dir);
+  const branch = wanted.branch ?? {};
+  const here = dir.workspace.worktrees.find((wt) => wt.id === dir.worktree)?.branch;
+  // A detached checkout has no branch: the node bases it on the repository's current branch.
+  if ("existing" in branch || branch.base !== undefined || here === undefined) return ok({ ...wanted, workspace: dir.workspace.id });
+  return ok({ ...wanted, workspace: dir.workspace.id, branch: { ...branch, base: here } });
+}
+
+/** A worktree of the directory's repository, by id or name. */
+function worktreeIn(dir: Directory, ref: string): Outcome<string> {
+  if (dir.workspace.kind !== "git") return notARepo(dir);
+  const byId = dir.workspace.worktrees.find((wt) => wt.id === ref);
+  if (byId !== undefined) return ok(byId.id);
+  const named = dir.workspace.worktrees.filter((wt) => wt.name === ref);
+  if (named.length > 1) return refuse("conflict");
+  return named[0] === undefined ? refuse("not_found") : ok(named[0].id);
+}
+
+function placeAt(dir: Directory, where: { readonly worktree?: string | undefined; readonly new_worktree?: WantedWorktree | undefined }): Outcome<{ place: Place; subdir?: string }> {
+  if (where.new_worktree !== undefined) {
+    const made = newWorktreeIn(dir, where.new_worktree);
+    return made.ok ? ok({ place: { new_worktree: made.value } }) : made;
+  }
+  if (where.worktree !== undefined) {
+    const found = worktreeIn(dir, where.worktree);
+    return found.ok ? ok({ place: { worktree: found.value } }) : found;
+  }
+  const place: Place = dir.worktree !== undefined ? { worktree: dir.worktree } : { workspace: dir.workspace.id };
+  return ok({ place, ...(dir.subdir === "" ? {} : { subdir: dir.subdir }) });
+}
+
+/** The device the CLI names (`--on`), or the caller's own. */
+async function cliDevice(db: SqlRunner, principal: Principal, target: string | undefined): Promise<string | undefined> {
+  return target === undefined ? deviceOf(principal) : nodeDeviceByRef(db, target);
+}
+
+/** The directory the CLI runs in on that device: its physical path when the device is the caller's own. */
+function cliCwd(principal: Principal, device: string, here: { readonly cwd: string; readonly local_cwd?: string | undefined }): string {
+  return device === deviceOf(principal) ? (here.local_cwd ?? here.cwd) : here.cwd;
+}
+
+/** The registered root the CLI's directory is in, on the device it names. */
+async function cliDirectory(db: SqlRunner, principal: Principal, here: CliHere): Promise<Outcome<Directory>> {
+  const device = await cliDevice(db, principal, here.device);
+  if (device === undefined) return refuse("not_found");
+  const closest = closestDirectory(await workspacesOf(db, device), cliCwd(principal, device, here));
+  return closest === undefined ? refuse("not_found") : ok(closest);
+}
+
+export async function cliCreateParams(deps: NodeDeps & { db: SqlRunner }, principal: Principal, raw: JsonValue): Promise<Outcome<OpParams<"session/create">>> {
+  const { db } = deps;
+  const parsed = CliCreateParamsSchema.safeParse(raw);
+  if (!parsed.success || parsed.data.agent === undefined) return refuse("invalid_params");
+  const { device: target, agent, place, ...rest } = parsed.data;
+  const mode = cliLaunchMode(agent, rest.config?.mode);
+  if (mode !== undefined) rest.config = { ...rest.config, mode };
+  if (rest.service !== undefined) rest.service = await resolveProviderRef(db, agent, rest.service);
+  const device = await cliDevice(db, principal, target);
+  if (device === undefined) return refuse("not_found");
+  if (!("cwd" in place)) return ok({ ...rest, device, agent, place });
+  if (rest.subdir !== undefined || (place.worktree !== undefined && place.new_worktree !== undefined)) return refuse("invalid_params");
+  const cwd = cliCwd(principal, device, place);
+  let dir = closestDirectory(await workspacesOf(db, device), cwd);
+  if (dir === undefined) {
+    const found = await forwardToNode(deps, { device, op: "repo/discover", result: RepoDiscoverResultSchema, params: { cwd } });
+    if (!found.ok) return found;
+    const registered = found.value.result;
+    dir = closestDirectory([registered.workspace], registered.cwd);
+    if (dir === undefined) return refuse("not_found");
+  }
+  const where = placeAt(dir, place);
+  return where.ok ? ok({ ...rest, device, agent, ...where.value }) : where;
+}
+
+export async function cliRepoBranchesParams(db: SqlRunner, principal: Principal, raw: JsonValue): Promise<Outcome<OpParams<"repo/branches">>> {
+  const parsed = CliRepoBranchesParamsSchema.safeParse(raw);
+  if (!parsed.success) return refuse("invalid_params");
+  const { device: _device, cwd: _cwd, local_cwd: _local, ...rest } = parsed.data;
+  const dir = await cliDirectory(db, principal, parsed.data);
+  return dir.ok ? ok({ ...rest, workspace: dir.value.workspace.id }) : dir;
+}
+
+export async function cliWorktreeCreateParams(db: SqlRunner, principal: Principal, raw: JsonValue): Promise<Outcome<OpParams<"worktree/create">>> {
+  const parsed = CliWorktreeCreateParamsSchema.safeParse(raw);
+  if (!parsed.success) return refuse("invalid_params");
+  const { device: _device, cwd: _cwd, local_cwd: _local, request_id, ...wanted } = parsed.data;
+  const dir = await cliDirectory(db, principal, parsed.data);
+  if (!dir.ok) return dir;
+  const made = newWorktreeIn(dir.value, wanted);
+  return made.ok ? ok({ ...made.value, request_id }) : made;
+}

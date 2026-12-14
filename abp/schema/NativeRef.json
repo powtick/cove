@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "NativeRef.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The agent's own session id."
+    },
+    "confidence": {
+      "type": "string",
+      "description": "`assigned` (given at launch, not seen in a record yet), `confirmed` (seen in a hook or record that matches this terminal), `inferred` (guessed from directories and times). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `inferred`.",
+      "examples": [
+        "assigned",
+        "confirmed",
+        "inferred"
+      ]
+    },
+    "previous": {
+      "description": "Native ids this session used before, oldest first.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "id",
+    "confidence"
+  ],
+  "description": "The agent's own session id. May arrive late and may change (`/clear`, resume within the process)."
+}

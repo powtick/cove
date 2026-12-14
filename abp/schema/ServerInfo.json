@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ServerInfo.json",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Bridge name."
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "description": "Bridge identification, for logs and display."
+}

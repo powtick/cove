@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HookTarget.json",
+  "type": "object",
+  "properties": {
+    "scope": {
+      "type": "string",
+      "enum": [
+        "launch",
+        "user",
+        "workspace"
+      ],
+      "description": "For one launch only, for the user (global), or for one workspace."
+    },
+    "path": {
+      "description": "For `user` and `workspace`: the configuration file, absolute.",
+      "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "json",
+        "toml"
+      ]
+    },
+    "needs_trust": {
+      "description": "After installing, the user must trust the hooks once inside the agent.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "scope",
+    "format"
+  ],
+  "description": "Where an adapter's hooks can be delivered."
+}

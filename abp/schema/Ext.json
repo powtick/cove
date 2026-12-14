@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Ext.json",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^_[a-z][a-z0-9_]*$"
+  },
+  "additionalProperties": {
+    "$ref": "JsonValue.json"
+  },
+  "description": "Extension data, keyed by namespace `_<ns>`. Carried verbatim: ABP never reads or changes it. Receivers ignore namespaces they do not know."
+}

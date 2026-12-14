@@ -1,0 +1,186 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { generateKeyPairSync } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { RELEASE_REPOSITORY } from "@cove/backend/release";
+
+const issuer = "00000000-0000-0000-0000-000000000001";
+const id = "TEST000002";
+const team = "TEST000001";
+const prefix = "org.example";
+const cert = Buffer.from([0, 255, 4, 42, 7]);
+const password = 'password with spaces, $dollar, "quotes" and \\slashes';
+const pem = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+
+let home: string;
+let dir: string;
+let output: string;
+let file: string;
+
+function fake(name: string, script: string) {
+  writeFileSync(join(home, name), `#!/bin/sh\nset -eu\n${script}\n`, { mode: 0o700 });
+}
+
+beforeEach(() => {
+  home = realpathSync(mkdtempSync(join(tmpdir(), "cove signing ")));
+  dir = join(home, "cove-app-signing");
+  output = join(home, "outputs");
+  file = join(home, "Developer ID.p12");
+  writeFileSync(file, cert);
+  const config = join(home, ".config", "cove");
+  mkdirSync(config, { recursive: true });
+  writeFileSync(
+    join(config, "release.xcconfig"),
+    `DEVELOPMENT_TEAM = ${team}
+COVE_BUNDLE_ID_PREFIX = ${prefix}
+COVE_ASC_ISSUER_ID = ${issuer}
+COVE_ASC_GROUP_ID = internal
+COVE_NOTARY_PROFILE = do-not-upload
+`,
+  );
+  const keys = join(home, ".appstoreconnect", "private_keys");
+  mkdirSync(keys, { recursive: true });
+  writeFileSync(join(keys, `AuthKey_${id}.p8`), pem);
+});
+
+afterEach(() => rmSync(home, { recursive: true, force: true }));
+
+function run(script: string, arg: string, env: NodeJS.ProcessEnv = {}, stdin = "") {
+  // The PATH contains only our fakes. Even a missing stub cannot reach the real gh or security.
+  const result = Bun.spawnSync([process.execPath, "--conditions=source", join(import.meta.dir, script), arg], {
+    env: { HOME: home, PATH: home, RUNNER_TEMP: home, GITHUB_OUTPUT: output, ...env },
+    stdin: Buffer.from(stdin),
+  });
+  const log = result.stdout.toString() + result.stderr.toString();
+  for (const value of [password, pem.trim(), cert.toString("base64"), issuer, id, team, prefix, "do-not-upload"]) expect(log).not.toContain(value);
+  return { log, status: result.exitCode };
+}
+
+function bootstrap(pass = password, env: NodeJS.ProcessEnv = {}) {
+  writeFileSync(join(home, "expected"), password, { mode: 0o600 });
+  fake(
+    "openssl",
+    `
+[ "$#" = 6 ] && [ "$1 $2 $3 $4 $5 $6" = "pkcs12 -in $HOME/Developer ID.p12 -noout -passin stdin" ] || exit 10
+IFS= read -r value
+[ "$value" = "$(/bin/cat "$HOME/expected")" ] || exit 11
+`,
+  );
+  fake(
+    "gh",
+    `
+printf '%s\\n' "$*" >> "$HOME/calls"
+[ "$2" = set ] && [ "$4 $5 $6 $7" = "--env release --repo github.com/${RELEASE_REPOSITORY}" ] && [ "$#" = 7 ] || exit 12
+/bin/cat > "$HOME/$1-$3"
+/bin/cat "$HOME/$1-$3" >&2
+[ "$3" != "$FAIL" ] || exit 13
+`,
+  );
+  return run("upload-app-secrets.ts", file, { FAIL: "", ...env }, pass);
+}
+
+test("bootstrap only sends the release allowlist over stdin to the intended GitHub environment", () => {
+  const { status, log } = bootstrap(`${password}\n`);
+  expect(log).toContain("Configured app signing");
+  expect(status).toBe(0);
+  const expected = {
+    "variable-DEVELOPMENT_TEAM": team,
+    "variable-COVE_BUNDLE_ID_PREFIX": prefix,
+    "variable-COVE_ASC_ISSUER_ID": issuer,
+    "variable-COVE_ASC_KEY_ID": id,
+    "variable-COVE_ASC_GROUP_ID": "internal",
+    "secret-COVE_ASC_PRIVATE_KEY": pem,
+    "secret-COVE_MAC_P12_BASE64": cert.toString("base64"),
+    "secret-COVE_MAC_P12_PASSWORD": password,
+  };
+  const args = readFileSync(join(home, "calls"), "utf8").trim().split("\n");
+  expect(args).toHaveLength(Object.keys(expected).length + 1);
+  const artifactKey = readFileSync(join(home, "secret-COVE_RELEASE_ARTIFACT_KEY"), "utf8");
+  expect(artifactKey).toMatch(/^[0-9a-f]{64}$/);
+  expect(log).not.toContain(artifactKey);
+  expect(args.join(" ")).not.toContain(artifactKey);
+  for (const [name, value] of Object.entries(expected)) {
+    const [kind, key] = name.split("-");
+    expect(args).toContain(`${kind} set ${key} --env release --repo github.com/${RELEASE_REPOSITORY}`);
+    expect(readFileSync(join(home, name), "utf8")).toBe(value);
+  }
+});
+
+test("bootstrap checks the password before writing anything and stops on the first gh failure without leaking stderr", () => {
+  for (const invalid of ["", "wrong", "line\nbreak"]) {
+    expect(bootstrap(invalid).status).toBe(1);
+    expect(existsSync(join(home, "calls"))).toBe(false);
+  }
+  const failure = bootstrap(password, { FAIL: "COVE_ASC_PRIVATE_KEY" });
+  expect(failure.status).toBe(1);
+  expect(failure.log).toContain("Could not set release secret COVE_ASC_PRIVATE_KEY");
+  expect(existsSync(join(home, "secret-COVE_MAC_P12_BASE64"))).toBe(false);
+});
+
+function runner(action: string, pass = password) {
+  fake(
+    "security",
+    `
+[ "$#" = 1 ] && [ "$1" = -i ] || exit 20
+[ -z "\${COVE_MAC_P12_PASSWORD-}\${COVE_MAC_P12_BASE64-}\${COVE_ASC_PRIVATE_KEY-}" ] || exit 21
+IFS= read -r line
+printf '%s\\n' "$line" >> "$HOME/security.log"
+echo "$line" >&2
+case "$line" in
+  create-keychain*) : > "$HOME/cove-app-signing/cove.keychain-db" ;;
+  import*) /bin/cat "$HOME/cove-app-signing/identity.p12" > "$HOME/imported"
+           [ ! -f "$HOME/reject" ] || exit 22 ;;
+esac
+`,
+  );
+  return run("signing.ts", action, {
+    GITHUB_ACTIONS: "true",
+    ...(action === "cleanup" ? {} : { COVE_ASC_PRIVATE_KEY: pem }),
+    ...(action === "mac" ? { COVE_MAC_P12_PASSWORD: pass, COVE_MAC_P12_BASE64: cert.toString("base64") } : {}),
+  });
+}
+
+test("runner imports an encrypted identity through security stdin, masks the keychain password and deletes the temporary credentials", () => {
+  const { status, log } = runner("mac");
+  expect(status).toBe(0);
+  expect(log).toMatch(/^::add-mask::[0-9a-f]{64}\n$/);
+  const unlock = log.trim().slice("::add-mask::".length);
+  const keychain = join(dir, "cove.keychain-db");
+  const path = join(dir, "AuthKey.p8");
+  expect(readFileSync(output, "utf8")).toBe(`key_path=${path}\n`);
+  expect(readFileSync(path, "utf8")).toBe(pem);
+  expect(statSync(dir).mode & 0o777).toBe(0o700);
+  expect(statSync(path).mode & 0o777).toBe(0o600);
+  expect(readFileSync(join(home, "imported"))).toEqual(cert);
+  expect(existsSync(join(dir, "identity.p12"))).toBe(false);
+  expect(runner("cleanup").status).toBe(0);
+  expect(existsSync(dir)).toBe(false);
+  const commands = readFileSync(join(home, "security.log"), "utf8").trim().split("\n");
+  expect(commands.map((line) => line.split(" ")[0])).toEqual(["create-keychain", "set-keychain-settings", "unlock-keychain", "import", "set-key-partition-list", "delete-keychain"]);
+  expect(commands[0]).toContain(`"-p" "${unlock}" "${keychain}"`);
+  expect(commands[3]).toContain(`"-P" ${JSON.stringify(password)}`);
+  expect(commands[3]).not.toContain('"-A"');
+  expect(commands[4]).toContain(`"-k" "${unlock}" "${keychain}"`);
+  expect(commands[5]).toBe(`delete-keychain "${keychain}"`);
+});
+
+test("a failed import keeps no .p12, emits no key path and still permits cleanup", () => {
+  writeFileSync(join(home, "reject"), "");
+  expect(runner("mac").log).toContain("security import failed");
+  expect(existsSync(output)).toBe(false);
+  expect(existsSync(join(dir, "identity.p12"))).toBe(false);
+  expect(runner("cleanup").status).toBe(0);
+  expect(existsSync(dir)).toBe(false);
+  expect(runner("mac", "pass\nmalicious-command").status).toBe(1);
+  expect(readFileSync(join(home, "security.log"), "utf8")).not.toContain("malicious-command");
+  expect(runner("cleanup").status).toBe(0);
+});
+
+test("the iOS runner requires only the API key and never calls security", () => {
+  expect(runner("ios").status).toBe(0);
+  expect(readdirSync(dir)).toEqual(["AuthKey.p8"]);
+  expect(runner("cleanup").status).toBe(0);
+  expect(existsSync(dir)).toBe(false);
+  expect(existsSync(join(home, "security.log"))).toBe(false);
+});

@@ -1,0 +1,35 @@
+// SQL imports are embedded in the single-file hub. Only append new migrations.
+import { sha256Hex } from "../../../platform/crypto.js";
+import sql0 from "./0001_abp_store.sql" with { type: "text" };
+import sql1 from "./0002_core.sql" with { type: "text" };
+import sql2 from "./0003_updates.sql" with { type: "text" };
+import sql3 from "./0004_push.sql" with { type: "text" };
+
+export interface SchemaFile {
+  readonly name: string;
+  readonly sql: string;
+}
+
+export function loadSchemaFiles(): readonly SchemaFile[] {
+  return [
+    { name: "0001_abp_store.sql", sql: sql0 },
+    { name: "0002_core.sql", sql: sql1 },
+    { name: "0003_updates.sql", sql: sql2 },
+    { name: "0004_push.sql", sql: sql3 },
+  ];
+}
+
+export const SCHEMA_RANGE = { min: 4, max: 5 } as const;
+export const BASELINE = { version: 4, fingerprint: "1facd1e56682336a85dc22ea6f704dd7835f2a8d0b3ffc31f91321b2895bcff4" } as const;
+
+export function migrations(files: readonly SchemaFile[]) {
+  const ordered = files
+    .map(({ name, sql }) => {
+      const match = /^(\d{4})_[a-z0-9_]+\.sql$/.exec(name);
+      if (!match) throw new Error(`invalid migration name: ${name}`);
+      return { version: Number(match[1]), checksum: sha256Hex(sql), sql };
+    })
+    .sort((a, b) => a.version - b.version);
+  if (ordered.some((file, i) => file.version !== i + 1)) throw new Error("migration numbers must be consecutive from 0001");
+  return ordered;
+}

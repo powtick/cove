@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HistoryResult.json",
+  "type": "object",
+  "properties": {
+    "turns": {
+      "type": "array",
+      "items": {
+        "$ref": "Turn.json"
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "Item.json"
+      },
+      "description": "By `pos`, latest versions."
+    },
+    "interactions": {
+      "type": "array",
+      "items": {
+        "$ref": "Interaction.json"
+      }
+    },
+    "has_more_before": {
+      "type": "boolean"
+    },
+    "before": {
+      "type": "string"
+    },
+    "folds": {
+      "type": "array",
+      "items": {
+        "$ref": "TurnFold.json"
+      }
+    }
+  },
+  "required": [
+    "turns",
+    "items",
+    "interactions",
+    "has_more_before"
+  ],
+  "description": "Result of `session/history`: older turns, read from the store's projection."
+}

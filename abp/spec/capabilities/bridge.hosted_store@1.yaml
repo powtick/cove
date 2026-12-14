@@ -1,0 +1,87 @@
+id: bridge.hosted_store
+version: 1.0.0
+status: draft
+level: bridge
+summary: An aggregator keeps the store of some of its hosts, which keep only an outbox; their sessions, raw records and terminal logs included, are read from the aggregator, also while the host is away.
+
+requires:
+  - bridge.hosts@1
+
+adapter_requirements: none (only an aggregator declares it, when it hosts the store of at least one host; adapters never do)
+
+params: {}
+
+methods:
+  - hosts/list
+  - "store/open (on the store link, asked by the host's shipped store)"
+  - "store/ship (on the store link)"
+  - "store/read (on the store link)"
+notifications:
+  - hosts/changed
+  - session/reset
+events: []
+
+errors:
+  host_unreachable: A method that changes a hosted session (other than `session/set_meta`) or its terminal while its host cannot be reached, or `item/content` on a bridge-truncated field when no `contentDecoder` is configured; reads are answered from the store.
+  store_failed: On the store link, a read the aggregator's store cannot answer (retryable); to a client, a hosted session whose store cannot be read now (retryable).
+  invalid_params: On the store link, a record for a session another host shipped, or a link opened for another host.
+  unsupported_version: On the store link, no common protocol version.
+
+behavior:
+  - "`HostInfo.hosted` is true for a host whose store the aggregator keeps; such a host has no mirror."
+  - The host's bridge runs on a shipped store; its writes are durable once in its outbox, shipped in order over the store link (`link_open` with `kind store`), and trimmed once acknowledged.
+  - "Each session's records are stored in order, one batch at a time, the parts of a split batch together, each exactly once: a record the aggregator has already (by the `abp:shipped` cursor) is acknowledged again and not stored."
+  - A write that fails is tried again after a wait that doubles; the session's later records wait for it, other sessions go on, and nothing is acknowledged that is not stored.
+  - Raw records, the terminal log, events, the projection, cursors and summaries of a hosted session are in the aggregator's store.
+  - "`sessions/list`, `session/subscribe` (snapshot or replay), `session/history`, `session/turn` and `item/content` of a hosted session are answered from the store, whether the host is connected or not (bridge-truncated fields are recovered from stored raw records when `contentDecoder` is configured)."
+  - If a rewind changes the epoch during a pending subscription's store read, the same request receives a fresh snapshot of the new epoch. Established subscribers receive a reset.
+  - "Before the first shipment, a newly created session's snapshot has cursor { epoch: 1, seq: 0 }. The first committed events continue that subscription."
+  - Events are pushed to subscribers as the records carrying them are stored; subscribers keep their cursors while the host is away and comes back.
+  - A client that took a hosted session while its host was away is reset once the host is back.
+  - "Methods that change a session (other than `session/set_meta`), terminal methods and terminal input go to the host; status and streamed text come from it while a client follows the session."
+  - "`session/set_meta` on a hosted session while its host is away is persisted in the hosted store (updated summary plus the `abp:pending_meta` cursor), broadcast via `sessions/changed`, overlaid onto offline snapshots and incoming summaries, and reconciled to the bridge via `session/set_meta` once the host reconnects."
+  - "An offline `session/set_meta` before the first event is persisted under `abp:pending_meta`, including while the first shipment awaits a store retry. The first stored summary includes the pending change."
+  - "When the host deletes a session, it leaves the list and the product is told to delete its data (`mirror_forget`); records for it not stored yet, or shipped later, are acknowledged and dropped."
+  - After the aggregator restarts, hosted sessions are listed and read from the store at once; the host then ships what it kept in its outbox.
+  - A host restarts without the aggregator from its outbox alone, recording without decoding until it can read its history again.
+
+conformance:
+  suite: packages/conformance/src/capabilities/hosted.ts
+  cases:
+    - "a hosted host keeps no store: its raw records and terminal log land verbatim in the aggregator's store, with its events, projection, cursors and summary"
+    - "the aggregator answers subscriptions, history and turns of a hosted session from its store, and pushes events as they land"
+    - "a subscription made before the first shipment receives the session's events from the start of epoch one"
+    - "an offline metadata change is stored after the first shipment fails"
+    - "while a hosted host is away its sessions are listed and read from the store; what it does meanwhile is shipped once it is back, and subscribers' cursors go on"
+    - "a store link that drops in the middle of shipping: what was not acknowledged is shipped again, and stored once"
+    - "records the aggregator has already are acknowledged again when they are shipped again, never stored twice"
+    - "a batch is stored all or nothing, also when the host split it into several records; a batch that fails is stored again after a wait"
+    - "the aggregator restarts: a hosted host's sessions are listed and read from the store before the host is back, and shipping goes on where it stood"
+    - "a hosted host restarts while the aggregator is away: it starts from its outbox, records without decoding, and all of it is shipped and decoded once the aggregator is back"
+    - "a session the host deletes leaves the list; what it shipped for it and was not stored is acknowledged and dropped, and the host's reads go on"
+    - "changes, terminal input and what is not stored go to the host: a hosted subscription's terminal is the host's, and its status comes from it"
+    - "item/content of a hosted session is answered from the store while the host is away, including bridge-truncated outputs"
+    - "session/set_meta of a hosted session works while the host is away, survives an aggregator restart, and reconciles to the bridge on reconnect"
+    - "offline session/set_meta retries reconciliation after a hosted host restarts in recording mode"
+  related:
+    - "packages/conformance/test/hosted-store.test.ts (the store suite through the store link, and every capability case with the bridge's store kept at an aggregator)"
+    - packages/conformance/test/shipped.test.ts (the shipped store on its own)
+    - packages/conformance/test/recording.test.ts (recording without decoding while the store cannot be read)
+    - tools/dev/test/sqlite-cases.test.ts (the same with the aggregator's store on SQLite)
+  missing: []
+
+scenarios: []
+
+agents:
+  claude-code:
+    mark: —
+    note: Declared by an aggregator, not by adapters.
+  codex:
+    mark: —
+    note: Declared by an aggregator, not by adapters.
+  agy:
+    mark: —
+    note: Declared by an aggregator, not by adapters.
+
+degradation:
+  - Without it, each bridge keeps a store of its own, and an aggregator keeps at most a mirror of its sessions' events (no raw records or terminal logs) for reads while the bridge is away.

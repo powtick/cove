@@ -1,0 +1,63 @@
+id: bridge.import
+version: 1.0.0
+status: preview
+level: bridge
+summary: Import the sessions an agent already has on this machine, as cold sessions that are read when first opened.
+
+# `sessions/import` answers with counts only; imported sessions are found through the session list.
+requires:
+  - bridge.sessions@1
+
+adapter_requirements:
+  conditions:
+    - The adapter has a history source (`HistorySource`) that names the directories to list, tells which files are sessions, and summarizes a file from its head and tail.
+    - The product lists those directories and reads those files for the bridge.
+
+params_schema: ImportParams
+params:
+  agents:
+    type: string[]
+    meaning: The agents whose history can be imported.
+
+methods:
+  - sessions/import
+notifications: []
+events: []
+
+errors: {}
+
+behavior:
+  - Imported sessions are listed as cold sessions (`presence = detached`, `origin.kind = imported`), and their native records are not read before the first open.
+  - Once opened, an imported session's timeline is the same as following the same file live gives.
+  - Only the directories the adapter declares are read, never a summary file that holds every session on the machine.
+  - Sessions that can be continued are marked `resumable`.
+  - A session imported before, or one the bridge already follows, is skipped; importing again imports nothing new.
+  - The result counts the `imported` and `skipped` sessions; `agent`, `since` and `limit` (default 200) narrow the import.
+  - Files beyond `limit` are skipped without being read; sessions with no activity after `since` are skipped.
+
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - imported sessions are listed cold and read on first open, with the same timeline as following the file live; a session imported or followed already is skipped
+    - "limit and since narrow the import: files beyond the limit are skipped, not read; sessions without activity after since are skipped"
+  related:
+    - "bridge.import@1 (restart.ts): imported sessions outlive a restart: the product opens them from the summary table, they read their files on first open, and importing again adds nothing"
+  missing:
+    - Only the adapter's declared directories are read, never a file that lists every session on the machine.
+
+scenarios:
+  - import-history
+
+agents:
+  claude-code:
+    mark: ✅
+    note: The session record directory.
+  codex:
+    mark: ✅
+    note: "Rollout files by date directory: a thread's first file is a session (later segments, sub-agents and reviews are not)."
+  agy:
+    mark: ✅
+    note: "One directory per conversation under `brain/`; the id is the directory's name (`summarize` gets the path); sub-agents' conversations are left out; the indexes that list every conversation of the machine are not read."
+
+degradation:
+  - Without it, clients see only the sessions the bridge has bridged or discovered; older sessions stay in the agent's own history.

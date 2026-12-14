@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 2157,
+      "session": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+      "action": "paste",
+      "text": "Create a file named hello.txt whose only line is: hello",
+      "bytes": "G1syMDB+Q3JlYXRlIGEgZmlsZSBuYW1lZCBoZWxsby50eHQgd2hvc2Ugb25seSBsaW5lIGlzOiBoZWxsbxtbMjAxfg=="
+    },
+    {
+      "at_ms": 2244,
+      "session": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11620,
+      "session": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+      "action": "paste",
+      "text": "In hello.txt, change the line to: hello world",
+      "bytes": "G1syMDB+SW4gaGVsbG8udHh0LCBjaGFuZ2UgdGhlIGxpbmUgdG86IGhlbGxvIHdvcmxkG1syMDF+"
+    },
+    {
+      "at_ms": 11637,
+      "session": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 14137,
+      "session": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 14142,
+      "session": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

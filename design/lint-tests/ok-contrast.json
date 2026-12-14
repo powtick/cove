@@ -1,0 +1,35 @@
+{
+  "$expect": "H8=0",
+  "color": {
+    "light": {
+      "side": "#fff",
+      "canvas": "#fff",
+      "win": "#fff",
+      "git-add": "#505050",
+      "text": "#505050",
+      "text2": "rgba(0, 0, 0, 0.7)",
+      "fill": "rgba(0, 0, 0, 0.15)",
+      "sel": "#0003",
+      "diff-add-bg": "#0001",
+      "diff-del-bg": "#0001",
+      "surface": "#fff",
+      "fill2": "rgba(12, 16, 24, 0.07)",
+      "res-low": "#1B7C44",
+      "accent": "#000",
+      "on-accent": "#ffffffcc"
+    },
+    "dark": {
+      "side": "#000",
+      "mark-fg": "#606060",
+      "surface": "#000",
+      "text3": "rgba(255, 255, 255, 0.5)"
+    }
+  },
+  "terminal": {
+    "light": {
+      "background": "#fff",
+      "selectionBackground": "#00000066",
+      "foreground": "#000"
+    }
+  }
+}

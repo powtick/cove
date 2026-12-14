@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalTakeControlParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "cols": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "rows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "display": {
+      "$ref": "TerminalDisplay.json"
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Parameters of `terminal/take_control`."
+}

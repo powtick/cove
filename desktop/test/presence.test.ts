@@ -1,0 +1,123 @@
+import { describe, expect, test } from "bun:test";
+import { PRESENCE_REPORT_INTERVAL_MS as PRESENCE_REPORT_MS } from "@cove/backend/ops";
+import { memoryBackend } from "../src/renderer/src/data/cache";
+import { startHubData } from "../src/renderer/src/data/hub";
+import { lookingAt, PresenceReporter } from "../src/renderer/src/data/presence";
+import { scoped } from "../src/renderer/src/data/view";
+import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
+
+const SESSION = "0190a8f0-0000-7000-8000-000000000204";
+
+async function setup(modules?: string[]) {
+  const wire = new MockWire();
+  if (modules) wire.hub.setScenario(undefined, { modules });
+  const clock = new StepClock();
+  const runtime = startHubData({ bridge: new MockBridge(wire, domainInfo()), clock, version: "0.1.0", cache: () => memoryBackend() });
+  const reporter = new PresenceReporter({ runtime, clock });
+  await runtime.refresh();
+  await wire.settle();
+  const reports = () => wire.requests.filter((r) => r.method === "_cove/presence/report").map((r) => r.params);
+  return { wire, clock, reporter, reports };
+}
+
+describe("presence (push.md “By presence”, api.md §3.8)", () => {
+  test("each connection of a hub with push on says where the person is as soon as it is ready, and a new one says it again", async () => {
+    const h = await setup();
+    expect(h.reports()).toEqual([{ active: true, foreground_session: null }]);
+    h.wire.drop();
+    h.wire.connect();
+    await h.wire.settle();
+    expect(h.reports()).toEqual([
+      { active: true, foreground_session: null },
+      { active: true, foreground_session: null },
+    ]);
+  });
+
+  test("a hub with push off is not told", async () => {
+    const h = await setup(["schedules", "backup"]);
+    h.reporter.view(scoped(HUB_ID, SESSION));
+    h.reporter.idle({ idle_ms: Infinity, input: false });
+    await h.wire.settle();
+    expect(h.reports()).toEqual([]);
+  });
+
+  test("the session looked at goes at once, to its own domain, and only when it changes", async () => {
+    const h = await setup();
+    h.reporter.view(scoped(HUB_ID, SESSION));
+    h.reporter.view(scoped(HUB_ID, SESSION));
+    await h.wire.settle();
+    h.reporter.view(scoped("hub-other", "s1"));
+    h.reporter.view(null);
+    await h.wire.settle();
+    expect(h.reports()).toEqual([
+      { active: true, foreground_session: null },
+      { active: true, foreground_session: SESSION },
+      { active: true, foreground_session: null },
+    ]);
+  });
+
+  test("going away and coming back go at once; away, no session is being looked at", async () => {
+    const h = await setup();
+    h.reporter.view(scoped(HUB_ID, SESSION));
+    h.reporter.idle({ idle_ms: Infinity, input: false });
+    h.reporter.idle({ idle_ms: Infinity, input: false });
+    await h.wire.settle();
+    h.reporter.idle({ idle_ms: 0, input: true });
+    await h.wire.settle();
+    expect(h.reports().slice(1)).toEqual([
+      { active: true, foreground_session: SESSION },
+      { active: false, foreground_session: null },
+      { active: true, foreground_session: SESSION },
+    ]);
+  });
+
+  test("ongoing input goes at most once per PRESENCE_REPORT_MS: what comes in between goes at the end of it", async () => {
+    const h = await setup();
+    h.reporter.idle({ idle_ms: 0, input: true });
+    await h.wire.settle();
+    expect(h.reports()).toHaveLength(2);
+    h.clock.advance(10_000);
+    h.reporter.idle({ idle_ms: 0, input: true });
+    h.clock.advance(10_000);
+    h.reporter.idle({ idle_ms: 0, input: true });
+    await h.wire.settle();
+    expect(h.reports()).toHaveLength(2);
+    h.clock.advance(PRESENCE_REPORT_MS - 20_000);
+    await h.wire.settle();
+    expect(h.reports()).toHaveLength(3);
+    // No input since: nothing more.
+    h.clock.advance(PRESENCE_REPORT_MS * 3);
+    await h.wire.settle();
+    expect(h.reports()).toHaveLength(3);
+    // Going away drops what was waiting to go.
+    h.reporter.idle({ idle_ms: 0, input: true });
+    h.clock.advance(1_000);
+    h.reporter.idle({ idle_ms: 0, input: true });
+    h.reporter.idle({ idle_ms: Infinity, input: false });
+    h.clock.advance(PRESENCE_REPORT_MS);
+    await h.wire.settle();
+    expect(h.reports().slice(3)).toEqual([
+      { active: true, foreground_session: null },
+      { active: false, foreground_session: null },
+    ]);
+  });
+});
+
+describe("what the person is looking at", () => {
+  const on = { module: "sessions", tier: "wide", page: "list", detail: { kind: "session", id: "h·s1", face: "chat" } } as const;
+  const here = { focused: true, idle_ms: 0 };
+
+  test("the session on screen in the focused window, while the person is at the computer", () => {
+    expect(lookingAt(on, here)).toBe("h·s1");
+    expect(lookingAt({ ...on, detail: { ...on.detail, face: "terminal" } }, here)).toBe("h·s1");
+  });
+
+  test("nothing when the window is not focused, the person is away, or the session is not on screen", () => {
+    expect(lookingAt(on, { focused: false, idle_ms: 0 })).toBeNull();
+    expect(lookingAt(on, { focused: true, idle_ms: Infinity })).toBeNull();
+    expect(lookingAt({ ...on, module: "settings" }, here)).toBeNull();
+    expect(lookingAt({ ...on, tier: "narrow" }, here)).toBeNull();
+    expect(lookingAt({ ...on, tier: "narrow", page: "detail" }, here)).toBe("h·s1");
+    expect(lookingAt({ ...on, detail: { kind: "new", from: null, seq: 0 } }, here)).toBeNull();
+  });
+});

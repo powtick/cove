@@ -1,0 +1,51 @@
+id: session.todos
+version: 1.0.0
+status: preview
+level: session
+summary: Keep the agent's latest to-do list on the session, whatever history is loaded.
+
+requires: []
+
+adapter_requirements:
+  conditions:
+    - The decoder recognizes the agent's to-do tool (a `tool_call` of kind `todo` with a `todo` content block).
+
+params: {}
+
+methods: []
+notifications: []
+events:
+  - session_updated
+  - item_added
+  - item_updated
+
+errors: {}
+
+behavior:
+  - "`Session.todos` equals the content of the latest to-do tool call, whatever the paging."
+  - Each new list replaces the old one whole (no merging), and `Session.todos.item` points at the call it came from.
+  - Changes come with `session_updated`.
+
+conformance:
+  suite: packages/conformance/src/capabilities/sync.ts
+  cases:
+    - Session.todos is the latest to-do list, replaced as a whole and pointing at its item, also when that item is not paged in
+  related: []
+  missing: []
+
+scenarios:
+  - todo-update
+
+agents:
+  claude-code:
+    mark: ⚠️
+    note: "`TaskCreate` and `TaskUpdate` (or `TodoWrite`), recorded; declared for a session only once its records show the tool (the user's setup turns it on, D49)."
+  codex:
+    mark: ❌
+    note: 0.167 offers the model no to-do tool.
+  agy:
+    mark: ❌
+    note: No to-do tool.
+
+degradation:
+  - Without it, clients find to-do lists only in loaded `tool_call` items of kind `todo`.

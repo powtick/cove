@@ -1,0 +1,183 @@
+{
+  "now": "2026-12-05T10:30:00Z",
+  "time_zone": "UTC",
+  "domains": [
+    {
+      "id": "studio",
+      "name": "Studio",
+      "profile": {
+        "name": "mira"
+      }
+    },
+    {
+      "id": "lab",
+      "name": "Lab",
+      "profile": {
+        "name": "mchen",
+        "photo": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23C9D6EA'/><circle cx='46' cy='18' r='8' fill='%23F2C46D'/><path d='M0 50 L20 26 L34 42 L44 32 L64 52 V64 H0Z' fill='%235B6B8C'/><path d='M0 58 L16 44 L30 56 L46 46 L64 60 V64 H0Z' fill='%233E4A66'/><path d='M20 26 L25 32 L22 31 L18 34 L15 32Z' fill='%23FFFFFF'/></svg>"
+      }
+    }
+  ],
+  "machines": [
+    {
+      "id": "mini",
+      "domain": "studio",
+      "name": "Mac mini"
+    },
+    {
+      "id": "mbp",
+      "domain": "studio",
+      "name": "MacBook Pro"
+    },
+    {
+      "id": "studio",
+      "domain": "lab",
+      "name": "Mac Studio"
+    },
+    {
+      "id": "build-01",
+      "domain": "lab",
+      "name": "build-01"
+    },
+    {
+      "id": "build-02",
+      "domain": "lab",
+      "name": "build-02"
+    }
+  ],
+  "worktrees": [
+    {
+      "id": "wt01",
+      "machine": "mini",
+      "project": "harbor",
+      "repo": "harbor",
+      "branch": "main",
+      "path": "~/code/harbor",
+      "main": true
+    },
+    {
+      "id": "wt02",
+      "machine": "mini",
+      "project": "harbor-copy",
+      "repo": "harbor",
+      "branch": "main",
+      "path": "~/forks/harbor",
+      "main": true
+    },
+    {
+      "id": "wt03",
+      "machine": "studio",
+      "repo": "tidepool",
+      "branch": "main",
+      "path": "~/code/tidepool",
+      "main": true
+    }
+  ],
+  "projects": [
+    {
+      "id": "harbor",
+      "machine": "mini",
+      "name": "harbor",
+      "path": "~/code/harbor",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/harbor",
+        "branches": ["main"],
+        "remote": []
+      }
+    },
+    {
+      "id": "harbor-copy",
+      "machine": "mini",
+      "name": "harbor",
+      "path": "~/forks/harbor",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/harbor-copy",
+        "branches": ["main"],
+        "remote": []
+      }
+    },
+    {
+      "machine": "studio",
+      "name": "tidepool",
+      "path": "~/code/tidepool",
+      "git": {
+        "worktrees_dir": "~/.cove/worktrees/tidepool",
+        "branches": ["main"],
+        "remote": []
+      }
+    }
+  ],
+  "folders": [
+    {
+      "machine": "mbp",
+      "path": "~",
+      "folders": [
+        {
+          "name": "code"
+        },
+        {
+          "name": "Documents"
+        },
+        {
+          "name": "notes"
+        }
+      ]
+    },
+    {
+      "machine": "mbp",
+      "path": "~/code",
+      "folders": [
+        {
+          "name": "atlas",
+          "git": true
+        },
+        {
+          "name": "harbor",
+          "git": true
+        },
+        {
+          "name": "kvm",
+          "git": true
+        },
+        {
+          "name": "lantern",
+          "git": true
+        },
+        {
+          "name": "sketches"
+        }
+      ]
+    },
+    {
+      "machine": "mini",
+      "path": "~",
+      "folders": [
+        {
+          "name": "code"
+        },
+        {
+          "name": "Downloads"
+        }
+      ]
+    },
+    {
+      "machine": "mini",
+      "path": "~/code",
+      "folders": [
+        {
+          "name": "harbor",
+          "git": true
+        },
+        {
+          "name": "homelab",
+          "git": true
+        },
+        {
+          "name": "scratch"
+        }
+      ]
+    }
+  ],
+  "sessions": [],
+  "archived": []
+}

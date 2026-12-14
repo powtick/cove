@@ -1,0 +1,86 @@
+import { contextBridge, type IpcRendererEvent, ipcRenderer, webUtils } from "electron";
+import { type Bridge, CHANNEL, type HubBridge, type LinkState, type NoticeTarget } from "../shared/bridge";
+import { runDetached } from "../shared/detached";
+import type { IdleSample } from "../shared/presence";
+
+// The domains and their connections. Credentials stay in the main process; nothing here reads one.
+const hub: HubBridge = {
+  list: () => ipcRenderer.invoke(CHANNEL.hubList),
+  pair: (link) => ipcRenderer.invoke(CHANNEL.hubPair, link),
+  leave: (hubId) => ipcRenderer.invoke(CHANNEL.hubLeave, hubId),
+  uploadFile: async (input, progress) => {
+    if (!progress) return ipcRenderer.invoke(CHANNEL.hubUploadFile, input);
+    const uploadId = crypto.randomUUID();
+    const listener = (_event: IpcRendererEvent, id: string, offset: number) => {
+      if (id === uploadId) progress(offset);
+    };
+    ipcRenderer.on(CHANNEL.hubUploadProgress, listener);
+    try {
+      return await ipcRenderer.invoke(CHANNEL.hubUploadFile, { ...input, upload_id: uploadId });
+    } finally {
+      ipcRenderer.off(CHANNEL.hubUploadProgress, listener);
+    }
+  },
+  saveWorkspaceFile: (input) => ipcRenderer.invoke(CHANNEL.hubSaveWorkspaceFile, input),
+  previewFile: (input) => ipcRenderer.invoke(CHANNEL.hubPreviewFile, input),
+  downloadFile: (input) => ipcRenderer.invoke(CHANNEL.hubDownloadFile, input),
+  open: (hubId) => ipcRenderer.send(CHANNEL.hubOpen, hubId),
+  close: (hubId) => ipcRenderer.send(CHANNEL.hubClose, hubId),
+  send: (hubId, link, bytes) => ipcRenderer.send(CHANNEL.hubSend, hubId, link, bytes),
+  setAddrs: (hubId, addrs) => ipcRenderer.send(CHANNEL.hubAddrs, hubId, addrs),
+  setPush: (hubId, on, timing) => ipcRenderer.send(CHANNEL.hubPush, hubId, on, timing),
+  closing: (hubId, link, reason) => ipcRenderer.send(CHANNEL.hubClosing, hubId, link, reason),
+  drop: (hubId, link) => ipcRenderer.send(CHANNEL.hubDrop, hubId, link),
+  onFrame: (handler) => {
+    const listener = (_event: IpcRendererEvent, hubId: string, link: number, bytes: Uint8Array) => handler(hubId, link, bytes);
+    ipcRenderer.on(CHANNEL.hubFrame, listener);
+    return () => ipcRenderer.off(CHANNEL.hubFrame, listener);
+  },
+  onState: (handler) => {
+    const listener = (_event: IpcRendererEvent, hubId: string, state: LinkState) => handler(hubId, state);
+    ipcRenderer.on(CHANNEL.hubState, listener);
+    return () => ipcRenderer.off(CHANNEL.hubState, listener);
+  },
+};
+
+// The only host capabilities the renderer gets. Its presence tells the renderer it runs inside Electron.
+const bridge: Bridge = {
+  os: process.platform,
+  hub,
+  windowAction: (action) => ipcRenderer.send(CHANNEL.window, action),
+  moveZoom: (move) => ipcRenderer.send(CHANNEL.zoom, move),
+  setNavigation: (back, forward) => ipcRenderer.send(CHANNEL.navigation, back, forward),
+  setLaunchAtLogin: (on) => ipcRenderer.invoke(CHANNEL.launchAtLogin, on),
+  onOpenUrl: (handler) => {
+    const listener = (_event: IpcRendererEvent, url: string) => handler(url);
+    ipcRenderer.on(CHANNEL.openUrl, listener);
+    return () => ipcRenderer.off(CHANNEL.openUrl, listener);
+  },
+  onOpenNotice: (handler) => {
+    const listener = (_event: IpcRendererEvent, target: NoticeTarget) => handler(target);
+    ipcRenderer.on(CHANNEL.openNotice, listener);
+    return () => ipcRenderer.off(CHANNEL.openNotice, listener);
+  },
+  onCommand: (handler) => {
+    const listener = (_event: IpcRendererEvent, command: Parameters<typeof handler>[0]) => handler(command);
+    ipcRenderer.on(CHANNEL.command, listener);
+    return () => ipcRenderer.off(CHANNEL.command, listener);
+  },
+  onIdle: (handler) => {
+    const listener = (_event: IpcRendererEvent, sample: IdleSample) => handler(sample);
+    ipcRenderer.on(CHANNEL.idle, listener);
+    return () => ipcRenderer.off(CHANNEL.idle, listener);
+  },
+  onAccentColor: (handler) => {
+    const listener = (_event: IpcRendererEvent, color: string | null) => handler(color);
+    ipcRenderer.on(CHANNEL.accentChanged, listener);
+    runDetached(
+      "accent_color",
+      ipcRenderer.invoke(CHANNEL.accent).then((color: string | null) => handler(color)),
+    );
+    return () => ipcRenderer.off(CHANNEL.accentChanged, listener);
+  },
+  pathForFile: (file) => webUtils.getPathForFile(file),
+};
+
+contextBridge.exposeInMainWorld("cove", bridge);

@@ -1,0 +1,263 @@
+{
+  "agent": "agy",
+  "version": "1.5.30",
+  "platform": "darwin-arm64",
+  "date": "2026-12-13T05:17:39.613Z",
+  "model": "gemini-4-neon-low",
+  "scenarios": [
+    {
+      "scenario": "adopt-external",
+      "ok": true
+    },
+    {
+      "scenario": "attach-file",
+      "ok": true
+    },
+    {
+      "scenario": "attach-image",
+      "ok": true
+    },
+    {
+      "scenario": "background-multiple",
+      "ok": true
+    },
+    {
+      "scenario": "background-stop",
+      "ok": true
+    },
+    {
+      "scenario": "background-wake",
+      "ok": true
+    },
+    {
+      "scenario": "bridge-restart",
+      "ok": true
+    },
+    {
+      "scenario": "clear",
+      "ok": true
+    },
+    {
+      "scenario": "close-session",
+      "ok": true
+    },
+    {
+      "scenario": "commands-list",
+      "ok": true
+    },
+    {
+      "scenario": "compaction",
+      "ok": true
+    },
+    {
+      "scenario": "create-session",
+      "ok": true
+    },
+    {
+      "scenario": "edit-resend",
+      "ok": true
+    },
+    {
+      "scenario": "error",
+      "ok": true
+    },
+    {
+      "scenario": "external-session",
+      "ok": true
+    },
+    {
+      "scenario": "file-edit",
+      "ok": true
+    },
+    {
+      "scenario": "fork",
+      "ok": true
+    },
+    {
+      "scenario": "import-history",
+      "ok": true
+    },
+    {
+      "scenario": "interrupt",
+      "ok": true
+    },
+    {
+      "scenario": "interrupt-with-background",
+      "ok": true
+    },
+    {
+      "scenario": "large-output",
+      "ok": true
+    },
+    {
+      "scenario": "local-command-output",
+      "ok": true
+    },
+    {
+      "scenario": "local-typing",
+      "ok": true
+    },
+    {
+      "scenario": "mcp-form",
+      "ok": true
+    },
+    {
+      "scenario": "mention-file",
+      "ok": true
+    },
+    {
+      "scenario": "permission-allow",
+      "ok": true
+    },
+    {
+      "scenario": "permission-deny",
+      "ok": true
+    },
+    {
+      "scenario": "permission-subagent",
+      "ok": true
+    },
+    {
+      "scenario": "permission-subagent-allow",
+      "ok": true
+    },
+    {
+      "scenario": "permission-terminal-first",
+      "ok": true
+    },
+    {
+      "scenario": "plan-approval",
+      "ok": true
+    },
+    {
+      "scenario": "plan-feedback",
+      "ok": true
+    },
+    {
+      "scenario": "prompt-and-answer",
+      "ok": true
+    },
+    {
+      "scenario": "question",
+      "ok": true
+    },
+    {
+      "scenario": "question-subagent",
+      "ok": true
+    },
+    {
+      "scenario": "queue",
+      "ok": true
+    },
+    {
+      "scenario": "resume",
+      "ok": true
+    },
+    {
+      "scenario": "rewind",
+      "ok": true
+    },
+    {
+      "scenario": "rewind-remote",
+      "ok": true
+    },
+    {
+      "scenario": "schedule-cancel",
+      "ok": true
+    },
+    {
+      "scenario": "schedule-cron",
+      "ok": true
+    },
+    {
+      "scenario": "schedule-timer",
+      "ok": true
+    },
+    {
+      "scenario": "session-end",
+      "ok": true
+    },
+    {
+      "scenario": "set-effort",
+      "ok": true
+    },
+    {
+      "scenario": "set-mode",
+      "ok": true
+    },
+    {
+      "scenario": "set-model",
+      "ok": true
+    },
+    {
+      "scenario": "sign-in-required",
+      "ok": true
+    },
+    {
+      "scenario": "slash-command",
+      "ok": true
+    },
+    {
+      "scenario": "startup-dialog",
+      "ok": true
+    },
+    {
+      "scenario": "steer-long-tool",
+      "ok": true
+    },
+    {
+      "scenario": "steer-while-working",
+      "ok": true
+    },
+    {
+      "scenario": "subagent",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-cancelled",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-kill",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-message",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-nested",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-parallel",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-resume",
+      "ok": true
+    },
+    {
+      "scenario": "tool-call",
+      "ok": true
+    },
+    {
+      "scenario": "trust-dialog-remote",
+      "ok": true
+    },
+    {
+      "scenario": "untested-version",
+      "ok": true
+    }
+  ],
+  "skipped": {
+    "permission-hold-expire": "❌ no permission hook",
+    "todo-update": "❌ agy has no to-do tool",
+    "usage-limit": "⚠️ cannot be reached on demand without spending the account's quota",
+    "permission-edit": "❌ no way to change the arguments",
+    "permission-release": "— does not apply",
+    "goal": "❌ no goals: /goal is an unknown command in agy 1.5.21",
+    "review": "❌ no review command: /review is an unknown command in agy 1.5.21",
+    "prompt-suggestion": "❌ no prompt suggestions"
+  }
+}

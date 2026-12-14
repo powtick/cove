@@ -1,0 +1,22 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Another input sent while the agent works, with the agent's key that queues it, delivered after the turn ends (an agent that takes input at the next tool boundary gets a first turn without a tool call).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26c91-3d82-79e9-b68d-eb3f3d6884f9",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "session/prompt: ok",
+    "the client's prompt while the agent works: queued"
+  ]
+}

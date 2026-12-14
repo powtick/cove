@@ -1,0 +1,39 @@
+/* The floating copy button needs the turn gap even when a preview separates two turns. */
+[data-turn] + :is([data-turn], .preview-mark) {
+  margin-top: calc(var(--spacing-turn-gap) - 2 * var(--spacing));
+}
+
+.turn-blocks > [data-prompt]:not(:last-child) {
+  margin-bottom: calc(var(--spacing-reply-gap) - 2 * var(--spacing));
+}
+
+[data-turn]:has([data-prompt]:last-child) + [data-working] {
+  margin-top: calc(var(--spacing-reply-gap) - 2 * var(--spacing));
+}
+
+/* Keep space for the three controls on narrow windows. The time wraps onto a clipped line first. */
+.message-line > :last-child {
+  max-width: min(80%, calc(100% - 3 * var(--spacing-act) - var(--spacing)));
+}
+
+/* Background status marks keep the same cutout as the marks in the sidebar. */
+.work-glyph[data-state] > svg {
+  --cut: calc(var(--spacing-dot) / 2 + var(--spacing-dot-ring));
+  mask: radial-gradient(circle at calc(100% - var(--spacing-dot) / 2 + 1px) calc(100% - var(--spacing-dot) / 2 + 1px), transparent var(--cut), black calc(var(--cut) + 0.5px));
+}
+.work-glyph > .dot {
+  right: -1px;
+  bottom: -1px;
+}
+.work-name {
+  flex-shrink: 0;
+  max-width: 48%;
+}
+.agent-card + .agent-card {
+  margin-top: var(--spacing-tight);
+}
+.work-popup.menu-popup {
+  max-height: min(50vh, var(--available-height));
+  max-width: var(--available-width);
+  overflow: hidden;
+}

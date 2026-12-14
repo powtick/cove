@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ExtPatch.json",
+  "type": "object",
+  "propertyNames": {
+    "pattern": "^_[a-z][a-z0-9_]*$"
+  },
+  "additionalProperties": {
+    "$ref": "JsonValue.json"
+  },
+  "description": "Changes to `ext`, by namespace: a value replaces the namespace, `null` removes it; namespaces not named are kept."
+}

@@ -1,0 +1,32 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The permission mode switched in place with the agent's keys or command, then by exiting and resuming with another mode.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "codex",
+          "version": "0.177.3"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c94-d89e-71e2-bc3c-6f5a0a89fd8f",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/set_config: ok",
+    "the mode after session/set_config read-only: read-only",
+    "session/resume with another mode: ok"
+  ]
+}

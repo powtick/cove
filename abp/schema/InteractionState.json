@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InteractionState.json",
+  "type": "string",
+  "description": "`pending` (waiting for an answer), `resolving` (an answer is being handed to the agent), `resolved`, `cancelled` (the turn was interrupted, the agent stopped waiting, the session ended, or it was dismissed at the terminal), `expired` (the agent's own wait ran out). Unknown values count as over. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+  "examples": [
+    "pending",
+    "resolving",
+    "resolved",
+    "cancelled",
+    "expired"
+  ]
+}

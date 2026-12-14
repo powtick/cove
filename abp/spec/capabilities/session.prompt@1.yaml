@@ -1,0 +1,93 @@
+id: session.prompt
+version: 1.0.0
+status: preview
+level: session
+summary: Send an input that starts a new turn, with a receipt at once and delivery confirmed by the agent's own records.
+
+requires: []
+
+adapter_requirements:
+  any:
+    - ["terminal.write", "screen", "input:prompt", "transcript"]
+    - ["terminal.write", "screen", "input:prompt", "hook:<event>"]
+  conditions:
+    - "`screen` is needed to see a dialog, or text left in the input box, before writing."
+    - At least one source confirms delivery, the session record (`transcript`) or a confirming hook (for example `UserPromptSubmit`).
+
+params: {}
+
+methods:
+  - session/prompt
+notifications: []
+events:
+  - input_updated
+  - item_added
+  - turn_started
+
+errors:
+  not_idle: "`when_busy` is `reject` and the agent is busy; `data.current` is the current `SessionState`; nothing is written."
+  stale_request: "`expected_run` is no longer `Session.run.id`."
+  command_interactive: The text starts with `/` and names a command that opens a terminal UI; use `session/set_config` or `session/command`.
+  capability_missing: An `image` or `attachment` part without `input.attachments@1`, or a `file` part without `input.mentions@1`.
+  invalid_params: A part of an unknown type (an input is executed, so parsing is strict), or the parts are larger than `max_input_bytes`, or `ext` larger than `max_ext_bytes`.
+  dialog_open: The write step found an open dialog and stopped before typing.
+  input_draft: The write step found unsent text and stopped before typing. A draft already visible when a prompt arrives on a queue-capable session follows `when_busy`.
+  local_input: The local user kept typing for too long; the input fails with this name.
+
+behavior:
+  - "`session/prompt` returns once the bridge has accepted and stored the input, in state `queued` or `sending`; later changes reach every client as `input_updated`."
+  - A repeated `input_id` with the same content returns the existing receipt with `replayed` set, and the terminal is written once; other content answers `idempotency_mismatch`.
+  - A failed prompt with `retryable: true` remains in the snapshot for an explicit retry with `input/resume`. A prompt already typed cannot be written twice.
+  - Once delivered, exactly one `user_message` carries the `input_id`.
+  - With a dialog on screen or text left in the input box, nothing is written. A queue-capable session holds a new prompt behind a draft under the queue policy. A write encountering a dialog or draft fails as `dialog_open` or `input_draft`.
+  - Each user message consumes one candidate in terminal write order, including when multiple inputs are still `sending`. A mismatch spends only the oldest candidate.
+  - Local typing clears every candidate. Without evidence of acceptance, each candidate expires after 60 000 ms or the recorded delivery timeout if longer, measured from its first text record by raw observation time.
+  - Without confirmation or acceptance by `delivery_timeout_ms`, the input becomes `unknown`. A late match can still deliver it until expiry, local input, cancellation or a new write. The bridge never resends it.
+  - After a bridge restart, inputs in `sending` become `unknown` and are not written again.
+  - While the local user types, the input waits; waiting too long fails it as `local_input`.
+  - Delivery is confirmed only by the agent's own records (session record, hook, OSC), never by the keys having been written.
+  - Evidence that the agent took the input (for example, it queued it) stops the delivery timeout; the input stays `sending` until its user message arrives. Local typing or a mismatch that invalidates it restarts its timer.
+  - The `ext` of the input travels to the receipt, the pending input, the `user_message`, and the turn it starts.
+  - Text that starts with `/` goes to the agent as a slash command.
+  - Every accepted `input_id` ends as exactly one `user_message`, or stays `failed`, `cancelled` or `unknown`.
+
+conformance:
+  suite: packages/conformance/src/capabilities/input.ts
+  cases:
+    - accepted at once; a repeated input_id is replayed and typed once; delivered exactly once
+    - a multiline prompt is delivered verbatim as one user message
+    - "typed but never confirmed: unknown after the delivery timeout, never typed again; a late match still delivers"
+    - "ext travels with the input: receipt, pending input, user message and the turn it starts"
+    - "evidence that the agent took the input stops the delivery timeout: it stays sending until its user message arrives"
+  related:
+    - "session.commands@1 (input.ts): a prompt whose text starts with / naming a command that opens a picker is refused with command_interactive; other commands are typed as they are"
+    - "protocol (lifecycle.ts): after a restart a session is loaded from the store: state not fresh, inputs being sent become unknown"
+    - "protocol (input.ts): file, image and attachment parts need their cards: without them the prompt is refused with capability_missing and nothing is typed"
+    - "protocol (terminal.ts): a reconnecting client never makes the bridge write its bytes again: terminal frames and a retried prompt reach the agent once"
+    - "protocol (restart.ts): after a restart an input that was being typed is unknown with the error restarted, and it is never typed again"
+    - "session.prompt@1 (races.ts): the same input_id from two connections at once is one input: one receipt is new, the other replays it; it is typed once"
+  missing:
+    - A dialog on screen or text left in the input box fails the input as `dialog_open` or `input_draft`.
+    - The local user typing makes the input wait, then fail as `local_input`.
+
+scenarios:
+  - prompt-and-answer
+  - pasted-input
+  - pasted-image
+  - prompt-and-steer
+  - local-typing
+  - bridge-restart
+
+agents:
+  claude-code:
+    mark: ✅
+    note: A bracketed paste and Enter. Delivery matching, `user_message.text` and `fallback` omit paired paste delimiters. Raw records retain them.
+  codex:
+    mark: ✅
+    note: Bracketed paste, then a separate Enter; confirmed by hooks and OSC.
+  agy:
+    mark: ✅
+    note: "Paste and Enter, once agy signed in; confirmed by `USER_INPUT` (OSC needs the probe answered)."
+
+degradation:
+  - Without it, the session is read-only for clients; they show the timeline and, with `terminal.input@1`, the terminal.

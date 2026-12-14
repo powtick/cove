@@ -1,0 +1,64 @@
+import { expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { recordObject } from "@agent-bridge/adapter";
+import { loadFixture, scriptKit, World } from "@agent-bridge/conformance";
+import type { ScreenSnapshot } from "@agent-bridge/term";
+
+import { nodeFs, ROOT } from "../../../tools/fixtures/node-fs.js";
+import { claudeCode } from "../src/index.js";
+
+test("only send_now steers the follower past a retry awaiting its transcript, and both deliver", async () => {
+  const fixtures = join(ROOT, "fixtures", claudeCode.id);
+  const version = readdirSync(fixtures).sort().at(-1)!;
+  const loaded = loadFixture(nodeFs, join(fixtures, version, "prompt-and-steer"));
+  if (!loaded.ok) throw new Error(loaded.error);
+  const { raw } = loaded.value;
+  const kit = scriptKit(claudeCode.id, version, [loaded.value]);
+  const hook = recordObject(raw.find((r) => r.channel === "hook")!);
+  const session = String(hook.session_id);
+  const world = new World({ adapters: [claudeCode] });
+  await world.open({ id: session, agent: claudeCode.id, native_id: session, agent_version: version, terminal: { writable: true, cols: 100, rows: 30, screen: true } });
+  await world.hook(claudeCode.id, { session_id: session, transcript_path: hook.transcript_path, hook_event_name: "SessionStart" }, session);
+  await world.output(session, "\x1b]7501;state=idle:app=claude-code\x07");
+  const ready: ScreenSnapshot = JSON.parse(readFileSync(join(import.meta.dir, "screens", "ready.json"), "utf8"));
+  await world.screen(session, { ...ready, lines: ["◯ main", ...ready.lines.slice(1)] });
+  const client = await world.connect("phone");
+  await client.subscribe(session);
+  const view = () => client.snapshot(session);
+  const prompt = async (id: string) => {
+    const data = recordObject(raw.find((r) => r.channel === "input" && recordObject(r).input_id === id)!);
+    return client.call("session/prompt", { session, input_id: id, parts: [{ type: "text", text: String(data.text) }] });
+  };
+  await prompt("first");
+  const failed = view().inputs[0]!;
+  expect(failed).toMatchObject({ state: "failed", retryable: true, error: { name: "unexpected" } });
+  expect(world.typed(session)).toBe("");
+  await world.screen(session, ready);
+  expect(await prompt("second")).toMatchObject({ state: "queued" });
+  await client.call("input/resume", { session, retry: { input_id: failed.id, expected_rev: failed.rev } });
+  await world.output(session, "\x1b]7501;state=working:app=claude-code\x07");
+  const steer = raw.findIndex((r) => r.label === "steer");
+  await kit.play(world, session, raw.slice(0, steer));
+  expect(world.typed(session)).not.toContain("Add green.");
+  await client.call("input/send_now", { session, input_id: "second" });
+  expect(view().inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
+  const writes = (await world.store.readRaw(session)).filter((r) => r.channel === "input" && recordObject(r).text !== undefined);
+  expect(writes.map(recordObject)).toMatchObject([
+    { kind: "prompt", input_id: "first" },
+    { kind: "steer", input_id: "second" },
+  ]);
+  const dequeue = raw.findIndex((r) => recordObject(r).operation === "dequeue");
+  await kit.play(world, session, raw.slice(steer, dequeue));
+  await world.advance(90_000);
+  expect(view().inputs).toMatchObject([{ id: "second", state: "sending" }]);
+  await kit.play(world, session, raw.slice(dequeue));
+  await world.advance(16_000);
+  expect(view().inputs).toEqual([]);
+  expect(view().session.queue_paused).toBeUndefined();
+  expect(view().items.map((i) => i.body)).toMatchObject([
+    { input_id: "first", delivery: "prompt" },
+    { input_id: "second", delivery: "queued" },
+  ]);
+});

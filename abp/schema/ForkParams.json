@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ForkParams.json",
+  "type": "object",
+  "properties": {
+    "at_turn": {
+      "type": "boolean",
+      "description": "A fork can start from an earlier turn, not only from the latest one."
+    }
+  },
+  "required": [
+    "at_turn"
+  ],
+  "description": "Parameters of `session.fork@1`."
+}

@@ -1,0 +1,8 @@
+# PostgreSQL 18 supplies the matching pg_dump, pg_restore and system CA bundle.
+FROM postgres:18
+COPY --chmod=0644 THIRD_PARTY_NOTICES.md /app/THIRD_PARTY_NOTICES.md
+ARG TARGETARCH
+COPY --chmod=0755 cove-${TARGETARCH} /usr/local/bin/cove
+ENV COVE_HUB_DIR=/data COVE_INSTALL=docker
+ENTRYPOINT []
+CMD ["cove", "hub", "run"]

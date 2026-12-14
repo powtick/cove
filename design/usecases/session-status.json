@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "topic": "session-status",
+  "description": "Deriving sidebar/badge dot style and urgency rank from ABP SessionState, CoveSession seen_at vs last_activity_at, and device/hub connectivity.",
+  "cases": [
+    {
+      "id": "waiting-permission",
+      "input": {
+        "state": { "presence": "live", "activity": "waiting", "waiting_on": "permission", "since": "2026-12-07T01:55:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:55:00.000Z",
+        "seen_at": "2026-12-07T01:59:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "needs_you", "dot": "amber", "rank": 0, "offline": false }
+    },
+    {
+      "id": "waiting-question",
+      "input": {
+        "state": { "presence": "live", "activity": "waiting", "waiting_on": "question", "since": "2026-12-07T01:55:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:55:00.000Z",
+        "seen_at": null,
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "needs_you", "dot": "amber", "rank": 0, "offline": false }
+    },
+    {
+      "id": "waiting-plan-approval",
+      "input": {
+        "state": { "presence": "live", "activity": "waiting", "waiting_on": "plan_approval", "since": "2026-12-07T01:55:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:55:00.000Z",
+        "seen_at": "2026-12-07T01:50:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "needs_you", "dot": "amber", "rank": 0, "offline": false }
+    },
+    {
+      "id": "waiting-form-wins-over-error",
+      "description": "Waiting on user input takes precedence over a stale error field.",
+      "input": {
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "form",
+          "error": { "name": "rate_limit", "message": "Retried" },
+          "since": "2026-12-07T01:55:00.000Z",
+          "fresh": true
+        },
+        "last_activity_at": "2026-12-07T01:55:00.000Z",
+        "seen_at": "2026-12-07T01:55:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "needs_you", "dot": "amber", "rank": 0, "offline": false }
+    },
+    {
+      "id": "idle-with-error",
+      "input": {
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "error": { "name": "auth", "message": "Sign-in expired" },
+          "since": "2026-12-07T01:50:00.000Z",
+          "fresh": true
+        },
+        "last_activity_at": "2026-12-07T01:50:00.000Z",
+        "seen_at": "2026-12-07T01:55:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "error", "dot": "red", "rank": 1, "offline": false }
+    },
+    {
+      "id": "idle-never-seen-is-done",
+      "input": {
+        "state": { "presence": "live", "activity": "idle", "since": "2026-12-07T01:50:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:50:00.000Z",
+        "seen_at": null,
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "done", "dot": "done", "rank": 2, "offline": false }
+    },
+    {
+      "id": "idle-activity-after-seen-is-done",
+      "input": {
+        "state": { "presence": "live", "activity": "idle", "since": "2026-12-07T01:50:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:50:01.000Z",
+        "seen_at": "2026-12-07T01:50:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "done", "dot": "done", "rank": 2, "offline": false }
+    },
+    {
+      "id": "idle-background-running",
+      "input": {
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:50:00.000Z",
+          "fresh": true,
+          "background": { "count": 1 }
+        },
+        "last_activity_at": "2026-12-07T01:50:00.000Z",
+        "seen_at": "2026-12-07T01:50:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "working", "dot": "working", "rank": 3, "offline": false }
+    },
+    {
+      "id": "idle-background-failed",
+      "input": {
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:50:00.000Z",
+          "fresh": true,
+          "background": { "count": 0, "ended": [{ "id": "job", "kind": "shell", "status": "failed", "exit_code": 1 }] }
+        },
+        "last_activity_at": "2026-12-07T01:50:00.000Z",
+        "seen_at": "2026-12-07T01:50:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "idle", "dot": "none", "rank": 4, "offline": false }
+    },
+    {
+      "id": "idle-background-failed-unread",
+      "input": {
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:50:00.000Z",
+          "fresh": true,
+          "background": { "count": 0, "ended": [{ "id": "job", "kind": "shell", "status": "failed", "exit_code": 1 }] }
+        },
+        "last_activity_at": "2026-12-07T01:50:00.000Z",
+        "seen_at": null,
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "done", "dot": "done", "rank": 2, "offline": false }
+    },
+    {
+      "id": "working-live",
+      "input": {
+        "state": { "presence": "live", "activity": "working", "since": "2026-12-07T01:58:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:58:00.000Z",
+        "seen_at": "2026-12-07T01:58:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "working", "dot": "working", "rank": 3, "offline": false }
+    },
+    {
+      "id": "idle-seen-equal-to-activity",
+      "description": "When seen_at equals last_activity_at, the session has been viewed and is idle.",
+      "input": {
+        "state": { "presence": "live", "activity": "idle", "since": "2026-12-07T01:50:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:50:00.000Z",
+        "seen_at": "2026-12-07T01:50:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "idle", "dot": "none", "rank": 4, "offline": false }
+    },
+    {
+      "id": "idle-seen-after-activity",
+      "input": {
+        "state": { "presence": "live", "activity": "idle", "since": "2026-12-07T01:40:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:40:00.000Z",
+        "seen_at": "2026-12-07T01:45:00.000Z",
+        "device_online": true,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "idle", "dot": "none", "rank": 4, "offline": false }
+    },
+    {
+      "id": "device-offline-shows-hollow-dot-and-idle-urgency",
+      "input": {
+        "state": { "presence": "live", "activity": "waiting", "waiting_on": "permission", "since": "2026-12-07T01:55:00.000Z", "fresh": false },
+        "last_activity_at": "2026-12-07T01:55:00.000Z",
+        "seen_at": null,
+        "device_online": false,
+        "hub_reachable": true,
+        "archived": false
+      },
+      "expected": { "attention": "idle", "dot": "hollow", "rank": 4, "offline": true }
+    },
+    {
+      "id": "hub-unreachable-shows-hollow-dot-and-idle-urgency",
+      "input": {
+        "state": { "presence": "live", "activity": "working", "since": "2026-12-07T01:58:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-07T01:58:00.000Z",
+        "seen_at": null,
+        "device_online": true,
+        "hub_reachable": false,
+        "archived": false
+      },
+      "expected": { "attention": "idle", "dot": "hollow", "rank": 4, "offline": true }
+    },
+    {
+      "id": "archived-session-has-no-dot-even-if-offline-or-unseen",
+      "input": {
+        "state": { "presence": "exited", "activity": "idle", "since": "2026-12-06T20:00:00.000Z", "fresh": true },
+        "last_activity_at": "2026-12-06T20:00:00.000Z",
+        "seen_at": null,
+        "device_online": false,
+        "hub_reachable": true,
+        "archived": true
+      },
+      "expected": { "attention": "idle", "dot": "none", "rank": 4, "offline": false }
+    }
+  ]
+}

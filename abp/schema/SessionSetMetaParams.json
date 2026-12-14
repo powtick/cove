@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionSetMetaParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "title": {
+      "description": "New title; `null` drops the user's title.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    },
+    "ext": {
+      "description": "Merged into `Session.ext` by namespace; `null` removes one.",
+      "$ref": "ExtPatch.json"
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Parameters of `session/set_meta`."
+}

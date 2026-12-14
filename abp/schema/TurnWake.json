@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TurnWake.json",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "description": "Source of a notification. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `background`.",
+      "examples": [
+        "background",
+        "monitor",
+        "schedule",
+        "subagent"
+      ]
+    },
+    "task": {
+      "description": "Background task id, when known.",
+      "type": "string"
+    },
+    "agent": {
+      "description": "Sub-agent id, when known.",
+      "type": "string"
+    },
+    "event": {
+      "description": "Id of the visible background_event item in this turn.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "description": "A background notification that started a new system turn while the agent was idle."
+}

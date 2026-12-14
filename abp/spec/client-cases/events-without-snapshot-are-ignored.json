@@ -1,0 +1,33 @@
+{
+  "description": "Events for a session the client has no snapshot of are ignored.",
+  "steps": [
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 1,
+              "event": {
+                "type": "session_updated",
+                "patch": {
+                  "title": "a"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": []
+    }
+  ],
+  "sessions": {
+    "s1": null
+  }
+}

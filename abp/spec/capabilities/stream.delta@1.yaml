@@ -1,0 +1,49 @@
+id: stream.delta
+version: 1.0.0
+status: preview
+# A session capability that clients also declare in `initialize`.
+level: [session, client]
+summary: Stream an item's text while it is being written, as notifications to the clients that ask for it.
+
+requires: []
+
+adapter_requirements: none from the requirement groups; the source must produce text before it is final, which no terminal source does yet (the agents write their session records a whole entry at a time)
+
+params: {}
+
+methods: []
+notifications:
+  - session/item_stream
+events:
+  - item_updated
+
+errors: {}
+
+behavior:
+  - Only connections that declared `stream.delta@1` get `session/item_stream`; the others get only the numbered `item_updated` once the item is final.
+  - When an item becomes final there is always one numbered, stored `item_updated` with the whole text, and `rev` goes up by one.
+  - A chunk whose `rev` is not the local one, or whose `chunk` number does not follow, makes the client drop the streamed text and wait for the next `item_updated`; it does not subscribe again.
+  - Streamed text is not an event (not numbered, not stored), so every connection sees the same numbered events.
+
+conformance:
+  suite: packages/conformance/src/capabilities/sync.ts
+  cases:
+    - streamed text reaches clients that declared it, chunk by chunk; the final text is a numbered update
+  related:
+    - "client case spec/client-cases/streamed-text-in-chunks.json: a chunk out of order is dropped"
+  missing: []
+
+scenarios: []
+
+agents:
+  claude-code:
+    mark: ❌
+    note: Session records are written whole.
+  codex:
+    mark: ❌
+    note: The rollout writes whole messages.
+  agy:
+    mark: ❌
+
+degradation:
+  - Clients that did not declare it show the text when the final `item_updated` arrives.

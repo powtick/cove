@@ -1,0 +1,42 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/tsconfig.build.tsbuildinfo"
+  },
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../../packages/protocol/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/wire/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/term/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/raw/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/adapter/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/client/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/bridge/tsconfig.build.json"
+    },
+    {
+      "path": "../../packages/aggregator/tsconfig.build.json"
+    },
+    {
+      "path": "../../adapters/echo/tsconfig.build.json"
+    },
+    {
+      "path": "../../adapters/shell/tsconfig.build.json"
+    }
+  ]
+}

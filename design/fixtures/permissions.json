@@ -1,0 +1,23 @@
+{
+  "claude": [
+    { "value": "ask", "label": "Manual" },
+    { "value": "edits", "label": "Accept edits" },
+    { "value": "plan", "label": "Plan" },
+    { "value": "auto", "label": "Auto" },
+    { "value": "bypass", "label": "Bypass Permissions", "full_access": true }
+  ],
+  "codex": [
+    { "value": "read-only", "label": "Read Only" },
+    { "value": "ask", "label": "Ask for approval" },
+    { "value": "approve-for-me", "label": "Approve for me" },
+    { "value": "full-access", "label": "Full Access", "full_access": true }
+  ],
+  "agy": [
+    { "value": "ask", "label": "Default (ask before acting)" },
+    { "value": "edits", "label": "Accept edits" },
+    { "value": "auto", "label": "Auto" },
+    { "value": "plan", "label": "Plan" },
+    { "value": "bypass", "label": "Bypass permissions", "full_access": true }
+  ],
+  "shell": []
+}

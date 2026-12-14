@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AnswerRoute.json",
+  "type": "string",
+  "description": "Where an interaction can be answered from: a `client`, or the `terminal`. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+  "examples": [
+    "client",
+    "terminal"
+  ]
+}

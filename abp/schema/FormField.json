@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "FormField.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "description": "Field type. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `string`.",
+      "examples": [
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "choice",
+        "multi_choice"
+      ]
+    },
+    "required": {
+      "type": "boolean"
+    },
+    "choices": {
+      "description": "For `choice` and `multi_choice`.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      }
+    },
+    "default": {
+      "$ref": "JsonValue.json"
+    },
+    "min": {
+      "description": "Lowest number, or shortest length of a string or selection.",
+      "type": "number"
+    },
+    "max": {
+      "description": "Highest number, or longest length of a string or selection.",
+      "type": "number"
+    },
+    "format": {
+      "type": "string",
+      "description": "Format hint for strings. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "email",
+        "uri",
+        "date",
+        "date-time"
+      ]
+    },
+    "secret": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "label",
+    "type"
+  ],
+  "description": "One field of a `form` interaction."
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InputState.json",
+  "type": "string",
+  "description": "`queued` (held by the bridge until the agent is free), `sending` (being typed, or typed and waiting for the agent's record), `delivered` (the agent recorded it; final), `failed` (before anything reached the terminal; kept pending when retryable), `unknown` (typed but never confirmed; never sent again automatically), `cancelled` (withdrawn from the queue, or no longer tracked; final). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `unknown`.",
+  "examples": [
+    "queued",
+    "sending",
+    "delivered",
+    "failed",
+    "unknown",
+    "cancelled"
+  ]
+}

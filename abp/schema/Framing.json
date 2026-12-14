@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Framing.json",
+  "type": "string",
+  "enum": [
+    "json_lines",
+    "jsonrpc_lines"
+  ],
+  "description": "How messages are framed on an agent connection: `json_lines` (one JSON value per line, recorded on the `sdk` channel) or `jsonrpc_lines` (one JSON-RPC 2.0 message per line, recorded on the `rpc` channel; the bridge pairs requests and responses)."
+}

@@ -1,0 +1,63 @@
+{
+  "actions": [
+    {
+      "at_ms": 6629,
+      "session": "01a26c7c-c88b-75d2-93bf-5ff368608eff",
+      "action": "paste",
+      "text": "Remember the word BIRCH. Reply with OK.",
+      "bytes": "G1syMDB+UmVtZW1iZXIgdGhlIHdvcmQgQklSQ0guIFJlcGx5IHdpdGggT0suG1syMDF+"
+    },
+    {
+      "at_ms": 6639,
+      "session": "01a26c7c-c88b-75d2-93bf-5ff368608eff",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 14850,
+      "session": "01a26c7c-c88b-75d2-93bf-5ff368608eff",
+      "action": "paste",
+      "text": "Also remember the word OAK. Reply with OK.",
+      "bytes": "G1syMDB+QWxzbyByZW1lbWJlciB0aGUgd29yZCBPQUsuIFJlcGx5IHdpdGggT0suG1syMDF+"
+    },
+    {
+      "at_ms": 14857,
+      "session": "01a26c7c-c88b-75d2-93bf-5ff368608eff",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 19393,
+      "session": "01a26c7c-c88b-75d2-93bf-5ff368608eff",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 39269,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 67483,
+      "session": "00000000-0000-7000-8000-000000000002",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

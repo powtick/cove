@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InputResumeParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "retry": {
+      "description": "Retry the failed prompt holding this queue. If delivery is uncertain, resume without typing that prompt twice.",
+      "type": "object",
+      "properties": {
+        "input_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Client-chosen, unique within the session; also the input's idempotency key."
+        },
+        "expected_rev": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "input_id",
+        "expected_rev"
+      ]
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Parameters of `input/resume`."
+}

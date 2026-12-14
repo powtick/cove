@@ -1,0 +1,5122 @@
+{
+  "meta": {
+    "scenario": "default",
+    "hub_version": "0.2.0",
+    "now": "2026-12-07T02:00:00.000Z",
+    "client_id": "0190a8f0-0000-7000-8000-000000000030",
+    "device_id": "0190a8f0-0000-7000-8000-000000000021"
+  },
+  "hello": {
+    "api": 2,
+    "hub": {
+      "id": "0190a8f0-0000-7000-8000-000000000001",
+      "name": "Studio",
+      "version": "0.2.0"
+    },
+    "client": {
+      "id": "0190a8f0-0000-7000-8000-000000000030",
+      "device": "0190a8f0-0000-7000-8000-000000000021"
+    },
+    "modules": ["push", "schedules", "backup"],
+    "server_time": "2026-12-07T02:00:00.000Z",
+    "constants": {
+      "resource_warn_percent": 70,
+      "resource_critical_percent": 90,
+      "attachment_max_bytes": 524288000,
+      "max_attachments_per_message": 10,
+      "photo_max_long_edge_px": 2048,
+      "page_default_limit": 50,
+      "page_max_limit": 200,
+      "item_content_max_bytes": 8388608,
+      "fs_edit_max_bytes": 1048576,
+      "fs_search_default_limit": 20,
+      "notify_heartbeat_ms": 30000,
+      "presence_report_interval_ms": 30000,
+      "push_escalate_ms": 180000
+    }
+  },
+  "domain": {
+    "hub_id": "0190a8f0-0000-7000-8000-000000000001",
+    "name": "Studio",
+    "hub_version": "0.2.0",
+    "install": "docker",
+    "addrs": ["127.0.0.1:47601"],
+    "fingerprint": "P5ocDl0nuERh8Mmj59JbGEasD5PS51sYxAlvo7HifUI=",
+    "settings": {
+      "backup": {
+        "value": {
+          "auto": true,
+          "path": "/var/lib/cove/backups",
+          "keep_daily": 7,
+          "keep_weekly": 4
+        },
+        "version": 1
+      },
+      "connection": {
+        "value": {
+          "attachment_max_bytes": 524288000
+        },
+        "version": 1
+      }
+    },
+    "update": {},
+    "backup": {
+      "running": false,
+      "last": {
+        "at": "2026-12-06T21:00:00.000Z",
+        "ok": true,
+        "size_bytes": 19293798
+      }
+    },
+    "recovery_method": "random"
+  },
+  "devices": [
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000020",
+      "name": "Mac mini",
+      "platform": "macos",
+      "arch": "arm64",
+      "os_version": "26.1",
+      "model": "Mac mini",
+      "is_hub": true,
+      "hub": {
+        "version": "0.2.0",
+        "install": "docker"
+      },
+      "node": {
+        "host_id": "0190a8f0-0000-7000-8000-000000000040",
+        "version": "0.2.0",
+        "online": true,
+        "last_seen_at": "2026-12-07T02:00:00.000Z",
+        "agents": [
+          {
+            "agent": "claude-code",
+            "name": "Claude Code",
+            "installed": true,
+            "installable": true,
+            "version": "2.1.12",
+            "models": [
+              {
+                "name": "opus",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "fable",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "sonnet",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "haiku",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              }
+            ],
+            "login": {
+              "state": "ok",
+              "method": "subscription",
+              "account": "alex@example.test"
+            },
+            "checked_at": "2026-12-07T01:58:00.000Z"
+          },
+          {
+            "agent": "codex",
+            "name": "Codex",
+            "installed": true,
+            "installable": true,
+            "version": "0.174.0",
+            "models": [
+              {
+                "name": "gpt-6.2-sol",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "gpt-6.2-sol-mini",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              }
+            ],
+            "login": {
+              "state": "ok",
+              "method": "subscription",
+              "account": "alex@example.test"
+            },
+            "checked_at": "2026-12-07T01:58:00.000Z"
+          },
+          {
+            "agent": "agy",
+            "name": "agy",
+            "installed": true,
+            "installable": true,
+            "version": "1.5.30",
+            "models": [
+              {
+                "name": "gemini-4-neon",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "gemini-4-carbon",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              }
+            ],
+            "login": {
+              "state": "required"
+            },
+            "checked_at": "2026-12-07T01:58:00.000Z"
+          },
+          {
+            "agent": "shell",
+            "name": "Shell",
+            "installed": true,
+            "installable": false,
+            "version": "5.9",
+            "models": [],
+            "login": {
+              "state": "ok"
+            },
+            "checked_at": "2026-12-07T01:58:00.000Z"
+          }
+        ]
+      },
+      "clients": [],
+      "resources": {
+        "cpu": {
+          "per_core": [22, 31, 18, 25, 19, 28, 15, 20],
+          "load": [1.4, 1.2, 1.1]
+        },
+        "memory": {
+          "used_bytes": 12884901888,
+          "total_bytes": 34359738368
+        },
+        "disk": {
+          "used_bytes": 225485783040,
+          "total_bytes": 549755813888,
+          "free_bytes": 324270030848
+        },
+        "uptime_s": 518400,
+        "sampled_at": "2026-12-07T02:00:00.000Z"
+      },
+      "online": true,
+      "last_seen_at": "2026-12-07T02:00:00.000Z",
+      "local": false,
+      "version": 1
+    },
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000021",
+      "name": "MacBook Pro",
+      "platform": "macos",
+      "arch": "arm64",
+      "os_version": "26.1",
+      "model": "MacBook Pro",
+      "is_hub": false,
+      "node": {
+        "host_id": "0190a8f0-0000-7000-8000-000000000041",
+        "version": "0.2.0",
+        "online": true,
+        "last_seen_at": "2026-12-07T02:00:00.000Z",
+        "agents": [
+          {
+            "agent": "claude-code",
+            "name": "Claude Code",
+            "installed": true,
+            "installable": true,
+            "version": "2.1.12",
+            "models": [
+              {
+                "name": "opus",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "fable",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "sonnet",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "haiku",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              }
+            ],
+            "login": {
+              "state": "ok",
+              "method": "subscription",
+              "account": "alex@example.test"
+            },
+            "checked_at": "2026-12-07T01:59:00.000Z"
+          },
+          {
+            "agent": "codex",
+            "name": "Codex",
+            "installed": true,
+            "installable": true,
+            "version": "0.174.0",
+            "models": [
+              {
+                "name": "gpt-6.2-sol",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "gpt-6.2-sol-mini",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              }
+            ],
+            "login": {
+              "state": "ok",
+              "method": "subscription",
+              "account": "alex@example.test"
+            },
+            "checked_at": "2026-12-07T01:59:00.000Z"
+          },
+          {
+            "agent": "agy",
+            "name": "agy",
+            "installed": true,
+            "installable": true,
+            "version": "1.5.30",
+            "models": [
+              {
+                "name": "gemini-4-neon",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "gemini-4-carbon",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              }
+            ],
+            "login": {
+              "state": "ok",
+              "method": "subscription"
+            },
+            "checked_at": "2026-12-07T01:59:00.000Z"
+          },
+          {
+            "agent": "shell",
+            "name": "Shell",
+            "installed": true,
+            "installable": false,
+            "version": "5.9",
+            "models": [],
+            "login": {
+              "state": "ok"
+            },
+            "checked_at": "2026-12-07T01:59:00.000Z"
+          }
+        ]
+      },
+      "clients": [
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000030",
+          "kind": "desktop",
+          "app_version": "0.2.0",
+          "paired_at": "2026-11-27T02:00:00.000Z",
+          "last_seen_at": "2026-12-07T02:00:00.000Z",
+          "online": true,
+          "current": true
+        }
+      ],
+      "resources": {
+        "cpu": {
+          "per_core": [45, 72, 30, 58, 41, 33, 29, 36],
+          "load": [2.8, 2.3, 2]
+        },
+        "memory": {
+          "used_bytes": 27917287424,
+          "total_bytes": 38654705664
+        },
+        "disk": {
+          "used_bytes": 450971566080,
+          "total_bytes": 1073741824000,
+          "free_bytes": 622770257920
+        },
+        "uptime_s": 172800,
+        "sampled_at": "2026-12-07T02:00:00.000Z"
+      },
+      "online": true,
+      "last_seen_at": "2026-12-07T02:00:00.000Z",
+      "local": true,
+      "version": 1
+    },
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000022",
+      "name": "build-01",
+      "platform": "linux",
+      "arch": "x64",
+      "os_version": "Ubuntu 24.04",
+      "is_hub": false,
+      "node": {
+        "host_id": "0190a8f0-0000-7000-8000-000000000042",
+        "version": "0.2.0",
+        "online": true,
+        "last_seen_at": "2026-12-07T02:00:00.000Z",
+        "agents": [
+          {
+            "agent": "claude-code",
+            "name": "Claude Code",
+            "installed": true,
+            "installable": true,
+            "version": "2.1.12",
+            "models": [
+              {
+                "name": "opus",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "fable",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "sonnet",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "name": "haiku",
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "high",
+                "image_input": true
+              }
+            ],
+            "login": {
+              "state": "ok",
+              "method": "key"
+            },
+            "checked_at": "2026-12-07T01:57:00.000Z"
+          },
+          {
+            "agent": "codex",
+            "name": "Codex",
+            "installed": false,
+            "installable": true,
+            "login": {
+              "state": "required"
+            },
+            "checked_at": "2026-12-07T01:57:00.000Z"
+          },
+          {
+            "agent": "shell",
+            "name": "Shell",
+            "installed": true,
+            "installable": false,
+            "version": "5.2",
+            "models": [],
+            "login": {
+              "state": "ok"
+            },
+            "checked_at": "2026-12-07T01:57:00.000Z"
+          }
+        ]
+      },
+      "clients": [],
+      "resources": {
+        "cpu": {
+          "per_core": [12, 18, 10, 14],
+          "load": [0.6, 0.5, 0.4]
+        },
+        "memory": {
+          "used_bytes": 19327352832,
+          "total_bytes": 68719476736
+        },
+        "disk": {
+          "used_bytes": 150323855360,
+          "total_bytes": 536870912000,
+          "free_bytes": 386547056640
+        },
+        "uptime_s": 1641600,
+        "sampled_at": "2026-12-07T02:00:00.000Z"
+      },
+      "online": true,
+      "last_seen_at": "2026-12-07T02:00:00.000Z",
+      "local": false,
+      "version": 1
+    },
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000023",
+      "name": "iPhone",
+      "platform": "ios",
+      "os_version": "26.1",
+      "model": "iPhone",
+      "is_hub": false,
+      "clients": [
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000031",
+          "kind": "ios",
+          "app_version": "0.2.0",
+          "paired_at": "2026-12-02T02:00:00.000Z",
+          "last_seen_at": "2026-12-07T01:45:00.000Z",
+          "online": false,
+          "current": false
+        }
+      ],
+      "online": false,
+      "last_seen_at": "2026-12-07T01:45:00.000Z",
+      "local": false,
+      "version": 1
+    }
+  ],
+  "hosts": [
+    {
+      "host": {
+        "id": "0190a8f0-0000-7000-8000-000000000040",
+        "name": "Mac mini"
+      },
+      "status": "connected",
+      "last_seen_at": "2026-12-07T02:00:00.000Z",
+      "protocol_version": "draft",
+      "capabilities": {
+        "bridge.sessions@1": {},
+        "bridge.lifecycle@1": {
+          "agents": [
+            {
+              "id": "claude-code",
+              "name": "Claude Code",
+              "config": [
+                {
+                  "id": "model",
+                  "category": "model",
+                  "label": "Model",
+                  "value": "opus",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "opus",
+                      "label": "Opus"
+                    },
+                    {
+                      "value": "fable",
+                      "label": "Fable"
+                    },
+                    {
+                      "value": "sonnet",
+                      "label": "Sonnet"
+                    },
+                    {
+                      "value": "haiku",
+                      "label": "Haiku"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "effort",
+                  "category": "effort",
+                  "label": "Reasoning effort",
+                  "value": "high",
+                  "value_source": "launch",
+                  "choices": [
+                    {
+                      "value": "low"
+                    },
+                    {
+                      "value": "medium"
+                    },
+                    {
+                      "value": "high"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "mode",
+                  "category": "mode",
+                  "label": "Permission Mode",
+                  "value": "ask",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "ask",
+                      "label": "Ask"
+                    },
+                    {
+                      "value": "edits",
+                      "label": "Auto-accept edits"
+                    },
+                    {
+                      "value": "plan",
+                      "label": "Plan"
+                    },
+                    {
+                      "value": "bypass",
+                      "label": "Bypass"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                }
+              ],
+              "version": "2.1.12",
+              "support": "supported"
+            },
+            {
+              "id": "codex",
+              "name": "Codex",
+              "config": [
+                {
+                  "id": "model",
+                  "category": "model",
+                  "label": "Model",
+                  "value": "gpt-6.2-sol",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "gpt-6.2-sol",
+                      "label": "GPT-6.2 Sol"
+                    },
+                    {
+                      "value": "gpt-6.2-sol-mini",
+                      "label": "GPT-6.2 Sol mini"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "effort",
+                  "category": "effort",
+                  "label": "Reasoning effort",
+                  "value": "high",
+                  "value_source": "launch",
+                  "choices": [
+                    {
+                      "value": "low"
+                    },
+                    {
+                      "value": "medium"
+                    },
+                    {
+                      "value": "high"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "mode",
+                  "category": "mode",
+                  "label": "Permission Mode",
+                  "value": "ask",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "ask",
+                      "label": "Ask"
+                    },
+                    {
+                      "value": "edits",
+                      "label": "Auto-accept edits"
+                    },
+                    {
+                      "value": "plan",
+                      "label": "Plan"
+                    },
+                    {
+                      "value": "bypass",
+                      "label": "Bypass"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                }
+              ],
+              "version": "0.174.0",
+              "support": "supported"
+            },
+            {
+              "id": "agy",
+              "name": "agy",
+              "config": [
+                {
+                  "id": "model",
+                  "category": "model",
+                  "label": "Model",
+                  "value": "gemini-4-neon",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "gemini-4-neon",
+                      "label": "Gemini 4 Neon"
+                    },
+                    {
+                      "value": "gemini-4-carbon",
+                      "label": "Gemini 4 Carbon"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "effort",
+                  "category": "effort",
+                  "label": "Reasoning effort",
+                  "value": "high",
+                  "value_source": "launch",
+                  "choices": [
+                    {
+                      "value": "low"
+                    },
+                    {
+                      "value": "medium"
+                    },
+                    {
+                      "value": "high"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "mode",
+                  "category": "mode",
+                  "label": "Permission Mode",
+                  "value": "ask",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "ask",
+                      "label": "Ask"
+                    },
+                    {
+                      "value": "edits",
+                      "label": "Auto-accept edits"
+                    },
+                    {
+                      "value": "plan",
+                      "label": "Plan"
+                    },
+                    {
+                      "value": "bypass",
+                      "label": "Bypass"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                }
+              ],
+              "version": "1.5.30",
+              "support": "supported",
+              "unavailable": {
+                "reasons": ["auth_required"]
+              }
+            },
+            {
+              "id": "shell",
+              "name": "Shell",
+              "config": [],
+              "version": "5.9",
+              "support": "supported"
+            }
+          ]
+        },
+        "bridge.hosted_store@1": {}
+      },
+      "mirror": true,
+      "hosted": true
+    },
+    {
+      "host": {
+        "id": "0190a8f0-0000-7000-8000-000000000041",
+        "name": "MacBook Pro"
+      },
+      "status": "connected",
+      "last_seen_at": "2026-12-07T02:00:00.000Z",
+      "protocol_version": "draft",
+      "capabilities": {
+        "bridge.sessions@1": {},
+        "bridge.lifecycle@1": {
+          "agents": [
+            {
+              "id": "claude-code",
+              "name": "Claude Code",
+              "config": [
+                {
+                  "id": "model",
+                  "category": "model",
+                  "label": "Model",
+                  "value": "opus",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "opus",
+                      "label": "Opus"
+                    },
+                    {
+                      "value": "fable",
+                      "label": "Fable"
+                    },
+                    {
+                      "value": "sonnet",
+                      "label": "Sonnet"
+                    },
+                    {
+                      "value": "haiku",
+                      "label": "Haiku"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "effort",
+                  "category": "effort",
+                  "label": "Reasoning effort",
+                  "value": "high",
+                  "value_source": "launch",
+                  "choices": [
+                    {
+                      "value": "low"
+                    },
+                    {
+                      "value": "medium"
+                    },
+                    {
+                      "value": "high"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "mode",
+                  "category": "mode",
+                  "label": "Permission Mode",
+                  "value": "ask",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "ask",
+                      "label": "Ask"
+                    },
+                    {
+                      "value": "edits",
+                      "label": "Auto-accept edits"
+                    },
+                    {
+                      "value": "plan",
+                      "label": "Plan"
+                    },
+                    {
+                      "value": "bypass",
+                      "label": "Bypass"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                }
+              ],
+              "version": "2.1.12",
+              "support": "supported"
+            },
+            {
+              "id": "codex",
+              "name": "Codex",
+              "config": [
+                {
+                  "id": "model",
+                  "category": "model",
+                  "label": "Model",
+                  "value": "gpt-6.2-sol",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "gpt-6.2-sol",
+                      "label": "GPT-6.2 Sol"
+                    },
+                    {
+                      "value": "gpt-6.2-sol-mini",
+                      "label": "GPT-6.2 Sol mini"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "effort",
+                  "category": "effort",
+                  "label": "Reasoning effort",
+                  "value": "high",
+                  "value_source": "launch",
+                  "choices": [
+                    {
+                      "value": "low"
+                    },
+                    {
+                      "value": "medium"
+                    },
+                    {
+                      "value": "high"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "mode",
+                  "category": "mode",
+                  "label": "Permission Mode",
+                  "value": "ask",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "ask",
+                      "label": "Ask"
+                    },
+                    {
+                      "value": "edits",
+                      "label": "Auto-accept edits"
+                    },
+                    {
+                      "value": "plan",
+                      "label": "Plan"
+                    },
+                    {
+                      "value": "bypass",
+                      "label": "Bypass"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                }
+              ],
+              "version": "0.174.0",
+              "support": "supported"
+            },
+            {
+              "id": "agy",
+              "name": "agy",
+              "config": [
+                {
+                  "id": "model",
+                  "category": "model",
+                  "label": "Model",
+                  "value": "gemini-4-neon",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "gemini-4-neon",
+                      "label": "Gemini 4 Neon"
+                    },
+                    {
+                      "value": "gemini-4-carbon",
+                      "label": "Gemini 4 Carbon"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "effort",
+                  "category": "effort",
+                  "label": "Reasoning effort",
+                  "value": "high",
+                  "value_source": "launch",
+                  "choices": [
+                    {
+                      "value": "low"
+                    },
+                    {
+                      "value": "medium"
+                    },
+                    {
+                      "value": "high"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "mode",
+                  "category": "mode",
+                  "label": "Permission Mode",
+                  "value": "ask",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "ask",
+                      "label": "Ask"
+                    },
+                    {
+                      "value": "edits",
+                      "label": "Auto-accept edits"
+                    },
+                    {
+                      "value": "plan",
+                      "label": "Plan"
+                    },
+                    {
+                      "value": "bypass",
+                      "label": "Bypass"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                }
+              ],
+              "version": "1.5.30",
+              "support": "supported"
+            },
+            {
+              "id": "shell",
+              "name": "Shell",
+              "config": [],
+              "version": "5.9",
+              "support": "supported"
+            }
+          ]
+        },
+        "bridge.hosted_store@1": {}
+      },
+      "mirror": true,
+      "hosted": true
+    },
+    {
+      "host": {
+        "id": "0190a8f0-0000-7000-8000-000000000042",
+        "name": "build-01"
+      },
+      "status": "connected",
+      "last_seen_at": "2026-12-07T02:00:00.000Z",
+      "protocol_version": "draft",
+      "capabilities": {
+        "bridge.sessions@1": {},
+        "bridge.lifecycle@1": {
+          "agents": [
+            {
+              "id": "claude-code",
+              "name": "Claude Code",
+              "config": [
+                {
+                  "id": "model",
+                  "category": "model",
+                  "label": "Model",
+                  "value": "opus",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "opus",
+                      "label": "Opus"
+                    },
+                    {
+                      "value": "fable",
+                      "label": "Fable"
+                    },
+                    {
+                      "value": "sonnet",
+                      "label": "Sonnet"
+                    },
+                    {
+                      "value": "haiku",
+                      "label": "Haiku"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "effort",
+                  "category": "effort",
+                  "label": "Reasoning effort",
+                  "value": "high",
+                  "value_source": "launch",
+                  "choices": [
+                    {
+                      "value": "low"
+                    },
+                    {
+                      "value": "medium"
+                    },
+                    {
+                      "value": "high"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "mode",
+                  "category": "mode",
+                  "label": "Permission Mode",
+                  "value": "ask",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "ask",
+                      "label": "Ask"
+                    },
+                    {
+                      "value": "edits",
+                      "label": "Auto-accept edits"
+                    },
+                    {
+                      "value": "plan",
+                      "label": "Plan"
+                    },
+                    {
+                      "value": "bypass",
+                      "label": "Bypass"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                }
+              ],
+              "version": "2.1.12",
+              "support": "supported"
+            },
+            {
+              "id": "codex",
+              "name": "Codex",
+              "config": [
+                {
+                  "id": "model",
+                  "category": "model",
+                  "label": "Model",
+                  "value": "gpt-6.2-sol",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "gpt-6.2-sol",
+                      "label": "GPT-6.2 Sol"
+                    },
+                    {
+                      "value": "gpt-6.2-sol-mini",
+                      "label": "GPT-6.2 Sol mini"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "effort",
+                  "category": "effort",
+                  "label": "Reasoning effort",
+                  "value": "high",
+                  "value_source": "launch",
+                  "choices": [
+                    {
+                      "value": "low"
+                    },
+                    {
+                      "value": "medium"
+                    },
+                    {
+                      "value": "high"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                },
+                {
+                  "id": "mode",
+                  "category": "mode",
+                  "label": "Permission Mode",
+                  "value": "ask",
+                  "value_source": "reported",
+                  "choices": [
+                    {
+                      "value": "ask",
+                      "label": "Ask"
+                    },
+                    {
+                      "value": "edits",
+                      "label": "Auto-accept edits"
+                    },
+                    {
+                      "value": "plan",
+                      "label": "Plan"
+                    },
+                    {
+                      "value": "bypass",
+                      "label": "Bypass"
+                    }
+                  ],
+                  "settable": true,
+                  "applies": "now"
+                }
+              ],
+              "support": "supported",
+              "unavailable": {
+                "reasons": ["not_installed"]
+              }
+            },
+            {
+              "id": "shell",
+              "name": "Shell",
+              "config": [],
+              "version": "5.2",
+              "support": "supported"
+            }
+          ]
+        },
+        "bridge.hosted_store@1": {}
+      },
+      "mirror": true,
+      "hosted": true
+    }
+  ],
+  "workspaces": [
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000100",
+      "device": "0190a8f0-0000-7000-8000-000000000020",
+      "position": 0,
+      "kind": "git",
+      "name": "harbor",
+      "path": "/home/dev/code/harbor",
+      "repo": {
+        "name": "harbor",
+        "identity": "git:harbor"
+      },
+      "worktrees_dir": "/home/dev/.cove/worktrees/harbor",
+      "worktrees": [
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000101",
+          "name": "harbor",
+          "path": "/home/dev/code/harbor",
+          "branch": "main",
+          "main": true,
+          "live_sessions": 3
+        },
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000102",
+          "name": "fix-retry-backoff",
+          "path": "/home/dev/code/harbor.worktrees/fix-retry-backoff",
+          "branch": "fix/retry-backoff",
+          "main": false,
+          "live_sessions": 1
+        },
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000103",
+          "name": "feat-export-csv",
+          "path": "/home/dev/code/harbor.worktrees/feat-export-csv",
+          "branch": "feat/export-csv",
+          "main": false,
+          "live_sessions": 1
+        },
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000104",
+          "name": "chore-deps",
+          "path": "/home/dev/code/harbor.worktrees/chore-deps",
+          "branch": "chore/deps",
+          "main": false,
+          "uncommitted": 3,
+          "live_sessions": 0
+        }
+      ]
+    },
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000110",
+      "device": "0190a8f0-0000-7000-8000-000000000021",
+      "position": 0,
+      "kind": "git",
+      "name": "lantern",
+      "path": "/home/dev/code/lantern",
+      "repo": {
+        "name": "lantern",
+        "identity": "git:lantern"
+      },
+      "worktrees_dir": "/home/dev/.cove/worktrees/lantern",
+      "worktrees": [
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000111",
+          "name": "lantern",
+          "path": "/home/dev/code/lantern",
+          "branch": "main",
+          "main": true,
+          "live_sessions": 1
+        },
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000112",
+          "name": "feat-plugin-api",
+          "path": "/home/dev/code/lantern.worktrees/feat-plugin-api",
+          "branch": "feat/plugin-api",
+          "main": false,
+          "live_sessions": 1
+        }
+      ]
+    },
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000120",
+      "device": "0190a8f0-0000-7000-8000-000000000022",
+      "position": 0,
+      "kind": "git",
+      "name": "fieldnotes",
+      "path": "/srv/dev/fieldnotes",
+      "repo": {
+        "name": "fieldnotes",
+        "identity": "git:fieldnotes"
+      },
+      "worktrees_dir": "/srv/dev/.cove/worktrees/fieldnotes",
+      "worktrees": [
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000121",
+          "name": "fieldnotes",
+          "path": "/srv/dev/fieldnotes",
+          "branch": "main",
+          "main": true,
+          "live_sessions": 1
+        }
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000201",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "fix/retry-backoff",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000102",
+            "name": "fix/retry-backoff",
+            "primary": false
+          }
+        },
+        "title": "Add jitter to retry backoff",
+        "title_source": "auto",
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "permission",
+          "turn": "t1",
+          "since": "2026-12-07T01:54:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-07T01:30:00.000Z",
+        "updated_at": "2026-12-07T01:54:00.000Z",
+        "last_activity_at": "2026-12-07T01:54:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000102"
+          }
+        },
+        "model": "opus",
+        "pending_interactions": 1,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "running",
+          "prompt": "Add full jitter to retry backoff and run the test suite.",
+          "reply": "Updated `src/retry.ts` to apply decorrelated jitter. Ready to push the branch."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000020",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000102",
+        "path": "/home/dev/code/harbor.worktrees/fix-retry-backoff",
+        "branch": "fix/retry-backoff"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-07T01:30:00.000Z",
+      "seen_at": "2026-12-07T01:50:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000202",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "shell",
+          "name": "Shell",
+          "version": "5.9",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000101",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "zsh",
+        "title_source": "auto",
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:20:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "none"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-07T00:30:00.000Z",
+        "updated_at": "2026-12-07T01:20:00.000Z",
+        "last_activity_at": "2026-12-07T01:20:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000101"
+          }
+        },
+        "pending_interactions": 0,
+        "pending_inputs": 0,
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000020",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000101",
+        "path": "/home/dev/code/harbor",
+        "branch": "main"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-07T00:30:00.000Z",
+      "seen_at": "2026-12-07T01:25:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000203",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "codex",
+          "name": "Codex",
+          "version": "0.174.0",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000101",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "Audit webhook signature check",
+        "title_source": "auto",
+        "state": {
+          "presence": "live",
+          "activity": "working",
+          "turn": "t1",
+          "since": "2026-12-07T01:58:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-07T01:35:00.000Z",
+        "updated_at": "2026-12-07T01:58:00.000Z",
+        "last_activity_at": "2026-12-07T01:58:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000101"
+          }
+        },
+        "model": "gpt-6.2-sol",
+        "pending_interactions": 0,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "running",
+          "prompt": "Audit the webhook HMAC verification and run tests."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000020",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000101",
+        "path": "/home/dev/code/harbor",
+        "branch": "main"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-07T01:35:00.000Z",
+      "seen_at": "2026-12-07T01:55:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000204",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "feat/export-csv",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000103",
+            "name": "feat/export-csv",
+            "primary": false
+          }
+        },
+        "title": "Paginate CSV export",
+        "title_source": "auto",
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:56:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-07T01:40:00.000Z",
+        "updated_at": "2026-12-07T01:56:00.000Z",
+        "last_activity_at": "2026-12-07T01:56:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000103"
+          }
+        },
+        "model": "opus",
+        "pending_interactions": 0,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "completed",
+          "ended_at": "2026-12-07T01:56:00.000Z",
+          "prompt": "Stream CSV export in 500-row batches.",
+          "reply": "Implemented cursor-based CSV streaming with 500-row batches and added unit tests."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000020",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000103",
+        "path": "/home/dev/code/harbor.worktrees/feat-export-csv",
+        "branch": "feat/export-csv"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-07T01:40:00.000Z",
+      "seen_at": "2026-12-07T01:45:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000205",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000041",
+          "name": "MacBook Pro"
+        },
+        "agent": {
+          "id": "codex",
+          "name": "Codex",
+          "version": "0.174.0",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000110",
+          "name": "lantern",
+          "repo": {
+            "name": "lantern",
+            "identity": "git:lantern"
+          },
+          "branch": "feat/plugin-api",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000112",
+            "name": "feat/plugin-api",
+            "primary": false
+          }
+        },
+        "title": "Draft plugin interface",
+        "title_source": "auto",
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "question",
+          "turn": "t1",
+          "since": "2026-12-07T01:57:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-07T01:42:00.000Z",
+        "updated_at": "2026-12-07T01:57:00.000Z",
+        "last_activity_at": "2026-12-07T01:57:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000112"
+          }
+        },
+        "model": "gpt-6.2-sol",
+        "pending_interactions": 1,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "running",
+          "prompt": "Draft the plugin host interface."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000021",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000112",
+        "path": "/home/dev/code/lantern.worktrees/feat-plugin-api",
+        "branch": "feat/plugin-api"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-07T01:42:00.000Z",
+      "seen_at": "2026-12-07T01:48:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000206",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "agy",
+          "name": "agy",
+          "version": "1.5.30",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000101",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "Run integration suite locally",
+        "title_source": "auto",
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:53:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "error": {
+            "name": "auth",
+            "message": "Sign-in expired on Mac mini"
+          },
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-07T01:44:00.000Z",
+        "updated_at": "2026-12-07T01:53:00.000Z",
+        "last_activity_at": "2026-12-07T01:53:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000101"
+          }
+        },
+        "model": "gemini-4-neon",
+        "pending_interactions": 0,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "failed",
+          "ended_at": "2026-12-07T01:53:00.000Z",
+          "prompt": "Run the integration suite."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000020",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000101",
+        "path": "/home/dev/code/harbor",
+        "branch": "main"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-07T01:44:00.000Z",
+      "seen_at": "2026-12-07T01:44:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000207",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000041",
+          "name": "MacBook Pro"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000110",
+          "name": "lantern",
+          "repo": {
+            "name": "lantern",
+            "identity": "git:lantern"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000111",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "Deploy preview environment",
+        "title_source": "auto",
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "form",
+          "turn": "t1",
+          "since": "2026-12-07T01:58:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-07T01:48:00.000Z",
+        "updated_at": "2026-12-07T01:58:00.000Z",
+        "last_activity_at": "2026-12-07T01:58:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000111"
+          }
+        },
+        "model": "opus",
+        "pending_interactions": 1,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "running",
+          "prompt": "Deploy a preview build."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000021",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000111",
+        "path": "/home/dev/code/lantern",
+        "branch": "main"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-07T01:48:00.000Z",
+      "seen_at": "2026-12-07T01:48:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000208",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000042",
+          "name": "build-01"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000120",
+          "name": "fieldnotes",
+          "repo": {
+            "name": "fieldnotes",
+            "identity": "git:fieldnotes"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000121",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "Release getting started guide",
+        "title_source": "auto",
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "plan_approval",
+          "turn": "t1",
+          "since": "2026-12-07T01:59:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-07T01:50:00.000Z",
+        "updated_at": "2026-12-07T01:59:00.000Z",
+        "last_activity_at": "2026-12-07T01:59:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000121"
+          }
+        },
+        "model": "opus",
+        "pending_interactions": 1,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "running",
+          "prompt": "Plan the release steps for the guide."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000022",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000121",
+        "path": "/srv/dev/fieldnotes",
+        "branch": "main"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-07T01:50:00.000Z",
+      "seen_at": "2026-12-07T01:50:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000291",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "chore/deps",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000104",
+            "name": "chore/deps",
+            "primary": false
+          }
+        },
+        "title": "Upgrade patch dependencies",
+        "title_source": "auto",
+        "state": {
+          "presence": "exited",
+          "activity": "idle",
+          "since": "2026-12-06T06:00:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-06T02:00:00.000Z",
+        "updated_at": "2026-12-06T06:00:00.000Z",
+        "last_activity_at": "2026-12-06T06:00:00.000Z",
+        "archived_at": "2026-12-06T06:00:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000104"
+          }
+        },
+        "model": "opus",
+        "pending_interactions": 0,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "completed",
+          "ended_at": "2026-12-06T06:00:00.000Z",
+          "prompt": "Update patch dependencies."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000020",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000104",
+        "path": "/home/dev/code/harbor.worktrees/chore-deps",
+        "branch": "chore/deps"
+      },
+      "branch_gone": false,
+      "opened_at": "2026-12-06T02:00:00.000Z",
+      "archived_at": "2026-12-06T06:00:00.000Z",
+      "seen_at": "2026-12-06T06:00:00.000Z"
+    },
+    {
+      "summary": {
+        "id": "0190a8f0-0000-7000-8000-000000000292",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000041",
+          "name": "MacBook Pro"
+        },
+        "agent": {
+          "id": "codex",
+          "name": "Codex",
+          "version": "0.174.0",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000110",
+          "name": "lantern",
+          "repo": {
+            "name": "lantern",
+            "identity": "git:lantern"
+          },
+          "branch": "spike/dark-theme",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000199",
+            "name": "spike/dark-theme",
+            "primary": false
+          }
+        },
+        "title": "Prototype dark theme tokens",
+        "title_source": "auto",
+        "state": {
+          "presence": "exited",
+          "activity": "idle",
+          "since": "2026-12-05T06:00:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "origin": {
+          "kind": "new"
+        },
+        "created_at": "2026-12-05T02:00:00.000Z",
+        "updated_at": "2026-12-05T06:00:00.000Z",
+        "last_activity_at": "2026-12-05T06:00:00.000Z",
+        "archived_at": "2026-12-05T06:00:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000199"
+          }
+        },
+        "model": "gpt-6.2-sol",
+        "pending_interactions": 0,
+        "pending_inputs": 0,
+        "last_turn": {
+          "status": "completed",
+          "ended_at": "2026-12-05T06:00:00.000Z",
+          "prompt": "Try dark theme tokens."
+        },
+        "read_only": false
+      },
+      "device": "0190a8f0-0000-7000-8000-000000000021",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "worktree": {
+        "id": "0190a8f0-0000-7000-8000-000000000199",
+        "path": "/home/dev/code/lantern.worktrees/spike-dark-theme",
+        "branch": "spike/dark-theme"
+      },
+      "branch_gone": true,
+      "opened_at": "2026-12-05T02:00:00.000Z",
+      "archived_at": "2026-12-05T06:00:00.000Z",
+      "seen_at": "2026-12-05T06:00:00.000Z"
+    }
+  ],
+  "abp_snapshots": {
+    "0190a8f0-0000-7000-8000-000000000201": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000201",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "fix/retry-backoff",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000102",
+            "name": "fix/retry-backoff",
+            "primary": false
+          }
+        },
+        "title": "Add jitter to retry backoff",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "run": {
+          "id": "run-0190a8f0-0000-7000-8000-000000000201",
+          "started_at": "2026-12-07T01:30:00.000Z",
+          "writable": true
+        },
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "permission",
+          "turn": "t1",
+          "since": "2026-12-07T01:54:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "opus",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "opus",
+                "label": "Opus"
+              },
+              {
+                "value": "fable",
+                "label": "Fable"
+              },
+              {
+                "value": "sonnet",
+                "label": "Sonnet"
+              },
+              {
+                "value": "haiku",
+                "label": "Haiku"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-07T01:30:00.000Z",
+        "updated_at": "2026-12-07T01:54:00.000Z",
+        "last_activity_at": "2026-12-07T01:54:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000102"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 4
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "running",
+          "started_at": "2026-12-07T01:30:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-07T01:30:00.000Z",
+          "final": true,
+          "fallback": "Add full jitter to retry backoff and run the test suite.",
+          "body": {
+            "type": "user_message",
+            "text": "Add full jitter to retry backoff and run the test suite.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          },
+          "ext": {
+            "_cove": {
+              "from": {
+                "kind": "device",
+                "device": "0190a8f0-0000-7000-8000-000000000021",
+                "client": "0190a8f0-0000-7000-8000-000000000030"
+              }
+            }
+          }
+        },
+        {
+          "id": "i2",
+          "turn": "t1",
+          "pos": 3,
+          "rev": 1,
+          "actor": {
+            "kind": "agent"
+          },
+          "created_at": "2026-12-07T01:48:00.000Z",
+          "final": true,
+          "fallback": "Updated `src/retry.ts` to apply decorrelated jitter. Running `git push` next.",
+          "body": {
+            "type": "agent_message",
+            "text": "Updated `src/retry.ts` to apply decorrelated jitter. Ready to push the branch.",
+            "phase": "commentary"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        },
+        {
+          "id": "i3",
+          "turn": "t1",
+          "pos": 4,
+          "rev": 1,
+          "actor": {
+            "kind": "tool"
+          },
+          "created_at": "2026-12-07T01:54:00.000Z",
+          "final": false,
+          "fallback": "Run git push origin fix/retry-backoff",
+          "body": {
+            "type": "tool_call",
+            "call_id": "call-1",
+            "name": "Bash",
+            "kind": "execute",
+            "title": "Run git push origin fix/retry-backoff",
+            "status": "pending",
+            "input": {
+              "command": "git push origin fix/retry-backoff"
+            },
+            "interaction": "int-perm-1"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [
+        {
+          "id": "int-perm-1",
+          "occurrence": "occ-1",
+          "rev": 1,
+          "turn": "t1",
+          "kind": "permission",
+          "title": "Run git push",
+          "prompt": "Allow running `git push origin fix/retry-backoff`?",
+          "tool_call": "i3",
+          "subject": {
+            "tool": "Bash",
+            "kind": "execute",
+            "summary": "git push origin fix/retry-backoff",
+            "input": {
+              "command": "git push origin fix/retry-backoff"
+            }
+          },
+          "options": [
+            {
+              "id": "allow",
+              "label": "Allow once",
+              "kind": "allow_once"
+            },
+            {
+              "id": "always",
+              "label": "Allow git push in this repo",
+              "kind": "allow_always",
+              "persists": true
+            },
+            {
+              "id": "deny",
+              "label": "Deny",
+              "kind": "deny"
+            }
+          ],
+          "state": "pending",
+          "answerable": ["client", "terminal"],
+          "created_at": "2026-12-07T01:54:00.000Z",
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000202": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000202",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "shell",
+          "name": "Shell",
+          "version": "5.9",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000101",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "zsh",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "run": {
+          "id": "run-0190a8f0-0000-7000-8000-000000000202",
+          "started_at": "2026-12-07T00:30:00.000Z",
+          "writable": true
+        },
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:20:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "none"
+        },
+        "config": [],
+        "commands": [],
+        "actions": [],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-07T00:30:00.000Z",
+        "updated_at": "2026-12-07T01:20:00.000Z",
+        "last_activity_at": "2026-12-07T01:20:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000101"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 1
+      },
+      "turns": [],
+      "items": [],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000203": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000203",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "codex",
+          "name": "Codex",
+          "version": "0.174.0",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000101",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "Audit webhook signature check",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "run": {
+          "id": "run-0190a8f0-0000-7000-8000-000000000203",
+          "started_at": "2026-12-07T01:35:00.000Z",
+          "writable": true
+        },
+        "state": {
+          "presence": "live",
+          "activity": "working",
+          "turn": "t1",
+          "since": "2026-12-07T01:58:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "gpt-6.2-sol",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "gpt-6.2-sol",
+                "label": "GPT-6.2 Sol"
+              },
+              {
+                "value": "gpt-6.2-sol-mini",
+                "label": "GPT-6.2 Sol mini"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-07T01:35:00.000Z",
+        "updated_at": "2026-12-07T01:58:00.000Z",
+        "last_activity_at": "2026-12-07T01:58:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000101"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 3
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "running",
+          "started_at": "2026-12-07T01:35:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-07T01:35:00.000Z",
+          "final": true,
+          "fallback": "Audit the webhook HMAC verification and run tests.",
+          "body": {
+            "type": "user_message",
+            "text": "Audit the webhook HMAC verification and run tests.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        },
+        {
+          "id": "i2",
+          "turn": "t1",
+          "pos": 3,
+          "rev": 2,
+          "actor": {
+            "kind": "tool"
+          },
+          "created_at": "2026-12-07T01:57:00.000Z",
+          "final": true,
+          "fallback": "Run bun test",
+          "body": {
+            "type": "tool_call",
+            "call_id": "call-test",
+            "name": "shell",
+            "kind": "execute",
+            "title": "Run bun test",
+            "status": "completed",
+            "input": {
+              "command": "bun test"
+            },
+            "content": [
+              {
+                "type": "command",
+                "command": "bun test",
+                "exit_code": 0,
+                "output": {
+                  "text": "test/retry.test.ts:1 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:2 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:3 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:4 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:5 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:6 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:7 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:8 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:9 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:10 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:11 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:12 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:13 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:14 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:15 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:16 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:17 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:18 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:19 PASS jitter bound within [0.5, 1.5]\ntest/retry.test.ts:20 PASS jitter bound within [0.5, 1.5]",
+                  "bytes": 2600,
+                  "truncated": "bridge"
+                }
+              }
+            ],
+            "duration_ms": 842
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000204": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000204",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "feat/export-csv",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000103",
+            "name": "feat/export-csv",
+            "primary": false
+          }
+        },
+        "title": "Paginate CSV export",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "run": {
+          "id": "run-0190a8f0-0000-7000-8000-000000000204",
+          "started_at": "2026-12-07T01:40:00.000Z",
+          "writable": true
+        },
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:56:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "opus",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "opus",
+                "label": "Opus"
+              },
+              {
+                "value": "fable",
+                "label": "Fable"
+              },
+              {
+                "value": "sonnet",
+                "label": "Sonnet"
+              },
+              {
+                "value": "haiku",
+                "label": "Haiku"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-07T01:40:00.000Z",
+        "updated_at": "2026-12-07T01:56:00.000Z",
+        "last_activity_at": "2026-12-07T01:56:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000103"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 3
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "completed",
+          "started_at": "2026-12-07T01:40:00.000Z",
+          "ended_at": "2026-12-07T01:56:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-07T01:40:00.000Z",
+          "final": true,
+          "fallback": "Stream CSV export in 500-row batches.",
+          "body": {
+            "type": "user_message",
+            "text": "Stream CSV export in 500-row batches.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        },
+        {
+          "id": "i2",
+          "turn": "t1",
+          "pos": 3,
+          "rev": 1,
+          "actor": {
+            "kind": "agent"
+          },
+          "created_at": "2026-12-07T01:56:00.000Z",
+          "final": true,
+          "fallback": "Implemented cursor-based CSV streaming with 500-row batches and added unit tests.",
+          "body": {
+            "type": "agent_message",
+            "text": "Implemented cursor-based CSV streaming with 500-row batches and added unit tests.",
+            "phase": "final"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000205": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000205",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000041",
+          "name": "MacBook Pro"
+        },
+        "agent": {
+          "id": "codex",
+          "name": "Codex",
+          "version": "0.174.0",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000110",
+          "name": "lantern",
+          "repo": {
+            "name": "lantern",
+            "identity": "git:lantern"
+          },
+          "branch": "feat/plugin-api",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000112",
+            "name": "feat/plugin-api",
+            "primary": false
+          }
+        },
+        "title": "Draft plugin interface",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "run": {
+          "id": "run-0190a8f0-0000-7000-8000-000000000205",
+          "started_at": "2026-12-07T01:42:00.000Z",
+          "writable": true
+        },
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "question",
+          "turn": "t1",
+          "since": "2026-12-07T01:57:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "gpt-6.2-sol",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "gpt-6.2-sol",
+                "label": "GPT-6.2 Sol"
+              },
+              {
+                "value": "gpt-6.2-sol-mini",
+                "label": "GPT-6.2 Sol mini"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-07T01:42:00.000Z",
+        "updated_at": "2026-12-07T01:57:00.000Z",
+        "last_activity_at": "2026-12-07T01:57:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000112"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 2
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "running",
+          "started_at": "2026-12-07T01:42:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-07T01:42:00.000Z",
+          "final": true,
+          "fallback": "Draft the plugin host interface.",
+          "body": {
+            "type": "user_message",
+            "text": "Draft the plugin host interface.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [
+        {
+          "id": "int-q-1",
+          "occurrence": "occ-1",
+          "rev": 1,
+          "turn": "t1",
+          "kind": "question",
+          "title": "Plugin transport",
+          "prompt": "Which IPC transport should plugins use?",
+          "options": [],
+          "questions": [
+            {
+              "id": "q1",
+              "header": "Transport",
+              "text": "Which transport should plugin subprocesses use?",
+              "mode": "single",
+              "options": [
+                {
+                  "id": "stdio",
+                  "label": "stdio JSON-RPC",
+                  "recommended": true
+                },
+                {
+                  "id": "unix",
+                  "label": "Unix domain socket"
+                }
+              ],
+              "allow_other": true
+            }
+          ],
+          "state": "pending",
+          "answerable": ["client", "terminal"],
+          "created_at": "2026-12-07T01:57:00.000Z",
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000206": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000206",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "agy",
+          "name": "agy",
+          "version": "1.5.30",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000101",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "Run integration suite locally",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "run": {
+          "id": "run-0190a8f0-0000-7000-8000-000000000206",
+          "started_at": "2026-12-07T01:44:00.000Z",
+          "writable": true
+        },
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-12-07T01:53:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "error": {
+            "name": "auth",
+            "message": "Sign-in expired on Mac mini"
+          },
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "gemini-4-neon",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "gemini-4-neon",
+                "label": "Gemini 4 Neon"
+              },
+              {
+                "value": "gemini-4-carbon",
+                "label": "Gemini 4 Carbon"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-07T01:44:00.000Z",
+        "updated_at": "2026-12-07T01:53:00.000Z",
+        "last_activity_at": "2026-12-07T01:53:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000101"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 3
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "failed",
+          "started_at": "2026-12-07T01:44:00.000Z",
+          "ended_at": "2026-12-07T01:53:00.000Z",
+          "error": {
+            "name": "auth",
+            "message": "Sign-in expired on Mac mini"
+          }
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-07T01:44:00.000Z",
+          "final": true,
+          "fallback": "Run the integration suite.",
+          "body": {
+            "type": "user_message",
+            "text": "Run the integration suite.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        },
+        {
+          "id": "i2",
+          "turn": "t1",
+          "pos": 3,
+          "rev": 1,
+          "actor": {
+            "kind": "system"
+          },
+          "created_at": "2026-12-07T01:53:00.000Z",
+          "final": true,
+          "fallback": "auth: Sign-in expired on Mac mini",
+          "body": {
+            "type": "error",
+            "name": "auth",
+            "message": "Sign-in expired on Mac mini",
+            "retryable": false
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000207": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000207",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000041",
+          "name": "MacBook Pro"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000110",
+          "name": "lantern",
+          "repo": {
+            "name": "lantern",
+            "identity": "git:lantern"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000111",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "Deploy preview environment",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "run": {
+          "id": "run-0190a8f0-0000-7000-8000-000000000207",
+          "started_at": "2026-12-07T01:48:00.000Z",
+          "writable": true
+        },
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "form",
+          "turn": "t1",
+          "since": "2026-12-07T01:58:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "opus",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "opus",
+                "label": "Opus"
+              },
+              {
+                "value": "fable",
+                "label": "Fable"
+              },
+              {
+                "value": "sonnet",
+                "label": "Sonnet"
+              },
+              {
+                "value": "haiku",
+                "label": "Haiku"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-07T01:48:00.000Z",
+        "updated_at": "2026-12-07T01:58:00.000Z",
+        "last_activity_at": "2026-12-07T01:58:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000111"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 2
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "running",
+          "started_at": "2026-12-07T01:48:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-07T01:48:00.000Z",
+          "final": true,
+          "fallback": "Deploy a preview build.",
+          "body": {
+            "type": "user_message",
+            "text": "Deploy a preview build.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [
+        {
+          "id": "int-form-1",
+          "occurrence": "occ-1",
+          "rev": 1,
+          "turn": "t1",
+          "kind": "form",
+          "title": "Deploy preview environment",
+          "prompt": "Provide preview deployment parameters.",
+          "options": [],
+          "fields": [
+            {
+              "id": "env",
+              "label": "Environment",
+              "type": "choice",
+              "required": true,
+              "default": "staging",
+              "choices": [
+                {
+                  "value": "staging",
+                  "label": "Staging"
+                },
+                {
+                  "value": "canary",
+                  "label": "Canary"
+                }
+              ]
+            },
+            {
+              "id": "replicas",
+              "label": "Replicas",
+              "type": "integer",
+              "required": true,
+              "default": 2,
+              "min": 1,
+              "max": 10
+            },
+            {
+              "id": "dry_run",
+              "label": "Dry run",
+              "type": "boolean",
+              "default": false
+            },
+            {
+              "id": "token",
+              "label": "Deploy token",
+              "type": "string",
+              "secret": true,
+              "required": false
+            }
+          ],
+          "state": "pending",
+          "answerable": ["client", "terminal"],
+          "created_at": "2026-12-07T01:58:00.000Z",
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000208": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000208",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000042",
+          "name": "build-01"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000120",
+          "name": "fieldnotes",
+          "repo": {
+            "name": "fieldnotes",
+            "identity": "git:fieldnotes"
+          },
+          "branch": "main",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000121",
+            "name": "main",
+            "primary": true
+          }
+        },
+        "title": "Release getting started guide",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "run": {
+          "id": "run-0190a8f0-0000-7000-8000-000000000208",
+          "started_at": "2026-12-07T01:50:00.000Z",
+          "writable": true
+        },
+        "state": {
+          "presence": "live",
+          "activity": "waiting",
+          "waiting_on": "plan_approval",
+          "turn": "t1",
+          "since": "2026-12-07T01:59:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "opus",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "opus",
+                "label": "Opus"
+              },
+              {
+                "value": "fable",
+                "label": "Fable"
+              },
+              {
+                "value": "sonnet",
+                "label": "Sonnet"
+              },
+              {
+                "value": "haiku",
+                "label": "Haiku"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-07T01:50:00.000Z",
+        "updated_at": "2026-12-07T01:59:00.000Z",
+        "last_activity_at": "2026-12-07T01:59:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000121"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 3
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "running",
+          "started_at": "2026-12-07T01:50:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-07T01:50:00.000Z",
+          "final": true,
+          "fallback": "Plan the release steps for the guide.",
+          "body": {
+            "type": "user_message",
+            "text": "Plan the release steps for the guide.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        },
+        {
+          "id": "i2",
+          "turn": "t1",
+          "pos": 3,
+          "rev": 1,
+          "actor": {
+            "kind": "agent"
+          },
+          "created_at": "2026-12-07T01:59:00.000Z",
+          "final": true,
+          "fallback": "Plan: 1. Validate links 2. Build static site 3. Tag release",
+          "body": {
+            "type": "plan_document",
+            "text": "# Release Plan\n\n1. Validate documentation links\n2. Build static site bundle\n3. Tag and publish release",
+            "status": "proposed"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [
+        {
+          "id": "int-plan-1",
+          "occurrence": "occ-1",
+          "rev": 1,
+          "turn": "t1",
+          "kind": "plan_approval",
+          "title": "Approve release plan",
+          "prompt": "Approve the release plan to begin executing it.",
+          "subject": {
+            "plan": "# Release Plan\n\n1. Validate documentation links\n2. Build static site bundle\n3. Tag and publish release"
+          },
+          "options": [
+            {
+              "id": "approve_edits",
+              "label": "Approve and auto-accept edits",
+              "kind": "allow_once",
+              "next_mode": "edits"
+            },
+            {
+              "id": "approve_ask",
+              "label": "Approve and keep asking",
+              "kind": "allow_once",
+              "next_mode": "ask"
+            },
+            {
+              "id": "revise",
+              "label": "Request changes",
+              "kind": "deny",
+              "requires_text": true
+            }
+          ],
+          "state": "pending",
+          "answerable": ["client", "terminal"],
+          "created_at": "2026-12-07T01:59:00.000Z",
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000291": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000291",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000040",
+          "name": "Mac mini"
+        },
+        "agent": {
+          "id": "claude-code",
+          "name": "Claude Code",
+          "version": "2.1.12",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000100",
+          "name": "harbor",
+          "repo": {
+            "name": "harbor",
+            "identity": "git:harbor"
+          },
+          "branch": "chore/deps",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000104",
+            "name": "chore/deps",
+            "primary": false
+          }
+        },
+        "title": "Upgrade patch dependencies",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "state": {
+          "presence": "exited",
+          "activity": "idle",
+          "since": "2026-12-06T06:00:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "opus",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "opus",
+                "label": "Opus"
+              },
+              {
+                "value": "fable",
+                "label": "Fable"
+              },
+              {
+                "value": "sonnet",
+                "label": "Sonnet"
+              },
+              {
+                "value": "haiku",
+                "label": "Haiku"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-06T02:00:00.000Z",
+        "updated_at": "2026-12-06T06:00:00.000Z",
+        "last_activity_at": "2026-12-06T06:00:00.000Z",
+        "archived_at": "2026-12-06T06:00:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000104"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 2
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "completed",
+          "started_at": "2026-12-06T02:00:00.000Z",
+          "ended_at": "2026-12-06T06:00:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-06T02:00:00.000Z",
+          "final": true,
+          "fallback": "Update patch dependencies.",
+          "body": {
+            "type": "user_message",
+            "text": "Update patch dependencies.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    },
+    "0190a8f0-0000-7000-8000-000000000292": {
+      "session": {
+        "id": "0190a8f0-0000-7000-8000-000000000292",
+        "host": {
+          "id": "0190a8f0-0000-7000-8000-000000000041",
+          "name": "MacBook Pro"
+        },
+        "agent": {
+          "id": "codex",
+          "name": "Codex",
+          "version": "0.174.0",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "workspace": {
+          "id": "0190a8f0-0000-7000-8000-000000000110",
+          "name": "lantern",
+          "repo": {
+            "name": "lantern",
+            "identity": "git:lantern"
+          },
+          "branch": "spike/dark-theme",
+          "worktree": {
+            "id": "0190a8f0-0000-7000-8000-000000000199",
+            "name": "spike/dark-theme",
+            "primary": false
+          }
+        },
+        "title": "Prototype dark theme tokens",
+        "title_source": "auto",
+        "origin": {
+          "kind": "new"
+        },
+        "state": {
+          "presence": "exited",
+          "activity": "idle",
+          "since": "2026-12-05T06:00:00.000Z",
+          "fresh": true,
+          "evidence": "hook",
+          "record": "following"
+        },
+        "config": [
+          {
+            "id": "model",
+            "category": "model",
+            "label": "Model",
+            "value": "gpt-6.2-sol",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "gpt-6.2-sol",
+                "label": "GPT-6.2 Sol"
+              },
+              {
+                "value": "gpt-6.2-sol-mini",
+                "label": "GPT-6.2 Sol mini"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "effort",
+            "category": "effort",
+            "label": "Reasoning effort",
+            "value": "high",
+            "value_source": "launch",
+            "choices": [
+              {
+                "value": "low"
+              },
+              {
+                "value": "medium"
+              },
+              {
+                "value": "high"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          },
+          {
+            "id": "mode",
+            "category": "mode",
+            "label": "Permission Mode",
+            "value": "ask",
+            "value_source": "reported",
+            "choices": [
+              {
+                "value": "ask",
+                "label": "Ask"
+              },
+              {
+                "value": "edits",
+                "label": "Auto-accept edits"
+              },
+              {
+                "value": "plan",
+                "label": "Plan"
+              },
+              {
+                "value": "bypass",
+                "label": "Bypass"
+              }
+            ],
+            "settable": true,
+            "applies": "now"
+          }
+        ],
+        "commands": [
+          {
+            "name": "compact",
+            "description": "Compact the context",
+            "source": "builtin"
+          },
+          {
+            "name": "review",
+            "description": "Review pending changes",
+            "source": "builtin"
+          },
+          {
+            "name": "goal",
+            "description": "Set a session goal",
+            "input_hint": "<goal>",
+            "source": "builtin"
+          }
+        ],
+        "actions": [
+          {
+            "id": "compact",
+            "kind": "compact",
+            "label": "Compact",
+            "available": true
+          },
+          {
+            "id": "set_goal",
+            "kind": "set_goal",
+            "label": "Set Goal",
+            "available": true,
+            "params": [
+              {
+                "id": "goal",
+                "label": "Goal",
+                "type": "text",
+                "required": true
+              }
+            ]
+          }
+        ],
+        "resumable": true,
+        "capabilities": {
+          "session.meta@1": {},
+          "session.prompt@1": {},
+          "session.queue@1": {},
+          "session.queue_edit@1": {},
+          "session.steering@1": {
+            "joins": "immediate"
+          },
+          "session.interrupt@1": {},
+          "session.rewind@1": {
+            "files": true
+          },
+          "session.fork@1": {
+            "at_turn": true
+          },
+          "session.config@1": {},
+          "session.commands@1": {},
+          "session.actions@1": {},
+          "session.status@1": {},
+          "stream.delta@1": {},
+          "input.attachments@1": {
+            "images": true,
+            "files": true,
+            "image_formats": ["image/png", "image/jpeg", "image/webp", "image/gif"],
+            "image_max_bytes": 5242880,
+            "max_count": 10
+          },
+          "input.mentions@1": {},
+          "interaction.permission@1": {
+            "accepts_reason": true
+          },
+          "interaction.question@1": {
+            "multi_select": true,
+            "multi_question": true,
+            "free_text": true
+          },
+          "interaction.plan_approval@1": {
+            "accepts_reason": true
+          },
+          "interaction.form@1": {},
+          "interaction.edit_input@1": {},
+          "interaction.release@1": {},
+          "item.full_content@1": {},
+          "history.fold@1": {},
+          "terminal.view@1": {},
+          "terminal.input@1": {}
+        },
+        "created_at": "2026-12-05T02:00:00.000Z",
+        "updated_at": "2026-12-05T06:00:00.000Z",
+        "last_activity_at": "2026-12-05T06:00:00.000Z",
+        "archived_at": "2026-12-05T06:00:00.000Z",
+        "ext": {
+          "_cove": {
+            "created_by": {
+              "kind": "device",
+              "device": "0190a8f0-0000-7000-8000-000000000021",
+              "client": "0190a8f0-0000-7000-8000-000000000030"
+            },
+            "worktree": "0190a8f0-0000-7000-8000-000000000199"
+          }
+        }
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 2
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "completed",
+          "started_at": "2026-12-05T02:00:00.000Z",
+          "ended_at": "2026-12-05T06:00:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "i1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "user"
+          },
+          "created_at": "2026-12-05T02:00:00.000Z",
+          "final": true,
+          "fallback": "Try dark theme tokens.",
+          "body": {
+            "type": "user_message",
+            "text": "Try dark theme tokens.",
+            "delivery": "prompt",
+            "origin": "client"
+          },
+          "source": {
+            "decoder": "mock/terminal",
+            "decoder_version": "1.0.0",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    }
+  },
+  "providers": [
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000301",
+      "name": "Development gateway",
+      "agent": "claude-code",
+      "config_text": "ANTHROPIC_BASE_URL=https://gateway.example/anthropic",
+      "key_last4": "4a8f",
+      "created_at": "2026-12-04T02:00:00.000Z",
+      "version": 1
+    }
+  ],
+  "models": [
+    {
+      "name": "deepseek-flash",
+      "context_window": 1048576,
+      "efforts": ["low", "high", "max"],
+      "default_effort": "high",
+      "image_input": true,
+      "id": "0190a8f0-0000-7000-8000-000000000302",
+      "provider": "0190a8f0-0000-7000-8000-000000000301",
+      "version": 1
+    }
+  ],
+  "model_menus": {
+    "claude-code": [
+      {
+        "items": [
+          {
+            "name": "opus",
+            "efforts": ["low", "medium", "high"],
+            "default_effort": "high",
+            "image_input": true
+          },
+          {
+            "name": "fable",
+            "efforts": ["low", "medium", "high"],
+            "default_effort": "high",
+            "image_input": true
+          },
+          {
+            "name": "sonnet",
+            "efforts": ["low", "medium", "high"],
+            "default_effort": "high",
+            "image_input": true
+          },
+          {
+            "name": "haiku",
+            "efforts": ["low", "medium", "high"],
+            "default_effort": "high",
+            "image_input": true
+          }
+        ],
+        "provider": null,
+        "name": null
+      },
+      {
+        "items": [
+          {
+            "name": "deepseek-flash",
+            "efforts": ["low", "high", "max"],
+            "default_effort": "high",
+            "image_input": true
+          }
+        ],
+        "provider": "0190a8f0-0000-7000-8000-000000000301",
+        "name": "Development gateway"
+      }
+    ],
+    "codex": [
+      {
+        "items": [
+          {
+            "name": "gpt-6.2-sol",
+            "efforts": ["low", "medium", "high"],
+            "default_effort": "high",
+            "image_input": true
+          },
+          {
+            "name": "gpt-6.2-sol-mini",
+            "efforts": ["low", "medium", "high"],
+            "default_effort": "high",
+            "image_input": true
+          }
+        ],
+        "provider": null,
+        "name": null
+      }
+    ],
+    "agy": [
+      {
+        "items": [
+          {
+            "name": "gemini-4-neon",
+            "efforts": ["low", "medium", "high"],
+            "default_effort": "high",
+            "image_input": true
+          },
+          {
+            "name": "gemini-4-carbon",
+            "efforts": ["low", "medium", "high"],
+            "default_effort": "high",
+            "image_input": true
+          }
+        ],
+        "provider": null,
+        "name": null
+      }
+    ],
+    "shell": [
+      {
+        "items": [],
+        "provider": null,
+        "name": null
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000401",
+      "name": "Nightly dependency check",
+      "rule": {
+        "kind": "daily",
+        "time": "03:00"
+      },
+      "timezone": "UTC",
+      "paused": false,
+      "action": {
+        "kind": "create",
+        "device": "0190a8f0-0000-7000-8000-000000000020",
+        "agent": "claude-code",
+        "workspace": "0190a8f0-0000-7000-8000-000000000100",
+        "worktree": "0190a8f0-0000-7000-8000-000000000101",
+        "new_worktree": false,
+        "config": {
+          "mode": "bypass"
+        },
+        "prompt": "Check outdated dependencies and summarize.",
+        "attachments": []
+      },
+      "created_at": "2026-12-01T02:00:00.000Z",
+      "updated_at": "2026-12-05T02:00:00.000Z",
+      "created_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "updated_by": {
+        "kind": "device",
+        "device": "0190a8f0-0000-7000-8000-000000000021",
+        "client": "0190a8f0-0000-7000-8000-000000000030"
+      },
+      "next_at": "2026-12-07T23:00:00.000Z",
+      "last_run": {
+        "id": "0190a8f0-0000-7000-8000-000000000411",
+        "task": "0190a8f0-0000-7000-8000-000000000401",
+        "planned_at": "2026-12-06T23:00:00.000Z",
+        "trigger": "schedule",
+        "state": "ok",
+        "session": "0190a8f0-0000-7000-8000-000000000291",
+        "started_at": "2026-12-06T23:00:00.000Z",
+        "finished_at": "2026-12-06T23:04:00.000Z"
+      },
+      "unseen_failure": false,
+      "version": 1
+    }
+  ],
+  "task_runs": {
+    "0190a8f0-0000-7000-8000-000000000401": [
+      {
+        "id": "0190a8f0-0000-7000-8000-000000000411",
+        "task": "0190a8f0-0000-7000-8000-000000000401",
+        "planned_at": "2026-12-06T23:00:00.000Z",
+        "trigger": "schedule",
+        "state": "ok",
+        "session": "0190a8f0-0000-7000-8000-000000000291",
+        "started_at": "2026-12-06T23:00:00.000Z",
+        "finished_at": "2026-12-06T23:04:00.000Z"
+      }
+    ]
+  },
+  "notifications": [
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000501",
+      "kind": "pending",
+      "session": "0190a8f0-0000-7000-8000-000000000201",
+      "agent": "claude-code",
+      "interaction_kind": "permission",
+      "title": "Add jitter to retry backoff",
+      "device": "Mac mini",
+      "preview": "Allow running `git push origin fix/retry-backoff`?",
+      "interaction": "int-perm-1",
+      "occurrence": "occ-1",
+      "sound": true
+    }
+  ]
+}

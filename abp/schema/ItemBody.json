@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ItemBody.json",
+  "anyOf": [
+    {
+      "$ref": "KnownItemBody.json"
+    },
+    {
+      "$ref": "UnknownItemBody.json"
+    }
+  ],
+  "description": "Typed content of an item, tagged by `type`. Unknown types are kept verbatim and shown as `fallback`."
+}

@@ -1,0 +1,363 @@
+{
+  "description": "Streamed text appends chunk by chunk for the stored version; a chunk out of order drops it; the stored update replaces it.",
+  "config": {
+    "capabilities": {
+      "stream.delta@1": {}
+    }
+  },
+  "steps": [
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s1"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s1"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s1",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "response",
+          "request": 1,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s1",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 1,
+              "event": {
+                "type": "turn_started",
+                "turn": {
+                  "id": "t1",
+                  "pos": 1,
+                  "initiator": {
+                    "kind": "user"
+                  },
+                  "status": "running",
+                  "started_at": "2026-01-01T00:00:00.000Z"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 2,
+              "event": {
+                "type": "item_added",
+                "item": {
+                  "id": "m1",
+                  "turn": "t1",
+                  "pos": 2,
+                  "rev": 1,
+                  "actor": {
+                    "kind": "agent"
+                  },
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "final": false,
+                  "fallback": "",
+                  "body": {
+                    "type": "agent_message",
+                    "text": ""
+                  },
+                  "source": {
+                    "decoder": "example/terminal",
+                    "decoder_version": "1",
+                    "channel": "transcript"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "session_changed",
+          "session": "s1"
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/item_stream",
+            "params": {
+              "session": "s1",
+              "item": "m1",
+              "rev": 1,
+              "chunk": 1,
+              "field": "text",
+              "append": "He"
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/item_stream",
+            "params": {
+              "session": "s1",
+              "item": "m1",
+              "rev": 1,
+              "chunk": 3,
+              "field": "text",
+              "append": "!"
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "stream",
+          "session": "s1",
+          "item": "m1"
+        },
+        {
+          "type": "stream",
+          "session": "s1",
+          "item": "m1"
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 3,
+              "event": {
+                "type": "item_updated",
+                "item": {
+                  "id": "m1",
+                  "turn": "t1",
+                  "pos": 2,
+                  "rev": 2,
+                  "actor": {
+                    "kind": "agent"
+                  },
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "final": true,
+                  "fallback": "Hello",
+                  "body": {
+                    "type": "agent_message",
+                    "text": "Hello"
+                  },
+                  "source": {
+                    "decoder": "example/terminal",
+                    "decoder_version": "1",
+                    "channel": "transcript"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        }
+      ]
+    }
+  ],
+  "sessions": {
+    "s1": {
+      "session": {
+        "id": "s1",
+        "agent": {
+          "id": "example",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-01-01T00:00:00.000Z",
+          "fresh": true
+        },
+        "capabilities": {},
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "last_activity_at": "2026-01-01T00:00:00.000Z"
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 3
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "user"
+          },
+          "status": "running",
+          "started_at": "2026-01-01T00:00:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "m1",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 2,
+          "actor": {
+            "kind": "agent"
+          },
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "final": true,
+          "fallback": "Hello",
+          "body": {
+            "type": "agent_message",
+            "text": "Hello"
+          },
+          "source": {
+            "decoder": "example/terminal",
+            "decoder_version": "1",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A turn, /clear (the agent starts a new native session in the same process), and a turn after it.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26c81-564c-7d9c-b53a-93193dbad2c0",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "hooks after /clear: SessionEnd, SessionStart, UserPromptSubmit, Stop"
+  ]
+}

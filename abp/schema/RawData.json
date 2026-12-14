@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RawData.json",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "UTF-8 text, verbatim (for example one JSON line)."
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "base64": {
+          "type": "string",
+          "description": "Bytes that are not valid UTF-8, standard base64 with padding."
+        }
+      },
+      "required": [
+        "base64"
+      ]
+    }
+  ],
+  "description": "Native data, stored exactly as received."
+}

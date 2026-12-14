@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ErrorData.json",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Stable snake_case name. Open: treat an unknown name by its code's class."
+    },
+    "retryable": {
+      "description": "Sending the same request again may succeed. Default false.",
+      "type": "boolean"
+    },
+    "message": {
+      "description": "More detail for people; not stable.",
+      "type": "string"
+    },
+    "capability": {
+      "description": "For `capability_missing`: the capability.",
+      "type": "string"
+    },
+    "category": {
+      "description": "For `forbidden`: the method category the product refused (`METHOD_CATEGORIES`).",
+      "type": "string"
+    },
+    "supported": {
+      "description": "For `unsupported_version`: versions the bridge speaks.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "current": {
+      "description": "For conflicts: the current state (an interaction's resolution, an input's receipt, …).",
+      "$ref": "JsonValue.json"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "description": "`data` of every ABP error."
+}

@@ -1,0 +1,40 @@
+{
+  "description": "A frame header with an unknown version breaks the stream.",
+  "steps": [
+    {
+      "do": "receive_hex",
+      "hex": "2a01000000000000",
+      "expect": [
+        {
+          "type": "fatal",
+          "error": {
+            "kind": "version",
+            "version": 42
+          }
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "x"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "fatal",
+          "error": {
+            "kind": "version",
+            "version": 42
+          }
+        }
+      ]
+    }
+  ]
+}

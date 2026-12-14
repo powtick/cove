@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HostsListResult.json",
+  "type": "object",
+  "properties": {
+    "hosts": {
+      "type": "array",
+      "items": {
+        "$ref": "HostInfo.json"
+      }
+    }
+  },
+  "required": [
+    "hosts"
+  ],
+  "description": "Result of `hosts/list`."
+}

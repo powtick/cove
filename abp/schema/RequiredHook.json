@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RequiredHook.json",
+  "type": "object",
+  "properties": {
+    "event": {
+      "type": "string",
+      "description": "The agent's hook event name."
+    },
+    "purpose": {
+      "type": "string",
+      "description": "What the bridge uses it for."
+    },
+    "blocking": {
+      "type": "boolean",
+      "description": "The agent waits for the reply before going on."
+    },
+    "timeout_s": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Hook timeout written into the configuration, in seconds."
+    }
+  },
+  "required": [
+    "event",
+    "purpose",
+    "blocking",
+    "timeout_s"
+  ],
+  "description": "A hook the adapter needs. Capabilities that depend on it name it `hook:<event>` (or `hook_hold:<event>`)."
+}

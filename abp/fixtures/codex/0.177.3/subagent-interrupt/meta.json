@@ -1,0 +1,21 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Interrupt an identified running child through the parent.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c80-8e6a-79cb-b697-6b477ae71891",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "No direct queue refusal observed for this child."
+  ]
+}

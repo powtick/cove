@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Attachment.json",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "description": "Attachment kind. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `file`.",
+      "examples": [
+        "image",
+        "file"
+      ]
+    },
+    "name": {
+      "description": "Display name.",
+      "type": "string"
+    },
+    "mime": {
+      "type": "string"
+    },
+    "ref": {
+      "description": "Opaque reference, never a local path. Attachments decoded from raw records are `raw:<raw_seq>:<index>`; without one only the name is shown.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "description": "A reference to an attached image or file."
+}

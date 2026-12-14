@@ -1,0 +1,23 @@
+{
+  "$expect": "H9=0 H15=0 H17=0 H18=0",
+  "search": "搜索",
+  "archive": "归档",
+  "nav": { "new": "新会话" },
+  "picker": "选设备",
+  "offline": "{machine} 离线",
+  "access": "使用权限",
+  "keep": "每日备份保留",
+  "running": "{n} 个运行中",
+  "revoke": "撤销后 {name} 需重新配对",
+  "rename": "重命名",
+  "who": "操作者",
+  "needed": "需要重新配对",
+  "state": "待处理",
+  "unseen": "待查看",
+  "notifyDone": "已完成",
+  "step": "一步做完后关闭",
+  "later": "等你回来再看",
+  "hubVersion": "中枢版本",
+  "disk": "硬盘",
+  "nodeOffline": "{node} 离线"
+}

@@ -1,0 +1,276 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "fix/ci-*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      design: ${{ steps.filter.outputs.design }}
+      backend: ${{ steps.filter.outputs.backend }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      abp: ${{ steps.filter.outputs.abp }}
+      abp_swift: ${{ steps.filter.outputs.abp_swift }}
+      covekit: ${{ steps.filter.outputs.covekit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Detect changed areas
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+            HEAD="${{ github.event.pull_request.head.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+            HEAD="${{ github.sha }}"
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" == fix/ci-* ]] || [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            {
+              echo "design=true"
+              echo "backend=true"
+              echo "desktop=true"
+              echo "abp=true"
+              echo "abp_swift=true"
+              echo "covekit=true"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only "$BASE..$HEAD")
+          match() {
+            if grep -Eq "$1" <<< "$CHANGED"; then
+              echo "true"
+            else
+              echo "false"
+            fi
+          }
+
+          {
+            echo "design=$(match '^(design/|apple/|\.github/workflows/ci\.yml$)')"
+            echo "backend=$(match '^(backend/|desktop/|tools/mock-hub/|deploy/|THIRD_PARTY_NOTICES\.md$|design/fixtures/|design/strings/|design/tokens/|abp/packages/|abp/adapters/|scripts/|package\.json$|bun\.lock$|biome\.jsonc$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)')"
+            echo "desktop=$(match '^(desktop/|design/fixtures/|design/strings/|design/tokens/|package\.json$|bun\.lock$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)')"
+            echo "abp=$(match '^(abp/|package\.json$|bun\.lock$|biome\.jsonc$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)')"
+            echo "abp_swift=$(match '^(abp/swift/|abp/schema/|abp/spec/client-cases/|abp/tools/codegen/|\.github/workflows/ci\.yml$)')"
+            echo "covekit=$(match '^(apple/|abp/swift/|\.github/workflows/ci\.yml$)')"
+          } >> "$GITHUB_OUTPUT"
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Docs check
+        run: |
+          python3 scripts/check-docs.py --self-test
+          python3 scripts/check-docs.py
+      - name: Docs drift mapping check (PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 scripts/check-docs.py --git-range "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
+      - name: Docs drift mapping check (CI verification branch)
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/ci-')
+        run: python3 scripts/check-docs.py --git-range origin/main..HEAD
+
+  boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ABP independence boundary check
+        run: |
+          python3 scripts/check-abp-boundary.py --self-test
+          python3 scripts/check-abp-boundary.py
+      - name: Code conventions check
+        run: |
+          python3 scripts/check-code.py --self-test
+          python3 scripts/check-code.py
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - name: Install generator dependencies
+        run: bun install --frozen-lockfile
+      - name: Generated files are registered and up to date
+        run: |
+          python3 scripts/check-generated.py --self-test
+          python3 scripts/check-generated.py
+
+  design:
+    needs: changes
+    if: needs.changes.outputs.design == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Design lint
+        run: |
+          python3 design/lint.py --self-test
+          python3 design/lint.py
+          python3 scripts/gen-tokens.py --check
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: cove-test
+        ports:
+          - 5432/tcp
+        # A database per case forces a cluster checkpoint on DROP DATABASE. The scratch
+        # service tests transactions and locking, not persistence across a runner shutdown.
+        options: >-
+          --tmpfs /var/lib/postgresql
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Lint
+        run: bun run lint
+      - name: Cove's Biome rules stay on Cove code
+        run: |
+          python3 scripts/check-biome.py --self-test
+          python3 scripts/check-biome.py
+      - name: Pure modules stay pure
+        run: |
+          bun scripts/check-purity.ts --self-test
+          bun scripts/check-purity.ts
+      - name: Type check
+        run: bun run typecheck
+      - name: Test
+        run: bun run test
+      - name: Test the backend on PostgreSQL
+        env:
+          COVE_TEST_DATABASE_URL: postgres://postgres:cove-test@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres
+        run: bun --conditions=source test backend
+
+  desktop:
+    # Lint, type check and tests cover desktop/ in the backend job; here the client is built the way it ships:
+    # main process, preload and renderer through electron-vite.
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run --cwd desktop build
+
+  abp:
+    needs: changes
+    if: needs.changes.outputs.abp == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Format and lint
+        run: bun run abp:lint
+      - name: Package code keeps the rules
+        run: bun run abp:check:packages
+      - name: Type check
+        run: bun run abp:typecheck
+      - name: Test
+        run: bun run abp:test
+      - name: Build
+        run: bun run abp:build
+      - name: Schema is up to date
+        run: bun run abp:schema --check
+      - name: Generated Swift is up to date
+        run: bun run abp:codegen --check
+
+  abp-node:
+    # ABP packages are plain ESM that must run without Bun: build with Bun, then
+    # import every package on Node (current LTS) and run the echo agent & SQLite store.
+    needs: changes
+    if: needs.changes.outputs.abp == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run abp:build
+      - name: Run on Node
+        run: bun run abp:smoke:node
+      - name: Dev tool SQLite store on Node
+        run: bun run abp:test:node-sqlite
+
+  abp-swift:
+    # AgentBridgeKit, built and tested on Linux (Foundation only, no Apple-only API).
+    # The 6.4 toolchain is ABP's own policy (abp/DECISIONS.md D109: CI on current releases);
+    # Cove's minimum stays swift-tools-version 6.2.
+    needs: changes
+    if: needs.changes.outputs.abp_swift == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: swift:6.4.3-bookworm
+    defaults:
+      run:
+        working-directory: abp/swift/AgentBridgeKit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Format
+        run: swift format lint --strict --recursive --parallel Package.swift Sources Tests
+      - name: Build
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: Test
+        run: swift test -Xswiftc -warnings-as-errors
+
+  covekit:
+    # CoveKit (apple/Package.swift) built and tested on Linux, the same way as abp-swift: Foundation and
+    # AgentBridgeKit only, no Apple-only API. The iOS app and notification extension are only linted here.
+    needs: changes
+    if: needs.changes.outputs.covekit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: swift:6.4.3-bookworm
+    defaults:
+      run:
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Format
+        run: swift format lint --strict --recursive --parallel App Sources Tests Package.swift NotificationService
+      - name: Build
+        run: swift build -Xswiftc -warnings-as-errors
+      - name: Test
+        run: swift test -Xswiftc -warnings-as-errors

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TurnStatus.json",
+  "type": "string",
+  "description": "Turn status: `running`; `completed`, `interrupted` or `failed` when there is evidence of how it ended (a hook, an OSC report, an end record); `unknown` when it ended without such evidence. Unknown values count as `unknown` with `ended_at`, `running` without. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+  "examples": [
+    "running",
+    "completed",
+    "interrupted",
+    "failed",
+    "unknown"
+  ]
+}

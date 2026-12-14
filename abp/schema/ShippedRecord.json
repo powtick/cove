@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ShippedRecord.json",
+  "type": "object",
+  "properties": {
+    "n": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "The record's number in the outbox: increasing, never used twice by one bridge."
+    },
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "writes": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "ShippedWrite.json"
+      },
+      "description": "The writes, in order: one batch of the session's writes (`Store.writeBatch`), or a part of one."
+    },
+    "more": {
+      "description": "True when the batch goes on in the next record (it was split to fit a frame): the aggregator stores the parts together, as one batch.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "n",
+    "session",
+    "writes"
+  ],
+  "description": "One record of a bridge's outbox: a batch of one session's store writes, or a part of one."
+}

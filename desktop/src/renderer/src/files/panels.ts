@@ -1,0 +1,87 @@
+import { create } from "zustand";
+import type { TextPage, WorkspaceBinary } from "../data/session-file";
+import type { Binary, Disk, Entry, Hunk, write } from "../shared";
+
+type WriteFailure = Extract<ReturnType<typeof write>, { error: string }>;
+type FileError = Exclude<WriteFailure["error"], "file_changed"> | "host_unreachable" | "saveFailed" | "saveUnknown" | "downloadFailed" | "readFailed";
+export type FileProblem = `errors.${FileError}` | "detail.fileUnavailable" | "files.trashFailed" | "files.watchFailed" | "files.gitFailed";
+
+/** The file open in a session's panel. */
+export interface Opened {
+  path: string;
+  /** What the editor holds now. */
+  text: string[];
+  /** The text as read or last saved: unsaved while `text` differs. */
+  saved: string[];
+  /** The version it was read or saved at. */
+  version: string;
+  /** HEAD's lines for the marks beside the line numbers; null when git has none. */
+  head: string[] | null;
+  editable: boolean;
+  binary?: Binary & WorkspaceBinary;
+  hunks?: Hunk[];
+  more?: TextPage["next"];
+  crlf?: boolean;
+  saving?: boolean;
+  unknown?: { requestId: string; path: string; text: string[] } | null;
+  /** A save refused with `file_changed`: the version on disk now (the bar with three ways out shows); else null. */
+  conflict: string | null;
+  saveError?: FileProblem | null;
+  /** The hunk open under its lines (its index in the file's hunks). */
+  diff: number | null;
+  /** Opened from a link to a line (`src/retry.ts:12`): the editor starts there. */
+  at?: number;
+}
+
+export interface RemoteTree {
+  home?: string;
+  folders: Record<string, Entry[]>;
+  denied: string[];
+  marks?: Record<string, NonNullable<Entry["git"]>> | null;
+}
+
+export interface Panel {
+  remote?: RemoteTree;
+  error?: FileProblem | null;
+  open: boolean;
+  readonly root: string;
+  expanded: string[];
+  only: boolean;
+  cursor: string | null;
+  file: Opened | null;
+}
+
+interface Files {
+  disks: Record<string, Disk>;
+  panels: Record<string, Panel>;
+}
+
+export const useFiles = create<Files>()(() => ({ disks: {}, panels: {} }));
+
+export const isDirty = (f: Opened | null | undefined) => !!f && f.text !== f.saved && f.text.join("\n") !== f.saved.join("\n");
+
+/** A lost receipt must be checked even when undo has restored the last known contents. */
+export const canCheckOrSave = (file: Opened | null | undefined) => !!file && !file.saving && (!!file.unknown || (file.conflict === null && isDirty(file)));
+
+export function setPanel(id: string, change: Partial<Panel> | ((p: Panel) => Partial<Panel>)) {
+  useFiles.setState((s) => {
+    const p = s.panels[id];
+    if (!p) return s;
+    return { panels: { ...s.panels, [id]: { ...p, ...(typeof change === "function" ? change(p) : change) } } };
+  });
+}
+
+export function setFile(id: string, change: Partial<Opened>) {
+  setPanel(id, (p) => (p.file ? { file: { ...p.file, ...change } } : {}));
+}
+
+export const panelOf = (id: string): Panel | undefined => useFiles.getState().panels[id];
+
+export function setTree(id: string, change: Partial<RemoteTree>) {
+  const remote = panelOf(id)?.remote;
+  if (remote) setPanel(id, { remote: { ...remote, ...change } });
+}
+
+export function newPanel(root: string, remote: boolean): Panel {
+  return { open: true, root, expanded: [], only: false, cursor: null, file: null, ...(remote ? { remote: { folders: {}, denied: [] } } : {}) };
+}

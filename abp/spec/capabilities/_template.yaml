@@ -1,0 +1,81 @@
+# Capability card template. Copy to `<id>@<major>.yaml`, fill in every field
+# and keep the order; README.md explains each one. The behavior is tested by
+# the cases in packages/conformance/src/capabilities/ whose `card` is this key.
+
+# Capability id without the major.
+id: area.name
+# Card version; MAJOR equals the @major in the file name.
+version: 1.0.0
+# draft | preview | stable | deprecated
+status: draft
+# bridge | session | client, or [session, client] for a session capability
+# that clients also declare in `initialize`.
+level: session
+# One sentence.
+summary: What a client can do when the capability is present.
+
+# Capability keys that must also be present.
+requires: []
+
+# What a session needs, in the adapter contract's terms: `all` (every
+# requirement) or `any` (every requirement of one group), plus `conditions`
+# in prose. When nothing from the list is needed, one sentence starting with
+# `none`, such as: none (bridge logic).
+adapter_requirements:
+  all: ["terminal.write", "input:prompt"]
+  conditions:
+    - A condition that is not a requirement (a fact, an interface the product implements).
+
+# The type of the parameter object: its schema is `schema/<name>.json`, and
+# `CAPABILITY_PARAMS` in @agent-bridge/protocol maps the key to it. Leave the
+# line out when there are no parameters.
+params_schema: NameParams
+# The parameter object, one entry per field, as in the schema; `{}` when there
+# are none.
+params:
+  name:
+    type: boolean
+    optional: true
+    meaning: What the field says.
+
+# Names only.
+methods: []
+notifications: []
+events: []
+
+# Error names (`data.name`) beyond the common ones in README.md, each with when.
+errors:
+  error_name: When it is returned.
+
+# The rules, one short line each. Documentation; the suite is the test.
+behavior:
+  - A rule.
+
+conformance:
+  # The suite file (a list when the cases are in several files), or `none yet`.
+  suite: packages/conformance/src/capabilities/<area>.ts
+  # Titles of the cases whose `card` is this key.
+  cases: []
+  # Cases filed under another card or `protocol` that also check these rules.
+  related: []
+  # Rules no case checks yet.
+  missing: []
+  # Only when it applies: why the cases are skipped on echo.
+  # skipped_on_echo: Echo does not declare the card, and its script has no `name`.
+
+# Recorded scenarios (fixtures/<agent>/<version>/<scenario>/) that exercise it.
+scenarios: []
+
+# Terminal form. mark: ✅ yes, ⚠️ under conditions or not tested yet, ❌ no, — does not apply.
+agents:
+  claude-code:
+    mark: ⚠️
+    note: How, in a few words.
+  codex:
+    mark: ⚠️
+  agy:
+    mark: ⚠️
+
+# What a client does when the capability is absent; one or two lines.
+degradation:
+  - What the client shows or does instead.

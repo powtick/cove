@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionSpec.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Session id, a UUIDv7 from the product's generator (the same id again after a restart)."
+    },
+    "agent": {
+      "type": "string",
+      "description": "Agent id of the adapter (`claude-code`)."
+    },
+    "source": {
+      "$ref": "SessionSource.json"
+    },
+    "native_id": {
+      "description": "The agent's own session id, when known (assigned at launch, or found).",
+      "type": "string"
+    },
+    "agent_version": {
+      "description": "Agent version, when the product found it out.",
+      "type": "string"
+    },
+    "workspace": {
+      "$ref": "Workspace.json"
+    },
+    "title": {
+      "description": "Initial title.",
+      "type": "string"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "terminal": {
+      "description": "Present when the session runs in a terminal the product owns.",
+      "$ref": "TerminalSpec.json"
+    },
+    "run": {
+      "description": "The product's id of this process (a terminal id); default derived by the bridge.",
+      "type": "string"
+    },
+    "reattach": {
+      "description": "After a restart: the terminal of this run is still alive; continue it.",
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "run"
+      ]
+    },
+    "agent_link": {
+      "description": "A structured connection to the agent is open.",
+      "type": "boolean"
+    },
+    "installed_hooks": {
+      "description": "Hook events delivered to this agent. Default: the global setting.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "transcript_path": {
+      "description": "The agent's session record file, when known.",
+      "type": "string"
+    },
+    "facts": {
+      "description": "Facts from the product's own IO (config directories, branch, …).",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "origin": {
+      "$ref": "SessionOrigin.json"
+    },
+    "external": {
+      "description": "Started outside the product: bridged read-only.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "agent",
+    "source"
+  ],
+  "description": "A session the product starts bridging (or bridges again after a restart)."
+}

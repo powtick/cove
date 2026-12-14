@@ -1,0 +1,67 @@
+// M7/M2b file panel and repository forwarding handlers (`fs/browse`, `repo/add`, `fs/list`, `fs/read`,
+// `fs/write`, `fs/trash`, `fs/git_status`, `fs/git_diff`; docs/architecture/api.md §3.3, files.md).
+//
+// Like `worktrees.ts`, the gateway has already authenticated the caller and checked the operation.
+// who may call it (`gateway/policy/`), validated params against `ops/`, claimed `request_id` (`fs/write`), and
+// records the audit entry for `audit: true` operations (`repo/add`, `fs/write`, `fs/trash`).
+import { posix } from "node:path";
+import { NodeBrowseResultSchema } from "../../ops/fs.js";
+import { OPS, type OpParams, type OpResult } from "../../ops/index.js";
+import { workspacesAtPaths } from "../db/repos/workspaces.js";
+import { type Outcome, ok } from "../outcome.js";
+import type { Caller, CallRequest, Handled, HandlerDeps, NodeDeps } from "./context.js";
+import { forwardToNode } from "./worktrees.js";
+
+/** `_cove/fs/browse` (`audit: false`). */
+export async function fsBrowse(deps: NodeDeps & Pick<HandlerDeps, "db">, _caller: Caller, params: OpParams<"fs/browse">): Promise<Outcome<Handled<OpResult<"fs/browse">>>> {
+  const out = await forwardToNode(deps, { device: params.device, op: "fs/browse", result: NodeBrowseResultSchema, params });
+  if (!out.ok) return out;
+  const page = out.value.result;
+  const entries = page.items.map(({ name, is_repo, real_path }) => ({ name, is_repo, path: real_path ?? posix.join(page.path, name) }));
+  const known = await workspacesAtPaths(deps.db, params.device, [page.path, ...entries.map((entry) => entry.path)]);
+  const workspace = known.get(page.path);
+  const items = entries.map(({ name, is_repo, path }) => {
+    const id = known.get(path);
+    return { name, is_repo, ...(id === undefined ? {} : { workspace: id }) };
+  });
+  return ok({ result: { ...page, ...(workspace === undefined ? {} : { workspace }), items } });
+}
+
+/** `_cove/repo/add` (`audit: true`). */
+export function repoAdd(deps: NodeDeps, _caller: Caller, params: OpParams<"repo/add">): Promise<Outcome<Handled<OpResult<"repo/add">>>> {
+  return forwardToNode(deps, { device: params.device, op: "repo/add", result: OPS["repo/add"].result, params });
+}
+
+/** `_cove/fs/list` (`audit: false`); gateway resolved `device` from `params.session`. */
+export function fsList(deps: NodeDeps, device: string, params: OpParams<"fs/list">): Promise<Outcome<Handled<OpResult<"fs/list">>>> {
+  return forwardToNode(deps, { device, op: "fs/list", result: OPS["fs/list"].result, params });
+}
+
+/** `_cove/fs/read` (`audit: false`). */
+export function fsRead(deps: NodeDeps, device: string, params: OpParams<"fs/read">): Promise<Outcome<Handled<OpResult<"fs/read">>>> {
+  return forwardToNode(deps, { device, op: "fs/read", result: OPS["fs/read"].result, params });
+}
+
+/**
+ * `_cove/fs/write` (`audit: true`): forwards the caller's `request_id` in both params
+ * and `CallRequest` so the node deduplicates retries and settles `unknown` on reconnect; `file_changed`
+ * carries `current_version` untouched via `nodeOutcome`.
+ */
+export function fsWrite(deps: NodeDeps, device: string, params: OpParams<"fs/write">, request?: CallRequest): Promise<Outcome<Handled<OpResult<"fs/write">>>> {
+  return forwardToNode(deps, { device, op: "fs/write", result: OPS["fs/write"].result, params, request });
+}
+
+/** `_cove/fs/trash` (`audit: true`). */
+export function fsTrash(deps: NodeDeps, device: string, params: OpParams<"fs/trash">): Promise<Outcome<Handled<OpResult<"fs/trash">>>> {
+  return forwardToNode(deps, { device, op: "fs/trash", result: OPS["fs/trash"].result, params });
+}
+
+/** `_cove/fs/git_status` (`audit: false`). */
+export function fsGitStatus(deps: NodeDeps, device: string, params: OpParams<"fs/git_status">): Promise<Outcome<Handled<OpResult<"fs/git_status">>>> {
+  return forwardToNode(deps, { device, op: "fs/git_status", result: OPS["fs/git_status"].result, params });
+}
+
+/** `_cove/fs/git_diff` (`audit: false`). */
+export function fsGitDiff(deps: NodeDeps, device: string, params: OpParams<"fs/git_diff">): Promise<Outcome<Handled<OpResult<"fs/git_diff">>>> {
+  return forwardToNode(deps, { device, op: "fs/git_diff", result: OPS["fs/git_diff"].result, params });
+}

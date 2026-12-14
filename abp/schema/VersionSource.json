@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "VersionSource.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "const": "launch"
+        }
+      },
+      "required": [
+        "from"
+      ],
+      "description": "The product asks before launching (`--version`) and passes `agent_version`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "const": "transcript"
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "field"
+      ],
+      "description": "A field of the session record; the decoder reports it as the `agent_version` fact."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "const": "screen"
+        }
+      },
+      "required": [
+        "from"
+      ],
+      "description": "Read from the screen (a status line); the screen parser reports it."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "const": "none"
+        }
+      },
+      "required": [
+        "from"
+      ],
+      "description": "The program has no version that matters (a plain shell): always treated as tested."
+    }
+  ],
+  "description": "Where the agent version comes from. When it becomes known mid-session, capabilities are resolved again."
+}

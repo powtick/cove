@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionAgentMessageParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "agent": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Sub-agent id in the session index."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session",
+    "agent",
+    "text"
+  ],
+  "description": "Parameters of `session/agent_message`."
+}

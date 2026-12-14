@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "UsageLimit.json",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Window name: `5h`, `7d`, … (open)."
+    },
+    "used_percent": {
+      "type": "number",
+      "minimum": 0
+    },
+    "resets_at": {
+      "description": "Only when it can be expressed in UTC.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "resets_text": {
+      "description": "The reset time as shown, when it cannot be converted.",
+      "type": "string"
+    },
+    "state": {
+      "type": "string",
+      "description": "Limit state. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `ok`.",
+      "examples": [
+        "ok",
+        "warning",
+        "exceeded"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "state"
+  ],
+  "description": "One usage limit window."
+}

@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2815,
+      "session": "01a26c68-ff23-7fe3-8f92-0e5884607b89",
+      "action": "paste",
+      "text": "Run exactly two Bash commands in order. Start 'cat back; exit 3' with run_in_background=true, then 'cat front' in the foreground. Named pipes are controlled externally. Wait for the foreground command and report both results briefly.",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdHdvIEJhc2ggY29tbWFuZHMgaW4gb3JkZXIuIFN0YXJ0ICdjYXQgYmFjazsgZXhpdCAzJyB3aXRoIHJ1bl9pbl9iYWNrZ3JvdW5kPXRydWUsIHRoZW4gJ2NhdCBmcm9udCcgaW4gdGhlIGZvcmVncm91bmQuIE5hbWVkIHBpcGVzIGFyZSBjb250cm9sbGVkIGV4dGVybmFsbHkuIFdhaXQgZm9yIHRoZSBmb3JlZ3JvdW5kIGNvbW1hbmQgYW5kIHJlcG9ydCBib3RoIHJlc3VsdHMgYnJpZWZseS4bWzIwMX4="
+    },
+    {
+      "at_ms": 2896,
+      "session": "01a26c68-ff23-7fe3-8f92-0e5884607b89",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 19108,
+      "session": "01a26c68-ff23-7fe3-8f92-0e5884607b89",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 19142,
+      "session": "01a26c68-ff23-7fe3-8f92-0e5884607b89",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

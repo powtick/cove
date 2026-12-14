@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Deny a child's command and receive its cancellation notice on the next parent prompt.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "ask",
+  "session": "01a26d61-0b14-7142-9899-c2f2308fc741",
+  "notes": [
+    "agy: switched to its default mode with Shift+Tab (it turns auto mode on a few seconds after start)"
+  ]
+}

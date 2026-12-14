@@ -1,0 +1,497 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { decoderName, recordObject, resolveProfile } from "@agent-bridge/adapter";
+import { blankSession, decodeSnapshot, World } from "@agent-bridge/conformance";
+import { type RawRecord, RawRecordSchema, rawRecordText, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
+import type { ScreenSnapshot } from "@agent-bridge/term";
+
+import { ATTACHMENT_TYPES, claudeCode, commands, HOOK_EVENTS, history, LINE_TYPES, parseScreen, RECORD_WAIT_MS, SYSTEM_SUBTYPES } from "../src/index.js";
+
+const FIXTURES = join(import.meta.dir, "..", "..", "..", "fixtures", "claude-code");
+const VERSION = readdirSync(FIXTURES).sort().at(-1)!;
+const scenarios = readdirSync(join(FIXTURES, VERSION), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+const raw = (scenario: string): RawRecord[] =>
+  readFileSync(join(FIXTURES, VERSION, scenario, "raw.jsonl"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => RawRecordSchema.parse(JSON.parse(l)));
+const screens = (scenario: string): ScreenSnapshot[] =>
+  readFileSync(join(FIXTURES, VERSION, scenario, "bridge.jsonl"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { type: string; snapshot?: ScreenSnapshot })
+    .flatMap((i) => (i.type === "screen" && i.snapshot ? [i.snapshot] : []));
+
+function decode(records: readonly RawRecord[]) {
+  const profile = resolveProfile(claudeCode, { form: "terminal", agent_version: VERSION });
+  const decoder = claudeCode.forms.terminal.decoder({ profile, name: decoderName(claudeCode, "terminal") });
+  return decodeSnapshot(decoder, blankSession("s", "terminal", { id: "claude-code", support: "supported" }), records);
+}
+
+test("a four-line paste confirms the input from the transcript or the hook alone", () => {
+  const records = raw("pasted-input");
+  const text = recordObject(records[0]!).text;
+  for (const source of ["transcript", "hook"]) {
+    const snapshot = decode(records.filter((r) => r.channel === "input" || r.channel === source));
+    const ext = { _app: { from: "phone" } };
+    expect(snapshot.items).toMatchObject([{ body: { type: "user_message", origin: "client", input_id: "first", text }, fallback: text, source: { channel: source }, ext }]);
+    expect(snapshot.turns).toMatchObject([{ input: "first", ext }]);
+  }
+});
+
+test("a late transcript confirms the unwrapped hook message once", () => {
+  const [input, hook, line] = raw("pasted-input");
+  const observed_at = new Date(Date.parse(hook!.observed_at!) + RECORD_WAIT_MS + 1).toISOString();
+  const text = recordObject(input!).text;
+  const snapshot = decode([input!, hook!, { ...line!, observed_at }]);
+  expect(snapshot.items).toMatchObject([{ body: { text }, fallback: text, source: { channel: "transcript", records: [hook!.seq, line!.seq] } }]);
+});
+
+test("mismatched paste delimiters stay verbatim in the user message and fallback", () => {
+  const hook = raw("pasted-input").find((r) => r.channel === "hook")!;
+  const text = '\n\n<pasted_content id="abcd">\n  literal\n\ntext  \n</pasted_content id="1234">\n';
+  const data = { text: JSON.stringify({ ...recordObject(hook), prompt: text }) };
+  expect(decode([{ ...hook, data }]).items).toMatchObject([{ body: { type: "user_message", text }, fallback: text }]);
+});
+
+test("literal delimiters in the client's input survive a paste around them", () => {
+  const records = raw("pasted-input").filter((r) => r.channel !== "transcript");
+  const [input, hook] = records;
+  const prompt = String(recordObject(hook!).prompt);
+  const literal = prompt.replaceAll("634d", "ffff");
+  const write = { ...input!, data: { text: JSON.stringify({ ...recordObject(input!), text: literal }) } };
+  expect(decode([write, hook!]).items[0]?.body).toMatchObject({ origin: "terminal" });
+  const wrapped = prompt.replace(String(recordObject(input!).text), literal);
+  const submission = { ...hook!, data: { text: JSON.stringify({ ...recordObject(hook!), prompt: wrapped }) } };
+  expect(decode([write, submission]).items[0]).toMatchObject({ body: { origin: "client", input_id: "first", text: literal }, fallback: literal });
+});
+
+test("two pasted blocks around an image match one input and keep the recorded attachment", () => {
+  const snapshot = decode(raw("pasted-image"));
+  const text = "West1\nWest2\nWest3\nWest4\nWest5 [Image #3]  East1\nEast2\nEast3\nEast4\nEast5";
+  expect(snapshot.items).toMatchObject([
+    { body: { type: "user_message", origin: "client", input_id: "image-note", text, attachments: [{ kind: "image", mime: "image/png", ref: "raw:12:0" }] }, fallback: text },
+  ]);
+});
+
+test("a prompt and steer written before either user line keep their own receipts in transcript order", () => {
+  const snapshot = decode(raw("prompt-and-steer"));
+  expect(snapshot.items).toMatchObject([
+    { body: { type: "user_message", origin: "client", input_id: "first", delivery: "prompt" }, ext: { _app: { from: "phone" } } },
+    { body: { type: "user_message", origin: "client", input_id: "second", delivery: "queued" }, ext: { _app: { from: "desktop" } } },
+  ]);
+  expect(snapshot.turns).toMatchObject([{ input: "first" }, { input: "second" }]);
+});
+
+test("every record type in the recordings is in the adapter's tables", () => {
+  const unknown = new Set<string>();
+  for (const scenario of scenarios) {
+    for (const record of raw(scenario)) {
+      const text = rawRecordText(record);
+      if (record.channel === "hook" && !(record.label! in HOOK_EVENTS)) unknown.add(`hook ${record.label}`);
+      if (record.channel !== "transcript" || record.label?.startsWith("attachment:") || text === undefined) continue;
+      if (record.label === "file_reset" || record.label === "imported" || record.label === "record_dropped") continue;
+      const line = JSON.parse(text) as { type?: string; subtype?: string; attachment?: { type?: string } };
+      if (!(String(line.type) in LINE_TYPES)) unknown.add(`line ${line.type}`);
+      if (line.type === "system" && !(String(line.subtype) in SYSTEM_SUBTYPES)) unknown.add(`system ${line.subtype}`);
+      if (line.type === "attachment" && !(String(line.attachment?.type) in ATTACHMENT_TYPES)) unknown.add(`attachment ${line.attachment?.type}`);
+    }
+  }
+  expect([...unknown]).toEqual([]);
+});
+
+test.each(scenarios)("%s decodes twice to the same timeline and keeps the agent's items in recorded order", (scenario) => {
+  const records = raw(scenario);
+  const snapshot = decode(records);
+  expect(JSON.stringify(decode(records).items)).toBe(JSON.stringify(snapshot.items));
+  for (const turn of snapshot.turns) {
+    const times = snapshot.items.filter((item) => item.turn === turn.id && item.actor.kind === "agent").map((item) => item.created_at);
+    expect(times).toEqual([...times].sort());
+  }
+});
+
+test("a title can arrive after the first prompt and change later in the same transcript", () => {
+  const records = raw("plan-approval");
+  const firstTitle = records.findIndex((record) => record.channel === "transcript" && rawRecordText(record)?.includes('"type":"ai-title"'));
+  expect(decode(records.slice(0, firstTitle + 1)).session).toMatchObject({ title: "plan.txt creation plan", title_source: "agent" });
+  expect(decode(records).session).toMatchObject({ title: "append-planned-line", title_source: "agent" });
+  const rename: RawRecord = { seq: records.at(-1)!.seq + 1, channel: "transcript", data: { text: JSON.stringify({ type: "custom-title", customTitle: "New name" }) } };
+  expect(decode([...records, rename]).session).toMatchObject({ title: "New name", title_source: "agent" });
+});
+
+test("the reported permission choices carry the names of the native modes", () => {
+  const modes = [
+    { value: "default", label: "Manual" },
+    { value: "acceptEdits", label: "Accept edits" },
+    { value: "plan", label: "Plan" },
+    { value: "auto", label: "Auto" },
+  ];
+  const mode = (value: string) => decode([{ seq: 1, channel: "hook", label: "SessionStart", data: { text: JSON.stringify({ permission_mode: value }) } }]).session.config?.find((o) => o.id === "mode");
+  expect(mode("plan")?.choices).toEqual(modes);
+  expect(mode("bypassPermissions")?.choices).toEqual([...modes, { value: "bypassPermissions", label: "Bypass Permissions", full_access: true }]);
+});
+
+describe("hooks first, the record after", () => {
+  test("without the record, the hooks alone still give the turn, the call and its end", () => {
+    const snapshot = decode(raw("tool-call").filter((r) => r.channel !== "transcript"));
+    expect(snapshot.turns.map((t) => t.status)).toEqual(["completed"]);
+    expect(snapshot.items.map((i) => [i.body.type, (i.body as { status?: string }).status])).toEqual([
+      ["user_message", undefined],
+      ["tool_call", "completed"],
+    ]);
+  });
+
+  test("a message that hangs under an older one is a rewind: the turns after it are gone", () => {
+    const snapshot = decode(raw("edit-resend"));
+    const texts = snapshot.items.flatMap((i) => (i.body.type === "user_message" ? [(i.body as { text: string }).text] : []));
+    expect(texts).toEqual(["Reply with exactly: first", "Reply with exactly: edited"]);
+  });
+});
+
+describe("a client's answer", () => {
+  /**
+   * The first permission of permission-allow, answered by a client by keys
+   * instead of the held hook: its `input` records, then the agent's own
+   * record of the call, then how the bridge's answer ended.
+   */
+  function answered(end: "answered" | "failed"): RawRecord[] {
+    const records = raw("permission-allow");
+    const respond = records.findIndex((r) => r.channel === "input" && r.label === "respond");
+    const interaction = JSON.parse(rawRecordText(records[respond]!)!).interaction as string;
+    const after = records
+      .slice(respond)
+      .filter((r) => r.channel !== "input")
+      .slice(0, 5);
+    const input = (data: object): RawRecord => ({ seq: 0, channel: "input", label: "respond", observed_at: after.at(-1)!.observed_at!, data: { text: JSON.stringify(data) } });
+    const resolution = { outcome: "allowed", option: "yes", by: { route: "client" }, at: after.at(-1)!.observed_at! };
+    const list = [
+      ...records.slice(0, respond),
+      { ...input({ kind: "respond", action: "keys:1", interaction }), observed_at: records[respond]!.observed_at! },
+      ...after,
+      input(end === "answered" ? { kind: "respond", interaction, action: "answered", resolution } : { kind: "respond", interaction, action: "failed", reason: "timed_out" }),
+    ];
+    return list.map((r, i) => ({ ...r, seq: i + 1 }));
+  }
+
+  test("while it is typed the agent's record does not settle the interaction; the bridge's record of the answer does", () => {
+    const [permission] = decode(answered("answered")).interactions;
+    expect([permission?.state, permission?.resolution?.by.route, permission?.resolution?.option]).toEqual(["resolved", "client", "yes"]);
+  });
+
+  test("an answer that failed leaves nothing in waiting: the agent's record held back meanwhile settles it", () => {
+    const [permission] = decode(answered("failed")).interactions;
+    expect([permission?.state, permission?.resolution?.outcome, permission?.resolution?.by.route]).toEqual(["resolved", "allowed", "terminal"]);
+    // Without the failed record the interaction would wait for an answer that never comes.
+    const waiting = decode(answered("failed").slice(0, -1)).interactions[0];
+    expect(waiting?.state).toBe("pending");
+  });
+});
+
+describe("screen rules", () => {
+  test.each([
+    ["permission-allow", "permission", "Do you want to proceed?"],
+    ["plan-approval", "plan_approval", "Claude has written up a plan and is ready to execute. Would you like to proceed?"],
+    ["question", "question", "Which color do you prefer?"],
+    ["question", "question", "Which fruits do you like? (Select all that apply)"],
+    ["mcp-form", "form", "MCP server “form” requests your input"],
+  ])("reattach recovers a missed %s request (%s, %s) despite earlier hooks", async (scenario, kind, prompt) => {
+    const hook = JSON.parse(rawRecordText(raw(scenario).find((r) => r.label === "SessionStart")!)!);
+    const session: string = hook.session_id;
+    const frames = screens(scenario);
+    const index = frames.findIndex((f) => parseScreen(f).dialog?.prompt === prompt);
+    const frame = frames[index];
+    if (!frame) throw new Error(`Missing ${scenario} screen for ${JSON.stringify(prompt)}`);
+    const dialog = parseScreen(frame).dialog!;
+    const spec = { id: session, agent: claudeCode.id, agent_version: VERSION, native_id: session, terminal: { writable: true, cols: frame.cols, rows: frame.rows, screen: true } };
+    const world = new World({ adapters: [claudeCode] });
+    await world.open(spec);
+    await world.hook(claudeCode.id, hook, session);
+    // With hooks still connected the screen alone must wait for the request.
+    await world.screen(session, frame);
+    const before = await (await world.connect("before")).subscribe(session);
+    expect(before.interactions).toHaveLength(0);
+
+    const next = world.restart();
+    await next.open({ ...spec, reattach: { run: before.session.run!.id } });
+    await next.screen(session, frame);
+    const snapshot = await (await next.connect("after")).subscribe(session);
+    expect(snapshot.session.state).toMatchObject({ activity: "waiting", waiting_on: kind });
+    expect(snapshot.interactions).toHaveLength(1);
+    const card = snapshot.interactions[0]!;
+    expect(card).toMatchObject({ kind, prompt, state: "pending", source: { channel: "screen" } });
+    expect(card.options.map((o) => o.id)).toEqual(dialog.options.map((o) => o.id));
+    if (kind === "question") {
+      expect(card.questions).toHaveLength(1);
+      expect(card.questions).toEqual(dialog.questions);
+      expect(card.answerable).toEqual(["terminal"]);
+    }
+
+    // A second restart must keep the existing request and its identity.
+    const again = next.restart();
+    await again.open({ ...spec, reattach: { run: before.session.run!.id } });
+    await again.screen(session, frame);
+    const phone = await again.connect("phone");
+    expect((await phone.subscribe(session)).interactions.map((i) => i.id)).toEqual([card.id]);
+    const terminal = (await phone.call("terminal/attach", { session })) as { channel: number };
+    phone.type(terminal.channel, "\x1b");
+    await again.settle();
+    expect(again.typed(session)).toContain("\x1b");
+    const closed = frames.slice(index + 1).find((f) => !parseScreen(f).dialog);
+    if (!closed) throw new Error(`Missing ${scenario} screen after dismissing ${JSON.stringify(prompt)}`);
+    await again.screen(session, closed);
+    expect(phone.snapshot(session).interactions[0]?.state).toBe("resolved");
+  });
+
+  test("a permission dialog: options by their text, with what choosing them means", () => {
+    const dialog = screens("permission-allow")
+      .map(parseScreen)
+      .find((s) => s.dialog)?.dialog;
+    expect(dialog?.rule).toBe("permission@3");
+    expect(dialog?.options.map((o) => [o.id, o.kind, o.persists === true, o.keys])).toEqual([
+      ["yes", "allow_once", false, ["1"]],
+      ["yes_and_always_allow_access_to_path_to_repo_from_this_project", "allow_always", true, ["2"]],
+      ["yes_and_switch_to_auto_mode", "allow_session", false, ["3"]],
+      ["no", "deny", false, ["4"]],
+    ]);
+  });
+
+  test("the trust screen is a dialog and a startup screen in the way", () => {
+    const state = screens("startup-dialog")
+      .map(parseScreen)
+      .find((s) => s.dialog);
+    expect(state?.blocker?.kind).toBe("trust");
+    expect(state?.dialog?.options.find((o) => o.persists)?.label).toBe("Yes, I trust this folder");
+  });
+
+  test("the input box: typed text is a draft, dim text is not", () => {
+    const [draft] = screens("local-typing")
+      .map(parseScreen)
+      .filter((s) => s.input?.text !== undefined);
+    expect(draft?.input).toEqual({ ready: true, empty: false, text: "draft text that stays" });
+    const box = (text: string, dim: boolean): ScreenSnapshot => ({
+      cols: 40,
+      rows: 4,
+      cursor: { row: 1, col: 2 },
+      lines: ["─".repeat(40), `❯ ${text}`, "─".repeat(40), "  ⏸ manual mode on"],
+      styles: [[], dim ? [{ start: 2, length: text.length, dim: true }] : [], [], []],
+    });
+    expect(parseScreen(box('Try "how does <filepath> work?"', true)).input).toEqual({ ready: true, empty: true });
+    expect(parseScreen(box("commit this", true)).input).toEqual({ ready: true, empty: true, suggestion: "commit this" });
+    expect(parseScreen(box("commit this", false)).input).toEqual({ ready: true, empty: false, text: "commit this" });
+    expect(parseScreen(box("", false)).observed?.mode).toBe("default");
+  });
+});
+
+describe("history and commands", () => {
+  test("session files are one directory down; the projects directory is listed into", () => {
+    const projects = "/path/to/user/.claude/projects";
+    expect(history.roots({ home: "/path/to/user", env: {} })).toEqual([projects]);
+    expect(history.classify(`${projects}/-path-to-repo`)).toBe("directory");
+    expect(history.classify(`${projects}/-path-to-repo/01a22fa2-8585-73bf-941d-c3092ec94a89.jsonl`)).toBe("session");
+    expect(history.classify(`${projects}/-path-to-repo/01a22fa2-8585-73bf-941d-c3092ec94a89`)).toBe("other");
+    expect(history.classify(`${projects}/-path-to-repo/01a22fa2-8585-73bf-941d-c3092ec94a89/subagents/agent-a1.jsonl`)).toBe("other");
+    expect(history.classify("/path/to/user/.claude/history.jsonl")).toBe("other");
+  });
+
+  test("a session file is summarized from its first and last lines", () => {
+    const records = raw("prompt-and-answer").filter((r) => r.channel === "transcript" && r.label === undefined);
+    const text = records.map((r) => `${rawRecordText(r)}\n`).join("");
+    const bytes = utf8Encode(text);
+    const info = history.summarize(bytes.slice(0, 64 * 1024), bytes.slice(Math.max(0, bytes.length - 64 * 1024)));
+    expect(info?.native_id).toBe(JSON.parse(rawRecordText(records[0]!)!).sessionId);
+    expect([info?.cwd, info?.title, info?.resumable]).toEqual(["/path/to/repo", "Pong test", true]);
+    const withoutTitle = utf8Encode(
+      text
+        .split("\n")
+        .filter((line) => !line.includes('"type":"ai-title"'))
+        .join("\n"),
+    );
+    expect(history.summarize(withoutTitle, withoutTitle)?.title).toBe("Reply with exactly one word: pong");
+    expect(info!.created_at! <= info!.last_activity_at!).toBe(true);
+  });
+
+  test("command files: front matter or the first line describes them", () => {
+    expect(commands.builtin("2.1.322").find((c) => c.name === "model")?.interactive).toBe(true);
+    expect(commands.parse!("/r/.claude/commands/hello.md", utf8Encode("---\ndescription: Say hello\nargument-hint: <name>\n---\nSay hello to $ARGUMENTS.\n"))).toEqual({
+      name: "hello",
+      description: "Say hello",
+      input_hint: "<name>",
+      source: "user",
+    });
+    expect(commands.parse!("/r/.claude/commands/hi.md", utf8Encode("# Say hi\n"))?.description).toBe("Say hi");
+    expect(commands.parse!("/r/.claude/commands/notes.txt", utf8Encode("x"))).toBeUndefined();
+  });
+});
+
+test("a large output the agent saved (followed as an attachment) is read in pieces that join to it byte for byte", () => {
+  const split = claudeCode.forms.terminal.sources.transcript!.split!;
+  const path = "/path/to/user/.claude/projects/-p/01a22fa2-8585-73bf-941d-c3092ec94a89/tool-results/b1.txt";
+  const text = `${"é".repeat(700_000)}\nlast line without a newline`;
+  const bytes = utf8Encode(text);
+  const saved = { path, role: "attachment" as const, key: "toolu_1" };
+  const whole = split(bytes, saved);
+  expect(whole.consumed).toBe(bytes.length);
+  expect(whole.records.map((r) => utf8Decode(r)).join("")).toBe(text);
+  // A character cut by the end of what was read waits for the rest.
+  const cut = split(bytes.slice(0, 3), saved);
+  expect(cut.consumed).toBe(2);
+  // Session records still split into lines.
+  expect(split(utf8Encode('{"a":1}\n{"b":'), { path: "/path/to/user/.claude/projects/-p/s.jsonl", role: "main" }).records.length).toBe(1);
+});
+
+test("a synchronous Agent completed by PostToolUse alone keeps the hook's end time", () => {
+  const at = "2026-12-12T22:00:00.000Z";
+  const payload = { tool_name: "Agent", tool_use_id: "launch", tool_response: { agentId: "child", status: "completed" } };
+  const snapshot = decode([{ seq: 1, channel: "hook", label: "PostToolUse", observed_at: at, data: { text: JSON.stringify(payload) } }]);
+  expect(snapshot.session.state.subagents).toMatchObject([{ id: "child", status: "completed", ended_at: at }]);
+});
+
+describe("background recordings", () => {
+  test("two shells before Stop keep an independently indexed running child and a complete, unordered task list", () => {
+    const records = raw("subagent-background");
+    const start = records.find((r) => r.label === "SubagentStart")!;
+    // A parallel shell reports its id before the Agent launch receipt adds the child to background.tasks.
+    const shell = { tool_name: "Bash", tool_use_id: "parallel", tool_response: { backgroundTaskId: "extra" } };
+    const { session } = decode([
+      ...records.slice(0, records.indexOf(start) + 1),
+      { seq: start.seq + 1, observed_at: start.observed_at, channel: "hook", label: "PostToolUse", data: { text: JSON.stringify(shell) } },
+    ]);
+    expect(session.state.subagents).toMatchObject([{ status: "running" }]);
+    const background = session.state.background!;
+    expect(background).toMatchObject({ count: 2, tasks: [{ kind: "shell" }, { kind: "shell", id: "extra" }], unordered: true });
+    expect(background.incomplete).toBeUndefined();
+  });
+
+  test("a late notification for the previous segment cannot end a resumed agent", () => {
+    const records = raw("subagent-message");
+    const second = records.filter((r) => r.label === "SubagentStop")[1]!;
+    const during = decode(records.filter((r) => r.seq < second.seq));
+    const child = during.session.state.subagents![0]!;
+    expect(child).toMatchObject({ name: "Orchard", type: "general-purpose", status: "running" });
+    expect(during.session.state.background?.tasks).toMatchObject([{ id: child.id }]);
+    const after = decode(records);
+    expect(after.turns.filter((t) => t.initiator.kind === "user")).toHaveLength(1);
+    expect(after.session.state.subagents).toMatchObject([{ id: child.id, status: "completed", result: "SECOND-RESULT" }]);
+    const end = after.session.state.background!.ended![0]!;
+    expect(Date.parse(end.ended_at!)).toBeGreaterThanOrEqual(Date.parse(end.started_at!));
+    const sent = after.items.filter((i) => i.parent === end.tool_call && i.body.type === "user_message");
+    expect(sent.map((i) => i.body)).toMatchObject([{ delivery: "queued" }, { delivery: "prompt", text: "Reply only SECOND-RESULT." }]);
+  });
+
+  test("a returned child can still own running work until its individual completions leave the parent queue", () => {
+    const records = raw("subagent-background");
+    const notifications = records.filter((r) => {
+      if (r.channel !== "transcript") return false;
+      const line = rawRecordText(r);
+      return line?.includes('"operation":"enqueue"') && /<summary>(Monitor|Background command) .*<\/summary>/.test(line) && line.includes("<status>completed");
+    });
+    expect(notifications).toHaveLength(2);
+    const before = records.slice(0, records.indexOf(notifications[0]!));
+    const active = decode(before);
+    const child = active.session.state.subagents![0]!;
+    expect(child.status).toBe("completed");
+    const tasks = active.session.state.background!.tasks!;
+    const inside = tasks.filter((t) => t.parent === child.id);
+    expect(inside.map((t) => t.kind).sort()).toEqual(["monitor", "shell"]);
+    const outer = tasks.find((t) => !t.parent)!;
+    for (const task of inside) {
+      expect(task).toMatchObject({ status: "running", stoppable: false });
+      const notice = notifications.find((n) => rawRecordText(n)!.includes(task.id))!;
+      const text = rawRecordText(notice)!;
+      const wrong = { ...notice, data: { text: text.replace(task.tool_call!, "different-launch") } };
+      expect(decode([...before, wrong]).session.state.background?.tasks).toEqual(tasks);
+      const queued = decode([...before, notice]);
+      expect(queued.session.state.background?.tasks).toEqual(tasks.filter((t) => t.id !== task.id));
+      expect(queued.session.state.background?.ended).toContainEqual(expect.objectContaining({ id: task.id, status: "completed", parent: child.id }));
+      expect(queued.turns).toEqual(active.turns);
+      expect(queued.items).toEqual(active.items);
+    }
+    const untilExit = records.slice(
+      0,
+      records.findIndex((r) => rawRecordText(r)?.includes("<status>killed")),
+    );
+    const finished = decode(untilExit).session.state.background!;
+    expect(finished.tasks).toEqual([outer]);
+    expect(finished.count).toBe(1);
+    expect(finished.ended?.find((t) => t.parent && t.kind === "shell")?.exit_code).toBe(0);
+  });
+
+  test("the queued kill ends only its Monitor before delivery, without inventing a wake or event", () => {
+    const records = raw("monitor-stop");
+    const index = records.findIndex((r) => r.channel === "transcript" && rawRecordText(r)?.includes("<status>killed</status>"));
+    const kill = records[index]!;
+    const before = records.slice(0, index);
+    const running = decode(before);
+    const task = running.session.state.background!.tasks![0]!;
+    expect(task).toMatchObject({ kind: "monitor", status: "running" });
+    const text = rawRecordText(kill)!;
+    for (const mismatch of [task.id, task.tool_call!]) {
+      const unrelated = { ...kill, data: { text: text.replace(mismatch, "other") } };
+      expect(decode([...before, unrelated]).session.state.background?.tasks).toEqual([task]);
+    }
+    const queued = decode([...before, kill]);
+    expect(queued.session.state.background).toMatchObject({ count: 0, ended: [{ id: task.id, status: "cancelled", events: 0 }] });
+    expect(queued.turns).toEqual(running.turns);
+    expect(queued.items.some((i) => i.body.type === "background_event")).toBe(false);
+    const delivered = decode(records);
+    expect(delivered.session.state.background?.ended).toEqual(queued.session.state.background?.ended);
+    expect(delivered.items.filter((i) => i.body.type === "background_event")).toMatchObject([{ body: { kind: "monitor", task: task.id } }]);
+  });
+
+  test("monitor expiry is not a third stream delivery", () => {
+    const snap = decode(raw("monitor-expire"));
+    const task = snap.session.state.background!.ended![0]!;
+    expect(task).toMatchObject({ kind: "monitor", events: 2, last_event_text: "STREAM-TWO" });
+    expect(Date.parse(task.expires_at!) - Date.parse(task.started_at!)).toBe(17500);
+    expect(snap.items.find((i) => i.id === task.tool_call)?.body).toMatchObject({ kind: "monitor" });
+    expect(snap.turns.at(-1)?.wake).toMatchObject({ kind: "monitor", task: task.id });
+  });
+
+  test("the child in the permission hook owns the interaction", () => {
+    const records = raw("permission-subagent");
+    const id = JSON.parse(rawRecordText(records.find((r) => r.label === "PermissionRequest")!)!).agent_id;
+    const snap = decode(records);
+    expect(snap.interactions).toMatchObject([{ subagent: { id, name: snap.session.state.subagents![0]!.name } }]);
+  });
+
+  test("a child's kill notification withdraws its permission and ends the pending call", () => {
+    const records = raw("permission-subagent");
+    const prefix = records.slice(
+      0,
+      records.findIndex((r) => r.label === "SessionEnd"),
+    );
+    const before = decode(prefix);
+    const card = before.interactions[0]!;
+    const owner = before.session.state.background!.tasks![0]!;
+    expect(card).toMatchObject({ state: "pending", subagent: { id: owner.id } });
+    // Apply the recorded kill to the child while it is still waiting for permission.
+    const stop = raw("subagent-stop").find((r) => r.channel === "transcript" && rawRecordText(r)?.includes("<status>killed</status>") && JSON.parse(rawRecordText(r)!).type === "user")!;
+    const text = rawRecordText(stop)!
+      .replace(/<task-id>[^<]+/, `<task-id>${owner.id}`)
+      .replace(/<tool-use-id>[^<]+/, `<tool-use-id>${owner.tool_call}`);
+    const snap = decode([...prefix, { channel: "transcript", seq: prefix.at(-1)!.seq + 1, observed_at: stop.observed_at, data: { text } }]);
+    expect(snap.session.state.subagents).toMatchObject([{ id: owner.id, status: "cancelled" }]);
+    expect(snap.interactions).toMatchObject([{ id: card.id, state: "cancelled", resolution: { outcome: "cancelled" } }]);
+    expect(snap.items.find((i) => i.id === card.tool_call)).toMatchObject({ final: true, body: { status: "cancelled" } });
+  });
+});
+
+test("terminate stops each remaining shell by id after choosing Exit and stop tasks", () => {
+  const records = raw("background-terminate");
+  const close = records.findIndex((r) => r.label === "meta" && rawRecordText(r)?.includes('"close"'));
+  const before = decode(records.slice(0, close)).session.state.background!;
+  expect(before.count).toBe(2);
+  expect(before.ended).toHaveLength(1);
+  const atClose = decode(records.slice(0, close + 1)).session.state.background!;
+  expect(atClose).toEqual(before);
+  expect(screens("background-terminate").some((s) => s.lines.some((l) => l.includes("1. Exit and stop tasks")))).toBe(true);
+  const after = decode(records).session.state.background!;
+  expect(after.tasks).toEqual([]);
+  expect(after.ended?.map((t) => t.id).sort()).toEqual([...before.tasks!, ...before.ended!].map((t) => t.id).sort());
+  expect(after.ended?.map((t) => t.status)).toEqual(["cancelled", "cancelled", "cancelled"]);
+});

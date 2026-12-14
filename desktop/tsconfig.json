@@ -1,0 +1,5 @@
+{
+  // For Bun, which runs the tests: the renderer's `@design/*` alias (the typecheck uses tsconfig.web.json and tsconfig.node.json).
+  "compilerOptions": { "paths": { "@design/*": ["../design/*"] } },
+  "files": []
+}

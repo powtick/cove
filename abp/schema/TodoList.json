@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TodoList.json",
+  "type": "object",
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "TodoEntry.json"
+      }
+    },
+    "item": {
+      "type": "string",
+      "description": "The item it came from."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    }
+  },
+  "required": [
+    "entries",
+    "item",
+    "updated_at"
+  ],
+  "description": "The latest to-do list (`session.todos@1`), whatever is paged in."
+}

@@ -1,0 +1,200 @@
+// File operations stay on the session's device. The only absolute paths a renderer resolves
+// are paths on that node. Downloads cross the same pinned connection as attachments.
+import { OPS, type OpResult, opMethod, SHARED_CONSTANTS } from "@cove/backend/ops";
+import type { HubBridge } from "../../../shared/bridge";
+import type { Entry, Mention } from "../shared";
+import { call, PAGE_LIMIT } from "./cove";
+import { browseFoldersOp } from "./create-ops";
+import type { HubDataRuntime } from "./hub";
+import { CoveError } from "./link";
+import { getRequestStatus, type IdGenerator, readyLinkFor, unknownRequestId } from "./session-actions";
+import { unscoped } from "./view";
+
+type Mark = NonNullable<Entry["git"]>;
+const known = (s: string | undefined): s is Mark => s === "M" || s === "D" || s === "A" || s === "U";
+
+export function locationOf(runtime: HubDataRuntime, key: string) {
+  const scope = unscoped(key);
+  if (!scope) return;
+  const domain = runtime.store.getState().domains[scope.hub];
+  const session = domain?.data.sessions[scope.id];
+  if (!domain || !session || session.archived_at) return;
+  const workspace = session.summary.workspace?.id;
+  const root = session.worktree?.path ?? (workspace && domain.data.workspaces[workspace]?.path);
+  if (!root?.startsWith("/")) return;
+  const connection = domain.ready && domain.state.kind === "connected" ? domain.state.link : undefined;
+  return { ...scope, device: session.device, root, connection };
+}
+
+async function pages<T>(read: (after?: string) => Promise<{ items: T[]; next?: string | undefined }>): Promise<T[]> {
+  const all: T[] = [];
+  let after: string | undefined;
+  do {
+    const page = await read(after);
+    all.push(...page.items);
+    if (page.next && page.next === after) throw new CoveError("bad_response");
+    after = page.next;
+  } while (after);
+  return all;
+}
+
+/** The hub may have committed this write. Verify its id before the next write. */
+export class UnconfirmedWrite extends Error {
+  constructor(
+    readonly requestId: string,
+    readonly path: string,
+  ) {
+    super("result_unknown");
+  }
+}
+
+export interface WorkspaceBinary {
+  size: number;
+  mime: string;
+  blob?: Blob;
+  staged?: { ref: string; expires: number };
+}
+
+export interface TextPage {
+  text: string;
+  next?: (() => Promise<TextPage>) | undefined;
+}
+
+/** The byte offset counts the original bytes, including partial UTF-8 characters and CRLF. */
+async function textPages(first: OpResult<"fs/read">, read: (offset: number) => Promise<OpResult<"fs/read">>): Promise<TextPage> {
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  let offset = 0;
+  const consume = (page: OpResult<"fs/read">): TextPage => {
+    if (page.version !== first.version || page.binary) throw new CoveError("file_changed");
+    const bytes = Uint8Array.from(atob(page.content_base64), (ch) => ch.charCodeAt(0));
+    offset += bytes.length;
+    if ((!page.eof && !bytes.length) || offset > first.total_bytes || page.eof !== (offset === first.total_bytes)) throw new CoveError("bad_response");
+    const text = decoder.decode(bytes, { stream: !page.eof });
+    return page.eof ? { text } : { text, next: async () => consume(await read(offset)) };
+  };
+  let page = consume(first);
+  // Never let a save replace a file with just its first page.
+  if (first.total_bytes > SHARED_CONSTANTS.fs_edit_max_bytes) return page;
+  let text = page.text;
+  while (page.next) {
+    page = await page.next();
+    text += page.text;
+  }
+  return { text };
+}
+
+async function checkWrite(runtime: HubDataRuntime, hubId: string, { requestId, path }: { requestId: string; path: string }) {
+  const result = await getRequestStatus(runtime, hubId, requestId).catch((error: unknown) => {
+    if (error instanceof CoveError && error.name === "not_found") throw error;
+    throw new UnconfirmedWrite(requestId, path);
+  });
+  if (result.state === "failed") throw new CoveError(result.error?.name ?? "failed", result.error);
+  const done = OPS["fs/write"].result.safeParse(result.result);
+  if (result.state !== "done" || result.op !== opMethod("fs/write") || !done.success) throw new UnconfirmedWrite(requestId, path);
+  return { path, version: done.data.version };
+}
+
+export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenerator, download?: HubBridge["downloadFile"]) {
+  const location = locationOf(runtime, key);
+  if (!location) throw new CoveError("not_found");
+  const { hubId, link, id: session } = readyLinkFor(runtime, key);
+  const { root, device, connection } = location;
+  const current = () => connection !== undefined && locationOf(runtime, key)?.connection === connection;
+  const ready = () => {
+    if (!current()) throw new CoveError("not_connected");
+    return link;
+  };
+  const prepare = (path: string) => call(ready(), "fs/download", { session, path });
+  const fetchFile = async (ref: string, mime: string) => {
+    if (!download || !current()) throw new CoveError("not_connected");
+    const reply = await download({ hub_id: hubId, ref, source: "workspace" });
+    if (!reply.ok) return;
+    return new Blob([new Uint8Array(reply.value.bytes)], { type: mime });
+  };
+  return {
+    ...location,
+    current,
+    async home() {
+      ready();
+      return (await browseFoldersOp(runtime, hubId, device, { limit: 1 })).path;
+    },
+    async search(query: string): Promise<Mention[]> {
+      const { items } = await call(ready(), "fs/search", { session, query });
+      const prefix = root === "/" ? root : `${root}/`;
+      return items.flatMap(({ path, kind }) => (path.startsWith(prefix) && (kind === "dir" || kind === "file") ? [{ rel: path.slice(prefix.length), kind: kind === "dir" ? "dir" : "file" }] : []));
+    },
+    async list(path: string, limit = PAGE_LIMIT): Promise<Entry[]> {
+      const items = await pages((after) => call(ready(), "fs/list", { session, path, limit, after }));
+      const entries: Entry[] = [];
+      for (const item of items) {
+        if (item.name === ".git" || !["dir", "file", "link"].includes(item.kind)) continue;
+        const entry: Entry = { name: item.name, path: item.path, kind: item.kind === "dir" ? "dir" : "file" };
+        if (known(item.git)) entry.git = item.git;
+        if (item.has_changes) entry.changed = true;
+        entries.push(entry);
+      }
+      return entries;
+    },
+    async status(limit = PAGE_LIMIT): Promise<Record<string, Mark> | null> {
+      try {
+        const items = await pages((after) => call(ready(), "fs/git_status", { session, after, limit }));
+        const marks: Record<string, Mark> = {};
+        for (const { path, status } of items) if (known(status)) marks[path] = status;
+        return marks;
+      } catch (error) {
+        if (error instanceof CoveError && error.name === "not_a_repo") return null;
+        throw error;
+      }
+    },
+    async diff(path: string) {
+      try {
+        return (await call(ready(), "fs/git_diff", { session, path })).hunks;
+      } catch (error) {
+        if (error instanceof CoveError && error.name === "not_a_repo") return [];
+        throw error;
+      }
+    },
+    async read(path: string, length?: number) {
+      const read = (offset: number) => call(ready(), "fs/read", { session, path, offset, length });
+      const first = await read(0);
+      const { version, editable } = first;
+      if (first.binary || /\.(?:pdf|svg)$/i.test(path)) {
+        const { mime, size, download: ref, expires_at } = await prepare(path);
+        if (mime.startsWith("image/") || mime === "application/pdf") {
+          const blob = await fetchFile(ref, mime);
+          return { version, editable: false, binary: { mime, size, ...(blob ? { blob } : {}) } };
+        }
+        if (first.binary) return { version, editable: false, binary: { mime, size, staged: { ref, expires: Date.parse(expires_at) } } };
+      }
+      const page = await textPages(first, read);
+      return { version, editable: editable && !page.next, page };
+    },
+    async saveBinary(path: string, binary: WorkspaceBinary, now: number, save: HubBridge["saveWorkspaceFile"]) {
+      const cached = binary.staged;
+      const { download: ref, size } = cached && cached.expires > now ? { download: cached.ref, size: binary.size } : await prepare(path);
+      ready();
+      const name = path.slice(path.lastIndexOf("/") + 1);
+      const result = await save({ hub_id: hubId, ref, size, name });
+      if (!result.ok) throw new CoveError(result.error.name);
+      return result.value;
+    },
+    async write(path: string, text: string, base: string | null) {
+      const requestId = ids.next();
+      try {
+        return await call(ready(), "fs/write", { session, request_id: requestId, path, text, base_version: base });
+      } catch (error) {
+        const unknown = unknownRequestId(error, requestId);
+        if (unknown) throw new UnconfirmedWrite(unknown, path);
+        throw error;
+      }
+    },
+    checkWrite: (write: { requestId: string; path: string }) => checkWrite(runtime, hubId, write),
+    trash: (path: string) => call(ready(), "fs/trash", { session, path }),
+    watch: (path: string) => call(ready(), "fs/watch", { session, path }),
+    async unwatch(watch: string) {
+      if (current()) await call(link, "fs/unwatch", { watch });
+    },
+  };
+}
+
+export type SessionFiles = ReturnType<typeof sessionFiles>;

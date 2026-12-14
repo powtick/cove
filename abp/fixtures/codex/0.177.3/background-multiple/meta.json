@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Two live shell commands, then their independent completions.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c66-8272-7fde-9106-7f83f2e2371a",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

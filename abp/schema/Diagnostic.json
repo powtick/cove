@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Diagnostic.json",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "Stable name (open): `untested_version`, `unsupported_version`, `version_unknown`, `capability_withheld`, `hook_missing`, `hook_rejected`, `transcript_path_rejected`, `transcript_reset`, `decode_failed`, `screen_rule_miss`, `step_aborted`, `delivery_unknown`, `hook_hold_expired`, `foreign_native_id`, `record_dropped`, `adapter_failed`, `session_refused`, `store_failed`, `events_unreadable`, `base_unavailable`."
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ]
+    },
+    "session": {
+      "type": "string"
+    },
+    "capability": {
+      "description": "The capability it concerns.",
+      "type": "string"
+    },
+    "message": {
+      "type": "string",
+      "description": "For people."
+    },
+    "data": {
+      "description": "Details: `missing` requirements, the `reason` and `input_id` of an aborted step, …",
+      "$ref": "JsonObject.json"
+    }
+  },
+  "required": [
+    "code",
+    "severity",
+    "message"
+  ],
+  "description": "A structured diagnostic for the product: why a capability was withheld, why a step machine gave up, what could not be decoded."
+}

@@ -1,0 +1,1168 @@
+{
+  "claude": {
+    "session": "s01",
+    "title": "增量索引",
+    "now": "2026-12-05T10:30:00Z",
+    "capabilities": {
+      "item.subagent@1": {},
+      "status.background@1": {},
+      "session.background_stop@1": {
+        "per_task": ["subagent", "shell", "monitor"],
+        "stop_all": false
+      },
+      "session.background_wake@1": {},
+      "session.agent_message@1": {
+        "while_running": "queue"
+      },
+      "item.monitor@1": {}
+    },
+    "state": {
+      "presence": "live",
+      "activity": "waiting",
+      "since": "2026-12-05T10:29:38Z",
+      "fresh": true,
+      "subagents": [
+        {
+          "id": "done",
+          "name": "审查改动",
+          "type": "Explore",
+          "depth": 1,
+          "started_at": "2026-12-05T10:25:15Z",
+          "status": "completed",
+          "ended_at": "2026-12-05T10:26:27Z",
+          "duration_ms": 72000,
+          "result": "入口在 search/indexer.ts，每次查询都会遍历整个目录。"
+        },
+        {
+          "id": "index",
+          "name": "写增量索引",
+          "type": "Implement",
+          "depth": 1,
+          "started_at": "2026-12-05T10:26:04Z",
+          "status": "running",
+          "current_step": "正在编辑 indexer.ts"
+        },
+        {
+          "id": "review",
+          "name": "审查改动",
+          "type": "Review",
+          "depth": 1,
+          "started_at": "2026-12-05T10:29:02Z",
+          "status": "running",
+          "current_step": "正在检查缓存"
+        },
+        {
+          "id": "inner",
+          "name": "检查缓存",
+          "type": "Explore",
+          "depth": 2,
+          "started_at": "2026-12-05T10:29:14Z",
+          "status": "running",
+          "current_step": "正在运行测试",
+          "parent": "review"
+        }
+      ],
+      "background": {
+        "count": 4,
+        "tasks": [
+          {
+            "id": "serve",
+            "kind": "shell",
+            "started_at": "2026-12-05T10:26:30Z",
+            "tool_call": "call-serve",
+            "status": "running",
+            "stoppable": true,
+            "command": "bun run dev",
+            "last_line": "Watching for changes…"
+          },
+          {
+            "id": "ci",
+            "kind": "monitor",
+            "started_at": "2026-12-05T10:26:44Z",
+            "tool_call": "call-ci",
+            "status": "running",
+            "stoppable": true,
+            "label": "CI #482",
+            "command": "gh run watch 482",
+            "events": 12,
+            "expires_at": "2026-12-05T11:30:00Z",
+            "last_event_at": "2026-12-05T10:29:50Z",
+            "last_event_text": "Search tests passed"
+          },
+          {
+            "id": "review",
+            "kind": "subagent",
+            "started_at": "2026-12-05T10:29:02Z",
+            "stoppable": true,
+            "status": "running",
+            "tool_call": "call-review"
+          },
+          {
+            "id": "nested",
+            "kind": "shell",
+            "started_at": "2026-12-05T10:29:24Z",
+            "tool_call": "call-nested",
+            "status": "running",
+            "stoppable": true,
+            "command": "bun test search",
+            "parent": "inner",
+            "last_line": "Checking index…"
+          }
+        ],
+        "ended": [
+          {
+            "id": "failed",
+            "kind": "shell",
+            "started_at": "2026-12-05T10:27:34Z",
+            "tool_call": "call-failed",
+            "status": "failed",
+            "stoppable": false,
+            "command": "bun test",
+            "exit_code": 1,
+            "ended_at": "2026-12-05T10:28:17Z",
+            "duration_ms": 43000,
+            "last_line": "1 test failed"
+          }
+        ],
+        "incomplete": false
+      },
+      "turn": "t2",
+      "waiting_on": "permission"
+    },
+    "turns": [
+      {
+        "id": "t1",
+        "pos": 1,
+        "initiator": {
+          "kind": "user"
+        },
+        "status": "completed",
+        "started_at": "2026-12-05T10:25:00Z",
+        "ended_at": "2026-12-05T10:28:50Z",
+        "duration_ms": 230000
+      },
+      {
+        "id": "t2",
+        "pos": 12,
+        "initiator": {
+          "kind": "system"
+        },
+        "status": "running",
+        "started_at": "2026-12-05T10:29:00Z",
+        "wake": {
+          "kind": "background",
+          "task": "failed",
+          "event": "wake"
+        }
+      }
+    ],
+    "items": [
+      {
+        "id": "user",
+        "turn": "t1",
+        "pos": 2,
+        "rev": 1,
+        "actor": {
+          "kind": "user"
+        },
+        "created_at": "2026-12-05T10:25:00Z",
+        "final": true,
+        "fallback": "把搜索改成增量索引，顺便跑一遍测试。",
+        "body": {
+          "type": "user_message",
+          "text": "把搜索改成增量索引，顺便跑一遍测试。",
+          "origin": "client"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-done",
+        "turn": "t1",
+        "pos": 3,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:25:15Z",
+        "final": true,
+        "fallback": "审查改动",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-done",
+          "name": "task",
+          "kind": "task",
+          "title": "审查改动",
+          "status": "completed",
+          "input": {
+            "prompt": "找出每次查询重建索引的入口。"
+          },
+          "subagent": {
+            "id": "done",
+            "depth": 1
+          }
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-index",
+        "turn": "t1",
+        "pos": 4,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:26:04Z",
+        "final": true,
+        "fallback": "写增量索引",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-index",
+          "name": "task",
+          "kind": "task",
+          "title": "写增量索引",
+          "status": "completed",
+          "input": {
+            "prompt": "按路径比对文件，只更新新增和改动的文件。"
+          },
+          "subagent": {
+            "id": "index",
+            "depth": 1
+          }
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "note",
+        "turn": "t1",
+        "pos": 5,
+        "rev": 1,
+        "actor": {
+          "kind": "subagent",
+          "id": "index"
+        },
+        "created_at": "2026-12-05T10:26:18Z",
+        "final": true,
+        "fallback": "先提取文件的指纹，再复用没有变化的记录。",
+        "body": {
+          "type": "agent_message",
+          "text": "先提取文件的指纹，再复用没有变化的记录。",
+          "phase": "commentary"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        },
+        "parent": "call-index"
+      },
+      {
+        "id": "call-read",
+        "turn": "t1",
+        "pos": 6,
+        "rev": 1,
+        "actor": {
+          "kind": "subagent",
+          "id": "index"
+        },
+        "created_at": "2026-12-05T10:26:31Z",
+        "final": true,
+        "fallback": "读取 indexer.ts",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-read",
+          "name": "read",
+          "kind": "read",
+          "title": "读取 indexer.ts",
+          "status": "completed",
+          "input": {
+            "path": "search/indexer.ts"
+          }
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        },
+        "parent": "call-index"
+      },
+      {
+        "id": "call-serve",
+        "turn": "t1",
+        "pos": 7,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:26:30Z",
+        "final": true,
+        "fallback": "bun run dev",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-serve",
+          "name": "execute",
+          "kind": "execute",
+          "title": "bun run dev",
+          "status": "completed",
+          "input": "bun run dev",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-ci",
+        "turn": "t1",
+        "pos": 8,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:26:44Z",
+        "final": true,
+        "fallback": "CI #482",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-ci",
+          "name": "monitor",
+          "kind": "monitor",
+          "title": "CI #482",
+          "status": "completed",
+          "input": "gh run watch 482",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-failed",
+        "turn": "t1",
+        "pos": 9,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:27:34Z",
+        "final": true,
+        "fallback": "bun test",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-failed",
+          "name": "execute",
+          "kind": "execute",
+          "title": "bun test",
+          "status": "completed",
+          "input": "bun test",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "notice",
+        "turn": "t1",
+        "pos": 10,
+        "rev": 1,
+        "actor": {
+          "kind": "system"
+        },
+        "created_at": "2026-12-05T10:28:35Z",
+        "final": true,
+        "fallback": "CI #482: Build started",
+        "body": {
+          "type": "background_event",
+          "kind": "monitor",
+          "task": "ci",
+          "seq": 9,
+          "text": "Build started"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "first",
+        "turn": "t1",
+        "pos": 11,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:28:50Z",
+        "final": true,
+        "fallback": "已启动检查。",
+        "body": {
+          "type": "agent_message",
+          "text": "已启动检查。",
+          "phase": "final"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "wake",
+        "turn": "t2",
+        "pos": 13,
+        "rev": 1,
+        "actor": {
+          "kind": "system"
+        },
+        "created_at": "2026-12-05T10:29:00Z",
+        "final": true,
+        "fallback": "bun test exited with code 1",
+        "body": {
+          "type": "background_event",
+          "text": "bun test exited with code 1",
+          "kind": "background",
+          "task": "failed"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-review",
+        "turn": "t2",
+        "pos": 14,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:29:02Z",
+        "final": true,
+        "fallback": "审查改动",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-review",
+          "name": "task",
+          "kind": "task",
+          "title": "审查改动",
+          "status": "completed",
+          "input": {
+            "prompt": "复核索引更新，确认重命名不会留下重复记录。"
+          },
+          "subagent": {
+            "id": "review",
+            "depth": 1
+          }
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-inner",
+        "turn": "t2",
+        "pos": 15,
+        "rev": 1,
+        "actor": {
+          "kind": "subagent",
+          "id": "review"
+        },
+        "created_at": "2026-12-05T10:29:14Z",
+        "final": true,
+        "fallback": "检查缓存",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-inner",
+          "name": "task",
+          "kind": "task",
+          "title": "检查缓存",
+          "status": "completed",
+          "input": {
+            "prompt": "清理测试缓存，再检查重命名用例。"
+          },
+          "subagent": {
+            "id": "inner",
+            "depth": 2
+          }
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        },
+        "parent": "call-review"
+      },
+      {
+        "id": "call-nested",
+        "turn": "t2",
+        "pos": 16,
+        "rev": 1,
+        "actor": {
+          "kind": "subagent",
+          "id": "inner"
+        },
+        "created_at": "2026-12-05T10:29:24Z",
+        "final": true,
+        "fallback": "bun test search",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-nested",
+          "name": "execute",
+          "kind": "execute",
+          "title": "bun test search",
+          "status": "completed",
+          "input": "bun test search",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        },
+        "parent": "call-inner"
+      }
+    ],
+    "interactions": [
+      {
+        "id": "ask",
+        "occurrence": "run-2",
+        "rev": 1,
+        "turn": "t2",
+        "kind": "permission",
+        "title": "Bash",
+        "prompt": "rm -rf .cache/search-test",
+        "subject": {
+          "kind": "execute",
+          "input": {
+            "command": "rm -rf .cache/search-test",
+            "cwd": "~/code/harbor"
+          }
+        },
+        "state": "pending",
+        "answerable": ["client"],
+        "subagent": {
+          "id": "inner"
+        },
+        "created_at": "2026-12-05T10:29:38Z",
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        },
+        "options": [
+          {
+            "id": "once",
+            "kind": "allow_once",
+            "label": "Allow once"
+          },
+          {
+            "id": "deny",
+            "kind": "deny",
+            "label": "Deny"
+          }
+        ]
+      }
+    ],
+    "tails": {
+      "serve": "> vite --host 127.0.0.1\n\n\u001b[32m✓\u001b[0m Ready in 418 ms\nLocal   http://localhost:5173/\nWatching for changes…",
+      "failed": "\u001b[32m✓\u001b[0m new files\n\u001b[31m✗\u001b[0m renamed files\nExpected 1 match, received 2"
+    },
+    "events": {
+      "ci": [
+        {
+          "at": "2026-12-05T10:28:35Z",
+          "text": "Build started"
+        },
+        {
+          "at": "2026-12-05T10:29:04Z",
+          "text": "Compiled 42 modules"
+        },
+        {
+          "at": "2026-12-05T10:29:35Z",
+          "text": "Type check passed"
+        },
+        {
+          "at": "2026-12-05T10:29:50Z",
+          "text": "Search tests passed"
+        }
+      ]
+    },
+    "goal": "验证增量索引"
+  },
+  "codex": {
+    "session": "s03",
+    "title": "导出大文件",
+    "now": "2026-12-05T10:30:00Z",
+    "capabilities": {
+      "item.subagent@1": {},
+      "status.background@1": {},
+      "session.background_stop@1": {
+        "per_task": [],
+        "stop_all": true
+      }
+    },
+    "state": {
+      "presence": "live",
+      "activity": "idle",
+      "since": "2026-12-05T10:29:45Z",
+      "fresh": true,
+      "subagents": [
+        {
+          "id": "review",
+          "name": "分页审查",
+          "type": "Explorer",
+          "depth": 1,
+          "started_at": "2026-12-05T10:26:58Z",
+          "status": "running",
+          "current_step": "正在读取 export.ts"
+        }
+      ],
+      "background": {
+        "count": 3,
+        "tasks": [
+          {
+            "id": "serve",
+            "kind": "shell",
+            "started_at": "2026-12-05T10:25:30Z",
+            "tool_call": "call-serve",
+            "status": "running",
+            "stoppable": false,
+            "command": "bun run preview",
+            "last_line": "Local server ready"
+          },
+          {
+            "id": "build",
+            "kind": "shell",
+            "started_at": "2026-12-05T10:26:15Z",
+            "tool_call": "call-build",
+            "status": "running",
+            "stoppable": false,
+            "command": "bun run build",
+            "description": "构建预览",
+            "incomplete": true
+          }
+        ],
+        "ended": [
+          {
+            "id": "old",
+            "kind": "shell",
+            "started_at": "2026-12-05T10:26:30Z",
+            "tool_call": "call-old",
+            "status": "cancelled",
+            "stoppable": false,
+            "command": "bun run lint",
+            "ended_at": "2026-12-05T10:27:13Z",
+            "duration_ms": 43000
+          }
+        ],
+        "incomplete": true
+      }
+    },
+    "turns": [
+      {
+        "id": "t1",
+        "pos": 1,
+        "initiator": {
+          "kind": "user"
+        },
+        "status": "completed",
+        "started_at": "2026-12-05T10:25:00Z",
+        "ended_at": "2026-12-05T10:28:50Z",
+        "duration_ms": 230000
+      }
+    ],
+    "items": [
+      {
+        "id": "user",
+        "turn": "t1",
+        "pos": 2,
+        "rev": 1,
+        "actor": {
+          "kind": "user"
+        },
+        "created_at": "2026-12-05T10:25:00Z",
+        "final": true,
+        "fallback": "检查 CSV 导出，启动本地预览和构建。",
+        "body": {
+          "type": "user_message",
+          "text": "检查 CSV 导出，启动本地预览和构建。",
+          "origin": "client"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-serve",
+        "turn": "t1",
+        "pos": 3,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:25:30Z",
+        "final": true,
+        "fallback": "bun run preview",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-serve",
+          "name": "execute",
+          "kind": "execute",
+          "title": "bun run preview",
+          "status": "completed",
+          "input": "bun run preview",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-build",
+        "turn": "t1",
+        "pos": 4,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:26:15Z",
+        "final": true,
+        "fallback": "bun run build",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-build",
+          "name": "execute",
+          "kind": "execute",
+          "title": "bun run build",
+          "status": "completed",
+          "input": "bun run build",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-old",
+        "turn": "t1",
+        "pos": 5,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:26:30Z",
+        "final": true,
+        "fallback": "bun run lint",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-old",
+          "name": "execute",
+          "kind": "execute",
+          "title": "bun run lint",
+          "status": "completed",
+          "input": "bun run lint",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-review",
+        "turn": "t1",
+        "pos": 6,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:26:58Z",
+        "final": true,
+        "fallback": "分页审查",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-review",
+          "name": "task",
+          "kind": "task",
+          "title": "分页审查",
+          "status": "completed",
+          "input": {
+            "prompt": "检查导出流程中的分页和内存占用。"
+          },
+          "subagent": {
+            "id": "review",
+            "depth": 1
+          }
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "first",
+        "turn": "t1",
+        "pos": 7,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:28:50Z",
+        "final": true,
+        "fallback": "已启动检查。",
+        "body": {
+          "type": "agent_message",
+          "text": "已启动检查。",
+          "phase": "final"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      }
+    ],
+    "interactions": [],
+    "tails": {},
+    "events": {}
+  },
+  "agy": {
+    "session": "s15",
+    "title": "部署预览",
+    "now": "2026-12-05T10:30:00Z",
+    "capabilities": {
+      "item.subagent@1": {},
+      "status.background@1": {},
+      "session.background_stop@1": {
+        "per_task": ["shell"],
+        "stop_all": false
+      },
+      "session.background_wake@1": {},
+      "item.schedule@1": {}
+    },
+    "state": {
+      "presence": "live",
+      "activity": "idle",
+      "since": "2026-12-05T10:29:45Z",
+      "fresh": true,
+      "subagents": [
+        {
+          "id": "review",
+          "name": "Reviewer",
+          "type": "Reviewer",
+          "depth": 1,
+          "started_at": "2026-12-05T10:26:58Z",
+          "status": "running",
+          "current_step": "正在读取 export.ts"
+        }
+      ],
+      "background": {
+        "count": 3,
+        "tasks": [
+          {
+            "id": "serve",
+            "kind": "shell",
+            "started_at": "2026-12-05T10:25:30Z",
+            "tool_call": "call-serve",
+            "status": "running",
+            "stoppable": true,
+            "command": "bun run start",
+            "last_line": "Listening on 8080"
+          },
+          {
+            "id": "daily",
+            "kind": "schedule",
+            "started_at": "2026-12-05T10:25:45Z",
+            "tool_call": "call-daily",
+            "status": "running",
+            "stoppable": false,
+            "mode": "cron",
+            "label": "每日检查",
+            "cron": "0 9 * * *",
+            "next_fire_at": "2026-12-06T09:00:00Z",
+            "prompt": "检查部署状态。如有失败，整理失败的步骤。"
+          }
+        ],
+        "ended": [
+          {
+            "id": "night",
+            "kind": "schedule",
+            "started_at": "2026-12-05T10:26:42Z",
+            "tool_call": "call-night",
+            "status": "completed",
+            "stoppable": false,
+            "mode": "once",
+            "prompt": "检查预览环境\n确认首页和登录页可以打开。",
+            "ended_at": "2026-12-05T10:28:58Z"
+          }
+        ],
+        "incomplete": false
+      }
+    },
+    "turns": [
+      {
+        "id": "t1",
+        "pos": 1,
+        "initiator": {
+          "kind": "user"
+        },
+        "status": "completed",
+        "started_at": "2026-12-05T10:25:00Z",
+        "ended_at": "2026-12-05T10:28:50Z",
+        "duration_ms": 230000
+      },
+      {
+        "id": "t2",
+        "pos": 8,
+        "initiator": {
+          "kind": "system"
+        },
+        "status": "completed",
+        "started_at": "2026-12-05T10:29:00Z",
+        "wake": {
+          "kind": "schedule",
+          "task": "night",
+          "event": "wake"
+        },
+        "ended_at": "2026-12-05T10:29:45Z",
+        "duration_ms": 45000
+      }
+    ],
+    "items": [
+      {
+        "id": "user",
+        "turn": "t1",
+        "pos": 2,
+        "rev": 1,
+        "actor": {
+          "kind": "user"
+        },
+        "created_at": "2026-12-05T10:25:00Z",
+        "final": true,
+        "fallback": "复核导出流程，定时检查预览环境。",
+        "body": {
+          "type": "user_message",
+          "text": "复核导出流程，定时检查预览环境。",
+          "origin": "client"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-serve",
+        "turn": "t1",
+        "pos": 3,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:25:30Z",
+        "final": true,
+        "fallback": "bun run start",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-serve",
+          "name": "execute",
+          "kind": "execute",
+          "title": "bun run start",
+          "status": "completed",
+          "input": "bun run start",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-daily",
+        "turn": "t1",
+        "pos": 4,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:25:45Z",
+        "final": true,
+        "fallback": "每日检查",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-daily",
+          "name": "schedule",
+          "kind": "schedule",
+          "title": "每日检查",
+          "status": "completed",
+          "input": "检查部署状态。如有失败，整理失败的步骤。",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-night",
+        "turn": "t1",
+        "pos": 5,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:26:42Z",
+        "final": true,
+        "fallback": "检查预览环境",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-night",
+          "name": "schedule",
+          "kind": "schedule",
+          "title": "检查预览环境",
+          "status": "completed",
+          "input": "检查预览环境\n确认首页和登录页可以打开。",
+          "background": true
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "call-review",
+        "turn": "t1",
+        "pos": 6,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:26:58Z",
+        "final": true,
+        "fallback": "Reviewer",
+        "body": {
+          "type": "tool_call",
+          "call_id": "c-review",
+          "name": "task",
+          "kind": "task",
+          "title": "Reviewer",
+          "status": "completed",
+          "input": {
+            "prompt": "检查导出流程中的分页和内存占用。"
+          },
+          "subagent": {
+            "id": "review",
+            "depth": 1
+          }
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "first",
+        "turn": "t1",
+        "pos": 7,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:28:50Z",
+        "final": true,
+        "fallback": "已启动检查。",
+        "body": {
+          "type": "agent_message",
+          "text": "已启动检查。",
+          "phase": "final"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "wake",
+        "turn": "t2",
+        "pos": 9,
+        "rev": 1,
+        "actor": {
+          "kind": "system"
+        },
+        "created_at": "2026-12-05T10:29:00Z",
+        "final": true,
+        "fallback": "检查预览环境",
+        "body": {
+          "type": "background_event",
+          "text": "检查预览环境",
+          "kind": "schedule",
+          "task": "night"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      },
+      {
+        "id": "summary",
+        "turn": "t2",
+        "pos": 10,
+        "rev": 1,
+        "actor": {
+          "kind": "agent"
+        },
+        "created_at": "2026-12-05T10:29:45Z",
+        "final": true,
+        "fallback": "预览环境可以访问，两个页面均返回 200。",
+        "body": {
+          "type": "agent_message",
+          "text": "预览环境可以访问，两个页面均返回 200。",
+          "phase": "final"
+        },
+        "source": {
+          "decoder": "sample",
+          "decoder_version": "1.0.0",
+          "channel": "transcript"
+        }
+      }
+    ],
+    "interactions": [],
+    "tails": {},
+    "events": {}
+  }
+}

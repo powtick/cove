@@ -1,0 +1,359 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional X.Y.Z for all components (defaults to the next patch after the highest stable v tag)"
+        required: false
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - name: Require successful main CI for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=1" |
+            jq -e --arg sha "$GITHUB_SHA" '.workflow_runs[0] |
+              .head_sha == $sha and .head_branch == "main" and .event == "push" and
+              .status == "completed" and .conclusion == "success"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - run: bun install --frozen-lockfile
+      - name: Choose one product version from the backend tags
+        id: plan
+        env:
+          COVE_APP_VERSION: ${{ inputs.version }}
+        run: bun --conditions=source scripts/release/app-version.ts
+
+  backend:
+    needs: verify
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: release
+    permissions:
+      contents: read
+    env:
+      COVE_APP_VERSION: ${{ needs.verify.outputs.version }}
+    outputs:
+      artifact: ${{ steps.stage.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - run: bun install --frozen-lockfile
+      - name: Compile, sign, verify and assemble release assets
+        env:
+          COVE_RELEASE_SIGNING_KEY: ${{ secrets.COVE_RELEASE_SIGNING_KEY }}
+        run: |
+          set +x
+          set -euo pipefail
+          : "${COVE_RELEASE_SIGNING_KEY:?Missing signing key}"
+          umask 077
+          XDG_CONFIG_HOME=$(mktemp -d "$RUNNER_TEMP/signing-XXXXXXXX")
+          export XDG_CONFIG_HOME
+          trap 'rm -rf "$XDG_CONFIG_HOME"' EXIT
+          mkdir "$XDG_CONFIG_HOME/cove"
+          printf '%s\n' "$COVE_RELEASE_SIGNING_KEY" > "$XDG_CONFIG_HOME/cove/release-ed25519.pem"
+          unset COVE_RELEASE_SIGNING_KEY
+          bun run backend:dist --dry-run "$RUNNER_TEMP/backend/assets" --version "$COVE_APP_VERSION"
+      - name: Build the multi-platform OCI image from the verified Linux binaries
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/backend/assets"
+          mkdir "$RUNNER_TEMP/context"
+          for file in Dockerfile.hub THIRD_PARTY_NOTICES.md cove-linux-x64 cove-linux-arm64; do
+            digest=$(jq -er --arg file "$file" '.files[$file].sha256' manifest.json)
+            printf '%s  %s\n' "$digest" "$file" | sha256sum --check -
+          done
+          cp THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/context/"
+          cp cove-linux-x64 "$RUNNER_TEMP/context/cove-amd64"
+          cp cove-linux-arm64 "$RUNNER_TEMP/context/cove-arm64"
+          docker buildx create --driver docker-container --use
+          docker buildx build --platform linux/amd64,linux/arm64 --file Dockerfile.hub \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --provenance=false --output "type=oci,dest=$RUNNER_TEMP/backend/hub.tar" "$RUNNER_TEMP/context"
+          skopeo inspect --raw "oci-archive:$RUNNER_TEMP/backend/hub.tar" |
+            jq -e '[.manifests[].platform | .os + "/" + .architecture] | sort == ["linux/amd64","linux/arm64"]'
+      - name: Encrypt backend assets and image for transfer
+        env:
+          COVE_RELEASE_ARTIFACT_KEY: ${{ secrets.COVE_RELEASE_ARTIFACT_KEY }}
+        run: bun scripts/release/stage.ts seal backend
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: stage
+        with:
+          name: backend-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/backend.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  mac:
+    needs: verify
+    if: github.triggering_actor == github.repository_owner
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: release
+    permissions:
+      contents: read
+    env:
+      COVE_APP_VERSION: ${{ needs.verify.outputs.version }}
+    outputs:
+      artifact: ${{ steps.stage.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - run: bun install --frozen-lockfile
+      - name: Import Developer ID into a temporary keychain and prepare the notarization key
+        id: signing
+        env:
+          COVE_MAC_P12_BASE64: ${{ secrets.COVE_MAC_P12_BASE64 }}
+          COVE_MAC_P12_PASSWORD: ${{ secrets.COVE_MAC_P12_PASSWORD }}
+          COVE_ASC_PRIVATE_KEY: ${{ secrets.COVE_ASC_PRIVATE_KEY }}
+        run: bun --conditions=source scripts/release/signing.ts mac
+      - name: Sign, notarize, staple and verify the DMG
+        id: package
+        env:
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          COVE_BUNDLE_ID_PREFIX: ${{ vars.COVE_BUNDLE_ID_PREFIX }}
+          COVE_ASC_KEY_ID: ${{ vars.COVE_ASC_KEY_ID }}
+          COVE_ASC_ISSUER_ID: ${{ vars.COVE_ASC_ISSUER_ID }}
+          COVE_ASC_KEY_PATH: ${{ steps.signing.outputs.key_path }}
+        run: bun run desktop:dist --release
+      - name: Delete temporary keychain and API key
+        if: always() && steps.signing.outcome != 'skipped'
+        run: bun --conditions=source scripts/release/signing.ts cleanup
+      - name: Checksum the final stapled DMG
+        env:
+          DMG_PATH: ${{ steps.package.outputs.dmg }}
+        run: |
+          set -euo pipefail
+          : "${DMG_PATH:?Missing packaged DMG}"
+          name="${DMG_PATH##*/}"
+          mkdir "$RUNNER_TEMP/mac"
+          cp "$DMG_PATH" "$RUNNER_TEMP/mac/"
+          cd "$RUNNER_TEMP/mac"
+          shasum -a 256 "$name" > "$name.sha256"
+      - name: Encrypt the DMG and checksum for transfer
+        env:
+          COVE_RELEASE_ARTIFACT_KEY: ${{ secrets.COVE_RELEASE_ARTIFACT_KEY }}
+        run: bun scripts/release/stage.ts seal mac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: stage
+        with:
+          name: mac-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mac.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  ios:
+    needs: verify
+    if: github.triggering_actor == github.repository_owner
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: read
+    env:
+      COVE_APP_VERSION: ${{ needs.verify.outputs.version }}
+    outputs:
+      artifact: ${{ steps.stage.outputs.artifact-id }}
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - run: bun install --frozen-lockfile
+      - name: Prepare Xcode and XcodeGen
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+          xcodegen --version
+      - name: Archive and verify the app and notification service without uploading
+        env:
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          COVE_BUNDLE_ID_PREFIX: ${{ vars.COVE_BUNDLE_ID_PREFIX }}
+        run: bun run ios:testflight --archive "$RUNNER_TEMP/ios"
+      - name: Encrypt the archive for transfer
+        env:
+          COVE_RELEASE_ARTIFACT_KEY: ${{ secrets.COVE_RELEASE_ARTIFACT_KEY }}
+        run: bun scripts/release/stage.ts seal ios
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: stage
+        with:
+          name: ios-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ios.sealed
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  testflight:
+    needs: [verify, backend, mac, ios]
+    if: github.triggering_actor == github.repository_owner
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: release
+    permissions:
+      contents: read
+    env:
+      COVE_APP_VERSION: ${{ needs.verify.outputs.version }}
+      ARCHIVE_ATTEMPT: ${{ needs.ios.outputs.attempt }}
+    outputs:
+      build: ${{ steps.distribute.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.ios.outputs.attempt == github.run_attempt
+        with:
+          artifact-ids: ${{ needs.ios.outputs.artifact }}
+          path: ${{ runner.temp }}
+          merge-multiple: true
+      - name: Authenticate and restore the iOS archive
+        if: needs.ios.outputs.attempt == github.run_attempt
+        env:
+          COVE_RELEASE_ARTIFACT_KEY: ${{ secrets.COVE_RELEASE_ARTIFACT_KEY }}
+        run: bun scripts/release/stage.ts open ios
+      - name: Prepare for a fresh build number on a partial re-run
+        if: needs.ios.outputs.attempt != github.run_attempt
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen; fi
+      - name: Prepare the App Store Connect team key
+        id: signing
+        env:
+          COVE_ASC_PRIVATE_KEY: ${{ secrets.COVE_ASC_PRIVATE_KEY }}
+        run: bun --conditions=source scripts/release/signing.ts ios
+      - name: Automatically sign, upload and verify internal TestFlight membership
+        id: distribute
+        env:
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          COVE_BUNDLE_ID_PREFIX: ${{ vars.COVE_BUNDLE_ID_PREFIX }}
+          COVE_ASC_KEY_ID: ${{ vars.COVE_ASC_KEY_ID }}
+          COVE_ASC_ISSUER_ID: ${{ vars.COVE_ASC_ISSUER_ID }}
+          COVE_ASC_KEY_PATH: ${{ steps.signing.outputs.key_path }}
+          COVE_ASC_GROUP_ID: ${{ vars.COVE_ASC_GROUP_ID }}
+        run: |
+          set -euo pipefail
+          if [[ $ARCHIVE_ATTEMPT == "$GITHUB_RUN_ATTEMPT" ]]; then
+            bun run ios:testflight --upload "$RUNNER_TEMP/ios"
+          else
+            bun run ios:testflight
+          fi
+      - name: Delete the temporary API key
+        if: always() && steps.signing.outcome != 'skipped'
+        run: bun --conditions=source scripts/release/signing.ts cleanup
+
+  publish:
+    needs: [verify, backend, mac, testflight]
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+    env:
+      COVE_APP_VERSION: ${{ needs.verify.outputs.version }}
+      IOS_BUILD: ${{ needs.testflight.outputs.build }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.backend.outputs.artifact }},${{ needs.mac.outputs.artifact }}
+          path: ${{ runner.temp }}
+          merge-multiple: true
+      - name: Authenticate and restore the signed release assets
+        env:
+          COVE_RELEASE_ARTIFACT_KEY: ${{ secrets.COVE_RELEASE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          bun scripts/release/stage.ts open backend
+          bun scripts/release/stage.ts open mac
+      - name: Check every digest and require a fresh tag before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          : "${IOS_BUILD:?Missing TestFlight build}"
+          cd "$RUNNER_TEMP/backend/assets"
+          jq -e --arg version "$COVE_APP_VERSION" '.version == $version' manifest.json
+          jq -er '.files | to_entries[] | "\(.value.sha256)  \(.key)"' manifest.json | sha256sum --check -
+          cd "$RUNNER_TEMP/mac"
+          shopt -s nullglob
+          images=(*.dmg)
+          checksums=(*.dmg.sha256)
+          if (( ${#images[@]} != 1 || ${#checksums[@]} != 1 )); then
+            echo "Expected one Mac DMG and one checksum" >&2
+            exit 1
+          fi
+          sha256sum --check "${images[0]}.sha256"
+          tag="v$COVE_APP_VERSION"
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" |
+            jq -e --arg tag "refs/tags/$tag" 'all(.[]; .ref != $tag)'
+      - name: Publish the verified multi-platform hub image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth="$RUNNER_TEMP/registry.json"
+          trap 'rm -f "$auth"' EXIT
+          printf '%s\n' "$GH_TOKEN" | skopeo login --authfile "$auth" --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          unset GH_TOKEN
+          skopeo copy --all --authfile "$auth" "oci-archive:$RUNNER_TEMP/backend/hub.tar" \
+            "docker://ghcr.io/${OWNER,,}/cove-hub:$COVE_APP_VERSION"
+      - name: Publish the complete GitHub Release last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$COVE_APP_VERSION"
+          gh release create "$tag" "$RUNNER_TEMP/backend/assets/"* "$RUNNER_TEMP/mac/"* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" \
+            --notes "Cove $COVE_APP_VERSION · hub, node and Mac (Apple silicon) · iOS on internal TestFlight, build $IOS_BUILD"

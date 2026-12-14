@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ItemStream.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string"
+    },
+    "item": {
+      "type": "string"
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "The stored version this appends to."
+    },
+    "chunk": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Chunk number for this item and `rev`, from 1 and increasing by 1."
+    },
+    "field": {
+      "type": "string",
+      "enum": [
+        "text",
+        "output"
+      ],
+      "description": "Append to `body.text` or `body.output.text`."
+    },
+    "append": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "session",
+    "item",
+    "rev",
+    "chunk",
+    "field",
+    "append"
+  ],
+  "description": "Parameters of `session/item_stream` (`stream.delta@1`): streamed text, not numbered or stored. On a `rev` or `chunk` mismatch drop the streamed text and wait for the next `item_updated`."
+}

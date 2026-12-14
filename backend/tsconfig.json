@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noUnusedParameters": true,
+    "types": ["bun"],
+    "paths": { "@xterm/xterm": ["./src/node/terminal/xterm-host.d.ts"] }
+  },
+  "include": ["src", "test", "scripts"]
+}

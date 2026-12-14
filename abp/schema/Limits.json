@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Limits.json",
+  "type": "object",
+  "properties": {
+    "max_frame_payload": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Largest frame payload, in bytes."
+    },
+    "max_input_bytes": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Largest input: all parts of one prompt, sub-agent message, steer, command or action, in bytes."
+    },
+    "ping_interval_ms": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Idle time after which the bridge sends `ping`."
+    },
+    "ping_timeout_ms": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Silence after which the bridge closes the connection."
+    },
+    "max_ext_bytes": {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Largest `ext` of one call, serialized, in bytes."
+    }
+  },
+  "required": [
+    "max_frame_payload",
+    "max_input_bytes",
+    "ping_interval_ms",
+    "ping_timeout_ms",
+    "max_ext_bytes"
+  ],
+  "description": "Limits on this connection."
+}

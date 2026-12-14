@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent starts a sub-agent that runs one command and reports back.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6.1-sol low (upgraded)",
+  "permissions": "allow",
+  "session": "01a26c6f-6365-70f0-94d3-7ad37850530b",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

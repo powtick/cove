@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionHead.json",
+  "type": "object",
+  "properties": {
+    "raw_seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Last raw record (0 if none)."
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Current event epoch (0 if none)."
+    },
+    "event_seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Last event of that epoch (0 if none)."
+    },
+    "term_seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Last terminal log entry (0 if none)."
+    },
+    "cursors": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "$ref": "FileCursor.json"
+      },
+      "description": "Read positions of session record files, by path."
+    },
+    "decoder": {
+      "description": "`<name>@<version>` of the decoder the current epoch was decoded with (from `begin_epoch`).",
+      "type": "string"
+    }
+  },
+  "required": [
+    "raw_seq",
+    "epoch",
+    "event_seq",
+    "term_seq",
+    "cursors"
+  ],
+  "description": "Where a session's stored streams end. The bridge reads history later, in pages, only when needed."
+}

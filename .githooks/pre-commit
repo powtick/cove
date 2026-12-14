@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+# Quick checks on every commit: the static checks and the TypeScript type and lint pass (a few seconds).
+# Tests, self-tests and ABP's checks are not here: run the full gate, `bun run check` (and `bun run abp:check`
+# when abp/ changed), before pushing; CI runs all of it. Rule list: docs/architecture/checks.md.
+set -eu
+
+echo "[pre-commit] documentation static checks..."
+python3 scripts/check-docs.py
+
+echo "[pre-commit] ABP independence and boundary check..."
+python3 scripts/check-abp-boundary.py
+
+echo "[pre-commit] coding conventions and generated artifacts..."
+python3 scripts/check-code.py
+python3 scripts/check-biome.py
+python3 scripts/check-generated.py
+
+echo "[pre-commit] design spec checks..."
+python3 design/lint.py
+
+if command -v bun >/dev/null 2>&1; then
+  echo "[pre-commit] typecheck, Biome and purity checks..."
+  bun run typecheck
+  bun run lint
+  bun run check:purity
+fi

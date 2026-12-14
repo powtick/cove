@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InitializeParams.json",
+  "type": "object",
+  "properties": {
+    "protocol_versions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Protocol versions the client speaks, preferred first; `draft` before the first release."
+    },
+    "client": {
+      "$ref": "ClientInfo.json"
+    },
+    "capabilities": {
+      "description": "Client capabilities: what the client can consume (`stream.delta@1`, `session.status@1`). Default none.",
+      "$ref": "Capabilities.json"
+    }
+  },
+  "required": [
+    "protocol_versions",
+    "client"
+  ],
+  "description": "Parameters of `initialize`."
+}

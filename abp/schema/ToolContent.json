@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ToolContent.json",
+  "anyOf": [
+    {
+      "$ref": "KnownToolContent.json"
+    },
+    {
+      "$ref": "UnknownToolContent.json"
+    }
+  ],
+  "description": "A normalized result block of a tool call, tagged by `type`. Receivers skip types they do not know."
+}

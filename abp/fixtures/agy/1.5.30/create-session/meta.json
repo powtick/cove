@@ -1,0 +1,29 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client creates a session (bridge.lifecycle@1) with a first input: the bridge asks the product to launch the agent and types the first input once the agent is ready (at the terminal for an agent without the prompt step machine).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "agy",
+          "version": "1.5.30"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "00000000-0000-7000-8000-000000000001",
+  "notes": [
+    "session/create: ok"
+  ]
+}

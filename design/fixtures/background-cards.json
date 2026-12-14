@@ -1,0 +1,112 @@
+{
+  "question": {
+    "id": "ask-question",
+    "occurrence": "run-2",
+    "rev": 1,
+    "turn": "t2",
+    "kind": "question",
+    "title": "检索范围",
+    "prompt": "先检查哪部分？",
+    "state": "pending",
+    "answerable": ["client"],
+    "subagent": {
+      "id": "inner"
+    },
+    "created_at": "2026-12-05T10:29:38Z",
+    "source": {
+      "decoder": "sample",
+      "decoder_version": "1.0.0",
+      "channel": "transcript"
+    },
+    "options": [],
+    "questions": [
+      {
+        "id": "scope",
+        "text": "先检查哪部分？",
+        "mode": "single",
+        "options": [
+          {
+            "id": "index",
+            "label": "索引"
+          },
+          {
+            "id": "cache",
+            "label": "缓存"
+          }
+        ],
+        "allow_other": true
+      }
+    ]
+  },
+  "form": {
+    "id": "ask-form",
+    "occurrence": "run-2",
+    "rev": 1,
+    "turn": "t2",
+    "kind": "form",
+    "title": "检查参数",
+    "prompt": "检查参数",
+    "state": "pending",
+    "answerable": ["client"],
+    "subagent": {
+      "id": "inner"
+    },
+    "created_at": "2026-12-05T10:29:38Z",
+    "source": {
+      "decoder": "sample",
+      "decoder_version": "1.0.0",
+      "channel": "transcript"
+    },
+    "options": [],
+    "fields": [
+      {
+        "id": "limit",
+        "type": "integer",
+        "label": "抽查条数",
+        "required": true,
+        "min": 1,
+        "max": 100
+      },
+      {
+        "id": "history",
+        "type": "boolean",
+        "label": "包含历史记录"
+      }
+    ]
+  },
+  "plan_approval": {
+    "id": "ask-plan_approval",
+    "occurrence": "run-2",
+    "rev": 1,
+    "turn": "t2",
+    "kind": "plan_approval",
+    "title": "更新检索索引",
+    "prompt": "更新检索索引",
+    "state": "pending",
+    "answerable": ["client"],
+    "subagent": {
+      "id": "inner"
+    },
+    "created_at": "2026-12-05T10:29:38Z",
+    "source": {
+      "decoder": "sample",
+      "decoder_version": "1.0.0",
+      "channel": "transcript"
+    },
+    "options": [
+      {
+        "id": "execute",
+        "kind": "allow_once",
+        "label": "按计划执行"
+      },
+      {
+        "id": "revise",
+        "kind": "deny",
+        "label": "继续规划"
+      }
+    ],
+    "subject": {
+      "plan": "## 检查现有索引\n\n比对索引与缓存中的条目。\n\n## 重建索引\n\n仅更新内容有变化的条目，保留原索引供核对。"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionSource.json",
+  "type": "string",
+  "description": "How the bridge reaches the agent; fixed for the life of a session. `terminal` (a terminal it observes, plus the agent's records, hooks and screen) is the only form so far; the structured forms are named but not specified yet. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+  "examples": [
+    "terminal",
+    "sdk",
+    "app-server",
+    "acp",
+    "runtime"
+  ]
+}

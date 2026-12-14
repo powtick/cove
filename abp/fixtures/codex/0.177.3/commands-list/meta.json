@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Compare the slash menu with active background terminals and list their commands.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c6d-9900-7634-a95e-15bd3e267b02",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

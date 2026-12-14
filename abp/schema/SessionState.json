@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionState.json",
+  "type": "object",
+  "properties": {
+    "presence": {
+      "type": "string",
+      "description": "Is the agent there: `starting` (started, not ready for input yet), `live` (running, the bridge reaches it), `detached` (no live source: a cold or imported session), `exited` (the process ended; may be resumed), `unknown`. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `unknown`.",
+      "examples": [
+        "starting",
+        "live",
+        "detached",
+        "exited",
+        "unknown"
+      ]
+    },
+    "activity": {
+      "type": "string",
+      "description": "What the agent does in the foreground: `idle`, `working` (a turn runs), `waiting` (on an interaction), `unknown` (no evidence). Always `idle` when `exited`, `unknown` when `detached` or `unknown`. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `unknown`.",
+      "examples": [
+        "idle",
+        "working",
+        "waiting",
+        "unknown"
+      ]
+    },
+    "startup_blocked": {
+      "description": "The first terminal prompt has not appeared in time and no interaction explains why. Offer to open the terminal.",
+      "type": "boolean"
+    },
+    "waiting_on": {
+      "description": "For `waiting`: on what kind of interaction.",
+      "$ref": "InteractionKind.json"
+    },
+    "turn": {
+      "description": "The running turn.",
+      "type": "string"
+    },
+    "background": {
+      "$ref": "BackgroundState.json"
+    },
+    "subagents": {
+      "description": "Session-wide index by sub-agent id, including nested agents, independent of loaded history.",
+      "type": "array",
+      "items": {
+        "$ref": "SubagentInfo.json"
+      }
+    },
+    "since": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When `activity` last changed (stamped by the bridge)."
+    },
+    "fresh": {
+      "type": "boolean",
+      "description": "Recent evidence backs this state; false means it may be out of date."
+    },
+    "evidence": {
+      "type": "string",
+      "description": "What the current `activity` rests on. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "hook",
+        "osc",
+        "screen",
+        "transcript",
+        "process",
+        "input"
+      ]
+    },
+    "error": {
+      "description": "The error that stopped the agent (for example a usage limit); cleared when a turn starts.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "resets_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+        },
+        "resets_text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "message"
+      ]
+    },
+    "record": {
+      "type": "string",
+      "description": "The session record file: not seen yet, being read, or none. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "pending",
+        "following",
+        "none"
+      ]
+    }
+  },
+  "required": [
+    "presence",
+    "activity",
+    "since",
+    "fresh"
+  ],
+  "description": "Session state: presence, foreground activity and turn, kept apart."
+}

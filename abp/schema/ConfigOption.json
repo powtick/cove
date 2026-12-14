@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ConfigOption.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "`model`, `effort`, `mode`, or adapter-defined."
+    },
+    "category": {
+      "type": "string",
+      "description": "Kind of option. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `other`.",
+      "examples": [
+        "model",
+        "effort",
+        "mode",
+        "other"
+      ]
+    },
+    "label": {
+      "type": "string"
+    },
+    "value": {
+      "description": "Current value.",
+      "type": "string"
+    },
+    "value_source": {
+      "type": "string",
+      "description": "Where the value comes from. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "reported",
+        "screen",
+        "launch",
+        "unknown"
+      ]
+    },
+    "choices": {
+      "description": "Known values (may be incomplete).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "full_access": {
+            "description": "This permission mode grants full access. Absent means false.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      }
+    },
+    "settable": {
+      "type": "boolean",
+      "description": "Can be changed now."
+    },
+    "applies": {
+      "type": "string",
+      "description": "How a change takes effect: in the running process, or by restarting and resuming when idle. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "now",
+        "restart"
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "category",
+    "label",
+    "value_source",
+    "settable"
+  ],
+  "description": "One session setting (model, effort, permission mode, …)."
+}

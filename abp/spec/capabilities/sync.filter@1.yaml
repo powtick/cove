@@ -1,0 +1,49 @@
+id: sync.filter
+version: 1.0.0
+status: preview
+level: session
+summary: Leave chosen kinds of items out of a subscription, for small screens and slow links.
+
+requires: []
+
+adapter_requirements: none (bridge logic)
+
+params: {}
+
+methods:
+  - session/subscribe
+  - session/history
+notifications: []
+events:
+  - filtered
+
+errors: {}
+
+behavior:
+  - Snapshots and history pages leave out filtered items.
+  - Live `item_added` and `item_updated` events for filtered items become `filtered` placeholders, so `seq` stays continuous.
+  - The filter is set when subscribing; changing it means subscribing again.
+  - Without this capability, a subscription or a history page with a filter answers `capability_missing`.
+  - A filter can leave out item types, tool kinds, hidden items and sub-agent items (the calls that started the sub-agents stay).
+
+conformance:
+  suite: packages/conformance/src/capabilities/sync.ts
+  cases:
+    - filtered items are left out of snapshots and replaced by placeholders, seq stays continuous
+  related:
+    - "protocol (sync.ts): session/history with a filter needs sync.filter@1: capability_missing"
+  missing:
+    - History pages with a filter leave the filtered items out.
+
+scenarios: []
+
+agents:
+  claude-code:
+    mark: ✅
+  codex:
+    mark: ✅
+  agy:
+    mark: ✅
+
+degradation:
+  - Without it, clients receive everything and hide items themselves.

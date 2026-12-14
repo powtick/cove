@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionSetConfigParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "id": {
+      "type": "string"
+    },
+    "value": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session",
+    "id",
+    "value"
+  ],
+  "description": "Parameters of `session/set_config`."
+}

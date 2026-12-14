@@ -1,0 +1,159 @@
+import { type Ext, isJsonObject, type RawRecord } from "@agent-bridge/protocol";
+
+import { type DecodeOutput, recordObject } from "./decoder.js";
+
+/** What the bridge writes into an `input` raw record for each input step. */
+export interface InputRecordData {
+  /** The client's input id (inputs), or the interaction (answers). */
+  readonly input_id?: string;
+  readonly interaction?: string;
+  /** Input kind (`prompt`, `steer`, `respond`, …), also the record label. */
+  readonly kind: string;
+  /**
+   * The text typed, normalized by the bridge (text parts joined). On an
+   * `answered` record: text the answer sent as a message of its own (its
+   * strategy ended with {@link sentAsMessage}).
+   */
+  readonly text?: string;
+  /** The product's explicit delivery timeout on the first step, for deterministic replay. */
+  readonly delivery_timeout_ms?: number;
+  /**
+   * What was done in this step. Two records mark the end of a client's
+   * request: `answered` (an interaction, with its `resolution`) and `done`
+   * (a rewind the bridge carried out, with the turn it went back to in
+   * `to`), so a decoder whose agent records a rewind only with the next
+   * message can report it at once. A `delivery` record carries no `text`
+   * and sets `action` to `unknown` or `cancelled`.
+   */
+  readonly action?: string;
+  /** For a finished rewind (`action: "done"`): the first turn it removed. */
+  readonly to?: string;
+  /** For a finished fork inside the agent's UI (`kind: "fork"`, `action: "done"`): the original session's native id. */
+  readonly from?: string;
+  /** The `ext` of the client call. */
+  readonly ext?: Ext;
+}
+
+/** An input the decoder matched. */
+export interface MatchedInput {
+  readonly input_id: string;
+  readonly ext?: Ext;
+}
+
+/** Who entered a user message, when a client did: the input it delivered, or the interaction whose answer sent it. */
+export interface ClientMessage {
+  readonly input?: MatchedInput;
+  readonly answer?: string;
+}
+
+/** Allow late records after a delivery timeout without claiming unrelated text minutes later. */
+const MATCH_WINDOW_MS = 60_000;
+
+interface Candidate {
+  readonly message: ClientMessage;
+  /** Actions type adapter-specific keys and have no text to compare. */
+  readonly text: string | undefined;
+  readonly expiresAt: number;
+  state: "written" | "taken" | "unknown";
+}
+
+/** Delivery matching in terminal write order (6.3), including steering before the prompt was recorded. */
+export class InputLedger {
+  readonly #pending: Candidate[] = [];
+  readonly #answers = new Map<string, Ext>();
+  readonly #unmatched: string[] = [];
+
+  constructor(
+    private readonly normalize: (text: string) => string = (t) => t.replace(/\s+/g, " ").trim(),
+    /** An agent may add framing that the client itself could also type literally. */
+    private readonly normalizeRecorded = normalize,
+  ) {}
+
+  /** Feed every raw record before decoding it. Only observed times participate in replay. */
+  note(record: RawRecord): void {
+    if (record.channel !== "input" && this.#pending.length === 0) return;
+    const now = record.observed_at === undefined ? undefined : Date.parse(record.observed_at);
+    if (now !== undefined) {
+      for (let i = this.#pending.length - 1; i >= 0; i--) {
+        const pending = this.#pending[i]!;
+        if (pending.state !== "taken" && now >= pending.expiresAt) this.#pending.splice(i, 1);
+      }
+    }
+    if (record.channel !== "input") return;
+    if (record.label === "local_input") {
+      for (const pending of this.#pending) this.#recordUnmatched(pending);
+      this.#pending.length = 0;
+      return;
+    }
+    const data = recordObject(record) as unknown as InputRecordData;
+    if (data.kind === "delivery" && typeof data.input_id === "string") {
+      const index = this.#pending.findIndex((p) => p.message.input?.input_id === data.input_id);
+      if (index < 0) return;
+      if (data.action === "cancelled") this.#pending.splice(index, 1);
+      else if (data.action === "unknown") this.#pending[index]!.state = "unknown";
+      return;
+    }
+    const ext = data.ext && isJsonObject(data.ext) ? (data.ext as Ext) : undefined;
+    const windowMs = typeof data.delivery_timeout_ms === "number" ? Math.max(MATCH_WINDOW_MS, data.delivery_timeout_ms) : MATCH_WINDOW_MS;
+    const expiresAt = now === undefined ? Infinity : now + windowMs;
+    if (typeof data.interaction === "string" && data.input_id === undefined) {
+      if (ext) this.#answers.set(data.interaction, ext);
+      if (data.action === "answered" && typeof data.text === "string") {
+        this.#add({ answer: data.interaction }, this.normalize(data.text), expiresAt);
+      }
+      return;
+    }
+    // Only the first step carries text. A queued plan or subsequent keystroke opens nothing.
+    if (typeof data.input_id !== "string" || typeof data.text !== "string") return;
+    if (this.#pending.some((p) => p.message.input?.input_id === data.input_id)) return;
+    const input = { input_id: data.input_id, ...(ext ? { ext } : {}) };
+    this.#add({ input }, data.kind === "action" ? undefined : this.normalize(data.text), expiresAt);
+  }
+
+  #add(message: ClientMessage, text: string | undefined, expiresAt: number): void {
+    // A new write after the client resumed the queue ends late matching for uncertain writes.
+    for (let i = this.#pending.length - 1; i >= 0; i--) {
+      if (this.#pending[i]!.state === "unknown") this.#pending.splice(i, 1);
+    }
+    this.#pending.push({ message, text, expiresAt, state: "written" });
+  }
+
+  /** Queue evidence can precede earlier user lines. Reserve one input per enqueue without consuming its user message. */
+  taken(text: string): MatchedInput | undefined {
+    const normalized = this.normalizeRecorded(text);
+    const pending = this.#pending.find((p) => p.state === "written" && p.message.input && (p.text === undefined || p.text === normalized));
+    if (!pending) return undefined;
+    pending.state = "taken";
+    return pending.message.input;
+  }
+
+  /** A user message the agent recorded, if it confirms an input. */
+  userMessage(text: string): MatchedInput | undefined {
+    return this.clientMessage(text).input;
+  }
+
+  /** Each user message consumes exactly the oldest candidate, even on a mismatch. */
+  clientMessage(text: string): ClientMessage {
+    const pending = this.#pending.shift();
+    if (!pending) return {};
+    if (pending.text !== undefined && pending.text !== this.normalizeRecorded(text)) {
+      this.#recordUnmatched(pending);
+      return {};
+    }
+    return pending.message;
+  }
+
+  #recordUnmatched(pending: Candidate): void {
+    if (pending.state === "taken" && pending.message.input) this.#unmatched.push(pending.message.input.input_id);
+  }
+
+  /** Decoders reporting queue acceptance also report when the bridge can no longer wait for that match. */
+  withUnmatched(output: DecodeOutput): DecodeOutput {
+    return this.#unmatched.length ? { ...output, unmatched: this.#unmatched.splice(0) } : output;
+  }
+
+  /** The `ext` of the client answer to an interaction, if a client answered it. */
+  answerExt(interaction: string): Ext | undefined {
+    return this.#answers.get(interaction);
+  }
+}

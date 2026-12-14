@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 3257,
+      "session": "01a26c5e-9792-7aed-9bc5-65e2333b6bac",
+      "action": "paste",
+      "text": "Reply with exactly one word: pong",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5IG9uZSB3b3JkOiBwb25nG1syMDF+"
+    },
+    {
+      "at_ms": 3343,
+      "session": "01a26c5e-9792-7aed-9bc5-65e2333b6bac",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 12617,
+      "session": "01a26c5e-9792-7aed-9bc5-65e2333b6bac",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 12637,
+      "session": "01a26c5e-9792-7aed-9bc5-65e2333b6bac",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

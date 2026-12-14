@@ -1,0 +1,76 @@
+// The stable launcher owns bin/cove. The worker can only prepare a trial; promotion follows a ready message.
+import { access, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { CommandRunner } from "../../platform/process.js";
+import { isReleaseVersion, type ReleaseTarget } from "../../shared/release.js";
+import { type ReleaseStore, stageHubUpgrade } from "./releases.js";
+
+interface TrialOptions {
+  readonly bin: string;
+  readonly store: ReleaseStore;
+  readonly publicKeyPem: string | undefined;
+  readonly version: string;
+  readonly target: ReleaseTarget | undefined;
+  readonly runner: CommandRunner;
+}
+
+export async function prepareTrial({ bin, store, publicKeyPem, version, target, runner }: TrialOptions) {
+  if (!isReleaseVersion(version) || !target || !publicKeyPem) return { ok: false as const, error: "release_unavailable" };
+  await mkdir(bin, { recursive: true });
+  const staging = await mkdtemp(join(bin, ".staging-"));
+  try {
+    const result = await stageHubUpgrade({
+      version,
+      target,
+      store,
+      publicKeyPem,
+      binPath: join(staging, "cove"),
+      probeBinary: async (path, expected) => {
+        const probe = await runner.exec(path, ["version"], { timeoutMs: 5000 });
+        return { ok: probe.exitCode === 0 && probe.stdout.trim() === expected };
+      },
+    });
+    if (!result.ok) return result;
+    await writeFile(join(staging, "version"), version);
+    await rename(staging, join(bin, "trial"));
+    return result;
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
+}
+
+async function exists(file: string): Promise<boolean> {
+  return access(file).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return false;
+    },
+  );
+}
+
+/** A crash before promotion leaves the previous executable in place. After promotion bin/cove is the healthy build. */
+export async function hubExecutable(bin: string, fallback: readonly string[]) {
+  const trial = join(bin, "trial");
+  const candidate = join(trial, "cove");
+  const active = join(bin, "cove");
+  if (await exists(candidate)) {
+    const expected = await readFile(join(trial, "version"), "utf8");
+    return {
+      argv: [candidate],
+      expected,
+      async confirm() {
+        const previous = (await exists(active)) ? active : fallback.length === 1 ? fallback[0] : undefined;
+        if (previous) {
+          await copyFile(previous, active + ".prev.new");
+          await rename(active + ".prev.new", active + ".prev");
+        }
+        await rename(candidate, active);
+        await rm(trial, { recursive: true, force: true }).catch(() => undefined);
+      },
+      reject: () => rm(trial, { recursive: true, force: true }),
+    };
+  }
+  if (await exists(trial)) await rm(trial, { recursive: true });
+  return { argv: (await exists(active)) ? [active] : fallback };
+}

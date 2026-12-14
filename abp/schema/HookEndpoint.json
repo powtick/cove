@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HookEndpoint.json",
+  "type": "object",
+  "properties": {
+    "url": {
+      "type": "string",
+      "description": "Where the product receives hook requests, for example `http://localhost:7777/hooks`."
+    },
+    "token": {
+      "type": "string",
+      "description": "Shared secret the bridge checks on every hook request."
+    },
+    "file": {
+      "description": "For hooks installed globally: a file holding the URL (first line) and token (second line), kept current by the product. Global commands name this file instead of the URL and token, so they stay byte for byte the same.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "url",
+    "token"
+  ],
+  "description": "Where hooks are delivered."
+}

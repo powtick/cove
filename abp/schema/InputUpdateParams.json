@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InputUpdateParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "input_id": {
+      "type": "string"
+    },
+    "parts": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "InputPart.json"
+      }
+    },
+    "expected_rev": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "session",
+    "input_id",
+    "parts",
+    "expected_rev"
+  ],
+  "description": "Parameters of `input/update`."
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionInterruptParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "turn": {
+      "description": "Only this turn.",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    },
+    "ext": {
+      "description": "Kept on Turn.interrupt.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Parameters of `session/interrupt`."
+}

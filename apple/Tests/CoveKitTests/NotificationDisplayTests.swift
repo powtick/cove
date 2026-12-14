@@ -1,0 +1,62 @@
+#if canImport(CryptoKit)
+    import Foundation
+    import Testing
+
+    @testable import CoveKit
+
+    @Suite struct NotificationDisplayTests {
+        @Test func pendingKeepsTheAgentOutOfTheBody() {
+            var content = PushBody(
+                agent: "claude-code", interactionKind: .permission, title: "Issue", device: "Node",
+                preview: "Secret command")
+            func check(_ body: String) {
+                #expect(
+                    NotificationDisplay(kind: .pending, content: content)
+                        == .show(title: "Issue · Node", body: body, agent: content.agent))
+            }
+            check("Request to run a command")
+            content.agent = nil
+            check("Request to run a command")
+            content.interactionKind = .question
+            content.preview = "Which file?"
+            check("Question: Which file?")
+            content.agent = "codex"
+            content.preview = "Deploy"
+            content.interactionKind = .planApproval
+            check("Plan approval requested: Deploy")
+            content.interactionKind = .dialog
+            check("Confirmation requested: Deploy")
+            content.preview = ""
+            check("Waiting at a screen")
+            content.interactionKind = .form
+            content.preview = "Select a target"
+            check("Confirmation requested: Select a target")
+            content.preview = nil
+            check("Waiting at a screen")
+            content.preview = "Deploy"
+            content.interactionKind = nil
+            content.agent = nil
+            check("Deploy")
+        }
+
+        @Test func preservesHubSentenceAndBackgroundFailureAndHandlesTruncatedPayloads() {
+            var content = PushBody(title: "Reply", device: "Node", preview: "Sent to example.com.")
+            #expect(
+                NotificationDisplay(kind: .done, content: content)
+                    == .show(title: "Reply · Node", body: "Sent to example.com."))
+            content.preview = "Build"
+            #expect(NotificationDisplay(kind: .error, content: content) == .show(title: "Reply · Node", body: "Build"))
+            content.background = .init(task: "b", kind: "task")
+            #expect(
+                NotificationDisplay(kind: .error, content: content)
+                    == .show(title: "Reply · Node", body: "“Build” failed"))
+            content = .init(title: "", device: "")
+            for kind in PushKind.allCases {
+                let key = "COVE_PUSH_" + kind.rawValue.uppercased()
+                #expect(
+                    NotificationDisplay(kind: kind, content: content)
+                        == .show(title: "", body: NSLocalizedString(key, comment: "")))
+            }
+        }
+    }
+#endif

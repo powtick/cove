@@ -1,0 +1,22 @@
+{
+  "name": "@cove/mock-hub",
+  "version": "0.0.0",
+  "description": "Development-only mock hub speaking the real Cove HTTP, WebSocket and ABP wire protocols",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@agent-bridge/bridge": "workspace:*",
+    "@agent-bridge/client": "workspace:*",
+    "@agent-bridge/protocol": "workspace:*",
+    "@agent-bridge/wire": "workspace:*",
+    "@cove/backend": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$expect" : "H17=3",
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Machines" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "机器" } }
+      }
+    },
+    "Sessions" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这台机器上的会话" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -1,0 +1,20 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Parallel child calls return after the parent turn.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c6e-3e92-7d73-8a29-5d85b2854073",
+  "notes": [
+    "animations off (tui.animations=false)"
+  ]
+}

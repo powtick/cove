@@ -1,0 +1,814 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BridgeOutput.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "load_session"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        }
+      },
+      "required": [
+        "type",
+        "session"
+      ],
+      "description": "Read the session's head and answer with `session_loaded`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "read_raw"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "request",
+        "from",
+        "to"
+      ],
+      "description": "Read raw records with seq in `[from, to]`; answer with `raw_read`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "read_events"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "request",
+        "epoch",
+        "from",
+        "to"
+      ],
+      "description": "Read events of `epoch` with seq in `[from, to]`; answer with `events_read`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "read_turns"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "before_pos": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "request",
+        "epoch",
+        "limit"
+      ],
+      "description": "Read a page of the projection; answer with `turns_read`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_raw"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "record": {
+          "$ref": "RawRecord.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "record"
+      ],
+      "description": "Append a raw record."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_event"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "envelope": {
+          "$ref": "EventEnvelope.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "envelope"
+      ],
+      "description": "Append an event."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_term"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "entry": {
+          "$ref": "TermEntry.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "entry"
+      ],
+      "description": "Append a terminal log entry."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_turn"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "turn": {
+          "$ref": "Turn.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "epoch",
+        "turn"
+      ],
+      "description": "Write the latest version of a turn into the projection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_item"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "item": {
+          "$ref": "Item.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "epoch",
+        "item"
+      ],
+      "description": "Write the latest version of an item into the projection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_interaction"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "interaction": {
+          "$ref": "Interaction.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "epoch",
+        "interaction"
+      ],
+      "description": "Write the latest version of an interaction into the projection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "begin_epoch"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "decoder": {
+          "type": "string",
+          "description": "`<name>@<version>` of the decoder."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "epoch",
+        "decoder"
+      ],
+      "description": "A new epoch starts: store its events and projection from now on; older epochs may be deleted."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_cursor"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "path": {
+          "type": "string"
+        },
+        "cursor": {
+          "$ref": "FileCursor.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "path",
+        "cursor"
+      ],
+      "description": "Remember where reading a session record file stands."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "put_summary"
+        },
+        "summary": {
+          "$ref": "SessionSummary.json"
+        }
+      },
+      "required": [
+        "type",
+        "summary"
+      ],
+      "description": "Overwrite a session's row in the summary table."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "list_summaries"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "query": {
+          "$ref": "SummaryQuery.json"
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "query"
+      ],
+      "description": "Query the summary table; answer with `summaries_listed`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "read_file"
+        },
+        "path": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "length": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "offset",
+        "length"
+      ],
+      "description": "Read up to `length` bytes at `offset`; answer with `file_read`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "stat_file"
+        },
+        "path": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "path"
+      ],
+      "description": "Size and file identity; answer with `file_stat`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "list_dir"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "path": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "path"
+      ],
+      "description": "List a directory the adapter named; answer with `dir_listed`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "terminal_write"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "bytes": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        },
+        "durable": {
+          "description": "Write only after the session's earlier stores are done (the first write of an input).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "bytes"
+      ],
+      "description": "Write bytes to the session's terminal."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "terminal_display"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "display": {
+          "$ref": "TerminalDisplay.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "display"
+      ],
+      "description": "Update the colors and cell size reported by the terminal controller."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "terminal_resize"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "cols",
+        "rows"
+      ],
+      "description": "Resize the session's terminal."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "agent_send"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "bytes": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "bytes"
+      ],
+      "description": "Write bytes to the agent connection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "client_send"
+        },
+        "conn": {
+          "type": "string",
+          "description": "Client connection id chosen by the product."
+        },
+        "bytes": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        },
+        "session": {
+          "description": "Session the frame is about: frames about one session reach a client in order.",
+          "type": "string"
+        },
+        "durable": {
+          "description": "Carries stored state: send only after the session's earlier outputs, and not if one of its stores failed.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "conn",
+        "bytes"
+      ],
+      "description": "Write bytes to a client."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "client_close"
+        },
+        "conn": {
+          "type": "string",
+          "description": "Client connection id chosen by the product."
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "conn",
+        "reason"
+      ],
+      "description": "Close a client connection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "hook_response"
+        },
+        "hook_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "headers": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "body": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        }
+      },
+      "required": [
+        "type",
+        "hook_id",
+        "status",
+        "headers",
+        "body"
+      ],
+      "description": "The HTTP response to a hook request; exactly one per `hook_http`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "launch"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "request": {
+          "$ref": "LaunchRequest.json"
+        },
+        "spec": {
+          "$ref": "LaunchSpec.json"
+        },
+        "workspace": {
+          "description": "Workspace id from `session/create`; the product resolves it to the working directory.",
+          "type": "string"
+        },
+        "ext": {
+          "description": "The `ext` of the call that caused it (create, resume, adopt, fork).",
+          "$ref": "Ext.json"
+        },
+        "external_auth": {
+          "description": "True when `session/create` requested `external_auth`: the product supplies credentials for this launch.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "request",
+        "spec"
+      ],
+      "description": "Start the agent in a new terminal; answer with `launch_result`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "stop_agent"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        }
+      },
+      "required": [
+        "type",
+        "session"
+      ],
+      "description": "End the agent process (a normal exit did not finish in time)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "stage_attachment"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "ref": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "ref"
+      ],
+      "description": "Put an uploaded file where the agent can read it; answer with `attachment_staged`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "apply_plan"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "plan": {
+          "$ref": "InstallPlan.json"
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "plan"
+      ],
+      "description": "Ask the user, then write a configuration change; answer with `plan_applied`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "extension_call"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "conn": {
+          "type": "string",
+          "description": "Client connection id chosen by the product."
+        },
+        "method": {
+          "type": "string"
+        },
+        "params": {
+          "$ref": "JsonValue.json"
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "conn",
+        "method"
+      ],
+      "description": "A client called an extension method the product handles; answer with `extension_result`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "notify"
+        },
+        "notice": {
+          "$ref": "BridgeNotice.json"
+        }
+      },
+      "required": [
+        "type",
+        "notice"
+      ],
+      "description": "Tell the product's own features."
+    }
+  ],
+  "description": "One thing the product must do. Outputs are returned in the order they must happen."
+}

@@ -1,0 +1,72 @@
+{
+  "actions": [
+    {
+      "at_ms": 9581,
+      "session": "01a26c84-02e3-72fb-959f-1d11089118ef",
+      "action": "paste",
+      "text": "Remember the word MAPLE. Reply with OK.",
+      "bytes": "G1syMDB+UmVtZW1iZXIgdGhlIHdvcmQgTUFQTEUuIFJlcGx5IHdpdGggT0suG1syMDF+"
+    },
+    {
+      "at_ms": 9598,
+      "session": "01a26c84-02e3-72fb-959f-1d11089118ef",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 15707,
+      "session": "01a26c84-02e3-72fb-959f-1d11089118ef",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 15710,
+      "session": "01a26c84-02e3-72fb-959f-1d11089118ef",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 25662,
+      "session": "01a26c84-02e3-72fb-959f-1d11089118ef",
+      "action": "paste",
+      "text": "Which word did I ask you to remember? Reply with it only.",
+      "bytes": "G1syMDB+V2hpY2ggd29yZCBkaWQgSSBhc2sgeW91IHRvIHJlbWVtYmVyPyBSZXBseSB3aXRoIGl0IG9ubHkuG1syMDF+"
+    },
+    {
+      "at_ms": 25672,
+      "session": "01a26c84-02e3-72fb-959f-1d11089118ef",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 34885,
+      "session": "01a26c84-02e3-72fb-959f-1d11089118ef",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 34888,
+      "session": "01a26c84-02e3-72fb-959f-1d11089118ef",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionAgentMessageResult.json",
+  "type": "object",
+  "properties": {
+    "state": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "delivered"
+      ],
+      "description": "Accepted into the sub-agent's queue or delivered to it."
+    }
+  },
+  "required": [
+    "state"
+  ],
+  "description": "Result of `session/agent_message`."
+}

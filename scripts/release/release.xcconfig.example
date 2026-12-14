@@ -1,0 +1,35 @@
+// Shared by desktop:dist, ios:testflight and ios:sim in all checkouts.
+// Copy to ~/.config/cove/release.xcconfig (mode 0600), or use
+// $XDG_CONFIG_HOME/cove/release.xcconfig when XDG_CONFIG_HOME is set.
+// COVE_RELEASE_CONFIG selects a single alternative file.
+// Use literal values without quotes. Never put .p8 contents or passwords here.
+// Nonempty environment variables with matching names override this file.
+// GitHub Actions reads only the environment. Distribution builds take
+// COVE_APP_VERSION and a build number from Actions or COVE_BUILD_NUMBER.
+
+// Apple Developer → Account → Membership details → Team ID.
+DEVELOPMENT_TEAM =
+// Your reverse DNS prefix, e.g. org.example. IDs are <prefix>.cove (iOS)
+// and <prefix>.cove.desktop (macOS).
+// Required whenever DEVELOPMENT_TEAM is set. Leave both blank for local builds.
+COVE_BUNDLE_ID_PREFIX =
+
+// Optional when the team has one Developer ID Application identity.
+// Use the certificate's full name or SHA-1 from security find-identity -v -p codesigning.
+COVE_DEVELOPER_ID =
+// Optional macOS alternative to the team API key. Enter only the profile name
+// chosen in xcrun notarytool store-credentials. Passwords stay in Keychain.
+COVE_NOTARY_PROFILE =
+
+// Optional App Store Connect → Users and Access → Integrations → Team Keys.
+// Without an API key, sign in to Xcode → Settings → Apple Accounts for iOS.
+// Copy the Issuer ID (UUID). This enables API use on both platforms.
+COVE_ASC_ISSUER_ID =
+// Absolute path outside this repo, or ~/... . A single key in
+// ~/.appstoreconnect/private_keys/ is discovered automatically.
+COVE_ASC_KEY_PATH =
+// Key ID from Team Keys. Inferred from AuthKey_<KeyID>.p8 when omitted.
+COVE_ASC_KEY_ID =
+// Optional. If multiple internal groups exist, choose an ID from the script's
+// list (App Store Connect → My Apps → your app → TestFlight → Internal Testing).
+COVE_ASC_GROUP_ID =

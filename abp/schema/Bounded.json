@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Bounded.json",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "description": "The text, possibly cut short."
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Size of the original text in UTF-8 bytes."
+    },
+    "truncated": {
+      "type": "string",
+      "description": "Who cut it: `agent` (the agent kept only this much; the rest is gone) or `bridge` (cut at `max_item_text`; the original is in the raw records and can be read with `item/content`). Absent when complete. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "agent",
+        "bridge"
+      ]
+    }
+  },
+  "required": [
+    "text",
+    "bytes"
+  ],
+  "description": "Text that may be cut short. The bridge keeps the start and the end, half each."
+}

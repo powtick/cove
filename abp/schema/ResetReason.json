@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ResetReason.json",
+  "type": "string",
+  "enum": [
+    "epoch_changed",
+    "rewound",
+    "cursor_ahead",
+    "cursor_expired",
+    "gap",
+    "unreadable"
+  ],
+  "description": "Why a client got a snapshot instead of a replay, or must resubscribe: `epoch_changed` (the timeline was rebuilt), `rewound` (the agent rewound), `cursor_ahead` (newer than the bridge's), `cursor_expired` (too old to replay), `gap` (the bridge lost events), `unreadable` (stored events could not be read)."
+}

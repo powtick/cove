@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionOrigin.json",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "description": "`new`, `resume` (continues another session), `fork`, `external` (started outside the product and discovered), `imported` (from the agent's history on this machine). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `new`.",
+      "examples": [
+        "new",
+        "resume",
+        "fork",
+        "external",
+        "imported"
+      ]
+    },
+    "from_session": {
+      "description": "For `resume` and `fork`: the source session.",
+      "type": "string"
+    },
+    "from_item": {
+      "description": "For `fork`: where it was forked.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "description": "How the session came to be."
+}

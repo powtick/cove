@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionAdoptParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "ext": {
+      "description": "Goes to the product with `launch`.",
+      "$ref": "Ext.json"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "session",
+    "idempotency_key"
+  ],
+  "description": "Parameters of `session/adopt`."
+}

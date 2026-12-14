@@ -1,0 +1,57 @@
+{
+  "$expect": "H12=0 H16=0",
+  "color": {
+    "dark": {
+      "side": "#131416",
+      "fill": "rgba(255, 255, 255, 0.05)",
+      "wait": "#F0A93B",
+      "ok": "#3FB950",
+      "add-bg": "rgba(46, 160, 67, 0.15)",
+      "res-low": "#5BC88A",
+      "git-add": "#5BC88A",
+      "system-switch": "#30D158",
+      "system-accent": "#0A84FF"
+    },
+    "light": {
+      "side": "#F7F7F8"
+    }
+  },
+  "term": {
+    "green": "#2E7A4E"
+  },
+  "type": {
+    "scale": {
+      "desktop": {
+        "small": [13, 18],
+        "base": [14, 22],
+        "code": [12, 18]
+      },
+      "touch": {
+        "body": [17, 22],
+        "footnote": [13, 18],
+        "mono": [13, 18]
+      }
+    },
+    "dynamic": {
+      "xxxLarge": {
+        "body": [23, 29],
+        "footnote": [19, 24],
+        "mono": [19, 24]
+      }
+    },
+    "base": {
+      "desktop": "base",
+      "weight": 400
+    },
+    "repo": {
+      "desktop": "base",
+      "touch": "body",
+      "weight": 600
+    },
+    "code": {
+      "desktop": "code",
+      "touch": "mono",
+      "weight": 400
+    }
+  }
+}

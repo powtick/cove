@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionBackgroundStopParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "task": {
+      "description": "One background task id, including a sub-agent id.",
+      "type": "string",
+      "minLength": 1
+    },
+    "all": {
+      "description": "Stop all background shell commands.",
+      "type": "boolean",
+      "const": true
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "task"
+      ]
+    },
+    {
+      "type": "object",
+      "required": [
+        "all"
+      ]
+    }
+  ],
+  "description": "Parameters of `session/background_stop`."
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@agent-bridge/adapter-template",
+  "version": "0.0.1",
+  "description": "Template for a new agent adapter. Copy it; it is not registered anywhere.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*",
+    "@agent-bridge/term": "workspace:*",
+    "@agent-bridge/adapter": "workspace:*"
+  }
+}

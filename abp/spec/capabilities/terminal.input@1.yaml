@@ -1,0 +1,70 @@
+id: terminal.input
+version: 1.0.0
+status: preview
+level: session
+summary: Type into the session's terminal, resize it, and take control of its size.
+
+requires: []
+
+adapter_requirements:
+  all: ["terminal.write"]
+  conditions:
+    - The built-in `shell` adapter declares it too.
+
+params: {}
+
+methods:
+  - terminal/resize
+  - terminal/take_control
+notifications:
+  - terminal/input_dropped
+  - terminal/state
+events: []
+
+errors:
+  not_controller: "`terminal/resize` from a client without control, or `terminal/take_control` while the local user is typing."
+  no_terminal: The session has no terminal now (its process is gone, or it was detached).
+
+behavior:
+  - Remote input frames reach the terminal; they are numbered per connection and channel, from 1.
+  - While the local user types (within `local_input_hold_ms`), remote input is dropped and reported to its sender with `terminal/input_dropped`, by frame number.
+  - Local keys and remote input frames give `typing` to clients that declared `session.status@1`, attached or not; it becomes `null` after `local_input_hold_ms` without input.
+  - Only the controller resizes; other clients get `not_controller`.
+  - "`terminal/take_control` is refused with `not_controller` while the local user types; with `resize_policy = local_first`, a local key gives control back to the local window and its size."
+  - "`terminal/take_control` from a client that was not attached attaches it: the answer names the channel, then the picture comes on it."
+  - A controller that detaches gives control back (`controller` becomes `none`), and the other clients hear it in `terminal/state`.
+  - Remote clients do not lock each other out. The size controller may also supply display colors and cell dimensions with a successful size request.
+  - Without `terminal.input@1` (for example an untested agent version), remote frames are dropped and reported as `not_writable`, never written.
+  - Terminal input is never resent, and never written twice after a reconnect.
+  - A frame from a remote client is never passed to the agent as a reply to a terminal query.
+  - Step machines wait for the local user too; their writes are held, not dropped.
+
+conformance:
+  suite: packages/conformance/src/capabilities/terminal.ts
+  cases:
+    - remote input reaches the terminal; while the local user types it is dropped and reported by frame number
+    - only the controller resizes; take_control is refused while the local user types
+    - "take_control by a client that was not attached: the answer names the channel before the picture comes on it"
+    - "a controller that detaches gives control back: the others hear it in terminal/state"
+  related:
+    - "protocol (terminal.ts): without terminal.input@1 (an agent version nobody tested) remote terminal input is dropped and reported as not_writable, never written"
+    - "protocol (terminal.ts): a reconnecting client never makes the bridge write its bytes again: terminal frames and a retried prompt reach the agent once"
+    - "terminal.input@1 (restart.ts): after a restart a reattached terminal goes on: clients attach and see its output, their input reaches it, its log continues"
+    - "terminal.input@1 (races.ts): two clients take control at once: both are answered and the later one is the controller; everyone hears it, and the other no longer resizes"
+  missing:
+    - A frame from a remote client is never taken as a reply to a terminal query.
+    - A local key gives control back to the local window.
+
+scenarios:
+  - local-typing
+
+agents:
+  claude-code:
+    mark: ✅
+  codex:
+    mark: ✅
+  agy:
+    mark: ✅
+
+degradation:
+  - Without it, the terminal is view-only and clients hide the keyboard; frames sent anyway are dropped as `not_writable`.

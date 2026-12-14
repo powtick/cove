@@ -1,0 +1,261 @@
+{
+  "description": "Subscribing with the terminal gives a channel; terminal output on it, state and dropped-input reports come through; input goes out on the channel.",
+  "steps": [
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s1",
+          "terminal": true
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s1",
+                  "terminal": true
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s1",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              },
+              "terminal": {
+                "channel": 1,
+                "writable": true,
+                "cols": 80,
+                "rows": 24,
+                "controller": {
+                  "kind": "local"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "response",
+          "request": 1,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s1",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            },
+            "terminal": {
+              "channel": 1,
+              "writable": true,
+              "cols": 80,
+              "rows": 24,
+              "controller": {
+                "kind": "local"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 2,
+          "channel": 1,
+          "text": "$ ls\r\n"
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "terminal/state",
+            "params": {
+              "channel": 1,
+              "cols": 100,
+              "rows": 30,
+              "controller": {
+                "kind": "client",
+                "conn": "c1"
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "terminal/input_dropped",
+            "params": {
+              "channel": 1,
+              "from": 2,
+              "to": 3,
+              "reason": "local_input"
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "terminal",
+          "channel": 1,
+          "text": "$ ls\r\n"
+        },
+        {
+          "type": "terminal_state",
+          "state": {
+            "channel": 1,
+            "cols": 100,
+            "rows": 30,
+            "controller": {
+              "kind": "client",
+              "conn": "c1"
+            }
+          }
+        },
+        {
+          "type": "input_dropped",
+          "dropped": {
+            "channel": 1,
+            "from": 2,
+            "to": 3,
+            "reason": "local_input"
+          }
+        }
+      ]
+    },
+    {
+      "do": "terminal_input",
+      "channel": 1,
+      "text": "y",
+      "expect": [
+        {
+          "type": "send",
+          "frames": [
+            {
+              "kind": 3,
+              "channel": 1,
+              "text": "y"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "sessions": {
+    "s1": {
+      "session": {
+        "id": "s1",
+        "agent": {
+          "id": "example",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-01-01T00:00:00.000Z",
+          "fresh": true
+        },
+        "capabilities": {},
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "last_activity_at": "2026-01-01T00:00:00.000Z"
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 0
+      },
+      "turns": [],
+      "items": [],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    }
+  },
+  "terminals": {
+    "s1": 1
+  }
+}

@@ -1,0 +1,1049 @@
+{
+  "$description": "Sample scheduled tasks by dataset (demo / worst / empty). Times are relative to sample.json's now; rules are in schedule.js.",
+  "demo": [
+    {
+      "id": "t1",
+      "domain": "studio",
+      "name": "Dependency check",
+      "rule": {
+        "kind": "weekdays",
+        "time": "09:00"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "claude",
+        "machine": "mini",
+        "repo": "harbor",
+        "branch": "chore/deps",
+        "project": "harbor",
+        "worktree_id": "wt04",
+        "worktree": "folder",
+        "mode": "bypass",
+        "model": "opus-5.5",
+        "effort": "high",
+        "prompt": "Check harbor's dependencies for new minor versions; bump what can be bumped, run the tests, and finish with one paragraph on what changed and anything I need to decide.",
+        "attachments": ["deps-policy.md"]
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-20T02:10:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-04T01:00:00Z",
+          "result": "ok",
+          "session": "a01"
+        },
+        {
+          "at": "2026-12-03T01:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-12-02T01:00:00Z",
+          "result": "ok",
+          "session": "a04"
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "domain": "studio",
+      "name": "Hourly progress report",
+      "rule": {
+        "kind": "every",
+        "n": 1,
+        "unit": "hour"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "send",
+        "session": "s03",
+        "prompt": "Report progress: where you are, what's blocking, how long is left."
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "iPhone"
+        },
+        "at": "2026-12-05T09:58:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T10:00:00Z",
+          "result": "running",
+          "session": "s03"
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "domain": "studio",
+      "name": "Pre-release check",
+      "rule": {
+        "kind": "once",
+        "at": "2026-12-08T02:00:00Z"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "codex",
+        "machine": "mbp",
+        "repo": "lantern",
+        "branch": "feat/plugin-api",
+        "project": "lantern",
+        "worktree_id": "wt07",
+        "worktree": "folder",
+        "mode": "ask",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "prompt": "Go through feat/plugin-api with the release checklist: tests, type check, changelog. List any problems; don't change code.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "agent",
+          "session": "s07"
+        },
+        "at": "2026-12-05T10:20:00Z"
+      },
+      "runs": []
+    },
+    {
+      "id": "t6",
+      "domain": "studio",
+      "name": "Weekly integration tests",
+      "rule": {
+        "kind": "cron",
+        "expr": "0 18 * * 6"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "agy",
+        "machine": "mbp",
+        "repo": "harbor",
+        "branch": "main",
+        "project": "harbor",
+        "worktree_id": "wt05",
+        "worktree": "folder",
+        "mode": "bypass",
+        "model": "gemini-3.5-pro",
+        "effort": "high",
+        "prompt": "Run the full integration suite, look into each failure, and fix what you can.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-27T12:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T10:00:00Z",
+          "result": "failed",
+          "reason": "The session errored",
+          "session": "s05"
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "domain": "lab",
+      "name": "Upgrade the build toolchain",
+      "rule": {
+        "kind": "weekly",
+        "days": [6],
+        "time": "17:00"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "agy",
+        "machine": "studio",
+        "repo": "tidepool",
+        "branch": "main",
+        "project": "tidepool",
+        "worktree_id": "wt08",
+        "worktree": "new",
+        "mode": "bypass",
+        "model": "gemini-3.5-pro",
+        "effort": "high",
+        "prompt": "Upgrade the build toolchain to the latest stable release, run the build and the tests, and list any breaking changes.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "iPhone"
+        },
+        "at": "2026-11-14T08:30:00Z"
+      },
+      "changed": {
+        "by": {
+          "kind": "agent",
+          "session": "s08"
+        },
+        "at": "2026-12-05T10:05:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T09:00:00Z",
+          "result": "ok",
+          "session": "s11"
+        }
+      ]
+    },
+    {
+      "id": "t4",
+      "domain": "lab",
+      "name": "Nightly benchmark",
+      "rule": {
+        "kind": "daily",
+        "time": "02:00"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": true,
+      "action": {
+        "kind": "new",
+        "agent": "shell",
+        "machine": "build-02",
+        "repo": "tidepool",
+        "branch": "main",
+        "project": "tidepool",
+        "worktree_id": "wt-offline",
+        "worktree": "folder",
+        "mode": "",
+        "prompt": "bun run bench --json > bench.json",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-10T03:00:00Z"
+      },
+      "changed": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-12-05T02:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-04T18:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-12-03T18:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-12-02T18:00:00Z",
+          "result": "skipped"
+        }
+      ]
+    }
+  ],
+  "worst": [
+    {
+      "id": "wt01",
+      "domain": "studio",
+      "name": "Every morning, check every repository's dependencies, licenses and security advisories and roll them into one report",
+      "rule": {
+        "kind": "daily",
+        "time": "07:30"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "claude",
+        "machine": "m1",
+        "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+        "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+        "project": "observability-platform-ingestion-gateway-and-alerting-service",
+        "worktree_id": "wt02",
+        "worktree": "folder",
+        "mode": "ask",
+        "model": "opus-5.5",
+        "effort": "high",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": ["observability-platform-runbook-for-on-call-engineers-2026-edition.md", "alerts.csv", "screenshot-2026-12-04-at-23.41.07.png"]
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T01:00:00Z",
+          "result": "running",
+          "session": "w001"
+        },
+        {
+          "at": "2026-12-04T01:00:00Z",
+          "result": "ok",
+          "session": "w002"
+        },
+        {
+          "at": "2026-12-03T01:00:00Z",
+          "result": "failed",
+          "reason": "The agent exited with an error: the context went over the model's limit (214,332 input tokens, limit 200,000), the turn did not finish, and the worktree was left with uncommitted changes",
+          "session": "w003"
+        },
+        {
+          "at": "2026-12-02T01:00:00Z",
+          "result": "ok",
+          "session": "w004"
+        },
+        {
+          "at": "2026-12-01T01:00:00Z",
+          "result": "skipped"
+        },
+        {
+          "at": "2026-11-30T01:00:00Z",
+          "result": "ok",
+          "session": "w006"
+        },
+        {
+          "at": "2026-11-29T01:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-11-28T01:00:00Z",
+          "result": "ok",
+          "session": "w008"
+        },
+        {
+          "at": "2026-11-27T01:00:00Z",
+          "result": "ok",
+          "session": "w009"
+        },
+        {
+          "at": "2026-11-26T01:00:00Z",
+          "result": "ok",
+          "session": "w010"
+        },
+        {
+          "at": "2026-11-25T01:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-11-24T01:00:00Z",
+          "result": "ok",
+          "session": "w012"
+        },
+        {
+          "at": "2026-11-23T01:00:00Z",
+          "result": "skipped"
+        },
+        {
+          "at": "2026-11-22T01:00:00Z",
+          "result": "ok",
+          "session": "w014"
+        },
+        {
+          "at": "2026-11-21T01:00:00Z",
+          "result": "failed",
+          "reason": "The agent exited with an error: the context went over the model's limit (214,332 input tokens, limit 200,000), the turn did not finish, and the worktree was left with uncommitted changes",
+          "session": "w015"
+        },
+        {
+          "at": "2026-11-20T01:00:00Z",
+          "result": "ok",
+          "session": "w016"
+        },
+        {
+          "at": "2026-11-19T01:00:00Z",
+          "result": "ok",
+          "session": "w017"
+        },
+        {
+          "at": "2026-11-18T01:00:00Z",
+          "result": "ok",
+          "session": "w018"
+        },
+        {
+          "at": "2026-11-17T01:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-11-16T01:00:00Z",
+          "result": "ok",
+          "session": "w020"
+        },
+        {
+          "at": "2026-11-15T01:00:00Z",
+          "result": "skipped"
+        },
+        {
+          "at": "2026-11-14T01:00:00Z",
+          "result": "ok",
+          "session": "w022"
+        },
+        {
+          "at": "2026-11-13T01:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-11-12T01:00:00Z",
+          "result": "ok",
+          "session": "w024"
+        },
+        {
+          "at": "2026-11-11T01:00:00Z",
+          "result": "ok",
+          "session": "w025"
+        },
+        {
+          "at": "2026-11-10T01:00:00Z",
+          "result": "ok",
+          "session": "w026"
+        },
+        {
+          "at": "2026-11-09T01:00:00Z",
+          "result": "failed",
+          "reason": "The agent exited with an error: the context went over the model's limit (214,332 input tokens, limit 200,000), the turn did not finish, and the worktree was left with uncommitted changes",
+          "session": "w027"
+        },
+        {
+          "at": "2026-11-08T01:00:00Z",
+          "result": "ok",
+          "session": "w028"
+        },
+        {
+          "at": "2026-11-07T01:00:00Z",
+          "result": "skipped"
+        },
+        {
+          "at": "2026-11-06T01:00:00Z",
+          "result": "ok",
+          "session": "w030"
+        },
+        {
+          "at": "2026-11-05T01:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-11-04T01:00:00Z",
+          "result": "ok",
+          "session": "w032"
+        },
+        {
+          "at": "2026-11-03T01:00:00Z",
+          "result": "ok",
+          "session": "w033"
+        },
+        {
+          "at": "2026-11-02T01:00:00Z",
+          "result": "ok",
+          "session": "w034"
+        },
+        {
+          "at": "2026-11-01T01:00:00Z",
+          "result": "failed",
+          "reason": "Device offline"
+        },
+        {
+          "at": "2026-10-31T01:00:00Z",
+          "result": "ok",
+          "session": "w036"
+        },
+        {
+          "at": "2026-10-30T01:00:00Z",
+          "result": "skipped"
+        },
+        {
+          "at": "2026-10-29T01:00:00Z",
+          "result": "ok",
+          "session": "w038"
+        },
+        {
+          "at": "2026-10-28T01:00:00Z",
+          "result": "failed",
+          "reason": "The agent exited with an error: the context went over the model's limit (214,332 input tokens, limit 200,000), the turn did not finish, and the worktree was left with uncommitted changes",
+          "session": "w039"
+        },
+        {
+          "at": "2026-10-27T01:00:00Z",
+          "result": "ok",
+          "session": "w040"
+        },
+        {
+          "at": "2026-10-26T01:00:00Z",
+          "result": "ok",
+          "session": "w041"
+        },
+        {
+          "at": "2026-10-25T01:00:00Z",
+          "result": "ok",
+          "session": "w042"
+        }
+      ],
+      "changed": {
+        "by": {
+          "kind": "agent",
+          "session": "w007"
+        },
+        "at": "2026-12-04T22:15:00Z"
+      }
+    },
+    {
+      "id": "wt02",
+      "domain": "studio",
+      "name": "Sync upstream",
+      "rule": {
+        "kind": "every",
+        "n": 30,
+        "unit": "minute"
+      },
+      "tz": "America/Argentina/Buenos_Aires",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "codex",
+        "machine": "m2",
+        "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+        "branch": "main",
+        "project": "observability-platform-ingestion-gateway-and-alerting-service",
+        "worktree_id": "wt05",
+        "worktree": "new",
+        "mode": "full-access",
+        "service": "p2",
+        "model": "deepseek-flash",
+        "effort": "medium",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "agent",
+          "session": "w013"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "failed",
+          "reason": "The agent exited with an error: the context went over the model's limit (214,332 input tokens, limit 200,000), the turn did not finish, and the worktree was left with uncommitted changes",
+          "session": "w004"
+        }
+      ]
+    },
+    {
+      "id": "wt03",
+      "domain": "studio",
+      "name": "Clean up worktrees untouched for thirty days and merged remote branches, keeping tagged ones",
+      "rule": {
+        "kind": "weekly",
+        "days": [1, 3, 5],
+        "time": "23:45"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "agy",
+        "machine": "m1",
+        "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+        "branch": "main",
+        "project": "observability-platform-ingestion-gateway-and-alerting-service",
+        "worktree_id": "wt01",
+        "worktree": "folder",
+        "mode": "bypass",
+        "model": "gemini-3.5-pro",
+        "effort": "high",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "skipped"
+        }
+      ],
+      "changed": {
+        "by": {
+          "kind": "agent",
+          "session": "w007"
+        },
+        "at": "2026-12-04T22:15:00Z"
+      }
+    },
+    {
+      "id": "wt04",
+      "domain": "studio",
+      "name": "Weekly report",
+      "rule": {
+        "kind": "weekly",
+        "days": [5],
+        "time": "17:30"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "shell",
+        "machine": "m2",
+        "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+        "branch": "main",
+        "project": "observability-platform-ingestion-gateway-and-alerting-service",
+        "worktree_id": "wt05",
+        "worktree": "new",
+        "mode": "",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "running",
+          "session": "w010"
+        }
+      ]
+    },
+    {
+      "id": "wt05",
+      "domain": "lab",
+      "name": "Nightly full regression (end-to-end, performance benchmarks and localized snapshots)",
+      "rule": {
+        "kind": "cron",
+        "expr": "15 2 * * 1-5"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "send",
+        "session": "w049",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide."
+      },
+      "created": {
+        "by": {
+          "kind": "agent",
+          "session": "w013"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "ok",
+          "session": "w013"
+        }
+      ],
+      "changed": {
+        "by": {
+          "kind": "agent",
+          "session": "w007"
+        },
+        "at": "2026-12-04T22:15:00Z"
+      }
+    },
+    {
+      "id": "wt06",
+      "domain": "lab",
+      "name": "Check the alert queue every 15 minutes",
+      "rule": {
+        "kind": "every",
+        "n": 15,
+        "unit": "minute"
+      },
+      "tz": "America/Argentina/Buenos_Aires",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "codex",
+        "machine": "m3",
+        "repo": "tidepool",
+        "branch": "main",
+        "project": "tidepool",
+        "worktree_id": "wt09",
+        "worktree": "new",
+        "mode": "full-access",
+        "model": "gpt-6.2-sol",
+        "effort": "medium",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "failed",
+          "reason": "The agent exited with an error: the context went over the model's limit (214,332 input tokens, limit 200,000), the turn did not finish, and the worktree was left with uncommitted changes",
+          "session": "w016"
+        }
+      ]
+    },
+    {
+      "id": "wt07",
+      "domain": "lab",
+      "name": "x",
+      "rule": {
+        "kind": "cron",
+        "expr": "*/5 9-18 * * 1-5"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": true,
+      "action": {
+        "kind": "new",
+        "agent": "agy",
+        "machine": "m3",
+        "repo": "tidepool",
+        "branch": "main",
+        "project": "tidepool",
+        "worktree_id": "wt09",
+        "worktree": "folder",
+        "mode": "ask",
+        "model": "gemini-3.5-pro",
+        "effort": "high",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "skipped"
+        }
+      ],
+      "changed": {
+        "by": {
+          "kind": "agent",
+          "session": "w007"
+        },
+        "at": "2026-12-04T22:15:00Z"
+      }
+    },
+    {
+      "id": "wt08",
+      "domain": "lab",
+      "name": "Month-end billing check",
+      "rule": {
+        "kind": "cron",
+        "expr": "0 9 28-31 * *"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "shell",
+        "machine": "m3",
+        "repo": "tidepool",
+        "branch": "main",
+        "project": "tidepool",
+        "worktree_id": "wt09",
+        "worktree": "new",
+        "mode": "",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "agent",
+          "session": "w013"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "running",
+          "session": "w022"
+        }
+      ]
+    },
+    {
+      "id": "wt09",
+      "domain": "lab",
+      "name": "Last check before the 2026.12 release",
+      "rule": {
+        "kind": "once",
+        "at": "2026-12-31T15:59:00Z"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "claude",
+        "machine": "m3",
+        "repo": "tidepool",
+        "branch": "main",
+        "project": "tidepool",
+        "worktree_id": "wt09",
+        "worktree": "folder",
+        "mode": "bypass",
+        "model": "opus-5.5",
+        "effort": "high",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [],
+      "changed": {
+        "by": {
+          "kind": "agent",
+          "session": "w007"
+        },
+        "at": "2026-12-04T22:15:00Z"
+      }
+    },
+    {
+      "id": "wt10",
+      "domain": "studio",
+      "name": "Review every open PR on observability-platform-ingestion-gateway-and-alerting-service",
+      "rule": {
+        "kind": "weekdays",
+        "time": "10:00"
+      },
+      "tz": "America/Argentina/Buenos_Aires",
+      "paused": false,
+      "action": {
+        "kind": "send",
+        "session": "w049",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide."
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "failed",
+          "reason": "The agent exited with an error: the context went over the model's limit (214,332 input tokens, limit 200,000), the turn did not finish, and the worktree was left with uncommitted changes",
+          "session": "w028"
+        }
+      ]
+    },
+    {
+      "id": "wt11",
+      "domain": "lab",
+      "name": "Rebuild the search index",
+      "rule": {
+        "kind": "every",
+        "n": 6,
+        "unit": "hour"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "agy",
+        "machine": "m3",
+        "repo": "tidepool",
+        "branch": "main",
+        "project": "tidepool",
+        "worktree_id": "wt09",
+        "worktree": "folder",
+        "mode": "bypass",
+        "model": "gemini-3.5-pro",
+        "effort": "high",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "agent",
+          "session": "w013"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "skipped"
+        }
+      ],
+      "changed": {
+        "by": {
+          "kind": "agent",
+          "session": "w007"
+        },
+        "at": "2026-12-04T22:15:00Z"
+      }
+    },
+    {
+      "id": "wt12",
+      "domain": "lab",
+      "name": "Back up database snapshots to cold storage",
+      "rule": {
+        "kind": "daily",
+        "time": "03:00"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "shell",
+        "machine": "m3",
+        "repo": "tidepool",
+        "branch": "main",
+        "project": "tidepool",
+        "worktree_id": "wt09",
+        "worktree": "new",
+        "mode": "",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "running",
+          "session": "w034"
+        }
+      ]
+    },
+    {
+      "id": "wt13",
+      "domain": "studio",
+      "name": "Before Monday stand-up, summarize what every session concluded last week",
+      "rule": {
+        "kind": "weekly",
+        "days": [1],
+        "time": "08:00"
+      },
+      "tz": "Asia/Shanghai",
+      "paused": false,
+      "action": {
+        "kind": "new",
+        "agent": "claude",
+        "machine": "m1",
+        "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+        "branch": "feature/very-long-branch-name-for-the-migration-of-legacy-alert-routing-rules-2026",
+        "project": "observability-platform-ingestion-gateway-and-alerting-service",
+        "worktree_id": "wt02",
+        "worktree": "folder",
+        "mode": "ask",
+        "model": "opus-5.5",
+        "effort": "high",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "you",
+          "device": "MacBook Pro"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": [
+        {
+          "at": "2026-12-05T02:00:00Z",
+          "result": "ok",
+          "session": "w037"
+        }
+      ],
+      "changed": {
+        "by": {
+          "kind": "agent",
+          "session": "w007"
+        },
+        "at": "2026-12-04T22:15:00Z"
+      }
+    },
+    {
+      "id": "wt14",
+      "domain": "studio",
+      "name": "An old paused task",
+      "rule": {
+        "kind": "daily",
+        "time": "12:00"
+      },
+      "tz": "America/Argentina/Buenos_Aires",
+      "paused": true,
+      "action": {
+        "kind": "new",
+        "agent": "codex",
+        "machine": "m2",
+        "repo": "observability-platform-ingestion-gateway-and-alerting-service",
+        "branch": "main",
+        "project": "observability-platform-ingestion-gateway-and-alerting-service",
+        "worktree_id": "wt05",
+        "worktree": "new",
+        "mode": "full-access",
+        "service": "p2",
+        "model": "deepseek-flash",
+        "effort": "medium",
+        "prompt": "Go through every item on this list: item 1, read the context before you touch anything; item 2, read the context before you touch anything; item 3, read the context before you touch anything; item 4, read the context before you touch anything; item 5, read the context before you touch anything; item 6, read the context before you touch anything; item 7, read the context before you touch anything; item 8, read the context before you touch anything; item 9, read the context before you touch anything; item 10, read the context before you touch anything; item 11, read the context before you touch anything. Finish with a table of results and mark anything uncertain for me to decide.",
+        "attachments": []
+      },
+      "created": {
+        "by": {
+          "kind": "agent",
+          "session": "w013"
+        },
+        "at": "2026-11-02T08:00:00Z"
+      },
+      "runs": []
+    }
+  ],
+  "empty": []
+}

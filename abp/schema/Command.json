@@ -1,0 +1,653 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Command.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "initialize"
+        },
+        "params": {
+          "$ref": "InitializeParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Negotiates the version. Must come first."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "ping"
+        },
+        "params": {
+          "$ref": "PingParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Liveness check; either side may send it."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "sessions/list"
+        },
+        "params": {
+          "$ref": "SessionsListParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "One page of session summaries."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "sessions/watch"
+        },
+        "params": {
+          "$ref": "SessionsWatchParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Turns list pushes (`sessions/changed`) on or off for this connection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "sessions/import"
+        },
+        "params": {
+          "$ref": "SessionsImportParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Imports the agents' own session history on this machine (`bridge.import@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/create"
+        },
+        "params": {
+          "$ref": "CreateParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Starts a new session (`bridge.lifecycle@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/resume"
+        },
+        "params": {
+          "$ref": "ResumeParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Continues an exited session with a new run, same session id (`bridge.lifecycle@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/close"
+        },
+        "params": {
+          "$ref": "SessionCloseParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Stops bridging (`detach`) or ends the process (`terminate`) (`bridge.lifecycle@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/adopt"
+        },
+        "params": {
+          "$ref": "SessionAdoptParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Takes over an external session whose process ended (`session.adopt@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "hosts/list"
+        },
+        "params": {
+          "$ref": "HostsListParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Upstream bridges of an aggregator (`bridge.hosts@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/subscribe"
+        },
+        "params": {
+          "$ref": "SubscribeParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Starts receiving a session."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/unsubscribe"
+        },
+        "params": {
+          "$ref": "SessionUnsubscribeParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Stops receiving a session."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/history"
+        },
+        "params": {
+          "$ref": "HistoryParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Older turns."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/turn"
+        },
+        "params": {
+          "$ref": "SessionTurnParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "One turn in full (`history.fold@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/set_meta"
+        },
+        "params": {
+          "$ref": "SessionSetMetaParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Changes ABP's title, archive mark or `ext` (`session.meta@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/prompt"
+        },
+        "params": {
+          "$ref": "SessionPromptParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Starts a turn (`session.prompt@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/steer"
+        },
+        "params": {
+          "$ref": "SessionSteerParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Adds input to the running turn (`session.steering@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/interrupt"
+        },
+        "params": {
+          "$ref": "SessionInterruptParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Interrupts the running turn (`session.interrupt@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/agent_message"
+        },
+        "params": {
+          "$ref": "SessionAgentMessageParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Sends text directly to one sub-agent (`session.agent_message@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/background_stop"
+        },
+        "params": {
+          "$ref": "SessionBackgroundStopParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Stops one background task or all background shell commands (`session.background_stop@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "input/cancel"
+        },
+        "params": {
+          "$ref": "InputCancelParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Withdraws a queued input, or stops tracking an `unknown` one (`session.queue@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "input/resume"
+        },
+        "params": {
+          "$ref": "InputResumeParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Resumes the paused queue, or retries the failed prompt named by `retry` (`session.queue@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "input/update"
+        },
+        "params": {
+          "$ref": "InputUpdateParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Rewrites a queued input (`session.queue_edit@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "input/move"
+        },
+        "params": {
+          "$ref": "InputMoveParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Moves a queued input (`session.queue_edit@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "input/send_now"
+        },
+        "params": {
+          "$ref": "InputSendNowParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Sends a queued input now: as steering while the agent works, right away when idle (`session.queue_edit@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/rewind"
+        },
+        "params": {
+          "$ref": "SessionRewindParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Rewinds, in two steps: preview, then confirm (`session.rewind@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/fork"
+        },
+        "params": {
+          "$ref": "SessionForkParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Forks, in two steps (`session.fork@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/set_config"
+        },
+        "params": {
+          "$ref": "SessionSetConfigParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Changes a setting (`session.config@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/command"
+        },
+        "params": {
+          "$ref": "SessionCommandParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Runs a slash command; an input like a prompt (`session.commands@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "session/action"
+        },
+        "params": {
+          "$ref": "SessionActionParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Does an agent action (`session.actions@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "interaction/respond"
+        },
+        "params": {
+          "$ref": "RespondParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Answers an interaction."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "interaction/approve_edited"
+        },
+        "params": {
+          "$ref": "InteractionApproveEditedParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Approves a permission with edited parameters (`interaction.edit_input@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "interaction/release"
+        },
+        "params": {
+          "$ref": "InteractionReleaseParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Hands an interaction back to the terminal (`interaction.release@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "item/content"
+        },
+        "params": {
+          "$ref": "ItemContentParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Reads the original of a cut text (`item.full_content@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "terminal/attach"
+        },
+        "params": {
+          "$ref": "TerminalAttachParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Attaches to the terminal plane (`terminal.view@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "terminal/detach"
+        },
+        "params": {
+          "$ref": "TerminalDetachParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Detaches from the terminal plane."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "terminal/resize"
+        },
+        "params": {
+          "$ref": "TerminalResizeParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Resizes the terminal; only the controller may (`terminal.input@1`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "const": "terminal/take_control"
+        },
+        "params": {
+          "$ref": "TerminalTakeControlParams.json"
+        }
+      },
+      "required": [
+        "method",
+        "params"
+      ],
+      "description": "Takes control of the terminal size (`terminal.input@1`)."
+    }
+  ],
+  "description": "A client-to-bridge request."
+}

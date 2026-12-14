@@ -1,0 +1,58 @@
+{
+  "description": "A command goes out as one JSON-RPC request in one frame, ids from 1.",
+  "steps": [
+    {
+      "do": "command",
+      "command": {
+        "method": "session/prompt",
+        "params": {
+          "session": "s1",
+          "input_id": "i1",
+          "parts": [
+            {
+              "type": "text",
+              "text": "hi"
+            }
+          ],
+          "ext": {
+            "_app": {
+              "from": "x"
+            }
+          }
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "session/prompt",
+                "params": {
+                  "session": "s1",
+                  "input_id": "i1",
+                  "parts": [
+                    {
+                      "type": "text",
+                      "text": "hi"
+                    }
+                  ],
+                  "ext": {
+                    "_app": {
+                      "from": "x"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

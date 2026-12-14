@@ -1,0 +1,42 @@
+{
+  "$expect": "H12=4 H16=5",
+  "color": {
+    "dark": {
+      "accent": "#19635D",
+      "page": "#E6EAE9",
+      "switch-on": "#34C759",
+      "github": "#2E7A4E"
+    }
+  },
+  "type": {
+    "scale": {
+      "desktop": {
+        "small": [13, 18],
+        "base": [14, 22]
+      },
+      "touch": {
+        "body": [17, 22],
+        "footnote": [13, 18]
+      }
+    },
+    "dynamic": {
+      "xxxLarge": {
+        "body": [23, 29]
+      }
+    },
+    "row": {
+      "desktop": [14, 20],
+      "touch": [15, 22],
+      "weight": 400
+    },
+    "menu": {
+      "desktop": "body",
+      "weight": 400
+    },
+    "note": {
+      "desktop": "small",
+      "touch": "caption",
+      "weight": 400
+    }
+  }
+}

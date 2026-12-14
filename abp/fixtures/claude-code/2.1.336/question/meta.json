@@ -1,0 +1,26 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent asks a single-choice question and the answer is picked at the terminal; then a question with several choices allowed (where the agent offers it).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26c74-63c2-7f1f-83d1-aba000012334",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Blue",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Apple and Plum",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Red, and a parrot as free text"
+  ]
+}

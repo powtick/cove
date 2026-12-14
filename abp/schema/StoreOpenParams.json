@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StoreOpenParams.json",
+  "type": "object",
+  "properties": {
+    "protocol_versions": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Protocol versions the bridge's side speaks, preferred first."
+    },
+    "host": {
+      "description": "The host whose store this is (the bridge's `host.id`): another than the one the aggregator opened the link for is refused.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "protocol_versions"
+  ],
+  "description": "Parameters of `store/open`, the first request on a store link."
+}

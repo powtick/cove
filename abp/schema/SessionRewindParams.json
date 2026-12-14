@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionRewindParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "to": {
+      "description": "Preview: rewind to before this turn.",
+      "type": "string"
+    },
+    "preview": {
+      "description": "True for the preview step.",
+      "type": "boolean"
+    },
+    "token": {
+      "description": "Confirm: the preview token.",
+      "type": "string"
+    },
+    "files": {
+      "description": "Confirm: one of the preview's choices. Default `keep`.",
+      "type": "string",
+      "enum": [
+        "restore",
+        "keep"
+      ]
+    },
+    "resend": {
+      "description": "Confirm: send this as a new turn right after rewinding; its `ext` is the input's.",
+      "$ref": "FirstInput.json"
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Parameters of `session/rewind`."
+}

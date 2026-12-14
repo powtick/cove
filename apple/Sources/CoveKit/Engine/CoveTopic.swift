@@ -1,0 +1,139 @@
+import AgentBridgeKit
+import Foundation
+
+/// Known `_cove/watch` topic names (`backend/src/ops/watch.ts`).
+public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, CustomStringConvertible {
+    case sessions
+    case devices
+    case deviceResources = "device_resources"
+    case domain
+    case worktrees
+    case services
+    case tasks
+    case taskRuns = "task_runs"
+
+    public var description: String { rawValue }
+
+    /// Whether this topic requires a `key` parameter (a task id).
+    public var requiresKey: Bool {
+        switch self {
+        case .taskRuns:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Whether the hub replays missed changes from a cursor for this topic.
+    public var supportsReplay: Bool {
+        self != .deviceResources
+    }
+
+    public var watchParamTopic: WatchParams.Subscription.Topic {
+        switch self {
+        case .sessions: return .sessions
+        case .devices: return .devices
+        case .deviceResources: return .deviceResources
+        case .domain: return .domain
+        case .worktrees: return .worktrees
+        case .services: return .services
+        case .tasks: return .tasks
+        case .taskRuns: return .taskRuns
+        }
+    }
+
+    public var unwatchParamTopic: UnwatchParams.Subscription.Topic {
+        switch self {
+        case .sessions: return .sessions
+        case .devices: return .devices
+        case .deviceResources: return .deviceResources
+        case .domain: return .domain
+        case .worktrees: return .worktrees
+        case .services: return .services
+        case .tasks: return .tasks
+        case .taskRuns: return .taskRuns
+        }
+    }
+
+    public init(watchParamTopic: WatchParams.Subscription.Topic) {
+        switch watchParamTopic {
+        case .sessions: self = .sessions
+        case .devices: self = .devices
+        case .deviceResources: self = .deviceResources
+        case .domain: self = .domain
+        case .worktrees: self = .worktrees
+        case .services: self = .services
+        case .tasks: self = .tasks
+        case .taskRuns: self = .taskRuns
+        }
+    }
+
+    public init(watchResultTopic: WatchResult.Subscription.Topic) {
+        switch watchResultTopic {
+        case .sessions: self = .sessions
+        case .devices: self = .devices
+        case .deviceResources: self = .deviceResources
+        case .domain: self = .domain
+        case .worktrees: self = .worktrees
+        case .services: self = .services
+        case .tasks: self = .tasks
+        case .taskRuns: self = .taskRuns
+        }
+    }
+}
+
+/// Unique key identifying a single topic subscription (`topic` + optional `key`).
+public struct TopicKey: Hashable, Sendable, Codable {
+    public let topic: CoveTopic
+    public let key: String?
+
+    public init(topic: CoveTopic, key: String? = nil) {
+        self.topic = topic
+        self.key = key
+    }
+
+    public init(watchResult: WatchResult.Subscription) {
+        self.topic = CoveTopic(watchResultTopic: watchResult.topic)
+        self.key = watchResult.key
+    }
+
+    /// Stable composite key for SQLite storage (`"<topic>"` or `"<topic>:<key>"`).
+    public var storageKey: String {
+        if let key {
+            return "\(topic.rawValue):\(key)"
+        }
+        return topic.rawValue
+    }
+}
+
+extension ChangedParams {
+    /// Subscription key identifying which watched topic this change belongs to, or `nil` for unknown topics.
+    public var topicKey: TopicKey? {
+        switch self {
+        case .sessions: return TopicKey(topic: .sessions)
+        case .devices: return TopicKey(topic: .devices)
+        case .deviceResources: return TopicKey(topic: .deviceResources)
+        case .domain: return TopicKey(topic: .domain)
+        case .worktrees: return TopicKey(topic: .worktrees)
+        case .services: return TopicKey(topic: .services)
+        case .tasks: return TopicKey(topic: .tasks)
+        case .taskRuns(let payload): return TopicKey(topic: .taskRuns, key: payload.key)
+        case .unknown: return nil
+        }
+    }
+
+    /// Cursor attached to this change notification, or `nil` for unknown topics without a valid cursor.
+    public var cursor: Cursor? {
+        switch self {
+        case .sessions(let p): return p.cursor
+        case .devices(let p): return p.cursor
+        case .deviceResources(let p): return p.cursor
+        case .domain(let p): return p.cursor
+        case .worktrees(let p): return p.cursor
+        case .services(let p): return p.cursor
+        case .tasks(let p): return p.cursor
+        case .taskRuns(let p): return p.cursor
+        case .unknown: return nil
+        }
+    }
+}

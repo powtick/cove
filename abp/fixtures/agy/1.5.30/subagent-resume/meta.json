@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "An isolated, completed child is resumed by a second CLI process to check for restart side effects.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a26c82-87ae-7cda-8a3c-25f8ca0e0afd",
+  "notes": [
+    "Separate --conversation --print on an idle child: {\"exit\":0,\"restart\":true,\"settings\":true,\"prompt\":true}. Do not use this path to address active work."
+  ]
+}

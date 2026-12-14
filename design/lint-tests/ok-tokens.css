@@ -1,0 +1,11 @@
+/* expect: H5=0 H6=0 H12=0 H14=0   正对照：生成的设计变量文件，@theme 和 [data-theme] 里可以写色值 */
+@import "tailwindcss";
+@theme static {
+  --color-side: #131416;
+  --color-fill: rgba(255, 255, 255, 0.05);
+  --duration-fast: 150ms;
+}
+[data-theme="light"] {
+  --color-side: #f7f7f8;
+}
+.row { background: var(--color-side); }

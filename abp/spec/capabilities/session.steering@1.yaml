@@ -1,0 +1,68 @@
+id: session.steering
+version: 1.0.0
+status: preview
+level: session
+summary: Add user input to the turn in progress without starting a new turn.
+
+requires: []
+
+adapter_requirements:
+  any:
+    - ["terminal.write", "screen", "input:steer", "transcript"]
+    - ["terminal.write", "screen", "input:steer", "hook:<event>"]
+  conditions:
+    - The same as `session.prompt@1`, with the `steer` step machine.
+
+params_schema: SteeringParams
+params:
+  joins:
+    type: immediate | tool_boundary
+    meaning: When the input joins the turn; `immediate` right away, `tool_boundary` at the agent's next tool call boundary, or else as the next turn.
+
+methods:
+  - session/steer
+notifications: []
+events:
+  - input_updated
+  - item_added
+
+errors:
+  not_working: No turn is running, or `turn` names a turn that is not the current one; the input never lands in the next turn by mistake.
+  interaction_pending: An interaction waits for an answer, or a dialog is on screen (Enter could answer it); nothing is written.
+  stale_request: "`expected_run` is no longer `Session.run.id`."
+
+behavior:
+  - When the agent is not working, `not_working`; with a `turn` that is not the current one, `not_working`.
+  - A pending interaction or a dialog on screen answers `interaction_pending`, and nothing is written.
+  - With `joins = immediate` the delivered `user_message` belongs to the current turn; with `tool_boundary` it belongs to the current turn or the next one, and its `delivery` says which (`steer` or `queued`).
+  - Clients go by `user_message.delivery`.
+  - A failed steer never falls back to a prompt.
+  - Receipts, idempotency and delivery confirmation work as for `session.prompt@1`. A steer can be written before the preceding prompt has its user message. Queue evidence reserves its id without consuming either message.
+
+conformance:
+  suite: packages/conformance/src/capabilities/input.ts
+  cases:
+    - steering needs a running turn; it joins that turn
+  related: []
+  missing:
+    - A pending interaction or a dialog on screen answers `interaction_pending` and nothing is written.
+    - "With `tool_boundary`, an input that lands in the next turn has `delivery = queued`. Covered separately by `adapters/claude-code/test/delivery.test.ts`."
+
+scenarios:
+  - steer-while-working
+  - prompt-and-steer
+  - steer-long-tool
+
+agents:
+  claude-code:
+    mark: ✅
+    note: "`tool_boundary`; the session record has `queued_command`."
+  codex:
+    mark: ✅
+    note: "`immediate`; Enter."
+  agy:
+    mark: ✅
+    note: "`tool_boundary`: Alt+M; the model reads it once the step it is on ends."
+
+degradation:
+  - Without it, clients may offer to send the text as the next prompt once the turn ends (queued with `session.queue@1`), and label it as such; never silently.

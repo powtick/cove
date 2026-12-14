@@ -1,0 +1,254 @@
+/**
+ * What Claude Code writes, and how the decoder treats each kind of it: the
+ * line types of its session record files, the subtypes of `system` lines,
+ * the attachment types, and the hook events. The tables are exhaustive for
+ * the versions recorded in `fixtures/claude-code/`; the adapter test fails
+ * when a recording holds a type that is not listed, so a new type is looked
+ * at before it is decoded or ignored.
+ */
+import { inputMatchText } from "@agent-bridge/adapter";
+import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
+
+/** How a record type is handled. */
+export type Handling =
+  /** Becomes timeline items or turns. */
+  | "timeline"
+  /** Changes the session (settings, title, context, commands, extras). */
+  | "session"
+  /** Says what the agent does (state, interactions, queue). */
+  | "state"
+  /** Bookkeeping or context for the model: read, nothing to show. */
+  | "ignored";
+
+/** Line types of a session record file (`type`). */
+export const LINE_TYPES: Readonly<Record<string, Handling>> = {
+  user: "timeline",
+  assistant: "timeline",
+  system: "timeline",
+  attachment: "timeline",
+  "queue-operation": "state",
+  "permission-mode": "session",
+  "ai-title": "session",
+  "custom-title": "session",
+  mode: "ignored",
+  "atis-latch": "ignored",
+  "last-prompt": "ignored",
+  "agent-name": "ignored",
+  "tools-used": "ignored",
+  "file-history-snapshot": "ignored",
+  "file-history-delta": "ignored",
+  "cost-state": "ignored",
+  "api-request": "ignored",
+  "api-request-shape": "ignored",
+  "api-request-blob": "ignored",
+  summary: "ignored",
+};
+
+/** Subtypes of `system` lines. */
+export const SYSTEM_SUBTYPES: Readonly<Record<string, Handling>> = {
+  turn_duration: "state",
+  compact_boundary: "timeline",
+  local_command: "timeline",
+  informational: "timeline",
+  api_error: "timeline",
+  stop_hook_summary: "timeline",
+};
+
+/** Attachment types (context the agent adds for the model). */
+export const ATTACHMENT_TYPES: Readonly<Record<string, Handling>> = {
+  queued_command: "timeline",
+  goal_status: "session",
+  skill_listing: "session",
+  hook_non_blocking_error: "timeline",
+  environment: "ignored",
+  model: "ignored",
+  date: "ignored",
+  session_context: "ignored",
+  remote_session_change: "ignored",
+  prompt_snapshot: "ignored",
+  deferred_tools_delta: "ignored",
+  deferred_tools_record: "ignored",
+  agent_listing_delta: "ignored",
+  mcp_instructions_delta: "ignored",
+  instructions: "ignored",
+  file: "ignored",
+  plan_mode: "ignored",
+  plan_mode_exit: "ignored",
+  plan_mode_reentry: "ignored",
+  hook_success: "ignored",
+  hook_cancelled: "ignored",
+  hook_permission_decision: "ignored",
+  todo_reminder: "ignored",
+  task_reminder: "ignored",
+};
+
+/** Hook events. */
+export const HOOK_EVENTS: Readonly<Record<string, Handling>> = {
+  SessionStart: "state",
+  UserPromptSubmit: "timeline",
+  PreToolUse: "timeline",
+  PermissionRequest: "timeline",
+  PermissionDenied: "timeline",
+  PostToolUse: "timeline",
+  PostToolUseFailure: "timeline",
+  Notification: "ignored",
+  SubagentStart: "state",
+  SubagentStop: "state",
+  PreCompact: "state",
+  PostCompact: "session",
+  Stop: "state",
+  StopFailure: "timeline",
+  Elicitation: "timeline",
+  ElicitationResult: "timeline",
+  SessionEnd: "state",
+  MessageDisplay: "ignored",
+};
+
+export const str = (value: JsonValue | undefined): string | undefined => (typeof value === "string" ? value : undefined);
+export const num = (value: JsonValue | undefined): number | undefined => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
+export const obj = (value: JsonValue | undefined): JsonObject | undefined => (isJsonObject(value) ? value : undefined);
+
+/** `text` cut to `max` characters, ending in an ellipsis when it was longer. */
+export const shorten = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** Reasoning efforts, lowest first: the order ←/→ move through in the `/model` picker, and the words the records and screens use. */
+export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+/** The effort levels as a regex alternation, for the records and the screens that name one. */
+export const EFFORT_ALTERNATION = EFFORT_LEVELS.join("|");
+/** Permission modes Shift+Tab cycles through, in order. */
+export const CYCLE_MODES = ["default", "acceptEdits", "plan", "auto"] as const;
+/** Permission modes Shift+Tab cycles through when the session started with bypass enabled. */
+export const BYPASS_CYCLE_MODES = [...CYCLE_MODES, "bypassPermissions"] as const;
+const MODE_LABELS = { default: "Manual", acceptEdits: "Accept edits", plan: "Plan", auto: "Auto", bypassPermissions: "Bypass Permissions" };
+const modeChoice = (value: (typeof BYPASS_CYCLE_MODES)[number]) => ({ value, label: MODE_LABELS[value], ...(value === "bypassPermissions" ? { full_access: true } : {}) });
+export const MODE_CHOICES = CYCLE_MODES.map(modeChoice);
+export const BYPASS_MODE_CHOICES = BYPASS_CYCLE_MODES.map(modeChoice);
+
+/** Text between `<tag>` and `</tag>` in a string, if both are there. */
+export function tagged(text: string, tag: string): string | undefined {
+  const start = text.indexOf(`<${tag}>`);
+  if (start < 0) return undefined;
+  const end = text.indexOf(`</${tag}>`, start);
+  if (end < 0) return undefined;
+  return text.slice(start + tag.length + 2, end);
+}
+
+/** Terminal styling escapes removed (local command output keeps them). */
+function plain(text: string): string {
+  return text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "");
+}
+
+/** What a `user` line is. */
+export type UserLine =
+  | { readonly kind: "prompt"; readonly text: string; readonly images: readonly JsonObject[] }
+  | { readonly kind: "command"; readonly text: string; readonly name: string; readonly args: string }
+  | { readonly kind: "command_output"; readonly text: string }
+  | { readonly kind: "interrupt"; readonly tool: boolean }
+  | { readonly kind: "tool_result"; readonly results: readonly JsonObject[]; readonly texts: readonly string[] }
+  | { readonly kind: "context" };
+
+const INTERRUPTED = "[Request interrupted by user";
+
+/** A command line as typed: `/name args`. */
+function commandOf(text: string): { name: string; args: string } | undefined {
+  const name = tagged(text, "command-name");
+  if (name === undefined) return undefined;
+  return { name: name.replace(/^\//, "").trim(), args: (tagged(text, "command-args") ?? "").trim() };
+}
+
+/** Classifies a `user` line. */
+export function userLine(line: JsonObject): UserLine {
+  if (line.isMeta === true || line.isCompactSummary === true || line.isVisibleInTranscriptOnly === true) return { kind: "context" };
+  const message = obj(line.message);
+  const content = message?.content;
+  if (typeof content === "string") return stringLine(content);
+  if (!Array.isArray(content)) return { kind: "context" };
+  const blocks = content.filter(isJsonObject);
+  const results = blocks.filter((b) => b.type === "tool_result");
+  const texts = blocks.flatMap((b) => (b.type === "text" && typeof b.text === "string" ? [b.text] : []));
+  if (results.length > 0) return { kind: "tool_result", results, texts };
+  if (texts.length === 1 && texts[0]!.startsWith(INTERRUPTED)) return { kind: "interrupt", tool: texts[0]!.includes("for tool use") };
+  const images = blocks.filter((b) => b.type === "image");
+  if (texts.length === 0 && images.length === 0) return { kind: "context" };
+  const joined = texts.join("\n");
+  if (images.length === 0) return stringLine(joined);
+  return { kind: "prompt", text: joined, images };
+}
+
+function stringLine(text: string): UserLine {
+  if (text.startsWith(INTERRUPTED)) return { kind: "interrupt", tool: text.includes("for tool use") };
+  const command = commandOf(text);
+  if (command) return { kind: "command", text: `/${command.name}${command.args === "" ? "" : ` ${command.args}`}`, ...command };
+  const bash = tagged(text, "bash-input");
+  if (bash !== undefined) return { kind: "command", text: `!${bash}`, name: "!", args: bash };
+  const stdout = tagged(text, "local-command-stdout") ?? tagged(text, "local-command-stderr");
+  if (stdout !== undefined) return { kind: "command_output", text: plain(stdout).trim() };
+  const bashOut = tagged(text, "bash-stdout");
+  if (bashOut !== undefined) {
+    const err = tagged(text, "bash-stderr") ?? "";
+    return { kind: "command_output", text: plain([bashOut, err].filter((t) => t !== "").join("\n")).trim() };
+  }
+  if (text.startsWith("<local-command-caveat>")) return { kind: "context" };
+  return { kind: "prompt", text, images: [] };
+}
+
+/** A system `local_command` line: a command typed, or its output. */
+export function localCommand(content: string): UserLine {
+  return stringLine(content);
+}
+
+/** The parts of a `<task-notification>` (a background task or sub-agent finished). */
+export interface TaskNotification {
+  readonly event?: string;
+  readonly task?: string;
+  readonly tool_use?: string;
+  readonly status?: string;
+  readonly summary?: string;
+  readonly result?: string;
+}
+
+/** Reads a task notification, if the text is one. */
+export function taskNotification(text: string): TaskNotification | undefined {
+  if (!text.trimStart().startsWith("<task-notification>")) return undefined;
+  const part = (tag: string) => tagged(text, tag)?.trim();
+  return {
+    ...(part("event") === undefined ? {} : { event: part("event")! }),
+    ...(part("task-id") === undefined ? {} : { task: part("task-id")! }),
+    ...(part("tool-use-id") === undefined ? {} : { tool_use: part("tool-use-id")! }),
+    ...(part("status") === undefined ? {} : { status: part("status")! }),
+    ...(part("summary") === undefined ? {} : { summary: part("summary")! }),
+    ...(part("result") === undefined ? {} : { result: part("result")! }),
+  };
+}
+
+/** Normalized text for comparing what a hook and a record say was typed. */
+export function sameText(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Claude Code frames each expanded paste with a pair of tagged lines.
+ * A submission reuses the same id. Split at its openings so a missing
+ * close cannot consume the next paste or strip a quoted, nested example.
+ * A closing line has one final LF at the end or before the next opening,
+ * two before ordinary text. Keep the actual hook and transcript untouched.
+ */
+export function unwrapPastedContent(text: string): string {
+  const opening = /\n\n<pasted_content id="([0-9a-f]{4})">\n/.exec(text);
+  if (!opening) return text;
+  const parts = text.split(opening[0]);
+  const close = `\n</pasted_content id="${opening[1]}">\n`;
+  for (let i = 1; i < parts.length; i++) {
+    const block = parts[i]!;
+    const end = block.indexOf(close);
+    const after = end + close.length;
+    if (end < 0 || (after < block.length && block[after] !== "\n")) return text;
+    parts[i] = block.slice(0, end) + block.slice(after + 1);
+  }
+  return parts.join("");
+}
+
+/** Only delivery matching ignores whitespace differences, image markers and paths. */
+export function recordedMatchText(text: string): string {
+  return inputMatchText(unwrapPastedContent(text));
+}

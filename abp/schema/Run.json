@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Run.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "This agent process; a new process gets a new id."
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "writable": {
+      "type": "boolean",
+      "description": "Whether the bridge can type into it."
+    }
+  },
+  "required": [
+    "id",
+    "started_at",
+    "writable"
+  ],
+  "description": "The agent process currently bridged."
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LifecycleParams.json",
+  "type": "object",
+  "properties": {
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "config": {
+            "type": "array",
+            "items": {
+              "$ref": "ConfigOption.json"
+            },
+            "description": "Launch settings."
+          },
+          "version": {
+            "description": "Version installed here, as the product found out.",
+            "type": "string"
+          },
+          "support": {
+            "$ref": "SupportLevel.json"
+          },
+          "unavailable": {
+            "description": "Why a session cannot be created now.",
+            "type": "object",
+            "properties": {
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "`not_installed`, `hook_missing`, `auth_required`, … (open)."
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "reasons"
+            ]
+          },
+          "external_auth": {
+            "description": "The product can supply credentials for this agent at launch: `session/create` with `external_auth: true` proceeds even when `unavailable.reasons` only names `auth_required`.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "config"
+        ]
+      }
+    }
+  },
+  "required": [
+    "agents"
+  ],
+  "description": "Parameters of `bridge.lifecycle@1`: the agents a session can be created for."
+}

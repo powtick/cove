@@ -1,0 +1,36 @@
+{
+  "description": "Terminal output frames pass through; unknown frame kinds and unknown notifications are skipped; bytes may arrive one at a time.",
+  "steps": [
+    {
+      "do": "receive",
+      "chunk": 1,
+      "frames": [
+        {
+          "kind": 2,
+          "channel": 2,
+          "text": "\u001b[32mok\u001b[0m"
+        },
+        {
+          "kind": 99,
+          "channel": 0,
+          "text": "future"
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "future/notification"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "terminal",
+          "channel": 2,
+          "text": "\u001b[32mok\u001b[0m"
+        }
+      ]
+    }
+  ]
+}

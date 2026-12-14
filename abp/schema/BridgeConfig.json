@@ -1,0 +1,319 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BridgeConfig.json",
+  "type": "object",
+  "properties": {
+    "server": {
+      "description": "How the bridge introduces itself in `initialize`.",
+      "$ref": "ServerInfo.json"
+    },
+    "host": {
+      "description": "This bridge instance; stamped on sessions and summaries.",
+      "$ref": "Host.json"
+    },
+    "protocol_versions": {
+      "description": "Protocol versions spoken, preferred first. Default: the current one.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hook_token": {
+      "description": "Credential for HTTP hooks. Without it all HTTP hook requests are rejected.",
+      "type": "string",
+      "minLength": 1
+    },
+    "hook_url": {
+      "description": "Optional HTTP relay URL. Together with hook_token it supplies LaunchRequest.hooks for each launch.",
+      "type": "string"
+    },
+    "home": {
+      "type": "string",
+      "description": "Home directory of the user the agents run as; adapters derive their file locations from it."
+    },
+    "external_sessions": {
+      "description": "Hooks from sessions the product did not open: `observe` (default) bridges them read-only, `ignore` drops them.",
+      "type": "string",
+      "enum": [
+        "observe",
+        "ignore"
+      ]
+    },
+    "terminal_takeover": {
+      "description": "Offer `bridge.terminal_takeover@1`: the product can attach a verified external terminal.",
+      "type": "boolean"
+    },
+    "installed_hooks": {
+      "description": "Hook events installed globally, by agent id. Default: every hook the agent requires.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "lifecycle": {
+      "description": "Offer `bridge.lifecycle@1` for these agents: the product carries out `launch` and `stop_agent`.",
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Adapter agent id."
+              },
+              "version": {
+                "description": "Version installed here, as the product found out before launching.",
+                "type": "string"
+              },
+              "unavailable": {
+                "description": "Why sessions cannot be created now (`not_installed`, `hook_missing`, `auth_required`, …).",
+                "type": "object",
+                "properties": {
+                  "reasons": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reasons"
+                ]
+              },
+              "external_auth": {
+                "description": "The product can supply credentials for this agent at launch (`session/create` with `external_auth: true` ignores `auth_required`).",
+                "type": "boolean"
+              },
+              "config": {
+                "description": "Launch settings offered.",
+                "type": "array",
+                "items": {
+                  "$ref": "ConfigOption.json"
+                }
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "description": "An agent the product can launch."
+          }
+        }
+      },
+      "required": [
+        "agents"
+      ]
+    },
+    "import": {
+      "description": "Offer `bridge.import@1` for these agents: the product lists directories and reads files when asked.",
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "agents"
+      ]
+    },
+    "extensions": {
+      "description": "Extension methods (`_<ns>/<method>`) the product handles; others answer -32601.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "strict_tested_only": {
+      "description": "Refuse sessions of agent versions that are not tested. Default false.",
+      "type": "boolean"
+    },
+    "allow_untested_writes": {
+      "description": "Allow write capabilities for known agent versions inside the adapter's supported range even when not in its tested list. Default false.",
+      "type": "boolean"
+    },
+    "ping_interval_ms": {
+      "description": "Idle time after which the bridge pings a client. Default 25 000.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ping_timeout_ms": {
+      "description": "Silence after which a client is closed. Default 60 000.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "tail_turns": {
+      "description": "Turns in a snapshot by default. Default 20.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "history_page_turns": {
+      "description": "Turns per `session/history` page by default. Default 20.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "max_item_text": {
+      "description": "Longest text of one bounded field, in bytes; longer ones keep the start and the end. Default 64 KiB.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "stale_after_ms": {
+      "description": "Evidence older than this marks the state as possibly out of date. Default 30 minutes.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "replay_max": {
+      "description": "Most events replayed on a resume; more gives a snapshot. Default 500.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "max_input_bytes": {
+      "description": "Largest input (all parts). Default 256 KiB.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "max_ext_bytes": {
+      "description": "Largest `ext` of one call. Default 16 KiB.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "input_retention": {
+      "description": "Inputs per session remembered for idempotency. Default 1000.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "status_min_interval_ms": {
+      "description": "Shortest interval between `session/status` notifications. Default 250.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "idempotency_ttl_ms": {
+      "description": "How long idempotency keys are remembered. Default 10 minutes.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "startup_timeout_ms": {
+      "description": "Report an unrecognized startup screen this long after launch. Omit to disable the prompt check.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "delivery_timeout_ms": {
+      "description": "An input not confirmed this long after typing becomes `unknown`. Default 15 000.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "queue_max": {
+      "description": "Inputs the bridge holds per session. Default 10.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "permission_hold": {
+      "description": "Hold permission hooks for remote answers. Default `on`.",
+      "type": "string",
+      "enum": [
+        "off",
+        "on"
+      ]
+    },
+    "resize_policy": {
+      "description": "Who decides the terminal size: the local window first (default), or the last client that acted.",
+      "type": "string",
+      "enum": [
+        "local_first",
+        "controller"
+      ]
+    },
+    "history_page": {
+      "description": "Raw records or events per store read while loading a session. Default 500.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "rpc_timeout_ms": {
+      "description": "How long a request to an agent may stay unanswered. Default 30 000.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "transcript_poll_ms": {
+      "description": "Look at session record files this often on `tick`. 0 disables. Default 2000.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "read_chunk": {
+      "description": "Bytes asked for per file read. Default 65 536.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "max_frame_payload": {
+      "description": "Largest frame payload sent or accepted. Default 16 MiB.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "terminal_high_water": {
+      "description": "Terminal bytes in flight to one client above which it skips output until it drains. Default 1 MiB.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "terminal_replay_bytes": {
+      "description": "Recent terminal output kept for an initial picture without a screen snapshot. Default 64 KiB.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "local_input_hold_ms": {
+      "description": "How long a local keystroke holds the terminal. Default 1500.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "local_input_max_wait_ms": {
+      "description": "How long a step machine waits for the local user before giving up. Default 10 000.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
+    "exit_timeout_ms": {
+      "description": "How long a normal exit may take before the product is told to stop the process. Default 10 000.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "server",
+    "home"
+  ],
+  "description": "Bridge engine settings. Adapters and the id generator are passed next to them."
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "InteractionApproveEditedParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "interaction": {
+      "type": "string"
+    },
+    "occurrence": {
+      "type": "string"
+    },
+    "edited_input": {
+      "description": "The edited tool parameters, whole.",
+      "$ref": "JsonValue.json"
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    },
+    "ext": {
+      "description": "Becomes `resolution.ext`.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "session",
+    "interaction",
+    "occurrence",
+    "edited_input"
+  ],
+  "description": "Parameters of `interaction/approve_edited`."
+}

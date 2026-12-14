@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalSpec.json",
+  "type": "object",
+  "properties": {
+    "writable": {
+      "type": "boolean",
+      "description": "Whether the bridge may type into the terminal."
+    },
+    "cols": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "rows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "screen": {
+      "description": "The product feeds screen snapshots (`screen` input).",
+      "type": "boolean"
+    },
+    "local_view": {
+      "description": "The product shows this terminal in a local window (`local_first` resizing).",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "writable",
+    "cols",
+    "rows"
+  ],
+  "description": "The terminal a session runs in."
+}

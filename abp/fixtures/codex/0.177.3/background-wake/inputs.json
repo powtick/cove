@@ -1,0 +1,29 @@
+{
+  "actions": [
+    {
+      "at_ms": 5461,
+      "session": "01a26c74-5243-7df0-a863-b4205b530d33",
+      "action": "paste",
+      "text": "Use exec_command with yield_time_ms=100 once on this exact command: cat ready; echo APPLE. A test host controls this named pipe. Reply STARTED immediately and do not wait or poll.",
+      "bytes": "G1syMDB+VXNlIGV4ZWNfY29tbWFuZCB3aXRoIHlpZWxkX3RpbWVfbXM9MTAwIG9uY2Ugb24gdGhpcyBleGFjdCBjb21tYW5kOiBjYXQgcmVhZHk7IGVjaG8gQVBQTEUuIEEgdGVzdCBob3N0IGNvbnRyb2xzIHRoaXMgbmFtZWQgcGlwZS4gUmVwbHkgU1RBUlRFRCBpbW1lZGlhdGVseSBhbmQgZG8gbm90IHdhaXQgb3IgcG9sbC4bWzIwMX4="
+    },
+    {
+      "at_ms": 5466,
+      "session": "01a26c74-5243-7df0-a863-b4205b530d33",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 16249,
+      "session": "01a26c74-5243-7df0-a863-b4205b530d33",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

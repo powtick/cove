@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StoreRead.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "raw"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "from": {
+          "description": "First `seq` (inclusive); absent: from the first.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "description": "Last `seq` (inclusive); absent: up to the last.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "session"
+      ],
+      "description": "Raw records."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "events"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "from": {
+          "description": "First `seq` (inclusive); absent: from the first.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "description": "Last `seq` (inclusive); absent: up to the last.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "session",
+        "epoch"
+      ],
+      "description": "Events of an epoch."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "term"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "from": {
+          "description": "First `seq` (inclusive); absent: from the first.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "to": {
+          "description": "Last `seq` (inclusive); absent: up to the last.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "session"
+      ],
+      "description": "Terminal log entries."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "turns"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "before_pos": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "kind",
+        "session",
+        "epoch",
+        "limit"
+      ],
+      "description": "A page of the timeline projection."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "summaries"
+        },
+        "query": {
+          "$ref": "SummaryQuery.json"
+        }
+      },
+      "required": [
+        "kind",
+        "query"
+      ],
+      "description": "A page of the summary table."
+    }
+  ],
+  "description": "Parameters of `store/read`: what the bridge reads back from the store the aggregator keeps for it. A read of a session is answered after the records shipped before it are stored."
+}

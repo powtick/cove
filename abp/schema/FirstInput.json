@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "FirstInput.json",
+  "type": "object",
+  "properties": {
+    "input_id": {
+      "type": "string"
+    },
+    "parts": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "InputPart.json"
+      }
+    },
+    "ext": {
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "input_id",
+    "parts"
+  ],
+  "description": "An input to send once the agent is ready."
+}

@@ -1,0 +1,22 @@
+{
+  "search": "Search",
+  "archive": "Archive",
+  "nav": { "new": "New Session" },
+  "picker": "Choose a Device",
+  "offline": "{machine} is offline",
+  "access": "Access",
+  "keep": "Daily backup retention",
+  "running": "{n} running",
+  "revoke": "After revoking, {name} must pair again",
+  "rename": "Rename",
+  "who": "Performed by",
+  "needed": "Must pair again",
+  "state": "needs action",
+  "unseen": "unread",
+  "notifyDone": "Completed",
+  "step": "Closes after one step",
+  "later": "Look again later",
+  "hubVersion": "Hub version",
+  "disk": "Disk",
+  "nodeOffline": "{node} is offline"
+}

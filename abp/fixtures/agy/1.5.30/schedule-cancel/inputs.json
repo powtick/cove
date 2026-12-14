@@ -1,0 +1,89 @@
+{
+  "actions": [
+    {
+      "at_ms": 8870,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "paste",
+      "text": "Call the schedule tool now exactly once with CronExpression '*/5 * * * *', Prompt AGY-ORCHARD-CRON. This is a disposable test. Report the task id immediately. Do not wait and do not use run_command.",
+      "bytes": "G1syMDB+Q2FsbCB0aGUgc2NoZWR1bGUgdG9vbCBub3cgZXhhY3RseSBvbmNlIHdpdGggQ3JvbkV4cHJlc3Npb24gJyovNSAqICogKiAqJywgUHJvbXB0IEFHWS1PUkNIQVJELUNST04uIFRoaXMgaXMgYSBkaXNwb3NhYmxlIHRlc3QuIFJlcG9ydCB0aGUgdGFzayBpZCBpbW1lZGlhdGVseS4gRG8gbm90IHdhaXQgYW5kIGRvIG5vdCB1c2UgcnVuX2NvbW1hbmQuG1syMDF+"
+    },
+    {
+      "at_ms": 8881,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 18139,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "type",
+      "text": "/tasks",
+      "bytes": "L3Rhc2tz"
+    },
+    {
+      "at_ms": 18151,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 18174,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "keys",
+      "keys": [
+        "k"
+      ],
+      "bytes": "aw=="
+    },
+    {
+      "at_ms": 18237,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 18241,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 23244,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 28245,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "type",
+      "text": "/quit",
+      "note": "exit command",
+      "bytes": "L3F1aXQ="
+    },
+    {
+      "at_ms": 28246,
+      "session": "01a26c74-450c-7cfa-b672-bff3b2096aaa",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    }
+  ]
+}

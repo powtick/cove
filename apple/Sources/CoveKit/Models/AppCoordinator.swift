@@ -1,0 +1,421 @@
+import Foundation
+import Observation
+
+#if canImport(UIKit)
+    import UIKit
+#endif
+
+/// Top-level `@MainActor` coordinator owning ``AppStore``, persisted ``DomainStore``,
+/// offline ``DomainCacheStore``, ``LocalConfigStore``, live ``DomainRuntime`` instances,
+/// and open ``SessionDetailModel`` controllers.
+///
+/// Keeps all networking, persistence, and `AgentBridgeKit` integration inside `CoveKit`
+/// so `apple/App/` remains strictly presentation-only (code rule C11).
+@MainActor
+@Observable
+public final class AppCoordinator {
+    public let appStore: AppStore
+    public let configStore: LocalConfigStore
+    public let domainStore: DomainStore
+
+    public private(set) var preferences: LocalPreferences = LocalPreferences()
+    public private(set) var isBootstrapped = false
+    /// A pairing sheet is asked for from a domain notice; `RootView` presents it and clears it.
+    public var wantsPairing = false
+    public var retainedEndedSessions: Set<ScopedSessionID> = []
+    public var unknownRequest: UnknownRequestNotice?
+    public var notifyPrefsByDomain: [String: NotifyPrefs] = [:]
+    internal var liveResourceDomainIDs = Set<String>()
+    public var deviceResourcesLive: Bool { !liveResourceDomainIDs.isEmpty }
+    public var lastActionError: String?
+    #if canImport(CryptoKit)
+        @ObservationIgnored var pushRegistrations: [String: PushRegistration] = [:]
+    #endif
+    @ObservationIgnored internal var closingSessions: Set<ScopedSessionID> = []
+    @ObservationIgnored internal var newSessionModel: NewSessionModel?
+
+    public var appVersion: String { clientVersion }
+
+    private let cache: (any DomainCacheStore)?
+    private let wsTransport: any WebSocketTransport
+    internal let httpTransport: (any HTTPTransport)?
+    internal let fileTransferClient: FileTransferClient?
+    internal let clientVersion: String
+    private let localDeviceLabel: String
+    internal let clientInfo: CoveClientInfo
+
+    internal var runtimes: [String: DomainRuntime] = [:]
+    @ObservationIgnored private var readingPositions: [ScopedSessionID: SessionReadingPosition] = [:]
+    @ObservationIgnored internal var openSessions: [ScopedSessionID: SessionDetailModel] = [:]
+    internal var bootstrappedDomains: Set<String> = []
+    private var startRequested = false
+
+    public init(
+        appStore: AppStore = AppStore(),
+        credentialStore: any CredentialStore,
+        cache: (any DomainCacheStore)? = nil,
+        configStore: LocalConfigStore = LocalConfigStore(),
+        wsTransport: any WebSocketTransport,
+        httpTransport: (any HTTPTransport)? = nil,
+        clientVersion: String = "0.1.0",
+        localDeviceLabel: String = "iPhone"
+    ) {
+        self.appStore = appStore
+        self.cache = cache
+        self.configStore = configStore
+        self.domainStore = DomainStore(credentials: credentialStore, cache: cache, configStore: configStore)
+        self.wsTransport = wsTransport
+        self.httpTransport = httpTransport
+        self.fileTransferClient = httpTransport.map { FileTransferClient(transport: $0) }
+        self.clientVersion = clientVersion
+        self.localDeviceLabel = localDeviceLabel
+        self.clientInfo = Self.makeClientInfo(version: clientVersion, deviceName: localDeviceLabel)
+    }
+
+    /// Builds the `ClientInfo` sent on `POST /auth/pair` (`api.md` §5.1). iOS sends no hardware id.
+    private static func makeClientInfo(version: String, deviceName: String) -> CoveClientInfo {
+        #if canImport(UIKit)
+            let platform: CoveClientInfo.Platform =
+                UIDevice.current.userInterfaceIdiom == .pad ? .ipados : .ios
+        #else
+            let platform: CoveClientInfo.Platform = .ios
+        #endif
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        return CoveClientInfo(
+            kind: .ios,
+            appVersion: version,
+            deviceName: deviceName,
+            platform: platform,
+            osVersion: "\(os.majorVersion).\(os.minorVersion)"
+        )
+    }
+
+    #if canImport(Security) && canImport(CryptoKit)
+        /// Creates the default production iOS coordinator backed by Keychain, SQLite cache, and pinned URLSession.
+        public static func makeLive(clientVersion: String? = nil, localDeviceLabel: String = "iPhone")
+            -> AppCoordinator
+        {
+            let resolvedVersion =
+                clientVersion
+                ?? (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
+                ?? "0.1.0"
+            let config = LocalConfigStore()
+            let keychain = KeychainCredentialStore()
+            var sqliteCache: (any DomainCacheStore)?
+            #if canImport(SQLite3)
+                if let dir = try? SQLiteDomainCacheStore.defaultCacheDirectory() {
+                    let dbURL = dir.appendingPathComponent("domains.sqlite")
+                    sqliteCache = try? SQLiteDomainCacheStore(fileURL: dbURL)
+                }
+            #endif
+            let http = URLSessionHTTPTransport()
+            let ws = URLSessionWebSocketTransport()
+            return AppCoordinator(
+                credentialStore: keychain,
+                cache: sqliteCache,
+                configStore: config,
+                wsTransport: ws,
+                httpTransport: http,
+                clientVersion: resolvedVersion,
+                localDeviceLabel: localDeviceLabel
+            )
+        }
+    #endif
+
+    /// Loads persisted preferences, domains, and offline caches, then starts live hub connections. Only after the
+    /// saved domains are in place does `isBootstrapped` turn true, so a launch link is routed with them loaded.
+    public func start() async {
+        guard !startRequested else { return }
+        startRequested = true
+
+        preferences = await configStore.load()
+        let selection = preferences.selectedDomainID
+
+        if let devConfig = DevBootstrapConfig.fromEnvironment() {
+            await seedDevDomainIfNeeded(devConfig)
+        }
+
+        let savedDomains = (try? await domainStore.domains()) ?? []
+        for record in savedDomains {
+            do {
+                let credential = try await domainStore.credential(for: record.id)
+                // Share an existing push key on first launch after upgrade, even while offline.
+                if credential != nil { _ = try? await domainStore.pushKey(domainID: record.id) }
+                await attachDomain(record, credential: credential)
+            } catch {
+                // The Keychain could not be read (another machine, a reset one): keep the domain, connect nothing,
+                // and let the user pair again. A revoked pairing is a different event and still removes it.
+                await attachDomain(record, credential: nil, connect: false)
+                appStore.domain(id: record.id)?.credentialUnreadable = true
+            }
+        }
+        if let selection { appStore.select(selection) }
+        await persistSelection()
+        isBootstrapped = true
+    }
+
+    /// Asks `RootView` to present the pairing sheet (a domain notice's Pair Again).
+    public func requestPairing() {
+        wantsPairing = true
+    }
+
+    /// Connects or re-attaches a domain record with its bearer credential and hydrates its cache.
+    public func attachDomain(_ record: DomainRecord, credential: DomainCredential?, connect: Bool = true) async {
+        let model = appStore.domain(id: record.id) ?? DomainModel(record: record)
+        model.record = record
+        appStore.upsert(model)
+
+        if let cache, let partition = try? await cache.loadPartition(hubID: record.id) {
+            model.hydrate(from: partition)
+        }
+
+        let runtime = DomainRuntime(
+            model: model,
+            credential: credential,
+            domainStore: domainStore,
+            cache: cache,
+            clientVersion: clientVersion,
+            transport: wsTransport,
+            httpTransport: httpTransport,
+            onEvent: { [weak self] event in
+                self?.handleDomainEvent(domainID: record.id, event: event)
+            }
+        )
+        runtimes[record.id] = runtime
+
+        for (topicKey, cursor) in model.cursors where topicKey.topic.supportsReplay {
+            await runtime.client.updateTopicCursor(cursor, for: topicKey)
+        }
+        if connect { await runtime.client.start() }
+    }
+
+    /// Retries connecting a domain immediately (e.g. from the unreachable-hub banner).
+    public func retryDomain(id domainID: String) async {
+        guard let runtime = runtimes[domainID], appStore.domain(id: domainID)?.credentialUnreadable != true else {
+            return
+        }
+        await runtime.client.start()
+    }
+
+    /// Returns the live ``DomainClient`` for a domain, if attached.
+    public func client(for domainID: String) -> DomainClient? {
+        runtimes[domainID]?.client
+    }
+
+    /// Returns (creating if needed) the ``SessionDetailModel`` for an open session.
+    public func detailModel(for scopedID: ScopedSessionID) -> SessionDetailModel? {
+        if let existing = openSessions[scopedID] { return existing }
+        guard let runtime = runtimes[scopedID.domainID] else { return nil }
+        let model = SessionDetailModel(
+            scopedID: scopedID, client: runtime.client, domainModel: runtime.model,
+            fileTransfer: fileTransferClient, localDeviceLabel: localDeviceLabel)
+        model.modelMenu.coordinator = self
+        model.draftText = preferences.drafts[scopedID.storageKey] ?? ""
+        model.readingPosition = readingPositions.removeValue(forKey: scopedID)
+        openSessions[scopedID] = model
+        return model
+    }
+
+    /// Releases a session detail model once dismissed and clears in-place archive retention.
+    public func releaseDetailModel(for scopedID: ScopedSessionID) async {
+        retainedEndedSessions.remove(scopedID)
+        if let model = openSessions.removeValue(forKey: scopedID) {
+            readingPositions[scopedID] = model.readingPosition
+            async let unsubscribe: Void = model.unsubscribe()
+            await persistDraft(model.draftText, key: scopedID.storageKey)
+            await unsubscribe
+        }
+    }
+
+    /// Menu selections take effect on the main actor before their disk write. A draft or
+    /// settings save already in flight can return a snapshot from before the last tap.
+    private func applySavedPreferences(_ stored: LocalPreferences) {
+        var updated = stored
+        updated.lastModels = preferences.lastModels
+        if preferences != updated { preferences = updated }
+    }
+
+    func rememberModel(_ item: ModelSelection, for agent: String) {
+        guard preferences.lastModels?[agent] != item else { return }
+        preferences.recordModel(item, for: agent)
+        Task {
+            guard preferences.lastModels?[agent] == item else { return }
+            _ = await configStore.update { $0.recordModel(item, for: agent) }
+        }
+    }
+
+    /// Persists a draft string (per session or `"new"` for the new-session composer).
+    public func persistDraft(_ text: String, key: String) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let draft = trimmed.isEmpty ? nil : text
+        guard preferences.drafts[key] != draft else { return }
+        applySavedPreferences(await configStore.update { $0.drafts[key] = draft })
+    }
+
+    /// All domains stay connected. Switching reuses their subscriptions.
+    public func selectDomain(_ domainID: String) async {
+        guard appStore.domain(id: domainID) != nil else { return }
+        if appStore.selectedDomainID != domainID {
+            appStore.select(domainID)
+            selectionDidChange()
+        }
+        await persistSelection()
+    }
+
+    private func selectionDidChange() {
+        if let selected = appStore.selectedDomainID { runtimes[selected]?.refreshProfile() }
+        lastActionError = nil
+        if let draft = newSessionModel, !draft.isCreating { draft.open(from: .home) }
+    }
+
+    private func persistSelection() async {
+        let selected = appStore.selectedDomainID
+        guard preferences.selectedDomainID != selected else { return }
+        preferences.selectedDomainID = selected
+        applySavedPreferences(await configStore.update { $0.selectedDomainID = selected })
+    }
+
+    /// Remembers the agent a new session started with: the new-session page's next default.
+    public func rememberLastAgent(_ agent: String) async {
+        applySavedPreferences(await configStore.update { $0.lastAgent = agent })
+    }
+
+    /// Updates and persists the local appearance preference (`system`, `light`, or `dark`).
+    public func setAppearance(_ appearance: AppearancePreference) async {
+        applySavedPreferences(await configStore.update { $0.appearance = appearance })
+    }
+
+    /// Returns whether any domain currently in scope has an unseen failed scheduled task run.
+    public var hasFailedScheduledTask: Bool {
+        appStore.scopedDomains.contains(where: \.hasTaskFailure)
+    }
+
+    /// Returns whether any domain currently in scope has a device/hub error dot (`design/modules.md` §1, §4).
+    public var hasDeviceModuleError: Bool {
+        appStore.scopedDomains.contains(where: \.hasError)
+    }
+
+    /// Returns the most urgent status dot across domains NOT currently selected (for the multi-domain switcher).
+    public var otherDomainsUrgentDot: SessionDotState {
+        guard let selected = appStore.selectedDomainID else { return .none }
+        let dots = appStore.domains.filter { $0.id != selected }.map(\.domainMenuDot)
+        return SessionStatusRules.mostUrgent(in: dots)
+    }
+
+    // MARK: Private Event Routing & Initial Topic Bootstrap
+
+    private func handleDomainEvent(domainID: String, event: DomainClientEvent) {
+        switch event {
+        case .stateChanged(.credentialRevoked), .closing(.credentialRevoked, _):
+            Task { [weak self] in
+                await self?.dropRevokedDomain(id: domainID)
+            }
+        default:
+            break
+        }
+        if case .connected = event {
+            Task { [weak self] in
+                await self?.bootstrapTopicsIfNeeded(domainID: domainID)
+            }
+        }
+        if case .topicChanged(.sessions(let payload)) = event {
+            // Retain an ended session in place while the user is actively viewing it.
+            if let active = appStore.activeSessionID, active.domainID == domainID {
+                if let updated = payload.upserts?.first(where: { $0.summary.id == active.sessionID }),
+                    updated.archivedAt != nil
+                {
+                    retainedEndedSessions.insert(active)
+                }
+            }
+        }
+        for (scopedID, detail) in openSessions where scopedID.domainID == domainID {
+            Task { await detail.handleEvent(event) }
+        }
+    }
+
+    /// Drops a domain whose pairing the hub revoked (`design/modules.md` §5); its runtime has already cleared the
+    /// stored record, credential and cache.
+    private func dropRevokedDomain(id domainID: String) async {
+        guard runtimes[domainID] != nil || appStore.domain(id: domainID) != nil else { return }
+        // Its runtime has already cleared the stored record, credential and cache as it was revoked.
+        await discardDomain(id: domainID) {}
+    }
+
+    /// Removes every live trace of a domain on this client: the connection first, then `removal` (its stored
+    /// record, credential and cache), then the preferences and list entries that named it.
+    func discardDomain(id domainID: String, removal: () async -> Void) async {
+        if let runtime = runtimes.removeValue(forKey: domainID) {
+            runtime.cancelAllRefetches()
+            await runtime.client.disconnect()
+            runtime.model.account.clear()
+        }
+        bootstrappedDomains.remove(domainID)
+        liveResourceDomainIDs.remove(domainID)
+        notifyPrefsByDomain.removeValue(forKey: domainID)
+        #if canImport(CryptoKit)
+            pushRegistrations.removeValue(forKey: domainID)
+        #endif
+
+        readingPositions = readingPositions.filter { $0.key.domainID != domainID }
+        let affectedSessions = openSessions.keys.filter { $0.domainID == domainID }
+        for scopedID in affectedSessions {
+            openSessions.removeValue(forKey: scopedID)
+        }
+        retainedEndedSessions = retainedEndedSessions.filter { $0.domainID != domainID }
+        if unknownRequest?.domainID == domainID {
+            unknownRequest = nil
+        }
+
+        await removal()
+        applySavedPreferences(await configStore.load())
+        let wasSelected = appStore.selectedDomainID == domainID
+        appStore.removeDomain(id: domainID)
+        if wasSelected { selectionDidChange() }
+        await persistSelection()
+    }
+
+    private func bootstrapTopicsIfNeeded(domainID: String) async {
+        guard let runtime = runtimes[domainID] else { return }
+        // A cached cursor can replay deltas, but each new connection also confirms the full address list.
+        runtime.startRefetch(for: TopicKey(topic: .domain))
+        if !bootstrappedDomains.contains(domainID) {
+            bootstrappedDomains.insert(domainID)
+            let coreTopics: [TopicKey] = [
+                TopicKey(topic: .domain),
+                TopicKey(topic: .devices),
+                TopicKey(topic: .worktrees),
+                TopicKey(topic: .sessions),
+                TopicKey(topic: .services),
+                TopicKey(topic: .tasks),
+            ]
+            for key in coreTopics where key.topic != .domain && runtime.model.cursors[key] == nil {
+                runtime.startRefetch(for: key)
+            }
+            await runtime.waitForPendingRefetches()
+            var watchList = coreTopics.map { key in
+                (key: key, after: runtime.model.cursors[key], live: Optional<Bool>.none)
+            }
+            watchList.append(
+                (key: TopicKey(topic: .deviceResources), after: nil, live: liveResourceDomainIDs.contains(domainID)))
+            await runtime.client.watch(watchList)
+        }
+        if let hosts = try? await runtime.client.listHosts() {
+            runtime.model.replaceHosts(hosts)
+        }
+    }
+
+    private func seedDevDomainIfNeeded(_ config: DevBootstrapConfig) async {
+        guard case .valid(let target) = ConnectLink.parse(config.connectLink),
+            let fingerprint = Fingerprint(strictBase64: target.fingerprint)
+        else {
+            return
+        }
+        let record = DomainRecord(
+            id: target.hubID,
+            name: config.domainName,
+            addresses: target.addrs,
+            fingerprint: fingerprint
+        )
+        try? await domainStore.upsert(record, credential: DomainCredential(token: config.bearerToken))
+    }
+}

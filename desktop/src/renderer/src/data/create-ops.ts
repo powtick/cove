@@ -1,0 +1,190 @@
+// New-session creation over `_cove/session/create` (docs/architecture/api.md §3.2): the new-session page's target
+// as the place (an existing checkout, a new worktree made with the session, a plain directory), the branches the
+// new-worktree form picks from, importing a project, dynamic launch config, the worktree a failed start kept
+// (`worktree_created_session_failed`), and `result_unknown` reconciliation.
+
+import type { InputPart } from "@agent-bridge/protocol";
+import { type CoveWorkspace, type OpParams, type OpResult, type Worktree, WorktreeSchema } from "@cove/backend/ops";
+import type { Target } from "../shared";
+import { call, PAGE_LIMIT } from "./cove";
+import type { HubDataRuntime } from "./hub";
+import { CoveError } from "./link";
+import type { IdGenerator } from "./session-actions";
+import { branchName, projectName, scoped, targetOfWorkspace } from "./view";
+
+export type CreatePlace = OpParams<"session/create">["place"];
+export type CreateSessionResult = OpResult<"session/create">;
+
+/** Joins a directory `base` and child `name` on a node path. */
+export function joinNodePath(base: string, name: string): string {
+  if (!base || base === "/") return `/${name}`;
+  return `${base.replace(/\/+$/, "")}/${name}`;
+}
+
+/** Returns the parent directory of `path`, or null when already at the root. */
+export function parentNodePath(path: string): string | null {
+  const clean = path.replace(/\/+$/, "");
+  if (!clean || clean === "/") return null;
+  const slash = clean.lastIndexOf("/");
+  if (slash <= 0) return "/";
+  return clean.slice(0, slash);
+}
+
+/** The project a place names on a device: by its id where it has one (two may share a name), else by its name. */
+export function workspaceFor(workspaces: Iterable<CoveWorkspace>, device: string, place: { readonly repo: string; readonly project?: string | undefined }): CoveWorkspace | undefined {
+  for (const ws of workspaces) if (ws.device === device && (place.project !== undefined ? ws.id === place.project : projectName(ws) === place.repo)) return ws;
+  return undefined;
+}
+
+/**
+ * Where the new-session page's target runs (`_cove/session/create`'s `place`): a checkout by its id, a plain directory
+ * by its project, a new worktree with its name and branch (made with the session). Null when the device has no such
+ * project or checkout (any more).
+ */
+export function placeFor(workspaces: Iterable<CoveWorkspace>, device: string, target: Target): CreatePlace | null {
+  const ws = workspaceFor(workspaces, device, target);
+  if (!ws) return null;
+  const { fresh } = target;
+  if (fresh) {
+    if (ws.kind !== "git") return null;
+    const branch = fresh.mode === "new" ? { new: fresh.branch, ...(fresh.base ? { base: fresh.base } : {}) } : { existing: fresh.branch };
+    return { new_worktree: { workspace: ws.id, name: fresh.name, branch } };
+  }
+  if (ws.kind !== "git") return { workspace: ws.id };
+  const tree = ws.worktrees.find((wt) => branchName(wt) === target.branch);
+  return tree ? { worktree: tree.id } : null;
+}
+
+/** Every branch of a git project, in `repo/branches`' order (local ones, then remote ones as `<remote>/<branch>`). */
+export async function branchesOp(runtime: HubDataRuntime, hubId: string, workspace: string, { limit = PAGE_LIMIT }: { limit?: number } = {}): Promise<{ branches: string[]; remote: string[] }> {
+  const link = runtime.link(hubId);
+  if (!link?.ready) throw new CoveError("not_connected");
+  const branches: string[] = [];
+  const remote: string[] = [];
+  let after: string | undefined;
+  do {
+    const page = await call(link, "repo/branches", { workspace, limit, ...(after === undefined ? {} : { after }) });
+    for (const b of page.items) (b.remote === undefined ? branches : remote).push(b.name);
+    after = page.next;
+  } while (after !== undefined);
+  return { branches, remote };
+}
+
+export interface BrowseEntry {
+  readonly name: string;
+  readonly path: string;
+  readonly isRepo: boolean;
+  /** A project on the device already. */
+  readonly imported?: boolean;
+}
+
+export interface BrowsePage {
+  readonly path: string;
+  readonly imported?: boolean;
+  readonly items: readonly BrowseEntry[];
+  readonly next?: string;
+}
+
+/** Lists directories on a node via `_cove/fs/browse` (starts at home directory when `path` is omitted). */
+export async function browseFoldersOp(runtime: HubDataRuntime, hubId: string, deviceId: string, options: { path?: string; after?: string; limit?: number } = {}): Promise<BrowsePage> {
+  const link = runtime.link(hubId);
+  if (!link?.ready) throw new CoveError("not_connected");
+  const res = await call(link, "fs/browse", {
+    device: deviceId,
+    ...(options.path ? { path: options.path } : {}),
+    ...(options.after ? { after: options.after } : {}),
+    ...(options.limit ? { limit: options.limit } : {}),
+  });
+  return {
+    path: res.path,
+    imported: res.workspace !== undefined,
+    items: res.items.map((item) => ({ name: item.name, path: joinNodePath(res.path, item.name), isRepo: item.is_repo, imported: item.workspace !== undefined })),
+    ...(res.next === undefined ? {} : { next: res.next }),
+  };
+}
+
+/** Registers a directory or Git repository on a node via `_cove/repo/add` and returns the created workspace. */
+export async function addRepoOp(runtime: HubDataRuntime, hubId: string, deviceId: string, path: string): Promise<CoveWorkspace> {
+  const link = runtime.link(hubId);
+  if (!link?.ready) throw new CoveError("not_connected");
+  const res = await call(link, "repo/add", { device: deviceId, path });
+  return res.workspace;
+}
+
+/**
+ * Where “Import Project…” finds folders (components §11): one level of a folder (`undefined`: the device's home), and adding
+ * one as a project. A level may say it has no parent (nothing above it is offered, nor the level itself) and whether it
+ * is a project already. Keep one per device (its identity reloads the browser).
+ */
+export interface FolderSource<T> {
+  browse(path: string | undefined, after?: string): Promise<BrowsePage & { readonly parent?: string | null }>;
+  add(path: string): Promise<T>;
+}
+
+/** Browses and imports projects on one device through the hub. */
+export function hubFolders(runtime: HubDataRuntime, hubId: string, deviceId: string): FolderSource<Target> {
+  return {
+    browse: (path, after) => browseFoldersOp(runtime, hubId, deviceId, { ...(path ? { path } : {}), ...(after ? { after } : {}) }),
+    add: async (path) => targetOfWorkspace(hubId, await addRepoOp(runtime, hubId, deviceId, path)),
+  };
+}
+
+const DEFAULT_IDS: IdGenerator = { next: () => crypto.randomUUID() };
+
+/** A chat message already has its outbox id. A terminal command gets an id at creation. */
+export function firstInputOf(text: string, uploaded: readonly InputPart[], inputId?: string) {
+  const firstParts = [...(text ? [{ type: "text" as const, text }] : []), ...uploaded];
+  if (!firstParts.length) return;
+  return { firstParts, ...(inputId ? { firstInputId: inputId } : {}) };
+}
+
+export interface CreateSessionInput {
+  readonly hubId: string;
+  readonly device: string;
+  readonly agent: string;
+  readonly form?: "terminal";
+  readonly place: CreatePlace;
+  readonly config?: Readonly<Record<string, string>>;
+  readonly service?: string | null;
+  readonly firstInputId?: string;
+  readonly firstParts?: readonly InputPart[];
+  readonly requestId?: string;
+  readonly ids?: IdGenerator;
+}
+
+export type CreateSessionOutcome =
+  | { readonly ok: true; readonly scopedId: string; readonly face: "chat" | "terminal"; readonly result: CreateSessionResult; readonly requestId: string }
+  | { readonly ok: false; readonly kind: "worktree_created"; readonly worktree: Worktree }
+  | { readonly ok: false; readonly kind: "failed"; readonly error: unknown; readonly requestId: string };
+
+/** Calls `_cove/session/create` directly on `runtime`; testable in process against MockHub. */
+export async function createSessionOp(runtime: HubDataRuntime, input: CreateSessionInput): Promise<CreateSessionOutcome> {
+  const link = runtime.link(input.hubId);
+  if (!link?.ready) return { ok: false, kind: "failed", error: new CoveError("not_connected"), requestId: input.requestId ?? "" };
+  const ids = input.ids ?? DEFAULT_IDS;
+  const requestId = input.requestId ?? ids.next();
+  const firstInput = input.firstParts && input.firstParts.length > 0 ? { input_id: input.firstInputId ?? ids.next(), parts: [...input.firstParts] } : undefined;
+  const configEntries = input.config ? Object.entries(input.config).filter(([, v]) => v !== "") : [];
+  try {
+    const result = await link.launches.run(requestId, undefined, () =>
+      call(link, "session/create", {
+        request_id: requestId,
+        device: input.device,
+        agent: input.agent,
+        ...(input.form ? { form: input.form } : {}),
+        place: input.place,
+        ...(input.service ? { service: input.service } : {}),
+        ...(configEntries.length > 0 ? { config: Object.fromEntries(configEntries) } : {}),
+        ...(firstInput ? { first_input: firstInput } : {}),
+      }),
+    );
+    const face = input.form === "terminal" ? "terminal" : "chat";
+    return { ok: true, scopedId: scoped(input.hubId, result.session.id), face, result, requestId };
+  } catch (error) {
+    if (error instanceof CoveError && error.name === "worktree_created_session_failed") {
+      const parsed = WorktreeSchema.safeParse(error.data.worktree);
+      if (parsed.success) return { ok: false, kind: "worktree_created", worktree: parsed.data };
+    }
+    return { ok: false, kind: "failed", error, requestId };
+  }
+}

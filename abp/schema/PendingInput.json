@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PendingInput.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The client's `input_id`."
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "kind": {
+      "type": "string",
+      "description": "`prompt` (a new turn; also slash commands and agent actions that type into the agent) or `steer` (into the running turn). Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `prompt`.",
+      "examples": [
+        "prompt",
+        "steer"
+      ]
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "$ref": "InputPart.json"
+      },
+      "description": "What is typed. A slash command is the text `/name args`."
+    },
+    "state": {
+      "$ref": "InputState.json"
+    },
+    "retryable": {
+      "description": "This failed prompt can be put back at the head of the queue with input/resume. Nothing reached the terminal.",
+      "type": "boolean"
+    },
+    "position": {
+      "description": "Place in the bridge's queue, from 1; only while `queued`.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "item": {
+      "description": "The user message it became, once delivered.",
+      "type": "string"
+    },
+    "error": {
+      "description": "For `failed` and `unknown`: why.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "message"
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "ext": {
+      "description": "Extension data of the request that sent it, verbatim; `input/update` keeps it.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "id",
+    "rev",
+    "kind",
+    "parts",
+    "state",
+    "created_at",
+    "updated_at"
+  ],
+  "description": "An input the bridge accepted, until it is over. Only the bridge changes it."
+}

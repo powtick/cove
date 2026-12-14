@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Turn.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Turn id: the native one when there is one, else derived by the decoder."
+    },
+    "pos": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Sort key: the `seq` of the `turn_started` event in this epoch. Set by the bridge."
+    },
+    "initiator": {
+      "description": "Who started the turn: the user, or `system` for a background task waking the agent.",
+      "$ref": "Actor.json"
+    },
+    "wake": {
+      "description": "The background notification that started this turn, when known.",
+      "$ref": "TurnWake.json"
+    },
+    "input": {
+      "description": "The client input that started it, when matched.",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "TurnStatus.json"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "interrupt": {
+      "description": "The first interrupt requested for this turn. Its status still comes from the agent.",
+      "$ref": "OperationRequest.json"
+    },
+    "stop_reason": {
+      "description": "Why the agent stopped: `end_turn`, `max_tokens`, `refusal`, `cancelled`, `error`, … (open).",
+      "type": "string"
+    },
+    "error": {
+      "description": "For `failed`: why.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "message"
+      ]
+    },
+    "usage": {
+      "$ref": "TurnUsage.json"
+    },
+    "duration_ms": {
+      "description": "Duration as the agent recorded it; never computed from timestamps.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ext": {
+      "description": "Extension data: the `ext` of the client input that started the turn.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "id",
+    "pos",
+    "initiator",
+    "status",
+    "started_at"
+  ],
+  "description": "One cycle of input and the agent's work on it. Every item belongs to one."
+}

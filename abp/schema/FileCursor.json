@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "FileCursor.json",
+  "type": "object",
+  "properties": {
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Bytes read so far."
+    },
+    "ident": {
+      "description": "Fingerprint of the file's first record, to notice a replaced file.",
+      "type": "string"
+    },
+    "file_id": {
+      "description": "Platform file identity (inode or the like) from `stat_file`.",
+      "type": "string"
+    },
+    "role": {
+      "description": "The role the file is read in, as its raw records are labelled (`subagent:<key>`, `segment`, `watch`, …); absent for the session's main record file. A restart follows the file in it again.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "offset"
+  ],
+  "description": "Where reading a session record file stands."
+}

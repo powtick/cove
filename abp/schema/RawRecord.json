@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RawRecord.json",
+  "type": "object",
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Position in the session's raw log; strictly increasing."
+    },
+    "channel": {
+      "$ref": "RawChannel.json"
+    },
+    "observed_at": {
+      "description": "When the bridge observed it (the product's clock), RFC 3339 UTC.",
+      "type": "string"
+    },
+    "label": {
+      "description": "Label within the channel: hook event, OSC state, screen rule and version (`permission@3`), input kind, file role, or a marker such as `file_reset` and `record_dropped`.",
+      "type": "string"
+    },
+    "data": {
+      "$ref": "RawData.json"
+    },
+    "term_seq": {
+      "description": "The terminal log's `seq` at that moment, to line the record up with the terminal picture.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "file": {
+      "description": "For `transcript`: the file and the byte offset the record starts at.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "path",
+        "offset"
+      ]
+    }
+  },
+  "required": [
+    "seq",
+    "channel",
+    "data"
+  ],
+  "description": "One entry of the raw record plane: append-only, never rewritten."
+}

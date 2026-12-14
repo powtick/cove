@@ -1,0 +1,1390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BridgeInput.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "open_session"
+        },
+        "spec": {
+          "$ref": "SessionSpec.json"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "spec",
+        "now_ms"
+      ],
+      "description": "Start (or resume, after a restart) bridging a session."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "take_over_terminal"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        },
+        "native_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run": {
+          "type": "string",
+          "minLength": 1
+        },
+        "terminal": {
+          "type": "object",
+          "properties": {
+            "writable": {
+              "type": "boolean",
+              "const": true
+            },
+            "cols": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "rows": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "screen": {
+              "description": "The product feeds screen snapshots (`screen` input).",
+              "type": "boolean"
+            },
+            "local_view": {
+              "description": "The product shows this terminal in a local window (`local_first` resizing).",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "writable",
+            "cols",
+            "rows"
+          ]
+        },
+        "ext": {
+          "$ref": "Ext.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "now_ms",
+        "native_id",
+        "run",
+        "terminal"
+      ],
+      "description": "The product attached the running native session's terminal and can now write to it."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session_loaded"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "head": {
+          "$ref": "SessionHead.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "head"
+      ],
+      "description": "Answer to `load_session`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session_load_failed"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "reason"
+      ],
+      "description": "`load_session` failed; the session is dropped."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session_facts"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        },
+        "native_id": {
+          "type": "string"
+        },
+        "transcript_path": {
+          "type": "string"
+        },
+        "agent_version": {
+          "type": "string"
+        },
+        "workspace": {
+          "$ref": "Workspace.json"
+        },
+        "facts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "now_ms"
+      ],
+      "description": "Facts the product found out while the session runs (from its own IO; business data goes into `ext`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "forget_session"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "now_ms"
+      ],
+      "description": "The product deleted the session's data."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "raw_read"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "RawRecord.json"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "request",
+        "records"
+      ],
+      "description": "Answer to `read_raw`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "events_read"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "EventEnvelope.json"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "request",
+        "events"
+      ],
+      "description": "Answer to `read_events`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "turns_read"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "page": {
+          "$ref": "TurnPage.json"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "request",
+        "page"
+      ],
+      "description": "Answer to `read_turns`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "history_read_failed"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "reason": {
+          "type": "string"
+        },
+        "unavailable": {
+          "description": "The store cannot be read for now (a store kept elsewhere that cannot be reached): a session that was loading records without decoding and tries again later.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "request",
+        "reason"
+      ],
+      "description": "A store read for a session failed."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_failed"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "output": {
+          "type": "string",
+          "description": "The output that could not be stored (`store_event`, `store_raw`, …)."
+        },
+        "epoch": {
+          "description": "For `store_event`: the event's epoch.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "seq": {
+          "description": "For `store_event`: the event's seq.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rows": {
+          "description": "The projection writes that were not stored (the failed one, or those of a failed batch): the bridge writes each row again, at its latest version.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "store_turn"
+                  },
+                  "session": {
+                    "type": "string",
+                    "description": "Session id."
+                  },
+                  "epoch": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "turn": {
+                    "$ref": "Turn.json"
+                  }
+                },
+                "required": [
+                  "type",
+                  "session",
+                  "epoch",
+                  "turn"
+                ],
+                "description": "Write the latest version of a turn into the projection."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "store_item"
+                  },
+                  "session": {
+                    "type": "string",
+                    "description": "Session id."
+                  },
+                  "epoch": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "item": {
+                    "$ref": "Item.json"
+                  }
+                },
+                "required": [
+                  "type",
+                  "session",
+                  "epoch",
+                  "item"
+                ],
+                "description": "Write the latest version of an item into the projection."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "store_interaction"
+                  },
+                  "session": {
+                    "type": "string",
+                    "description": "Session id."
+                  },
+                  "epoch": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "interaction": {
+                    "$ref": "Interaction.json"
+                  }
+                },
+                "required": [
+                  "type",
+                  "session",
+                  "epoch",
+                  "interaction"
+                ],
+                "description": "Write the latest version of an interaction into the projection."
+              }
+            ]
+          }
+        },
+        "reason": {
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "output",
+        "reason",
+        "now_ms"
+      ],
+      "description": "A store append or write for a session failed: what depends on it was not sent, the bridge tells subscribers it lost events, and it writes again the projection rows that were not stored."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "summaries_listed"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "page": {
+          "$ref": "SummaryPage.json"
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "page"
+      ],
+      "description": "Answer to `list_summaries`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "summaries_list_failed"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "reason"
+      ],
+      "description": "`list_summaries` failed."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "close_session"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "reason": {
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "now_ms"
+      ],
+      "description": "The agent process (its terminal) ended."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "terminal_output"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "bytes": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "bytes",
+        "now_ms"
+      ],
+      "description": "Bytes the terminal program wrote."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "terminal_resized"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "cols",
+        "rows",
+        "now_ms"
+      ],
+      "description": "The terminal (PTY) has this size now."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "terminal_view_resized"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "cols": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "cols",
+        "rows",
+        "now_ms"
+      ],
+      "description": "The product's local window for the terminal has this size (`local_first`)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "screen"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "snapshot": {
+          "$ref": "ScreenSnapshot.json"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "snapshot",
+        "now_ms"
+      ],
+      "description": "The current screen from the product's emulator."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "local_input"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "now_ms"
+      ],
+      "description": "Someone typed at the local terminal (the product writes the keys itself)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "hook_http"
+        },
+        "hook_id": {
+          "type": "string",
+          "description": "The product's id of this request."
+        },
+        "request": {
+          "$ref": "HookRequest.json"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "hook_id",
+        "request",
+        "now_ms"
+      ],
+      "description": "A hook request; answered with exactly one `hook_response` with the same id, possibly later."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session_hook"
+        },
+        "hook_id": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "body": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "hook_id",
+        "session",
+        "body",
+        "now_ms"
+      ],
+      "description": "Hook body for an open session. Only the embedding product may submit this input, after authenticating the source and binding it to this session."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "file_changed"
+        },
+        "path": {
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "now_ms"
+      ],
+      "description": "A file the bridge reads may have changed."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "file_read"
+        },
+        "path": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bytes": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "offset",
+        "bytes",
+        "now_ms"
+      ],
+      "description": "Answer to `read_file`; fewer bytes than asked means end of file."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "file_read_failed"
+        },
+        "path": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "reason": {
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "offset",
+        "reason",
+        "now_ms"
+      ],
+      "description": "A `read_file` failed."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "file_stat"
+        },
+        "path": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "file_id": {
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "size",
+        "now_ms"
+      ],
+      "description": "Answer to `stat_file`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "file_stat_failed"
+        },
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "reason",
+        "now_ms"
+      ],
+      "description": "A `stat_file` failed (for example no such file)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "dir_listed"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "path": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "File names (not paths)."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "path",
+        "entries",
+        "now_ms"
+      ],
+      "description": "Answer to `list_dir`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "dir_list_failed"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "path",
+        "reason",
+        "now_ms"
+      ],
+      "description": "A `list_dir` failed."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "agent_bytes"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "bytes": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "bytes",
+        "now_ms"
+      ],
+      "description": "Bytes from the agent connection (structured forms)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "agent_closed"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "now_ms"
+      ],
+      "description": "The agent connection closed."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "launch_result"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "run": {
+          "description": "The product's id of the new process.",
+          "type": "string"
+        },
+        "terminal": {
+          "description": "The terminal it runs in.",
+          "$ref": "TerminalSpec.json"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "ok",
+        "now_ms"
+      ],
+      "description": "Answer to `launch`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "attachment_staged"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "ref": {
+          "type": "string"
+        },
+        "path": {
+          "description": "Where the agent can read it; absent when it could not be staged.",
+          "type": "string"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "session",
+        "ref",
+        "now_ms"
+      ],
+      "description": "Answer to `stage_attachment`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "plan_applied"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "request",
+        "ok"
+      ],
+      "description": "Answer to `apply_plan`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "extension_result"
+        },
+        "request": {
+          "type": "string",
+          "description": "Engine-chosen id pairing an output with its answer."
+        },
+        "result": {
+          "$ref": "JsonValue.json"
+        },
+        "error": {
+          "description": "A JSON-RPC error object.",
+          "$ref": "JsonValue.json"
+        }
+      },
+      "required": [
+        "type",
+        "request"
+      ],
+      "description": "Answer to `extension_call`."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "client_connected"
+        },
+        "conn": {
+          "type": "string",
+          "description": "Client connection id chosen by the product."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "conn",
+        "now_ms"
+      ],
+      "description": "A client connected."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "client_bytes"
+        },
+        "conn": {
+          "type": "string",
+          "description": "Client connection id chosen by the product."
+        },
+        "bytes": {
+          "type": "string",
+          "format": "base64",
+          "contentEncoding": "base64",
+          "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
+          "description": "Bytes, standard base64 with padding."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "conn",
+        "bytes",
+        "now_ms"
+      ],
+      "description": "Bytes from a client."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "client_closed"
+        },
+        "conn": {
+          "type": "string",
+          "description": "Client connection id chosen by the product."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "conn",
+        "now_ms"
+      ],
+      "description": "A client disconnected."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "client_drained"
+        },
+        "conn": {
+          "type": "string",
+          "description": "Client connection id chosen by the product."
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "conn",
+        "now_ms"
+      ],
+      "description": "Everything sent to the client so far was taken by its transport."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "store_connected"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "now_ms"
+      ],
+      "description": "The store can be reached again: sessions recording without decoding retry reading history at once."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "update_capabilities"
+        },
+        "lifecycle": {
+          "description": "Updated `bridge.lifecycle@1` agent list.",
+          "type": "object",
+          "properties": {
+            "agents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Adapter agent id."
+                  },
+                  "version": {
+                    "description": "Version installed here, as the product found out before launching.",
+                    "type": "string"
+                  },
+                  "unavailable": {
+                    "description": "Why sessions cannot be created now (`not_installed`, `hook_missing`, `auth_required`, …).",
+                    "type": "object",
+                    "properties": {
+                      "reasons": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reasons"
+                    ]
+                  },
+                  "external_auth": {
+                    "description": "The product can supply credentials for this agent at launch (`session/create` with `external_auth: true` ignores `auth_required`).",
+                    "type": "boolean"
+                  },
+                  "config": {
+                    "description": "Launch settings offered.",
+                    "type": "array",
+                    "items": {
+                      "$ref": "ConfigOption.json"
+                    }
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "description": "An agent the product can launch."
+              }
+            }
+          },
+          "required": [
+            "agents"
+          ]
+        },
+        "import": {
+          "description": "Updated `bridge.import@1` agent list.",
+          "type": "object",
+          "properties": {
+            "agents": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "agents"
+          ]
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "now_ms"
+      ],
+      "description": "Dynamic bridge capabilities changed (for example, an agent was installed or its auth state changed): recomputes bridge capabilities and pushes `hosts/changed` when they differ."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "tick"
+        },
+        "now_ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The caller's clock, in milliseconds."
+        }
+      },
+      "required": [
+        "type",
+        "now_ms"
+      ],
+      "description": "Time passed."
+    }
+  ],
+  "description": "One input to the bridge engine."
+}

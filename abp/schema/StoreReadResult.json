@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StoreReadResult.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "raw"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "RawRecord.json"
+          }
+        },
+        "more": {
+          "description": "True when the answer was cut short to fit a frame: read on after its last entry.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "records"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "events"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "EventEnvelope.json"
+          }
+        },
+        "more": {
+          "description": "True when the answer was cut short to fit a frame: read on after its last entry.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "events"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "term"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "TermEntry.json"
+          }
+        },
+        "more": {
+          "description": "True when the answer was cut short to fit a frame: read on after its last entry.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "entries"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "turns"
+        },
+        "page": {
+          "$ref": "TurnPage.json"
+        }
+      },
+      "required": [
+        "kind",
+        "page"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "summaries"
+        },
+        "page": {
+          "$ref": "SummaryPage.json"
+        }
+      },
+      "required": [
+        "kind",
+        "page"
+      ]
+    }
+  ],
+  "description": "Result of `store/read`, of the kind asked for."
+}

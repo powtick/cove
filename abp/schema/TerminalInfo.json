@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalInfo.json",
+  "type": "object",
+  "properties": {
+    "channel": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "description": "Frame channel within this connection."
+    },
+    "writable": {
+      "type": "boolean",
+      "description": "The terminal is writable (the bridge holds a writable terminal). Not per connection."
+    },
+    "cols": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "rows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "controller": {
+      "$ref": "Controller.json"
+    }
+  },
+  "required": [
+    "channel",
+    "writable",
+    "cols",
+    "rows",
+    "controller"
+  ],
+  "description": "How a client reaches a session's terminal plane."
+}

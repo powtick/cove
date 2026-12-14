@@ -1,0 +1,2 @@
+{"seq":3,"channel":"hook","observed_at":"2026-01-01T00:00:00.000Z","label":"UserPromptSubmit","data":{"text":"{\"session_id\":\"00000000-0000-7000-8000-000000000002\",\"cwd\":\"/path/to/repo\",\"hook_event_name\":\"UserPromptSubmit\",\"prompt_id\":\"continued-turn\",\"prompt\":\"Continue this fork.\"}"}}
+{"seq":4,"channel":"hook","observed_at":"2026-01-01T00:00:00.000Z","label":"Stop","data":{"text":"{\"session_id\":\"00000000-0000-7000-8000-000000000002\",\"cwd\":\"/path/to/repo\",\"hook_event_name\":\"Stop\"}"}}

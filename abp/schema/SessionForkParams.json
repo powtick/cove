@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionForkParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "at": {
+      "description": "Preview: keep up to this turn. Default the latest.",
+      "type": "string"
+    },
+    "preview": {
+      "type": "boolean"
+    },
+    "token": {
+      "type": "string"
+    },
+    "first_input": {
+      "$ref": "FirstInput.json"
+    },
+    "idempotency_key": {
+      "description": "Repeating a request with the same key returns the first result; the same key with other parameters gives `idempotency_mismatch`.",
+      "type": "string"
+    },
+    "ext": {
+      "description": "Becomes the new session's `Session.ext`, and goes to the product with `launch`.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "description": "Parameters of `session/fork`."
+}

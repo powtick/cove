@@ -1,0 +1,5 @@
+/* expect: H5=0 H16=0   正对照：电脑端字号角色和继承字号 */
+.row{font-size:var(--text-base);line-height:var(--text-base--line-height)}
+.time{font-size:var(--text-caption)}
+.code{font-size:var(--text-code)}
+.label{font-size:inherit}

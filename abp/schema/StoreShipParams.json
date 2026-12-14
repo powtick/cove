@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StoreShipParams.json",
+  "type": "object",
+  "properties": {
+    "record": {
+      "$ref": "ShippedRecord.json"
+    }
+  },
+  "required": [
+    "record"
+  ],
+  "description": "Parameters of `store/ship`: one outbox record. The result (`{}`) says the record is stored, now or before: a record the aggregator has already is acknowledged again, never stored twice."
+}

@@ -1,0 +1,399 @@
+import CoveKit
+import SwiftUI
+import UIKit
+
+/// Renders all items inside a single `TimelineTurn` (`design/components.md` §6).
+struct ChatTurnView: View {
+    let turn: TimelineTurn
+    let isLive: Bool
+    /// Rewind and fork as the long-press menu offers them right now (nil when not offered).
+    let onRewind: (() -> Void)?
+    let onFork: (() -> Void)?
+    @Binding var expandedTurns: Set<String>
+    @Binding var expandedSteps: Set<String>
+    @Binding var expandedPlanTOCs: Set<String>
+    let onOpenReader: (SessionReaderDestination) -> Void
+    let onOpenAttachment: (TimelineAttachment) -> Void
+    let onOpenSession: (String) -> Void
+    let onOpenTask: (String) -> Void
+    var switches: [String: ModelSwitchLine] = [:]
+    var locatingReceipt: String?
+    var onReceiptPosition: ((String, CGFloat) -> Void)?
+
+    @State private var stepCache = StepCache()
+
+    /// Expanding steps, scrolling and adjusting the composer leave the underlying turn unchanged.
+    @MainActor private final class StepCache {
+        private var previous: (items: [TimelineItem], hidden: String?, groups: TimelineTurn.StepGroups)?
+
+        func groups(for turn: TimelineTurn, live: Bool) -> TimelineTurn.StepGroups {
+            let hidden = live ? turn.activity?.id : nil
+            if let previous, previous.hidden == hidden, previous.items == turn.items { return previous.groups }
+            let groups = turn.stepGroups(live: live)
+            previous = (turn.items, hidden, groups)
+            return groups
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
+            let steps = stepCache.groups(for: turn, live: isLive)
+            let firstStepID = steps.firstID
+
+            ForEach(turn.items) { item in
+                switch item {
+                case .userMessage(let id, let text, let origin, let attachments, let timestampISO):
+                    if let change = switches[id] { ModelSwitchBanner(change: change) }
+                    userMessageView(text: text, origin: origin, attachments: attachments, timestampISO: timestampISO)
+                        .padding(
+                            .bottom, item.id == turn.items.last?.id ? 0 : CoveTheme.Size.replyGap - CoveTheme.Space.s2)
+
+                case .created, .toolCall, .reasoning, .commentary:
+                    if let group = steps.groups[item.id],
+                        item.id == firstStepID || isLive || turn.durationSeconds == nil
+                            || expandedTurns.contains(turn.id)
+                    {
+                        TurnStepsView(
+                            turnID: turn.id,
+                            steps: group,
+                            exceptions: steps.exceptions,
+                            showsDuration: item.id == firstStepID,
+                            isLive: isLive,
+                            durationSeconds: turn.durationSeconds,
+                            expandedTurns: $expandedTurns,
+                            expandedSteps: $expandedSteps,
+                            onOpenToolReader: { step in
+                                onOpenReader(.tool(step: step))
+                            },
+                            onOpenSession: onOpenSession
+                        )
+                    }
+
+                case .agentMessage(_, let text, let isStreaming):
+                    if !text.isEmpty {
+                        ChatMarkdownView(markdown: text, streaming: isStreaming)
+                    }
+
+                case .planDocument(let id, let title, let markdown, let revised):
+                    planBlockView(id: id, title: title, markdown: markdown, revised: revised)
+
+                case .slashBanner(_, let kind, let text, let timestampISO):
+                    slashBannerView(kind: kind, text: text, timestampISO: timestampISO)
+
+                case .receipt(let receipt):
+                    HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
+                        Image(systemName: "checkmark")
+                            .font(CoveTheme.Typography.footnote)
+                            .foregroundStyle(CoveTheme.Colors.text3)
+                        PeerLine(text: receiptText(receipt), sessionID: receipt.peer?.id, onOpenSession: onOpenSession)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .font(CoveTheme.Typography.footnote)
+                            .foregroundStyle(CoveTheme.Colors.text3)
+                    }
+                    .background {
+                        if locatingReceipt == receipt.id {
+                            Color.clear.onGeometryChange(for: CGFloat.self) {
+                                $0.frame(in: .named(TimelineRowFrames.space)).minY
+                            } action: { y in
+                                onReceiptPosition?(receipt.id, y)
+                            }
+                        }
+                    }
+
+                case .error(_, let message):
+                    // states.md §1: the agent's own words only go to the details.
+                    ErrorCardView(
+                        sentence: SessionFailure(action: .continueSession, reason: nil).sentence,
+                        details: message
+                    )
+                }
+            }
+
+            // flows“Interrupt”: the result is written where the turn stopped, like a receipt.
+            if turn.status == .interrupted {
+                PeerLine(
+                    text: turn.interruptedBy.map {
+                        AttributedString(localized: "\($0.linkedTitle) interrupted this turn")
+                    }
+                        ?? AttributedString(localized: "This turn was interrupted"), sessionID: turn.interruptedBy?.id,
+                    onOpenSession: onOpenSession
+                )
+                .font(CoveTheme.Typography.footnote)
+                .foregroundStyle(CoveTheme.Colors.text3)
+            } else if turn.interruptionUnconfirmed {
+                Text("Couldn't confirm the interruption")
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func userMessageView(
+        text: String,
+        origin: TimelineMessageOrigin,
+        attachments: [TimelineAttachment],
+        timestampISO: String
+    ) -> some View {
+        let clock = TimeFormatter.clockTime(iso: timestampISO)
+        switch origin {
+        case .agent(let sessionID, let label):
+            VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                HStack(spacing: CoveTheme.Space.tight) {
+                    Image(systemName: "arrow.turn.down.right")
+                        .font(CoveTheme.Typography.footnote)
+                    if let sessionID {
+                        Button(label ?? sessionID) {
+                            onOpenSession(sessionID)
+                        }
+                        .font(CoveTheme.Typography.footnoteMedium)
+                        .frame(minHeight: CoveTheme.Size.hit)
+                        .foregroundStyle(CoveTheme.Colors.text2)
+                        .buttonStyle(.cove)
+                    } else if let label {
+                        Text(label).font(CoveTheme.Typography.footnoteMedium)
+                    }
+                    if !clock.isEmpty {
+                        Text(verbatim: clock).font(CoveTheme.Typography.footnote).fixedSize()
+                    }
+                }
+                .foregroundStyle(CoveTheme.Colors.text3)
+
+                VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
+                    if !attachments.isEmpty {
+                        AttachmentRow(attachments: attachments, onOpen: onOpenAttachment, anchor: .leading)
+                    }
+                    if !text.isEmpty {
+                        Text(verbatim: text)
+                            .font(CoveTheme.Typography.chat)
+                            .foregroundStyle(CoveTheme.Colors.prose)
+                    }
+                }
+                .padding(.leading, CoveTheme.Space.s1Half)
+                .overlay(alignment: .leading) {
+                    Rectangle()
+                        .fill(CoveTheme.Colors.hair)
+                        .frame(width: CoveTheme.Size.selectedStroke)
+                }
+            }
+
+        default:
+            VStack(alignment: .trailing, spacing: CoveTheme.Space.tight) {
+                if case .task(let taskID, let name) = origin {
+                    Button {
+                        onOpenTask(taskID)
+                    } label: {
+                        Label(
+                            String(localized: "Scheduled task \"\(name ?? taskID)\""),
+                            systemImage: "calendar.badge.clock"
+                        )
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text3)
+                        .frame(minHeight: CoveTheme.Size.hit)
+                    }
+                    .buttonStyle(.cove)
+                }
+                UserBubbleView(
+                    text: text,
+                    attachments: attachments,
+                    deviceLabel: senderLabel(origin),
+                    clock: clock,
+                    onRewind: onRewind,
+                    onFork: onFork,
+                    onOpenAttachment: onOpenAttachment
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    /// Who sent it, when it is not you on this device (components §6).
+    private func senderLabel(_ origin: TimelineMessageOrigin) -> String? {
+        switch origin {
+        case .you(let device): device
+        case .terminal: String(localized: "Terminal")
+        case .task, .agent, .system: nil
+        }
+    }
+
+    @ViewBuilder
+    private func planBlockView(id: String, title: String, markdown: String, revised: Bool) -> some View {
+        if revised {
+            HStack(spacing: CoveTheme.Space.s1) {
+                Image(systemName: "doc.plaintext")
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+                Text("Plan · changes requested")
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+            }
+        } else {
+            let toc = MarkdownOutline.tableOfContents(markdown)
+            let showAll = expandedPlanTOCs.contains(id)
+            let visibleTOC = showAll ? toc : Array(toc.prefix(6))
+
+            VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
+                HStack(spacing: CoveTheme.Space.s1) {
+                    Image(systemName: "doc.plaintext")
+                        .font(CoveTheme.Typography.subheadline)
+                        .foregroundStyle(CoveTheme.Colors.text2)
+                    Text(title.isEmpty ? String(localized: "Plan") : title)
+                        .font(CoveTheme.Typography.headline)
+                        .foregroundStyle(CoveTheme.Colors.text)
+                }
+
+                if !visibleTOC.isEmpty {
+                    VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                        ForEach(visibleTOC) { heading in
+                            Text(heading.text)
+                                .font(CoveTheme.Typography.subheadline)
+                                .foregroundStyle(CoveTheme.Colors.text2)
+                                .padding(.leading, heading.level > 2 ? CoveTheme.Space.s1Half : 0)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+
+                HStack {
+                    if toc.count > 6 {
+                        Button {
+                            if showAll {
+                                expandedPlanTOCs.remove(id)
+                            } else {
+                                expandedPlanTOCs.insert(id)
+                            }
+                        } label: {
+                            Text(
+                                showAll
+                                    ? String(localized: "Show less")
+                                    : String(localized: "\(toc.count - 6) more")
+                            )
+                            .font(CoveTheme.Typography.footnote)
+                            .foregroundStyle(CoveTheme.Colors.text3)
+                        }
+                        .buttonStyle(.cove)
+                    }
+                    Spacer()
+                    Button {
+                        onOpenReader(.plan(title: title, markdown: markdown))
+                    } label: {
+                        HStack(spacing: CoveTheme.Space.tight) {
+                            Text("Read in full")
+                                .font(CoveTheme.Typography.footnoteMedium)
+                            Image(systemName: "chevron.right")
+                                .font(CoveTheme.Typography.footnote)
+                        }
+                        .foregroundStyle(CoveTheme.Colors.text)
+                    }
+                    .buttonStyle(.cove)
+                }
+            }
+            .padding(CoveTheme.Space.s1Half)
+            .background(CoveTheme.Colors.fill, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.card))
+            .overlay {
+                RoundedRectangle(cornerRadius: CoveTheme.Radius.card)
+                    .strokeBorder(CoveTheme.Colors.hair, lineWidth: CoveTheme.Size.hairline)
+            }
+        }
+    }
+
+    private func slashBannerView(kind: String, text: String, timestampISO: String) -> some View {
+        let clock = TimeFormatter.clockTime(iso: timestampISO)
+        let label = text.isEmpty ? kind : text
+        return HStack(spacing: CoveTheme.Space.s1) {
+            Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.hairline)
+            Text(clock.isEmpty ? label : "\(label) · \(clock)")
+                .font(CoveTheme.Typography.footnote)
+                .foregroundStyle(CoveTheme.Colors.text3)
+                .lineLimit(1)
+            Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.hairline)
+        }
+        .padding(.vertical, CoveTheme.Space.tight)
+    }
+
+    /// components §6“Receipts”: “Allowed once · Mac · 08:55”, “Selected ‘Put on the envelope’ · iPhone · 09:30”, “Denied · Terminal · 09:02”.
+    private func receiptText(_ receipt: TimelineReceipt) -> AttributedString {
+        let decision: String
+        switch receipt.decision {
+        case .allowedOnce: decision = String(localized: "Allowed once")
+        case .chose(let labels): decision = String(localized: "Chose \(labels.formatted(.list(type: .and)))")
+        case .answered(let text): decision = String(localized: "Answered: \(text)")
+        case .denied(nil): decision = String(localized: "Denied")
+        case .denied(let reason?): decision = String(localized: "Denied: \(reason)")
+        case .filled(let title): decision = String(localized: "Filled in \(title)")
+        case .notAnswered: decision = String(localized: "Not answered")
+        case .cancelled: decision = String(localized: "Request cancelled")
+        case .cancelledBecause(let cause):
+            switch cause {
+            case .sessionClosed: decision = String(localized: "Request cancelled · Session closed")
+            case .hostRemoved: decision = String(localized: "Request cancelled · Device removed")
+            case .interrupted: decision = String(localized: "Request cancelled · Turn interrupted")
+            case .turnEnded: decision = String(localized: "Request cancelled · Turn ended")
+            }
+        }
+        let source: AttributedString? =
+            switch receipt.source {
+            case .named(let name): AttributedString(name)
+            case .peer(let peer): peer.linkedTitle
+            case .terminal: AttributedString(localized: "Terminal")
+            case .timeout: AttributedString(localized: "Timed out")
+            case nil: nil
+            }
+        var line = AttributedString(decision)
+        if let source, !source.characters.isEmpty {
+            line += AttributedString(" · ")
+            line += source
+        }
+        let clock = TimeFormatter.clockTime(iso: receipt.timestampISO)
+        if !clock.isEmpty { line += AttributedString(" ·\u{a0}" + clock) }
+        return line
+    }
+}
+
+/// The last line while a turn runs (components §6“Running”): a solid dot, what it is doing and the time, with a
+/// highlight sweeping over the words (still, in `text2`, with Reduce Motion).
+struct WorkingStatusRow: View {
+    let detail: String?
+    let sinceISO: String?
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            HStack(spacing: CoveTheme.Space.s1) {
+                StatusDotView(state: .running, size: CoveTheme.Size.dotSmall)
+                HStack(spacing: CoveTheme.Space.s1) {
+                    Text(detail.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Working"))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if let sinceISO, !sinceISO.isEmpty {
+                        Text(TimeFormatter.runTimer(sinceISO: sinceISO, now: context.date))
+                            .monospacedDigit()
+                            .fixedSize()
+                    }
+                }
+                .font(CoveTheme.Typography.body)
+                .coveShimmer()
+            }
+            .frame(minHeight: CoveTheme.Size.hit, alignment: .leading)
+        }
+    }
+}
+
+extension TimelineReceipt {
+    fileprivate var peer: SessionPeer? {
+        if case .peer(let peer) = source { return peer }
+        return nil
+    }
+}
+
+struct ModelSwitchBanner: View {
+    let change: ModelSwitchLine
+
+    var body: some View {
+        let time = TimeFormatter.clockTime(date: change.at)
+        Text(String(localized: "Switched to \(change.label) · \(time)"))
+            .font(CoveTheme.Typography.footnote)
+            .foregroundStyle(CoveTheme.Colors.text3)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+    }
+}

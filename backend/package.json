@@ -1,0 +1,44 @@
+{
+  "name": "@cove/backend",
+  "version": "0.0.0",
+  "description": "Cove backend: hub, node and the cove command",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "cove": "./src/cli.ts"
+  },
+  "exports": {
+    "./release": "./src/shared/release.ts",
+    "./hardware-id": "./src/platform/hardware-id.ts",
+    "./ops": {
+      "source": "./src/ops/index.ts",
+      "default": "./src/ops/index.ts"
+    }
+  },
+  "dependencies": {
+    "@agent-bridge/adapter": "workspace:*",
+    "@agent-bridge/adapter-agy": "workspace:*",
+    "@agent-bridge/adapter-claude-code": "workspace:*",
+    "@agent-bridge/adapter-codex": "workspace:*",
+    "@agent-bridge/adapter-shell": "workspace:*",
+    "@agent-bridge/aggregator": "workspace:*",
+    "@agent-bridge/bridge": "workspace:*",
+    "@agent-bridge/protocol": "workspace:*",
+    "@agent-bridge/raw": "workspace:*",
+    "@agent-bridge/term": "workspace:*",
+    "@agent-bridge/wire": "workspace:*",
+    "@xterm/addon-serialize": "^0.14.0",
+    "@xterm/addon-unicode-graphemes": "^0.4.0",
+    "@xterm/headless": "^6.0.0",
+    "lean-qr": "^2.7.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@agent-bridge/adapter-echo": "workspace:*",
+    "@agent-bridge/client": "workspace:*",
+    "@agent-bridge/conformance": "workspace:*",
+    "@electric-sql/pglite": "0.5.17",
+    "@electric-sql/pglite-socket": "0.2.20"
+  }
+}

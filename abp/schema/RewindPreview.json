@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RewindPreview.json",
+  "type": "object",
+  "properties": {
+    "token": {
+      "type": "string",
+      "description": "Pass back to confirm; stale once the timeline changes."
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Turns that would be removed."
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "restore",
+          "keep"
+        ]
+      },
+      "description": "What the agent can do with files; empty when it does not handle files."
+    },
+    "returns_text": {
+      "description": "The withdrawn user input, to put back into the input box.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "token",
+    "turns",
+    "files"
+  ],
+  "description": "Preview of `session/rewind`."
+}

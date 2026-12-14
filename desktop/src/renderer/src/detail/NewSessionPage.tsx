@@ -1,0 +1,74 @@
+import { useMemo } from "react";
+import type { FolderSource } from "../data/create-ops";
+import { live } from "../data/live";
+import { foldersAt, HOME, hasChat, hasModel, modelFields, projectsOn, type Target } from "../shared";
+import type { NewFrom } from "../state";
+import { useStore } from "../store";
+import { carryChoices, forgetChoices, ModelPill, ModePill, useModel } from "./Choices";
+import { useExtras } from "./extras";
+import { HubNewSession } from "./HubNewSession";
+import { NewSessionBody, useNewSession } from "./NewSessionBody";
+import { madeWith } from "./new-session";
+
+/**
+ * The new-session page (components §11): in the middle the agent's mark and the question naming where it goes; over
+ * the prompt box, on its own line, “Devices ⌄”“Projects ⌄”; ＋ and the permission mode at the box's lower left, the agent and
+ * its model at the lower right before send. The cursor is already in the prompt. With no session to show, this is the
+ * detail area. The samples and a hub follow the same rules (design/fixtures/targets.js); only where the data comes
+ * from and what sending does differ.
+ */
+export function NewSessionPage({ from }: { from: NewFrom | null }) {
+  const domain = useStore((s) => s.domain);
+  // Each domain has its own page: its devices, and what was being written there (modules §1“Domain”).
+  return live ? <HubNewSession key={domain ?? ""} runtime={live} from={from} domain={domain} /> : <PreviewNewSession key={domain ?? ""} from={from} domain={domain} />;
+}
+
+function PreviewNewSession({ from, domain }: { from: NewFrom | null; domain: string | null }) {
+  const page = useNewSession(from, domain);
+  const { target, agent } = page;
+  const create = useStore((s) => s.create);
+  const setFirst = useExtras((s) => s.setFirst);
+  const folders = useSampleFolders(target.machine);
+  const menu = useModel("new", agent, domain, target.machine);
+  return (
+    <NewSessionBody
+      page={page}
+      onAgent={(next) => {
+        page.setAgent(next);
+        forgetChoices("new");
+      }}
+      folders={folders}
+      left={hasModel(agent) && <ModePill agent={agent} choiceKey="new" />}
+      model={hasModel(agent) && <ModelPill menu={menu} choiceKey="new" agent={agent} />}
+      imagesAsFiles={hasModel(agent) && !menu.choice.image}
+      onSend={(text, files) => {
+        madeWith(agent);
+        const id = create({ ...target, agent }, text, modelFields(menu.choice));
+        carryChoices("new", id, agent, menu.choice);
+        if (hasChat(agent)) setFirst(id, text, files);
+      }}
+    />
+  );
+}
+
+/** “Import Project…” in the sample: the device's folders from the sample, new projects appended in import order. */
+function useSampleFolders(machine: string) {
+  const importProject = useStore((s) => s.importProject);
+  return useMemo<FolderSource<Target>>(
+    () => ({
+      browse: (path) => {
+        const snap = useStore.getState().snap;
+        const level = foldersAt(snap, machine, path ?? HOME);
+        const imported = projectsOn(snap, machine).some((p) => p.path === level.path);
+        return Promise.resolve({ path: level.path, parent: level.parent, imported, items: level.folders.map((f) => ({ name: f.name, path: f.path, isRepo: f.git, imported: f.imported })) });
+      },
+      add: (path) => {
+        const snap = useStore.getState().snap;
+        const up = path.slice(0, path.lastIndexOf("/")) || HOME;
+        const git = foldersAt(snap, machine, up).folders.find((f) => f.path === path)?.git ?? false;
+        return Promise.resolve(importProject(machine, path, git));
+      },
+    }),
+    [machine, importProject],
+  );
+}

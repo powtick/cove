@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ActorKind.json",
+  "type": "string",
+  "description": "Who produced something: `user` (a person, at the terminal or through a client), `agent`, `subagent`, `system` (the agent harness or the bridge), `tool`. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `system`.",
+  "examples": [
+    "user",
+    "agent",
+    "subagent",
+    "system",
+    "tool"
+  ]
+}

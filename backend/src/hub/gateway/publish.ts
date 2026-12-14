@@ -1,0 +1,114 @@
+// What changed, pushed to whoever watches it (docs/architecture/api.md §4.1, §4.2): every connection sees every
+// device, the domain and every session. A connection's own device and client are marked on the way out
+// (`personalize`); everything else is one change for all.
+import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
+
+import { opMethod } from "../../ops/index.js";
+import type { SqlDatabase } from "../../platform/db.js";
+import type { Resources } from "../../shared/schemas/device.js";
+import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
+import { sessionLookup } from "../db/repos/sessions.js";
+import { type Effects, type HandlerDeps, jsonObject } from "../handlers/context.js";
+import { sessionViews } from "../handlers/sessions.js";
+import { devicesChange, domainChange, resourcesChange } from "../handlers/topics.js";
+import { providersById } from "../services/repo.js";
+import type { Change, Numbered } from "../watch/log.js";
+import type { PeerEvents } from "../watch/peer-events.js";
+import type { Watchers } from "../watch/watchers.js";
+import type { Connection } from "./connection.js";
+import { notifyFrame } from "./frames.js";
+
+/** Private to the issuing client, never part of the domain-wide device change log. */
+export function publishCodeUsed(connections: Iterable<Connection>, { client, params }: NonNullable<Effects["code_used"]>) {
+  const frame = notifyFrame(opMethod("code/used"), params);
+  for (const connection of connections) {
+    const principal = connection.info.principal;
+    if (connection.stage === "ready" && principal.kind === "client" && principal.client === client) connection.push(frame);
+  }
+}
+
+export class Publisher {
+  readonly #deps: HandlerDeps;
+  readonly #watchers: Watchers;
+
+  constructor(
+    deps: HandlerDeps,
+    watchers: Watchers,
+    private readonly peerEvents: PeerEvents,
+  ) {
+    this.#deps = deps;
+    this.#watchers = watchers;
+  }
+
+  get #db(): SqlDatabase {
+    return this.#deps.db;
+  }
+
+  /** Pushes what a handler reported as changed. Closing connections is the gateway's. */
+  async effects(effects: Effects | undefined): Promise<void> {
+    if (effects === undefined) return;
+    if (effects.devices !== undefined && effects.devices.length > 0) await this.devices(effects.devices);
+    if (effects.services !== undefined) await this.services(effects.services);
+    if (effects.domain === true) await this.domain();
+    if (effects.sessions !== undefined) await this.sessions(effects.sessions);
+  }
+
+  /** Devices, one that is gone from the list being a remove. */
+  async devices(ids: readonly string[]): Promise<void> {
+    this.#watchers.publish(await devicesChange(this.#deps, ids));
+  }
+
+  async services(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const services = await providersById(this.#db, ids);
+    const removes = [...new Set(ids)].filter((id) => !services.has(id));
+    this.#watchers.publish({
+      topic: "services",
+      ...(services.size > 0 ? { upserts: [...services.values()].map(jsonObject) } : {}),
+      ...(removes.length > 0 ? { removes } : {}),
+    });
+  }
+
+  async domain(): Promise<void> {
+    this.#watchers.publish(await domainChange(this.#deps));
+  }
+
+  /** A session's list entry, or a remove when it no longer is one. Setup terminals are never listed, so they are never pushed. */
+  async sessions(ids: readonly string[]): Promise<void> {
+    for (const session of new Set(ids)) {
+      const found = await sessionLookup(this.#db, session);
+      if (found?.purpose === "agent_setup") continue;
+      const [view] = found?.row === undefined ? [] : await sessionViews(this.#db, [found.row]);
+      const pushed = view === undefined ? undefined : jsonObject(view);
+      this.peerEvents.summary(session, pushed);
+      this.#watchers.publish(pushed === undefined ? { topic: "sessions", removes: [session] } : { topic: "sessions", upserts: [pushed] });
+    }
+  }
+
+  /** New samples by device; the topic does not replay, so they are only numbered, not kept. */
+  async resources(samples: Readonly<Record<string, Resources>>): Promise<void> {
+    this.#watchers.publish(resourcesChange(samples));
+  }
+
+  /** What a node reported about its workspaces. */
+  async worktrees(_device: string, upserts: readonly CoveWorkspace[], removes: readonly string[]): Promise<void> {
+    if (upserts.length === 0 && removes.length === 0) return;
+    const change: Change = { topic: "worktrees", ...(upserts.length > 0 ? { upserts: upserts.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes: [...removes] } : {}) };
+    this.#watchers.publish(change);
+  }
+}
+
+/**
+ * A `devices` change as one connection sees it: its own device is `local` and its own client `current`. Only these
+ * two fields differ between connections.
+ */
+export function personalizeDevices(change: Numbered, client: string | undefined): Numbered {
+  if (change.topic !== "devices" || change.upserts === undefined || client === undefined) return change;
+  return { ...change, upserts: change.upserts.map((device) => markClient(device, client)) };
+}
+
+function markClient(device: JsonObject, client: string): JsonObject {
+  const clients: JsonValue[] = Array.isArray(device.clients) ? device.clients : [];
+  const marked = clients.map((c) => (isJsonObject(c) ? { ...c, current: c.id === client } : c));
+  return { ...device, clients: marked, local: marked.some((c) => isJsonObject(c) && c.current === true) };
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HookIdentity.json",
+  "type": "object",
+  "properties": {
+    "event": {
+      "type": "string",
+      "description": "Hook event name; stored as the raw record label."
+    },
+    "native_id": {
+      "description": "The agent's own session id.",
+      "type": "string"
+    },
+    "transcript_path": {
+      "description": "The agent's session record file, if the payload names it.",
+      "type": "string"
+    },
+    "cwd": {
+      "description": "Working directory reported by the agent.",
+      "type": "string"
+    },
+    "role": {
+      "description": "From the main agent or a sub-agent (when the payload says).",
+      "type": "string",
+      "enum": [
+        "main",
+        "subagent"
+      ]
+    },
+    "switch": {
+      "description": "An explicit switch to another native session (for example a session start after clearing): the only signal that rebinds the native id.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "event"
+  ],
+  "description": "What the bridge needs to know about a hook payload to route it."
+}

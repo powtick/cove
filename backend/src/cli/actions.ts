@@ -1,0 +1,55 @@
+// What a parsed `cove` command is: one operation call, or a short sequence the CLI runs itself.
+import type { JsonValue } from "@agent-bridge/protocol";
+
+import type { CliGlobalMeta } from "./flags.js";
+
+export type { CliGlobalMeta } from "./flags.js";
+
+export interface ParseCliOptions {
+  readonly sessionId?: string | undefined;
+  readonly resolveCwd: (path?: string) => string;
+  readonly generateRequestId: () => string;
+}
+
+/** One validated operation call; `op` is already known to be callable from the CLI. */
+export interface CliCallStep {
+  readonly op: string;
+  readonly params: JsonValue;
+}
+
+/** One close call, with the session it targets for the per-session report. */
+export interface CliCloseStep extends CliCallStep {
+  readonly session: string;
+}
+
+/** How long a command that waits for a turn reports before giving up and printing the stage it saw. */
+export interface CliWaitPlan {
+  readonly timeoutSeconds: number;
+}
+
+export type CliAction =
+  | { readonly kind: "events"; readonly sessions: readonly string[]; readonly meta: CliGlobalMeta }
+  | { readonly kind: "skill" }
+  | { readonly kind: "help" }
+  | { readonly kind: "call"; readonly op: string; readonly params: JsonValue; readonly meta: CliGlobalMeta }
+  /** `session/prompt`, optionally steered in now and/or followed until the turn ends. */
+  | {
+      readonly kind: "send";
+      readonly call: CliCallStep;
+      readonly session: string;
+      readonly now: boolean;
+      readonly files?: readonly string[];
+      readonly wait?: CliWaitPlan;
+      readonly meta: CliGlobalMeta;
+    }
+  /** `session/create`, optionally followed until the first turn ends. */
+  | { readonly kind: "create"; readonly call: CliCallStep; readonly wait: CliWaitPlan; readonly meta: CliGlobalMeta }
+  /** One `session/close` per session, reported together. */
+  | { readonly kind: "close"; readonly calls: readonly CliCloseStep[]; readonly meta: CliGlobalMeta }
+  /** Wait until each session's current turn ends. */
+  | { readonly kind: "wait"; readonly sessions: readonly string[]; readonly any: boolean; readonly timeoutSeconds: number; readonly meta: CliGlobalMeta }
+  | { readonly kind: "error"; readonly message: string; readonly exitCode: 2 };
+
+export function errorAction(message: string): CliAction {
+  return { kind: "error", message, exitCode: 2 };
+}

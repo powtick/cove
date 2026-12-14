@@ -1,0 +1,22 @@
+{
+  "actions": [
+    {
+      "at_ms": 22310,
+      "session": "01a26c81-bcf3-7a73-b04e-446c9a91ab1c",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 22314,
+      "session": "01a26c81-bcf3-7a73-b04e-446c9a91ab1c",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

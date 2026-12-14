@@ -1,0 +1,29 @@
+{
+  "actions": [
+    {
+      "at_ms": 10670,
+      "session": "01a26c8a-642e-752b-88f9-7887177688ed",
+      "action": "paste",
+      "text": "Start the shell command `python3 -c 'import time; time.sleep(40)' && echo slept-40` as a background terminal and do not wait for it, then run `python3 -c 'import time; time.sleep(20)' && echo slept-20` in the foreground, then reply DONE.",
+      "bytes": "G1syMDB+U3RhcnQgdGhlIHNoZWxsIGNvbW1hbmQgYHB5dGhvbjMgLWMgJ2ltcG9ydCB0aW1lOyB0aW1lLnNsZWVwKDQwKScgJiYgZWNobyBzbGVwdC00MGAgYXMgYSBiYWNrZ3JvdW5kIHRlcm1pbmFsIGFuZCBkbyBub3Qgd2FpdCBmb3IgaXQsIHRoZW4gcnVuIGBweXRob24zIC1jICdpbXBvcnQgdGltZTsgdGltZS5zbGVlcCgyMCknICYmIGVjaG8gc2xlcHQtMjBgIGluIHRoZSBmb3JlZ3JvdW5kLCB0aGVuIHJlcGx5IERPTkUuG1syMDF+"
+    },
+    {
+      "at_ms": 10679,
+      "session": "01a26c8a-642e-752b-88f9-7887177688ed",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 23411,
+      "session": "01a26c8a-642e-752b-88f9-7887177688ed",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

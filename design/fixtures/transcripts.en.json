@@ -1,0 +1,1738 @@
+{
+  "$description": "Sample conversations shared by the desktop renderer and the mobile App, keyed by the session ids in the sample data; sessions without one (e.g. the worst data) get a single message made from their title. Times are ISO; nothing reads the real clock. Terminals imitate each agent's native screen, with ANSI colors. In the terminals, {prompt}, {cwd} and {branch} are replaced with the session's first message, folder and branch.",
+  "toolSequence": {
+    "turns": [
+      {
+        "from": { "kind": "you", "at": "2026-12-05T10:28:30Z" },
+        "text": "Check the tests.",
+        "took": 32,
+        "steps": [
+          { "tool": "read", "label": "Read api.ts", "files": [{ "path": "src/api.ts" }] },
+          { "tool": "read", "label": "Read types.ts", "files": [{ "path": "src/types.ts" }] },
+          { "tool": "read", "label": "Read model.ts", "files": [{ "path": "src/model.ts" }] },
+          { "tool": "read", "label": "Read store.ts", "files": [{ "path": "src/store.ts" }] },
+          { "tool": "read", "label": "Read app.ts", "files": [{ "path": "src/app.ts" }] },
+          { "tool": "read", "label": "Read tests.ts", "files": [{ "path": "src/tests.ts" }] },
+          { "tool": "commentary", "text": "I will check two more views." },
+          { "tool": "read", "label": "Read layout.ts", "files": [{ "path": "src/layout.ts" }] },
+          { "tool": "read", "label": "Read ui.ts", "files": [{ "path": "src/ui.ts" }] },
+          { "tool": "read", "label": "Read config.ts", "error": "File not found", "result": "Failed" },
+          { "tool": "run", "label": "Run bun test", "command": "bun test", "pending": true, "result": "Awaiting approval" }
+        ]
+      }
+    ]
+  },
+  "process": {
+    "turns": [
+      {
+        "from": { "kind": "you", "device": "Mac", "at": "2026-12-04T16:20:00Z" },
+        "text": "Check API permissions.",
+        "steps": [
+          { "tool": "read", "label": "Read api.md", "files": [{ "path": "api.md" }], "ms": 35 },
+          { "tool": "read", "label": "Read auth.md", "files": [{ "path": "auth.md" }], "ms": 35 },
+          { "tool": "read", "label": "Read session.md", "files": [{ "path": "session.md" }], "ms": 35 },
+          { "tool": "read", "label": "Read config.md", "files": [{ "path": "config.md" }], "ms": 35 },
+          { "tool": "read", "label": "Read errors.md", "files": [{ "path": "errors.md" }], "ms": 35 },
+          { "tool": "read", "label": "Read events.md", "files": [{ "path": "events.md" }], "ms": 35 },
+          { "tool": "commentary", "text": "The permission notes agree. I’ll check the entry point and configuration." },
+          { "tool": "read", "label": "Read index.ts", "files": [{ "path": "index.ts" }], "ms": 35 },
+          { "tool": "read", "label": "Read handler.ts", "files": [{ "path": "handler.ts" }], "ms": 35 },
+          { "tool": "read", "label": "Read local.env", "files": [{ "path": "local.env" }], "error": "ENOENT" },
+          { "tool": "read", "label": "Read secrets.env", "files": [{ "path": "secrets.env" }], "waiting": true }
+        ],
+        "took": 32
+      }
+    ],
+    "pending": { "kind": "permission", "command": "cat secrets.env", "cwd": "~/code/harbor", "reason": "Check permissions" }
+  },
+  "flow": {
+    "turns": [
+      {
+        "from": { "kind": "you", "device": "Mac", "at": "2026-12-04T16:20:00Z" },
+        "text": "Make each CLI help entry one sentence.",
+        "steps": [
+          { "tool": "think", "label": "", "ms": 3000 },
+          { "tool": "commentary", "text": "I’ll check the descriptions of **14 commands**." },
+          { "tool": "read", "label": "Read src/cli/help.ts", "path": "src/cli/help.ts", "ms": 30 }
+        ],
+        "took": 61,
+        "reply": [{ "md": "Updated [help.ts](file:///home/dev/lantern/src/cli/help.ts#L3) so each description starts with a verb." }]
+      },
+      {
+        "from": { "kind": "you", "device": "Mac", "at": "2026-12-04T16:22:00Z" },
+        "text": "No more changes.",
+        "reply": [{ "md": "No response requested." }]
+      }
+    ]
+  },
+  "dialog": {
+    "kind": "dialog",
+    "title": "Hooks need review",
+    "prompt": "12 hooks are new or changed",
+    "selected": "review",
+    "options": [{ "id": "trust", "label": "Trust all and continue", "persists": true }, { "id": "review", "label": "Review hooks", "persists": false }]
+  },
+  "sessions": {
+    "s01": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:02:00Z"
+          },
+          "text": "Retry backoff is a fixed power of two, so workers that fail together retry together and swamp the downstream. Add jitter, tests first.",
+          "steps": [
+            {
+              "tool": "search",
+              "label": "Search backoff",
+              "result": "4 hits",
+              "query": "backoff",
+              "where": "src/ test/",
+              "ms": 120,
+              "hits": [
+                {
+                  "path": "src/retry.ts",
+                  "line": 11,
+                  "text": "export function backoff(attempt: number, opts: BackoffOptions): number {"
+                },
+                {
+                  "path": "src/queue/worker.ts",
+                  "line": 42,
+                  "text": "      const delay = backoff(job.attempts, this.retry);"
+                },
+                {
+                  "path": "src/queue/worker.ts",
+                  "line": 58,
+                  "text": "    await sleep(backoff(attempt, this.retry));"
+                },
+                {
+                  "path": "test/retry.test.ts",
+                  "line": 12,
+                  "text": "describe(\"backoff\", () => {"
+                }
+              ]
+            },
+            {
+              "tool": "read",
+              "label": "Read 3 files",
+              "ms": 40,
+              "files": [
+                {
+                  "path": "src/retry.ts",
+                  "from": 1,
+                  "to": 32
+                },
+                {
+                  "path": "src/queue/worker.ts",
+                  "from": 30,
+                  "to": 75
+                },
+                {
+                  "path": "test/retry.test.ts"
+                }
+              ]
+            },
+            {
+              "tool": "edit",
+              "label": "Edit test/retry.test.ts",
+              "result": "+24",
+              "path": "test/retry.test.ts",
+              "ms": 30
+            },
+            {
+              "tool": "run",
+              "label": "Run bun test test/retry.test.ts",
+              "result": "2 failed",
+              "command": "bun test test/retry.test.ts",
+              "exit": 1,
+              "ms": 412,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "test/retry.test.ts:",
+                "\u001b[32m✓\u001b[0m backoff > grows with the attempt \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > never exceeds maxDelay \u001b[2m[0.22ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > attempt 0 waits at most base \u001b[2m[0.32ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > stops after maxAttempts \u001b[2m[0.42ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > rethrows the last error \u001b[2m[0.52ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > waits between attempts \u001b[2m[0.62ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > aborts on signal \u001b[2m[0.72ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > passes the attempt number \u001b[2m[0.82ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > resolves with the first success \u001b[2m[0.92ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > does not wait after the last attempt \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[31m✗\u001b[0m backoff > delays stay within [0, base·2^n] \u001b[2m[0.31ms]\u001b[0m",
+                "  error: expect(received).toBe(expected)",
+                "  ",
+                "  Expected: 0",
+                "  Received: 800",
+                "  ",
+                "        at test/retry.test.ts:35:36",
+                "\u001b[31m✗\u001b[0m backoff > two workers do not retry at the same time \u001b[2m[0.31ms]\u001b[0m",
+                "  error: expect(received).not.toBe(expected)",
+                "  ",
+                "  Expected: not 400",
+                "  ",
+                "        at test/retry.test.ts:44:28",
+                "",
+                " \u001b[32m10 pass\u001b[0m",
+                " \u001b[31m2 fail\u001b[0m",
+                "Ran 12 tests across 1 file. \u001b[2m[412.00ms]\u001b[0m"
+              ]
+            },
+            {
+              "tool": "edit",
+              "label": "Edit src/retry.ts",
+              "result": "+18 −4",
+              "path": "src/retry.ts",
+              "ms": 30
+            },
+            {
+              "tool": "run",
+              "label": "Run bun test test/retry.test.ts",
+              "result": "12 passed",
+              "command": "bun test test/retry.test.ts",
+              "exit": 0,
+              "ms": 388,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "test/retry.test.ts:",
+                "\u001b[32m✓\u001b[0m backoff > grows with the attempt \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > never exceeds maxDelay \u001b[2m[0.22ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > attempt 0 waits at most base \u001b[2m[0.32ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > stops after maxAttempts \u001b[2m[0.42ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > rethrows the last error \u001b[2m[0.52ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > waits between attempts \u001b[2m[0.62ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > aborts on signal \u001b[2m[0.72ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > passes the attempt number \u001b[2m[0.82ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > resolves with the first success \u001b[2m[0.92ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m retry > does not wait after the last attempt \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > delays stay within [0, base·2^n] \u001b[2m[0.22ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m backoff > two workers do not retry at the same time \u001b[2m[0.32ms]\u001b[0m",
+                "",
+                " \u001b[32m12 pass\u001b[0m",
+                " \u001b[2m0 fail\u001b[0m",
+                "Ran 12 tests across 1 file. \u001b[2m[388.00ms]\u001b[0m"
+              ]
+            }
+          ],
+          "took": 134,
+          "reply": [
+            {
+              "md": "Done. Backoff now uses full jitter: each retry waits a uniform random time between `0` and `base · 2^attempt`, still capped at `maxDelay`.\n\n```ts src/retry.ts\nexport function backoff(attempt: number, opts: BackoffOptions, random = Math.random): number {\n  const ceiling = Math.min(opts.maxDelay, opts.base * 2 ** attempt);\n  return Math.floor(random() * ceiling);\n}\n```\n\n- The random source is a parameter, so tests pass a fixed sequence.\n- Two new tests: delays stay in range; two workers never retry in lockstep.\n\nWant me to push the branch and open a PR? That needs `git push`."
+            }
+          ],
+          "changes": [
+            {
+              "path": "src/retry.ts",
+              "add": 18,
+              "del": 4,
+              "diff": [
+                "@@ -8,10 +8,24 @@ export interface BackoffOptions {",
+                "   maxDelay: number;",
+                " }",
+                " ",
+                "-export function backoff(attempt: number, opts: BackoffOptions): number {",
+                "-  return Math.min(opts.maxDelay, opts.base * 2 ** attempt);",
+                "+/**",
+                "+ * Full jitter: a uniform delay in [0, base·2^attempt], capped at maxDelay.",
+                "+ * `random` is injected so tests can pin it.",
+                "+ */",
+                "+export function backoff(attempt: number, opts: BackoffOptions, random = Math.random): number {",
+                "+  const ceiling = Math.min(opts.maxDelay, opts.base * 2 ** attempt);",
+                "+  return Math.floor(random() * ceiling);",
+                " }"
+              ]
+            },
+            {
+              "path": "test/retry.test.ts",
+              "add": 24,
+              "del": 0,
+              "diff": [
+                "@@ -31,3 +31,27 @@ describe(\"backoff\", () => {",
+                "+  test(\"delays stay within [0, base·2^n]\", () => {",
+                "+    const seq = [0, 0.5, 0.999];",
+                "+    const random = () => seq.shift() ?? 0;",
+                "+    expect(backoff(3, opts, random)).toBe(0);",
+                "+    expect(backoff(3, opts, random)).toBe(400);",
+                "+  });"
+              ]
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "permission",
+        "command": "git push -u origin fix/retry-backoff",
+        "cwd": "~/code/harbor.worktrees/fix-retry-backoff",
+        "reason": "Push the branch so a PR can be opened",
+        "scopes": [
+          {
+            "label": "Allow git push for this session",
+            "persists": false
+          },
+          {
+            "label": "Allow git push in this repo",
+            "persists": true
+          }
+        ]
+      }
+    },
+    "s10": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "iPhone",
+            "at": "2026-12-05T10:14:00Z"
+          },
+          "text": "The toolbar's icon buttons are read out as just \"button\". Give them names.",
+          "steps": [
+            {
+              "tool": "search",
+              "label": "Search <IconButton",
+              "result": "17 hits",
+              "query": "<IconButton",
+              "where": "src/",
+              "ms": 90,
+              "hits": [
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 14,
+                  "text": "      <IconButton icon={Bold} onClick={toggleBold} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 15,
+                  "text": "      <IconButton icon={Italic} onClick={toggleItalic} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 16,
+                  "text": "      <IconButton icon={Underline} onClick={toggleUnderline} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 19,
+                  "text": "      <IconButton icon={Link} onClick={openLink} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 22,
+                  "text": "      <IconButton icon={List} onClick={toggleList} label=\"Bulleted list\" />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 23,
+                  "text": "      <IconButton icon={ListOrdered} onClick={toggleOrdered} />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 26,
+                  "text": "      <IconButton icon={Undo} onClick={undo} label=\"Undo\" />"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "line": 27,
+                  "text": "      <IconButton icon={Redo} onClick={redo} label=\"Redo\" />"
+                },
+                {
+                  "path": "src/toolbar/History.tsx",
+                  "line": 9,
+                  "text": "    <IconButton icon={History} onClick={open} />"
+                },
+                {
+                  "path": "src/toolbar/Zoom.tsx",
+                  "line": 11,
+                  "text": "      <IconButton icon={ZoomIn} onClick={zoomIn} />"
+                },
+                {
+                  "path": "src/toolbar/Zoom.tsx",
+                  "line": 12,
+                  "text": "      <IconButton icon={ZoomOut} onClick={zoomOut} />"
+                },
+                {
+                  "path": "src/toolbar/Zoom.tsx",
+                  "line": 13,
+                  "text": "      <IconButton icon={Maximize} onClick={fit} label=\"Fit to window\" />"
+                },
+                {
+                  "path": "src/panel/Header.tsx",
+                  "line": 21,
+                  "text": "      <IconButton icon={X} onClick={close} />"
+                },
+                {
+                  "path": "src/panel/Header.tsx",
+                  "line": 22,
+                  "text": "      <IconButton icon={Pin} onClick={pin} label=\"Pin panel\" />"
+                },
+                {
+                  "path": "src/sidebar/Footer.tsx",
+                  "line": 8,
+                  "text": "    <IconButton icon={Settings} onClick={openSettings} />"
+                },
+                {
+                  "path": "src/sidebar/Footer.tsx",
+                  "line": 9,
+                  "text": "    <IconButton icon={HelpCircle} onClick={openHelp} label=\"Help\" />"
+                },
+                {
+                  "path": "src/ui/IconButton.tsx",
+                  "line": 6,
+                  "text": "export function IconButton({ icon, label, onClick }: IconButtonProps) {"
+                }
+              ]
+            },
+            {
+              "tool": "read",
+              "label": "Read 2 files",
+              "ms": 30,
+              "files": [
+                {
+                  "path": "src/ui/IconButton.tsx"
+                },
+                {
+                  "path": "src/toolbar/Toolbar.tsx",
+                  "from": 1,
+                  "to": 40
+                }
+              ]
+            }
+          ],
+          "took": 52,
+          "reply": [
+            {
+              "md": "11 of the 17 icon buttons have no name. There are two ways to give them one, and it decides how every later button is written, so let me ask first."
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "question",
+        "questions": [
+          {
+            "header": "Accessible name",
+            "question": "Where should the accessible name live?",
+            "options": [
+              {
+                "label": "Required label prop",
+                "desc": "Rendered as aria-label; a missing one fails the type check",
+                "recommended": true
+              },
+              {
+                "label": "Hidden text in the button",
+                "desc": "Visually hidden text, translated with the rest of the UI"
+              },
+              {
+                "label": "Support both",
+                "desc": "aria-label by default, hidden text when one is passed"
+              }
+            ],
+            "free": true
+          }
+        ]
+      }
+    },
+    "s07": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:08:00Z"
+          },
+          "text": "Draft the plugin API: plugins can register commands and read config, but never touch the file system directly. Show me a plan first.",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "Read 4 files",
+              "ms": 60,
+              "files": [
+                {
+                  "path": "src/cli.ts"
+                },
+                {
+                  "path": "src/config.ts"
+                },
+                {
+                  "path": "src/commands/index.ts"
+                },
+                {
+                  "path": "src/commands/help.ts",
+                  "from": 1,
+                  "to": 37
+                }
+              ]
+            },
+            {
+              "tool": "search",
+              "label": "Search registerCommand",
+              "result": "no hits",
+              "query": "registerCommand",
+              "where": "src/ packages/",
+              "ms": 70,
+              "hits": []
+            }
+          ],
+          "took": 98,
+          "reply": [
+            {
+              "md": "I read the current command registration and config loading; the plan is ready."
+            },
+            {
+              "plan": {
+                "title": "Plugin API v0: implementation plan",
+                "markdown": "# Plugin API v0: implementation plan\n\n## Goals\n\n- Plugins can register commands and read and write their own config.\n- Plugins cannot touch the file system.\n\n## Design\n\n### One worker per plugin\n\nEach plugin runs in its own worker and talks to the main process by messages.\n\n### Config\n\nA plugin can read and write `plugins.<name>`.\n\n## Steps\n\n1. Manifest and types.\n2. Worker loader.\n3. Hooking up commands.\n4. Reading and writing config.\n5. Docs and an example.\n",
+                "revised": true
+              }
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:21:00Z"
+          },
+          "text": "A worker each is too heavy; use a restricted context in the same process. Config read-only for now, writing can wait.",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "Read 3 files",
+              "ms": 40,
+              "files": [
+                {
+                  "path": "src/config/load.ts"
+                },
+                {
+                  "path": "src/commands/index.ts",
+                  "from": 1,
+                  "to": 41
+                },
+                {
+                  "path": "src/cli.ts",
+                  "from": 20,
+                  "to": 64
+                }
+              ]
+            },
+            {
+              "tool": "search",
+              "label": "Search node:vm",
+              "result": "0 matches",
+              "query": "node:vm",
+              "where": "src/",
+              "ms": 50,
+              "hits": []
+            },
+            {
+              "tool": "fetch",
+              "label": "Fetch nodejs.org/api/vm.html",
+              "result": "12 KB",
+              "ms": 830,
+              "input": {
+                "url": "https://nodejs.org/api/vm.html",
+                "prompt": "Is node:vm a security boundary?"
+              },
+              "output": [
+                "# VM (executing JavaScript)",
+                "",
+                "Stability: 2 - Stable",
+                "",
+                "The node:vm module enables compiling and running code within V8 Virtual Machine contexts.",
+                "",
+                "The node:vm module is not a security mechanism. Do not use it to run untrusted code."
+              ]
+            }
+          ],
+          "took": 291,
+          "reply": [
+            {
+              "md": "Changed as you said; here is the second version:"
+            },
+            {
+              "plan": {
+                "title": "Plugin API v0: implementation plan",
+                "markdown": "# Plugin API v0: implementation plan\n\nSecond version. Two changes after your notes: plugins no longer get a worker each, they run in a restricted context in the same process; config is read-only, writing config waits for v1.\n\n## Goals\n\n- Third-party plugins can register their own commands; they show up in `lantern help` and complete like built-in ones.\n- A plugin can read its own config section (`plugins.<name>`) and nobody else's.\n- By default a plugin gets no file system and no network; the user has to allow them in the config.\n- With no plugins installed, startup time stays as it is (cold start under 120ms).\n\n## Not doing\n\n- A plugin marketplace, auto-update, signature checks.\n- Plugins calling each other.\n- Writing config, or a UI for registering config options.\n- Native Windows paths (macOS and Linux only for now).\n\n## Where things are\n\n### Command registration\n\nEvery command is registered statically in `src/commands/index.ts`; `help` walks that table. The completion script is generated at build time and never reads the table at run time.\n\n### Reading config\n\n`src/config/load.ts` reads `~/.config/lantern/config.toml` in one go into a frozen object that is passed around directly. There is no way to get one section.\n\n### Startup\n\n1. Parse arguments.\n2. Read config.\n3. Look up the command and run it.\n\nPlugins go between steps 2 and 3.\n\n## Design\n\n### Where plugins live\n\n- User plugins: `~/.config/lantern/plugins/<name>/`.\n- Project plugins: `.lantern/plugins/<name>/` in the repo, loaded only when the config says `trust_project_plugins = true`.\n\n### Manifest\n\nEach plugin folder has a `plugin.json`:\n\n```json\n{\n  \"name\": \"jira\",\n  \"version\": \"0.1.0\",\n  \"main\": \"index.js\",\n  \"lantern\": \">=2.4 <3\",\n  \"permissions\": []\n}\n```\n\n- `name` is lowercase letters, digits and dashes, and matches the folder name.\n- `lantern` is the supported version range; outside it the plugin is skipped and `lantern doctor` says why.\n- `permissions` is what the plugin asks for; what it gets is up to the user's config.\n\n### Lifecycle\n\n1. At startup only manifests are scanned; no plugin code is loaded.\n2. When the command being run belongs to a plugin, that plugin's `main` is loaded.\n3. Then `activate(ctx)` is called and the plugin registers its commands.\n4. When the command is done the process exits as usual; nothing stays resident.\n\nSo without plugin commands the only extra cost is one directory scan.\n\n### The ctx object\n\nA plugin talks to lantern only through `ctx`:\n\n- `ctx.registerCommand(name, handler, options)`: registers a command, prefixed with the plugin name (`jira:sync`).\n- `ctx.config.get(key)`: reads its own config section; values are frozen.\n- `ctx.log`: writes to lantern's log, tagged with the plugin name.\n- `ctx.fs`, `ctx.fetch`: present only when allowed, otherwise `undefined`.\n\n### Permissions\n\n#### Default\n\nNothing. Plugin code runs in a restricted context with no `require`, `process` or global `fetch`.\n\n#### Allowing the file system\n\n```toml\n[plugins.jira]\nallow_fs = [\"~/work/notes\"]\n```\n\n`ctx.fs` can only read and write the listed folders. Paths are normalized before the check; anything escaping through `..` or a symlink is refused.\n\n#### Allowing the network\n\n```toml\n[plugins.jira]\nallow_net = [\"jira.example.com\"]\n```\n\n`ctx.fetch` allows only the listed hosts and refuses redirects to other hosts.\n\n### Isolation\n\nA new `node:vm` context with only `ctx` and a few safe globals (`URL`, `TextEncoder`, `structuredClone`).\n\n- This is not a security boundary. It stops accidents, not a hostile plugin, and the docs must say so.\n- Real isolation (separate process, OS sandbox) is for v1.\n\n### Errors\n\n- A broken manifest: that plugin is skipped, `lantern doctor` says why, other plugins load.\n- `activate` throws: none of that plugin's commands are registered, one line of error, built-in commands unaffected.\n- A command throws: printed like a built-in command's error, exit code 1.\n\n## Steps\n\n### Step 1: types and manifest parsing\n\n- New `src/plugins/manifest.ts` with a zod schema for the manifest.\n- Version ranges via the existing `semver` dependency.\n- Tests: a valid manifest, missing fields, a bad name, an unsupported version.\n\n### Step 2: scanning and lazy loading\n\n- `src/plugins/scan.ts` reads manifests only and returns the plugins and the command names they declare.\n- Command names are declared in the manifest so `help` and completion work without loading code.\n- Tests: plugins in both folders, the same name twice (the user folder wins), an untrusted project plugin.\n\n### Step 3: the restricted context\n\n- `src/plugins/sandbox.ts` builds the `node:vm` context and injects `ctx`.\n- Tests: `require` and `process` are `undefined` inside a plugin; `ctx.fs` is absent by default.\n\n### Step 4: hooking up commands\n\n- The command table becomes built-in commands merged with plugin declarations.\n- `help` groups by source: built-in first, then plugins, each marked with its plugin.\n- The completion script reads the table at run time (cached, so cold start stays the same).\n\n### Step 5: reading config\n\n- `config` gets a way to read one section; a plugin only ever sees `plugins.<name>`.\n- Values are deep-frozen.\n\n### Step 6: file system and network permissions\n\n- `ctx.fs` checks paths after `realpath`.\n- `ctx.fetch` checks hosts and follows redirects by hand.\n- Tests: escaping through a symlink, through `..`, a redirect to another host.\n\n### Step 7: docs and an example plugin\n\n- `docs/plugins.md`: writing a plugin, allowing permissions, where the isolation ends.\n- `examples/plugins/hello/`: a minimal plugin with one command.\n\n## Testing\n\n### Unit tests\n\nEach step brings its tests, next to the module; no network, no real home folder (temporary folders only).\n\n### Integration tests\n\n- Install the example plugin, run `lantern help` and `lantern hello`, compare the output.\n- Cold start: 20 runs each with no plugins and with five, medians compared; more than 10ms apart fails.\n\n### By hand\n\n- Install the example plugin once on macOS and once on Linux.\n- Break a manifest on purpose and read what `lantern doctor` says.\n\n## Risks\n\n- `node:vm` is not a security boundary: stated in the docs, real isolation in v1.\n- Completion reading the table at run time could slow it down: cached, and measured in the integration tests.\n- Command name clashes: plugin commands always carry a prefix, so they never collide with built-in ones.\n\n## Rolling back\n\nAll plugin loading sits behind the `plugins.enabled` switch, off by default. If something goes wrong, turning it off restores today's behavior without reverting code.\n\n## For you to confirm\n\n- Project plugins are untrusted by default and must be enabled in the config. OK?\n- Plugin command prefix with a colon (`jira:sync`) or a space (`jira sync`)? The plan assumes a colon.\n"
+              }
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "plan",
+        "title": "Plugin API v0: implementation plan",
+        "options": [
+          {
+            "id": "approve_auto",
+            "label": "Approve, edit automatically"
+          },
+          {
+            "id": "approve_ask",
+            "label": "Approve, ask before each edit"
+          },
+          {
+            "id": "keep_planning",
+            "label": "Keep planning"
+          }
+        ]
+      }
+    },
+    "s04": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T09:58:00Z"
+          },
+          "text": "The CSV export reads the whole table at once and times out for big accounts. Page through it with a cursor, 1000 rows a page.",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "Read 3 files",
+              "ms": 50,
+              "files": [
+                {
+                  "path": "src/export/csv.ts"
+                },
+                {
+                  "path": "src/db/orders.ts",
+                  "from": 1,
+                  "to": 96
+                },
+                {
+                  "path": "test/export.test.ts"
+                }
+              ]
+            },
+            {
+              "tool": "edit",
+              "label": "Edit src/db/orders.ts",
+              "result": "+21",
+              "path": "src/db/orders.ts",
+              "ms": 30
+            },
+            {
+              "tool": "edit",
+              "label": "Edit src/export/csv.ts",
+              "result": "+28 −2",
+              "path": "src/export/csv.ts",
+              "ms": 30
+            },
+            {
+              "tool": "edit",
+              "label": "Edit test/export.test.ts",
+              "result": "+22",
+              "path": "test/export.test.ts",
+              "ms": 30
+            },
+            {
+              "tool": "run",
+              "label": "Run bun test test/export.test.ts",
+              "result": "9 passed",
+              "command": "bun test test/export.test.ts",
+              "exit": 0,
+              "ms": 352,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "test/export.test.ts:",
+                "\u001b[32m✓\u001b[0m csv > writes the header once \u001b[2m[0.12ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > escapes quotes and commas \u001b[2m[0.22ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > three pages of rows \u001b[2m[0.32ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > an empty table \u001b[2m[0.42ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > exactly 1000 rows \u001b[2m[0.52ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > 1001 rows makes two pages \u001b[2m[0.62ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m csv > stops when the client goes away \u001b[2m[0.72ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m orders > after cursor \u001b[2m[0.82ms]\u001b[0m",
+                "\u001b[32m✓\u001b[0m orders > limit \u001b[2m[0.92ms]\u001b[0m",
+                "",
+                " \u001b[32m9 pass\u001b[0m",
+                " \u001b[2m0 fail\u001b[0m",
+                "Ran 9 tests across 1 file. \u001b[2m[352.00ms]\u001b[0m"
+              ]
+            }
+          ],
+          "took": 187,
+          "reply": [
+            {
+              "md": "Done. The export now streams page by page, so memory no longer grows with the table.\n\n- [x] `listOrders` takes an `after` cursor and a `limit`\n- [x] Write CSV to the response stream one page at a time\n- [x] Tests: three pages, an empty table, exactly 1000 rows\n- [ ] Load test with 500k rows (needs staging)\n\nThe cursor is `(created_at, id)`, so orders written in the same instant are neither skipped nor repeated."
+            }
+          ],
+          "changes": [
+            {
+              "path": "src/db/orders.ts",
+              "add": 21,
+              "del": 0,
+              "diff": [
+                "@@ -40,3 +40,24 @@ export async function getOrder(id: string) {",
+                "+export async function listOrders(db: Db, after: Cursor | null, limit: number) {",
+                "+  return db.query(",
+                "+    `select * from orders",
+                "+     where ($1::timestamptz is null or (created_at, id) > ($1, $2))",
+                "+     order by created_at, id limit $3`,",
+                "+    [after?.createdAt ?? null, after?.id ?? null, limit],",
+                "+  );",
+                "+}"
+              ]
+            },
+            {
+              "path": "src/export/csv.ts",
+              "add": 28,
+              "del": 2,
+              "diff": [
+                "@@ -12,8 +12,34 @@ export async function exportCsv(db: Db, out: Writable) {",
+                "-  const rows = await db.query(\"select * from orders order by created_at\");",
+                "-  out.write(toCsv(rows));",
+                "+  let after: Cursor | null = null;",
+                "+  out.write(header());",
+                "+  for (;;) {",
+                "+    const page = await listOrders(db, after, PAGE);",
+                "+    if (page.length === 0) break;",
+                "+    out.write(toCsv(page));",
+                "+    after = cursorOf(page.at(-1));",
+                "+  }"
+              ]
+            },
+            {
+              "path": "test/export.test.ts",
+              "add": 22,
+              "del": 0,
+              "diff": [
+                "@@ -18,3 +18,25 @@ describe(\"exportCsv\", () => {",
+                "+  test(\"writes three pages in order\", async () => {",
+                "+    const db = await seed(2500);",
+                "+    const out = await collect((w) => exportCsv(db, w));",
+                "+    expect(lines(out)).toHaveLength(2501);",
+                "+  });"
+              ]
+            }
+          ],
+          "ops": [
+            {
+              "session": "s08",
+              "at": "2026-12-05T10:12:00Z",
+              "what": "set the permission mode to \"Allow edits\""
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:06:00Z"
+          },
+          "text": "Make it 500 rows a page, run the large table once, then write me a summary of the change.",
+          "steps": [
+            {
+              "tool": "think",
+              "label": "Thinking",
+              "ms": 12000,
+              "thinking": "First, can an interrupted export pick up again? The cursor is saved on the task after each page, so at most one page is exported twice.\n\nTwo things to watch:\n\n- `id` has to keep growing, or `id > cursor` misses rows;\n- writing the file and saving the cursor are not one transaction, so the repeated page is **duplicated**: truncate the file to the end of the last page before resuming.\n\nThe large table takes over two minutes, so run it first."
+            },
+            {
+              "tool": "run",
+              "label": "Run cove create \"Deploy main to a preview environment so reviewers can try the export.\"",
+              "result": "Created",
+              "command": "cove create \"Deploy main to a preview environment so reviewers can try the export.\" --agent agy --cwd ~/code/harbor",
+              "exit": 0,
+              "ms": 420,
+              "output": ["{", "  \"session\": {", "    \"summary\": {", "      \"id\": \"019a3c1e-5b7d-7f20-9c41-2d8e6a0b4f15\",", "      \"agent\": \"agy\"", "    }", "  }", "}"]
+            },
+            {
+              "tool": "create",
+              "label": "",
+              "session": "s15"
+            },
+            {
+              "tool": "run",
+              "label": "Run bun run export --table events --page-size 500",
+              "result": "4,000,000 rows",
+              "command": "bun run export --table events --page-size 500 --out /tmp/events.csv",
+              "exit": 0,
+              "ms": 161000,
+              "output": [
+                "\u001b[1mexport\u001b[0m events → /tmp/events.csv \u001b[2m(page size 500)\u001b[0m",
+                "page     1/8000  rows       500  query 4 ms  write 2 ms  heap 31 MB",
+                "page   104/8000  rows    52,000  query 3 ms  write 2 ms  heap 31 MB",
+                "page   207/8000  rows   103,500  query 3 ms  write 2 ms  heap 31 MB",
+                "page   310/8000  rows   155,000  query 4 ms  write 2 ms  heap 31 MB",
+                "page   413/8000  rows   206,500  query 3 ms  write 2 ms  heap 32 MB",
+                "page   516/8000  rows   258,000  query 3 ms  write 2 ms  heap 32 MB",
+                "page   619/8000  rows   309,500  query 4 ms  write 2 ms  heap 32 MB",
+                "page   722/8000  rows   361,000  query 3 ms  write 2 ms  heap 32 MB",
+                "page   825/8000  rows   412,500  query 3 ms  write 2 ms  heap 33 MB",
+                "page   928/8000  rows   464,000  query 4 ms  write 2 ms  heap 33 MB",
+                "page  1031/8000  rows   515,500  query 3 ms  write 2 ms  heap 33 MB",
+                "page  1134/8000  rows   567,000  query 3 ms  write 2 ms  heap 33 MB",
+                "page  1237/8000  rows   618,500  query 4 ms  write 2 ms  heap 34 MB",
+                "page  1340/8000  rows   670,000  query 3 ms  write 2 ms  heap 34 MB",
+                "page  1443/8000  rows   721,500  query 3 ms  write 2 ms  heap 34 MB",
+                "page  1546/8000  rows   773,000  query 4 ms  write 2 ms  heap 34 MB",
+                "page  1649/8000  rows   824,500  query 3 ms  write 2 ms  heap 35 MB",
+                "page  1752/8000  rows   876,000  query 3 ms  write 2 ms  heap 35 MB",
+                "page  1855/8000  rows   927,500  query 4 ms  write 2 ms  heap 35 MB",
+                "page  1958/8000  rows   979,000  query 3 ms  write 2 ms  heap 35 MB",
+                "page  2061/8000  rows 1,030,500  query 3 ms  write 2 ms  heap 36 MB",
+                "page  2164/8000  rows 1,082,000  query 4 ms  write 2 ms  heap 36 MB",
+                "page  2267/8000  rows 1,133,500  query 3 ms  write 2 ms  heap 36 MB",
+                "page  2370/8000  rows 1,185,000  query 3 ms  write 2 ms  heap 36 MB",
+                "page  2473/8000  rows 1,236,500  query 4 ms  write 2 ms  heap 37 MB",
+                "page  2576/8000  rows 1,288,000  query 3 ms  write 2 ms  heap 37 MB",
+                "page  2679/8000  rows 1,339,500  query 3 ms  write 2 ms  heap 37 MB",
+                "page  2782/8000  rows 1,391,000  query 4 ms  write 2 ms  heap 37 MB",
+                "page  2885/8000  rows 1,442,500  query 3 ms  write 2 ms  heap 38 MB",
+                "page  2988/8000  rows 1,494,000  query 3 ms  write 2 ms  heap 38 MB",
+                "page  3091/8000  rows 1,545,500  query 4 ms  write 2 ms  heap 38 MB",
+                "page  3194/8000  rows 1,597,000  query 3 ms  write 2 ms  heap 38 MB",
+                "page  3297/8000  rows 1,648,500  query 3 ms  write 2 ms  heap 39 MB",
+                "page  3400/8000  rows 1,700,000  query 4 ms  write 2 ms  heap 39 MB",
+                "page  3503/8000  rows 1,751,500  query 3 ms  write 2 ms  heap 39 MB",
+                "page  3606/8000  rows 1,803,000  query 3 ms  write 2 ms  heap 39 MB",
+                "page  3709/8000  rows 1,854,500  query 4 ms  write 2 ms  heap 40 MB",
+                "page  3812/8000  rows 1,906,000  query 3 ms  write 2 ms  heap 40 MB",
+                "page  3915/8000  rows 1,957,500  query 3 ms  write 2 ms  heap 40 MB",
+                "page  4018/8000  rows 2,009,000  query 4 ms  write 2 ms  heap 40 MB",
+                "page  4121/8000  rows 2,060,500  query 3 ms  write 2 ms  heap 41 MB",
+                "page  4224/8000  rows 2,112,000  query 3 ms  write 2 ms  heap 41 MB",
+                "page  4327/8000  rows 2,163,500  query 4 ms  write 2 ms  heap 41 MB",
+                "page  4430/8000  rows 2,215,000  query 3 ms  write 2 ms  heap 41 MB",
+                "page  4533/8000  rows 2,266,500  query 3 ms  write 2 ms  heap 42 MB",
+                "page  4636/8000  rows 2,318,000  query 4 ms  write 2 ms  heap 42 MB",
+                "page  4739/8000  rows 2,369,500  query 3 ms  write 2 ms  heap 42 MB",
+                "page  4842/8000  rows 2,421,000  query 3 ms  write 2 ms  heap 42 MB",
+                "page  4945/8000  rows 2,472,500  query 4 ms  write 2 ms  heap 43 MB",
+                "page  5048/8000  rows 2,524,000  query 3 ms  write 2 ms  heap 43 MB",
+                "page  5151/8000  rows 2,575,500  query 3 ms  write 2 ms  heap 43 MB",
+                "page  5254/8000  rows 2,627,000  query 4 ms  write 2 ms  heap 43 MB",
+                "page  5357/8000  rows 2,678,500  query 3 ms  write 2 ms  heap 44 MB",
+                "page  5460/8000  rows 2,730,000  query 3 ms  write 2 ms  heap 44 MB",
+                "page  5563/8000  rows 2,781,500  query 4 ms  write 2 ms  heap 44 MB",
+                "page  5666/8000  rows 2,833,000  query 3 ms  write 2 ms  heap 44 MB",
+                "page  5769/8000  rows 2,884,500  query 3 ms  write 2 ms  heap 45 MB",
+                "page  5872/8000  rows 2,936,000  query 4 ms  write 2 ms  heap 45 MB",
+                "page  5975/8000  rows 2,987,500  query 3 ms  write 2 ms  heap 45 MB",
+                "page  6078/8000  rows 3,039,000  query 3 ms  write 2 ms  heap 45 MB",
+                "page  6181/8000  rows 3,090,500  query 4 ms  write 2 ms  heap 46 MB",
+                "page  6284/8000  rows 3,142,000  query 3 ms  write 2 ms  heap 46 MB",
+                "page  6387/8000  rows 3,193,500  query 3 ms  write 2 ms  heap 46 MB",
+                "page  6490/8000  rows 3,245,000  query 4 ms  write 2 ms  heap 46 MB",
+                "page  6593/8000  rows 3,296,500  query 3 ms  write 2 ms  heap 47 MB",
+                "page  6696/8000  rows 3,348,000  query 3 ms  write 2 ms  heap 47 MB",
+                "page  6799/8000  rows 3,399,500  query 4 ms  write 2 ms  heap 47 MB",
+                "page  6902/8000  rows 3,451,000  query 3 ms  write 2 ms  heap 47 MB",
+                "page  7005/8000  rows 3,502,500  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7108/8000  rows 3,554,000  query 4 ms  write 2 ms  heap 48 MB",
+                "page  7211/8000  rows 3,605,500  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7314/8000  rows 3,657,000  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7417/8000  rows 3,708,500  query 4 ms  write 2 ms  heap 48 MB",
+                "page  7520/8000  rows 3,760,000  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7623/8000  rows 3,811,500  query 3 ms  write 2 ms  heap 48 MB",
+                "page  7726/8000  rows 3,863,000  query 4 ms  write 2 ms  heap 48 MB",
+                "page  7829/8000  rows 3,914,500  query 3 ms  write 2 ms  heap 48 MB",
+                "page  8000/8000  rows 4,000,000  query 3 ms  write 2 ms  heap 48 MB",
+                "\u001b[32m✓\u001b[0m 4,000,000 rows in 2m41s, peak 48 MB"
+              ]
+            },
+            {
+              "tool": "think",
+              "label": "",
+              "ms": 1200,
+              "thinking": ""
+            }
+          ],
+          "took": 175,
+          "reply": [
+            {
+              "md": "# CSV export paging: summary\n\nPaging now follows a cursor instead of reading the whole table into memory. Here is what changed, how it was checked, and the two things left.\n\n## What changed\n\n1. The query pages by cursor\n   1. `exportRows()` takes `pageSize` rows at a time (default **500**), ordered by `id`.\n   2. The cursor is kept on the task record, so an interrupted export picks up from the last `id`.\n2. Writing streams\n   - Each page is flushed as soon as it is written; peak memory went from **1.2 GB** to **48 MB**.\n   - The header is written once, on the first page.\n3. Progress: every page ends with one `export.progress` carrying the rows exported so far.\n\n### Files\n\n- `src/export/csv.ts`: cursor and streaming writes\n- `src/export/cursor.ts`: new, reads and writes the cursor\n- `test/export.test.ts`: 6 new tests\n\n## Checks\n\n| Case | Rows | Time | Peak memory |\n|---|---:|---:|---:|\n| Small table | 1,200 | 0.4 s | 31 MB |\n| Medium table | 250,000 | 9.8 s | 44 MB |\n| Large table | 4,000,000 | 2 min 41 s | 48 MB |\n\nEvery page took about the same time; nothing slowed down towards the end (on **a local Postgres 18**, not production).\n\n| Page | First id | Last id | Rows | Query | Write | Rows so far | Time so far | Memory | Cursor saved | Note |\n|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|\n| 1 | 1 | 500 | 500 | 3 ms | 2 ms | 500 | 5 ms | 31 MB | Yes | Header |\n| 2 | 501 | 1000 | 500 | 3 ms | 2 ms | 1,000 | 10 ms | 32 MB | Yes | — |\n| 8000 | 3,999,501 | 4,000,000 | 500 | 4 ms | 2 ms | 4,000,000 | 2 min 41 s | 48 MB | Yes | Last page, file closed |\n\n## Left to do\n\n- [x] Cursor paging and streaming writes\n- [x] Resume after an interruption\n- [ ] Choose columns when exporting (the UI needs your call first)\n- [ ] Split files over 1 GB into parts\n\n> **Note:** resuming relies on `id` only ever growing. If the primary key becomes a UUID, the cursor must order by `created_at, id`, or rows will be missed.\n\nThe part that matters:\n\n```ts\nexport async function* exportRows(db: Db, table: string, opts: ExportOptions): AsyncGenerator<Row[]> {\n  let cursor = opts.resumeFrom ?? 0;\n  for (;;) {\n    const rows = await db.query<Row>(\n      `select * from ${quoteIdent(table)} where id > $1 order by id limit $2`,\n      [cursor, opts.pageSize],\n    );\n    if (rows.length === 0) return;\n    yield rows;\n    cursor = rows[rows.length - 1].id;\n    await saveCursor(db, opts.taskId, cursor); // resume from here after an interruption\n  }\n}\n```\n\nTo rerun the large table locally:\n\n```\nbun run export --table events --page-size 500 --out /tmp/events.csv\n```\n\n---\n\nSee [Keyset Pagination](https://www.postgresql.org/docs/current/queries-limit.html) in the PostgreSQL docs, and the earlier notes in `docs/export.md`. Memory while exporting 4,000,000 rows:\n\n![Memory](data:image/svg+xml;utf8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='160'%20viewBox='0%200%20480%20160'%3E%3Crect%20width='480'%20height='160'%20fill='%23f2f3f6'/%3E%3Cpolyline%20fill='none'%20stroke='%23474b53'%20stroke-width='3'%20points='0,40%2040,120%2080,124%20120,122%20160,125%20200,123%20240,124%20280,122%20320,125%20360,123%20400,124%20440,122%20480,124'/%3E%3C/svg%3E)"
+            }
+          ]
+        }
+      ],
+      "mode": "edits",
+      "goal": {
+        "text": "Export 500k orders without timing out, memory flat as the table grows",
+        "done": false
+      }
+    },
+    "s08": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T09:55:00Z"
+          },
+          "text": "The long list drops frames once you scroll past two thousand rows. Find out why.",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "Read 2 files",
+              "ms": 40,
+              "files": [
+                {
+                  "path": "src/list/VirtualList.tsx",
+                  "from": 1,
+                  "to": 180
+                },
+                {
+                  "path": "src/list/measure.ts"
+                }
+              ]
+            },
+            {
+              "tool": "run",
+              "label": "Run bun run bench --rows 5000",
+              "result": "p95 41ms",
+              "command": "bun run bench --rows 5000",
+              "exit": 0,
+              "ms": 9400,
+              "output": [
+                "\u001b[2m$ bun bench/scroll.ts --rows 5000\u001b[0m",
+                "scrolling 5000 rows, 600 frames …",
+                "",
+                "rows 5000  frames 600  p50 18.2ms  p95 41.0ms",
+                "\u001b[33mmeasure() called 4,812 times per scroll\u001b[0m",
+                "\u001b[2mdone in 9.4s\u001b[0m"
+              ]
+            }
+          ],
+          "took": 241,
+          "reply": [
+            {
+              "md": "Found one: every scroll re-measures the visible rows, and `measure()` runs almost five thousand times per scroll."
+            }
+          ],
+          "attachments": [
+            {
+              "name": "scroll-jank.png",
+              "size": 418304,
+              "image": true,
+              "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120'><rect width='160' height='120' fill='%231E1F24'/><rect width='160' height='16' fill='%232B2D33'/><circle cx='9' cy='8' r='3' fill='%23E5675A'/><circle cx='19' cy='8' r='3' fill='%23E8B04B'/><circle cx='29' cy='8' r='3' fill='%23888C94'/><path d='M8 74 H152' stroke='%23E8B04B' stroke-width='1' stroke-dasharray='3 3'/><rect x='10' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/><rect x='22' y='88' width='8' height='16' rx='1' fill='%234F7DD9'/><rect x='34' y='91' width='8' height='13' rx='1' fill='%234F7DD9'/><rect x='46' y='46' width='8' height='58' rx='1' fill='%23E5675A'/><rect x='58' y='89' width='8' height='15' rx='1' fill='%234F7DD9'/><rect x='70' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/><rect x='82' y='42' width='8' height='62' rx='1' fill='%23E5675A'/><rect x='94' y='88' width='8' height='16' rx='1' fill='%234F7DD9'/><rect x='106' y='91' width='8' height='13' rx='1' fill='%234F7DD9'/><rect x='118' y='89' width='8' height='15' rx='1' fill='%234F7DD9'/><rect x='130' y='49' width='8' height='55' rx='1' fill='%23E5675A'/><rect x='142' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/></svg>"
+            },
+            {
+              "name": "performance-trace.json",
+              "size": 2411724
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "iPhone",
+            "at": "2026-12-05T10:00:00Z"
+          },
+          "text": "Cache the measured heights first, then rerun the benchmark.",
+          "steps": [
+            {
+              "tool": "edit",
+              "label": "Edit src/list/measure.ts",
+              "result": "+16 −3",
+              "path": "src/list/measure.ts",
+              "diff": [
+                "@@ -1,8 +1,21 @@",
+                " import type { Row } from \"./types\";",
+                "",
+                "+/** Heights already measured, by row key: scrolling reads them instead of the layout. */",
+                "+const heights = new Map<string, number>();",
+                "+",
+                " export function measure(row: Row, el: HTMLElement): number {",
+                "-  return el.getBoundingClientRect().height;",
+                "+  const cached = heights.get(row.key);",
+                "+  if (cached !== undefined) return cached;",
+                "+  const height = el.getBoundingClientRect().height;",
+                "+  heights.set(row.key, height);",
+                "+  return height;",
+                " }",
+                "-",
+                "-export const MEASURE_EVERY_FRAME = true;",
+                "+",
+                "+/** Forget a row's height when its content changes. */",
+                "+export function forget(key: string): void {",
+                "+  heights.delete(key);",
+                "+}"
+              ],
+              "ms": 40
+            }
+          ],
+          "live": true,
+          "stream": "Heights are now cached by row id and dropped only when a row changes. Running the benchmark to"
+        }
+      ],
+      "working": {
+        "kind": "execute",
+        "object": "bun run bench --rows 5000",
+        "since": "2026-12-05T10:29:08Z"
+      }
+    },
+    "s03": {
+      "turns": [
+        {
+          "from": {
+            "kind": "letter",
+            "session": "s05",
+            "at": "2026-12-05T09:58:00Z"
+          },
+          "attachments": [
+            {
+              "name": "webhook.jpg",
+              "size": 1843200,
+              "image": true,
+              "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' fill='%23F4B183'/><rect y='64' width='120' height='56' fill='%23B65F4A'/><circle cx='84' cy='46' r='14' fill='%23FFE3A3'/><path d='M0 90 L30 62 L52 80 L76 56 L120 92 V120 H0Z' fill='%23553A5E'/></svg>"
+            },
+            { "name": "webhook.log", "size": 2048 }
+          ],
+          "text": "The webhook cases fail locally in the integration tests with a signature mismatch. Looks like the timestamp tolerance is too tight; could you check the signature verification?"
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T09:59:00Z"
+          },
+          "text": "Following up on that letter, review the whole signature check.",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "Read src/webhook/verify.ts",
+              "ms": 20,
+              "files": [
+                {
+                  "path": "src/webhook/verify.ts",
+                  "from": 1,
+                  "to": 58
+                }
+              ]
+            },
+            {
+              "tool": "fetch",
+              "label": "Fetch docs.example.com/webhooks/signing",
+              "result": "failed",
+              "ms": 640,
+              "input": {
+                "url": "https://docs.example.com/webhooks/signing"
+              },
+              "error": "Request failed with status code 404 (Not Found)\nGET https://docs.example.com/webhooks/signing"
+            }
+          ],
+          "took": 48,
+          "reply": [
+            {
+              "md": "Read through `verify.ts`: signature, timestamp, tolerance. Looking at the tolerance next."
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "task",
+            "task": "t2",
+            "at": "2026-12-05T10:00:00Z"
+          },
+          "text": "Report progress: where you are, what's blocking, how long is left.",
+          "steps": [
+            {
+              "tool": "search",
+              "label": "Search tolerance",
+              "result": "2 hits",
+              "query": "tolerance",
+              "where": "src/ test/",
+              "ms": 60,
+              "hits": [
+                {
+                  "path": "src/webhook/verify.ts",
+                  "line": 7,
+                  "text": "const TOLERANCE_MS = 5_000;"
+                },
+                {
+                  "path": "test/webhook.test.ts",
+                  "line": 19,
+                  "text": "  const tolerance = 300; // seconds"
+                }
+              ]
+            }
+          ],
+          "live": true,
+          "stream": "Here's the problem: the tolerance is `5`, but in milliseconds"
+        }
+      ],
+      "working": {
+        "kind": "read",
+        "object": "webhook.test.ts",
+        "since": "2026-12-05T10:29:40Z"
+      }
+    },
+    "s05": {
+      "turns": [
+        {
+          "from": {
+            "kind": "task",
+            "task": "t6",
+            "at": "2026-12-05T10:00:00Z"
+          },
+          "text": "Run the full integration suite, look into each failure, and fix what you can.",
+          "steps": [
+            {
+              "tool": "run",
+              "label": "Run docker compose up -d db",
+              "result": "done",
+              "command": "docker compose up -d db",
+              "exit": 0,
+              "ms": 2300,
+              "output": ["[+] Running 2/2", " \u001b[32m✔\u001b[0m Network harbor_default    \u001b[32mCreated\u001b[0m", " \u001b[32m✔\u001b[0m Container harbor-db-1   \u001b[32mStarted\u001b[0m"]
+            },
+            {
+              "tool": "run",
+              "label": "Run bun test --filter integration",
+              "result": "error",
+              "command": "bun test --filter integration",
+              "exit": 1,
+              "ms": 3100,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "test/integration/orders.test.ts:",
+                "\u001b[31m✗\u001b[0m orders > creates an order \u001b[2m[12.40ms]\u001b[0m",
+                "  \u001b[31merror: connect ECONNREFUSED 127.0.0.1:5433\u001b[0m",
+                "      at TCPConnectWrap.afterConnect",
+                "\u001b[31m✗\u001b[0m orders > lists orders after a cursor \u001b[2m[0.80ms]\u001b[0m",
+                "  \u001b[31merror: connect ECONNREFUSED 127.0.0.1:5433\u001b[0m",
+                "\u001b[2m… 12 more failed the same way\u001b[0m",
+                "",
+                " \u001b[2m0 pass\u001b[0m",
+                " \u001b[31m14 fail\u001b[0m",
+                "Ran 14 tests across 3 files. \u001b[2m[3.10s]\u001b[0m"
+              ]
+            },
+            {
+              "tool": "other",
+              "label": "Check port 5433",
+              "result": "closed",
+              "ms": 15,
+              "name": "check_port",
+              "input": {
+                "host": "127.0.0.1",
+                "port": 5433
+              },
+              "output": ["closed: nothing is listening on 127.0.0.1:5433", "harbor-db-1 publishes 5432/tcp"]
+            }
+          ],
+          "took": 76,
+          "reply": []
+        }
+      ],
+      "error": {
+        "code": "agent_exited",
+        "detail": ["exit code 1", "Error: connect ECONNREFUSED 127.0.0.1:5433", "    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1611:16)", "compose maps 5432."]
+      }
+    },
+    "s06": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-04T16:20:00Z"
+          },
+          "text": "The CLI help descriptions vary wildly in length. Make each one sentence.",
+          "steps": [
+            {
+              "tool": "edit",
+              "label": "Edit src/cli/help.ts",
+              "result": "+14 −19",
+              "path": "src/cli/help.ts",
+              "ms": 30
+            }
+          ],
+          "took": 61,
+          "reply": [
+            {
+              "md": "Every description is now one sentence, starting with a verb, no trailing period."
+            }
+          ],
+          "changes": [
+            {
+              "path": "src/cli/help.ts",
+              "add": 14,
+              "del": 19,
+              "diff": ["@@ -3,6 +3,4 @@ export const HELP = {", "-  init: \"This command initializes a new project in the current directory.\",", "+  init: \"Create a project in this folder\","]
+            }
+          ]
+        }
+      ]
+    },
+    "s11": {
+      "turns": [
+        {
+          "from": {
+            "kind": "task",
+            "task": "t3",
+            "at": "2026-12-05T09:00:00Z"
+          },
+          "text": "Upgrade the build toolchain to the latest stable release, run the build and the tests, and list any breaking changes.",
+          "steps": [
+            {
+              "tool": "edit",
+              "label": "Edit package.json",
+              "result": "+4 −4",
+              "path": "package.json",
+              "ms": 20
+            },
+            {
+              "tool": "run",
+              "label": "Run bun install",
+              "result": "done",
+              "command": "bun install",
+              "exit": 0,
+              "ms": 1210,
+              "output": [
+                "\u001b[1mbun install\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "\u001b[32m+\u001b[0m @biomejs/biome@2.4.0",
+                "\u001b[32m+\u001b[0m esbuild@0.27.2",
+                "\u001b[32m+\u001b[0m typescript@7.0.1",
+                "\u001b[32m+\u001b[0m vite@8.4.1",
+                "",
+                "4 packages installed \u001b[2m[1.21s]\u001b[0m"
+              ]
+            },
+            {
+              "tool": "run",
+              "label": "Run bun run build",
+              "result": "1.8s",
+              "command": "bun run build",
+              "exit": 0,
+              "ms": 1800,
+              "output": [
+                "\u001b[2m$ vite build\u001b[0m",
+                "\u001b[36mvite v8.4.1\u001b[0m building for production...",
+                "\u001b[32m✓\u001b[0m 318 modules transformed.",
+                "\u001b[2mdist/\u001b[0mindex.html                0.46 kB",
+                "\u001b[2mdist/\u001b[0massets/index-3f9a.css   12.08 kB \u001b[2m│ gzip:  3.11 kB\u001b[0m",
+                "\u001b[2mdist/\u001b[0massets/index-8c1e.js   148.20 kB \u001b[2m│ gzip: 47.90 kB\u001b[0m",
+                "\u001b[32m✓ built in 1.80s\u001b[0m"
+              ]
+            },
+            {
+              "tool": "run",
+              "label": "Run bun test",
+              "result": "214 passed",
+              "command": "bun test",
+              "exit": 0,
+              "ms": 2410,
+              "output": [
+                "\u001b[1mbun test\u001b[0m \u001b[2mv1.4.0\u001b[0m",
+                "",
+                "\u001b[32m✓\u001b[0m test/list/virtual.test.ts \u001b[2m(14)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/list/measure.test.ts \u001b[2m(9)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/list/scroll.test.ts \u001b[2m(11)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/list/keyboard.test.ts \u001b[2m(8)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/sort.test.ts \u001b[2m(12)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/filter.test.ts \u001b[2m(10)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/columns.test.ts \u001b[2m(7)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/resize.test.ts \u001b[2m(6)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/table/select.test.ts \u001b[2m(9)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/form/field.test.ts \u001b[2m(8)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/form/validate.test.ts \u001b[2m(13)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/form/submit.test.ts \u001b[2m(5)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/form/date.test.ts \u001b[2m(7)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/menu/open.test.ts \u001b[2m(6)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/menu/keyboard.test.ts \u001b[2m(9)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/menu/submenu.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/dialog/focus.test.ts \u001b[2m(5)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/dialog/escape.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/tooltip/delay.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/tooltip/position.test.ts \u001b[2m(6)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/tabs/select.test.ts \u001b[2m(5)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/tabs/keyboard.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/theme/tokens.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/theme/dark.test.ts \u001b[2m(2)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/i18n/plural.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/i18n/format.test.ts \u001b[2m(6)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/build/entry.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/build/css.test.ts \u001b[2m(2)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/a11y/labels.test.ts \u001b[2m(5)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/a11y/roles.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/a11y/contrast.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/debounce.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/clamp.test.ts \u001b[2m(2)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/id.test.ts \u001b[2m(2)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/storage.test.ts \u001b[2m(3)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/events.test.ts \u001b[2m(4)\u001b[0m",
+                "\u001b[32m✓\u001b[0m test/util/raf.test.ts \u001b[2m(2)\u001b[0m",
+                "",
+                " \u001b[32m214 pass\u001b[0m",
+                " \u001b[2m0 fail\u001b[0m",
+                "Ran 214 tests across 37 files. \u001b[2m[2.41s]\u001b[0m"
+              ]
+            }
+          ],
+          "took": 205,
+          "reply": [
+            {
+              "md": "All four packages are bumped; the build went from 2.3s to 1.8s and every test passes."
+            }
+          ],
+          "changes": [
+            {
+              "path": "package.json",
+              "add": 4,
+              "del": 4,
+              "diff": ["@@ -21,8 +21,8 @@", "-    \"vite\": \"^8.3.0\",", "+    \"vite\": \"^8.4.1\","]
+            }
+          ]
+        }
+      ]
+    },
+    "s12": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-02T15:10:00Z"
+          },
+          "text": "Write chapter 2 of the getting started guide: your first sync.",
+          "steps": [
+            {
+              "tool": "write",
+              "label": "Create docs/guide/02-sync.md",
+              "result": "+32",
+              "path": "docs/guide/02-sync.md",
+              "content": [
+                "# Chapter 2: Your first sync",
+                "",
+                "This chapter syncs your notes to a second device. Once it is done, both devices keep the same notes.",
+                "",
+                "## Connect",
+                "",
+                "1. On the first device, open Settings → Sync and choose Add device.",
+                "2. A QR code and a pairing code appear; they work for ten minutes.",
+                "3. Install fieldnotes on the second device and choose Sync from another device the first time it opens.",
+                "4. Scan the QR code, or type the pairing code.",
+                "",
+                "Once connected, each device lists the other under Settings → Sync.",
+                "",
+                "## The first sync",
+                "",
+                "The first sync sends every note on the first device across. With many notes it takes a while.",
+                "",
+                "- You can keep writing while it runs; new notes go out after the rest.",
+                "- If the network drops, it picks up where it stopped once you are back online.",
+                "- Attachments (images, PDFs) go last, so the notes you already have are readable first.",
+                "",
+                "When it is done, the sync icon in the status bar turns solid.",
+                "",
+                "## Understanding conflicts",
+                "",
+                "When two devices change the same note at once, fieldnotes does not pick a side for you.",
+                "",
+                "- A line appears above the note: This note was changed on both devices.",
+                "- Open it to see both versions side by side, then keep one or merge them.",
+                "- An open conflict does not hold up the other notes.",
+                "",
+                "The next chapter shows how to organize notes with tags."
+              ],
+              "ms": 20
+            }
+          ],
+          "took": 143,
+          "reply": [
+            {
+              "md": "Chapter 2 is written in three sections: connecting, the first sync, and reading conflicts."
+            }
+          ]
+        },
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-02T15:40:00Z"
+          },
+          "text": "Add a screenshot of the conflict prompt to section three.",
+          "unsent": {
+            "code": "delivery_timeout"
+          }
+        }
+      ]
+    },
+    "s14": {
+      "turns": [
+        {
+          "from": {
+            "kind": "you",
+            "device": "Mac",
+            "at": "2026-12-05T10:16:00Z"
+          },
+          "text": "Chapter two is done. Before publishing, let's settle where it goes, which platforms the examples cover and the deploy token.",
+          "steps": [
+            {
+              "tool": "read",
+              "label": "Read 6 files",
+              "ms": 60,
+              "files": [
+                {
+                  "path": "docs/guide/01-install.md"
+                },
+                {
+                  "path": "docs/guide/02-first-note.md"
+                },
+                {
+                  "path": "docs/guide/03-sync.md"
+                },
+                {
+                  "path": "docs/site.config.yml"
+                },
+                {
+                  "path": "deploy/docs.yml",
+                  "from": 1,
+                  "to": 40
+                },
+                {
+                  "path": "README.md",
+                  "from": 1,
+                  "to": 60
+                }
+              ]
+            },
+            {
+              "tool": "search",
+              "label": "Search platform:",
+              "result": "3 matches",
+              "query": "platform:",
+              "where": "docs/",
+              "ms": 40,
+              "hits": [
+                {
+                  "path": "docs/guide/01-install.md",
+                  "line": 5,
+                  "text": "platform: [macos, linux]"
+                },
+                {
+                  "path": "docs/guide/02-first-note.md",
+                  "line": 4,
+                  "text": "platform: [macos]"
+                },
+                {
+                  "path": "docs/site.config.yml",
+                  "line": 12,
+                  "text": "  platform: macos"
+                }
+              ]
+            }
+          ],
+          "took": 64,
+          "reply": [
+            {
+              "md": "I looked at the current docs site setup. Three things are yours to decide; then I'll update the config, add the examples and commit."
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "question",
+        "questions": [
+          {
+            "header": "Where",
+            "question": "Where should the guide be published?",
+            "options": [
+              {
+                "label": "/guide on the docs site",
+                "desc": "Next to the existing docs, deployed from main",
+                "recommended": true
+              },
+              {
+                "label": "Its own subdomain",
+                "desc": "guide.fieldnotes.dev, with its own certificate and deploy"
+              },
+              {
+                "label": "Only in the repo",
+                "desc": "Linked from the README, not deployed"
+              }
+            ],
+            "free": false
+          },
+          {
+            "header": "Platforms",
+            "question": "Which platforms should the examples cover?",
+            "multi": true,
+            "options": [
+              {
+                "label": "macOS",
+                "desc": "Installed with Homebrew"
+              },
+              {
+                "label": "Linux",
+                "desc": "One section each for apt and dnf"
+              },
+              {
+                "label": "Windows (WSL)",
+                "desc": "WSL only, no native PowerShell"
+              }
+            ],
+            "free": true
+          },
+          {
+            "header": "Deploy token",
+            "question": "The token for deploying to the docs site? It is used once and never written to the repo.",
+            "options": [],
+            "free": true,
+            "secret": true
+          }
+        ]
+      }
+    },
+    "s15": {
+      "turns": [
+        {
+          "from": {
+            "kind": "letter",
+            "session": "s04",
+            "at": "2026-12-05T10:06:12Z"
+          },
+          "text": "Deploy main to a preview environment so reviewers can try the export.",
+          "attachments": [
+            {
+              "name": "preview.png",
+              "size": 418304,
+              "image": true,
+              "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 120'><rect width='160' height='120' fill='%231E1F24'/><rect width='160' height='16' fill='%232B2D33'/><circle cx='9' cy='8' r='3' fill='%23E5675A'/><circle cx='19' cy='8' r='3' fill='%23E8B04B'/><circle cx='29' cy='8' r='3' fill='%23888C94'/><path d='M8 74 H152' stroke='%23E8B04B' stroke-width='1' stroke-dasharray='3 3'/><rect x='10' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/><rect x='22' y='88' width='8' height='16' rx='1' fill='%234F7DD9'/><rect x='34' y='91' width='8' height='13' rx='1' fill='%234F7DD9'/><rect x='46' y='46' width='8' height='58' rx='1' fill='%23E5675A'/><rect x='58' y='89' width='8' height='15' rx='1' fill='%234F7DD9'/><rect x='70' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/><rect x='82' y='42' width='8' height='62' rx='1' fill='%23E5675A'/><rect x='94' y='88' width='8' height='16' rx='1' fill='%234F7DD9'/><rect x='106' y='91' width='8' height='13' rx='1' fill='%234F7DD9'/><rect x='118' y='89' width='8' height='15' rx='1' fill='%234F7DD9'/><rect x='130' y='49' width='8' height='55' rx='1' fill='%23E5675A'/><rect x='142' y='90' width='8' height='14' rx='1' fill='%234F7DD9'/></svg>"
+            },
+            {
+              "name": "deploy.csv",
+              "size": 29,
+              "previewText": "service,status\npreview,ready\n"
+            }
+          ],
+          "steps": [
+            {
+              "tool": "read",
+              "label": "Read deploy/preview.yml",
+              "ms": 20,
+              "files": [
+                {
+                  "path": "deploy/preview.yml"
+                }
+              ]
+            },
+            {
+              "tool": "mcp",
+              "label": "Call deploy · list_targets",
+              "result": "2 targets",
+              "ms": 310,
+              "mcp": {
+                "server": "deploy",
+                "tool": "list_targets"
+              },
+              "input": {
+                "project": "harbor",
+                "include_archived": false
+              },
+              "json": [
+                {
+                  "name": "preview",
+                  "url": "https://preview.harbor.example.com",
+                  "region": "eu-west",
+                  "keeps": 3
+                },
+                {
+                  "name": "staging",
+                  "url": "https://staging.harbor.example.com",
+                  "region": "eu-west",
+                  "keeps": 5
+                }
+              ]
+            },
+            {
+              "tool": "run",
+              "label": "Run bun run build",
+              "result": "Built",
+              "command": "bun run build",
+              "exit": 0,
+              "ms": 1800,
+              "output": [
+                "\u001b[2m$ vite build\u001b[0m",
+                "\u001b[36mvite v8.4.1\u001b[0m building for production...",
+                "\u001b[32m✓\u001b[0m 214 modules transformed.",
+                "\u001b[2mout:\u001b[0m dist/",
+                "\u001b[32m✓ bundled 214 modules in 1.8s\u001b[0m"
+              ]
+            }
+          ],
+          "took": 41,
+          "reply": [
+            {
+              "md": "The build is ready. Fill in a few things before I deploy."
+            }
+          ]
+        }
+      ],
+      "pending": {
+        "kind": "form",
+        "title": "Deploy a preview environment",
+        "fields": [
+          {
+            "id": "target",
+            "label": "Deploy to",
+            "type": "choice",
+            "required": true,
+            "default": "preview",
+            "choices": [
+              {
+                "value": "preview",
+                "label": "Preview"
+              },
+              {
+                "value": "staging",
+                "label": "Staging"
+              }
+            ]
+          },
+          {
+            "id": "subdomain",
+            "label": "Subdomain",
+            "description": "Lowercase letters, digits and hyphens",
+            "type": "string",
+            "required": true,
+            "min": 3,
+            "max": 24,
+            "default": "harbor-preview"
+          },
+          {
+            "id": "keep",
+            "label": "Old versions to keep",
+            "type": "integer",
+            "min": 1,
+            "max": 10,
+            "default": 3
+          },
+          {
+            "id": "notify",
+            "label": "Notify reviewers when done",
+            "type": "boolean",
+            "default": false
+          },
+          {
+            "id": "token",
+            "label": "Deploy token",
+            "type": "string",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    }
+  },
+  "terminals": {
+    "claude": [
+      "\u001b[38;5;173m✻\u001b[0m \u001b[1mWelcome to the agent\u001b[0m\u001b[2m  ·  /help for commands\u001b[0m",
+      "",
+      "\u001b[2m  cwd: {cwd}\u001b[0m",
+      "",
+      "> {prompt}",
+      "",
+      "\u001b[38;5;173m⏺\u001b[0m Search(pattern: \"backoff\")",
+      "\u001b[2m  ⎿  Found 4 matches\u001b[0m",
+      "\u001b[38;5;173m⏺\u001b[0m Read(src/retry.ts)",
+      "\u001b[2m  ⎿  Read 42 lines\u001b[0m",
+      "\u001b[38;5;173m⏺\u001b[0m Update(src/retry.ts)",
+      "\u001b[2m  ⎿  Updated src/retry.ts with 18 additions and 4 removals\u001b[0m",
+      "      12 \u001b[31m-  return Math.min(opts.maxDelay, opts.base * 2 ** attempt);\u001b[0m",
+      "      12 \u001b[32m+  const ceiling = Math.min(opts.maxDelay, opts.base * 2 ** attempt);\u001b[0m",
+      "      13 \u001b[32m+  return Math.floor(random() * ceiling);\u001b[0m",
+      "\u001b[38;5;173m⏺\u001b[0m Bash(bun test test/retry.test.ts)",
+      "\u001b[2m  ⎿  \u001b[0m\u001b[32m12 pass\u001b[0m\u001b[2m  0 fail  ·  31ms\u001b[0m",
+      "",
+      "\u001b[38;5;173m⏺\u001b[0m Done. Backoff now uses full jitter, capped at maxDelay.",
+      "",
+      "\u001b[2m╭──────────────────────────────────────────────────────────╮\u001b[0m",
+      "\u001b[2m│\u001b[0m >                                                        \u001b[2m│\u001b[0m",
+      "\u001b[2m╰──────────────────────────────────────────────────────────╯\u001b[0m",
+      "\u001b[2m  ? for shortcuts\u001b[0m"
+    ],
+    "codex": [
+      "\u001b[1m>_ codex\u001b[0m\u001b[2m  (workspace-write)  {cwd}\u001b[0m",
+      "",
+      "\u001b[36muser\u001b[0m",
+      "{prompt}",
+      "",
+      "\u001b[35mthinking\u001b[0m",
+      "\u001b[2mLooking for where the check lives.\u001b[0m",
+      "",
+      "\u001b[33mexec\u001b[0m rg -n \"tolerance\" src",
+      "\u001b[2msrc/webhook/verify.ts:14:const TOLERANCE = 5;\u001b[0m",
+      "\u001b[2msrc/webhook/verify.ts:31:  if (Math.abs(now - ts) > TOLERANCE) {\u001b[0m",
+      "",
+      "\u001b[36mcodex\u001b[0m",
+      "The tolerance is 5, but `now - ts` is in milliseconds.",
+      "",
+      "\u001b[2m▌\u001b[0m "
+    ],
+    "agy": [
+      "\u001b[1;34mAntigravity\u001b[0m\u001b[2m  · {cwd}\u001b[0m",
+      "",
+      "\u001b[2m› \u001b[0m{prompt}",
+      "",
+      "\u001b[34m●\u001b[0m run  bun test --filter integration",
+      "\u001b[31m  error: connect ECONNREFUSED 127.0.0.1:5433\u001b[0m",
+      "\u001b[2m  0 pass · 14 fail\u001b[0m",
+      "",
+      "\u001b[2m› \u001b[0m"
+    ],
+    "shell": [
+      "\u001b[2m{cwd}\u001b[0m \u001b[34m{branch}\u001b[0m \u001b[2m$\u001b[0m bun run bench --rows 5000",
+      "$ bun run src/bench/list.ts --rows 5000",
+      "",
+      "  rows      frames   p50       p95",
+      "  1000      600      8.1ms     12.4ms",
+      "  2000      600      11.6ms    23.9ms",
+      "  5000      600      18.2ms    \u001b[31m41.0ms\u001b[0m",
+      "",
+      "  measure() calls per scroll: \u001b[33m4812\u001b[0m",
+      "",
+      "\u001b[2m{cwd}\u001b[0m \u001b[34m{branch}\u001b[0m \u001b[2m$\u001b[0m "
+    ]
+  },
+  "commands": [
+    {
+      "name": "/compact",
+      "desc": "Compress the context, keep the key points"
+    },
+    {
+      "name": "/clear",
+      "desc": "Clear the conversation and start over"
+    },
+    {
+      "name": "/review",
+      "desc": "Review this branch's changes"
+    },
+    {
+      "name": "/goal",
+      "desc": "Set a goal and keep at it until it is met"
+    },
+    {
+      "name": "/permissions",
+      "interactive": true,
+      "desc": "Choose the permission mode"
+    },
+    {
+      "name": "/help",
+      "interactive": true,
+      "desc": "Open help in the terminal"
+    },
+    {
+      "name": "/model",
+      "interactive": true,
+      "desc": "Switch model and thinking effort"
+    },
+    {
+      "name": "/init",
+      "desc": "Write a project guide file"
+    },
+    {
+      "name": "/undo",
+      "desc": "Undo the last turn's changes"
+    }
+  ]
+}

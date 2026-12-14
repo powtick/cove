@@ -1,0 +1,17 @@
+#!/bin/sh
+# Stand in for the installer commands without executing a new file per invocation.
+set -eu
+case "${0##*/}" in
+  cove) printf '%s\n' "$CODEX_HOME" "$@" > "$CALLS" ;;
+  hc) printf 'hc %s\n' "$HC_VERSION" ;;
+  launchctl)
+    printf '%s\n' "$*" >> "$CALLS.launchctl"
+    case "$1 $2" in
+      "print gui/"*"/com.cove.hc") test -e "$CALLS.registered" ;;
+      "print gui/"*) test ! -e "$CALLS.logged-out" ;;
+      "bootstrap gui/"*) case "$3" in */com.cove.hc.plist) touch "$CALLS.registered" ;; esac ;;
+    esac
+    ;;
+  systemctl|plutil) exit 0 ;;
+  *) exit 1 ;;
+esac

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TurnFold.json",
+  "type": "object",
+  "properties": {
+    "turn": {
+      "type": "string"
+    },
+    "hidden_items": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Items left out."
+    },
+    "tool_counts": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "description": "Tool calls by kind."
+    },
+    "tool_names": {
+      "description": "Tool names used, at most 10.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "changed_files": {
+      "type": "array",
+      "items": {
+        "$ref": "Path.json"
+      }
+    },
+    "errors": {
+      "description": "Failed tool calls and error items.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "reasoning": {
+      "description": "The turn had reasoning items.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "turn",
+    "hidden_items",
+    "tool_counts"
+  ],
+  "description": "Summary of a folded turn (`history.fold@1`): only the user message, the last agent answer and interactions are kept."
+}

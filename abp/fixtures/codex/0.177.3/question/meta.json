@@ -1,0 +1,22 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "An asynchronous question in plan mode and the next message that answers it.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c7e-d217-7fea-bbe7-4d8b5a56418f",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "codex: plan mode is not shown on the screen",
+    "request_user_input_async was accepted without a numbered terminal dialog. The answer was typed as an ordinary prompt."
+  ]
+}

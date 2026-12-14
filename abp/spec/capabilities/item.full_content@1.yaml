@@ -1,0 +1,54 @@
+id: item.full_content
+version: 1.0.0
+status: preview
+level: session
+summary: Read, page by page, the original of a text field the bridge or the agent cut.
+
+requires: []
+
+adapter_requirements:
+  conditions:
+    - The raw records of the session are kept.
+    - Text the agent saved to a file of its own is read through the product, and only from paths the adapter's `accepts` lets through.
+
+params: {}
+
+methods:
+  - item/content
+notifications: []
+events: []
+
+errors:
+  truncated_by_agent: The agent cut the text itself and did not save the original anywhere.
+  unknown_item: No item with this id.
+
+behavior:
+  - The pieces `item/content` returns, joined, equal the original in the raw records byte for byte.
+  - Pieces end on UTF-8 character boundaries; `length` defaults to 1 MiB and is at most half of `max_frame_payload`.
+  - A text field longer than `max_item_text` is cut by the bridge, which keeps its head and tail and marks it `truncated = bridge`; text the agent cut is marked `truncated = agent`.
+
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - a long output is cut by the bridge; item/content gives back the original
+  related: []
+  missing:
+    - Text the agent saved to a file of its own.
+    - "`truncated_by_agent`."
+
+scenarios:
+  - large-output
+
+agents:
+  claude-code:
+    mark: ✅
+    note: The raw records; large outputs are read from the files it saves them to (the record keeps only their start).
+  codex:
+    mark: ✅
+    note: The raw records.
+  agy:
+    mark: ⚠️
+    note: "agy cuts a long output at about 10 KB itself (`truncated: agent`) and says where the whole output is; that file is not read."
+
+degradation:
+  - Without it, clients show the cut text with its marker and no way to see the rest.

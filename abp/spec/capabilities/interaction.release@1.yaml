@@ -1,0 +1,48 @@
+id: interaction.release
+version: 1.0.0
+status: preview
+level: session
+summary: Hand an interaction back to the terminal, to be answered only there.
+
+requires: []
+
+adapter_requirements: none (bridge logic)
+
+params: {}
+
+methods:
+  - interaction/release
+notifications: []
+events:
+  - interaction_updated
+
+errors:
+  stale_request: "`occurrence` is not the current one."
+  unknown_interaction: No interaction with this id.
+
+behavior:
+  - After `interaction/release`, every client sees the interaction answerable only at the terminal (`answerable` is just `terminal`).
+  - A held hook is answered at once with no decision, so the agent's own dialog takes over.
+  - The product stops pushing notifications for it.
+
+conformance:
+  suite: packages/conformance/src/capabilities/interaction.ts
+  cases:
+    - released interactions can only be answered at the terminal and the held hook is let go
+  related: []
+  missing: []
+
+scenarios:
+  - permission-release
+
+agents:
+  claude-code:
+    mark: ✅
+    note: Lets the held hook go.
+  codex:
+    mark: ✅
+  agy:
+    mark: ✅
+
+degradation:
+  - Without it, an interaction stays answerable from clients until it is answered; the user can still answer at the terminal first.

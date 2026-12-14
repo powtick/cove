@@ -1,0 +1,26 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Plan mode: the agent writes a plan and it is approved at the terminal (where the agent offers several ways to approve, more than one plan).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a26c7a-4bd1-746e-84e0-db57c0102920",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "codex: plan mode is not shown on the screen",
+    "interaction/respond: ok",
+    "a client answered through the bridge: approve, manual approval of edits next",
+    "codex: plan mode is not shown on the screen",
+    "interaction/respond: ok",
+    "a client answered through the bridge: approve with the first option"
+  ]
+}

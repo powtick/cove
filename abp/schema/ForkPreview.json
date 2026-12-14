@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ForkPreview.json",
+  "type": "object",
+  "properties": {
+    "token": {
+      "type": "string"
+    },
+    "turns": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Turns the new session keeps."
+    },
+    "files": {
+      "type": "string",
+      "enum": [
+        "shared",
+        "copied",
+        "unknown"
+      ],
+      "description": "Whether workspace files are shared or copied."
+    }
+  },
+  "required": [
+    "token",
+    "turns",
+    "files"
+  ],
+  "description": "Preview of `session/fork`."
+}

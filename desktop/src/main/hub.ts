@@ -1,0 +1,326 @@
+import { type IdleSample, type PushTiming, PushTimingSchema } from "../shared/presence";
+// The domains and their connections, as the main process serves them to the window (ipc.ts): pair with a
+// connect link's one-time code (which joins), leave, keep a connection per domain. Credentials go from the
+// store to a request and back, never into anything this returns or emits.
+
+import { parseConnectLink } from "@cove/backend/ops";
+import type { DomainInfo, DomainView, DownloadedFile, DownloadInput, HubFailure, HubResult, LinkState, UploadedFile } from "../shared/bridge";
+import { type Clock, Connection, checkVersion, type Dial } from "./connection";
+import type { DomainStore } from "./domains";
+import type { SaveTarget, UploadInput } from "./files";
+import { type AuthInfo, type CoveClientInfo, HubHttpError, HubResponseError, type HubTarget } from "./http";
+import type { NoticeBoard } from "./notices";
+import { type NotifyDial, NotifyStream } from "./notify";
+import { PinError, parseAddr } from "./pin";
+import { firstRoute, RejectedHub, type RouteOptions } from "./routes";
+
+/** The network as the hub service uses it; http.ts and files.ts in the app, a stand-in in tests. */
+export interface HubNet extends Dial, NotifyDial {
+  pair(target: HubTarget, body: { code: string; client: CoveClientInfo }): Promise<{ credential: string; client_id: string; device_id: string }>;
+  logout(target: HubTarget, credential: string): Promise<void>;
+  uploadFile(target: HubTarget, credential: string, input: UploadInput): Promise<UploadedFile>;
+  downloadFile(target: HubTarget, credential: string, ref: string, source?: "workspace", save?: SaveTarget): Promise<DownloadedFile>;
+}
+
+export interface HubOptions {
+  readonly store: DomainStore;
+  readonly net: HubNet;
+  readonly clock: Clock;
+  readonly random: () => number;
+  readonly appVersion: string;
+  /** This client as /auth/pair wants it described. */
+  readonly client: () => CoveClientInfo;
+  /** The system notifications every domain's /notify keeps. */
+  readonly notices: Pick<NoticeBoard, "sync" | "posted" | "withdrawn" | "forget">;
+  readonly emit: {
+    state(hubId: string, state: LinkState): void;
+    frame(hubId: string, link: number, bytes: Uint8Array): void;
+  };
+}
+
+/** The failure to tell the window, without anything a request carried. */
+export function failureOf(error: unknown): HubFailure {
+  if (error instanceof HubHttpError) return { name: error.error ?? `http_${error.status}`, status: error.status, data: error.data };
+  if (error instanceof RejectedHub) {
+    const { reason: name, info } = error;
+    if (name === "client_outdated") return { name, data: { min_version: info.min_client.desktop } };
+    if (name === "hub_outdated") return { name, data: { hub_version: info.hub_version } };
+    return { name };
+  }
+  if (error instanceof PinError) return { name: "pin_mismatch" };
+  if (error instanceof HubResponseError) return { name: "bad_response" };
+  return { name: "unreachable" };
+}
+
+const fail = (name: string, data?: Readonly<Record<string, unknown>>): { ok: false; error: HubFailure } => ({
+  ok: false,
+  error: data ? { name, data } : { name },
+});
+
+export class Hub {
+  readonly #o: HubOptions;
+  readonly #connections = new Map<string, Connection>();
+  /** The latest system idle sample, sent to each stream once it has synced. */
+  #idle: IdleSample = { idle_ms: 0, input: false };
+  /** Each domain's /notify, while its hub has the push module on. */
+  readonly #streams = new Map<string, NotifyStream>();
+
+  constructor(options: HubOptions) {
+    this.#o = options;
+  }
+
+  list(): DomainView[] {
+    return this.#o.store.list().map((d) => ({ ...d, state: this.#connections.get(d.hub_id)?.state ?? { kind: "closed" } }));
+  }
+
+  /** Race read-only probes. Only the selected address receives a pairing code or a file operation. */
+  async #probe(domain: Pick<DomainInfo, "hub_id" | "addrs" | "fingerprint">, pairing = false) {
+    const result = await firstRoute(this.#o.store.routes(domain), this.#o.net, (_target, info) => {
+      if (pairing) {
+        checkVersion(info, this.#o.appVersion);
+        if (!info.setup_done) throw new RejectedHub("setup_not_done", info);
+      }
+      return undefined;
+    });
+    if (result.ok) return result;
+    const { errors } = result;
+    throw errors.find((e) => e instanceof HubHttpError || e instanceof RejectedHub) ?? errors.find((e) => e instanceof PinError) ?? errors.at(-1);
+  }
+
+  async #once<T>(domain: DomainInfo, send: (target: HubTarget) => Promise<T>): Promise<T> {
+    const { target } = await this.#probe(domain);
+    const value = await send(target);
+    this.#o.store.remember(domain.hub_id, target);
+    return value;
+  }
+
+  /** A connect link's target, checked against the hub it names (pinned TLS, GET /auth/info). */
+  async #verifyLink(link: string): Promise<HubResult<{ hubId: string; addrs: string[]; target: HubTarget; info: AuthInfo; code: string }>> {
+    const parsed = parseConnectLink(link.trim());
+    if (!parsed.ok) return fail(parsed.reason === "newer" ? "link_newer" : "link_invalid");
+    const { hub_id: hubId, fingerprint, code } = parsed.target;
+    // `cove hub status` prints a link that only locates the hub: only one with a code can pair.
+    if (code === undefined) return fail("link_invalid");
+    const addrs = [...new Set(parsed.target.addrs.filter((a) => parseAddr(a) !== null))];
+    if (addrs.length === 0) return fail("link_invalid");
+    try {
+      const { target, info } = await this.#probe({ hub_id: hubId, addrs, fingerprint }, true);
+      return { ok: true, value: { hubId, addrs, target, info, code } };
+    } catch (error) {
+      return { ok: false, error: failureOf(error) };
+    }
+  }
+
+  /**
+   * Pairs this client with the hub a connect link points at (design/modules.md §5): checks the hub over a
+   * pinned TLS socket, then trades the link's one-time code for a long-lived credential, sealed in
+   * `DomainStore`, and opens its connection. A domain this App is already in is switched to, not paired again.
+   */
+  async pair(link: string): Promise<HubResult<{ domain: DomainInfo }>> {
+    const verified = await this.#verifyLink(link);
+    if (!verified.ok) return verified;
+    const { hubId, addrs, target, info, code } = verified.value;
+    const { fingerprint } = target;
+    const joined = this.#o.store.get(hubId);
+    if (joined?.fingerprint === fingerprint && joined.signed_in) {
+      // Already paired here: the link's name and addresses are the freshest.
+      const domain = this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, fingerprint });
+      this.#o.store.remember(hubId, target);
+      this.open(hubId);
+      return { ok: true, value: { domain } };
+    }
+    const clientId = this.#o.store.clientId(hubId);
+    const client = { ...this.#o.client(), ...(clientId ? { client_id: clientId } : {}) };
+    let paired: Awaited<ReturnType<HubNet["pair"]>>;
+    try {
+      paired = await this.#o.net.pair(target, { code, client });
+    } catch (error) {
+      return { ok: false, error: failureOf(error) };
+    }
+    this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, fingerprint });
+    this.#o.store.remember(hubId, target);
+    await this.#o.store.saveCredential(hubId, paired.credential, { client_id: paired.client_id });
+    this.#connections.get(hubId)?.close();
+    // The new credential's hello says again whether to keep /notify (setPush).
+    this.#streams.get(hubId)?.close();
+    this.open(hubId);
+    const domain = this.#o.store.get(hubId);
+    if (!domain) return fail("not_found");
+    return { ok: true, value: { domain } };
+  }
+
+  /** Revokes this client's credential on the hub if it can reach it, then forgets the domain either way. */
+  async leave(hubId: string): Promise<HubResult<{ revoked: boolean }>> {
+    const domain = this.#o.store.get(hubId);
+    if (!domain) return fail("not_found");
+    this.close(hubId);
+    this.#connections.delete(hubId);
+    this.#gone(hubId);
+    const credential = this.#o.store.credential(hubId);
+    let revoked = false;
+    if (credential) {
+      try {
+        const { target } = await this.#probe(domain);
+        await this.#o.net.logout(target, credential);
+        revoked = true;
+      } catch {
+        // Unreachable or already revoked: the domain is forgotten all the same.
+      }
+    }
+    this.#o.store.remove(hubId);
+    return { ok: true, value: { revoked } };
+  }
+
+  /** Uploads an attachment to a joined domain using its sealed credential and pinned TLS target. */
+  async uploadFile(input: { hub_id: string; name: string; mime: string; bytes: Uint8Array }, progress?: (offset: number) => void): Promise<HubResult<UploadedFile>> {
+    const domain = this.#o.store.get(input.hub_id);
+    if (!domain) return fail("not_found");
+    const credential = this.#o.store.credential(input.hub_id);
+    if (!credential) return fail("signed_out");
+    try {
+      const value = await this.#once(domain, (target) => this.#o.net.uploadFile(target, credential, { name: input.name, mime: input.mime, bytes: input.bytes, progress }));
+      return { ok: true, value };
+    } catch (error) {
+      return { ok: false, error: failureOf(error) };
+    }
+  }
+
+  /** Downloads an attachment from a joined domain using its sealed credential and pinned TLS target. */
+  async downloadFile(input: DownloadInput, save?: SaveTarget): Promise<HubResult<DownloadedFile>> {
+    const domain = this.#o.store.get(input.hub_id);
+    if (!domain) return fail("not_found");
+    const credential = this.#o.store.credential(input.hub_id);
+    if (!credential) return fail("signed_out");
+    try {
+      const value = await this.#once(domain, (target) => this.#o.net.downloadFile(target, credential, input.ref, input.source, save));
+      return { ok: true, value };
+    } catch (error) {
+      return { ok: false, error: failureOf(error) };
+    }
+  }
+
+  open(hubId: string): void {
+    if (!this.#o.store.get(hubId)) return;
+    this.#connection(hubId).open();
+  }
+
+  close(hubId: string): void {
+    this.#connections.get(hubId)?.close();
+  }
+
+  /** Every connection closes: the window that read them is gone or reloading. */
+  closeAll(): void {
+    for (const c of this.#connections.values()) c.close();
+  }
+
+  /** Every waiting connection tries now, and live ones check they still are: the machine woke or the network changed. */
+  retryAll(): void {
+    for (const c of this.#connections.values()) c.retryNow();
+    for (const s of this.#streams.values()) s.retryNow();
+  }
+
+  /**
+   * Whether the domain's hub has the push module on (`_cove/hello.modules`, which only the renderer reads): on
+   * keeps its /notify, window or not, until the domain leaves; off drops it and the notifications it showed.
+   */
+  setPush(hubId: string, on: boolean, timing: PushTiming = PushTimingSchema.parse({})): void {
+    if (!this.#o.store.get(hubId)) return;
+    if (on) return this.#stream(hubId).open(timing);
+    this.#streams.get(hubId)?.close();
+    this.#o.notices.forget(hubId);
+  }
+
+  idle(sample: IdleSample): void {
+    this.#idle = sample;
+    for (const stream of this.#streams.values()) stream.idle(sample);
+  }
+
+  send(hubId: string, link: number, bytes: Uint8Array): boolean {
+    return this.#connections.get(hubId)?.send(link, bytes) ?? false;
+  }
+
+  /** The hub announced why it closes the connection `link` (HubBridge.closing). */
+  closing(hubId: string, link: number, reason: string): void {
+    this.#connections.get(hubId)?.closing(link, reason);
+  }
+
+  /** The renderer cannot use the connection `link` (HubBridge.drop). */
+  drop(hubId: string, link: number): void {
+    this.#connections.get(hubId)?.drop(link);
+  }
+
+  setAddrs(hubId: string, addrs: readonly string[]): void {
+    const valid = addrs.filter((a) => parseAddr(a) !== null);
+    if (valid.length > 0) this.#o.store.setAddrs(hubId, valid);
+  }
+
+  #connection(hubId: string): Connection {
+    const existing = this.#connections.get(hubId);
+    if (existing) return existing;
+    const { store, emit } = this.#o;
+    const connection = new Connection({
+      dial: this.#o.net,
+      clock: this.#o.clock,
+      random: this.#o.random,
+      appVersion: this.#o.appVersion,
+      ...this.#routes(hubId),
+      state: (state) => emit.state(hubId, state),
+      frame: (link, bytes) => emit.frame(hubId, link, bytes),
+      // A refused credential cannot be repaired by reconnecting: the domain leaves this App, as “Leave” does
+      // without the request, and pairing is the way back (design/modules.md §5).
+      refused: () => {
+        store.remove(hubId);
+        this.#gone(hubId);
+      },
+    });
+    this.#connections.set(hubId, connection);
+    return connection;
+  }
+
+  #stream(hubId: string): NotifyStream {
+    const existing = this.#streams.get(hubId);
+    if (existing) return existing;
+    const { store, notices } = this.#o;
+    const stream = new NotifyStream({
+      idle: () => this.#idle,
+      dial: this.#o.net,
+      clock: this.#o.clock,
+      random: this.#o.random,
+      ...this.#routes(hubId),
+      sink: {
+        sync: (items) => notices.sync(hubId, items),
+        posted: (item) => notices.posted(hubId, item),
+        withdrawn: (ids) => notices.withdrawn(hubId, ids),
+      },
+      // The module went off since the hello that opened the stream: what it showed goes, as with setPush(false).
+      disabled: () => notices.forget(hubId),
+      // The same dead credential the ABP connection would be told about: the domain leaves this App.
+      refused: (reason) => {
+        const connection = this.#connections.get(hubId);
+        if (connection) return connection.signOut(reason);
+        store.remove(hubId);
+        this.#gone(hubId);
+      },
+    });
+    this.#streams.set(hubId, stream);
+    return stream;
+  }
+
+  #routes(hubId: string): RouteOptions {
+    const { store } = this.#o;
+    return {
+      target: () => {
+        const domain = store.get(hubId);
+        return domain && { ...store.routes(domain), credential: store.credential(hubId) };
+      },
+      remember: (target) => store.remember(hubId, target),
+    };
+  }
+
+  /** The domain left this App: its /notify stops and what it showed goes. */
+  #gone(hubId: string): void {
+    this.#streams.get(hubId)?.close();
+    this.#streams.delete(hubId);
+    this.#o.notices.forget(hubId);
+  }
+}

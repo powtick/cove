@@ -1,0 +1,72 @@
+id: session.fork
+version: 1.0.0
+status: preview
+level: session
+summary: Start a new session that continues this one from its latest turn or an earlier one; previewed first, then confirmed.
+
+requires:
+  - bridge.lifecycle@1
+
+adapter_requirements:
+  all: ["agent.launch"]
+  conditions:
+    - The fork is a new agent process launched through `bridge.lifecycle@1` (launch mode `fork`).
+    - An agent that can fork only inside its TUI also needs `input:fork`.
+
+params_schema: ForkParams
+params:
+  at_turn:
+    type: boolean
+    meaning: A fork can start from an earlier turn, not only from the latest one.
+
+methods:
+  - session/fork
+notifications: []
+events: []
+
+errors:
+  preview_stale: The timeline changed since the preview; nothing is done.
+  unknown_turn: "`at` is not a turn of this session."
+  invalid_target: "`at` is an earlier turn and `at_turn` is false."
+  not_idle: "A fork from an earlier turn is confirmed while the agent works (a turn runs or an interaction waits); `data.current` is the session's `state`; nothing is done."
+  store_failed: The bridge could not read the confirmed parent prefix, a referenced raw attachment, or the end of the stored child projection before launch (retryable).
+  launch_failed: The product could not start the forked agent (retryable).
+
+behavior:
+  - Two steps; the preview returns a token, how many turns the new session keeps, and whether workspace files are shared or copied; the confirm carries the token.
+  - A change to the timeline after the preview makes the confirm answer `preview_stale`, and nothing is done.
+  - A fork never changes the original session.
+  - The child launches with the parent's current permission mode at confirmation when known, even for a fork from an earlier turn.
+  - The new session's timeline starts with the turns up to and including the fork point (the preview's `turns` of them). Its own turns follow them. When the native copy is delayed, the first snapshot can already serve the confirmed parent projection with its original message sources and extensions.
+  - Projected turns omit `Turn.input` and inherited user messages omit `body.input_id`. The message origin and item extensions preserve the sender. A new message delivered in the child references its own input receipt.
+  - Native records copied into the child cannot acknowledge its pending inputs, including a first input with the same text as a copied prompt.
+  - The new session's `origin` points back to the original session and the fork point (`kind = fork`, `from_session`, `from_item`).
+  - The `ext` of the confirm lands in the new `Session.ext` and goes to the product with `launch`.
+  - Confirmation succeeds only after the product starts the new process. A confirmed startup failure returns `launch_failed`.
+
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - "from an earlier turn: the fork's new process first goes back to the fork point, then gets the first input"
+    - a preview, then a new session that points back to the original; a stale preview does nothing
+    - the new session's timeline starts with the turns up to the fork point, read from the agent's records; the original keeps its own
+  related: []
+  missing:
+    - A fork from an earlier turn (`at_turn`).
+
+scenarios:
+  - fork
+
+agents:
+  claude-code:
+    mark: ✅
+    note: The first snapshot uses the confirmed parent projection. `--resume --fork-session` later writes the copied messages with their original UUIDs. An earlier fork also rewinds the new process before sending its first input.
+  codex:
+    mark: ✅
+    note: From the latest turn, `codex fork` (the new rollout refers to the original's for the history, which the decoder reads through the bridge); from an earlier turn, that fork, then a rewind in the new process.
+  agy:
+    mark: ✅
+    note: "A process resumed on the original types `/fork` (`input:fork`); its record holds only its own steps, the history is read from the original's; from an earlier turn, that fork, then a rewind."
+
+degradation:
+  - Without it, clients cannot branch a session; they can start a new one with `bridge.lifecycle@1`.

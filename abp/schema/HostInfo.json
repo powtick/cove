@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "HostInfo.json",
+  "type": "object",
+  "properties": {
+    "host": {
+      "$ref": "Host.json"
+    },
+    "status": {
+      "type": "string",
+      "description": "Upstream connection state. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `unreachable`.",
+      "examples": [
+        "connected",
+        "connecting",
+        "unreachable",
+        "incompatible"
+      ]
+    },
+    "last_seen_at": {
+      "description": "Last frame from the upstream bridge.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "protocol_version": {
+      "type": "string"
+    },
+    "capabilities": {
+      "description": "The upstream's bridge capabilities.",
+      "$ref": "Capabilities.json"
+    },
+    "mirror": {
+      "type": "boolean",
+      "description": "The aggregator keeps an offline copy of this upstream's sessions."
+    },
+    "hosted": {
+      "description": "The aggregator keeps this upstream's store (`bridge.hosted_store@1`): its sessions are read from the aggregator, also while it is away, raw records and terminal logs included. Absent means false.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "host",
+    "status",
+    "mirror"
+  ],
+  "description": "One upstream bridge as an aggregator sees it (`bridge.hosts@1`)."
+}

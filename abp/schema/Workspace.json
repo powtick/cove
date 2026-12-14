@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Workspace.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Opaque and stable, given by the product per repository root (not the path itself)."
+    },
+    "name": {
+      "type": "string",
+      "description": "Repository or directory name. A product's own project name goes into `Session.ext`."
+    },
+    "repo": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "identity": {
+          "description": "Repository identity without paths (for example a digest of the remote), to group checkouts.",
+          "type": "string"
+        }
+      }
+    },
+    "branch": {
+      "type": "string"
+    },
+    "worktree": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "primary": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "subdir": {
+      "description": "The agent's working directory relative to the repository root; absent at the root.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "name"
+  ],
+  "description": "The agent's working directory or code checkout, not a tenant or team (those go into `Session.ext`). Never a local path."
+}

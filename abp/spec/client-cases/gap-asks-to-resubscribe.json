@@ -1,0 +1,230 @@
+{
+  "description": "An event that skips ahead is not applied; the client is asked to subscribe again after its cursor, and applies nothing until then.",
+  "steps": [
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s1"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s1"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s1",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "response",
+          "request": 1,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s1",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 1,
+              "event": {
+                "type": "session_updated",
+                "patch": {
+                  "title": "a"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 3,
+              "event": {
+                "type": "session_updated",
+                "patch": {
+                  "title": "c"
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 2,
+              "event": {
+                "type": "session_updated",
+                "patch": {
+                  "title": "b"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "resync",
+          "session": "s1",
+          "reason": "gap",
+          "after": {
+            "epoch": 1,
+            "seq": 1
+          }
+        }
+      ]
+    }
+  ],
+  "sessions": {
+    "s1": {
+      "session": {
+        "id": "s1",
+        "agent": {
+          "id": "example",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "state": {
+          "presence": "live",
+          "activity": "idle",
+          "since": "2026-01-01T00:00:00.000Z",
+          "fresh": true
+        },
+        "capabilities": {},
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "last_activity_at": "2026-01-01T00:00:00.000Z",
+        "title": "a"
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 1
+      },
+      "turns": [],
+      "items": [],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    }
+  }
+}

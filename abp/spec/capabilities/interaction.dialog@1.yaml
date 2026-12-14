@@ -1,0 +1,64 @@
+id: interaction.dialog
+version: 1.0.0
+status: preview
+level: session
+summary: Answer other dialogs on the agent's screen (trusting a directory, an update prompt and so on) from a client.
+
+requires: []
+
+adapter_requirements:
+  all: ["screen", "terminal.write", "input:respond"]
+  conditions:
+    - Options that write configuration are marked `persists`.
+
+params: {}
+
+methods:
+  - interaction/respond
+notifications: []
+events:
+  - interaction_opened
+  - interaction_updated
+
+errors:
+  persist_not_confirmed: The option writes configuration (`persists`) and `allow_persist` is not true.
+  stale_request: "`occurrence` is not the current one; no key is pressed."
+  interaction_resolving: Another answer is being handed to the agent (retryable).
+  already_resolved: The interaction already has a resolution; `data.current` is the one in effect.
+  invalid_params: The option is not offered; the state does not change.
+  unknown_interaction: No interaction with this id.
+  dialog_gone: The dialog was no longer on screen.
+
+behavior:
+  - The rules of `interaction.permission@1` hold; first answer wins, `occurrence`, correction from the agent's record.
+  - An option that writes configuration (such as trusting a directory) can be chosen only with `allow_persist`, else `persist_not_confirmed`.
+  - Dialogs that block a new session (trusting a directory, reviewing hooks) show up as `dialog` interactions and can be answered remotely.
+  - Dialogs that need a browser, such as logging in, are shown but answerable only at the terminal.
+
+conformance:
+  suite: packages/conformance/src/capabilities/interaction.ts
+  cases:
+    - "a dialog on the screen is an interaction answered by option: persisting options need allow_persist, the first answer wins and is typed as keys"
+  related: []
+  missing:
+    - A dialog that blocks a new session (trusting a directory) is answered remotely.
+    - Dialogs that need a browser are answerable only at the terminal.
+  skipped_on_echo: Echo does not declare the card, and its script has no `dialog` or `takeAnswer`; the case runs with a script that has them.
+
+scenarios:
+  - startup-dialog
+  - trust-dialog-remote
+
+agents:
+  claude-code:
+    mark: ✅
+    note: The project trust screen offers a persistent choice (`allow_persist`). The additional directory screen offers a session-scoped allow or a denial and names the directory in the prompt.
+  codex:
+    mark: ✅
+    note: The folder trust and hooks review screens; the option's row and Enter; trusting needs `allow_persist`.
+  agy:
+    mark: ✅
+    note: "Keys: trust the folder (`persists`), the first-run screens of a new home (the terms page's data-sharing box is cleared, never set); signing in is left to the terminal."
+
+degradation:
+  - Dialogs are still shown, with `answerable` not including `client`; clients say to answer in the terminal.

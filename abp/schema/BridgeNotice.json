@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "BridgeNotice.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "event"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "event": {
+          "$ref": "Event.json"
+        }
+      },
+      "required": [
+        "kind",
+        "session",
+        "epoch",
+        "seq",
+        "event"
+      ],
+      "description": "A numbered event, for the product's own features (push notifications, badges)."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "session_opened"
+        },
+        "session": {
+          "$ref": "Session.json"
+        }
+      },
+      "required": [
+        "kind",
+        "session"
+      ],
+      "description": "A session is bridged."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "session_closed"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "session"
+      ],
+      "description": "A session is no longer bridged."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "diagnostic"
+        },
+        "diagnostic": {
+          "$ref": "Diagnostic.json"
+        }
+      },
+      "required": [
+        "kind",
+        "diagnostic"
+      ],
+      "description": "A structured diagnostic."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "error"
+        },
+        "code": {
+          "type": "string",
+          "description": "Stable snake_case code."
+        },
+        "message": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "conn": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "code",
+        "message"
+      ],
+      "description": "Something was wrong with an input; the engine carried on."
+    }
+  ],
+  "description": "Something the product may want to know."
+}

@@ -1,0 +1,84 @@
+{
+  "about": "Dependencies Cove has decided on (docs/decisions.md), per manifest; check-code C7 rejects missing and unused entries. Add the decision first, then the entry. `*` matches a package scope.",
+  "npm": {
+    "package.json": {
+      "runtime": {},
+      "dev": {
+        "@biomejs/biome": "formatting and lint, pinned to an exact version",
+        "@cove/backend": "release scripts share the connect scheme and Apple identifier schemas through ops",
+        "@resvg/resvg-wasm": "rasterize bundled notification marks at generation time only",
+        "@types/bun": "Bun types",
+        "typescript": "type checking",
+        "zod": "release configuration, archives and Apple responses"
+      }
+    },
+    "backend/package.json": {
+      "runtime": {
+        "@agent-bridge/*": "ABP, by package name through the workspace",
+        "zod": "schemas and boundary parsing (the same major as ABP)",
+        "@xterm/headless": "the node's terminal emulator per session: screen snapshots, query answers, attach pictures (decisions 2026-12-07)",
+        "@xterm/addon-serialize": "the attach picture from the node's emulator",
+        "@xterm/addon-unicode-graphemes": "Unicode 15 grapheme widths for the node, matching the viewer and host mode 2027 (decisions 2026-12-07)",
+        "lean-qr": "the pairing QR code cove hub setup and cove hub pair draw in a terminal (decisions 2026-12-10)"
+      },
+      "dev": {
+        "@agent-bridge/*": "ABP client and test helpers",
+        "@electric-sql/pglite": "Postgres 18 as WebAssembly, for development and the storage tests (decisions 2026-12-05)",
+        "@electric-sql/pglite-socket": "serves PGlite on a unix socket, so Bun.sql speaks the real protocol"
+      }
+    },
+    "desktop/package.json": {
+      "runtime": {
+        "@agent-bridge/*": "ABP client",
+        "@cove/backend": "the contract, ops/ by package name through the workspace (decisions 2026-12-07)",
+        "zod": "IPC and boundary parsing",
+        "react": "desktop stack (decisions 2026-12-05)",
+        "react-dom": "desktop stack",
+        "@base-ui/react": "wrapped in desktop/src/renderer/src/ui",
+        "zustand": "domain stores",
+        "@tanstack/react-virtual": "long lists",
+        "react-markdown": "message rendering: CommonMark + GFM (decisions 2026-12-10)",
+        "remark-gfm": "message rendering: tables, task lists, strikethrough, autolinks",
+        "remark-cjk-friendly": "message rendering: `**中文**` closes next to Chinese punctuation (decisions 2026-12-10)",
+        "remark-parse": "parse plan contents outside React with the desktop Markdown plugins",
+        "unified": "the same parser outside React",
+        "shiki": "code highlighting, loaded on demand with the JavaScript regex engine (decisions 2026-12-10)",
+        "@xterm/xterm": "terminal, behind Cove's terminal interface",
+        "@xterm/addon-fit": "terminal sizing",
+        "@xterm/addon-webgl": "GPU rendering of the terminal, falling back to the DOM renderer (decisions 2026-12-08)",
+        "@xterm/addon-unicode-graphemes": "Unicode 15 grapheme widths, the same as the node's (decisions 2026-12-08)",
+        "@xterm/addon-web-links": "⌘-click links in the terminal",
+        "@xterm/addon-search": "find in the terminal (⌘F while it has focus)",
+        "@codemirror/*": "the file panel's editor: CodeMirror 6, its core packages and the language packs loaded on demand (decisions 2026-12-06)",
+        "@lezer/highlight": "the editor's highlight tags, mapped onto the content palette (syn*)",
+        "lucide-react": "icons",
+        "smol-toml": "parse native model configuration in the browser (decisions 2026-12-12)",
+        "lean-qr": "the pairing QR code, the same encoder as the hub's terminal one (decisions 2026-12-10)",
+        "@fontsource-variable/geist": "bundled Latin font (decisions 2026-12-05)",
+        "@fontsource-variable/geist-mono": "bundled code font",
+        "@fontsource-variable/jetbrains-mono": "the terminal face's font (decisions 2026-12-05)"
+      },
+      "dev": {
+        "@cove/mock-hub": "the mock hub in process, for the data-layer tests (decisions 2026-12-07: development only)",
+        "electron": "desktop runtime, bundled by the builder",
+        "electron-vite": "build",
+        "electron-builder": "packaging",
+        "vite": "build",
+        "@vitejs/plugin-react": "build",
+        "tailwindcss": "styles from the design variables",
+        "@tailwindcss/vite": "styles",
+        "@types/react": "types",
+        "@types/react-dom": "types"
+      }
+    }
+  },
+  "swift": {
+    "apple/Package.swift": {
+      "AgentBridgeKit": "ABP's Swift client, by path ../abp/swift/AgentBridgeKit"
+    },
+    "apple/project.yml": {
+      "HighlightSwift": "asynchronous highlighting of fenced code blocks on iOS (decisions 2026-12-12)",
+      "swift-markdown-ui": "the conversation's Markdown, CommonMark + GFM (decisions 2026-12-10)"
+    }
+  }
+}

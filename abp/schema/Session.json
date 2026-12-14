@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Session.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "UUIDv7 from the generator the product injects; never the agent's native id."
+    },
+    "host": {
+      "$ref": "Host.json"
+    },
+    "agent": {
+      "$ref": "AgentInfo.json"
+    },
+    "source": {
+      "$ref": "SessionSource.json"
+    },
+    "native": {
+      "$ref": "NativeRef.json"
+    },
+    "workspace": {
+      "$ref": "Workspace.json"
+    },
+    "title": {
+      "type": "string"
+    },
+    "title_source": {
+      "$ref": "TitleSource.json"
+    },
+    "origin": {
+      "$ref": "SessionOrigin.json"
+    },
+    "parent": {
+      "description": "A parent written in the agent's own records (a sub-agent bridged as a session). Parents a product arranges go into `ext`.",
+      "$ref": "ParentRef.json"
+    },
+    "run": {
+      "description": "The live process; absent when there is none.",
+      "$ref": "Run.json"
+    },
+    "state": {
+      "$ref": "SessionState.json"
+    },
+    "config": {
+      "description": "Current settings (`session.config@1`).",
+      "type": "array",
+      "items": {
+        "$ref": "ConfigOption.json"
+      }
+    },
+    "context": {
+      "$ref": "ContextUsage.json"
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "$ref": "UsageLimit.json"
+      }
+    },
+    "todos": {
+      "$ref": "TodoList.json"
+    },
+    "commands": {
+      "description": "Available slash commands (`session.commands@1`).",
+      "type": "array",
+      "items": {
+        "$ref": "SlashCommand.json"
+      }
+    },
+    "actions": {
+      "description": "Agent actions (`session.actions@1`).",
+      "type": "array",
+      "items": {
+        "$ref": "AgentAction.json"
+      }
+    },
+    "extras": {
+      "type": "array",
+      "items": {
+        "$ref": "AgentExtra.json"
+      }
+    },
+    "resumable": {
+      "description": "Can be resumed after the process ended (`bridge.lifecycle@1`).",
+      "type": "boolean"
+    },
+    "queue_paused": {
+      "$ref": "QueuePaused.json"
+    },
+    "capabilities": {
+      "description": "Session capabilities in effect.",
+      "default": {},
+      "$ref": "Capabilities.json"
+    },
+    "withheld": {
+      "type": "array",
+      "items": {
+        "$ref": "WithheldCapability.json"
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last change of this object."
+    },
+    "last_activity_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last activity with content (a new item, a turn change); equals `created_at` until then."
+    },
+    "close": {
+      "description": "The terminate request for this run, retained after exit and cleared on a successful relaunch.",
+      "$ref": "OperationRequest.json"
+    },
+    "archived_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "ext": {
+      "description": "Extension data from `session/create`, `session/fork` and `session/set_meta` (merged by namespace).",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "id",
+    "agent",
+    "source",
+    "state",
+    "created_at",
+    "updated_at",
+    "last_activity_at"
+  ],
+  "description": "A session: one agent session bridged to any number of clients. In the terminal form it follows the terminal, not the native id."
+}

@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2302,
+      "session": "01a26c84-1a30-7e79-a226-1b460dc086fb",
+      "action": "paste",
+      "text": "Run the shell command `cat does-not-exist.txt` exactly once and tell me the error message only.",
+      "bytes": "G1syMDB+UnVuIHRoZSBzaGVsbCBjb21tYW5kIGBjYXQgZG9lcy1ub3QtZXhpc3QudHh0YCBleGFjdGx5IG9uY2UgYW5kIHRlbGwgbWUgdGhlIGVycm9yIG1lc3NhZ2Ugb25seS4bWzIwMX4="
+    },
+    {
+      "at_ms": 2334,
+      "session": "01a26c84-1a30-7e79-a226-1b460dc086fb",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10376,
+      "session": "01a26c84-1a30-7e79-a226-1b460dc086fb",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 10384,
+      "session": "01a26c84-1a30-7e79-a226-1b460dc086fb",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

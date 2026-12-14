@@ -1,0 +1,20 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "An input with one image: the path of a PNG in the workspace pasted into the input box (the agents attach a pasted image path).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26c7e-df72-76c0-82f1-e280166d0266",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)"
+  ]
+}

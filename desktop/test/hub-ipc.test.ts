@@ -1,0 +1,288 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { CONNECT_LINK_PREFIX, COVE_API_VERSION, connectLink } from "@cove/backend/ops";
+import { DomainStore } from "../src/main/domains";
+import { saveDownload } from "../src/main/files";
+import { HubHttpError } from "../src/main/http";
+import { Hub } from "../src/main/hub";
+import { HUB_CHANNELS, handleHubIpc, type IpcEvent, type IpcHost } from "../src/main/ipc";
+import { PinError } from "../src/main/pin";
+import { CHANNEL } from "../src/shared/bridge";
+import { FakeClock, FakeNet, FP, fakeNotices, fakeVault, HUB, info, memoryFile, recorder, SECRET } from "./hub-fakes";
+
+const APP = "file:///app/renderer/index.html";
+const LINK = connectLink({ hub_id: HUB, addrs: ["a:1"], fingerprint: FP, code: "cvt_code_1" });
+const app: IpcEvent = { senderFrame: { url: APP } };
+const stranger: IpcEvent = { senderFrame: { url: "https://example.invalid/" } };
+
+/** ipcMain as the window would drive it, and everything that comes back out of the main process. */
+function setup(chooseFile: (name: string) => Promise<string | undefined> = async () => undefined) {
+  const handlers = new Map<string, (event: IpcEvent, ...args: unknown[]) => unknown>();
+  const ipc: IpcHost = {
+    handle: (channel, listener) => handlers.set(channel, listener),
+    on: (channel, listener) => handlers.set(channel, listener),
+  };
+  const net = new FakeNet();
+  const rec = recorder();
+  const outward: unknown[] = [];
+  const store = new DomainStore(memoryFile(), fakeVault());
+  const hub = new Hub({
+    store,
+    net,
+    clock: new FakeClock(),
+    random: () => 0,
+    appVersion: "0.1.0",
+    client: () => ({ kind: "desktop", app_version: "0.1.0", device_name: "mac", platform: "macos", os_version: "26.1" }),
+    notices: fakeNotices().board,
+    emit: {
+      state: (hubId, state) => {
+        outward.push([hubId, state]);
+        rec.state(state);
+      },
+      frame: (hubId, link, bytes) => {
+        outward.push([hubId, link, [...bytes]]);
+        rec.frame(link, bytes);
+      },
+    },
+  });
+  const previews: [string, number[]][] = [];
+  handleHubIpc(
+    ipc,
+    hub,
+    (url) => url === APP,
+    async (name, bytes) => {
+      previews.push([name, [...bytes]]);
+      return true;
+    },
+    chooseFile,
+  );
+  /** Calls a channel the way the window would, keeping whatever it returns. */
+  const call = async (channel: string, event: IpcEvent, ...args: unknown[]) => {
+    const handler = handlers.get(channel);
+    if (!handler) throw new Error(`no handler for ${channel}`);
+    const result = await handler(event, ...args);
+    outward.push(result);
+    return result;
+  };
+  return { handlers, net, rec, outward, store, call, previews };
+}
+
+describe("hub IPC", () => {
+  test("only the allowlisted channels are handled, and preload uses exactly those plus the two it listens on", () => {
+    const { handlers } = setup();
+    expect([...handlers.keys()].sort()).toEqual([...HUB_CHANNELS].sort());
+    const preload = readFileSync(join(import.meta.dirname, "../src/preload/index.ts"), "utf8");
+    const used = new Set([...preload.matchAll(/CHANNEL\.(hub\w+)/g)].map((m) => CHANNEL[m[1] as keyof typeof CHANNEL]));
+    expect([...used].sort()).toEqual([...HUB_CHANNELS, CHANNEL.hubFrame, CHANNEL.hubState, CHANNEL.hubUploadProgress].sort());
+  });
+
+  test("a page that is not the app's gets nothing", async () => {
+    const { call, net } = setup();
+    await expect(call(CHANNEL.hubList, stranger)).rejects.toThrow("refused");
+    await expect(call(CHANNEL.hubPair, { senderFrame: null }, LINK)).rejects.toThrow("refused");
+    await call(CHANNEL.hubOpen, stranger, HUB);
+    expect(net.calls).toEqual([]);
+  });
+
+  test("input that does not parse is refused before it reaches the hub", async () => {
+    const { call, net } = setup();
+    expect(await call(CHANNEL.hubPair, app, { link: LINK })).toEqual({ ok: false, error: { name: "bad_input" } });
+    expect(await call(CHANNEL.hubPair, app, "")).toEqual({ ok: false, error: { name: "bad_input" } });
+    expect(await call(CHANNEL.hubPair, app, connectLink({ hub_id: HUB, addrs: ["a:1"], fingerprint: "short", code: "c" }))).toEqual({
+      ok: false,
+      error: { name: "link_invalid" },
+    });
+    expect(await call(CHANNEL.hubPair, app, connectLink({ hub_id: HUB, addrs: ["no-port"], fingerprint: FP, code: "c" }))).toEqual({
+      ok: false,
+      error: { name: "link_invalid" },
+    });
+    expect(await call(CHANNEL.hubPair, app, connectLink({ hub_id: HUB, addrs: ["a:1"], fingerprint: FP }))).toEqual({ ok: false, error: { name: "link_invalid" } });
+    expect(await call(CHANNEL.hubPair, app, `${CONNECT_LINK_PREFIX}v=2&hub=${HUB}`)).toEqual({ ok: false, error: { name: "link_newer" } });
+    expect(await call(CHANNEL.hubUploadFile, app, { hub_id: HUB, name: "", mime: "text/plain", bytes: new Uint8Array([1]) })).toEqual({ ok: false, error: { name: "bad_input" } });
+    expect(await call(CHANNEL.hubUploadFile, app, { hub_id: HUB, name: "a.txt", mime: "text/plain", bytes: "not bytes" })).toEqual({ ok: false, error: { name: "bad_input" } });
+    expect(await call(CHANNEL.hubDownloadFile, app, { hub_id: HUB, ref: "" })).toEqual({ ok: false, error: { name: "bad_input" } });
+    await call(CHANNEL.hubSend, app, HUB, 1, "not bytes");
+    expect(net.calls).toEqual([]);
+  });
+
+  test("only the app can request a workspace save, and only the native dialog picks the destination", async () => {
+    const names: string[] = [];
+    const { call, net } = setup(async (name) => {
+      names.push(name);
+      return names.length === 1 ? undefined : "/chosen/by/user";
+    });
+    const input = { hub_id: HUB, ref: "slot", name: "archive.zip", size: 3, path: "/ignored" };
+    await expect(call(CHANNEL.hubSaveWorkspaceFile, stranger, input)).rejects.toThrow("refused");
+    await call(CHANNEL.hubPair, app, LINK);
+    for (const name of ["../unsafe", "/a", "..", "."]) expect(await call(CHANNEL.hubSaveWorkspaceFile, app, { ...input, name })).toMatchObject({ ok: false });
+    expect(names).toEqual([]);
+    expect(await call(CHANNEL.hubSaveWorkspaceFile, app, input)).toEqual({ ok: true, value: false });
+    expect(net.calls.some((s) => s.startsWith("workspace"))).toBe(false);
+    expect(await call(CHANNEL.hubSaveWorkspaceFile, app, input)).toEqual({ ok: true, value: true });
+    expect(names).toEqual(["archive.zip", "archive.zip"]);
+    expect(net.calls.at(-1)).toBe(`workspace a:1 ${SECRET} slot`);
+  });
+
+  test("a workspace download only replaces the chosen file after every byte arrives", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cove-save-"));
+    try {
+      const path = join(dir, "archive.zip");
+      await writeFile(path, "previous");
+      await expect(saveDownload(Readable.from([Buffer.from("short")]), { path, size: 6 })).rejects.toThrow();
+      expect(await readFile(path, "utf8")).toBe("previous");
+      await saveDownload(Readable.from([Buffer.from("abc"), Buffer.from("def")]), { path, size: 6 });
+      expect(await readFile(path, "utf8")).toBe("abcdef");
+      expect(await readdir(dir)).toEqual(["archive.zip"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("Quick Look previews only downloaded bytes from a joined domain", async () => {
+    const { call, previews, net } = setup();
+    const input = { hub_id: HUB, ref: "ref-1", name: "report.csv" };
+    await expect(call(CHANNEL.hubPreviewFile, stranger, input)).rejects.toThrow("refused");
+    expect(await call(CHANNEL.hubPreviewFile, app, input)).toMatchObject({ ok: false });
+    await call(CHANNEL.hubPair, app, LINK);
+    expect(await call(CHANNEL.hubPreviewFile, app, { ...input, ref: "" })).toMatchObject({ ok: false });
+    expect(await call(CHANNEL.hubPreviewFile, app, input)).toEqual({ ok: true, value: true });
+    expect(previews).toEqual([["report.csv", [1, 2, 3]]]);
+    expect(await call(CHANNEL.hubPreviewFile, app, { ...input, source: "workspace", ref: ".." })).toMatchObject({ ok: false });
+    expect(await call(CHANNEL.hubPreviewFile, app, { ...input, source: "workspace", ref: "slot" })).toEqual({ ok: true, value: true });
+    expect(net.calls.at(-1)).toBe(`workspace a:1 ${SECRET} slot`);
+  });
+
+  test("pair, connect, exchange bytes, upload/download files, leave: no credential ever comes back out", async () => {
+    const { call, net, rec, outward, store } = setup();
+    const paired = await call(CHANNEL.hubPair, app, LINK);
+    expect(paired).toEqual({
+      ok: true,
+      value: { domain: { hub_id: HUB, name: "Studio", addrs: ["a:1"], fingerprint: FP, signed_in: true, credential_unreadable: false } },
+    });
+    expect(store.credential(HUB)).toBe(SECRET);
+    await rec.changed.until(() => rec.last() === "connected");
+    expect(net.calls.slice(0, 2)).toEqual(["info a:1", "pair a:1 cvt_code_1"]);
+    expect(net.calls.at(-1)).toBe(`open a:1 ${SECRET}`);
+
+    const offsets: unknown[][] = [];
+    const frame = { url: APP, send: (...args: unknown[]) => offsets.push(args) };
+    const uploadId = "0190a8f0-0000-7000-8000-000000000205";
+    const uploaded = await call(CHANNEL.hubUploadFile, { senderFrame: frame }, { upload_id: uploadId, hub_id: HUB, name: "pic.png", mime: "image/png", bytes: Uint8Array.from([137, 80, 78, 71]) });
+    expect(offsets).toEqual([[CHANNEL.hubUploadProgress, uploadId, 2]]);
+    expect(uploaded).toEqual({ ok: true, value: { ref: "ref-1", kind: "image", mime: "image/png", size: 4, name: "pic.png" } });
+    expect(net.calls.at(-1)).toBe(`upload a:1 ${SECRET} pic.png`);
+    const downloaded = await call(CHANNEL.hubDownloadFile, app, { hub_id: HUB, ref: "ref-1" });
+    expect(downloaded).toEqual({ ok: true, value: { bytes: Uint8Array.from([1, 2, 3]), mime: "application/octet-stream" } });
+    expect(net.calls.at(-1)).toBe(`download a:1 ${SECRET} ref-1`);
+
+    net.links[0]?.deliver([5, 6]);
+    await call(CHANNEL.hubSend, app, HUB, 1, Uint8Array.from([7]));
+    expect(net.links[0]?.sent).toEqual([[7]]);
+    expect(await call(CHANNEL.hubList, app)).toEqual([
+      { hub_id: HUB, name: "Studio", addrs: ["a:1"], fingerprint: FP, signed_in: true, credential_unreadable: false, state: { kind: "connected", link: 1, addr: "a:1" } },
+    ]);
+
+    // A drop with arguments out of shape is ignored; one for the link closes it, and main backs off to reconnect.
+    await call(CHANNEL.hubDrop, app, HUB, "1");
+    expect(rec.last()).toBe("connected");
+    await call(CHANNEL.hubDrop, app, HUB, 1);
+    expect(rec.last()).toBe("waiting");
+
+    await call(CHANNEL.hubAddrs, app, HUB, ["b:2"]);
+    expect(store.get(HUB)?.addrs).toEqual(["b:2"]);
+    expect(await call(CHANNEL.hubLeave, app, HUB)).toEqual({ ok: true, value: { revoked: true } });
+    expect(net.calls.at(-1)).toBe(`logout b:2 ${SECRET}`);
+    expect(store.list()).toEqual([]);
+
+    expect(outward.length).toBeGreaterThan(8);
+    expect(JSON.stringify(outward)).not.toContain(SECRET);
+  });
+
+  test("race just the probes, then pair, transfer and leave once on the verified route", async () => {
+    const { call, net, rec, store } = setup();
+    const stalled = Promise.withResolvers<ReturnType<typeof info>>();
+    const addrs = ["lan:1", "bad:1", "other:1", "vpn:1", "vpn:1"];
+    net.infoAnswer = (addr) => {
+      if (addr === "lan:1") return stalled.promise;
+      if (addr === "bad:1") return new PinError("wrong key");
+      if (addr === "other:1") return info({ hub_id: "wrong" });
+      return info();
+    };
+    const link = connectLink({ hub_id: HUB, addrs, fingerprint: FP, code: "cvt_code_1" });
+    expect(await call(CHANNEL.hubPair, app, link)).toMatchObject({ ok: true });
+    await rec.changed.until(() => rec.last() === "connected");
+    expect(net.calls.slice(0, 6)).toEqual(["info lan:1", "info bad:1", "info other:1", "info vpn:1", "pair vpn:1 cvt_code_1", "info vpn:1"]);
+    expect(store.get(HUB)?.addrs).toEqual([...new Set(addrs)]);
+    expect(net.probes[0]?.signal?.aborted).toBe(true);
+    const file = { upload_id: "0190a8f0-0000-7000-8000-000000000205", hub_id: HUB, name: "f", mime: "text/plain", bytes: Uint8Array.of(1, 2) };
+    expect(await call(CHANNEL.hubUploadFile, app, file)).toMatchObject({ ok: true });
+    expect(await call(CHANNEL.hubDownloadFile, app, { hub_id: HUB, ref: "ref-1" })).toMatchObject({ ok: true });
+    expect(await call(CHANNEL.hubLeave, app, HUB)).toEqual({ ok: true, value: { revoked: true } });
+    stalled.resolve(info());
+    expect(net.probes.filter((p) => p.addr === "lan:1").every((p) => p.signal?.aborted)).toBe(true);
+    expect(net.calls.filter((c) => !c.startsWith("info "))).toEqual([
+      "pair vpn:1 cvt_code_1",
+      `open vpn:1 ${SECRET}`,
+      `upload vpn:1 ${SECRET} f`,
+      `download vpn:1 ${SECRET} ref-1`,
+      `logout vpn:1 ${SECRET}`,
+    ]);
+  });
+
+  test("a lost write response never causes a second exchange, upload or logout on another address", async () => {
+    const { call, net, store } = setup();
+    const entry = { hub_id: HUB, addrs: ["a:1", "b:1"], fingerprint: FP };
+    net.pairAnswer = () => new Error("lost response");
+    expect(await call(CHANNEL.hubPair, app, connectLink({ ...entry, code: "cvt_code_1" }))).toEqual({ ok: false, error: { name: "unreachable" } });
+    expect(net.calls.filter((c) => c.startsWith("pair "))).toHaveLength(1);
+    store.add({ ...entry, name: "Studio" });
+    await store.saveCredential(HUB, SECRET, { client_id: "client-1" });
+    const written: string[] = [];
+    net.uploadFile = async ({ addr }) => {
+      written.push(`upload ${addr}`);
+      throw new Error("lost response");
+    };
+    net.logout = async ({ addr }) => {
+      written.push(`logout ${addr}`);
+      throw new Error("lost response");
+    };
+    const file = { upload_id: "0190a8f0-0000-7000-8000-000000000205", hub_id: HUB, name: "f", mime: "text/plain", bytes: Uint8Array.of(1, 2) };
+    expect(await call(CHANNEL.hubUploadFile, app, file)).toEqual({ ok: false, error: { name: "unreachable" } });
+    expect(await call(CHANNEL.hubLeave, app, HUB)).toEqual({ ok: true, value: { revoked: false } });
+    expect(written).toEqual(["upload a:1", "logout a:1"]);
+  });
+
+  test("a link that fails says why; nothing is kept until pairing succeeds", async () => {
+    const { call, net, store } = setup();
+    const cases: [Partial<ReturnType<typeof info>>, unknown][] = [
+      [{ hub_id: "someone-else" }, { name: "wrong_hub" }],
+      [{ min_client: { desktop: "0.4.0", ios: "0.1.0" } }, { name: "client_outdated", data: { min_version: "0.4.0" } }],
+      [{ api: { min: COVE_API_VERSION + 1, max: COVE_API_VERSION + 2 } }, { name: "client_outdated", data: { min_version: "0.1.0" } }],
+      [
+        { api: { min: 0, max: 0 }, hub_version: "0.0.9" },
+        { name: "hub_outdated", data: { hub_version: "0.0.9" } },
+      ],
+      [{ setup_done: false }, { name: "setup_not_done" }],
+    ];
+    for (const [overrides, error] of cases) {
+      net.infoAnswer = () => info(overrides);
+      expect(await call(CHANNEL.hubPair, app, LINK)).toEqual({ ok: false, error });
+    }
+    net.infoAnswer = () => new Error("ECONNREFUSED");
+    expect(await call(CHANNEL.hubPair, app, LINK)).toEqual({ ok: false, error: { name: "unreachable" } });
+    expect(store.list()).toEqual([]);
+  });
+
+  test("a code the hub refuses, or a rate limit, comes back with its name and fields", async () => {
+    const { call, net, store } = setup();
+    net.pairAnswer = () => new HubHttpError(400, "code_invalid");
+    expect(await call(CHANNEL.hubPair, app, LINK)).toEqual({ ok: false, error: { name: "code_invalid", status: 400, data: {} } });
+    net.pairAnswer = () => new HubHttpError(429, "rate_limited", { retry_after_s: 30 });
+    expect(await call(CHANNEL.hubPair, app, LINK)).toEqual({ ok: false, error: { name: "rate_limited", status: 429, data: { retry_after_s: 30 } } });
+    expect(store.list()).toEqual([]);
+  });
+});

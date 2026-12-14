@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "OptionKind.json",
+  "type": "string",
+  "description": "What choosing an option means. `cancel` may also interrupt the turn (see `description`). Unknown kinds are never taken as approval. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `other`.",
+  "examples": [
+    "allow_once",
+    "allow_session",
+    "allow_always",
+    "deny",
+    "deny_always",
+    "cancel",
+    "other"
+  ]
+}

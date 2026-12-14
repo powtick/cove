@@ -1,0 +1,107 @@
+import { concatBytes, type TerminalDisplay } from "@agent-bridge/protocol";
+import type { AttachHandlers, AttachOptions, TerminalAttachment, TerminalHost, TerminalRecord } from "../terminal-hosts/host.js";
+import { NodeTerminal } from "./emulator.js";
+import type { TerminalSessionRecord } from "./records.js";
+import { type ExitFacts, sameProgram, type TerminalSessionCallbacks } from "./session-types.js";
+
+export interface LiveTerminal {
+  writes: Promise<void>;
+  readonly session: string;
+  record: TerminalSessionRecord;
+  /** A foreground agent can temporarily use the shell's stream and emulator. */
+  foreground?: TerminalSessionRecord;
+  screen: NodeTerminal;
+  display: TerminalDisplay;
+  attachment: TerminalAttachment | undefined;
+  alive: boolean;
+  /** The program ended; the session closes once its stream does (or at once when there is no stream). */
+  exit: ExitFacts | undefined;
+  finished: boolean;
+  readonly pendingInput: Uint8Array[];
+  /** Settles once the exit was handled (`onExited` and what it returned). */
+  readonly exited: ReturnType<typeof Promise.withResolvers<void>>;
+}
+
+export function activeRecord(live: LiveTerminal): TerminalSessionRecord {
+  return live.foreground ?? live.record;
+}
+
+export function liveTerminal(record: TerminalSessionRecord, host: TerminalRecord, fallback: TerminalDisplay): LiveTerminal {
+  return {
+    session: record.session,
+    record,
+    screen: new NodeTerminal(host.cols, host.rows),
+    display: record.display ?? fallback,
+    alive: true,
+    attachment: undefined,
+    exit: undefined,
+    finished: false,
+    pendingInput: [],
+    exited: Promise.withResolvers(),
+    writes: Promise.resolve(),
+  };
+}
+
+/**
+ * Attaches, feeds the first paint to `screen`, and returns those bytes; later output is forwarded with
+ * the screen's snapshot. A paint is a picture, not the program asking: its queries are never answered.
+ * Input queued while no stream was open is written as soon as this one is.
+ */
+export async function attachAndPaint(
+  host: TerminalHost,
+  callbacks: TerminalSessionCallbacks,
+  onClosed: AttachHandlers["onClosed"],
+  live: LiveTerminal,
+  screen: NodeTerminal,
+): Promise<{ readonly attachment: TerminalAttachment; readonly firstScreen: Uint8Array }> {
+  const collected: Uint8Array[] = [];
+  const ref: { current?: TerminalAttachment } = {};
+  let painting = true;
+  const handlers: AttachHandlers = {
+    onOutput: (bytes) => {
+      if (painting) {
+        collected.push(new Uint8Array(bytes));
+        screen.feed(bytes);
+        return;
+      }
+      screen.feed(bytes, () => callbacks.onOutput?.(activeRecord(live).session, bytes, screen.snapshot()));
+    },
+    onClosed: (info) => {
+      if (live.attachment === ref.current) live.attachment = undefined;
+      onClosed(info);
+    },
+  };
+  const options: AttachOptions = { cols: screen.cols, rows: screen.rows, display: live.display };
+  screen.setDisplay(live.display);
+  const attachment = await host.attach(live.record.terminal, options, handlers);
+  if (live.display !== options.display) {
+    attachment.display?.(live.display);
+    screen.setDisplay(live.display);
+  }
+  painting = false;
+  ref.current = attachment;
+  live.attachment = attachment;
+  await screen.settled();
+  screen.takeReplies();
+  if (screen !== live.screen) screen.setDisplay(live.display);
+  return { attachment, firstScreen: concatBytes(...collected) };
+}
+
+/** Serializes external writes with the foreground check. A disconnected stream queues bytes for its next verified attachment. */
+export function writeInput(host: TerminalHost, live: LiveTerminal, bytes: Uint8Array, ended: () => void): Promise<void> | void {
+  const record = activeRecord(live);
+  const writeOrQueue = () => {
+    if (live.attachment) live.attachment.write(bytes);
+    else live.pendingInput.push(new Uint8Array(bytes));
+  };
+  if (record.foreground_pid === undefined || !live.attachment) return writeOrQueue();
+  const send = async () => {
+    if (!live.alive || activeRecord(live).session !== record.session) return;
+    const current = await host.inspect?.(record.terminal);
+    if (!live.alive || activeRecord(live).session !== record.session) return;
+    if (current && sameProgram(record, current)) writeOrQueue();
+    else ended();
+  };
+  live.writes = live.writes.then(send, send);
+  return live.writes;
+}

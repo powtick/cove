@@ -1,0 +1,40 @@
+id: bridge.terminal_takeover
+version: 1.0.0
+status: preview
+level: bridge
+summary: Attach an observed session's existing terminal while its agent runs.
+
+requires: []
+adapter_requirements: A terminal form and a native session identity.
+params: {}
+methods: []
+notifications: []
+events:
+  - session_updated
+errors: {}
+behavior:
+  - The product enables terminal_takeover when it can verify the foreground process and attach its terminal.
+  - Only the product can supply take_over_terminal, naming the matching native id and the run it attached.
+  - The engine keeps the session id, external origin, timeline and record cursors. It registers the writable terminal, merges product ext and resolves capabilities under the agent's version policy.
+  - When reattaching the same run after a restart, saved extension namespaces keep their latest value. The product may supply initial values for missing namespaces.
+  - Repeating the confirmation for the same run has no effect. A different native id, a different active writer or an exited session cannot be taken over.
+  - Clients use the resulting session capabilities for input and interactions. No second agent process is launched.
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - a product attaches the matching live terminal once and keeps the external session and history
+  related: []
+  missing: []
+scenarios: []
+agents:
+  claude-code:
+    mark: ✅
+    note: A product-attached terminal and an identified native session.
+  codex:
+    mark: ✅
+    note: A product-attached terminal and an identified native thread.
+  agy:
+    mark: ✅
+    note: A product-attached terminal and an identified conversation.
+degradation:
+  - Without product confirmation the bridge observes an external session read-only.

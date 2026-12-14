@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A child requests a change to a disposable workspace file. Inspect the parent and child views, then decline.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "ask",
+  "session": "01a26c73-5569-7af3-8f2d-a70661d4c1b4",
+  "notes": [
+    "agy: switched to its default mode with Shift+Tab (it turns auto mode on a few seconds after start)"
+  ]
+}

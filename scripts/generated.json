@@ -1,0 +1,40 @@
+{
+  "about": "Every generated file Cove commits: its sources, the generator, a check command that fails when the outputs are stale, and the outputs. Commands are argv arrays. See scripts/check-generated.py.",
+  "generators": [
+    {
+      "name": "client strings",
+      "sources": ["design/strings/en.json", "design/strings/zh.json", "design/strings/apple.json", "scripts/gen-strings.py"],
+      "generate": ["python3", "scripts/gen-strings.py"],
+      "check": ["python3", "scripts/gen-strings.py", "--check"],
+      "outputs": ["apple/App/Localizable.xcstrings", "desktop/src/shared/strings.json"]
+    },
+    {
+      "name": "notification marks",
+      "sources": ["design/tokens/marks.js", "design/tokens/tokens.json", "scripts/gen-notice-icons.ts"],
+      "generate": ["bun", "scripts/gen-notice-icons.ts"],
+      "check": ["bun", "scripts/gen-notice-icons.ts", "--check"],
+      "outputs": ["desktop/src/shared/notice-icons.json", "apple/NotificationMarks.xcassets/"]
+    },
+    {
+      "name": "design tokens",
+      "sources": ["design/tokens/tokens.json"],
+      "generate": ["python3", "scripts/gen-tokens.py"],
+      "check": ["python3", "scripts/gen-tokens.py", "--check"],
+      "outputs": ["desktop/src/renderer/src/styles/tokens.css"]
+    },
+    {
+      "name": "operation table",
+      "sources": ["backend/src/ops/**/*.ts", "backend/src/shared/**/*.ts", "backend/scripts/gen-ops.ts", "backend/scripts/swift-ops.ts"],
+      "generate": ["bun", "--conditions=source", "backend/scripts/gen-ops.ts"],
+      "check": ["bun", "--conditions=source", "backend/scripts/gen-ops.ts", "--check"],
+      "outputs": ["backend/src/ops/generated/schema/", "backend/src/ops/generated/exit-codes.json", "apple/Sources/CoveKit/Generated/CoveOps.swift"]
+    },
+    {
+      "name": "CoveKit Swift types (ABP's Swift generator)",
+      "sources": ["backend/src/ops/generated/schema/*.json"],
+      "generate": ["bun", "run", "abp:codegen", "--schema", "../backend/src/ops/generated/schema", "--out", "../apple/Sources/CoveKit/Generated/Types", "--module", "CoveKit"],
+      "check": ["bun", "run", "abp:codegen", "--schema", "../backend/src/ops/generated/schema", "--out", "../apple/Sources/CoveKit/Generated/Types", "--module", "CoveKit", "--check"],
+      "outputs": ["apple/Sources/CoveKit/Generated/Types/"]
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "topic": "resources",
+  "description": "Resource 3-tier color thresholds (<70 ok, 70-89 warn, >=90 critical), CPU average across cores, memory/disk percentages, and domain red-dot rules (excludes CPU and offline/unreachable states).",
+  "thresholds": {
+    "warn_percent": 70,
+    "critical_percent": 90
+  },
+  "meter_cases": [
+    {
+      "id": "boundary-0",
+      "input": { "percent": 0 },
+      "expected": { "level": "ok" }
+    },
+    {
+      "id": "boundary-69",
+      "input": { "percent": 69 },
+      "expected": { "level": "ok" }
+    },
+    {
+      "id": "boundary-70",
+      "input": { "percent": 70 },
+      "expected": { "level": "warn" }
+    },
+    {
+      "id": "boundary-89",
+      "input": { "percent": 89 },
+      "expected": { "level": "warn" }
+    },
+    {
+      "id": "boundary-90",
+      "input": { "percent": 90 },
+      "expected": { "level": "critical" }
+    },
+    {
+      "id": "boundary-100",
+      "input": { "percent": 100 },
+      "expected": { "level": "critical" }
+    }
+  ],
+  "sample_cases": [
+    {
+      "id": "balanced-sample",
+      "input": {
+        "cpu": { "per_core": [22, 31, 18, 25, 19, 28, 15, 20], "load": [1.4, 1.2, 1.1] },
+        "memory": { "used_bytes": 12884901888, "total_bytes": 34359738368 },
+        "disk": { "used_bytes": 225485783040, "total_bytes": 549755813888, "free_bytes": 324270030848 },
+        "uptime_s": 518400,
+        "sampled_at": "2026-12-07T02:00:00.000Z"
+      },
+      "expected": {
+        "cpu_percent": 22,
+        "cpu_level": "ok",
+        "memory_percent": 38,
+        "memory_level": "ok",
+        "disk_percent": 41,
+        "disk_level": "ok"
+      }
+    },
+    {
+      "id": "high-cpu-and-warn-memory-critical-disk",
+      "input": {
+        "cpu": { "per_core": [96, 92, 95, 93], "load": [4.2, 3.8, 3.1] },
+        "memory": { "used_bytes": 25769803776, "total_bytes": 34359738368 },
+        "disk": { "used_bytes": 494780232499, "total_bytes": 549755813888, "free_bytes": 54975581389 },
+        "uptime_s": 172800,
+        "sampled_at": "2026-12-07T02:00:00.000Z"
+      },
+      "expected": {
+        "cpu_percent": 94,
+        "cpu_level": "critical",
+        "memory_percent": 75,
+        "memory_level": "warn",
+        "disk_percent": 90,
+        "disk_level": "critical"
+      }
+    },
+    {
+      "id": "empty-per-core-and-zero-totals",
+      "input": {
+        "cpu": { "per_core": [], "load": [0, 0, 0] },
+        "memory": { "used_bytes": 0, "total_bytes": 0 },
+        "disk": { "used_bytes": 0, "total_bytes": 0, "free_bytes": 0 },
+        "uptime_s": 0,
+        "sampled_at": "2026-12-07T02:00:00.000Z"
+      },
+      "expected": {
+        "cpu_percent": 0,
+        "cpu_level": "ok",
+        "memory_percent": 0,
+        "memory_level": "ok",
+        "disk_percent": 0,
+        "disk_level": "ok"
+      }
+    }
+  ],
+  "domain_dot_cases": [
+    {
+      "id": "all-healthy",
+      "input": {
+        "hub_reachable": true,
+        "domain_unavailable": false,
+        "backup_failed": false,
+        "update_failed": false,
+        "devices": [{ "online": true, "cpu_percent": 40, "memory_percent": 50, "disk_percent": 60 }]
+      },
+      "expected": { "error_dot": false }
+    },
+    {
+      "id": "cpu-critical-alone-does-not-light-domain-red-dot",
+      "description": "CPU >= 90% turns the device bar red, but NEVER lights the domain red dot.",
+      "input": {
+        "hub_reachable": true,
+        "domain_unavailable": false,
+        "backup_failed": false,
+        "update_failed": false,
+        "devices": [{ "online": true, "cpu_percent": 98, "memory_percent": 89, "disk_percent": 89 }]
+      },
+      "expected": { "error_dot": false }
+    },
+    {
+      "id": "online-memory-90-lights-red-dot",
+      "input": {
+        "hub_reachable": true,
+        "domain_unavailable": false,
+        "backup_failed": false,
+        "update_failed": false,
+        "devices": [{ "online": true, "cpu_percent": 20, "memory_percent": 90, "disk_percent": 50 }]
+      },
+      "expected": { "error_dot": true }
+    },
+    {
+      "id": "online-disk-90-lights-red-dot",
+      "input": {
+        "hub_reachable": true,
+        "domain_unavailable": false,
+        "backup_failed": false,
+        "update_failed": false,
+        "devices": [{ "online": true, "cpu_percent": 20, "memory_percent": 40, "disk_percent": 90 }]
+      },
+      "expected": { "error_dot": true }
+    },
+    {
+      "id": "offline-device-high-memory-never-lights-red-dot",
+      "input": {
+        "hub_reachable": true,
+        "domain_unavailable": false,
+        "backup_failed": false,
+        "update_failed": false,
+        "devices": [{ "online": false, "cpu_percent": 95, "memory_percent": 96, "disk_percent": 97 }]
+      },
+      "expected": { "error_dot": false }
+    },
+    {
+      "id": "backup-failed-lights-red-dot",
+      "input": {
+        "hub_reachable": true,
+        "domain_unavailable": false,
+        "backup_failed": true,
+        "update_failed": false,
+        "devices": []
+      },
+      "expected": { "error_dot": true }
+    },
+    {
+      "id": "update-failed-lights-red-dot",
+      "input": {
+        "hub_reachable": true,
+        "domain_unavailable": false,
+        "backup_failed": false,
+        "update_failed": true,
+        "devices": []
+      },
+      "expected": { "error_dot": true }
+    },
+    {
+      "id": "hub-unreachable-suppresses-all-red-dots",
+      "description": "When the hub cannot be reached, the entire domain uses no red even if cached backup/memory had errors.",
+      "input": {
+        "hub_reachable": false,
+        "domain_unavailable": false,
+        "backup_failed": true,
+        "update_failed": true,
+        "devices": [{ "online": true, "cpu_percent": 99, "memory_percent": 99, "disk_percent": 99 }]
+      },
+      "expected": { "error_dot": false }
+    },
+    {
+      "id": "domain-unavailable-suppresses-all-red-dots",
+      "description": "When the domain needs relogin or an app/hub update, it shows hollow dot and never red.",
+      "input": {
+        "hub_reachable": true,
+        "domain_unavailable": true,
+        "backup_failed": true,
+        "update_failed": false,
+        "devices": [{ "online": true, "cpu_percent": 50, "memory_percent": 95, "disk_percent": 50 }]
+      },
+      "expected": { "error_dot": false }
+    }
+  ]
+}

@@ -1,0 +1,247 @@
+{
+  "session": {
+    "id": "00000000-0000-7000-8000-000000000001",
+    "agent": {
+      "id": "echo",
+      "name": "Echo",
+      "version": "1.0.0",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "live",
+      "activity": "idle",
+      "since": "2026-01-01T00:00:00.000Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "input.attachments@1": {
+        "images": true,
+        "files": true,
+        "max_bytes": 10485760,
+        "max_count": 4
+      },
+      "input.mentions@1": {},
+      "interaction.edit_input@1": {},
+      "interaction.form@1": {},
+      "interaction.permission@1": {
+        "accepts_reason": true
+      },
+      "interaction.question@1": {
+        "multi_select": true,
+        "multi_question": true,
+        "free_text": true
+      },
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "session.actions@1": {},
+      "session.adopt@1": {},
+      "session.commands@1": {},
+      "session.config@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.interrupt@1": {},
+      "session.meta@1": {},
+      "session.prompt@1": {},
+      "session.queue@1": {},
+      "session.queue_edit@1": {},
+      "session.rewind@1": {
+        "files": false
+      },
+      "session.status@1": {},
+      "session.steering@1": {
+        "joins": "immediate"
+      },
+      "session.todos@1": {},
+      "stream.delta@1": {},
+      "sync.filter@1": {},
+      "terminal.input@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "1970-01-01T00:00:00.000Z",
+    "last_activity_at": "1970-01-01T00:00:00.000Z",
+    "native": {
+      "id": "n-00000000-0000-7000-8000-000000000001",
+      "confidence": "confirmed"
+    },
+    "title": "question 1",
+    "title_source": "auto",
+    "run": {
+      "id": "00000000-0000-7000-8000-000000000001.1",
+      "started_at": "2026-01-01T00:00:00.000Z",
+      "writable": true
+    },
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "echo-1",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "echo-1"
+          },
+          {
+            "value": "echo-2"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "commands": [
+      {
+        "name": "compact",
+        "description": "Compact the context",
+        "source": "builtin"
+      },
+      {
+        "name": "model",
+        "description": "Pick a model",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact",
+        "available": true
+      }
+    ],
+    "withheld": [
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.subagent@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_wake@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "status.background@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      }
+    ]
+  },
+  "cursor": {
+    "epoch": 2,
+    "seq": 4
+  },
+  "turns": [
+    {
+      "id": "t1",
+      "pos": 2,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-01-01T00:00:00.000Z",
+      "ended_at": "2026-01-01T00:00:00.000Z",
+      "stop_reason": "end_turn"
+    }
+  ],
+  "items": [
+    {
+      "id": "u2",
+      "turn": "t1",
+      "pos": 3,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-01-01T00:00:00.000Z",
+      "final": true,
+      "fallback": "question 1",
+      "body": {
+        "type": "user_message",
+        "text": "question 1",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "echo/terminal",
+        "decoder_version": "2.1.1",
+        "channel": "hook",
+        "records": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "m1",
+      "turn": "t1",
+      "pos": 4,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-01-01T00:00:00.000Z",
+      "final": true,
+      "fallback": "answer 1",
+      "body": {
+        "type": "agent_message",
+        "text": "answer 1"
+      },
+      "source": {
+        "decoder": "echo/terminal",
+        "decoder_version": "2.1.1",
+        "channel": "transcript",
+        "records": [
+          3
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

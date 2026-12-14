@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalQuirks.json",
+  "type": "object",
+  "properties": {
+    "answer": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "enum": [
+          "standard",
+          "never"
+        ]
+      },
+      "description": "Per query kind: the product's terminal emulator answers as standard, or never (an answer would be typed into the input box)."
+    }
+  },
+  "required": [
+    "answer"
+  ],
+  "description": "How the product's terminal emulator should treat an agent's terminal queries. Remote clients never answer queries."
+}

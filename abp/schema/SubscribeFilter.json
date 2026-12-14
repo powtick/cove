@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SubscribeFilter.json",
+  "type": "object",
+  "properties": {
+    "exclude_item_types": {
+      "description": "Item types to leave out (for example `reasoning`).",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exclude_tool_kinds": {
+      "description": "Tool call kinds to leave out.",
+      "type": "array",
+      "items": {
+        "$ref": "ToolKind.json"
+      }
+    },
+    "exclude_hidden": {
+      "description": "Leave out hidden items.",
+      "type": "boolean"
+    },
+    "exclude_subagent_items": {
+      "description": "Leave out sub-agent items (the calls that started them stay).",
+      "type": "boolean"
+    }
+  },
+  "description": "What a subscription leaves out (`sync.filter@1`). Fixed at subscribe time."
+}

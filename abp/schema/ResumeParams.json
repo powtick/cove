@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ResumeParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "config": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "first_input": {
+      "$ref": "FirstInput.json"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ext": {
+      "description": "Goes to the product with `launch`.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "session",
+    "idempotency_key"
+  ],
+  "description": "Parameters of `session/resume`."
+}

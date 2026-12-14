@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TurnPreview.json",
+  "type": "object",
+  "properties": {
+    "status": {
+      "$ref": "TurnStatus.json"
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "prompt": {
+      "description": "Start of the user input, at most 280 characters.",
+      "type": "string"
+    },
+    "reply": {
+      "description": "Start of the last agent text, at most 280 characters.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "description": "A preview of the last turn, for lists."
+}

@@ -1,0 +1,30 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.3",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client creates a session (bridge.lifecycle@1) with a first input: the bridge asks the product to launch the agent and types the first input once the agent is ready (at the terminal for an agent without the prompt step machine).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "codex",
+          "version": "0.177.3"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "00000000-0000-7000-8000-000000000001",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/create: ok"
+  ]
+}

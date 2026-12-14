@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CreateParams.json",
+  "type": "object",
+  "properties": {
+    "agent": {
+      "type": "string",
+      "description": "Agent id from the `bridge.lifecycle@1` parameters."
+    },
+    "host": {
+      "description": "For an aggregator: which bridge. Direct: absent or this bridge's host id.",
+      "type": "string"
+    },
+    "workspace": {
+      "description": "Workspace id; the product resolves it to a directory.",
+      "type": "string"
+    },
+    "form": {
+      "type": "string",
+      "const": "terminal"
+    },
+    "title": {
+      "description": "Initial automatic title. The agent or user can replace it.",
+      "type": "string"
+    },
+    "config": {
+      "description": "Launch settings (model, effort, mode, …).",
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "first_input": {
+      "$ref": "FirstInput.json"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Required: retrying with the same key returns the same session."
+    },
+    "ext": {
+      "description": "Becomes `Session.ext`, and goes to the product with `launch`.",
+      "$ref": "Ext.json"
+    },
+    "external_auth": {
+      "description": "The product supplies credentials for this launch: ignores `auth_required` in `unavailable.reasons` (requires `external_auth: true` on the agent in `bridge.lifecycle@1`).",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "agent",
+    "idempotency_key"
+  ],
+  "description": "Parameters of `session/create`."
+}

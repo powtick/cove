@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "KnownToolContent.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "text": {
+          "$ref": "Bounded.json"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "description": "Plain text output."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "diff"
+        },
+        "path": {
+          "$ref": "Path.json"
+        },
+        "change": {
+          "type": "string",
+          "description": "What happened to the file. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `modify`.",
+          "examples": [
+            "add",
+            "modify",
+            "delete",
+            "move"
+          ]
+        },
+        "old_path": {
+          "description": "Previous path, for `move`.",
+          "$ref": "Path.json"
+        },
+        "patch": {
+          "description": "Unified diff, when it can be computed.",
+          "$ref": "Bounded.json"
+        },
+        "old_text": {
+          "description": "Replaced text, when only a fragment is known.",
+          "$ref": "Bounded.json"
+        },
+        "new_text": {
+          "description": "New text, when only a fragment is known.",
+          "$ref": "Bounded.json"
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "change"
+      ],
+      "description": "A change to one file."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "command"
+        },
+        "command": {
+          "type": "string",
+          "description": "Command line."
+        },
+        "exit_code": {
+          "description": "Exit status, as the agent recorded it.",
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "output": {
+          "description": "Combined output.",
+          "$ref": "Bounded.json"
+        },
+        "cwd": {
+          "description": "Working directory.",
+          "$ref": "Path.json"
+        }
+      },
+      "required": [
+        "type",
+        "command"
+      ],
+      "description": "A command that was run."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "matches"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "$ref": "Path.json"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "preview": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Search hits or web results."
+        }
+      },
+      "required": [
+        "type",
+        "items"
+      ],
+      "description": "Search or web results."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "todo"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "TodoEntry.json"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "entries"
+      ],
+      "description": "A to-do list as written by the call."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "image"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "ref": {
+          "description": "Opaque reference, never a local path.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "description": "An image."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "session"
+        },
+        "session": {
+          "type": "string",
+          "description": "Session id."
+        }
+      },
+      "required": [
+        "type",
+        "session"
+      ],
+      "description": "A sub-agent bridged as a session of its own."
+    }
+  ]
+}

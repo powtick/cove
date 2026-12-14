@@ -1,0 +1,139 @@
+// Renderer-only wrappers around `device-ops.ts` bound to the Electron `live` runtime and `OpsBanner`.
+
+import { type Client, SHARED_CONSTANTS } from "@cove/backend/ops";
+import { recordWriteFailure } from "./actions";
+import {
+  type BackupSettingsPatch,
+  type ConnectionSettingsPatch,
+  removeNodeOp,
+  renameDeviceOp,
+  renameDomainOp,
+  revokeClientOp,
+  runBackupOp,
+  updateBackupSettingsOp,
+  updateConnectionSettingsOp,
+  updateDevicesOp,
+} from "./device-ops";
+import { live } from "./live";
+import { useOpsState } from "./ops-state";
+import { unscoped } from "./view";
+
+/** Returns the resource warn/critical percent thresholds for `hubId` (from `_cove/hello` or defaults). */
+export function resourceThresholdsFor(hubId: string | undefined): { readonly warn: number; readonly critical: number } {
+  const c = hubId ? live?.store.getState().domains[hubId]?.hello?.constants : undefined;
+  return {
+    warn: c?.resource_warn_percent ?? SHARED_CONSTANTS.resource_warn_percent,
+    critical: c?.resource_critical_percent ?? SHARED_CONSTANTS.resource_critical_percent,
+  };
+}
+
+/** Returns paired client rows for `(hubId, scopedDeviceId)` from live hub state. */
+export function deviceClientsOnHub(hubId: string, scopedDeviceId: string): readonly Client[] {
+  const raw = unscoped(scopedDeviceId);
+  if (!raw || raw.hub !== hubId) return [];
+  return live?.store.getState().domains[hubId]?.data.devices[raw.id]?.clients ?? [];
+}
+
+/** Renames a device via `_cove/device/rename`, surfacing inline errors on `device:<scopedId>`. */
+export async function renameDeviceOnHub(scopedDeviceId: string, name: string): Promise<boolean> {
+  const raw = unscoped(scopedDeviceId);
+  if (!live || !raw) return false;
+  const opKey = `device:${scopedDeviceId}`;
+  useOpsState.getState().clearError(opKey);
+  try {
+    await renameDeviceOp(live, raw.hub, raw.id, name);
+    return true;
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId: raw.hub, op: "_cove/device/rename", error });
+    return false;
+  }
+}
+
+/** Renames a domain via `_cove/domain/rename`, surfacing inline errors on `domain:<hubId>`. */
+export async function renameDomainOnHub(hubId: string, name: string): Promise<boolean> {
+  if (!live) return false;
+  const opKey = `domain:${hubId}`;
+  useOpsState.getState().clearError(opKey);
+  try {
+    await renameDomainOp(live, hubId, name);
+    return true;
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId, op: "_cove/domain/rename", error });
+    return false;
+  }
+}
+
+/** Updates domain backup settings via `_cove/domain/update_settings`, surfacing inline errors. */
+export async function updateBackupSettingsOnHub(hubId: string, patch: BackupSettingsPatch): Promise<boolean> {
+  if (!live) return false;
+  const opKey = `domain:${hubId}`;
+  useOpsState.getState().clearError(opKey);
+  try {
+    await updateBackupSettingsOp(live, hubId, patch);
+    return true;
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId, op: "_cove/domain/update_settings", error });
+    return false;
+  }
+}
+
+/** Updates domain connection settings via `_cove/domain/update_settings`, surfacing inline errors. */
+export async function updateConnectionSettingsOnHub(hubId: string, patch: ConnectionSettingsPatch): Promise<boolean> {
+  if (!live) return false;
+  const opKey = `domain:${hubId}`;
+  useOpsState.getState().clearError(opKey);
+  try {
+    await updateConnectionSettingsOp(live, hubId, patch);
+    return true;
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId, op: "_cove/domain/update_settings", error });
+    return false;
+  }
+}
+
+/** Starts a backup immediately via `_cove/backup/run`, with `result_unknown` reconciliation support. */
+export async function runBackupOnHub(hubId: string): Promise<boolean> {
+  if (!live) return false;
+  const opKey = `domain:${hubId}`;
+  useOpsState.getState().clearError(opKey);
+  const outcome = await runBackupOp(live, hubId);
+  if (outcome.ok) {
+    useOpsState.getState().clearUnknown(opKey);
+    return true;
+  }
+  recordWriteFailure(opKey, { hubId, op: "_cove/backup/run", error: outcome.error, requestId: outcome.requestId });
+  return false;
+}
+
+/** Revokes another client's credential via `_cove/client/revoke`, surfacing inline errors. */
+export async function revokeClientOnHub(hubId: string, scopedDeviceId: string, clientId: string): Promise<boolean> {
+  if (!live) return false;
+  const opKey = `device:${scopedDeviceId}`;
+  useOpsState.getState().clearError(opKey);
+  try {
+    await revokeClientOp(live, hubId, clientId);
+    return true;
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId, op: "_cove/client/revoke", error });
+    return false;
+  }
+}
+
+/** An update or removal can outlive its drawer. A lost reply is reconciled by request id, never replayed. */
+export async function deviceCommand(hubId: string, command: { device: string } | { version: string | null }): Promise<void> {
+  const runtime = live;
+  if (!runtime) return;
+  const removed = "device" in command ? unscoped(command.device) : null;
+  if ("device" in command && removed?.hub !== hubId) return;
+  const key = "device" in command ? `device:${command.device}` : `update:${hubId}`;
+  const op = "device" in command ? "node/remove" : command.version === null ? "update/retry" : "update/start";
+  const requestId = crypto.randomUUID();
+  useOpsState.getState().clearError(key);
+  try {
+    if ("version" in command) await updateDevicesOp(runtime, hubId, command.version, requestId);
+    else if (removed) await removeNodeOp(runtime, hubId, removed.id, requestId);
+    useOpsState.getState().clearUnknown(key);
+  } catch (error) {
+    if (runtime.link(hubId)) recordWriteFailure(key, { hubId, op: `_cove/${op}`, requestId, error });
+  }
+}

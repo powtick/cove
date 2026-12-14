@@ -1,0 +1,452 @@
+/**
+ * What the recorder (`bun run record codex`, tools/dev/src/record) knows
+ * about Codex: its isolated `CODEX_HOME` with every hook event forwarded,
+ * its launch (approval policy and sandbox per scenario, no animations), the
+ * record lines that carry its own instructions, the account details it shows,
+ * and how the standard scenarios talk to it.
+ *
+ * Only types come from the recorder; its helpers arrive in the kit.
+ */
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { forwardCommand } from "@agent-bridge/adapter";
+import type { AgentLab, RecordKit, RecordProfile, Run } from "../../../tools/dev/src/record/profile.js";
+import codex from "../src/index.js";
+import { backgroundScenarios } from "./background-record.js";
+
+/** Every Codex hook event, forwarded: the adapter's own four and the rest. */
+const HOOKS = [
+  "SessionStart",
+  "UserPromptSubmit",
+  "PreModelRequest",
+  "PostModelRequest",
+  "PreToolUse",
+  "PermissionRequest",
+  "PostToolUse",
+  "Stop",
+  "Interrupt",
+  "PreCompact",
+  "PostCompact",
+  "SubagentStart",
+  "SubagentStop",
+  "SessionEnd",
+];
+
+/** The native binary's package and vendor target, per platform and architecture. */
+const VENDOR: Readonly<Record<string, readonly [name: string, target: string]>> = {
+  "darwin-arm64": ["codex-darwin-arm64", "aarch64-apple-darwin"],
+  "darwin-x64": ["codex-darwin-x64", "x86_64-apple-darwin"],
+  "linux-arm64": ["codex-linux-arm64", "aarch64-unknown-linux-musl"],
+  "linux-x64": ["codex-linux-x64", "x86_64-unknown-linux-musl"],
+};
+
+/** The native binary's directory, behind the npm wrapper. */
+function vendor(): string {
+  const wrapper = realpathSync(Bun.which("codex", { PATH: process.env.PATH ?? "" }) ?? "codex");
+  // Recording runs on Linux or macOS (`sandboxPlatform`); anything else uses the x64 Linux package.
+  const [name, target] = VENDOR[`${process.platform}-${process.arch}`] ?? VENDOR["linux-x64"]!;
+  return join(wrapper, "../../node_modules/@openai", name, "vendor", target);
+}
+
+/** A directory with the names Codex runs itself under on Linux (arg0 dispatch), pointing at its binary. macOS runs its own sandbox. */
+function helpers(lab: AgentLab): string {
+  const dir = join(lab.root, "bin");
+  if (process.platform !== "linux") return dir;
+  mkdirSync(dir, { recursive: true });
+  for (const name of ["codex-linux-sandbox", "apply_patch", "applypatch"]) {
+    const link = join(dir, name);
+    if (!existsSync(link)) symlinkSync(join(vendor(), "bin/codex"), link);
+  }
+  return dir;
+}
+
+/** Plan names and balances are the account's; the shape stays. */
+function scrubLimits(limits: unknown): unknown {
+  if (limits === null || typeof limits !== "object") return limits;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(limits as Record<string, unknown>)) {
+    if (k === "plan_type") out[k] = "<plan>";
+    else if (k === "credits" && v && typeof v === "object")
+      out[k] = Object.fromEntries(Object.entries(v).map(([ck, cv]) => [ck, typeof cv === "number" || typeof cv === "string" ? (ck === "has_credits" || ck === "unlimited" ? cv : "<balance>") : cv]));
+    else out[k] = v;
+  }
+  return out;
+}
+
+/** Plan mode in the status line (model and effort, then "Plan mode", with "(shift+tab to cycle)" when it fits). */
+const PLAN_MODE = /^\s*\S+ (minimal|low|medium|high|xhigh) · .*\bPlan mode\b/m;
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+export default function record(kit: RecordKit): RecordProfile {
+  const transform = kit.jsonLines((r) => {
+    const payload = r.payload as Record<string, unknown> | undefined;
+    if (!payload) return undefined;
+    if (r.type === "session_meta") {
+      const p = { ...payload };
+      if (p.base_instructions !== undefined) p.base_instructions = kit.omitLong(p.base_instructions, 200);
+      for (const key of ["creator_user_id", "creator_account_id"]) if (key in p) p[key] = "<account>";
+      return { ...r, payload: p };
+    }
+    if (r.type === "response_item" && (payload.type === "additional_tools" || (payload.type === "message" && payload.role === "developer"))) return { ...r, payload: kit.omitLong(payload, 200, 1500) };
+    // Codex's own instructions (collaboration modes), tool definitions and skills; tool descriptions are short but its own words too.
+    if (r.type === "world_state") {
+      const p = kit.omitLong(payload, 300) as { state?: { tools?: Record<string, unknown> } };
+      if (p.state?.tools) p.state.tools = Object.fromEntries(Object.entries(p.state.tools).map(([name, text]) => [name, kit.omitLong(text, 1)]));
+      return { ...r, payload: p };
+    }
+    if (r.type === "turn_context" || (r.type === "event_msg" && payload.type === "thread_settings_applied")) return { ...r, payload: kit.omitLong(payload, 300) };
+    if (r.type === "compacted" && Array.isArray(payload.replacement_history)) {
+      const history = (payload.replacement_history as { type?: string; role?: string; tools?: unknown }[]).map((item) =>
+        item.tools !== undefined || item.type === "additional_tools" || item.role === "developer" ? kit.omitLong(item, 200, 1500) : item,
+      );
+      return { ...r, payload: { ...payload, replacement_history: history } };
+    }
+    if (r.type === "event_msg" && payload.type === "token_count" && payload.rate_limits) return { ...r, payload: { ...payload, rate_limits: scrubLimits(payload.rate_limits) } };
+    return undefined;
+  });
+
+  /** /plan may first ask for the model of plan mode, then for its reasoning level. */
+  const planPickers = async (r: Run) => {
+    for (let i = 0; i < 3; i++) {
+      // The status line says "Plan mode"; the command menu's "Plan mode" is not it.
+      await r.rec.until("plan mode or a picker", () => PLAN_MODE.test(r.screen()) || /Select Reasoning Level|Select Model and Effort/i.test(r.screen()), 15_000).catch(() => undefined);
+      if (/Select Model and Effort/i.test(r.screen())) {
+        await r.snap("plan-model-picker");
+        r.note("codex: /plan asked for the model of plan mode; Enter kept the current one");
+        r.keys("enter");
+        await r.waitScreenGone(/Select Model and Effort/i, 10_000);
+      } else if (/Select Reasoning Level/i.test(r.screen())) {
+        await r.snap("plan-reasoning-picker");
+        // `s` keeps the highlighted reasoning level for this session only.
+        r.note("codex: /plan asked for the reasoning level of plan mode; `s` kept the current one for this session");
+        r.type("s");
+        await r.waitScreenGone(/Select Reasoning Level/i, 10_000);
+      } else break;
+    }
+  };
+
+  /** A plan turn; the menu comes only when the model ends with a proposed plan, which the cheap model does now and then. */
+  const planTurn = async (r: Run, ask: string) => {
+    const end = await r.turn(ask, { blocked: true });
+    await r.quiet();
+    await r.snap("plan-written");
+    r.note(`codex: plan turn ended with OSC ${end}`);
+    return /Implement this plan\?/.test(r.screen());
+  };
+
+  const profile: RecordProfile = {
+    scenarios: [
+      ...backgroundScenarios(kit.background),
+      {
+        name: "apply-patch",
+        description: "A multi-file patch, including a rename, followed by a separate attempt to delete a non-UTF-8 file.",
+        async run(r) {
+          const sample = (name: string) => join(r.ws.cwd, "sample", name);
+          mkdirSync(join(r.ws.cwd, "sample"));
+          writeFileSync(sample("edit.txt"), "first\nbefore\nlast\n");
+          writeFileSync(sample("old name.txt"), "old\n");
+          writeFileSync(sample("remove.txt"), "obsolete\n");
+          writeFileSync(sample("opaque.bin"), new Uint8Array([0xff, 0, 0x80]));
+          // The outer recorder sandbox hides the host's /tmp. Only the workspace needs to be writable.
+          // For the 0.177.3 macOS fixture, nested workspace-write blocked edits, so Codex ran with -s danger-full-access
+          // only after we verified that the outer system sandbox confined file writes to the lab and restricted reads of the real home.
+          await r.launch({ mode: "new" }, {}, { ...r.options.launch, extra: ["-c", "sandbox_workspace_write.exclude_slash_tmp=true"] });
+          await r.ready();
+          await r.agent.dialect.afterStart?.(r);
+          await r.snap("ready");
+          const patch = `*** Begin Patch
+*** Update File: sample/edit.txt
+@@
+ first
+-before
++after
+ last
+*** Update File: sample/old name.txt
+*** Move to: sample/new name.txt
+@@
+-old
++new
+*** Add File: sample/new.txt
++alpha
++beta
+*** Delete File: sample/remove.txt
+*** End Patch`;
+          await r.clientAsk(`Use the apply_patch tool exactly once with the following patch. No other tools. Reply briefly.\n${patch}`, "patched");
+          if (
+            readFileSync(sample("edit.txt"), "utf8") !== "first\nafter\nlast\n" ||
+            readFileSync(sample("new.txt"), "utf8") !== "alpha\nbeta\n" ||
+            readFileSync(sample("new name.txt"), "utf8") !== "new\n" ||
+            existsSync(sample("old name.txt")) ||
+            existsSync(sample("remove.txt"))
+          )
+            throw new Error("The multi-file patch did not apply");
+          await r.clientAsk("Now try exactly once to delete sample/opaque.bin using apply_patch only (Delete File). No other tools. If it fails, do not retry. Reply briefly.", "binary");
+          await r.exit();
+        },
+      },
+    ],
+    adapter: codex,
+    short: "codex",
+    program: () => join(vendor(), "bin/codex"),
+    model: (o) =>
+      o.upgraded
+        ? { args: ["-m", "gpt-6.1-sol", "-c", "model_reasoning_effort=low"], label: "gpt-6.1-sol low (upgraded)" }
+        : { args: ["-m", "gpt-6-luna", "-c", "model_reasoning_effort=low"], label: "gpt-6-luna low" },
+    setup(lab, endpoint) {
+      const home = join(lab.home, ".codex");
+      const auth = join(home, "auth.json");
+      kit.copySecret(join(kit.realHome(), ".codex/auth.json"), auth);
+      if (!existsSync(join(home, "config.toml"))) kit.put(join(home, "config.toml"), "check_for_update_on_startup = false\n\n[tui]\nnotifications = false\n");
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, expanded when the hook command runs
+      const endpointFile = "${CODEX_HOME:-$HOME/.codex}/abp-hook-endpoint";
+      const hooks = Object.fromEntries(
+        HOOKS.map((event) => [event, [{ hooks: [{ type: "command", command: forwardCommand({ agent: "codex", endpointFile, timeoutS: 5, decides: false }), timeout: 5 }] }]]),
+      );
+      kit.put(join(home, "hooks.json"), `${JSON.stringify({ hooks }, null, 2)}\n`);
+      kit.put(join(home, "abp-hook-endpoint"), `${endpoint.url}\n${endpoint.token}\n`, 0o600);
+      return [auth];
+    },
+    prepare(lab, ws, trusted) {
+      // Every Codex session of the home shares one date directory, which the bridge lists while it follows a session:
+      // earlier scenarios' record files go, so a recording lists only its own.
+      rmSync(join(lab.home, ".codex", "sessions"), { recursive: true, force: true });
+      const path = join(lab.home, ".codex", "config.toml");
+      // Codex names the workspace by its resolved path (`/private/tmp/...` on macOS).
+      const cwd = realpathSync(ws.cwd);
+      const paths = cwd === ws.cwd ? [ws.cwd] : [ws.cwd, cwd];
+      let text = readFileSync(path, "utf8");
+      if (!trusted) {
+        // An earlier recording's answer to the trust dialog is forgotten.
+        for (const p of paths) text = text.replace(new RegExp(`\\n*\\[projects\\."${escapeRegExp(p)}"\\]\\n[^[]*`, "g"), "\n");
+        kit.put(path, text);
+        return;
+      }
+      for (const p of paths) if (!text.includes(`[projects."${p}"]`)) text = `${text.replace(/\n*$/, "\n")}\n[projects."${p}"]\ntrust_level = "trusted"\n`;
+      kit.put(path, text);
+    },
+    // On Linux Codex refuses to create its helper aliases (the sandbox helper, apply_patch) under /tmp, where the lab is: the lab's own bin directory has them.
+    env: (lab, _secretEnv, o) => ({ CODEX_HOME: join(lab.home, ".codex"), PATH: `${helpers(lab)}:${join(vendor(), "codex-path")}:/usr/local/bin:/usr/bin:/bin`, ...o.env }),
+    motion: "tui.animations=false",
+    facts: (lab) => ({ codex_home: join(lab.home, ".codex") }),
+    // With `on-request` the model decides when to ask (0.167 no longer accepts `untrusted`); in a read-only sandbox a write needs escalation, which permission prompts ask for.
+    args: (_ws, o) => [
+      ...(o.permissions === "ask" ? ["-a", "on-request", "-s", "read-only"] : ["-a", "never", "-s", "workspace-write"]),
+      ...(o.motion === "default" ? [] : ["-c", "tui.animations=false"]),
+      ...(o.extra ?? []),
+    ],
+    flagKey: (flag, value) => (flag === "-c" ? `-c ${value?.split("=")[0]}` : flag === "-m" ? "--model" : flag),
+    hookEvents: HOOKS,
+    transform,
+    // The account's id (also its workspace id), which /status shows.
+    scrub() {
+      try {
+        const auth = JSON.parse(readFileSync(join(kit.realHome(), ".codex/auth.json"), "utf8")) as { tokens?: { account_id?: string } };
+        return auth.tokens?.account_id ? [{ from: auth.tokens.account_id, to: "00000000-0000-0000-0000-00000000a11d" }] : [];
+      } catch {
+        return [];
+      }
+    },
+    patterns: [
+      { pattern: /\((Free|Plus|Pro|Team|Business|Enterprise|Edu)( \d+)?\)/g, to: "(<plan>)" },
+      { pattern: /Credits:(\s+)\d[\d,]*( credits)?/g, to: "Credits:$1<balance>$2" },
+    ],
+    // The hooks are global already (in the isolated CODEX_HOME); a plain launch has no ABP session id.
+    configFiles: (lab) => [join(lab.home, ".codex", "config.toml")],
+    configNoise: /^\[(projects|hooks\.state)|trust_level|trusted_hash/,
+    commandFile: (lab, _ws, name) => join(lab.home, ".codex", "prompts", `${name}.md`),
+    ready: (screen) => /^› /m.test(screen) && !/Press enter to confirm|enter confirm|enter select|esc back|Would you like to run|need review|Do you trust/.test(screen),
+    nativeId: (payload) => (typeof payload.session_id === "string" ? payload.session_id : undefined),
+    mcp: (_r, server) => ["-c", `mcp_servers.form.command=${JSON.stringify(server.command)}`, "-c", `mcp_servers.form.args=${JSON.stringify(server.args)}`],
+    async exit(r, s) {
+      // Codex shuts down for a few seconds after Ctrl-C (it runs its SessionEnd hooks); a second Ctrl-C only if it did not start to.
+      const p = r.p(s);
+      r.keysTo(s, "ctrl+c");
+      await r.exited(15_000, s).catch(() => {
+        if (p.alive) r.keysTo(s, "ctrl+c");
+      });
+      await r.exited(20_000, s);
+    },
+    async warmup(r) {
+      // Codex runs hooks only after they were trusted once: answer the review dialog the way a user would.
+      await r.launch();
+      await r.rec.until("the hooks review or the input box", () => /Hooks need review/.test(r.screen()) || (profile.ready(r.screen()) && r.proc.state === "idle"), 60_000);
+      if (/Hooks need review/.test(r.screen())) {
+        // A number moves the selection (pressed again until the dialog takes keys); Enter confirms.
+        await r.choose(/^Trust all and continue/);
+        await r.waitScreen(/› 2\. Trust all/, 10_000);
+        r.keys("enter");
+        await r.waitScreenGone(/Hooks need review/, 10_000);
+      }
+      await r.ready();
+      await r.exit();
+    },
+    hide: {
+      dirs: [
+        ".codex",
+        ".agents",
+        "/tmp/.codex",
+        "/tmp/.agents",
+        // What the macOS build keeps outside the isolated home.
+        "Library/Application Support/Codex",
+        "Library/Application Support/OpenAI",
+        "Library/Application Support/com.openai.codex",
+        "Library/Caches/Codex",
+        "Library/Caches/com.openai.codex",
+        "Library/Logs/com.openai.codex",
+      ],
+      files: [
+        "AGENTS.md",
+        "/tmp/AGENTS.md",
+        "Library/Preferences/com.openai.codex.plist",
+        "Library/Preferences/com.openai.sky.CUAService.plist",
+        "Library/Preferences/com.openai.sky.CUAService.cli.plist",
+      ],
+    },
+    instructions: [".codex/AGENTS.md"],
+    dialect: {
+      hooks: { prompt: ["UserPromptSubmit"], stop: "Stop", tool: "PreToolUse", compacted: "PostCompact" },
+      // The input box takes text before the session's settings arrive (until then the status line names no effort, then
+      // "default"); a mode chosen before that is lost when they arrive.
+      async afterStart(r) {
+        await r.rec.until("Codex's session settings", () => /^\s*\S+ (minimal|low|medium|high|xhigh) · /m.test(r.screen()), 20_000).catch(() => r.note("codex: the status line shows no effort"));
+      },
+      async allow(r) {
+        r.keys("y");
+      },
+      // Esc denies and interrupts the turn.
+      async deny(r) {
+        r.keys("escape");
+      },
+      writePrompt: (base) => `${base} (the sandbox is read-only: request escalated permissions for it).`,
+      steerKey: "enter",
+      // Enter would steer.
+      queueKey: "tab",
+      words: {
+        question: "request_user_input tool",
+        todo: "update_plan tool",
+        subagent: "Spawn one sub-agent with your spawn_agent tool; it should run the shell command `echo from-subagent` and report the output. Wait for it, then reply with that output only.",
+        background: "as a background terminal",
+      },
+      // Questions exist only in plan mode; one choice each, several questions at once.
+      question: {
+        planMode: true,
+        several: true,
+        async withoutPicker(r) {
+          await r.ask("Use your request_user_input tool to ask me one question: which color do I prefer, with the options Red and Blue. Then reply with my answer only.", "asked");
+          await kit.background.observed(r, /"name":"request_user_input_async"/);
+          await r.ask("Blue", "answered");
+          r.note("request_user_input_async was accepted without a numbered terminal dialog. The answer was typed as an ordinary prompt.");
+        },
+      },
+      dialogShown: (screen) => /^\s*[❯›>]?\s*\d+\.\s+\S/m.test(screen) || /\(y\)|Press enter|enter Confirm|Enter to/i.test(screen),
+      async planMode(r) {
+        await r.slash("/plan");
+        await planPickers(r);
+        await r.ready();
+        // Plan mode holds once the screen has settled with it.
+        await r.quiet(1000, 10_000).catch(() => undefined);
+        if (!PLAN_MODE.test(r.screen())) r.note("codex: plan mode is not shown on the screen");
+      },
+      async planApproval(r, ask) {
+        if (!(await planTurn(r, ask))) return r.note("codex: no approval menu appeared at the end of the plan");
+        // A number moves the selection; Enter confirms.
+        const mark = r.oscMark();
+        await r.choose(/^Yes, implement this plan/);
+        if (/Implement this plan\?/.test(r.screen())) r.keys("enter");
+        r.note("codex: the plan ends with a menu (implement / clear context and implement / stay in plan mode); chose implement");
+        await r.afterAnswer(mark, "implemented");
+      },
+      async planFeedback(r, ask) {
+        if (await planTurn(r, ask)) {
+          // "No, stay in Plan mode" keeps planning; the feedback is the next message.
+          await r.choose(/^No, stay in Plan mode/);
+          if (/Implement this plan\?/.test(r.screen())) r.keys("enter");
+          await r.quiet(800, 10_000).catch(() => undefined);
+          await r.snap("stayed");
+          r.note("codex: option 3 of the plan menu (stay in plan mode), then the feedback as a message");
+          await r.ask("Use the word revised instead of planned in the plan.", "after-feedback");
+        } else r.note("codex: no plan menu appeared");
+        await r.ready(240_000).catch(() => r.keys("escape"));
+      },
+      // The rewind view browses the transcript with the last prompt selected.
+      rewind: { view: /Browsing transcript/ },
+      // The first Enter may only take the completion into the input box; a second one runs it.
+      stillTyped: (screen, command) => new RegExp(`^› ${escapeRegExp(command)}\\s*$`, "m").test(screen),
+      clearInput: ["ctrl+u"],
+      exitCommand: "/quit",
+      localCommand: "/status",
+      async trust(r) {
+        r.keys("enter");
+      },
+      async setMode(r) {
+        await r.slash("/permissions");
+        await r.quiet(800);
+        await r.snap("picker");
+        await r.choose(/Read Only|Read-only/i).catch(() => r.keys("enter"));
+        await r.quiet(800);
+      },
+      otherMode: "read-only",
+      modelPicker: "/model",
+      otherModel: "gpt-6.1-sol",
+      effort: { command: "/model" },
+      fork: "launch",
+      async review(r) {
+        if (!/Select a review preset/.test(r.screen())) return;
+        // Codex asks what to review: the uncommitted changes (a number moves the selection, Enter confirms).
+        await r.choose(/Review uncommitted changes/);
+        r.keys("enter");
+        await r.quiet(1000, 20_000).catch(() => undefined);
+        await r.snap("review-started");
+      },
+      form: { next: "tab" },
+      // Cancel an editable form. A yes/no prompt can be answered directly.
+      async answerForm(r) {
+        await r.snap("form-shown");
+        if (/Field 1\/2/.test(r.screen())) {
+          r.keys("escape");
+          await r.waitScreenGone(/Field [12]\/2/);
+          r.note("The MCP request shows editable fields. Cancelled the form at the terminal.");
+          return;
+        }
+        r.keys("y");
+        r.note("codex: the MCP request shows no fields; answered yes (y) at the terminal");
+      },
+      // The MCP tool call is approved first: by a client where the session offers it (allow once, keys on the dialog).
+      async approveTool(r) {
+        if (!/MCP server to run tool|\(y\)/.test(r.screen())) return false;
+        await r.snap("tool-approval");
+        if (/Field 1\/1/.test(r.screen())) {
+          if (!/› 1\. Allow +Run the tool and continue/.test(r.screen())) throw new Error("unexpected tool menu");
+          r.keys("enter");
+          await r.waitScreenGone(/MCP server to run tool/);
+          await r.snap("approved");
+          r.note("Approved the displayed one-time option at the terminal.");
+          return true;
+        }
+        if (r.offers("interaction.permission@1")) {
+          const asked = await r.interaction("permission", 30_000);
+          const current = r.current(asked.id) ?? asked;
+          const option = current.options.find((o) => o.kind === "allow_once");
+          await r.client("interaction/respond", { session: r.main, interaction: current.id, occurrence: current.occurrence, option: option?.id });
+          r.note(`codex: the MCP tool call was allowed once by a client (${option?.label})`);
+          return true;
+        }
+        r.keys("y");
+        r.note("codex: the MCP tool call was approved at the terminal (y)");
+        return true;
+      },
+      skip: {
+        "permission-hold-expire": "❌ its PermissionRequest hook runs before the dialog; holding it would hide the dialog",
+        "usage-limit": "⚠️ cannot be reached on demand without spending the account's quota",
+        "permission-edit": "❌ no way to change the arguments",
+        "permission-release": "— does not apply",
+        "prompt-suggestion": "❌ no prompt suggestions",
+      },
+      upgrade: ["subagent"],
+      // Codex refuses an MCP tool call under `never` ("requires approval"): it asks, and the call is allowed at the terminal.
+      permissions: { "mcp-form": "ask" },
+    },
+  };
+  return profile;
+}

@@ -1,0 +1,122 @@
+id: bridge.lifecycle
+version: 1.0.0
+status: preview
+level: bridge
+summary: Create, resume and close sessions from a client; the bridge asks the product to start and stop the agent.
+
+requires: []
+
+adapter_requirements:
+  conditions:
+    - The product implements the `launch` and `stop_agent` outputs.
+    - Each agent's adapter gives the launch arguments (`launch`) and an `input:exit` step machine for a normal exit.
+
+params_schema: LifecycleParams
+params:
+  agents:
+    type: object[]
+    meaning: The agents a session can be created for.
+    fields:
+      id:
+        type: string
+        meaning: The adapter's agent id.
+      name:
+        type: string
+        meaning: Display name.
+      config:
+        type: ConfigOption[]
+        meaning: Launch settings (model, effort, mode and so on) with their choices.
+      version:
+        type: string
+        optional: true
+        meaning: The version installed on this machine, as the product found out before launching.
+      support:
+        type: supported | untested | unsupported
+        optional: true
+        meaning: How well this version is supported, as in `AgentInfo.support`.
+      unavailable:
+        type: object
+        optional: true
+        meaning: Why a session cannot be created now.
+        fields:
+          reasons:
+            type: string[]
+            meaning: Open reason names, the same as for withheld capabilities (`not_installed`, `hook_missing`, `auth_required` and so on).
+          message:
+            type: string
+            optional: true
+            meaning: Text for people.
+      external_auth:
+        type: boolean
+        optional: true
+        meaning: "The product can supply credentials for this agent at launch: `session/create` with `external_auth: true` proceeds even when `unavailable.reasons` only names `auth_required`."
+
+methods:
+  - session/create
+  - session/resume
+  - session/close
+notifications: []
+events:
+  - session_updated
+  - input_updated
+
+errors:
+  already_live: "`session/resume`: the native session's process is still running; no second writer is started."
+  not_resumable: "`session/resume`: the native session cannot be found."
+  launch_failed: The product could not start the agent, or the agent is `unavailable` (unless `external_auth: true` is set on an agent advertising `external_auth: true` and `auth_required` is the only reason); a session that was created is `exited` and its first input fails with this name.
+  not_live: "`session/close { terminate }`: the agent process is not running."
+  invalid_params: "`session/create` for an agent that is not in `params.agents`, `external_auth: true` for an agent without `external_auth: true`, or a `host` that is not this bridge."
+
+behavior:
+  - A terminate request records its time and optional extension data in Session.close and SessionSummary.close. Exit retains it. A successful relaunch clears it.
+  - A retried `session/create` with the same `idempotency_key` joins the in-flight request or returns the same successful session. A confirmed startup failure allows a new attempt.
+  - "The optional title in `session/create` sets an initial automatic title. The agent or user can replace it."
+  - A new session appears with `presence = starting`; its `first_input` is typed once the agent's input box is ready.
+  - A startup dialog may be answered before the input box is ready. Its dismissal alone keeps the first input queued.
+  - The reply waits for the product's launch result. A launch that fails returns `launch_failed`, leaves the session `exited`, and fails its first input with the same name.
+  - "`session/resume` answers `already_live` while the native session's process is alive: there is never a second writer."
+  - A resume keeps the session id and starts a new `run`.
+  - A resume uses the current permission mode from `Session.config` unless the caller supplies `config.mode`. An unknown mode stays absent. A failed launch leaves the previous mode in effect.
+  - "`session/close { terminate }` lets the agent exit normally first (after the turn ends, or after interrupting it), and asks the product to stop it only after a timeout."
+  - Termination uses the native exit flow, including a choice to stop background work when prompted. Keep reading task results through shutdown. Neither the close request nor a foreground interrupt settles a background task.
+  - After `session/close { detach }` the terminal stays and the session is `detached`.
+  - The `ext` of `session/create` lands in the new `Session.ext` and appears unchanged in the `launch` output; `session/resume` passes its `ext` to `launch` too.
+  - "A mode choice may identify full access with full_access: true. This conveys meaning, not an instruction to select it."
+  - Launch settings in `config` take values from the choices in `params.agents[].config`.
+  - With the bridge's `hook_url` and `hook_token` set, every launch request carries the hooks for that launch (the URL and the hook token); without it, none.
+  - When an agent entry advertises `external_auth: true`, `session/create` with `external_auth: true` ignores `auth_required` in `unavailable.reasons` (while still rejecting non-auth reasons such as `not_installed` or `hook_missing`) and forwards `external_auth: true` to the `launch` output.
+
+conformance:
+  suite: packages/conformance/src/capabilities/lifecycle.ts
+  cases:
+    - "create: one launch per idempotency key, ext on the session and the launch, the first input waits for the agent"
+    - a launch that fails leaves the session exited and its first input failed
+    - "resume: already_live while running; after the process ended the same session id gets a new run"
+    - "close: detach stops bridging; terminate types the exit and stops the process if it does not end"
+    - "with hook_url set, every launch delivers the hooks for that launch: the URL and the hook token in the launch request"
+    - "external_auth lets session/create proceed past auth_required while still refusing other unavailability reasons"
+  related:
+    - "bridge.lifecycle@1 (races.ts): two clients create with the same idempotency key at once: one session and one launch, the same answer to both"
+    - "protocol (restart.ts): after a restart every session is back from the store with its history, not fresh: a live terminal is the same run, a session whose terminal is gone exited and can be resumed"
+  missing: []
+
+scenarios:
+  - create-session
+  - close-session
+  - background-terminate
+  - resume
+  - bridge-restart
+
+agents:
+  claude-code:
+    mark: ✅
+    note: Launch argument `--session-id`; resume with `--resume`; `terminate` interrupts a running turn, then types `/exit` (stopping background work when it asks).
+  codex:
+    mark: ✅
+    note: Always `--no-daemon`; the thread exists only after the first input; resume with `codex resume`; `/exit` for a normal exit.
+  agy:
+    mark: ✅
+    note: "Create, resume (`--conversation`), close (`/exit`); the first input waits until agy has signed in (its hooks load then); the trust dialog of a new directory is answered remotely (`interaction.dialog@1`)."
+
+degradation:
+  - Without it, clients work only with sessions the product opens or discovers; starting, resuming and closing agents is left to the product.

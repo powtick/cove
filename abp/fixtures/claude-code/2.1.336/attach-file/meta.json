@@ -1,0 +1,20 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.336",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client sends an ordinary file with a space in its name. Only its staged path goes into the prompt.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-v4.1-flash-1m",
+  "permissions": "allow",
+  "session": "01a26dd5-2561-7fcb-acde-2e9e84ff67de",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)"
+  ]
+}

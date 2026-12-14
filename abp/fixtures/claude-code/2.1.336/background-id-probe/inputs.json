@@ -1,0 +1,115 @@
+{
+  "actions": [
+    {
+      "at_ms": 2834,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "paste",
+      "text": "Use Bash tool with run_in_background=true exactly three times to run 'cat west', 'cat east' and 'cat north'. All named pipes are controlled by the test. Do not poll or wait. Reply STARTED with all three ids.",
+      "bytes": "G1syMDB+VXNlIEJhc2ggdG9vbCB3aXRoIHJ1bl9pbl9iYWNrZ3JvdW5kPXRydWUgZXhhY3RseSB0aHJlZSB0aW1lcyB0byBydW4gJ2NhdCB3ZXN0JywgJ2NhdCBlYXN0JyBhbmQgJ2NhdCBub3J0aCcuIEFsbCBuYW1lZCBwaXBlcyBhcmUgY29udHJvbGxlZCBieSB0aGUgdGVzdC4gRG8gbm90IHBvbGwgb3Igd2FpdC4gUmVwbHkgU1RBUlRFRCB3aXRoIGFsbCB0aHJlZSBpZHMuG1syMDF+"
+    },
+    {
+      "at_ms": 2951,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10936,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "paste",
+      "text": "/tasks b05lo1y20",
+      "bytes": "G1syMDB+L3Rhc2tzIGIwNWxvMXkyMBtbMjAxfg=="
+    },
+    {
+      "at_ms": 10971,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10998,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 11072,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "paste",
+      "text": "/tasks",
+      "bytes": "G1syMDB+L3Rhc2tzG1syMDF+"
+    },
+    {
+      "at_ms": 11084,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11103,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "down"
+      ],
+      "bytes": "G1tC"
+    },
+    {
+      "at_ms": 12630,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "x"
+      ],
+      "bytes": "eA=="
+    },
+    {
+      "at_ms": 12641,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 12715,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 12720,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 12731,
+      "session": "01a26e3c-fd64-7ca5-b130-931e9a569b38",
+      "action": "keys",
+      "keys": [
+        "1"
+      ],
+      "bytes": "MQ=="
+    }
+  ]
+}

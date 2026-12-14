@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "AgentInfo.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Adapter agent id, for example `claude-code`."
+    },
+    "name": {
+      "description": "Display name.",
+      "type": "string"
+    },
+    "version": {
+      "description": "Agent version as the agent reports it, when known.",
+      "type": "string"
+    },
+    "support": {
+      "$ref": "SupportLevel.json"
+    }
+  },
+  "required": [
+    "id",
+    "support"
+  ],
+  "description": "Which agent runs the session. For display only: clients decide behavior from capabilities."
+}

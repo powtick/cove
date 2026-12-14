@@ -1,0 +1,55 @@
+id: bridge.sessions
+version: 1.0.0
+status: preview
+level: bridge
+summary: List the bridge's sessions page by page and get every change to the list pushed.
+
+requires: []
+
+adapter_requirements: none (bridge logic; the bridge keeps the session summaries in the product's Store)
+
+params: {}
+
+methods:
+  - sessions/list
+  - sessions/watch
+notifications:
+  - sessions/changed
+events: []
+
+errors: {}
+
+behavior:
+  - Once `sessions/watch` is on, every change to a session's summary arrives as exactly one `sessions/changed`, and `cursor.seq` is consecutive on every connection (every connection sees the same list).
+  - Paging with `sessions/list` and changing its filters do not change what is pushed.
+  - Cold sessions, known only from the summary table, are listed without reading their history.
+  - The summary shares the session's `title` and `title_source`. A first user message can name an untitled session. Agent titles may replace that title or a previous agent title. User titles take precedence.
+  - Each `SessionSummary` carries `Session.ext` when set, so lists can read product metadata without subscribing.
+  - After the product's `forget_session` a `remove` is sent, and the session is not listed again.
+  - After a bridge restart the list stream gets a new `epoch`.
+  - A session missing from a page is not removed; only `remove` means removed.
+  - A client that sees a gap in `seq` or a new `epoch` calls `sessions/list` and `sessions/watch` again.
+  - Changes to one session within 250 ms are merged into one.
+
+conformance:
+  suite: packages/conformance/src/capabilities/sync.ts
+  cases:
+    - watching gets one change per session change with consecutive seq; list pages; forget removes
+  related: []
+  missing:
+    - Cold sessions are listed without reading their history.
+    - The list stream gets a new epoch after a bridge restart.
+
+scenarios:
+  - bridge-restart
+
+agents:
+  claude-code:
+    mark: ✅
+  codex:
+    mark: ✅
+  agy:
+    mark: ✅
+
+degradation:
+  - Without it, a client knows only the sessions whose ids it was given (by the product, or from `session/create`) and cannot list or watch them.

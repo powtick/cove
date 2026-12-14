@@ -1,0 +1,23 @@
+{
+  "name": "@agent-bridge/protocol",
+  "version": "0.0.1",
+  "description": "Agent Bridge Protocol types, runtime validation and JSON Schema",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

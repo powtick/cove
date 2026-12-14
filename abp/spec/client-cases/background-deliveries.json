@@ -1,0 +1,437 @@
+{
+  "description": "A schedule wakes one system turn. A monitor delivers into that same turn. The child index needs no history.",
+  "steps": [
+    {
+      "do": "command",
+      "command": {
+        "method": "session/subscribe",
+        "params": {
+          "session": "s1",
+          "tail_turns": 0
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "session/subscribe",
+                "params": {
+                  "session": "s1",
+                  "tail_turns": 0
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "mode": "snapshot",
+              "snapshot": {
+                "session": {
+                  "id": "s1",
+                  "agent": {
+                    "id": "example",
+                    "support": "supported"
+                  },
+                  "source": "terminal",
+                  "state": {
+                    "presence": "live",
+                    "activity": "idle",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true
+                  },
+                  "capabilities": {},
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "updated_at": "2026-01-01T00:00:00.000Z",
+                  "last_activity_at": "2026-01-01T00:00:00.000Z"
+                },
+                "cursor": {
+                  "epoch": 1,
+                  "seq": 0
+                },
+                "turns": [],
+                "items": [],
+                "interactions": [],
+                "inputs": [],
+                "has_more_before": false
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "response",
+          "request": 1,
+          "result": {
+            "mode": "snapshot",
+            "snapshot": {
+              "session": {
+                "id": "s1",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z"
+              },
+              "cursor": {
+                "epoch": 1,
+                "seq": 0
+              },
+              "turns": [],
+              "items": [],
+              "interactions": [],
+              "inputs": [],
+              "has_more_before": false
+            }
+          }
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 1,
+              "event": {
+                "type": "turn_started",
+                "turn": {
+                  "id": "t1",
+                  "pos": 1,
+                  "initiator": {
+                    "kind": "system"
+                  },
+                  "status": "running",
+                  "started_at": "2026-01-01T00:00:00.000Z",
+                  "wake": {
+                    "kind": "schedule",
+                    "task": "timer",
+                    "event": "fire"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 2,
+              "event": {
+                "type": "item_added",
+                "item": {
+                  "id": "fire",
+                  "turn": "t1",
+                  "pos": 2,
+                  "rev": 1,
+                  "actor": {
+                    "kind": "system"
+                  },
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "final": true,
+                  "fallback": "Check now",
+                  "body": {
+                    "type": "background_event",
+                    "kind": "schedule",
+                    "task": "timer",
+                    "text": "Check now"
+                  },
+                  "source": {
+                    "decoder": "example/terminal",
+                    "decoder_version": "1",
+                    "channel": "transcript"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 3,
+              "event": {
+                "type": "item_added",
+                "item": {
+                  "id": "line",
+                  "turn": "t1",
+                  "pos": 3,
+                  "rev": 1,
+                  "actor": {
+                    "kind": "system"
+                  },
+                  "created_at": "2026-01-01T00:00:00.000Z",
+                  "final": true,
+                  "fallback": "Ready",
+                  "body": {
+                    "type": "background_event",
+                    "kind": "monitor",
+                    "task": "watch",
+                    "text": "Ready",
+                    "seq": 1
+                  },
+                  "source": {
+                    "decoder": "example/terminal",
+                    "decoder_version": "1",
+                    "channel": "transcript"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "method": "session/event",
+            "params": {
+              "session": "s1",
+              "epoch": 1,
+              "seq": 4,
+              "event": {
+                "type": "session_updated",
+                "patch": {
+                  "state": {
+                    "presence": "live",
+                    "activity": "working",
+                    "since": "2026-01-01T00:00:00.000Z",
+                    "fresh": true,
+                    "turn": "t1",
+                    "background": {
+                      "count": 1,
+                      "tasks": [
+                        {
+                          "id": "watch",
+                          "kind": "monitor",
+                          "status": "running",
+                          "events": 1,
+                          "last_event_at": "2026-01-01T00:00:00.000Z",
+                          "last_event_text": "Ready"
+                        }
+                      ],
+                      "ended": [
+                        {
+                          "id": "timer",
+                          "kind": "schedule",
+                          "mode": "once",
+                          "status": "completed",
+                          "ended_at": "2026-01-01T00:00:00.000Z"
+                        }
+                      ]
+                    },
+                    "subagents": [
+                      {
+                        "id": "child",
+                        "name": "reader",
+                        "status": "completed",
+                        "depth": 1,
+                        "result": "done"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "session_changed",
+          "session": "s1"
+        },
+        {
+          "type": "session_changed",
+          "session": "s1"
+        }
+      ]
+    }
+  ],
+  "sessions": {
+    "s1": {
+      "session": {
+        "id": "s1",
+        "agent": {
+          "id": "example",
+          "support": "supported"
+        },
+        "source": "terminal",
+        "state": {
+          "presence": "live",
+          "activity": "working",
+          "turn": "t1",
+          "background": {
+            "count": 1,
+            "tasks": [
+              {
+                "id": "watch",
+                "kind": "monitor",
+                "status": "running",
+                "events": 1,
+                "last_event_at": "2026-01-01T00:00:00.000Z",
+                "last_event_text": "Ready"
+              }
+            ],
+            "ended": [
+              {
+                "id": "timer",
+                "kind": "schedule",
+                "status": "completed",
+                "ended_at": "2026-01-01T00:00:00.000Z",
+                "mode": "once"
+              }
+            ]
+          },
+          "subagents": [
+            {
+              "id": "child",
+              "name": "reader",
+              "status": "completed",
+              "result": "done",
+              "depth": 1
+            }
+          ],
+          "since": "2026-01-01T00:00:00.000Z",
+          "fresh": true
+        },
+        "capabilities": {},
+        "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+        "last_activity_at": "2026-01-01T00:00:00.000Z"
+      },
+      "cursor": {
+        "epoch": 1,
+        "seq": 4
+      },
+      "turns": [
+        {
+          "id": "t1",
+          "pos": 1,
+          "initiator": {
+            "kind": "system"
+          },
+          "wake": {
+            "kind": "schedule",
+            "task": "timer",
+            "event": "fire"
+          },
+          "status": "running",
+          "started_at": "2026-01-01T00:00:00.000Z"
+        }
+      ],
+      "items": [
+        {
+          "id": "fire",
+          "turn": "t1",
+          "pos": 2,
+          "rev": 1,
+          "actor": {
+            "kind": "system"
+          },
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "final": true,
+          "fallback": "Check now",
+          "body": {
+            "kind": "schedule",
+            "task": "timer",
+            "type": "background_event",
+            "text": "Check now"
+          },
+          "source": {
+            "decoder": "example/terminal",
+            "decoder_version": "1",
+            "channel": "transcript"
+          }
+        },
+        {
+          "id": "line",
+          "turn": "t1",
+          "pos": 3,
+          "rev": 1,
+          "actor": {
+            "kind": "system"
+          },
+          "created_at": "2026-01-01T00:00:00.000Z",
+          "final": true,
+          "fallback": "Ready",
+          "body": {
+            "kind": "monitor",
+            "task": "watch",
+            "type": "background_event",
+            "text": "Ready",
+            "seq": 1
+          },
+          "source": {
+            "decoder": "example/terminal",
+            "decoder_version": "1",
+            "channel": "transcript"
+          }
+        }
+      ],
+      "interactions": [],
+      "inputs": [],
+      "has_more_before": false
+    }
+  }
+}

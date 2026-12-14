@@ -1,0 +1,60 @@
+id: interaction.form
+version: 1.0.0
+status: preview
+level: session
+summary: Answer a structured form, such as one an MCP server asks for, from a client.
+
+requires: []
+
+adapter_requirements:
+  any:
+    - ["hook_hold:Elicitation", "input:respond"]
+    - ["screen", "input:respond"]
+
+params: {}
+
+methods:
+  - interaction/respond
+notifications: []
+events:
+  - interaction_opened
+  - interaction_updated
+
+errors:
+  stale_request: "`occurrence` is not the current one; nothing is answered."
+  interaction_resolving: Another answer is being handed to the agent (retryable).
+  already_resolved: The interaction already has a resolution; `data.current` is the one in effect.
+  invalid_params: A value does not fit its field's type, or a required field is missing; the state does not change.
+  unknown_interaction: No interaction with this id.
+  dialog_gone: Answering by keys, the form was no longer on screen.
+
+behavior:
+  - The rules of `interaction.permission@1` hold; first answer wins, `occurrence`, correction from the agent's record.
+  - Values must fit their fields' types and required fields cannot be missing; otherwise `invalid_params`.
+  - "`action` is `accept` (the default), `decline` or `cancel`."
+
+conformance:
+  suite: packages/conformance/src/capabilities/interaction.ts
+  cases:
+    - form values must fit their fields
+  related: []
+  missing:
+    - The shared rules (first answer wins, occurrence) for forms.
+    - Declining and cancelling a form.
+
+scenarios:
+  - mcp-form
+
+agents:
+  claude-code:
+    mark: ✅
+    note: Values typed into the form on screen (string and number fields); its hook runs before the form shows, so it is not held.
+  codex:
+    mark: ❌
+    note: An MCP request shows as yes or no without its fields; answered at the terminal.
+  agy:
+    mark: ❌
+    note: "agy cancels an MCP server's form request itself and shows nothing (recorded)."
+
+degradation:
+  - Forms are still shown, with `answerable` not including `client`; clients say to answer in the terminal.

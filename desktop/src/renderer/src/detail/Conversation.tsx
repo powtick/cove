@@ -1,0 +1,384 @@
+import { Bot, Check, Copy, Eraser, GitFork, Goal, Minimize2, Square, Undo2 } from "lucide-react";
+import { Fragment } from "react";
+import { WakeLine } from "../background/Rows";
+import { Presence } from "../ui/Presence";
+import "../styles/conversation.css";
+import { switchFailureText } from "../../../shared/switch-failure";
+import { live as hubLive } from "../data/live";
+import { useSwitchError } from "../data/outbox";
+import { historyActions, type SessionCaps } from "../data/timeline";
+import { useT } from "../i18n";
+import { Markdown } from "../md/Markdown";
+import { type Attention, clockTime, type Session, sampleStep, type Translate } from "../shared";
+import { useStore } from "../store";
+import type { Receipt, Transcript, Turn } from "../transcript";
+import { Icon } from "../ui/Icon";
+import { IconButton } from "../ui/IconButton";
+import { useCopied } from "../ui/useCopied";
+import { BlockView } from "./Blocks";
+import { ErrorCard } from "./ErrorCard";
+import { useExtras } from "./extras";
+import { useHistory } from "./History";
+import { Letter } from "./Peers";
+import { turnKey } from "./reading";
+import { FoldedSteps, StepList } from "./ToolSteps";
+import { WorkingLine } from "./WorkingLine";
+import { YourMessage } from "./YourMessage";
+
+/*
+ * The conversation (components §6): one centered column. Your messages are bubbles on the right; the
+ * agent's reply is plain text. A finished turn's tool calls fold into one line “Worked for 2m 14s ›”,
+ * and a turn that changed files ends with a change card. While working, the last line says what is
+ * happening and for how long, a highlight sweeping across its words; the dot does not spin. A failure
+ * ends the conversation with an error card (states.md §1).
+ */
+
+export function Conversation({
+  session,
+  attention,
+  transcript,
+  live = true,
+  online = true,
+  caps,
+  turnIds,
+  interrupting = false,
+  keepPlace,
+}: {
+  session: Session;
+  attention: Attention;
+  transcript: Transcript;
+  /** The session is not closed. */
+  live?: boolean;
+  /** Its device and hub are in reach: out of reach, only an unsent message can still be deleted (states.md §1). */
+  online?: boolean;
+  caps?: SessionCaps | undefined;
+  turnIds?: readonly string[] | undefined;
+  /** This turn is being interrupted from here: the last line says so (flows §4). */
+  interrupting?: boolean;
+  /** Older turns went in above: the conversation keeps the reading place (ConversationScroll). */
+  keepPlace: (delta: number) => void;
+}) {
+  const t = useT();
+  const refused = useSwitchError(session.id);
+  const inHistory = refused && transcript.switchFailures?.some((f) => f.input === refused.input);
+  const receipts = useStore((s) => s.receipts[session.id]);
+  const work = hubLive || session.backgroundCount !== undefined ? transcript.working : attention === "working" ? (transcript.working ?? sampleStep(transcript.turns.at(-1), session.since)) : undefined;
+  const preview = useExtras((s) => (s.preview?.id === session.id ? s.preview : null));
+  const last = transcript.turns.length - 1;
+  const failures = new Map<number, NonNullable<Transcript["switchFailures"]>>();
+  for (const f of transcript.switchFailures ?? []) {
+    const group = failures.get(f.before);
+    if (group) group.push(f);
+    else failures.set(f.before, [f]);
+  }
+  const errorsAt = (i: number) => failures.get(i)?.map((f) => <SwitchError key={f.id} session={session} failure={f} />);
+  // Retry here is the preview's: it plays the turn again in the sample. Connected to a hub there is no such
+  // request yet, so the card offers none rather than one that only pretends.
+  const retry = useStore((s) => s.simulate);
+  const canRetry = live && online && !preview && hubLive === null;
+  const history = useHistory(session, transcript.turns, keepPlace);
+  const { canRewind, canFork } = historyActions(turnIds, last, caps, attention === "working");
+  return (
+    <div ref={history.column} className="flex flex-col gap-2 pt-3 pb-6">
+      {history.marker}
+      {transcript.forked && <ForkedFrom id={transcript.forked} />}
+      {transcript.turns.slice(history.from).map((turn, offset) => {
+        const i = history.from + offset;
+        const liveTurn = i === last && attention === "working" && turn.took === undefined;
+        return (
+          <Fragment key={turn.key ?? i}>
+            {errorsAt(i)}
+            <div className={preview && i > preview.turn ? "affected flex flex-col" : "flex flex-col"} data-turn={i} data-turn-key={turnKey(turn, i)}>
+              <TurnView
+                session={session}
+                index={i}
+                turn={turn}
+                live={liveTurn}
+                actions={turn.unsent ? live && !preview : live && online && !liveTurn && !preview && !turn.sending}
+                canRewind={canRewind(i)}
+                canFork={canFork(i)}
+                turnIds={turnIds}
+              />
+            </div>
+            {preview && i === preview.turn && i < last && <PreviewMark kind={preview.kind} />}
+          </Fragment>
+        );
+      })}
+      {errorsAt(last + 1)}
+      {transcript.rewound && (
+        <div className="flex items-center gap-1 text-caption text-text3">
+          <Icon icon={Undo2} className="size-icon-sm" />
+          <span>{t("history.rewound", { time: clockTime(transcript.rewound, useStore.getState().snap.time_zone) })}</span>
+        </div>
+      )}
+      {receipts?.map((r) => (
+        <div key={r} className="flex items-center gap-1 text-caption text-text3">
+          <Icon icon={Check} className="size-icon-sm" />
+          <span>{r}</span>
+        </div>
+      ))}
+      {(live || work?.kind === "resuming_session") && online && work && !transcript.startupBlocked && attention !== "needs_you" && attention !== "error" && (
+        <WorkingLine work={work} interrupting={interrupting} />
+      )}
+      {/* History replaces the local refusal immediately. Only a dismissal should animate out. */}
+      {!inHistory && <Presence className="error-in conversation-error">{refused && <SwitchError session={session} failure={refused} />}</Presence>}
+      <Presence className="error-in conversation-error">
+        {attention === "error" && transcript.error && <ErrorCard session={session} error={transcript.error} onRetry={canRetry ? () => retry(session.id, "running") : undefined} />}
+      </Presence>
+    </div>
+  );
+}
+
+function SwitchError({ session, failure }: { session: Session; failure: { model: string; previous?: string; reason: string } }) {
+  const t = useT();
+  const { model, previous, reason } = failure;
+  const message = switchFailureText(t, model || t("detail.models.default"), reason, previous === "" ? t("detail.models.default") : previous);
+  return (
+    <div data-switch-failure="">
+      <ErrorCard session={session} error={{ code: "service_switch_failed", detail: [reason] }} message={message} />
+    </div>
+  );
+}
+
+/** Where a rewind or a fork would cut: the turns below it are the ones affected (faded). */
+function PreviewMark({ kind }: { kind: "rewind" | "fork" }) {
+  const t = useT();
+  return (
+    <div className={`preview-mark flex items-center gap-1 text-caption ${kind === "rewind" ? "text-err" : "text-text2"}`}>
+      <Icon icon={kind === "rewind" ? Undo2 : GitFork} className="size-icon-sm" />
+      <span>{t(kind === "rewind" ? "history.rewind" : "history.fork")}</span>
+      <span className={`flex-1 border-t ${kind === "rewind" ? "border-err" : "border-hair"}`} />
+    </div>
+  );
+}
+
+/** A fork's first line: where it came from; the name opens that session. */
+function ForkedFrom({ id }: { id: string }) {
+  const t = useT();
+  const from = useStore((s) => s.snap.sessions.find((x) => x.id === id) ?? s.snap.archived.find((x) => x.id === id));
+  const open = useStore((s) => s.openSession);
+  if (!from) return null;
+  const [before, after] = t("history.forked", { title: "\u0000" }).split("\u0000");
+  return (
+    <div className="flex items-center gap-tight text-caption text-text3">
+      <Icon icon={GitFork} className="size-icon-sm" />
+      <span className="min-w-0 truncate">
+        {before}
+        <button type="button" onClick={() => open(from.id)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
+          {from.title}
+        </button>
+        {after}
+      </span>
+    </div>
+  );
+}
+
+function TurnView({
+  session,
+  index,
+  turn,
+  live,
+  actions,
+  canRewind,
+  canFork,
+  turnIds,
+}: {
+  session: Session;
+  index: number;
+  turn: Turn;
+  live: boolean;
+  actions: boolean;
+  canRewind: boolean;
+  canFork: boolean;
+  turnIds: readonly string[] | undefined;
+}) {
+  if (turn.command) return <CommandLine turn={turn} />;
+  const id = session.id;
+  const tail = (
+    <>
+      {turn.stream && live && <Markdown text={turn.stream} live />}
+      {turn.ops?.map((op) => (
+        <OpLine key={op.at + op.what} op={op} />
+      ))}
+      {turn.stopped && <StoppedLine stopped={turn.stopped} />}
+    </>
+  );
+  return (
+    <div className="turn-blocks relative flex flex-col gap-2">
+      {turn.wake && <WakeLine wake={turn.wake} />}
+      {(turn.from.kind === "letter" || !turn.auto) && (
+        <div data-prompt="">
+          {turn.from.kind === "letter" ? (
+            <Letter turn={turn} anchor={`letter:${turn.key ?? index}`} />
+          ) : (
+            <YourMessage session={session} index={index} turn={turn} actions={actions} canRewind={canRewind} canFork={canFork} turnIds={turnIds} />
+          )}
+        </div>
+      )}
+      {turn.steps && turn.steps.length > 0 && (live || turn.took === undefined ? <StepList id={id} index={index} turn={turn} /> : <FoldedSteps id={id} index={index} turn={turn} took={turn.took} />)}
+      {turn.receipts?.map((r) => (
+        <ReceiptLine key={r.id} session={session} receipt={r} />
+      ))}
+      {turn.reply && turn.reply.length > 0 ? (
+        <div className="group/reply flex flex-col gap-2">
+          {turn.reply.map((block, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed content.
+            <BlockView key={i} id={id} block={block} />
+          ))}
+          {tail}
+          {!live && <CopyReply turn={turn} />}
+        </div>
+      ) : (
+        tail
+      )}
+    </div>
+  );
+}
+
+/** How an interrupt ended the turn (flows §4, fixtures/events.md E5). */
+function StoppedLine({ stopped }: { stopped: NonNullable<Turn["stopped"]> }) {
+  const t = useT();
+  return (
+    <div className="flex items-center gap-1 text-caption text-text3" data-stopped={stopped}>
+      <Icon icon={Square} className="size-icon-sm" />
+      <span className="min-w-0 truncate">{t(stopped === "interrupted" ? "detail.interrupted" : "detail.interruptUnconfirmed")}</span>
+    </div>
+  );
+}
+
+/** What a receipt says was decided, as the card it settled said it. */
+function receiptWhat(t: Translate, what: Receipt["what"]): string {
+  switch (what.kind) {
+    case "allowedOnce":
+      return t("detail.allowedOnce");
+    case "allowedScope":
+      return t("detail.allowedScope", { scope: what.scope });
+    case "denied":
+      return what.note ? t("card.deniedWith", { note: what.note }) : t("detail.denied");
+    case "answered":
+      return t("detail.answered", { choice: what.choice });
+    case "answeredInTerminal":
+      return t("card.answered");
+    case "answeredMany":
+      return t("detail.answeredMany", { n: what.n });
+    case "notAnswered":
+      return t("card.notAnswered");
+    case "filled":
+      return t("form.filled", { title: what.title });
+    case "changesRequested":
+      return t("detail.changesRequested");
+    case "cancelled":
+      return what.reason ? t(`card.cancellation.${what.reason}`) : t("card.cancelled");
+  }
+}
+
+/** Where a receipt says it was decided; null when it is not known (the line has no source then), NUL where a session's title goes. */
+function receiptWhere(t: Translate, by: Receipt["by"], agent: Session["agent"]): string | null {
+  switch (by.kind) {
+    case "device":
+      // A device no longer in the domain has no name to give: another device, as when none was stamped.
+      if (!by.device) return t("card.byOtherDevice");
+      return by.notification ? t("card.byNotification", { device: by.device }) : by.device;
+    case "otherDevice":
+      return t("card.byOtherDevice");
+    case "terminal":
+      return t("detail.terminal");
+    case "agent":
+      return t(`agent.${agent}`);
+    case "timeout":
+      return t("card.byTimeout");
+    case "session":
+      return "\u0000";
+    case "unknown":
+      return null;
+  }
+}
+
+/**
+ * A card's receipt in the turn it came in (components §6 receipts): what was decided · where · when. Where is
+ * the end that decided it; another session's agent is its title, which opens it.
+ */
+function ReceiptLine({ session, receipt }: { session: Session; receipt: Receipt }) {
+  const t = useT();
+  const zone = useStore((s) => s.snap.time_zone);
+  const open = useStore((s) => s.openSession);
+  const by = receipt.by;
+  const from = useStore((s) => (by.kind === "session" ? (s.snap.sessions.find((x) => x.id === by.session) ?? s.snap.archived.find((x) => x.id === by.session)) : undefined));
+  const what = receiptWhat(t, receipt.what);
+  const time = clockTime(receipt.at, zone);
+  const where = receiptWhere(t, by, session.agent);
+  const text = receipt.what.kind === "cancelled" ? what : where === null ? t("card.receiptAt", { choice: what, time }) : t("detail.receipt", { choice: what, device: where, time });
+  const [before, after] = text.split("\u0000");
+  return (
+    <div className="flex items-center gap-1 text-caption text-text3" data-receipt={receipt.id}>
+      <Icon icon={Check} className="size-icon-sm" />
+      <span className="min-w-0 truncate">
+        {before}
+        {after !== undefined && (
+          <button type="button" disabled={!from} onClick={() => from && open(from.id)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
+            {from?.title ?? t("card.byOtherDevice")}
+          </button>
+        )}
+        {after}
+      </span>
+    </div>
+  );
+}
+
+/** At the end of a reply, while the pointer is on it: copy the whole reply as the agent wrote it (Markdown). */
+function CopyReply({ turn }: { turn: Turn }) {
+  const t = useT();
+  const [copied, copy] = useCopied("copy_reply");
+  const text = (turn.reply ?? []).map((b) => ("md" in b ? b.md : b.plan.markdown)).join("\n\n");
+  return (
+    <div className="absolute top-full left-0 flex pt-tight opacity-0 group-hover/reply:opacity-100 group-focus-within/reply:opacity-100" data-copy-reply="">
+      <IconButton icon={copied ? Check : Copy} label={t("detail.copyReply")} small onClick={() => copy(text)} />
+    </div>
+  );
+}
+
+/** /compact, /clear, /goal: a quiet line across the column, no bubble. */
+function CommandLine({ turn }: { turn: Turn }) {
+  const t = useT();
+  const zone = useStore((s) => s.snap.time_zone);
+  const text = turn.command === "goal" ? (turn.text ? t("slash.goal", { text: turn.text }) : t("slash.goalCleared")) : t(turn.command === "compact" ? "slash.compact" : "slash.clear");
+  return (
+    <div className="flex items-center gap-1 text-caption text-text3">
+      <span className="h-px flex-1 bg-hair" />
+      <Icon icon={turn.command === "goal" ? Goal : turn.command === "clear" ? Eraser : Minimize2} className="size-icon-sm" />
+      <span className="max-w-4/5 truncate">{text}</span>
+      <span>· {clockTime(turn.from.at, zone)}</span>
+      <span className="h-px flex-1 bg-hair" />
+    </div>
+  );
+}
+
+/**
+ * What another session's agent did to this one (components §6 changed by another session): who, what, when; the name opens it.
+ * Too long for the column it wraps, never cut: what changed and when stay readable.
+ */
+function OpLine({ op }: { op: { session: string; at: string; what: string } }) {
+  const t = useT();
+  const zone = useStore((s) => s.snap.time_zone);
+  const from = useStore((s) => s.snap.sessions.find((x) => x.id === op.session) ?? s.snap.archived.find((x) => x.id === op.session));
+  const open = useStore((s) => s.openSession);
+  const [before, after] = t("ops.by", { session: "\u0000", what: op.what }).split("\u0000");
+  return (
+    <div data-op="" className="flex items-start gap-tight text-caption text-text3">
+      <span className="caption-line flex shrink-0 items-center">
+        <Icon icon={Bot} className="size-icon-sm" />
+      </span>
+      <span className="min-w-0">
+        {before}
+        {from ? (
+          <button type="button" onClick={() => open(from.id)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
+            {from.title}
+          </button>
+        ) : (
+          op.session
+        )}
+        {after} <span className="whitespace-nowrap">· {clockTime(op.at, zone)}</span>
+      </span>
+    </div>
+  );
+}

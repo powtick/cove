@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionsChanged.json",
+  "type": "object",
+  "properties": {
+    "cursor": {
+      "description": "Position in the list stream; `seq` is consecutive on every connection.",
+      "$ref": "Cursor.json"
+    },
+    "upsert": {
+      "description": "Sessions that appeared or changed, whole.",
+      "type": "array",
+      "items": {
+        "$ref": "SessionSummary.json"
+      }
+    },
+    "remove": {
+      "description": "Sessions the product deleted.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "cursor"
+  ],
+  "description": "Parameters of `sessions/changed`, sent to connections that watch the list."
+}

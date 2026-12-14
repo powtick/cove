@@ -1,0 +1,87 @@
+id: bridge.hosts
+version: 1.0.0
+status: preview
+level: bridge
+summary: Show the sessions of several bridges as one bridge, through an aggregator, with optional mirrors and routing of extension methods.
+
+requires: []
+
+adapter_requirements: none (only an aggregator declares it; adapters never do)
+
+params: {}
+
+methods:
+  - hosts/list
+notifications:
+  - hosts/changed
+  - session/reset
+events: []
+
+errors:
+  host_unreachable: The session's host cannot be reached (retryable); mutating methods, terminal methods and `item/content` answer this, while a mirror answers reads.
+  method_not_found: An extension method names no `host` and no `session`, and the aggregator has no handler for it (`-32601`).
+
+behavior:
+  - Session ids are never rewritten; session methods go to the session's host over the client's own connection to it, and events pass through unchanged.
+  - "`sessions/list` is answered from every host's summaries, merged by `last_activity_at`; `host` picks one host; the aggregator's list stream has its own `epoch` and `seq`."
+  - A host whose list stream skips or starts over, or that connects again, is listed again; only the differences are pushed.
+  - "`session/create` and `sessions/import` go to the host their `host` names."
+  - Terminal channels are the client connection's own, mapped to each host's channels; a controller or a typing connection the aggregator made for a client is named by that client's connection id.
+  - Bridge capabilities are the union of the hosts' plus `bridge.hosts@1`; session capabilities pass through unchanged. When an upstream pushes `hosts/changed` with updated bridge capabilities, the aggregator refreshes that host's `HostInfo`, recomputes the union capabilities, and broadcasts `hosts/changed` to its clients.
+  - When a host without a mirror disconnects, its sessions get `presence = unknown` and `fresh = false`, and their subscribers get `session/reset`.
+  - When a host with a mirror disconnects, subscriptions and history are answered from the copy and subscribers get no reset; once it is back, the missed events follow and cursors stay continuous.
+  - While a host is unreachable, mutating methods answer `host_unreachable`; `session/unsubscribe` and `terminal/detach` still answer, since they only drop the client's own subscription or channel on the aggregator.
+  - Extension methods are routed by `host`, then by `session`, then to the aggregator's own handler, else `-32601`; an extension notification that names a session goes only to that session's subscribers.
+  - "A mirror keeps what the product's scope says: by default sessions that are not archived and that the host opened; a never-opened one once the host's list shows it active or a client subscribes to it."
+  - After a restart a mirror copies only the history it does not have yet.
+  - A mirror whose store fails starts over from a new snapshot, waiting longer each time, and stops after a number of failures in a row, telling the product.
+  - When a host removes a mirrored session, the aggregator outputs `mirror_forget` so the product deletes the copy.
+  - "The limits clients get are, for what the hosts enforce, the smallest of the reachable hosts'."
+  - The aggregator checks no permissions; the product filters in front of it by method category.
+
+conformance:
+  suite: packages/conformance/src/capabilities/hosts.ts
+  cases:
+    - "the list merges every host's sessions, newest activity first, in pages; `host` picks one host"
+    - "watching: changes of every host are pushed with the aggregator's own consecutive cursor"
+    - a host's list stream that starts over is listed again, and only the differences are pushed
+    - "a host that comes back after changes while it was away is listed again: gone sessions are removed, new ones added"
+    - session methods go to the session's host; create and import go to the host they name
+    - "events pass through unchanged: a client of the aggregator sees what a client of the host sees, cursor for cursor"
+    - terminal channels are the client connection's own, mapped to each host's channels
+    - a client that falls behind on terminal output skips it and gets a new picture on the same channel, keeping control of the terminal
+    - without a mirror, a host that goes away leaves its sessions unknown, refuses changes and resets subscribers; back, they subscribe again
+    - with a mirror, the copy answers reads while the host is away; subscribers keep their cursor and the missed events follow once it is back
+    - a mirror's subscribers start over when the host began a new epoch while it was away
+    - a mirror starts from a snapshot and copies older history in the background, a few sessions at a time
+    - "a mirror outlives the aggregator: restarted while the host is away, it still lists and answers from its store"
+    - a copy read back after a restart keeps the inputs pending at its base
+    - "a mirror keeps the sessions in its scope: not the archived ones unless asked, and only recent ones when limited"
+    - a mirror leaves out sessions the host never opened until the list shows them active or a client subscribes; a product can have them all
+    - a restarted aggregator copies only the older history its mirror does not have yet
+    - a mirror whose store fails starts over from a new snapshot, waiting longer each time, and stops after too many failures in a row
+    - a session the host deletes leaves the list, and the product is told to delete the mirror's copy
+    - "extension methods go by `host`, then by `session`, then to the aggregator's handler, else -32601"
+    - an extension notification about a session reaches only its subscribers; one without a session goes only to the product
+    - bridge capabilities are the hosts' union plus bridge.hosts@1, limits the smallest of theirs; hosts/list has each host's own, and hosts/changed its changes
+    - an upstream updating its bridge capabilities refreshes hosts/list, union initialize capabilities, and pushes hosts/changed to clients
+  related:
+    - examples/hub.test.ts (a product feature on the hub as an internal client)
+    - tools/dev/test/aggregate.test.ts (dev bridges behind the dev aggregator, over WebSockets)
+  missing: []
+
+scenarios: []
+
+agents:
+  claude-code:
+    mark: —
+    note: Declared by an aggregator, not by adapters.
+  codex:
+    mark: —
+    note: Declared by an aggregator, not by adapters.
+  agy:
+    mark: —
+    note: Declared by an aggregator, not by adapters.
+
+degradation:
+  - Without it, a client connects to each bridge itself and merges their session lists or shows them apart.

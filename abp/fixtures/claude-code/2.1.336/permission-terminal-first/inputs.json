@@ -1,0 +1,47 @@
+{
+  "actions": [
+    {
+      "at_ms": 3532,
+      "session": "01a26c90-3f36-7730-956f-42da2f29aa0d",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch allowed.txt",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIGFsbG93ZWQudHh0G1syMDF+"
+    },
+    {
+      "at_ms": 3545,
+      "session": "01a26c90-3f36-7730-956f-42da2f29aa0d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 15171,
+      "session": "01a26c90-3f36-7730-956f-42da2f29aa0d",
+      "action": "keys",
+      "keys": [
+        "1"
+      ],
+      "bytes": "MQ=="
+    },
+    {
+      "at_ms": 18197,
+      "session": "01a26c90-3f36-7730-956f-42da2f29aa0d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 18205,
+      "session": "01a26c90-3f36-7730-956f-42da2f29aa0d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

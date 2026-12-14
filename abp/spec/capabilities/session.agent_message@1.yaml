@@ -1,0 +1,50 @@
+id: session.agent_message
+version: 1.0.0
+status: preview
+level: session
+summary: Send a user message directly to an identified sub-agent.
+
+requires: [item.subagent@1]
+adapter_requirements:
+  all: ["screen", "terminal.write", "input:agent_message"]
+  conditions:
+    - The destination and delivery state can be verified without asking the parent model to relay the text.
+
+params_schema: AgentMessageParams
+params:
+  while_running:
+    type: queue | reject
+    meaning: "queue accepts input while the child runs. reject returns not_idle."
+
+methods: [session/agent_message]
+notifications: []
+events: [session_updated, item_added]
+
+errors:
+  unknown_subagent: No child with this id in the session index.
+  invalid_target: The id is in the index, but the adapter cannot uniquely verify the destination.
+  not_idle: The child is running and does not accept queued input.
+
+behavior:
+  - Verify the child by id before sending. An ambiguous target aborts without typing the text.
+  - A successful result reports queued or delivered. Delivery produces a user_message in the child conversation.
+  - Direct messages never enter the parent prompt queue or start a parent user turn.
+  - A repeated idempotency key with the same request cannot send twice.
+
+conformance:
+  suite: packages/conformance/src/capabilities/background.ts
+  cases:
+    - "a directed message reaches the selected child without entering the parent queue"
+  related: ["packages/conformance/test/background.test.ts (target, receipt and idempotency)", "adapters/claude-code/test/task-input.test.ts (duplicate titles and changed selection)"]
+  missing: []
+  skipped_on_echo: Echo does not declare this card and its script has no `background` method. A synthetic script exercises the suite.
+
+scenarios: [subagent-message]
+
+agents:
+  claude-code: { mark: ✅, note: Direct input in the selected child view with a native queue. }
+  codex: { mark: ❌, note: Direct child input is disabled. }
+  agy: { mark: ❌, note: Parent relay and restarting a conversation do not provide direct input. }
+
+degradation:
+  - The child conversation is read-only. Never redirect its input to the parent.

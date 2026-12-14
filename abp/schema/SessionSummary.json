@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionSummary.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "UUIDv7 from the generator the product injects; never the agent's native id."
+    },
+    "host": {
+      "$ref": "Host.json"
+    },
+    "agent": {
+      "$ref": "AgentInfo.json"
+    },
+    "source": {
+      "$ref": "SessionSource.json"
+    },
+    "workspace": {
+      "$ref": "Workspace.json"
+    },
+    "title": {
+      "type": "string"
+    },
+    "title_source": {
+      "$ref": "TitleSource.json"
+    },
+    "state": {
+      "$ref": "SessionState.json"
+    },
+    "origin": {
+      "$ref": "SessionOrigin.json"
+    },
+    "parent": {
+      "description": "A parent written in the agent's own records (a sub-agent bridged as a session). Parents a product arranges go into `ext`.",
+      "$ref": "ParentRef.json"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last change of this object."
+    },
+    "last_activity_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last activity with content (a new item, a turn change); equals `created_at` until then."
+    },
+    "close": {
+      "description": "The terminate request for this run, retained after exit and cleared on a successful relaunch.",
+      "$ref": "OperationRequest.json"
+    },
+    "archived_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "ext": {
+      "description": "Extension data from `session/create`, `session/fork` and `session/set_meta` (merged by namespace).",
+      "$ref": "Ext.json"
+    },
+    "model": {
+      "description": "Display name of the current model (the `model` config option).",
+      "type": "string"
+    },
+    "pending_interactions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Interactions waiting for an answer."
+    },
+    "pending_inputs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Inputs the bridge holds."
+    },
+    "last_turn": {
+      "$ref": "TurnPreview.json"
+    },
+    "read_only": {
+      "type": "boolean",
+      "description": "The session offers no capability that writes to the agent (external session, untested version, read-only terminal); not per connection."
+    }
+  },
+  "required": [
+    "id",
+    "agent",
+    "source",
+    "state",
+    "created_at",
+    "updated_at",
+    "last_activity_at",
+    "pending_interactions",
+    "pending_inputs",
+    "read_only"
+  ],
+  "description": "A session as listed (`bridge.sessions@1`): fields of the session, plus what a list shows. Kept in the store's summary table, so listing never opens a session's history."
+}

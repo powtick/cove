@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Cove hubs use self-signed TLS certificates on user-supplied LAN, Tailscale, or custom addresses.
+	     iOS ATS rejects self-signed certificates with -1200 even after URLSessionDelegate approves the trust.
+	     CoveKit enforces strict SPKI SHA-256 certificate pinning in PinnedTLSDelegate and rejects plaintext http/ws. -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).connect</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>cove</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

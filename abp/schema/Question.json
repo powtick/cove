@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Question.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "header": {
+      "description": "Short label.",
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "description": "The question."
+    },
+    "mode": {
+      "type": "string",
+      "description": "Pick one option, several, or answer in text. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `text`.",
+      "examples": [
+        "single",
+        "multi",
+        "text"
+      ]
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "recommended": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      }
+    },
+    "allow_other": {
+      "description": "Text may be given besides the options.",
+      "type": "boolean"
+    },
+    "required": {
+      "description": "Default true.",
+      "type": "boolean"
+    },
+    "secret": {
+      "description": "Do not echo the answer.",
+      "type": "boolean"
+    },
+    "placeholder": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "text",
+    "mode"
+  ],
+  "description": "One question of a `question` interaction."
+}

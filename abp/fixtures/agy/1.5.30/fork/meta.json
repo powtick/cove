@@ -1,0 +1,35 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.30",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Forks of an exited session by a client (session/fork; the product launches them): at the latest point, then from the first turn (the agent forks at the latest point and the new process rewinds to the fork point). Without the step machines: a launch with mode fork, or the agent's own fork command.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "agy",
+          "version": "1.5.30"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "00000000-0000-7000-8000-000000000002",
+  "notes": [
+    "session/fork: ok",
+    "session/fork: ok",
+    "fork at the latest point keeps 2 turns",
+    "session/fork: ok",
+    "session/fork: ok",
+    "fork from the first turn keeps 1 turn(s)",
+    "the fixture holds the fork from the first turn; the session it was forked from and the fork at the latest point are in bridge.jsonl too"
+  ]
+}

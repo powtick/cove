@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionsWatchResult.json",
+  "type": "object",
+  "properties": {
+    "cursor": {
+      "$ref": "Cursor.json"
+    },
+    "reset": {
+      "type": "boolean",
+      "description": "The `after` position was not usable: list again."
+    }
+  },
+  "required": [
+    "cursor",
+    "reset"
+  ],
+  "description": "Result of `sessions/watch`."
+}

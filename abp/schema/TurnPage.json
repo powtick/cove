@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TurnPage.json",
+  "type": "object",
+  "properties": {
+    "turns": {
+      "type": "array",
+      "items": {
+        "$ref": "Turn.json"
+      },
+      "description": "The latest `limit` turns with `pos` below `before_pos`, oldest first."
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "Item.json"
+      },
+      "description": "Items of those turns."
+    },
+    "interactions": {
+      "type": "array",
+      "items": {
+        "$ref": "Interaction.json"
+      },
+      "description": "Interactions of those turns."
+    },
+    "has_more_before": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "turns",
+    "items",
+    "interactions",
+    "has_more_before"
+  ],
+  "description": "A page of the timeline projection."
+}

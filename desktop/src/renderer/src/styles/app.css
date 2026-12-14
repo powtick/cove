@@ -1,0 +1,1235 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Variants for the layout tiers (data-tier on <html>, set from the window width). */
+@custom-variant narrow (&:where([data-tier="narrow"] *));
+@custom-variant medium (&:where([data-tier="medium"] *));
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Switches take the OS highlight, and nothing else does (foundations §Colors “Switches follow the system”). Electron sets
+   --system-accent from the OS; a browser tries CSS AccentColor, else keeps the token's system blue. */
+@supports (color: AccentColor) {
+  html:not([data-accent]) {
+    --system-accent: AccentColor;
+  }
+}
+
+/* Dev panel: macOS accent colors to look at the app under (close to NSColor.controlAccentColor). */
+html[data-accent="blue"] {
+  --system-accent: #0A84FF;
+}
+
+html[data-accent="blue"][data-theme="light"] {
+  --system-accent: #007AFF;
+}
+
+html[data-accent="purple"] {
+  --system-accent: #A550A7;
+}
+
+html[data-accent="purple"][data-theme="light"] {
+  --system-accent: #953D96;
+}
+
+html[data-accent="orange"] {
+  --system-accent: #F7821B;
+}
+
+html[data-accent="graphite"] {
+  --system-accent: #989898;
+}
+
+html[data-accent="graphite"][data-theme="light"] {
+  --system-accent: #8C8C8C;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  color: var(--color-text);
+  background: var(--color-win);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+input {
+  user-select: text;
+}
+
+/* The pointer (foundations §Pointer): whatever can be clicked shows the hand, by element and role here, not a class
+   on each control; a disabled one goes back to the arrow. Text fields keep their I-beam, split handles their
+   resize cursor, the terminal its own. In the base layer, so a utility can still say otherwise. */
+@layer base {
+  :is(
+      button,
+      a[href],
+      select,
+      summary,
+      label:has(> input[type="file"], [role="switch"], [role="checkbox"]),
+      [role="button"],
+      [role="link"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"],
+      [role="option"],
+      [role="treeitem"],
+      [role="tab"],
+      [role="switch"],
+      [role="radio"],
+      [role="checkbox"]
+    ) {
+    cursor: pointer;
+  }
+
+  :is(button, select, [role]):is(:disabled, [aria-disabled="true"], [data-disabled]),
+  label:has(> input:disabled) {
+    cursor: default;
+  }
+}
+
+/* Only while the pointer stays inside. The button's native click commits on release.
+   Preserve the selected background and keyboard focus ring under the pressed fill. */
+.pressable:enabled:hover:active:not([aria-current="page"], [aria-checked="true"]) {
+  background-color: var(--color-fill2);
+}
+.pressable:enabled:hover:active:is([aria-current="page"], [aria-checked="true"]) {
+  background-image: linear-gradient(var(--color-fill), var(--color-fill));
+}
+
+/* The rail and the sidebar (foundations §Materials and elevation): solid `side`, with a standing `hair` line against
+   the detail, which is solid `win`. */
+.app-frame {
+  background: var(--color-win);
+}
+
+.side-panel {
+  background: var(--color-side);
+}
+
+.sidebar-panel {
+  box-shadow: inset -1px 0 0 var(--color-hair);
+}
+
+/* Thin scrollbars on the surface: macOS overlays them anyway; elsewhere they would be thick and grey. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-fill2) transparent;
+}
+
+/* Window chrome: the top bars move the window; anything clickable inside them opts out. */
+.drag {
+  app-region: drag;
+}
+
+.no-drag {
+  app-region: no-drag;
+}
+
+/* The conversation keeps its column centered whether or not a scrollbar shows. It runs on under the
+   title bar and fades at both edges while there is more that way (`fade`, edgeFades in detail/scroll.ts):
+   neither the title bar nor the bottom area cuts it (components §6). */
+.conversation-scroll {
+  overflow-anchor: none;
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  scrollbar-gutter: stable both-edges;
+  mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
+}
+
+/* Measure both the transcript and the dock against the pane, including any scrollbar
+   gutters in the four units of space on each side. */
+.conversation-column {
+  width: 100%;
+  max-width: calc(min(100cqi, var(--spacing-content)) - 8 * var(--spacing));
+  margin-inline: auto;
+}
+
+.conversation-scroll[data-scrolled] {
+  --fade-top: calc(var(--spacing-bar) + var(--spacing-fade));
+}
+
+.conversation-scroll[data-more-below] {
+  --fade-bottom: var(--spacing-fade);
+}
+
+/* The title bar's two states (components §5): no edge at the top of the conversation; scrolled, a
+   `hair` edge and the window's color at 85 % over a blur of what passes under it. */
+.title-bar {
+  border-bottom: 1px solid transparent;
+}
+
+main[data-scrolled] > .title-bar {
+  border-bottom-color: var(--color-hair);
+  background: color-mix(in srgb, var(--color-win) 85%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+
+/* The conversation fades out just above the bottom area instead of being cut at its edge. */
+.bottom-fade::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: calc(var(--spacing) * 3);
+  background: linear-gradient(to bottom, transparent, var(--color-win));
+  pointer-events: none;
+}
+
+/* The session list fades out at its edges (`fade-list`) while there is more that way instead of cutting a
+   row in half; a form's fields fade above its buttons. */
+.tree-scroll {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  mask-image: linear-gradient(to bottom, transparent, black var(--fade-top), black calc(100% - var(--fade-bottom)), transparent);
+}
+
+.tree-scroll[data-scrolled] {
+  --fade-top: var(--spacing-fade-list);
+}
+
+.tree-scroll[data-more-below] {
+  --fade-bottom: var(--spacing-fade-list);
+}
+
+.fields-scroll {
+  mask-image: linear-gradient(to bottom, black calc(100% - var(--spacing-fade-list)), transparent);
+}
+
+/* A diff or a tool's output whose lines run past the column: the right edge fades while there is more to scroll to. */
+.diff-scroll[data-more],
+.tool-scroll[data-more] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--spacing) * 4), transparent);
+}
+
+/* The whole row is the hit target. Only the inset layer takes the highlight and focus ring. */
+.group-row {
+  position: relative;
+  isolation: isolate;
+}
+.group-row::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--spacing-tight);
+  border-radius: var(--radius-row);
+}
+.group-row:enabled:hover::before {
+  background: var(--color-fill);
+}
+.group-row:focus-visible::before {
+  box-shadow: inset 0 0 0 1px var(--color-ring);
+}
+
+/* End controls align their text with the other values, with equal side and vertical insets. */
+.group-value {
+  --inset: calc((var(--spacing-option) - var(--spacing-field)) / 2);
+  --pad: calc(2 * var(--spacing) - var(--inset));
+  margin-inline-end: calc(-1 * var(--pad));
+  padding-inline: var(--pad);
+  border-radius: calc(var(--radius-card) - var(--inset));
+}
+
+/* A task or file row promotes its secondary labels and icons with the background (foundations §Colors). */
+@media (hover: hover) {
+  .selectable-row:hover {
+    background-color: var(--color-fill);
+    --color-text3: var(--color-text2);
+  }
+}
+.selectable-row:is([aria-current="true"], [aria-selected="true"]) {
+  background-color: var(--color-sel);
+  --color-text3: var(--color-text2);
+}
+
+/* The file panel (files.md §2). A folder with changes inside: a `text3` dot half a status dot across. Unsaved
+   changes: a dot in the file's × (as a macOS document window). */
+.git-dot {
+  width: calc(var(--spacing-dot) / 2);
+  height: calc(var(--spacing-dot) / 2);
+  border-radius: 50%;
+  background: var(--color-text3);
+}
+
+.unsaved-dot {
+  width: var(--spacing-dot);
+  height: var(--spacing-dot);
+  border-radius: 50%;
+  background: var(--color-text2);
+}
+
+.file-editor .cm-editor {
+  height: 100%;
+}
+
+/* The editor's git marks: a 3-wide strip between the line numbers and the text; added lines `gitAdd`, changed
+   ones `gitMod`; where lines were removed a small `text3` triangle on the line boundary. Clicked, a mark opens
+   its hunk's diff under it. */
+.cm-git .cm-gutterElement {
+  position: relative;
+  width: 3px;
+  padding: 0;
+  cursor: default;
+}
+
+.git-mark {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.git-add {
+  background: var(--color-git-add);
+}
+
+.git-mod {
+  background: var(--color-git-mod);
+}
+
+.git-del::after,
+.git-top::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  border-left: var(--spacing-tight) solid var(--color-text3);
+  border-block: var(--spacing-tight) solid transparent;
+}
+
+.git-del::after {
+  bottom: calc(var(--spacing-tight) * -1);
+}
+
+.git-top::after {
+  top: calc(var(--spacing-tight) * -1);
+}
+
+.git-hunk {
+  position: sticky;
+  left: var(--gutters-w);
+  width: var(--hunk-w);
+  margin-block: var(--spacing-tight);
+  font-family: var(--font-mono);
+  white-space: normal;
+}
+
+/* The agent's Markdown (foundations §Type “Conversation body”): `chat` in `prose`, blocks 10 apart; headings 600
+   in `text`, 20 above and 8 below; lists 4 apart; quotes a 2px `lineStrong` rule in `text2`. */
+.md {
+  font-size: var(--text-chat);
+  line-height: var(--text-chat--line-height);
+  color: var(--color-prose);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.md :where(p, ul, ol, blockquote, pre, table, hr, h1, h2, h3, h4, h5, h6) {
+  margin: 0;
+}
+.md > * + *,
+.md blockquote > * + *,
+.md li > * + * {
+  margin-top: calc(var(--spacing) * 1.25);
+}
+.md :where(h1, h2, h3, h4, h5, h6) {
+  color: var(--color-text);
+  font-weight: 600;
+  scroll-margin-top: var(--spacing);
+}
+.md h1 {
+  font-size: var(--text-h1);
+  line-height: var(--text-h1--line-height);
+}
+.md h2 {
+  font-size: var(--text-h2);
+  line-height: var(--text-h2--line-height);
+}
+.md h3 {
+  font-size: var(--text-h3);
+  line-height: var(--text-h3--line-height);
+}
+.md :where(h4, h5, h6) {
+  font-size: var(--text-h4);
+  line-height: var(--text-h4--line-height);
+}
+.md > * + :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: calc(var(--spacing) * 2.5);
+}
+.md > :is(h1, h2, h3, h4, h5, h6) + * {
+  margin-top: var(--spacing);
+}
+.md strong {
+  font-weight: 600;
+}
+.md em {
+  font-style: normal;
+}
+.md a {
+  color: inherit;
+  text-decoration: none;
+}
+.md a:hover {
+  text-decoration: underline;
+}
+.md :where(ul, ol) {
+  padding-left: calc(var(--spacing) * 2.5);
+}
+.md ul {
+  list-style: disc;
+}
+.md ul ul {
+  list-style: circle;
+}
+.md ul ul ul {
+  list-style: square;
+}
+.md ol {
+  list-style: decimal;
+  font-variant-numeric: tabular-nums;
+}
+.md ol ol {
+  list-style: lower-alpha;
+}
+.md li::marker {
+  color: var(--color-text3);
+}
+.md li + li,
+.md li > :is(ul, ol) {
+  margin-top: calc(var(--spacing) * 0.5);
+}
+.md ul.contains-task-list {
+  list-style: none;
+  padding-left: 0;
+}
+.md .task-list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing);
+}
+/* The task's words and code beside the box, one run that wraps as a whole. */
+.md .task-list-item > .md-task-text {
+  min-width: 0;
+  flex: 1;
+  margin-top: 0;
+}
+/* The box sits centred on the first line of its task's text. */
+.md-task {
+  flex-shrink: 0;
+  width: var(--spacing-icon);
+  height: var(--spacing-icon);
+  margin: calc((var(--text-chat--line-height) - var(--spacing-icon)) / 2) 0 0;
+  border-radius: var(--radius-index);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  appearance: none;
+}
+.md-task:checked {
+  background: var(--color-accent);
+  box-shadow: none;
+}
+.md-task:checked::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--color-on-accent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 75% no-repeat;
+}
+.md blockquote {
+  padding-left: calc(var(--spacing) * 1.5);
+  border-left: 2px solid var(--color-line-strong);
+  color: var(--color-text2);
+}
+.md-code {
+  padding: 0 calc(var(--spacing) * 0.5);
+  border-radius: var(--radius-item);
+  background: var(--color-fill2);
+  font-family: var(--font-mono);
+  font-size: inherit;
+}
+.md-file {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 0.5);
+  padding: 0 calc(var(--spacing) * 0.75);
+  border-radius: var(--radius-item);
+  background: var(--color-fill);
+  color: var(--color-text);
+  vertical-align: baseline;
+}
+.md hr {
+  height: 1px;
+  border: 0;
+  background: var(--color-hair);
+}
+.md > * + hr,
+.md > hr + * {
+  margin-top: calc(var(--spacing) * 2.5);
+}
+.md-table {
+  overflow-x: auto;
+}
+.md-table[data-more] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--spacing-fade)), transparent);
+}
+.md table {
+  width: max-content;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+.md :is(th, td) {
+  max-width: calc(var(--spacing) * 40);
+  padding: calc(var(--spacing) * 0.75) calc(var(--spacing) * 1.5);
+  text-align: left;
+  vertical-align: top;
+}
+.md :is(th, td):first-child {
+  padding-left: 0;
+}
+.md :is(th, td):last-child {
+  padding-right: 0;
+}
+.md th {
+  color: var(--color-text);
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--color-hair);
+}
+.md tbody tr + tr td {
+  border-top: 1px solid var(--color-hair2);
+}
+.md-thumb {
+  display: block;
+  max-width: min(100%, calc(var(--spacing) * 40));
+  max-height: calc(var(--spacing) * 20);
+  border-radius: var(--radius-item);
+  box-shadow: inset 0 0 0 1px var(--color-hair);
+}
+/* Code: shiki's CSS-variables theme, pointed at the `syn*` tokens (both themes, no second pass). */
+.code-block {
+  --shiki-foreground: var(--color-text);
+  --shiki-token-keyword: var(--color-syn-keyword);
+  --shiki-token-string: var(--color-syn-string);
+  --shiki-token-string-expression: var(--color-syn-string);
+  --shiki-token-constant: var(--color-syn-constant);
+  --shiki-token-comment: var(--color-syn-comment);
+  --shiki-token-function: var(--color-syn-function);
+  --shiki-token-parameter: var(--color-text);
+  --shiki-token-punctuation: var(--color-text2);
+  --shiki-token-link: var(--color-syn-string);
+}
+.code-scroll[data-more] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--spacing-fade)), transparent);
+}
+/* A reply still arriving ends with the caret after its last block: a still block, no blinking. */
+.md[data-live] > :last-child::after {
+  content: "";
+  display: inline-block;
+  width: calc(var(--spacing) / 4);
+  height: 1em;
+  margin-left: calc(var(--spacing) / 4);
+  vertical-align: text-bottom;
+  background: var(--color-text2);
+}
+
+/* The bottom area's box (components §7): `dock`; its edge darkens to `lineStrong` while it has the focus,
+   turns dashed while files are dragged over it, and the box greys while nothing can be sent. */
+/* When the two boxes touch, only the focused one casts a shadow. The question takes precedence. */
+.bottom-area:has(.ask-card):has(.composer-block) {
+  --composer-elevation: var(--shadow-dock-rest);
+  --card-elevation: var(--shadow-dock-pair);
+}
+
+.bottom-area:has(.ask-card):has(.composer-block:focus-within) {
+  --composer-elevation: var(--shadow-dock-pair);
+  --card-elevation: var(--shadow-dock-rest);
+}
+
+.bottom-area .ask-card {
+  box-shadow: var(--card-elevation, var(--shadow-dock));
+}
+
+.composer-block {
+  /* The corner controls and the composer share a center. Keep a full gutter at touch sizes. */
+  --composer-inset: max(var(--spacing), calc(var(--radius-composer) - var(--spacing-hit) / 2));
+  --strip-inset: calc((var(--spacing-composer-line) - var(--spacing-button)) / 2);
+  box-shadow: var(--composer-elevation, var(--shadow-dock));
+}
+
+.composer-corner {
+  border-radius: calc(var(--radius-composer) - var(--composer-inset));
+}
+
+/* Keep the action bar's two units of vertical space as the bottom buttons move inward. */
+.composer-actions {
+  padding: calc(2 * var(--spacing) - var(--composer-inset)) var(--composer-inset) var(--composer-inset);
+}
+
+.composer-block:focus-within {
+  box-shadow: 0 0 0 1px var(--color-line-strong), var(--composer-elevation, var(--shadow-dock));
+}
+
+.composer-block:has([data-dragging]) {
+  outline: 1px dashed var(--color-line-strong);
+  outline-offset: -1px;
+}
+
+.composer-block:has([data-disabled]) {
+  background-image: linear-gradient(var(--color-fill), var(--color-fill));
+}
+
+/* An arriving question enlarges the bottom area as it rises. Switching sessions skips this. */
+.card-arrives {
+  height: auto;
+  interpolate-size: allow-keywords;
+  /* motion: Question card / permission card appearing */
+  transition: opacity var(--duration-base) var(--ease-out), translate var(--duration-base) var(--ease-out),
+    height var(--duration-base) var(--ease-out), margin-bottom var(--duration-base) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 var(--spacing);
+    height: 0;
+    margin-bottom: calc(var(--spacing) * -1);
+  }
+}
+
+/* Only a change of mode animates. The content keeps sizing naturally while typing. */
+.composer-resize[data-resizing] {
+  min-height: 0;
+  overflow: clip;
+  /* motion: Bottom area growing and shrinking */
+  transition: height var(--duration-fast) var(--ease-out);
+}
+
+.composer-resize[data-resizing="shrink"] {
+  /* motion: Bottom area growing and shrinking */
+  transition-duration: var(--duration-quick);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-arrives,
+  .composer-resize[data-resizing] {
+    transition: none;
+  }
+}
+
+/* An answered card leaves: it fades and sinks 4 while the bottom area closes over it, its height and the
+   gap under it going to nothing (motion “Question card leaving after answering”). */
+.card-leave {
+  overflow: clip;
+  interpolate-size: allow-keywords;
+  /* motion: Question card leaving after answering */
+  animation: card-leave var(--duration-fast) var(--ease-out) forwards;
+}
+
+@keyframes card-leave {
+  to {
+    opacity: 0;
+    translate: 0 var(--spacing-tight);
+    height: 0;
+    margin-bottom: calc(var(--spacing) * -1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-leave {
+    animation: none;
+  }
+}
+
+/* The bottom area: a card the agent waits on, in its own box, then the input box, 8 apart. It grows
+   with what is in it up to about 60 % of the window; the card scrolls past that. */
+.bottom-area {
+  max-height: 60vh;
+}
+
+/* A card's numbered row: the index in a small square on fill2; on the chosen rows the
+   square turns over (text-colored ground, the number in the page's color), like Codex (components §8). */
+.index-box {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--spacing-index);
+  height: var(--spacing-index);
+  border-radius: var(--radius-index);
+  background: var(--color-fill2);
+  color: var(--color-text2);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.index-box[data-checked] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* The circle or box at the start of an option; chosen, it fills with the accent. */
+.choice-mark {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--spacing-mark);
+  height: var(--spacing-mark);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 calc(var(--stroke-selected) * 1px) var(--color-text3);
+  color: var(--color-on-accent);
+}
+
+.choice-mark[data-kind="checkbox"] {
+  border-radius: calc(var(--spacing) / 2);
+}
+
+.choice-mark[data-checked] {
+  background: var(--color-accent);
+  box-shadow: none;
+}
+
+.choice-mark[data-kind="radio"][data-checked]::after {
+  content: "";
+  width: var(--spacing-dot);
+  height: var(--spacing-dot);
+  border-radius: var(--radius-pill);
+  background: var(--color-on-accent);
+}
+
+/* The outer card supplies the only border (components §8). */
+.option-box[data-checked] {
+  background: var(--color-sel);
+}
+
+/* One segment of a form's progress. */
+.segment {
+  height: calc(var(--spacing) * 3 / 8);
+  border-radius: var(--radius-pill);
+}
+
+/* Text boxes that grow with their text (up to their max height, then scroll). */
+.grow-field {
+  field-sizing: content;
+}
+
+/* A panel's resize edge (the sidebar's, the right panel's): a darker hairline over the panel's own while
+   hovered or dragged, the focus color when focused. */
+.resize-handle::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  right: calc(var(--spacing) / 2);
+  width: 1px;
+}
+
+/* The right panel's edge: the hit area straddles its border, which is the line that darkens. */
+.resize-handle[data-resize-edge="left"]::after {
+  right: auto;
+  left: var(--spacing);
+}
+
+.resize-handle:hover::after,
+.resize-handle:active::after {
+  background: var(--color-line-strong);
+}
+
+.resize-handle:focus-visible::after {
+  background: var(--color-ring);
+}
+
+/* Agent mark: the agent's logo; a status dot sits on the lower right, cut out of the logo (a ring of
+   whatever is behind) so it stays apart from the brand colors. */
+.mark {
+  --dot-center: calc(var(--spacing-mark) - var(--spacing-dot) / 2 + 1px);
+  --dot-cut: calc(var(--spacing-dot) / 2 + var(--spacing-dot-ring));
+  color: var(--color-text);
+}
+
+.mark[data-agent="shell"],
+.mark[data-mono] {
+  color: var(--color-mark-fg);
+}
+
+.mark[data-dot] > .mark-face {
+  mask: radial-gradient(circle at var(--dot-center) var(--dot-center), transparent var(--dot-cut), black calc(var(--dot-cut) + 0.5px));
+}
+
+.mark[data-attention="idle"] > .mark-face {
+  opacity: var(--opacity-idle);
+}
+
+.mark > .dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+}
+
+.dot {
+  display: block;
+  width: var(--spacing-dot);
+  height: var(--spacing-dot);
+  border-radius: var(--radius-pill);
+}
+
+.dot[data-attention="needs_you"] {
+  background: var(--color-wait);
+}
+
+.dot[data-attention="error"] {
+  background: var(--color-err);
+}
+
+.dot[data-attention="working"] {
+  background: var(--color-run);
+}
+
+.dot[data-attention="done"] {
+  box-shadow: inset 0 0 0 var(--spacing-dot-ring) var(--color-done);
+}
+
+/*
+ * Popups (context menus, title menus, the target pickers, the slash commands) share one surface
+ * (states.md §7): frosted glass (`menuGlass` over a blur) at the `pop` height, `menu` radius; at most
+ * `min(menu-max, 50vh)` tall, scrolling inside past that, and never taller than the room the window
+ * leaves. Solid `surface` where transparency is reduced; data-popup="solid" (dev panel) shows it too.
+ */
+.menu-popup {
+  max-height: min(var(--spacing-menu-max), 50vh, var(--available-height, 100vh));
+  background: var(--color-menu-glass);
+  backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: var(--shadow-pop);
+}
+
+/* Scroll inside the surface padding so rows clear both edges and the inset shadow follows the rim. */
+.menu-scroll {
+  overflow-y: auto;
+}
+
+[data-popup="solid"] .menu-popup {
+  background: var(--color-surface);
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .menu-popup {
+    background: var(--color-surface);
+    backdrop-filter: none;
+  }
+}
+
+/* The slash commands: the names take the width the longest one needs, the descriptions the rest. */
+.command-list > .menu-scroll {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.command-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  column-gap: calc(var(--spacing) * 2);
+}
+
+.command-row > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* They fade in while growing from 96 % toward where they came from; leaving is quicker (motion.md the exit is faster than the enter). */
+.menu-popup {
+  transform-origin: var(--transform-origin);
+  /* motion: Desktop menu appearing and closing */
+  transition:
+    opacity var(--duration-quick) var(--ease-out),
+    scale var(--duration-quick) var(--ease-out);
+}
+
+.menu-popup[data-open] {
+  /* motion: Desktop menu appearing and closing */
+  transition-duration: var(--duration-fast);
+}
+
+.menu-popup[data-starting-style],
+.menu-popup[data-ending-style] {
+  opacity: 0;
+  scale: 0.96;
+}
+
+/* Dialogs and the window's dimming come in fading and growing from 96 %, and leave quicker, fading
+   (motion “Dialog appearing and closing”); with reduced motion they just appear and go. */
+.dialog-popup,
+.dialog-scrim {
+  /* motion: Dialog appearing and closing */
+  transition:
+    opacity var(--duration-exit) var(--ease-out),
+    scale var(--duration-exit) var(--ease-out);
+}
+
+.dialog-popup[data-open],
+.dialog-scrim[data-open] {
+  /* motion: Dialog appearing and closing */
+  transition-duration: var(--duration-enter);
+}
+
+.dialog-popup[data-starting-style] {
+  opacity: 0;
+  scale: 0.96;
+}
+
+.dialog-popup[data-ending-style],
+.dialog-scrim[data-starting-style],
+.dialog-scrim[data-ending-style] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-popup,
+  .dialog-scrim {
+    transition: none;
+  }
+}
+
+/* Slide only the overlay panels; wide layouts and changing pages switch immediately. */
+.sidebar-overlay {
+  /* motion: Desktop sidebar covering the details */
+  transition: translate var(--duration-base) var(--ease-out);
+
+  @starting-style {
+    translate: -100% 0;
+  }
+}
+
+.sidebar-overlay[inert] {
+  translate: -100% 0;
+  /* motion: Desktop sidebar covering the details */
+  transition-duration: var(--duration-fast);
+}
+
+.jump-fade {
+  /* motion: Jump-to-bottom button appearing and disappearing */
+  transition: opacity var(--duration-fast) var(--ease-out);
+  @starting-style { opacity: 0; }
+}
+
+.jump-fade[inert] {
+  opacity: 0;
+  /* motion: Jump-to-bottom button appearing and disappearing */
+  transition-duration: var(--duration-quick);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-popup,
+  .jump-fade,
+  .sidebar-overlay {
+    transition: none;
+  }
+}
+
+/* Running, it moves (foundations §Colors “Running must move”): the working line's words carry a highlight sweeping
+   left to right; a running session's dot in the sidebar and the rail breathes. The amber “Needs you” dot
+   never moves. With reduced motion both stand still (the words in text2, the dot solid). */
+.shimmer {
+  background: linear-gradient(90deg, var(--color-text2) 35%, var(--color-text) 50%, var(--color-text2) 65%) 0 0 / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  /* motion: Working shimmer */
+  animation: shimmer var(--duration-shimmer) linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+.tree-scroll .dot[data-attention="working"],
+nav .rail-item .dot[data-attention="working"] {
+  /* motion: Running dot */
+  animation: breathe var(--duration-breathe) linear infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: var(--opacity-breathe);
+  }
+}
+
+/* The one spinner (states §3, its exception): before “… Offline, reconnecting” on the new-session page; still under reduced motion. */
+.spin {
+  display: block;
+  width: var(--spacing-icon-sm);
+  height: var(--spacing-icon-sm);
+  border-radius: var(--radius-pill);
+  border: var(--spacing-dot-ring) solid var(--color-fill2);
+  border-top-color: var(--color-text2);
+  /* motion: Reconnect spinner */
+  animation: spin var(--duration-spin) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+    background: none;
+    color: var(--color-text2);
+  }
+
+  .tree-scroll .dot[data-attention="working"],
+  nav .rail-item .dot[data-attention="working"],
+  .spin {
+    animation: none;
+  }
+}
+
+/* Result dots (scheduled task runs, checks, backups): green only for success (foundations §Colors). */
+.dot[data-result="ok"] {
+  background: var(--color-ok);
+}
+
+.dot[data-result="failed"] {
+  background: var(--color-err);
+}
+
+.dot[data-result="running"] {
+  background: var(--color-run);
+}
+
+.dot[data-result="skipped"],
+.dot[data-result="offline"],
+.dot[data-attention="offline"] {
+  box-shadow: inset 0 0 0 var(--spacing-dot-ring) var(--color-text3);
+}
+
+/* A session whose machine or hub cannot be reached: its state is unknown, the dot goes hollow. */
+.mark[data-conn="offline"] > .dot {
+  background: none;
+  box-shadow: inset 0 0 0 var(--spacing-dot-ring) var(--color-text3);
+}
+
+.mark[data-conn="offline"] > .mark-face {
+  opacity: var(--opacity-idle);
+}
+
+/* Preserve the xs shadow inside each track. The controls themselves clear every edge. */
+.segmented,
+.switch {
+  overflow: clip;
+}
+
+.segmented {
+  padding: calc(var(--radius-field) - var(--radius-item));
+}
+
+.switch {
+  --knob-inset: calc((var(--spacing-switch-h) - var(--spacing-knob)) / 2);
+}
+.switch-knob {
+  translate: var(--knob-inset) 0;
+  /* motion: Settings switch */
+  transition: translate var(--duration-quick) var(--ease-out);
+}
+
+.switch[data-checked] > .switch-knob {
+  translate: calc(var(--spacing-switch) - var(--spacing-knob) - var(--knob-inset)) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-knob {
+    transition: none;
+  }
+}
+
+/* Muted text keeps its contrast on a selected row. Only the dot uses the idle opacity. */
+.paused-task {
+  --color-text: var(--color-text2);
+}
+.paused-task .dot,
+.faded {
+  opacity: var(--opacity-idle);
+}
+
+/* A node card's resources (modules §4): label, graphic and percent in three columns shared by the rows. */
+.res-grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: var(--spacing);
+  row-gap: var(--spacing-tight);
+}
+
+.terminal-face .xterm .xterm-viewport {
+  background-color: var(--color-term);
+}
+
+/* An agent's setup terminal in the device drawer (modules §4): about twelve lines on the terminal's ground. */
+.setup-term {
+  height: calc(var(--text-code--line-height) * 12 + 2 * var(--spacing-tight));
+  color: var(--t-foreground);
+}
+
+/* Name / value pairs on a module page (a task's properties): names in one column as wide as the longest. */
+.props {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* QR codes: dark modules on a light ground in both themes (readers expect it). */
+.qr {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+[data-theme="dark"] .qr {
+  background: var(--color-text);
+  color: var(--color-win);
+}
+
+/* The log list scrolls inside its section instead of making the page endless. */
+.log-lines {
+  max-height: 50vh;
+}
+
+/* A rewind or a fork being previewed: the turns it affects step back. */
+.affected {
+  opacity: var(--opacity-idle);
+}
+
+.conversation-scroll > :first-child {
+  min-height: var(--disclosure-floor, 0);
+  overflow-anchor: none;
+}
+
+/* Fold only the sections between failures and still-open requests. */
+.step-detail {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  overflow: clip;
+  interpolate-size: allow-keywords;
+  /* motion: Tool row, thinking expanding / collapsing */
+  transition: height var(--duration-fast) var(--ease-out), opacity var(--duration-quick) var(--ease-out);
+
+  @starting-style {
+    &:not([data-initial]) {
+      height: 0;
+      opacity: 0;
+    }
+  }
+}
+
+.step-detail > * {
+  flex-shrink: 0;
+}
+
+.step-detail[inert] {
+  height: 0;
+  opacity: 0;
+  /* motion: Tool row, thinking expanding / collapsing */
+  transition-duration: var(--duration-quick);
+}
+
+/* What the agent thought: the reply's Markdown one step smaller and quieter (components §6 Thinking). */
+.thinking > .md {
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  color: var(--color-text2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-detail {
+    transition: none;
+  }
+}
+
+/* An icon on the first line of `chat` text (an error card's). */
+.chat-line {
+  height: var(--text-chat--line-height);
+}
+
+/* An icon on the first line of `caption` text (a line another session's agent left). */
+.caption-line {
+  height: var(--text-caption--line-height);
+}
+
+/* An error appears with a short fade (motion “Error appearing”): a red mark, an error card, a line. */
+.error-in {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  interpolate-size: allow-keywords;
+  /* motion: Error appearing */
+  transition: opacity var(--duration-fast) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.conversation-error {
+  --error-gap: calc(2 * var(--spacing));
+}
+
+.error-in[inert] {
+  overflow: clip;
+  opacity: 0;
+  height: 0;
+  margin-bottom: calc(-1 * var(--error-gap, 0px));
+  /* motion: Error appearing */
+  transition: opacity var(--duration-quick) var(--ease-out), height var(--duration-quick) var(--ease-out),
+    margin-bottom var(--duration-quick) var(--ease-out);
+}
+
+.error-in > * {
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .error-in, .error-in[inert] {
+    transition: none;
+  }
+}
+
+/* A tool's input on an opened tool line: names in one column, values in the other (components §6 tool row details). */
+.tool-input {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: calc(var(--spacing) * 2);
+  row-gap: var(--spacing-tight);
+}
+
+/* A small window's form (New Worktree, components §11): the names in a column as wide as the longest, the fields the rest. */
+.form-fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: calc(var(--spacing) * 2);
+}
+
+/* ANSI dim (SGR 2) in a command's output. */
+.ansi-dim {
+  opacity: var(--opacity-idle);
+}
+
+/* The rail's dot sits at its item's top right, like the ChatGPT app's (feedback 6). */
+.rail-item > .rail-dot {
+  position: absolute;
+  top: var(--spacing-tight);
+  right: var(--spacing-tight);
+}

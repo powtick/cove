@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionSetConfigResult.json",
+  "type": "object",
+  "properties": {
+    "config": {
+      "type": "array",
+      "items": {
+        "$ref": "ConfigOption.json"
+      }
+    },
+    "restarted": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "config",
+    "restarted"
+  ],
+  "description": "Result of `session/set_config`."
+}

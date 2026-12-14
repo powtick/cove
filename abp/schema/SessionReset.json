@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionReset.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string"
+    },
+    "epoch": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "reason": {
+      "$ref": "ResetReason.json"
+    }
+  },
+  "required": [
+    "session",
+    "epoch",
+    "reason"
+  ],
+  "description": "Parameters of `session/reset`: drop the session's state and subscribe again without `after`."
+}

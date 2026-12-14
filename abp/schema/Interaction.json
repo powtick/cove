@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Interaction.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Interaction id, from the decoder."
+    },
+    "occurrence": {
+      "type": "string",
+      "description": "This showing of the interaction. Changes whenever it is shown again or its options change; answers must carry it."
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Version, from 1."
+    },
+    "turn": {
+      "type": "string",
+      "description": "Turn it belongs to."
+    },
+    "kind": {
+      "$ref": "InteractionKind.json"
+    },
+    "title": {
+      "type": "string",
+      "description": "One-line title."
+    },
+    "prompt": {
+      "type": "string",
+      "description": "What is asked; also the fallback rendering."
+    },
+    "tool_call": {
+      "description": "The tool call item it approves.",
+      "type": "string"
+    },
+    "subject": {
+      "$ref": "InteractionSubject.json"
+    },
+    "options": {
+      "default": [],
+      "description": "Choices (permission, plan approval, dialog).",
+      "type": "array",
+      "items": {
+        "$ref": "InteractionOption.json"
+      }
+    },
+    "questions": {
+      "description": "Questions (question).",
+      "type": "array",
+      "items": {
+        "$ref": "Question.json"
+      }
+    },
+    "fields": {
+      "description": "Fields (form).",
+      "type": "array",
+      "items": {
+        "$ref": "FormField.json"
+      }
+    },
+    "state": {
+      "$ref": "InteractionState.json"
+    },
+    "answerable": {
+      "type": "array",
+      "items": {
+        "$ref": "AnswerRoute.json"
+      },
+      "description": "Where it can be answered from now. Empty: it can only be looked at. Without `client`, show \"answer in the terminal\"."
+    },
+    "expires_at": {
+      "description": "When the agent itself stops waiting (for display only).",
+      "type": "string",
+      "format": "date-time"
+    },
+    "on_expire": {
+      "type": "string",
+      "description": "What the agent does then. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "examples": [
+        "deny",
+        "allow",
+        "ask_terminal",
+        "unknown"
+      ]
+    },
+    "person_only": {
+      "description": "The agent wants a person to answer, not automation or another agent. ABP does not check it; products may.",
+      "type": "boolean"
+    },
+    "subagent": {
+      "description": "The requesting sub-agent from the session index. Use the hook agent_id when present and omit uncertain attribution.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "resolution": {
+      "$ref": "Resolution.json"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "source": {
+      "$ref": "ItemSource.json"
+    }
+  },
+  "required": [
+    "id",
+    "occurrence",
+    "rev",
+    "turn",
+    "kind",
+    "title",
+    "prompt",
+    "state",
+    "answerable",
+    "created_at",
+    "source"
+  ],
+  "description": "Something the agent waits on until someone answers. Always visible; capabilities decide whether a client can answer it."
+}

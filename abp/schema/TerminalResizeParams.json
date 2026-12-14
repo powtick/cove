@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalResizeParams.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Session id."
+    },
+    "cols": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "rows": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "display": {
+      "$ref": "TerminalDisplay.json"
+    }
+  },
+  "required": [
+    "session",
+    "cols",
+    "rows"
+  ],
+  "description": "Parameters of `terminal/resize`."
+}

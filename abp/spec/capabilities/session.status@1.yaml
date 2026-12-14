@@ -1,0 +1,61 @@
+id: session.status
+version: 1.0.0
+status: preview
+# A session capability that clients also declare in `initialize`.
+level: [session, client]
+summary: Push transient status (what the agent is doing, progress, the terminal title, a suggested prompt, who is typing) to the clients that ask for it.
+
+requires: []
+
+adapter_requirements: none required; the status comes from hook tool events, OSC `msg` and the screen, `typing` from local keys and remote input frames, and `input_draft` from reading the screen
+
+params: {}
+
+methods: []
+notifications:
+  - session/status
+events: []
+
+errors: {}
+
+behavior:
+  - "`session/status` goes only to connections that declared `session.status@1` in `initialize`; it is not numbered and not stored."
+  - A snapshot carries the latest status, for those connections only.
+  - Local keys or remote input frames make those clients get `typing`, even when they are not attached to the terminal; after `local_input_hold_ms` without input it becomes `null`.
+  - Remote frames dropped because the local user types do not count as typing.
+  - Notifications are at least `status_min_interval_ms` apart; what changed meanwhile goes out as one.
+  - A cleared field is sent as `null` and leaves the client's status.
+  - "`awaiting_prompt` is true while the bridge is waiting for the first prompt, and clears when the wait ends. A queued input alone does not imply this wait."
+  - "`input_draft` says whether the agent's input box holds unsent text, read from the screen."
+
+conformance:
+  suite:
+    - packages/conformance/src/capabilities/sync.ts
+    - packages/conformance/src/capabilities/terminal.ts
+  cases:
+    - session/status reaches only clients that declared it, the latest status is in their snapshots, a cleared field goes away
+    - notifications are at least status_min_interval_ms apart; what changed meanwhile goes out as one
+    - input_draft says whether the agent's input box holds unsent text, read from the screen
+    - local keys and remote input frames show as typing to declared clients that are not attached; dropped frames do not count; it ends after local_input_hold_ms
+  related:
+    - "terminal.input@1 (terminal.ts): remote input reaches the terminal; while the local user types it is dropped and reported by frame number"
+  missing:
+    - "`progress`, `terminal_title` and `suggestion`."
+
+scenarios:
+  - tool-call
+  - local-typing
+
+agents:
+  claude-code:
+    mark: ✅
+    note: OSC 7501 messages and tool hooks, `input_draft` from the screen; `suggestion` only while the screen shows one (D51).
+  codex:
+    mark: ✅
+    note: "No OSC `msg`: the tool hooks say what it runs; `input_draft` from the screen."
+  agy:
+    mark: ✅
+    note: "What a call does (`toolSummary`), `input_draft` from the screen."
+
+degradation:
+  - The bridge sends nothing to a client that did not declare it; such a client shows `Session.state` from snapshots and events.

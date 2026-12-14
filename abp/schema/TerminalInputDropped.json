@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TerminalInputDropped.json",
+  "type": "object",
+  "properties": {
+    "channel": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "from": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "First dropped input frame (input frames are numbered per connection and channel, from 1)."
+    },
+    "to": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Last dropped input frame."
+    },
+    "reason": {
+      "type": "string",
+      "description": "`local_input`, `not_writable`, `session_exited` (open)."
+    }
+  },
+  "required": [
+    "channel",
+    "from",
+    "to",
+    "reason"
+  ],
+  "description": "Parameters of `terminal/input_dropped`: input frames that did not reach the terminal. Clients never send them again."
+}

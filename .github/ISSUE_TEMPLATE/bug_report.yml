@@ -1,0 +1,52 @@
+name: Bug report
+description: Something in Cove does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Security problems go through private reporting instead (see SECURITY.md).
+        Remove secrets, API keys, pairing links, join codes and private paths from anything you paste.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Hub
+        - Node or `cove` CLI
+        - Desktop app
+        - iOS app
+        - Install or upgrade (install-hub.sh, node install, updates)
+        - Agent Bridge Protocol packages (abp/)
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `cove version` on the hub and the node, the app version, the OS of each device involved, the agent and its version (Claude Code, Codex, Antigravity), and the herdr-core (`hc`) version.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and diagnostics
+      description: Relevant log lines or `cove doctor` output, redacted.
+      render: text

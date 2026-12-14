@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 9330,
+      "session": "01a26c75-eeb8-703a-a968-9e9dd6875ba4",
+      "action": "paste",
+      "text": "Run the shell command `echo tool-call-ok` and reply with its output only.",
+      "bytes": "G1syMDB+UnVuIHRoZSBzaGVsbCBjb21tYW5kIGBlY2hvIHRvb2wtY2FsbC1va2AgYW5kIHJlcGx5IHdpdGggaXRzIG91dHB1dCBvbmx5LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 9358,
+      "session": "01a26c75-eeb8-703a-a968-9e9dd6875ba4",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 17643,
+      "session": "01a26c75-eeb8-703a-a968-9e9dd6875ba4",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 17646,
+      "session": "01a26c75-eeb8-703a-a968-9e9dd6875ba4",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

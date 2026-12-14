@@ -1,0 +1,923 @@
+{
+  "$description": "Settings and device module sample per dataset: app version; each domain's hub config, the device it runs on, Docker or direct install, backups and the recovery key, model services (providers and their models, `providers`, rules in providers.js); node details (version, agents and sign-in); physical devices (name, kind, system, resource use); the clients paired with each domain; the first launch's pairing link.",
+  "demo": {
+    "app": {
+      "version": "0.1.0 (1)"
+    },
+    "latest_node": "0.1.1",
+    "pair": {
+      "code": "cvt_K7QM2XRP",
+      "join": "cove://connect?v=1&hub=0190a8f0-0000-7000-8000-000000000005&fp=Pz6aHc0eXl1m3V7bQ2rWb7J8kq5nY4sZ0tGvD1fH9aE%3D&addr=studio.tail-a1b2.ts.net:7443&code=cvt_K7QM2XRP"
+    },
+    "domains": {
+      "studio": {
+        "address": "studio.tail-a1b2.ts.net:7443",
+        "fingerprint": "3f9a1c0e5d27b84461f0c9a3e7d25b1846ac0f93d2e75b18c4096fa3b1e27d42",
+        "pin": "Pz6aHc0eXl1m3V7bQ2rWb7J8kq5nY4sZ0tGvD1fH9aE=",
+        "hub": {
+          "device": "mini",
+          "runtime": "docker"
+        },
+        "hub_version": "0.1.1",
+        "attachment_limit": 500,
+        "backup": {
+          "daily": true,
+          "keep_days": 7,
+          "keep_weeks": 4,
+          "location": "~/.cove/backups",
+          "last": {
+            "at": "2026-12-05T03:00:00Z",
+            "result": "ok",
+            "size": "18.4 MB"
+          }
+        },
+        "recovery": "passphrase",
+        "providers": [
+          {
+            "id": "p1",
+            "name": "DeepSeek",
+            "agent": "claude",
+            "config_text": "ANTHROPIC_BASE_URL=\"https://api.deepseek.com/anthropic\"",
+            "key_last4": "a1b2",
+            "models": [
+              {
+                "id": "m1",
+                "name": "deepseek-flash",
+                "context_window": 1048576,
+                "efforts": ["low", "high", "max"],
+                "default_effort": "high",
+                "image_input": true,
+                "other": "CLAUDE_CODE_AUTO_COMPACT_WINDOW=786432"
+              },
+              {
+                "id": "m2",
+                "name": "deepseek-v4-pro",
+                "context_window": 131072,
+                "efforts": [],
+                "default_effort": null,
+                "image_input": false
+              }
+            ]
+          },
+          {
+            "id": "p2",
+            "name": "DeepSeek",
+            "agent": "codex",
+            "config_text": "[model_providers.deepseek]\nbase_url = \"https://api.deepseek.com/\"\nenv_key = \"COVE_MODEL_API_KEY\"\nname = \"DeepSeek\"\nwire_api = \"responses\"",
+            "key_last4": "c3d4",
+            "models": [
+              {
+                "id": "m3",
+                "name": "deepseek-flash",
+                "context_window": 1048576,
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "medium",
+                "image_input": true,
+                "other": "model_verbosity = \"low\""
+              }
+            ]
+          }
+        ]
+      },
+      "lab": {
+        "address": "lab.tail-a1b2.ts.net:7443",
+        "fingerprint": "b81e04d97a3c5f2e60d1a8b4c37e92f05d6a1c84e3b7f9025a6d1c3e8f40b7a9",
+        "pin": "uK3pW9rT2mQ8vX5nB1cZ7yH4jL6dF0gS3aE9wR2tY5o=",
+        "hub": {
+          "device": "studio",
+          "runtime": "direct"
+        },
+        "hub_version": "0.1.0",
+        "attachment_limit": 500,
+        "backup": {
+          "daily": true,
+          "keep_days": 7,
+          "keep_weeks": 4,
+          "location": "~/.cove/backups",
+          "last": {
+            "at": "2026-12-05T03:00:00Z",
+            "result": "failed",
+            "reason": "Not enough disk space (212 MB left)"
+          }
+        },
+        "recovery": "random"
+      }
+    },
+    "machines": {
+      "mini": {
+        "node": "0.1.1",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.98.0",
+            "logged_in": true
+          },
+          {
+            "agent": "agy",
+            "version": "1.5.30",
+            "logged_in": true
+          }
+        ]
+      },
+      "mbp": {
+        "node": "0.1.1",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.98.0",
+            "logged_in": true
+          },
+          {
+            "agent": "agy",
+            "version": "1.5.30",
+            "logged_in": true
+          }
+        ]
+      },
+      "studio": {
+        "node": "0.1.1",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.97.2",
+            "logged_in": true
+          },
+          {
+            "agent": "agy",
+            "version": "1.5.30",
+            "logged_in": true
+          }
+        ]
+      },
+      "build-01": {
+        "node": "0.1.0",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.0",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.98.0",
+            "logged_in": false
+          },
+          {
+            "agent": "agy",
+            "installed": false,
+            "version": "",
+            "logged_in": false
+          }
+        ]
+      },
+      "build-02": {
+        "node": "0.0.9",
+        "last_seen": "2026-12-03T17:40:00Z",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.3.8",
+            "logged_in": true
+          }
+        ]
+      }
+    },
+    "devices": {
+      "mini": {
+        "name": "Mac mini",
+        "platform": "macos",
+        "model": "Mac mini",
+        "os": "macOS 26.1",
+        "arch": "arm64",
+        "usage": {
+          "cpu": 23,
+          "memory": [11.2, 16],
+          "disk": [214, 512],
+          "cores": [47, 8, 31, 3, 52, 14, 26, 1, 37, 11],
+          "load": [1.9, 1.6, 1.4],
+          "uptime_s": 412800
+        }
+      },
+      "mbp": {
+        "name": "MacBook Pro",
+        "platform": "macos",
+        "model": "MacBook Pro",
+        "os": "macOS 26.1",
+        "arch": "arm64",
+        "usage": {
+          "cpu": 12,
+          "memory": [9.8, 18],
+          "disk": [301, 512],
+          "cores": [15, 0, 21, 0, 42, 4, 16, 0, 27, 1, 18, 0],
+          "load": [1.4, 1.2, 1.1],
+          "uptime_s": 190800
+        }
+      },
+      "studio": {
+        "name": "Mac Studio",
+        "platform": "macos",
+        "model": "Mac Studio",
+        "os": "macOS 26.0",
+        "arch": "arm64",
+        "usage": {
+          "cpu": 41,
+          "memory": [38.5, 64],
+          "disk": [511.8, 512],
+          "cores": [65, 27, 50, 22, 71, 33, 45, 20, 56, 30, 47, 26, 60, 32, 43, 29],
+          "load": [6.4, 5.9, 5.2],
+          "uptime_s": 961200
+        }
+      },
+      "build-01": {
+        "name": "build-01",
+        "platform": "linux",
+        "os": "Ubuntu 24.04",
+        "arch": "x86_64",
+        "usage": {
+          "cpu": 67,
+          "memory": [21.3, 32],
+          "disk": [118, 256],
+          "cores": [93, 52, 75, 47, 96, 58, 70, 45],
+          "load": [5.6, 5.1, 4.4],
+          "uptime_s": 410400
+        }
+      },
+      "build-02": {
+        "name": "build-02",
+        "platform": "linux",
+        "os": "Ubuntu 24.04",
+        "arch": "x86_64"
+      },
+      "iphone": {
+        "name": "iPhone",
+        "platform": "ios",
+        "model": "iPhone",
+        "os": "iOS 26.2"
+      },
+      "ipad": {
+        "name": "iPad",
+        "platform": "ipados",
+        "model": "iPad",
+        "os": "iPadOS 26.2"
+      }
+    },
+    "clients": {
+      "studio": [
+        {
+          "device": "mbp",
+          "paired_at": "2026-11-02T09:10:00Z",
+          "last_seen": "2026-12-05T10:30:00Z"
+        },
+        {
+          "device": "iphone",
+          "paired_at": "2026-11-03T09:17:00Z",
+          "last_seen": "2026-12-05T10:24:00Z"
+        },
+        {
+          "device": "ipad",
+          "paired_at": "2026-11-04T09:24:00Z",
+          "last_seen": "2026-11-30T12:05:00Z"
+        }
+      ],
+      "lab": [
+        {
+          "device": "mbp",
+          "paired_at": "2026-11-15T09:10:00Z",
+          "last_seen": "2026-12-05T10:30:00Z"
+        },
+        {
+          "device": "iphone",
+          "paired_at": "2026-11-16T09:17:00Z",
+          "last_seen": "2026-12-05T09:58:00Z"
+        }
+      ]
+    }
+  },
+  "worst": {
+    "app": {
+      "version": "0.1.0 (1)"
+    },
+    "latest_node": "0.1.1",
+    "pair": {
+      "code": "cvt_K7QM2XRP",
+      "join": "cove://connect?v=1&hub=0190a8f0-0000-7000-8000-000000000005&fp=Pz6aHc0eXl1m3V7bQ2rWb7J8kq5nY4sZ0tGvD1fH9aE%3D&addr=studio.tail-a1b2.ts.net:7443&code=cvt_K7QM2XRP"
+    },
+    "domains": {
+      "studio": {
+        "address": "studio-hub-primary.very-long-tailnet-name-for-a-team-of-many.ts.net:7443",
+        "fingerprint": "3f9a1c0e5d27b84461f0c9a3e7d25b1846ac0f93d2e75b18c4096fa3b1e27d42",
+        "pin": "Pz6aHc0eXl1m3V7bQ2rWb7J8kq5nY4sZ0tGvD1fH9aE=",
+        "hub": {
+          "device": "m1",
+          "runtime": "docker"
+        },
+        "hub_version": "0.1.1",
+        "attachment_limit": 500,
+        "backup": {
+          "daily": true,
+          "keep_days": 7,
+          "keep_weeks": 4,
+          "location": "~/.cove/backups",
+          "last": {
+            "at": "2026-12-05T03:00:00Z",
+            "result": "failed",
+            "reason": "The agent exited with an error: the context went over the model's limit (214,332 input tokens, limit 200,000), the turn did not finish, and the worktree was left with uncommitted changes"
+          }
+        },
+        "recovery": "passphrase",
+        "providers": [
+          {
+            "id": "p1",
+            "name": "DeepSeek",
+            "agent": "claude",
+            "config_text": "ANTHROPIC_BASE_URL=\"https://api.deepseek.com/anthropic\"",
+            "key_last4": "a1b2",
+            "models": [
+              {
+                "id": "m1",
+                "name": "deepseek-flash",
+                "context_window": 1048576,
+                "efforts": ["low", "high", "max"],
+                "default_effort": "high",
+                "image_input": true,
+                "other": "CLAUDE_CODE_AUTO_COMPACT_WINDOW=786432"
+              },
+              {
+                "id": "m2",
+                "name": "deepseek-v4-pro",
+                "context_window": 131072,
+                "efforts": [],
+                "default_effort": null,
+                "image_input": false
+              }
+            ]
+          },
+          {
+            "id": "p3",
+            "name": "Team gateway (pay as you go, out through the company proxy, settled monthly)",
+            "agent": "claude",
+            "config_text": "ANTHROPIC_BASE_URL=\"https://gateway.internal.example.com/team-platform/anthropic\"\nAPI_TIMEOUT_MS=\"600000\"\nENABLE_TOOL_SEARCH=\"false\"",
+            "key_last4": "9f0e",
+            "models": [
+              {
+                "id": "m4",
+                "name": "deepseek/deepseek-v4-pro",
+                "context_window": 131072,
+                "efforts": ["high", "max"],
+                "default_effort": "high",
+                "image_input": false
+              },
+              {
+                "id": "m5",
+                "name": "deepseek-flash",
+                "context_window": 1048576,
+                "efforts": ["low", "high", "max"],
+                "default_effort": "high",
+                "image_input": true
+              },
+              {
+                "id": "m6",
+                "name": "moonshotai/kimi-k3-long-context-preview-20261130",
+                "context_window": 2097152,
+                "efforts": [],
+                "default_effort": null,
+                "image_input": true
+              }
+            ]
+          },
+          {
+            "id": "p2",
+            "name": "DeepSeek",
+            "agent": "codex",
+            "config_text": "[model_providers.deepseek]\nbase_url = \"https://api.deepseek.com/\"\nenv_key = \"COVE_MODEL_API_KEY\"\nname = \"DeepSeek\"\nwire_api = \"responses\"",
+            "key_last4": "c3d4",
+            "models": [
+              {
+                "id": "m3",
+                "name": "deepseek-flash",
+                "context_window": 1048576,
+                "efforts": ["low", "medium", "high"],
+                "default_effort": "medium",
+                "image_input": true,
+                "other": "model_verbosity = \"low\""
+              }
+            ]
+          }
+        ]
+      },
+      "lab": {
+        "address": "10.20.30.40:7443",
+        "fingerprint": "b81e04d97a3c5f2e60d1a8b4c37e92f05d6a1c84e3b7f9025a6d1c3e8f40b7a9",
+        "pin": "uK3pW9rT2mQ8vX5nB1cZ7yH4jL6dF0gS3aE9wR2tY5o=",
+        "hub": {
+          "device": "m3",
+          "runtime": "direct"
+        },
+        "hub_version": "0.1.0",
+        "attachment_limit": 500,
+        "backup": {
+          "daily": true,
+          "keep_days": 7,
+          "keep_weeks": 4,
+          "location": "~/.cove/backups",
+          "last": {
+            "at": "2026-11-21T03:00:00Z",
+            "result": "ok",
+            "size": "1.21 GB"
+          }
+        },
+        "recovery": "random"
+      }
+    },
+    "machines": {
+      "m1": {
+        "node": "0.1.1",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.98.0",
+            "logged_in": true
+          },
+          {
+            "agent": "agy",
+            "version": "1.5.30",
+            "logged_in": true
+          }
+        ]
+      },
+      "m2": {
+        "node": "0.0.7",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.1.0",
+            "logged_in": false
+          },
+          {
+            "agent": "codex",
+            "version": "0.90.1",
+            "logged_in": false
+          },
+          {
+            "agent": "agy",
+            "version": "1.0.0",
+            "logged_in": null
+          }
+        ]
+      },
+      "m3": {
+        "node": "0.1.1",
+        "last_seen": "2026-11-21T06:12:00Z",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          }
+        ]
+      }
+    },
+    "devices": {
+      "m1": {
+        "name": "Mac mini",
+        "platform": "macos",
+        "model": "Mac mini",
+        "os": "macOS 26.1",
+        "arch": "arm64",
+        "usage": {
+          "cpu": 100,
+          "memory": [63.9, 64],
+          "disk": [1982.4, 2000],
+          "cores": [100, 100, 100, 100, 100, 100, 100, 100],
+          "load": [12.3, 11.8, 10.9],
+          "uptime_s": 2678400
+        }
+      },
+      "m2": {
+        "name": "build-server-with-a-really-long-hostname-07.internal.example",
+        "platform": "linux",
+        "os": "Debian GNU/Linux 13 (trixie)",
+        "arch": "aarch64",
+        "usage": {
+          "cpu": 7,
+          "memory": [1.9, 2],
+          "disk": [3891.2, 4000],
+          "cores": [12, 0, 16, 0],
+          "load": [0.3, 0.3, 0.2],
+          "uptime_s": 25200
+        }
+      },
+      "m3": {
+        "name": "Mac Studio",
+        "platform": "macos",
+        "model": "Mac Studio",
+        "os": "macOS 26.1",
+        "arch": "arm64"
+      },
+      "mbp": {
+        "name": "MacBook Pro",
+        "platform": "macos",
+        "model": "MacBook Pro",
+        "os": "macOS 26.1",
+        "arch": "arm64",
+        "usage": {
+          "cpu": 12,
+          "memory": [9.8, 18],
+          "disk": [301, 512],
+          "cores": [15, 0, 21, 0, 42, 4, 16, 0, 27, 1, 18, 0],
+          "load": [1.4, 1.2, 1.1],
+          "uptime_s": 190800
+        }
+      },
+      "iphone": {
+        "name": "iPhone",
+        "platform": "ios",
+        "model": "iPhone",
+        "os": "iOS 26.2"
+      },
+      "d0": {
+        "name": "iPad Pro 13-inch (5th generation), the one in the living room",
+        "platform": "ipados",
+        "model": "iPad Pro",
+        "os": "iPadOS 26.2"
+      },
+      "d1": {
+        "name": "iPhone 1",
+        "platform": "ios",
+        "model": "iPhone",
+        "os": "iOS 26.2"
+      },
+      "d2": {
+        "name": "MacBook Air 2",
+        "platform": "macos",
+        "model": "MacBook Air",
+        "os": "macOS 26.1",
+        "arch": "arm64"
+      },
+      "d3": {
+        "name": "iPad 3",
+        "platform": "ipados",
+        "model": "iPad",
+        "os": "iPadOS 26.2"
+      },
+      "d4": {
+        "name": "iPhone 4",
+        "platform": "ios",
+        "model": "iPhone",
+        "os": "iOS 26.2"
+      },
+      "d5": {
+        "name": "MacBook Air 5",
+        "platform": "macos",
+        "model": "MacBook Air",
+        "os": "macOS 26.1",
+        "arch": "arm64"
+      },
+      "d6": {
+        "name": "iPad 6",
+        "platform": "ipados",
+        "model": "iPad",
+        "os": "iPadOS 26.2"
+      },
+      "d7": {
+        "name": "iPhone 7",
+        "platform": "ios",
+        "model": "iPhone",
+        "os": "iOS 26.2"
+      },
+      "d8": {
+        "name": "MacBook Air 8",
+        "platform": "macos",
+        "model": "MacBook Air",
+        "os": "macOS 26.1",
+        "arch": "arm64"
+      }
+    },
+    "clients": {
+      "studio": [
+        {
+          "device": "mbp",
+          "paired_at": "2026-11-02T09:10:00Z",
+          "last_seen": "2026-12-05T10:30:00Z"
+        },
+        {
+          "device": "iphone",
+          "paired_at": "2026-11-03T09:17:00Z",
+          "last_seen": "2026-12-05T10:24:00Z"
+        },
+        {
+          "device": "d0",
+          "paired_at": "2026-11-04T09:24:00Z",
+          "last_seen": "2026-11-20T08:00:00Z"
+        },
+        {
+          "device": "d1",
+          "paired_at": "2026-11-05T09:31:00Z",
+          "last_seen": "2026-11-19T08:00:00Z"
+        },
+        {
+          "device": "d2",
+          "paired_at": "2026-11-06T09:38:00Z",
+          "last_seen": "2026-11-18T08:00:00Z"
+        },
+        {
+          "device": "d3",
+          "paired_at": "2026-11-07T09:45:00Z",
+          "last_seen": "2026-11-17T08:00:00Z"
+        },
+        {
+          "device": "d4",
+          "paired_at": "2026-11-08T09:52:00Z",
+          "last_seen": "2026-11-16T08:00:00Z"
+        },
+        {
+          "device": "d5",
+          "paired_at": "2026-11-09T09:59:00Z",
+          "last_seen": "2026-11-15T08:00:00Z"
+        },
+        {
+          "device": "d6",
+          "paired_at": "2026-11-10T09:06:00Z",
+          "last_seen": "2026-11-14T08:00:00Z"
+        },
+        {
+          "device": "d7",
+          "paired_at": "2026-11-11T09:13:00Z",
+          "last_seen": "2026-11-13T08:00:00Z"
+        },
+        {
+          "device": "d8",
+          "paired_at": "2026-11-12T09:20:00Z",
+          "last_seen": "2026-11-12T08:00:00Z"
+        }
+      ],
+      "lab": [
+        {
+          "device": "mbp",
+          "paired_at": "2026-11-15T09:10:00Z",
+          "last_seen": "2026-12-05T10:30:00Z"
+        },
+        {
+          "device": "iphone",
+          "paired_at": "2026-11-16T09:17:00Z",
+          "last_seen": "2026-12-05T10:24:00Z"
+        }
+      ]
+    }
+  },
+  "empty": {
+    "app": {
+      "version": "0.1.0 (1)"
+    },
+    "latest_node": "0.1.1",
+    "pair": {
+      "code": "cvt_K7QM2XRP",
+      "join": "cove://connect?v=1&hub=0190a8f0-0000-7000-8000-000000000005&fp=Pz6aHc0eXl1m3V7bQ2rWb7J8kq5nY4sZ0tGvD1fH9aE%3D&addr=studio.tail-a1b2.ts.net:7443&code=cvt_K7QM2XRP"
+    },
+    "domains": {
+      "studio": {
+        "address": "studio.tail-a1b2.ts.net:7443",
+        "fingerprint": "3f9a1c0e5d27b84461f0c9a3e7d25b1846ac0f93d2e75b18c4096fa3b1e27d42",
+        "pin": "Pz6aHc0eXl1m3V7bQ2rWb7J8kq5nY4sZ0tGvD1fH9aE=",
+        "hub": {
+          "device": "mini",
+          "runtime": "docker"
+        },
+        "hub_version": "0.1.1",
+        "attachment_limit": 500,
+        "backup": {
+          "daily": true,
+          "keep_days": 7,
+          "keep_weeks": 4,
+          "location": "~/.cove/backups",
+          "last": {
+            "at": "2026-12-05T03:00:00Z",
+            "result": "ok",
+            "size": "18.4 MB"
+          }
+        },
+        "recovery": "passphrase"
+      },
+      "lab": {
+        "address": "lab.tail-a1b2.ts.net:7443",
+        "fingerprint": "b81e04d97a3c5f2e60d1a8b4c37e92f05d6a1c84e3b7f9025a6d1c3e8f40b7a9",
+        "pin": "uK3pW9rT2mQ8vX5nB1cZ7yH4jL6dF0gS3aE9wR2tY5o=",
+        "hub": {
+          "device": "studio",
+          "runtime": "direct"
+        },
+        "hub_version": "0.1.0",
+        "attachment_limit": 500,
+        "backup": {
+          "daily": true,
+          "keep_days": 7,
+          "keep_weeks": 4,
+          "location": "~/.cove/backups",
+          "last": {
+            "at": "2026-12-05T03:00:00Z",
+            "result": "failed",
+            "reason": "Not enough disk space (212 MB left)"
+          }
+        },
+        "recovery": "random"
+      }
+    },
+    "machines": {
+      "mini": {
+        "node": "0.1.1",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.98.0",
+            "logged_in": true
+          },
+          {
+            "agent": "agy",
+            "version": "1.5.30",
+            "logged_in": true
+          }
+        ]
+      },
+      "mbp": {
+        "node": "0.1.1",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.98.0",
+            "logged_in": true
+          },
+          {
+            "agent": "agy",
+            "version": "1.5.30",
+            "logged_in": false
+          }
+        ]
+      },
+      "studio": {
+        "node": "0.1.1",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.97.2",
+            "logged_in": true
+          },
+          {
+            "agent": "agy",
+            "version": "1.5.30",
+            "logged_in": true
+          }
+        ]
+      },
+      "build-01": {
+        "node": "0.1.0",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.0",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.98.0",
+            "logged_in": false
+          },
+          {
+            "agent": "agy",
+            "installed": false,
+            "version": "",
+            "logged_in": false
+          }
+        ]
+      },
+      "build-02": {
+        "node": "0.0.9",
+        "last_seen": "2026-12-03T17:40:00Z",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.3.8",
+            "logged_in": true
+          }
+        ]
+      }
+    },
+    "devices": {
+      "mini": {
+        "name": "Mac mini",
+        "platform": "macos",
+        "model": "Mac mini",
+        "os": "macOS 26.1",
+        "arch": "arm64",
+        "usage": {
+          "cpu": 23,
+          "memory": [11.2, 16],
+          "disk": [214, 512],
+          "cores": [47, 8, 31, 3, 52, 14, 26, 1, 37, 11],
+          "load": [1.9, 1.6, 1.4],
+          "uptime_s": 412800
+        }
+      },
+      "mbp": {
+        "name": "MacBook Pro",
+        "platform": "macos",
+        "model": "MacBook Pro",
+        "os": "macOS 26.1",
+        "arch": "arm64",
+        "usage": {
+          "cpu": 12,
+          "memory": [9.8, 18],
+          "disk": [301, 512],
+          "cores": [15, 0, 21, 0, 42, 4, 16, 0, 27, 1, 18, 0],
+          "load": [1.4, 1.2, 1.1],
+          "uptime_s": 190800
+        }
+      },
+      "studio": {
+        "name": "Mac Studio",
+        "platform": "macos",
+        "model": "Mac Studio",
+        "os": "macOS 26.0",
+        "arch": "arm64",
+        "usage": {
+          "cpu": 41,
+          "memory": [38.5, 64],
+          "disk": [511.8, 512],
+          "cores": [65, 27, 50, 22, 71, 33, 45, 20, 56, 30, 47, 26, 60, 32, 43, 29],
+          "load": [6.4, 5.9, 5.2],
+          "uptime_s": 961200
+        }
+      },
+      "build-01": {
+        "name": "build-01",
+        "platform": "linux",
+        "os": "Ubuntu 24.04",
+        "arch": "x86_64",
+        "usage": {
+          "cpu": 67,
+          "memory": [21.3, 32],
+          "disk": [118, 256],
+          "cores": [93, 52, 75, 47, 96, 58, 70, 45],
+          "load": [5.6, 5.1, 4.4],
+          "uptime_s": 410400
+        }
+      },
+      "build-02": {
+        "name": "build-02",
+        "platform": "linux",
+        "os": "Ubuntu 24.04",
+        "arch": "x86_64"
+      }
+    },
+    "clients": {
+      "studio": [
+        {
+          "device": "mbp",
+          "paired_at": "2026-11-02T09:10:00Z",
+          "last_seen": "2026-12-05T10:30:00Z"
+        }
+      ],
+      "lab": [
+        {
+          "device": "mbp",
+          "paired_at": "2026-11-15T09:10:00Z",
+          "last_seen": "2026-12-05T10:30:00Z"
+        }
+      ]
+    }
+  }
+}

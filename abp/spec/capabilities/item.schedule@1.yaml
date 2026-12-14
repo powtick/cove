@@ -1,0 +1,41 @@
+id: item.schedule
+version: 1.0.0
+status: preview
+level: session
+summary: Track a native one-shot or recurring prompt scheduled by the agent.
+
+requires: [status.background@1]
+adapter_requirements:
+  conditions:
+    - The decoder recognizes a native schedule, its deliveries and its termination.
+
+params: {}
+methods: []
+notifications: []
+events: [session_updated, item_added]
+errors: {}
+
+behavior:
+  - Use schedule for the tool and background task. Report mode, cron, next_fire_at and prompt as known.
+  - A one-shot delivery ends its schedule. A cron delivery leaves it running until cancellation or another terminal outcome.
+  - A delivery can wake the session. A schedule has no monitor event count, last event or expiry.
+  - Stopping one requires the schedule kind in session.background_stop@1.
+
+conformance:
+  suite: packages/conformance/src/capabilities/background.ts
+  cases:
+    - "a timer delivers its prompt once and ends"
+    - "a recurring schedule retains its expression until cancelled"
+  related: ["packages/protocol/test/background.test.ts (once and cron)"]
+  missing: [A recurring schedule can fire more than once before cancellation.]
+  skipped_on_echo: Echo does not declare this card and its script has no `background` method. A synthetic script exercises the suite.
+
+scenarios: [schedule-timer, schedule-cron, schedule-cancel]
+
+agents:
+  claude-code: { mark: ❌ }
+  codex: { mark: ❌ }
+  agy: { mark: ✅, note: Native schedule delivers a prompt to the same conversation. }
+
+degradation:
+  - Show generic tool data without inventing a timer from command text.

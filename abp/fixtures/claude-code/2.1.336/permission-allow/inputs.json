@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 2044,
+      "session": "01a26c73-3e86-71d1-a3c5-22147f8e56f6",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch allowed.txt",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIGFsbG93ZWQudHh0G1syMDF+"
+    },
+    {
+      "at_ms": 2073,
+      "session": "01a26c73-3e86-71d1-a3c5-22147f8e56f6",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 13614,
+      "session": "01a26c73-3e86-71d1-a3c5-22147f8e56f6",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch second.txt",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIHNlY29uZC50eHQbWzIwMX4="
+    },
+    {
+      "at_ms": 13632,
+      "session": "01a26c73-3e86-71d1-a3c5-22147f8e56f6",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 18928,
+      "session": "01a26c73-3e86-71d1-a3c5-22147f8e56f6",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 18937,
+      "session": "01a26c73-3e86-71d1-a3c5-22147f8e56f6",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,901 @@
+{
+  "session": {
+    "id": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.336",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-12T23:09:26.817Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-12T23:09:28.932Z",
+    "last_activity_at": "2026-12-12T23:09:26.817Z",
+    "title": "hello.txt single-line file",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "native": {
+      "id": "01a26c84-86b5-7f77-bde7-b75eb2a7422e",
+      "confidence": "confirmed"
+    },
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "max",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "context": {
+      "used_tokens": 13951,
+      "source": "agent",
+      "updated_at": "2026-12-12T23:09:26.792Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 51
+  },
+  "turns": [
+    {
+      "id": "51d05cde-b826-44ed-8305-3571a5f204be",
+      "pos": 11,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-12T23:09:16.629Z",
+      "ended_at": "2026-12-12T23:09:24.256Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 13693,
+        "output_tokens": 104,
+        "cache_read_tokens": 13568,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 7646
+    },
+    {
+      "id": "a3b7deec-5fa4-4705-93a8-a00aa5a4e9b8",
+      "pos": 34,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-12T23:09:25.940Z",
+      "ended_at": "2026-12-12T23:09:26.817Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 410,
+        "output_tokens": 136,
+        "cache_read_tokens": 27264,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 22,
+        "completeness": "complete"
+      },
+      "duration_ms": 888
+    }
+  ],
+  "items": [
+    {
+      "id": "353ac75e-111c-453f-a2c2-b185cd6f3258",
+      "turn": "51d05cde-b826-44ed-8305-3571a5f204be",
+      "pos": 14,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-12T23:09:16.629Z",
+      "final": true,
+      "fallback": "Create a file named hello.txt whose only line is: hello",
+      "body": {
+        "type": "user_message",
+        "text": "Create a file named hello.txt whose only line is: hello",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          11
+        ]
+      }
+    },
+    {
+      "id": "bc8cc9af-f461-458f-8a6a-3790d5d0a4d8",
+      "turn": "51d05cde-b826-44ed-8305-3571a5f204be",
+      "pos": 20,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:23.546Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          36
+        ]
+      }
+    },
+    {
+      "id": "a61b8a70-b877-4853-aa3a-a73c6852ed6b",
+      "turn": "51d05cde-b826-44ed-8305-3571a5f204be",
+      "pos": 22,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:23.588Z",
+      "final": true,
+      "fallback": "I'll create the file for you.",
+      "body": {
+        "type": "agent_message",
+        "text": "I'll create the file for you.",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          37
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_sTrmDA5CSdWIIbwtnrkp9725",
+      "turn": "51d05cde-b826-44ed-8305-3571a5f204be",
+      "pos": 24,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:23.810Z",
+      "updated_at": "2026-12-12T23:09:23.930Z",
+      "final": true,
+      "fallback": "Write hello.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_sTrmDA5CSdWIIbwtnrkp9725",
+        "name": "Write",
+        "kind": "edit",
+        "title": "Write hello.txt",
+        "status": "completed",
+        "input": {
+          "file_path": "/path/to/repo/hello.txt",
+          "content": "hello\n"
+        },
+        "locations": [
+          {
+            "path": {
+              "path": "hello.txt"
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "hello.txt"
+            },
+            "change": "add",
+            "new_text": {
+              "text": "hello\n",
+              "bytes": 6
+            }
+          }
+        ],
+        "output": {
+          "text": "File created successfully at: /path/to/repo/hello.txt (file state is current in your context — no need to Read it back)",
+          "bytes": 121
+        },
+        "started_at": "2026-12-12T23:09:23.862Z",
+        "ended_at": "2026-12-12T23:09:23.930Z",
+        "duration_ms": 22
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          33,
+          34,
+          38,
+          40
+        ]
+      }
+    },
+    {
+      "id": "2f76641c-c309-447a-882d-59120f5e9dc2",
+      "turn": "51d05cde-b826-44ed-8305-3571a5f204be",
+      "pos": 29,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:24.184Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          50
+        ]
+      }
+    },
+    {
+      "id": "de5e61e1-f24a-4f94-b0fd-198f656252b1",
+      "turn": "51d05cde-b826-44ed-8305-3571a5f204be",
+      "pos": 31,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:24.204Z",
+      "final": true,
+      "fallback": "Created `hello.txt` with the single line `hello`.",
+      "body": {
+        "type": "agent_message",
+        "text": "Created `hello.txt` with the single line `hello`.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          51
+        ]
+      }
+    },
+    {
+      "id": "80911ebc-0eba-402b-aa20-af4f75da3638",
+      "turn": "a3b7deec-5fa4-4705-93a8-a00aa5a4e9b8",
+      "pos": 37,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-12T23:09:25.940Z",
+      "final": true,
+      "fallback": "In hello.txt, change the line to: hello world",
+      "body": {
+        "type": "user_message",
+        "text": "In hello.txt, change the line to: hello world",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          59
+        ]
+      }
+    },
+    {
+      "id": "a33c503e-dd12-4277-86f1-1ac2e1c3fcfd",
+      "turn": "a3b7deec-5fa4-4705-93a8-a00aa5a4e9b8",
+      "pos": 39,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:26.263Z",
+      "final": true,
+      "fallback": "The file currently contains \"hello\\n\". I need to change it to \"hello world\\n\". Use Edit.",
+      "body": {
+        "type": "reasoning",
+        "text": "The file currently contains \"hello\\n\". I need to change it to \"hello world\\n\". Use Edit.",
+        "summary": false,
+        "tokens": 22
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          65
+        ]
+      }
+    },
+    {
+      "id": "call_00_MTG9tKIh48jSYixgDzx10509",
+      "turn": "a3b7deec-5fa4-4705-93a8-a00aa5a4e9b8",
+      "pos": 41,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:26.429Z",
+      "updated_at": "2026-12-12T23:09:26.525Z",
+      "final": true,
+      "fallback": "Edit hello.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_MTG9tKIh48jSYixgDzx10509",
+        "name": "Edit",
+        "kind": "edit",
+        "title": "Edit hello.txt",
+        "status": "completed",
+        "input": {
+          "replace_all": false,
+          "file_path": "/path/to/repo/hello.txt",
+          "old_string": "hello",
+          "new_string": "hello world"
+        },
+        "locations": [
+          {
+            "path": {
+              "path": "hello.txt"
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "hello.txt"
+            },
+            "change": "modify",
+            "patch": {
+              "text": "--- a/hello.txt\n+++ b/hello.txt\n@@ -1,1 +1,1 @@\n-hello\n+hello world\n",
+              "bytes": 68
+            }
+          }
+        ],
+        "output": {
+          "text": "The file /path/to/repo/hello.txt has been updated successfully. (file state is current in your context — no need to Read it back)",
+          "bytes": 131
+        },
+        "started_at": "2026-12-12T23:09:26.485Z",
+        "ended_at": "2026-12-12T23:09:26.525Z",
+        "duration_ms": 9
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          62,
+          63,
+          66,
+          67
+        ]
+      }
+    },
+    {
+      "id": "5b834e20-3b37-469b-b4ef-a3649e842117",
+      "turn": "a3b7deec-5fa4-4705-93a8-a00aa5a4e9b8",
+      "pos": 46,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:26.774Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          71
+        ]
+      }
+    },
+    {
+      "id": "1287bc61-47ee-4692-9b27-24d063015b1e",
+      "turn": "a3b7deec-5fa4-4705-93a8-a00aa5a4e9b8",
+      "pos": 48,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-12T23:09:26.792Z",
+      "final": true,
+      "fallback": "Updated `hello.txt` to read `hello world`.",
+      "body": {
+        "type": "agent_message",
+        "text": "Updated `hello.txt` to read `hello world`.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.4",
+        "channel": "transcript",
+        "records": [
+          72
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Item.json",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Item id, derived from native ids by the decoder: replaying the same records gives the same id."
+    },
+    "turn": {
+      "type": "string",
+      "description": "Turn the item belongs to."
+    },
+    "pos": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Sort key: the `seq` of the `item_added` event in this epoch. Set by the bridge; decoders leave it 0."
+    },
+    "rev": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Version, from 1; each update adds 1. Receivers keep the higher one."
+    },
+    "parent": {
+      "description": "Parent item: items of a sub-agent hang under the call that started it.",
+      "type": "string"
+    },
+    "actor": {
+      "$ref": "Actor.json"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was produced (the agent's time, else when the bridge observed it)."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
+    },
+    "final": {
+      "type": "boolean",
+      "description": "False while it still changes (a running tool call); true once settled."
+    },
+    "hidden": {
+      "description": "Not shown by default (injected context, system reminders). Never true for a background_event.",
+      "type": "boolean"
+    },
+    "fallback": {
+      "type": "string",
+      "description": "Plain-text rendering, for clients that do not understand `body`."
+    },
+    "body": {
+      "$ref": "ItemBody.json"
+    },
+    "source": {
+      "$ref": "ItemSource.json"
+    },
+    "ext": {
+      "description": "Extension data. A user message delivering a client input carries that input's `ext`.",
+      "$ref": "Ext.json"
+    }
+  },
+  "required": [
+    "id",
+    "turn",
+    "pos",
+    "rev",
+    "actor",
+    "created_at",
+    "final",
+    "fallback",
+    "body",
+    "source"
+  ],
+  "not": {
+    "type": "object",
+    "required": [
+      "hidden"
+    ],
+    "properties": {
+      "hidden": {
+        "const": true
+      },
+      "body": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "const": "background_event"
+          }
+        }
+      }
+    }
+  },
+  "description": "One entry of the timeline."
+}

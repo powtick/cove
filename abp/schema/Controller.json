@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Controller.json",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "local"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "The product's local terminal window."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "client"
+        },
+        "conn": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "conn"
+      ],
+      "description": "A remote client took control."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "none"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "Nobody."
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": {
+        "$ref": "JsonValue.json"
+      },
+      "description": "A kind this version does not know; treat as `none`."
+    }
+  ],
+  "description": "Who decides the terminal size."
+}

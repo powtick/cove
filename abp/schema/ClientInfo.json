@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ClientInfo.json",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Client name."
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "description": "Client identification, for logs and display."
+}

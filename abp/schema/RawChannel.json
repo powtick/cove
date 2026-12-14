@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RawChannel.json",
+  "type": "string",
+  "description": "Which channel a raw record was captured from. Decoders ignore channels they do not know. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+  "examples": [
+    "transcript",
+    "hook",
+    "osc",
+    "screen",
+    "input",
+    "sdk",
+    "rpc"
+  ]
+}

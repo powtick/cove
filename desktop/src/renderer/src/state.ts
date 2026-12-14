@@ -1,0 +1,372 @@
+import type { Agent, Dataset, Lang, MarkStyle, Fresh as NewWorktree, Phase, Snapshot, Target, Theme } from "./shared";
+import { BREAKPOINT, SIZE } from "./shared";
+
+/*
+ * The window's whole state and everything that may change it: the shape only, so that the store
+ * (store.ts) and every part of it read the same contract. The app imports these through store.ts.
+ */
+
+/** The panel on the chat face, replacing the conversation if they cannot fit side by side. */
+export type Reader = { kind: "plan"; id: string; anchor?: string } | { kind: "agent"; id: string; agent: string };
+
+/**
+ * Where “New Session” was started from (components §11 “Defaults”): a branch row, a project's title, a session's “New Session Here”;
+ * null: the sidebar's “New Session” or ⌘N.
+ */
+export type NewFrom = { kind: "branch"; key: string } | { kind: "project"; machine: string; repo: string; project?: string | undefined } | { kind: "session"; id: string };
+
+/** `seq`: one more each time the page is opened, so opening it again starts it over. */
+export type Detail = { kind: "empty" } | { kind: "session"; id: string; face: "chat" | "terminal" } | { kind: "new"; from: NewFrom | null; seq: number };
+
+/** A place in a conversation to come back to: the row clicked (its `data-anchor`) and how far below the top of the view it was. */
+export interface Anchor {
+  key: string;
+  top: number;
+}
+
+/** A session opened from a letter or a creation row (flows §10): Back goes back to `from`, where `anchor` was. */
+export interface Jump {
+  from: string;
+  to: string;
+  anchor: Anchor | null;
+}
+
+/** One record per request the app would send to the hub (checked by design/checks/regress.py). */
+export interface ActionRecord {
+  action:
+    | "open"
+    | "item/content"
+    | "rename"
+    | "close"
+    | "restore"
+    | "copy_id"
+    | "new"
+    | "create"
+    | "send"
+    | "queue"
+    | "steer"
+    | "interrupt"
+    | "answer"
+    | "rewind"
+    | "fork"
+    | "profile"
+    | "resend"
+    | "delete_unsent"
+    | "import_project"
+    | "move_project"
+    | "remove_project"
+    // The device module's (modules §4), named after their hub operation.
+    | "domain/rename"
+    | "device/rename"
+    | "node/create_join"
+    | "client/create_pairing"
+    | "backup/run"
+    | "update/start"
+    | "update/retry"
+    | "agent/install"
+    | "agent/login"
+    | "hub/leave"
+    | "node/remove"
+    | "client/revoke"
+    | "provider/create"
+    | "provider/update"
+    | "provider/remove"
+    | "model/create"
+    | "model/update"
+    | "model/remove"
+    // The file panel's (design/files.md, flows §20), named after their node operation.
+    | "fs/list"
+    | "fs/read"
+    | "fs/write"
+    | "fs/trash"
+    | "fs/download"
+    | "fs/watch"
+    | "fs/unwatch"
+    | "fs/git_status"
+    | "fs/git_diff"
+    | "fs/search";
+  session?: string;
+  machine?: string;
+  branch?: string;
+  face?: "chat" | "terminal";
+  title?: string;
+  agent?: Agent;
+  /** answer: what was chosen (allow_once, allow_always, deny, an option, approve, send_back). */
+  choice?: string;
+  /** create: the worktree made with the session (components §11 New Worktree). */
+  new_worktree?: NewWorktree;
+  workspace?: string;
+  before?: string;
+  item?: string;
+  field?: string;
+  offset?: number;
+  /** import_project: the folder imported; fs/*: the file or folder. */
+  path?: string;
+  /** fs/write: the version the text was read at (null: a new file). */
+  base_version?: string | null;
+  /** fs/search: what was typed after `@`. */
+  query?: string;
+  /** rewind, fork: the last turn kept. */
+  turn?: number;
+  /** rewind: whether the files go back too (only agents that can restore files offer it). */
+  files?: "restore" | "keep";
+  /** answer to a form: the values sent, secrets masked. */
+  values?: Record<string, unknown>;
+  /** profile and the device module: which domain, and for a profile what changed (`profile/update`, modules §3“Account”). */
+  domain?: string;
+  name?: string;
+  photo?: "set" | "removed";
+  /** The model services' (modules §4“Model Services”): which provider, which of its models. */
+  provider?: string;
+  model?: string;
+  effort?: string;
+  service?: string;
+}
+
+/**
+ * Layout by window width (tokens breakpoint; modules §1): wide ≥ 1024 the rail, the sidebar and the main
+ * area; medium 720–1023 the rail always, the sidebar folded and called over the main area; narrow < 720
+ * (only in a browser) one column at touch sizes, the rail folded too behind a button at the top left.
+ */
+export type Tier = "wide" | "medium" | "narrow";
+
+/**
+ * The sidebar beside the rail, folded away (only the rail is left), or (medium tier) called over the main
+ * area. Wide starts docked, medium folded (feedback 6).
+ */
+export type SidebarMode = "docked" | "rail" | "overlay";
+
+/**
+ * The window shows one module at a time; the icon rail at the far left switches them (feedback 6):
+ * sessions, scheduled tasks and devices at the top, settings at the bottom. The sidebar's content
+ * follows; devices has none (modules §1).
+ */
+export type Module = "sessions" | "tasks" | "devices" | "settings";
+
+/** Settings: four groups, Account (your profile in the current domain) first (modules §3). */
+export const SETTINGS_GROUPS = ["account", "general", "notifications", "about"] as const;
+export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
+
+/** A card's second layer in the device module's drawer (modules §4): one category of its settings. */
+export type DrawerPage = "models" | "backup" | "connection" | "agents";
+
+/**
+ * What the device module's drawer shows (modules §4), always in the current domain: one card's settings
+ * (its first layer, or one category of them), adding a node, pairing a client, or joining a domain.
+ */
+export type Drawer = { kind: "card"; role: "hub" | "node" | "client"; id: string; page?: DrawerPage } | { kind: "addNode" } | { kind: "pairClient" } | { kind: "joinDomain" };
+
+/**
+ * Dev panel: the sample's connections as they are, one machine offline, one domain's hub out of reach, or
+ * that hub out of reach after saying it is restarting (a longer grace, states.md §2).
+ */
+export type ConnectionScenario = "sample" | "machine" | "hub" | "restart";
+
+/** Dev panel width presets; "auto" fills the window. */
+export const WIDTHS = ["auto", 1280, 900, 680, 400] as const;
+export type Width = (typeof WIDTHS)[number];
+
+/**
+ * What a domain looked like when the window left it (modules §1“Domain”): switching back finds the same
+ * session, or the new-session page.
+ */
+export interface DomainMemory {
+  archiveOpen: boolean;
+  detail: Detail;
+  cursor: string | null;
+  reader: Reader | null;
+}
+
+export function sessionRoom(s: State) {
+  if (s.tier === "narrow") return s.frameWidth;
+  return s.frameWidth - SIZE.rail - (s.sidebar === "docked" ? s.sidebarWidth : 0);
+}
+export const canDock = (s: State) => sessionRoom(s) >= SIZE.reader + SIZE["content-min"];
+
+export function tierOf(width: number): Tier {
+  if (width < BREAKPOINT.medium) return "narrow";
+  return width < BREAKPOINT.wide ? "medium" : "wide";
+}
+
+export interface RemovalFailure {
+  code: string;
+  sessions?: number;
+}
+
+export interface State {
+  module: Module;
+  /**
+   * The domain the window shows (modules §1“Domain”): sessions, tasks, the rail's dots and the avatar are all
+   * this one's. Null only with no domain at all: the sample starts on its first one, and in the App the
+   * hub data sets it as soon as a domain is there (data/screens.ts).
+   */
+  domain: string | null;
+  /** Each domain's view as the window left it, for switching back. */
+  remembered: Record<string, DomainMemory>;
+  settingsGroup: SettingsGroup;
+  /** The device module's drawer; closed when the window goes over to another domain. */
+  drawer: Drawer | null;
+  /** Narrow tier, settings: the group list or a group's page. */
+  settingsPage: "nav" | "group";
+  /** First launch: no domain yet, the window is the pairing page. */
+  first: boolean;
+  connection: ConnectionScenario;
+  /** Which host the dev preview pretends to be (inside Electron the real one always wins). */
+  host: "electron" | "browser";
+  width: Width;
+  frameWidth: number;
+  tier: Tier;
+  sidebar: SidebarMode;
+  /** Narrow tier: the rail is called over the page from the button at the top left. */
+  railOpen: boolean;
+  /** The sessions sidebar's search field is out (its icon was pressed, or ⌘F). */
+  searchOpen: boolean;
+  /** Narrow tier: which of the two pages is showing (sessions module). */
+  page: "list" | "detail";
+  /** Narrow tier: where the list was scrolled when it gave way to the session page. */
+  listOffset: number;
+  /** Sidebar width the user dragged to (tokens size.desktop sidebar-min … sidebar-max). */
+  sidebarWidth: number;
+  theme: Theme;
+  lang: Lang;
+  marks: MarkStyle;
+  /** Popup surface under comparison: solid (default) or frosted glass. */
+  popup: "solid" | "blur";
+  /** Dev panel: the OS accent to look at the app under; "system" follows the host (modules §3, foundations §Colors). */
+  accent: Accent;
+  dataset: Dataset;
+  snap: Snapshot;
+  /** Only the user's choices; branches without one follow `defaultExpanded`. */
+  expanded: Record<string, boolean>;
+  archiveOpen: boolean;
+  query: string;
+  /** Keyboard cursor: a row key from `visibleRows`. */
+  cursor: string | null;
+  detail: Detail;
+  renaming: string | null;
+  removals: Record<string, RemovalFailure | "pending">;
+  reader: Reader | null;
+  /** Panels to restore on returning to another session (files §1). */
+  readers: Record<string, Reader | undefined>;
+  /** Receipt lines left under a conversation after its cards were answered (this run only). */
+  receipts: Record<string, string[]>;
+  /** Sessions opened from a letter or a creation row, the latest last: Back retraces them (flows §10). */
+  trail: Jump[];
+  /** The jump just popped from the trail, including returns with no scroll anchor. */
+  retraced: Jump | null;
+  /** Back from one of them: where the conversation of `id` is put once it shows. */
+  backTo: { id: string; anchor: Anchor } | null;
+  log: ActionRecord[];
+}
+
+export interface Actions {
+  setHost(host: "electron" | "browser"): void;
+  setWidth(width: Width): void;
+  measureFrame(frameWidth: number): void;
+  setSidebar(mode: SidebarMode): void;
+  setSidebarWidth(width: number): void;
+  /** ⌘\ or the button by the window controls: wide folds the sidebar away and back; medium calls it over the main area and puts it away; narrow calls the rail. */
+  toggleSidebar(): void;
+  /** The sidebar comes back (wide: docked; medium: over the main area). */
+  expandSidebar(): void;
+  setRailOpen(open: boolean): void;
+  setSearchOpen(open: boolean): void;
+  setModule(module: Module): void;
+  openSettings(group?: SettingsGroup): void;
+  setSettingsGroup(group: SettingsGroup): void;
+  /** The device module, with its drawer showing `drawer` (null: closed). */
+  openDrawer(drawer: Drawer | null): void;
+  /** Switch to a domain (the rail's domain mark, ⌃⌘1–⌃⌘9, a notification): show cached lists immediately. */
+  setDomain(domain: string): void;
+  /** Account: your name or photo in the current domain changed (one `profile/update`). */
+  updateProfile(change: { name: string } | { photo: string | null }): void;
+  setFirst(first: boolean): void;
+  setConnection(which: ConnectionScenario): void;
+  /**
+   * Back: back to the session a letter or a creation row was followed from, to where it was read; else (narrow
+   * tier) from the session page back to the list, or from a settings group back to the groups.
+   */
+  back(): void;
+  /** Narrow tier: the list in place of the session page; the session stays open and what Back retraces stays. */
+  showList(): void;
+  setTheme(theme: Theme): void;
+  setLang(lang: Lang): void;
+  setMarks(marks: MarkStyle): void;
+  setPopup(popup: "solid" | "blur"): void;
+  setAccent(accent: Accent): void;
+  setDataset(dataset: Dataset): void;
+  setQuery(query: string): void;
+  setCursor(key: string | null): void;
+  setExpanded(key: string, open: boolean): void;
+  setArchiveOpen(open: boolean): void;
+  openSession(id: string, face?: "chat" | "terminal"): void;
+  /** Opens the session a letter or a creation row names (flows §10); Back comes back to this one, to `anchor`. */
+  jump(to: string, anchor: Anchor | null): void;
+  /** The conversation is back where it was read (or that place is no longer there). */
+  arrived(): void;
+  newSession(from: NewFrom | null): void;
+  /** Send on the new-session page: the prompt's first line becomes the title; `fresh`, the worktree made with it. Returns the new id. */
+  create(
+    target: { machine: string; repo: string; project?: string; branch: string; agent: Agent; fresh?: NewWorktree | undefined },
+    prompt: string,
+    selection?: { service?: string; model?: string; effort?: string },
+  ): string;
+  /** “Import Project…” on the new-session page: the folder is appended to the device's projects; returns where it puts the session. */
+  importProject(machine: string, path: string, git: boolean): Target;
+  /** Send in a session's composer (the prototype only records it). */
+  send(id: string): void;
+  setFace(face: "chat" | "terminal"): void;
+  /** A card answered: leaves a receipt, the session goes back to work (or waits, for a plan sent back). */
+  answer(id: string, choice: string, receipt: string, next: Phase, values?: Record<string, unknown>): void;
+  openReader(reader: Reader): void;
+  closeReader(): void;
+  queue(id: string): void;
+  /** A queued message sent into the running turn (“Steer Now”). */
+  steer(id: string): void;
+  /** Sends the interrupt (to the hub in the App) and records it; in the sample detail/extras.ts plays what follows. */
+  interrupt(id: string): void;
+  startRename(id: string): void;
+  commitRename(id: string, title: string): void;
+  cancelRename(): void;
+  close(id: string): void;
+  /** Back from the archive; `branch` when its branch is gone and the user picked where it goes. */
+  restore(id: string, branch?: string): void;
+  copyId(id: string): void;
+  /** A rewind or fork confirmed, or an unsent message resent or deleted (states.md §1). */
+  history(kind: "rewind" | "fork" | "resend" | "delete_unsent", id: string, turn: number, files?: "restore" | "keep"): void;
+  /** Simulated hub event (dev panel and checks). */
+  simulate(id: string, phase: Phase): void;
+}
+
+/** What a change of sample or of language resets: the snapshot, and everything that points into it. */
+export type Fresh = Pick<
+  State,
+  | "dataset"
+  | "lang"
+  | "snap"
+  | "expanded"
+  | "archiveOpen"
+  | "query"
+  | "cursor"
+  | "detail"
+  | "page"
+  | "listOffset"
+  | "renaming"
+  | "removals"
+  | "reader"
+  | "readers"
+  | "receipts"
+  | "trail"
+  | "retraced"
+  | "backTo"
+  | "connection"
+  | "domain"
+  | "remembered"
+  | "drawer"
+>;
+
+export type Store = State & Actions;
+
+/** macOS accent colors the dev panel can try (the app itself follows the OS). */
+export const ACCENTS = ["system", "blue", "purple", "orange", "graphite"] as const;
+export type Accent = (typeof ACCENTS)[number];

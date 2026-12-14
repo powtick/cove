@@ -1,0 +1,60 @@
+id: interaction.edit_input
+version: 1.0.0
+status: preview
+level: session
+summary: Approve a permission request with changed tool parameters.
+
+requires: []
+
+adapter_requirements:
+  any:
+    - ["hook_hold:PermissionRequest", "input:respond"]
+    - ["screen", "terminal.write", "input:respond"]
+  conditions:
+    - The screen route only where the dialog has a key to change the parameters.
+
+params: {}
+
+methods:
+  - interaction/approve_edited
+notifications: []
+events:
+  - interaction_updated
+
+errors:
+  stale_request: "`occurrence` is not the current one; nothing is answered."
+  interaction_resolving: Another answer is being handed to the agent (retryable).
+  already_resolved: The interaction already has a resolution; `data.current` is the one in effect.
+  invalid_params: The interaction is not a permission request; the state does not change.
+  unknown_interaction: No interaction with this id.
+  dialog_gone: Answering by keys, the dialog was no longer on screen.
+
+behavior:
+  - The result is the resolution, with `outcome = allowed` and `edited` set; the agent gets the changed parameters, whole.
+  - The rules of `interaction.permission@1` hold; first answer wins, `occurrence`, correction from the agent's record.
+  - It is a method of its own, not a field of `interaction/respond`, because a bridge that ignored such a field would approve the original parameters.
+
+conformance:
+  suite: packages/conformance/src/capabilities/interaction.ts
+  cases:
+    - approving with edited parameters answers the hook with them and marks the resolution edited
+  related: []
+  missing:
+    - The screen route (changing the parameters in the dialog).
+
+scenarios:
+  - permission-edit
+
+agents:
+  claude-code:
+    mark: ✅
+    note: The held hook answers with the changed input (`updatedInput`); Tab in the dialog only adds an instruction.
+  codex:
+    mark: ❌
+    note: No way to change the parameters.
+  agy:
+    mark: ❌
+    note: "Only a hook that cannot wait for a person can change parameters."
+
+degradation:
+  - Without it, clients allow or deny as is; to change the parameters the user denies with a reason, or answers in the terminal.

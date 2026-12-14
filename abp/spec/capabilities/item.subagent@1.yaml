@@ -1,0 +1,44 @@
+id: item.subagent
+version: 1.0.0
+status: preview
+level: session
+summary: Identify sub-agents and keep their state accessible without paging history.
+
+requires: []
+adapter_requirements:
+  conditions:
+    - The decoder can correlate a child with a stable native id and its parent.
+
+params: {}
+methods: []
+notifications: []
+events: [session_updated, item_added, item_updated]
+errors: {}
+
+behavior:
+  - SessionState.subagents lists children by id including nested children. A child's parent names its immediate enclosing sub-agent.
+  - The starting tool call and the session index use the same id. Item.parent references the starting item.
+  - Preserve duplicate agent-supplied names. Finishing the launch call alone does not finish the child.
+  - A running child's open interactions survive normal completion of the parent turn and later updates to it. Withdraw remaining requests when the child ends.
+  - A resumed child keeps its id. A background child appears once when listing work.
+
+conformance:
+  suite: packages/conformance/src/capabilities/background.ts
+  cases:
+    - "the child index keeps the immediate parent and survives history filtering"
+  related:
+    - "packages/protocol/test/background.test.ts (nested and duplicate names)"
+    - "packages/conformance/test/background.test.ts (child interactions on parent completion, interrupt and child exit)"
+    - "adapters/agy/test/decoder.test.ts (same id on a second delivery, cancellation with an open question)"
+  missing: []
+  skipped_on_echo: Echo does not declare this card and its script has no `background` method. A synthetic script exercises the suite.
+
+scenarios: [subagent, subagent-parallel, subagent-nested, subagent-message, subagent-interrupt, subagent-kill, question-subagent, subagent-cancelled]
+
+agents:
+  claude-code: { mark: ✅, note: Description and child transcript. }
+  codex: { mark: ✅, note: Task name or agent path and child thread. }
+  agy: { mark: ✅, note: Role and child conversation. }
+
+degradation:
+  - Show the sub-agent calls in loaded history without assuming all children are loaded.
