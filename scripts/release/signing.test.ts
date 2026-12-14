@@ -9,6 +9,7 @@ const issuer = "00000000-0000-0000-0000-000000000001";
 const id = "TEST000002";
 const team = "TEST000001";
 const prefix = "org.example";
+const original = '"/test/user keys.keychain-db" "/test/another.keychain-db"';
 const cert = Buffer.from([0, 255, 4, 42, 7]);
 const password = 'password with spaces, $dollar, "quotes" and \\slashes';
 const pem = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -160,10 +161,20 @@ function runner(action: string, pass = password) {
 IFS= read -r line
 printf '%s\\n' "$line" >> "$HOME/security.log"
 echo "$line" >&2
+keychain="$HOME/cove-app-signing/cove.keychain-db"
 case "$line" in
-  create-keychain*) : > "$HOME/cove-app-signing/cove.keychain-db" ;;
+  'list-keychains "-d" "user"')
+    if [ -f "$HOME/listed" ]; then printf '    "%s"\\n' "$keychain"; fi
+    printf '    "/test/user keys.keychain-db"\\n    "/test/another.keychain-db"\\n' ;;
+  'list-keychains "-d" "user" "-s" "'"$keychain"'" ${original}') : > "$HOME/listed" ;;
+  'list-keychains "-d" "user" "-s" ${original}') /bin/rm -f "$HOME/listed" ;;
+  create-keychain*) : > "$keychain" ;;
   import*) /bin/cat "$HOME/cove-app-signing/identity.p12" > "$HOME/imported"
            [ ! -f "$HOME/reject" ] || exit 22 ;;
+  'find-identity "-p" "codesigning" "'"$keychain"'"')
+    printf '    1 identities found\\n    1 valid identities found\\n' ;;
+  set-keychain-settings*|unlock-keychain*|set-key-partition-list*|delete-keychain*) ;;
+  *) exit 23 ;;
 esac
 `,
   );
@@ -177,11 +188,11 @@ esac
 test("runner imports an encrypted identity through security stdin, masks the keychain password and deletes the temporary credentials", () => {
   const { status, log } = runner("mac");
   expect(status).toBe(0);
-  expect(log).toMatch(/^::add-mask::[0-9a-f]{64}\n$/);
-  const unlock = log.trim().slice("::add-mask::".length);
+  expect(log).toMatch(/^::add-mask::[0-9a-f]{64}\n/);
+  const unlock = log.split("\n")[0]!.slice("::add-mask::".length);
   const keychain = join(dir, "cove.keychain-db");
   const path = join(dir, "AuthKey.p8");
-  expect(readFileSync(output, "utf8")).toBe(`key_path=${path}\n`);
+  expect(readFileSync(output, "utf8")).toBe(`key_path=${path}\nkeychain_path=${keychain}\n`);
   expect(readFileSync(path, "utf8")).toBe(pem);
   expect(statSync(dir).mode & 0o777).toBe(0o700);
   expect(statSync(path).mode & 0o777).toBe(0o600);
@@ -190,12 +201,23 @@ test("runner imports an encrypted identity through security stdin, masks the key
   expect(runner("cleanup").status).toBe(0);
   expect(existsSync(dir)).toBe(false);
   const commands = readFileSync(join(home, "security.log"), "utf8").trim().split("\n");
-  expect(commands.map((line) => line.split(" ")[0])).toEqual(["create-keychain", "set-keychain-settings", "unlock-keychain", "import", "set-key-partition-list", "delete-keychain"]);
-  expect(commands[0]).toContain(`"-p" "${unlock}" "${keychain}"`);
-  expect(commands[3]).toContain(`"-P" ${JSON.stringify(password)}`);
-  expect(commands[3]).not.toContain('"-A"');
-  expect(commands[4]).toContain(`"-k" "${unlock}" "${keychain}"`);
-  expect(commands[5]).toBe(`delete-keychain "${keychain}"`);
+  const list = 'list-keychains "-d" "user"';
+  expect(commands).toEqual([
+    list,
+    `create-keychain "-p" "${unlock}" "${keychain}"`,
+    `set-keychain-settings "${keychain}"`,
+    `unlock-keychain "-p" "${unlock}" "${keychain}"`,
+    expect.stringContaining(`"-P" ${JSON.stringify(password)}`),
+    list,
+    `${list} "-s" "${keychain}" ${original}`,
+    list,
+    `find-identity "-p" "codesigning" "${keychain}"`,
+    `set-key-partition-list "-S" "apple-tool:,apple:,codesign:" "-s" "-k" "${unlock}" "${keychain}"`,
+    `delete-keychain "${keychain}"`,
+    `${list} "-s" ${original}`,
+    list,
+  ]);
+  expect(commands[4]).not.toContain('"-A"');
 });
 
 test("a failed import keeps no .p12, emits no key path and still permits cleanup", () => {

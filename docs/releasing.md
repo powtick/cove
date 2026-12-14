@@ -88,7 +88,7 @@ The helper validates the configuration, team key and export password (using `ope
 | `COVE_ASC_ISSUER_ID` | Variable | Team key issuer UUID |
 | `COVE_ASC_GROUP_ID` | Optional variable | Existing internal TestFlight group ID |
 
-The Mac job imports the identity into a temporary keychain. The signing jobs write the API key in a private directory and delete temporary credentials in a final step that always runs. Xcode signs the verified iOS archive at export with automatic provisioning and the team API key. This requires no stored iOS distribution certificate or provisioning profile.
+The Mac job saves the user keychain search list before creating a temporary keychain. It imports the identity there, puts that keychain first while keeping the existing entries, and checks that it contains exactly one valid code signing identity. The team check, electron-builder and DMG signing all use that keychain explicitly. Both signing jobs write the API key in a private directory. The final cleanup step always runs after signing setup, removes temporary credentials and restores the Mac job's original search list. A cleanup failure fails the job. Xcode signs the verified iOS archive at export with automatic provisioning and the team API key. This requires no stored iOS distribution certificate or provisioning profile.
 
 ### Ship a version
 
@@ -123,6 +123,8 @@ The third-party notices travel with every product: each `cove` executable embeds
 ### Recover from a failed run
 
 A build failure stops the run before TestFlight, GHCR or release publication. Check the failed job first. Apple, GHCR and GitHub commit changes independently. A late failure can leave a processed TestFlight build, a registry tag or a GitHub draft. Check those destinations before repeating a step. If only the final job failed, use **Re-run failed jobs** while the encrypted artifacts are available (one day) to reuse the verified iOS build. Re-running the TestFlight job builds a fresh archive for the new attempt. For a group assignment alone, `COVE_APP_VERSION=X.Y.Z bun run ios:testflight --assign BUILD` checks and assigns an existing upload using your local team API key. It does not publish a GitHub Release.
+
+For Mac signing failures, check the failed command and the counts in the signing step. The temporary keychain must appear in the search list after setup. Zero identities means the import yielded no certificate and private key pair. One identity with zero valid identities points to a certificate validity or trust problem. If the identity is valid but team selection fails, check that the export contains a Developer ID Application certificate for `DEVELOPMENT_TEAM`. The import step keeps the raw output of `security -i` private. Packaging and notarization tools can show the signer's name, team ID and certificate hash in the job log. The signing step masks the temporary keychain password and API key path in Actions.
 
 Nothing is rolled back automatically. If a failed run left a draft release or a tag behind, remove it by hand before shipping that version again, for example `gh release delete vX.Y.Z --cleanup-tag`: an existing tag blocks publishing the same version.
 
