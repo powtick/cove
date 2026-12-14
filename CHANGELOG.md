@@ -10,6 +10,12 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-15
+
+### Added
+
+- The notarized Mac app (DMG). The code is otherwise the same as 0.1.1.
+
 ## [0.1.1] - 2026-12-14
 
 This first public release has no Mac app. [Build it from source](README.md#build-from-source).
@@ -35,5 +41,6 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/powtick/cove/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/powtick/cove/releases/tag/v0.1.1
