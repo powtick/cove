@@ -29,8 +29,10 @@ if (import.meta.main)
     const password = readFileSync(0, "utf8").replace(/\r?\n$/, "");
     if (!encoded || encoded.length > SECRET_LIMIT || !password || /[\0\r\n]/.test(password))
       throw new Error("Expected a nonempty .p12 within the GitHub secret size limit and a single-line password.");
-    const check = spawnSync("openssl", ["pkcs12", "-in", file, "-noout", "-passin", "stdin"], { input: `${password}\n`, stdio: ["pipe", "ignore", "ignore"] });
-    if (check.status !== 0) throw new Error("Cannot verify the .p12 and its password with openssl.");
+    // OpenSSL 3 needs -legacy for RC2-40 exports from Keychain Access. LibreSSL reads them by default.
+    const verify = (...flags: string[]) =>
+      spawnSync("openssl", ["pkcs12", "-in", file, "-noout", "-passin", "stdin", ...flags], { input: `${password}\n`, stdio: ["pipe", "ignore", "ignore"] }).status === 0;
+    if (!verify() && !verify("-legacy")) throw new Error("Cannot verify the .p12 and its password with openssl.");
     set("variable", "DEVELOPMENT_TEAM", config.DEVELOPMENT_TEAM!);
     set("variable", "COVE_BUNDLE_ID_PREFIX", config.COVE_BUNDLE_ID_PREFIX!);
     set("variable", "COVE_ASC_KEY_ID", key.id);
