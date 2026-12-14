@@ -13,10 +13,10 @@ published unless you prefer otherwise.
 ## Supported versions
 
 Only the latest [GitHub Release](https://github.com/powtick/cove/releases/latest) receives security fixes.
-A release ships the hub and node binaries, the hub image and the apps at one version. A signed hub checks for and downloads new releases automatically, but
-installs them only when you start an update ("Update all" in a client or `cove hub upgrade`); the hub and
-every node in the domain then update together. Apps are updated separately: install the Mac app from the
-release's notarized DMG, and build the iPhone app from source, which has no public download yet.
+A signed hub checks for and downloads new releases automatically. Start an update with "Update all" in a
+client or `cove hub upgrade` to update the hub and every node in the domain together. Install app updates
+separately. On Mac, use the release's notarized DMG when available or [build from source](README.md#build-from-source).
+The iPhone app has no public download yet, so build it from source.
 
 ## Security model
 
