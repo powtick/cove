@@ -11,11 +11,12 @@ import { NOTICES, root } from "./common.js";
 
 const job = z.object({
   if: z.string(),
+  "runs-on": z.string(),
   "timeout-minutes": z.int().positive(),
   environment: z.string().optional(),
   permissions: z.record(z.string(), z.string()),
   needs: z.union([z.string(), z.array(z.string())]).optional(),
-  steps: z.array(z.object({ id: z.string().optional(), run: z.string().optional(), uses: z.string().optional(), env: z.record(z.string(), z.string()).optional() })),
+  steps: z.array(z.object({ id: z.string().optional(), if: z.string().optional(), run: z.string().optional(), uses: z.string().optional(), env: z.record(z.string(), z.string()).optional() })),
 });
 const { jobs, on } = z
   .object({
@@ -56,7 +57,7 @@ esac
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function run(key: keyof typeof jobs, match: string, extra: NodeJS.ProcessEnv = {}) {
+function runShell(key: keyof typeof jobs, match: string, extra: NodeJS.ProcessEnv) {
   const shell = jobs[key].steps.find((step) => step.run?.includes(match))?.run;
   if (!shell) throw new Error(`Missing ${key} workflow command: ${match}`);
   const env = {
@@ -74,7 +75,11 @@ function run(key: keyof typeof jobs, match: string, extra: NodeJS.ProcessEnv = {
     TAG: "v1.2.30",
     ...extra,
   };
-  return Bun.spawnSync(["/bin/bash", "-e"], { cwd: dir, env, stdin: Buffer.from(shell) }).exitCode;
+  return Bun.spawnSync(["/bin/bash", "-e"], { cwd: dir, env, stdin: Buffer.from(shell) });
+}
+
+function run(key: keyof typeof jobs, match: string, extra: NodeJS.ProcessEnv = {}) {
+  return runShell(key, match, extra).exitCode;
 }
 
 test.each([
@@ -120,6 +125,45 @@ test("only the owner can dispatch a whole release and only the final job can wri
     expect(value.environment).toBe("release");
     expect(value.permissions).toEqual(key === "publish" ? { contents: "write", packages: "write" } : { contents: "read" });
   }
+});
+
+test.each(["mac", "ios", "testflight"] as const)("%s selects Xcode 27.2 before any build or signing step and rejects a missing or different Xcode", (key) => {
+  const developer = "/Applications/Xcode_27.2.app/Contents/Developer";
+  const file = join(dir, "env");
+  const versionCheck = "xcodebuild -version";
+  const select = jobs[key].steps[0];
+  const env = { ...select?.env, GITHUB_ENV: file };
+  expect(jobs[key]["runs-on"]).toBe("xcode-27");
+  expect(select?.run).toContain(versionCheck);
+  expect(select?.env?.XCODE_VERSION).toBe("27.2");
+  symlinkSync(Bun.which("grep")!, join(dir, "grep"));
+  writeFileSync(
+    join(dir, "xcodebuild"),
+    `#!/bin/sh
+[ "$*" = "-version" ] && [ "$DEVELOPER_DIR" = "${developer}" ] || exit 1
+[ -n "$VERSION" ] || exit 1
+printf 'Xcode %s\\nBuild version 27B52\\n' "$VERSION"
+`,
+    { mode: 0o700 },
+  );
+  for (const wrong of ["", "27.1", "27.20"]) {
+    const result = runShell(key, versionCheck, { ...env, VERSION: wrong });
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr.toString()).toContain("Xcode 27.2 is required");
+    expect(existsSync(file)).toBe(false);
+  }
+  expect(run(key, versionCheck, { ...env, VERSION: "27.2" })).toBe(0);
+  expect(readFileSync(file, "utf8")).toBe(`DEVELOPER_DIR=${developer}\n`);
+});
+
+test("Mac packaging uses the imported keychain and always cleans up after an attempted import", () => {
+  const { steps } = jobs.mac;
+  const signing = steps.find((step) => step.run?.endsWith("signing.ts mac"));
+  expect(signing?.id).toBe("signing");
+  const pack = steps.find((step) => step.id === "package");
+  expect(pack?.env?.CSC_KEYCHAIN).toBe(`\${{ steps.${signing?.id}.outputs.keychain_path }}`);
+  expect(pack?.env?.COVE_ASC_KEY_PATH).toBe(`\${{ steps.${signing?.id}.outputs.key_path }}`);
+  expect(steps.find((step) => step.run?.endsWith("signing.ts cleanup"))?.if).toBe("always() && steps.signing.outcome != 'skipped'");
 });
 
 test("all builds require a green main push, all three must finish before TestFlight, and publishing comes last", () => {
