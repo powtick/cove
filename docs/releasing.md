@@ -1,24 +1,24 @@
 # Releasing
 
-For maintainers: how one release of the hub, the node, the Mac app and the iOS app is built and published,
-how to rehearse it locally, and what to change to publish your own build from a fork. It describes only what
-the repository's workflow and scripts do today. How installed hubs pick up a release is in
+This guide covers publishing a Cove release, rehearsing it locally and publishing your own build from a fork.
+How installed hubs pick up a release is in
 [deployment.md](architecture/deployment.md#install-upgrade-and-uninstall).
 
 ## What a release is
 
-A release is one version `X.Y.Z` of every component, built by
-[`.github/workflows/release.yml`](../.github/workflows/release.yml) from one commit on `main`:
+[`release.yml`](../.github/workflows/release.yml) builds one version `X.Y.Z` from one commit on `main`.
+By default it ships the hub, node, Mac app and iOS app together.
 
-- a GitHub Release tagged `vX.Y.Z` on that commit with the `cove-<platform>` binaries for `macos-arm64`,
-  `macos-x64`, `linux-arm64` and `linux-x64`, each with a raw Ed25519 signature (`.sig`) and an OpenSSH
-  signature (`.sshsig`); `install-hub.sh`, `Dockerfile.hub`, `THIRD_PARTY_NOTICES.md` and `manifest.json`
-  (the version and every other file's size and SHA-256); and the notarized `Cove-X.Y.Z-arm64.dmg` with its
-  `.dmg.sha256`;
-- the multi-architecture hub image `ghcr.io/<owner>/cove-hub:X.Y.Z` (`linux/amd64` and `linux/arm64`; the
-  image tag has no `v`);
-- the iOS app with its notification extension, uploaded to App Store Connect for the existing internal
-  TestFlight group; the release notes name its build.
+- The GitHub Release tagged `vX.Y.Z` includes the `cove-<platform>` binaries for `macos-arm64`, `macos-x64`,
+  `linux-arm64` and `linux-x64`, each with a raw Ed25519 signature (`.sig`) and an OpenSSH signature (`.sshsig`).
+  It also includes `install-hub.sh`, `Dockerfile.hub` and `THIRD_PARTY_NOTICES.md`. The backend's `manifest.json`
+  records the version and the size and SHA-256 of each of these files.
+- When included, the Mac app ships on the same GitHub Release as a notarized `Cove-X.Y.Z-arm64.dmg` with
+  its own `.dmg.sha256` checksum.
+- GHCR hosts the multi-architecture hub image `ghcr.io/<owner>/cove-hub:X.Y.Z` for `linux/amd64` and `linux/arm64`.
+  The image tag has no `v`.
+- App Store Connect distributes the iOS app and its notification extension to the existing internal
+  TestFlight group. The release notes name the build.
 
 The release public key is compiled into every binary and into `install-hub.sh`. Hubs verify releases before
 announcing them and nodes verify every update, so every release must be signed with the same private key.
@@ -32,8 +32,8 @@ announcing them and nodes verify every update, so every release must be signed w
   there is none. Type a version for bigger steps (`0.2.0`, numeric, no leading `v` or zeros), and use `1.0.0`
   once Cove is stable. An existing tag is refused; the workflow does not check that a typed version is
   higher than the latest one.
-- The workflow injects the one version into the backend, the Mac app (package, renderer and bundle) and
-  both iOS targets. App build numbers come from the Actions run (see [Ship a version](#ship-a-version)).
+- The workflow injects the one version into the backend, both iOS targets and, when selected, the Mac app
+  (package, renderer and bundle). App build numbers come from the Actions run (see [Ship a version](#ship-a-version)).
   No script edits or commits a version or build number.
 
 ## The release signing key
@@ -48,7 +48,7 @@ longer verify new releases. Only the backend signing step reads the secret, from
 
 ## Apps in CI
 
-Each official release ships the hub, node, Mac app and iOS app together. The repository owner runs [release.yml](../.github/workflows/release.yml) on `main`. Only manual dispatch can start it. The workflow never uses `pull_request_target`, so pull requests from forks cannot run it or access signing secrets. GitHub-hosted runners use one commit and one product version. Each client checks its own minimum version in `GET /auth/info` (`min_client.desktop` or `min_client.ios`), so users can update the apps and hub at different times.
+Only the repository owner can start [release.yml](../.github/workflows/release.yml) by manual dispatch on `main`. The workflow never uses `pull_request_target`, so pull requests from forks cannot run it or access signing secrets. Each client checks its own minimum version in `GET /auth/info` (`min_client.desktop` or `min_client.ios`), so users can update the apps and hub at different times.
 
 ### Set up signing once
 
@@ -92,7 +92,7 @@ The Mac job saves the user keychain search list before creating a temporary keyc
 
 ### Ship a version
 
-First move the `[Unreleased]` entries in [CHANGELOG.md](../CHANGELOG.md) under a heading for the new version, commit to `main` and push. Wait for push CI to succeed on the exact `main` commit. As repository owner, choose **Actions → release → Run workflow** on `main`, or use one of the following commands. Approve the checked commit when the `release` environment requests review; GitHub asks each time jobs reach the environment, so expect three approvals: the three builds together, then the TestFlight upload, then publishing.
+First move the `[Unreleased]` entries in [CHANGELOG.md](../CHANGELOG.md) under a heading for the new version, commit to `main` and push. Wait for push CI to succeed on the exact `main` commit. As repository owner, choose **Actions → release → Run workflow** on `main`, or use one of the following commands. Approve the checked commit when the `release` environment requests review. Expect separate approvals for the selected builds together, the TestFlight upload and publication.
 
 ```sh
 gh workflow run release.yml --ref main
@@ -104,15 +104,23 @@ Leave `version` empty to increment the patch of the highest stable `vX.Y.Z` tag.
 gh workflow run release.yml --ref main -f version=1.2.3
 ```
 
+**To leave out the Mac app for one release**, clear **Include the notarized Mac app** (`mac`) or pass `-f mac=false`. Use this when notarization would hold up the hub, node and iOS release, as for `0.1.1`.
+
+```sh
+gh workflow run release.yml --ref main -f mac=false
+```
+
+This skips the `mac` job and omits the DMG and its checksum. The macOS hub and node binaries still ship. The notes link to the [source build instructions](../README.md#build-from-source) for Mac users. The next dispatch defaults to `mac=true` and includes the notarized DMG again. A selected Mac build that fails stops the release.
+
 The workflow injects `X.Y.Z` into every build. For Actions run number `r` and attempt `a`, the app build number is `(1000 + floor(r / 100)).(r % 100).a`. For example, the second attempt of run 42 uses `1000.42.2`. A new attempt gets a distinct iOS build number. Reserve this range for this workflow. Keep its run counter intact. The scripts never commit versions or build numbers.
 
 Linux builds the four signed backend binaries and the two-architecture hub image. The `mac`, `ios` and `testflight` jobs run on GitHub's [arm64 `xcode-27` image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). Each selects Xcode 27.2 (Swift 6.4.2) with `DEVELOPER_DIR` and stops if that version is unavailable. Local iOS archives require Xcode 27 because Swift 6.3.3 in Xcode 26.6 crashes during archiving.
 
-The `mac` job builds, signs, notarizes and staples the DMG. In parallel, the `ios` job archives and checks the iOS app and its notification extension. Only encrypted intermediate artifacts pass between jobs. After all three builds succeed, Xcode uploads to internal TestFlight and the workflow waits for processing and verifies membership in the existing internal group. The final job checks the digests and tag, pushes the hub image and publishes the complete GitHub Release last.
+The `ios` job archives and checks the iOS app and its notification extension. When selected, the `mac` job builds, signs, notarizes and staples the DMG in parallel. Only encrypted intermediate artifacts pass between jobs. After all selected builds succeed, Xcode uploads to internal TestFlight and the workflow waits for processing and verifies membership in the existing internal group. The final job checks the digests and tag, pushes the hub image and publishes the GitHub Release last.
 
 | Destination | What to expect |
 | --- | --- |
-| [GitHub Releases](https://github.com/powtick/cove/releases) | `vX.Y.Z` at the checked commit, `cove-<platform>` for macOS and Linux on arm64 and x64, their `.sig` and `.sshsig` files, `manifest.json`, `install-hub.sh`, `Dockerfile.hub`, `THIRD_PARTY_NOTICES.md`, `Cove-X.Y.Z-arm64.dmg` and `Cove-X.Y.Z-arm64.dmg.sha256`. The notes identify the iOS build. |
+| [GitHub Releases](https://github.com/powtick/cove/releases) | `vX.Y.Z` at the checked commit, `cove-<platform>` for macOS and Linux on arm64 and x64, their `.sig` and `.sshsig` files, `manifest.json`, `install-hub.sh`, `Dockerfile.hub` and `THIRD_PARTY_NOTICES.md`. With `mac=true`, check for both `Cove-X.Y.Z-arm64.dmg` and `Cove-X.Y.Z-arm64.dmg.sha256`. The notes identify the iOS build. |
 | GHCR | `ghcr.io/powtick/cove-hub:X.Y.Z` for `linux/amd64` and `linux/arm64`. After the first push, set the `cove-hub` package visibility to Public and verify an anonymous pull. |
 | TestFlight | The iOS app and its embedded notification service, distributed to the internal group. The archive and IPA stay out of the public release. |
 

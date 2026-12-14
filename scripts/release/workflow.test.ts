@@ -2,13 +2,22 @@
 // cannot reach GitHub, Apple, Docker or the host's credential store.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { releaseAttachments, releaseSigner } from "./backend.js";
 import { NOTICES, root } from "./common.js";
 
+const workflowEnv = z.record(z.string(), z.string()).optional();
+const workflowStep = z.object({
+  id: z.string().optional(),
+  if: z.string().optional(),
+  run: z.string().optional(),
+  uses: z.string().optional(),
+  env: workflowEnv,
+  with: z.object({ "artifact-ids": z.string().optional() }).optional(),
+});
 const job = z.object({
   if: z.string(),
   "runs-on": z.string(),
@@ -16,7 +25,8 @@ const job = z.object({
   environment: z.string().optional(),
   permissions: z.record(z.string(), z.string()),
   needs: z.union([z.string(), z.array(z.string())]).optional(),
-  steps: z.array(z.object({ id: z.string().optional(), if: z.string().optional(), run: z.string().optional(), uses: z.string().optional(), env: z.record(z.string(), z.string()).optional() })),
+  env: workflowEnv,
+  steps: z.array(workflowStep),
 });
 const { jobs, on } = z
   .object({
@@ -36,7 +46,8 @@ let dir: string;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "cove-app-workflow-"));
-  for (const tool of ["jq", "shasum", "sha256sum", "mkdir", "cp"]) symlinkSync(Bun.which(tool)!, join(dir, tool));
+  for (const tool of ["bash", "jq", "shasum", "sha256sum", "mkdir", "cp", "ln"]) symlinkSync(Bun.which(tool)!, join(dir, tool));
+  symlinkSync(join(root, "scripts"), join(dir, "scripts"));
   writeFileSync(
     join(dir, "gh"),
     `#!/bin/sh
@@ -69,6 +80,7 @@ function runShell(key: keyof typeof jobs, match: string, extra: NodeJS.ProcessEn
     GITHUB_RUN_ATTEMPT: "1",
     ARCHIVE_ATTEMPT: "1",
     COVE_APP_VERSION: version,
+    INCLUDE_MAC: "true",
     IOS_BUILD: "1000.42.1",
     CI_SHA: sha,
     RESULT: "success",
@@ -114,8 +126,9 @@ esac
   expect(outputs).toContain("backend=false");
 });
 
-test("only the owner can dispatch a whole release and only the final job can write", () => {
-  expect(Object.keys(on.workflow_dispatch.inputs)).toEqual(["version"]);
+test("only the owner can dispatch a release and only the final job can write", () => {
+  expect(Object.keys(on.workflow_dispatch.inputs).sort()).toEqual(["mac", "version"]);
+  expect(on.workflow_dispatch.inputs.mac).toMatchObject({ type: "boolean", default: true });
   expect(jobs.verify.if).toContain("github.ref == 'refs/heads/main'");
   expect(jobs.verify.if).toContain("github.actor == github.repository_owner");
   expect(jobs.verify.permissions).toEqual({ actions: "read", contents: "read" });
@@ -166,15 +179,40 @@ test("Mac packaging uses the imported keychain and always cleans up after an att
   expect(steps.find((step) => step.run?.endsWith("signing.ts cleanup"))?.if).toBe("always() && steps.signing.outcome != 'skipped'");
 });
 
-test("all builds require a green main push, all three must finish before TestFlight, and publishing comes last", () => {
+test("all builds require a green main push, every selected build must succeed before TestFlight, and publishing comes last", () => {
   expect(run("verify", "ci.yml")).toBe(0);
   expect(run("verify", "ci.yml", { RESULT: "failure" })).not.toBe(0);
   expect(run("verify", "ci.yml", { CI_SHA: "other" })).not.toBe(0);
   for (const build of [jobs.backend, jobs.mac, jobs.ios]) expect(build.needs).toBe("verify");
-  expect(jobs.testflight.needs).toEqual(["verify", "backend", "mac", "ios"]);
-  expect(jobs.publish.needs).toContain("testflight");
+  expect(jobs.mac.if).toBe("github.triggering_actor == github.repository_owner && inputs.mac");
+  for (const [job, required] of [
+    [jobs.testflight, "ios"],
+    [jobs.publish, "testflight"],
+  ] as const) {
+    expect(job.needs).toEqual(["verify", "backend", "mac", required]);
+    expect(job.if).toBe(
+      "github.triggering_actor == github.repository_owner && !cancelled() && needs.verify.result == 'success' && needs.backend.result == 'success' && " +
+        `needs.${required}.result == 'success' && (!inputs.mac || needs.mac.result == 'success')`,
+    );
+  }
   expect(jobs.publish.steps.at(-1)?.run).toContain("gh release create");
   for (const step of Object.values(jobs).flatMap((value) => value.steps)) if (step.uses) expect(step.uses).toMatch(/@[0-9a-f]{40}$/);
+});
+
+test("publishing downloads and opens the Mac artifact only when requested", () => {
+  expect(jobs.publish.env?.INCLUDE_MAC).toBe(`\${{ inputs.mac }}`);
+  const downloads = jobs.publish.steps.filter((step) => step.uses?.startsWith("actions/download-artifact@"));
+  expect(downloads.map((step) => [step.if, step.with?.["artifact-ids"]])).toEqual([
+    [undefined, `\${{ needs.backend.outputs.artifact }}`],
+    ["inputs.mac", `\${{ needs.mac.outputs.artifact }}`],
+  ]);
+  writeFileSync(join(dir, "bun"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/calls"\n');
+  const calls = join(dir, "calls");
+  expect(run("publish", "stage.ts open", { INCLUDE_MAC: "false" })).toBe(0);
+  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\n");
+  rmSync(calls);
+  expect(run("publish", "stage.ts open")).toBe(0);
+  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\nscripts/release/stage.ts open mac\n");
 });
 
 function backendAssets() {
@@ -197,41 +235,86 @@ test("the hub image build verifies the notices before including them in the Dock
   expect(existsSync(bundled)).toBe(false);
 });
 
-test("a new tag and valid digests are required before shipping both sets of assets with the verified TestFlight build", () => {
-  const pack = jobs.mac.steps.find((step) => step.run === "bun run desktop:dist --release");
-  expect(pack?.id).toBe("package");
-  expect(jobs.mac.steps.find((step) => step.run?.includes("shasum"))?.env?.DMG_PATH).toBe(`\${{ steps.${pack?.id}.outputs.dmg }}`);
+function macAssets() {
   const dest = join(dir, "custom build directory");
   mkdirSync(dest, { recursive: true });
   const path = join(dest, `${name}.dmg`);
   writeFileSync(path, "stapled");
-  expect(run("mac", "shasum")).not.toBe(0);
   expect(run("mac", "shasum", { DMG_PATH: path })).toBe(0);
+  return join(dir, "mac", `${name}.dmg`);
+}
+
+test("the Mac build checksums the final packaged DMG", () => {
+  const pack = jobs.mac.steps.find((step) => step.run === "bun run desktop:dist --release");
+  expect(pack?.id).toBe("package");
+  expect(jobs.mac.steps.find((step) => step.run?.includes("shasum"))?.env?.DMG_PATH).toBe(`\${{ steps.${pack?.id}.outputs.dmg }}`);
+  expect(run("mac", "shasum")).not.toBe(0);
+  const dmg = macAssets();
   const digest = createHash("sha256").update("stapled").digest("hex");
-  expect(readFileSync(join(dir, "mac", `${name}.dmg.sha256`), "utf8")).toBe(`${digest}  ${name}.dmg\n`);
+  expect(readFileSync(`${dmg}.sha256`, "utf8")).toBe(`${digest}  ${name}.dmg\n`);
+});
+
+test.each([true, false])("publishing requires a fresh tag, verified iOS build and valid backend assets with mac=%p", (mac) => {
   const assets = backendAssets();
-  expect(run("publish", "matching-refs", { TAG: `v${version}` })).not.toBe(0);
-  expect(run("publish", "matching-refs", { IOS_BUILD: "" })).not.toBe(0);
-  expect(run("publish", "matching-refs", { COVE_APP_VERSION: "1.2.4" })).not.toBe(0);
+  if (mac) macAssets();
+  const env = { INCLUDE_MAC: String(mac) };
+  expect(run("publish", "matching-refs", { ...env, IOS_BUILD: "" })).not.toBe(0);
+  expect(run("publish", "matching-refs", { ...env, COVE_APP_VERSION: "1.2.4" })).not.toBe(0);
+  const binary = join(assets, "cove-macos-arm64");
+  const original = readFileSync(binary);
+  writeFileSync(binary, "corrupt");
+  expect(run("publish", "matching-refs", env)).not.toBe(0);
+  expect(existsSync(join(dir, "release"))).toBe(false);
+  writeFileSync(binary, original);
+  expect(run("publish", "matching-refs", { ...env, TAG: `v${version}` })).not.toBe(0);
   expect(existsSync(join(dir, "upload"))).toBe(false);
-  expect(run("publish", "matching-refs")).toBe(0);
-  expect(run("publish", "gh release create")).toBe(0);
+});
+
+test.each([true, false])("publishing uploads exactly the selected assets and matching notes with mac=%p", (mac) => {
+  const assets = backendAssets();
+  const expected = readdirSync(assets);
+  writeFileSync(join(assets, "unlisted.dmg"), "outside the backend manifest");
+  if (mac) {
+    macAssets();
+    expected.push(`${name}.dmg`, `${name}.dmg.sha256`);
+  }
+  const env = { INCLUDE_MAC: String(mac) };
+  expect(run("publish", "matching-refs", env)).toBe(0);
+  expect(run("publish", "gh release create", env)).toBe(0);
   const args = readFileSync(join(dir, "upload"), "utf8").trim().split("\n");
   expect(args.slice(0, 3)).toEqual(["release", "create", `v${version}`]);
-  expect(args).toContain(join(assets, "cove-linux-x64"));
-  expect(args).toContain(join(assets, NOTICES));
-  expect(args).toContain(join(dir, "mac", `${name}.dmg`));
-  expect(args).toContain(join(dir, "mac", `${name}.dmg.sha256`));
+  expect(args.slice(3, args.indexOf("--repo")).sort()).toEqual(expected.map((file) => join(dir, "release", file)).sort());
   expect(args).toContain(sha);
-  expect(args.at(-1)).toContain("1000.42.1");
+  expect(args.slice(-2)).toEqual(["--notes-file", join(dir, "notes.md")]);
+  const notes = readFileSync(join(dir, "notes.md"), "utf8").trim();
+  if (mac) {
+    expect(notes).toBe(`Cove ${version} · hub, node and Mac (Apple silicon) · iOS on internal TestFlight, build 1000.42.1`);
+  } else {
+    expect(notes).toContain(`Cove ${version} · hub and node · iOS on internal TestFlight, build 1000.42.1`);
+    expect(notes).toContain("This release has no Mac app.");
+    expect(notes).toContain(`https://github.com/${repo}/blob/v${version}/README.md#build-from-source`);
+  }
+});
+
+test("a release with the Mac app requires one intact DMG and its checksum", () => {
+  backendAssets();
+  expect(run("publish", "matching-refs")).not.toBe(0);
+  const dmg = macAssets();
+  expect(run("publish", "matching-refs", { INCLUDE_MAC: "" })).not.toBe(0);
   for (const extra of ["other.dmg", "other.dmg.sha256"]) {
     const file = join(dir, "mac", extra);
     writeFileSync(file, "unexpected");
     expect(run("publish", "matching-refs")).not.toBe(0);
     rmSync(file);
   }
-  writeFileSync(join(dir, "mac", `${name}.dmg`), "altered");
+  rmSync(dmg);
   expect(run("publish", "matching-refs")).not.toBe(0);
+  writeFileSync(dmg, "altered");
+  expect(run("publish", "matching-refs")).not.toBe(0);
+  writeFileSync(dmg, "stapled");
+  rmSync(`${dmg}.sha256`);
+  expect(run("publish", "matching-refs")).not.toBe(0);
+  expect(existsSync(join(dir, "release"))).toBe(false);
 });
 
 test("a partial re-run never re-uploads the previous attempt's iOS archive", () => {
