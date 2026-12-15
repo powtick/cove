@@ -27,7 +27,7 @@ Claude Code can record a steer as a `queued_command` with a string or with text 
 
 The Codex recording profile sets low effort for both default and Plan mode. It verifies the model and effort on the Plan mode status line, including when it wraps. For macOS recordings the outer sandbox denies reads of the real home and confines file writes to the temporary lab. Only under this policy does Codex run ordinary commands without a nested sandbox. Approval scenarios still use read-only mode.
 
-The Claude Code recorder waits for the terminal to leave the working state after a stop hook before it attempts to quit. It scrubs macOS per-user temporary paths from tool output and macOS and Linux home directory names the model guesses in commands. A sandboxed tool can quote the host directory even when the terminal wraps the file name onto a second line.
+The Claude Code recorder waits for the terminal to leave the working state after a stop hook before it attempts to quit. It scrubs macOS and Linux home directory names the model guesses in commands. The recorder scrubs macOS per-user temporary paths from tool output for all agents. A sandboxed tool can quote the host directory even when the terminal wraps the file name onto a second line.
 
 The Claude Code `steer-with-image` recording holds a foreground command on a named pipe. A client queues a message with text and a PNG, then calls `input/send_now`. The recorder releases the command when the native queue receives the message. It checks for the original input id, text and image reference on the delivered steer and for the input to leave the queue.
 

@@ -35,6 +35,29 @@ test("the recording preserves help indentation and clears padding on blank lines
   expect(normalizeHelp("  --help\n    show help\n    \n  --version\n")).toBe("  --help\n    show help\n\n  --version\n");
 });
 
+test.each([
+  ["prefix /private/var/folders/z0/id_987-xyz", "prefix /path/to/tmp"],
+  ["cache /var/folders/aa/user-id/C/file", "cache /path/to/tmp/C/file"],
+  ["xcrun: cannot open '/private/var/folders/ab/user-123/T/xcrun_db-abc'", "xcrun: cannot open '/path/to/tmp/xcrun_db-abc'"],
+  ["cache file '/var/folders/ab/user-123\n  /T/xcrun_db-abc'", "cache file '/path/to/tmp\n  /T/xcrun_db-abc'"],
+  ["python3: could not create cache file '/var/folders/x9/example/T/file'", "python3: could not create cache file '/path/to/tmp/file'"],
+])("the recorder scrubs macOS cache paths from tool errors (%s)", (original, scrubbed) => {
+  const scrubber = new Scrubber([]);
+  expect(scrubber.text(original)).toBe(scrubbed);
+  for (let split = 1; split < original.length; split++) {
+    const stream = scrubber.stream();
+    expect(text(stream.push(bytes(original.slice(0, split)))) + text(stream.push(bytes(original.slice(split)))) + text(stream.flush())).toBe(scrubbed);
+  }
+});
+
+test("a longer workspace rule still wins when terminal bytes arrive one at a time", () => {
+  const cwd = "/private/var/folders/ab/host-cache/T/lab/repo";
+  const stream = new Scrubber([{ from: cwd, to: "/path/to/repo" }]).stream();
+  let out = "";
+  for (const byte of bytes(`${cwd}/x /var/folders/ab/host-cache/T/x`)) out += text(stream.push(Uint8Array.of(byte)));
+  expect(out + text(stream.flush())).toBe("/path/to/repo/x /path/to/tmp/x");
+});
+
 test("scrubbing replaces paths, addresses and OSC 7501 messages, and turns placeholders back for the agent", () => {
   const scrubber = new Scrubber([
     { from: "/tmp/lab/ws/repo", to: "/path/to/repo", reverse: true },

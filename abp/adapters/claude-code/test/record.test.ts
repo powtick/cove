@@ -40,15 +40,13 @@ test("a child's creation prompt settles before the recorder declines by label", 
 });
 
 test.each([
-  ["xcrun: cannot open '/private/var/folders/ab/user-123/T/xcrun_db-abc'", "xcrun: cannot open '/path/to/tmp/xcrun_db-abc'"],
-  ["cache file '/var/folders/ab/user-123\n  /T/xcrun_db-abc'", "cache file '/path/to/tmp\n  /T/xcrun_db-abc'"],
   ["ls -la /home/guessed-user/workspace", "ls -la /path/to/other-home/workspace"],
   ["wrapped\n/home/.claude", "wrapped\n/user/.claude"],
   ["cd /scratch/lab/claude/home/.claude", "cd /path/to/user/.claude"],
   ["ls -la /Users/example", "ls -la /path/to/other-home"],
   ["ls -la /Users/guessed-user/workspace", "ls -la /path/to/other-home/workspace"],
   ["ls -la /Users/someone/ 2>/dev/null", "ls -la /path/to/other-home/ 2>/dev/null"],
-])("the recorder hides per-user paths in commands and tool output (%s)", async (original, scrubbed) => {
+])("the recorder hides guessed home paths in commands (%s)", async (original, scrubbed) => {
   const { patterns } = await profile();
   const lab = agentLab("/scratch/lab", "claude");
   const rules = scrubRules(lab, { parent: "/scratch/run", cwd: "/scratch/run/repo" }, {});
