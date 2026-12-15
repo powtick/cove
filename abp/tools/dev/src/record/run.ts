@@ -750,6 +750,8 @@ export class Run {
       await this.snap("rewind-options");
       await this.choose(restore);
     }
+    // Reopening the thread can leave the transcript view quiet through a SessionEnd hook.
+    await this.waitScreenGone(view);
     await this.quiet(1500, 20_000).catch(() => undefined);
     await this.snap("rewound");
   }

@@ -15,6 +15,7 @@ import { parseCast, parseRawRecord } from "@agent-bridge/raw";
 import { Emulator } from "../src/record/emulator.js";
 import { ScrubbedFiles } from "../src/record/files.js";
 import { HOOK_TOKEN, Recorder } from "../src/record/recorder.js";
+import { Run } from "../src/record/run.js";
 import { normalizeHelp, Scrubber } from "../src/record/scrub.js";
 
 const dirs: string[] = [];
@@ -208,3 +209,26 @@ function atobAll(s: string): string {
     })
     .join("\n");
 }
+
+test("rewind waits for a quiet transcript view to close before recording the result", async () => {
+  const snapshots: string[] = [];
+  let screen = "Browsing transcript";
+  const run = {
+    agent: { dialect: { rewind: { view: /Browsing transcript/ } } },
+    screen: () => screen,
+    keys() {},
+    async quiet() {},
+    rec: {
+      until(_what: string, found: () => boolean) {
+        if (!found()) screen = "Conversation reverted to this point";
+        expect(found()).toBe(true);
+      },
+    },
+    waitScreenGone: Run.prototype.waitScreenGone,
+    snap() {
+      snapshots.push(screen);
+    },
+  } as unknown as Run;
+  await Run.prototype.rewindTo.call(run, "two");
+  expect(snapshots).toEqual(["Browsing transcript", "Conversation reverted to this point"]);
+});
