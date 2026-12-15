@@ -56,7 +56,7 @@ agy identifies launches from tool steps and matches deliveries by sender. Timers
 
 An individual stop uses the native id recorded at launch. Duplicate and clipped rows are safe to select when the full running list still corresponds to the same ordered ids. Direct messages require a unique top-level title. A direct message to an absent id fails with `unknown_subagent`. An indexed child with a missing or duplicate title or a nested location gives `invalid_target`.
 
-For child permissions Claude Code and Codex use hook identity. agy requires agreement between the approval banner and the blocked agent row. If the match is ambiguous the permission has no child attribution.
+For child permissions Claude Code and Codex use hook identity. The Claude Code recorder waits for the permission prompt to settle, selects the refusal by label and checks that the prompt closes. agy requires agreement between the approval banner and the blocked agent row. If the match is ambiguous the permission has no child attribution.
 
 ## Adding an agent
 

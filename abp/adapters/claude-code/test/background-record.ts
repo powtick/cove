@@ -254,10 +254,11 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         await r.submit(
           "Start a child with Agent named perm_child. Only this child should do this work: Use the Write tool to create proof.txt containing CHILD in the current directory. Do not use Bash. Wait for it. Do not retry if denied.",
         );
-        await r.waitScreen(/from the general-purpose agent|Do you want to create/i);
+        await r.waitScreen(/Do you want to create/i);
         await r.waitHook("PermissionRequest");
+        await r.quiet(600, 15_000).catch(() => undefined);
         await r.snap("owner");
-        r.keys("3");
+        await r.choose(/^No\b/i);
         await r.waitScreenGone(/Do you want to create/i);
       },
       "ask",

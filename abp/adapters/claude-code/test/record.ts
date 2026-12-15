@@ -155,7 +155,7 @@ export default function record(kit: RecordKit): RecordProfile {
     configFiles: (lab) => [settingsPath(lab.home)],
     configNoise: /numStartups|lastSessionId|tipsHistory|"last/,
     commandFile: (_lab, ws, name) => join(ws.cwd, ".claude", "commands", `${name}.md`),
-    ready: (screen) => /^❯/m.test(screen) && !/Do you want to|Enter to select|Esc to cancel/.test(screen),
+    ready: (screen) => /^❯/m.test(screen) && !/Do you want to|Enter to select|Esc to cancel/i.test(screen),
     nativeId: (payload) => (typeof payload.session_id === "string" ? payload.session_id : undefined),
     beforeCreate(r) {
       // Claude Code takes the bridge's session id as its own and refuses one an earlier recording in this home used.
@@ -201,7 +201,7 @@ export default function record(kit: RecordKit): RecordProfile {
       // Tab opens the amend field of the "Yes" option, where the instruction is typed.
       async amend(r, instruction) {
         r.keys("tab");
-        await r.rec.until("the amend field", () => /Yes, ?$|Yes,\s*$/m.test(r.screen()) || !/Tab to amend/.test(r.screen()), 5000).catch(() => undefined);
+        await r.rec.until("the amend field", () => /Yes, ?$|Yes,\s*$/m.test(r.screen()) || !/tab to amend/i.test(r.screen()), 5000).catch(() => undefined);
         await r.p().emulator.drained();
         await r.snap("amend");
         r.type(instruction);
