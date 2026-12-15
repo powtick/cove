@@ -18,7 +18,7 @@ import type {
   TaskRun,
   Topic,
 } from "@cove/backend/ops";
-import { agentsInPickerOrder, backgroundSummary } from "@cove/backend/ops";
+import { agentsInPickerOrder, agentUnavailableReasons, backgroundSummary } from "@cove/backend/ops";
 import type * as z from "zod";
 
 import { isoAt, MockError, type TopicLog, toJson } from "./protocol.js";
@@ -215,12 +215,30 @@ export function sessionOf(state: MockState, sessionId: string): MockSessionRecor
   return rec;
 }
 
-/** The device a handler needs a connected node on: `not_found` without one, `host_unreachable` while offline. */
+function requireNode(state: MockState, deviceId: string) {
+  const device = state.devices.get(deviceId);
+  if (!device?.node) throw new MockError("not_found", `device ${deviceId} has no node`);
+  return { device, node: device.node };
+}
+
+function checkOnline(node: NonNullable<Device["node"]>): void {
+  if (!node.online) throw new MockError("host_unreachable", "device node is offline");
+}
+
 export function requireOnlineNode(state: MockState, deviceId: string): Device {
-  const dev = state.devices.get(deviceId);
-  if (!dev?.node) throw new MockError("not_found", `device ${deviceId} has no node`);
-  if (!dev.node.online) throw new MockError("host_unreachable", "device node is offline");
-  return dev;
+  const { device, node } = requireNode(state, deviceId);
+  checkOnline(node);
+  return device;
+}
+
+/** Like the hub, check the cached probe before contacting the node. */
+export function requireLaunchAgent(state: MockState, deviceId: string, agent: string, externalAuth: boolean) {
+  const { device, node } = requireNode(state, deviceId);
+  const probe = node.agents.find((entry) => entry.agent === agent);
+  const reasons = probe ? agentUnavailableReasons(probe, externalAuth) : ["not_installed"];
+  if (!probe || reasons.length) throw new MockError("agent_unavailable", `agent ${agent} unavailable`, { agent, device: device.id, reasons });
+  checkOnline(node);
+  return { device, agentInfo: probe };
 }
 
 /** One session's list entry changed: numbers it and tells every connection watching `sessions`. */
@@ -404,9 +422,7 @@ export function nodeHost(device: Device): HostInfo["host"] {
 export function hostInfoOf(device: Device): HostInfo | undefined {
   if (!device.node) return undefined;
   const agents = device.node.agents.map((a) => {
-    const unavailableReasons: string[] = [];
-    if (!a.installed) unavailableReasons.push("not_installed");
-    else if (a.login.state === "required" || a.login.state === "expired") unavailableReasons.push("auth_required");
+    const unavailableReasons = agentUnavailableReasons(a);
     const config = mockAgentConfig(a.agent);
     return {
       id: a.agent,

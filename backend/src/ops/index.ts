@@ -45,6 +45,7 @@ export {
   PUSH_ESCALATE_MS,
   READ_TURNS_DEFAULT,
 } from "../shared/constants.js";
+export { agentUnavailableReasons } from "../shared/schemas/device.js";
 export { AppleBundleIdSchema, AppleTeamIdSchema, PushBodySchema, PushKindSchema, PushLocationSchema, PushMessageSchema } from "../shared/schemas/push.js";
 export { ABP_POLICY, type AbpMethod, type AbpPolicy, isCliAbpMethod, type Stamp } from "./abp-policy.js";
 export { agentFileCheck } from "./agent-file-check.js";

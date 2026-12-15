@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ClientEngine, type ClientOutput } from "@agent-bridge/client";
-import type { JsonValue } from "@agent-bridge/protocol";
+import { isJsonObject, type JsonValue } from "@agent-bridge/protocol";
 import { CLIENT_ROUTES, COVE_API_VERSION, OPS, type OpName, parseConnectLink, SESSION_EVENT_TYPES, workspacePageToken } from "@cove/backend/ops";
 
 import { buildFixtureBundle, MOCK_DEFAULTS, MockHub, SCENARIO_NAMES } from "../src/index.js";
@@ -67,6 +67,40 @@ function connectEngine(hub: MockHub, token: string = MOCK_DEFAULTS.defaultToken)
 }
 
 describe("mock-hub complete OPS coverage", () => {
+  test("launch errors identify the agent, target and probe reason on the wire", async () => {
+    const hub = new MockHub({ now: () => FIXED_NOW });
+    const client = connectEngine(hub);
+    await client.init();
+    const device = MOCK_DEFAULTS.deviceMiniId;
+    const agent = "claude-code";
+    const node = hub.state.devices.get(device)?.node;
+    const probe = node?.agents.find((entry) => entry.agent === agent);
+    const provider = [...hub.state.providers.values()].find((entry) => entry.agent === agent);
+    if (!node || !probe || !provider) throw new Error("missing fixture agent or provider");
+    const place = { worktree: "0190a8f0-0000-7000-8000-000000000101" };
+    const create = (request_id: string, service?: string) => client.call((e) => e.request("_cove/session/create", { device, agent, request_id, place, ...(service && { service }) }));
+    const opened = await create("open");
+    if (!opened.ok) throw new Error(opened.error.message);
+    const session = OPS["session/create"].result.parse(opened.value).session.id;
+    const unavailable = (reason: string) => ({ ok: false, error: { data: { name: "agent_unavailable", device, agent, reasons: [reason] } } });
+
+    probe.login.state = "expired";
+    node.online = false;
+    expect(await create("expired")).toMatchObject(unavailable("auth_required"));
+    expect(await create("offline", provider.id)).toMatchObject({ ok: false, error: { data: { name: "host_unreachable" } } });
+    const preview = await client.call((e) => e.request("session/fork", { session, preview: true }));
+    if (!preview.ok || !isJsonObject(preview.value) || typeof preview.value.token !== "string") throw new Error("missing fork token");
+    const token = preview.value.token;
+    expect(await client.call((e) => e.request("session/fork", { session, token, idempotency_key: "fork" }))).toMatchObject(unavailable("auth_required"));
+    hub.state.sessions.get(session)!.archived_at = new Date(FIXED_NOW).toISOString();
+    expect(await client.call((e) => e.request("_cove/session/resume", { session, request_id: "resume" }))).toMatchObject(unavailable("auth_required"));
+
+    node.online = true;
+    expect(await create("external", provider.id)).toMatchObject({ ok: true });
+    probe.installed = false;
+    expect(await create("missing", provider.id)).toMatchObject(unavailable("not_installed"));
+  });
+
   test("subscription menus page reported models and keep an empty group for an agent with no models", () => {
     const hub = new MockHub({ now: () => FIXED_NOW });
     const device = MOCK_DEFAULTS.deviceMiniId;
