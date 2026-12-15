@@ -10,6 +10,39 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-16
+
+### Added
+
+- `cove` CLI errors end with a `hint:` line (a `hint` field with `--json`) that says what to do next, and
+  print the reasons an agent cannot run.
+- The hub and node log connection events: control connections opening and closing, and why the aggregator
+  closed a client, a leg or an upstream.
+
+### Changed
+
+- Session status sits at the end of each row on both clients, as a color or a spinner with no text: a turning
+  arc while running, an amber dot when the session needs you, red after an error, green when it finished and
+  you have not looked yet. A seen session shows nothing and fades its agent mark; an unreachable device shows
+  a hollow ring. Rows no longer show a time.
+- Creating, resuming or forking a session without a model service fails at once with `agent_unavailable`
+  when the agent is not installed or not signed in on that device, before any worktree is created. Cove never
+  reuses the calling session's service; pass `--service` to use one.
+
+### Fixed
+
+- Switching back to a recent conversation on desktop and iPhone shows its history at once, keeps the reading
+  position and replays only the events missed meanwhile.
+- A session whose create acknowledgement was lost is recovered from its hosted summary: it shows up in
+  `cove ls` and `cove get`, and `cove request get` returns it.
+- The hub answers pings on its internal aggregator connection, which was closed after 60 idle seconds.
+- `cove worktree rm <name>` finds the worktree by name in the current repository.
+- Piped CLI output, such as `cove get --json | jq`, is no longer cut off at about 64 KB.
+- On iPhone, joining a domain from Devices now returns to the new domain's home screen after pairing.
+- The iPhone app no longer drops its hub connection when one message is over 1 MiB; it accepts messages up
+  to the hub's 32 MiB limit.
+- Completed and cleared goals no longer stay above the composer, for every agent.
+
 ## [0.1.2] - 2026-12-15
 
 ### Added
