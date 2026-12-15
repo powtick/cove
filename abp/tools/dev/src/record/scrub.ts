@@ -57,6 +57,7 @@ const PLACEHOLDER_EMAIL = /no-?reply|@(?:[A-Za-z0-9-]+\.)*(?:example\.(?:com|org
 /** OSC 7501 with its body and terminator. */
 const OSC7501 = /\x1b\]7501;([^\x07\x1b]*)(\x07|\x1b\\)/g;
 const OSC7501_START = "\x1b]7501;";
+const WRAPPED_HOME = "/home/";
 
 function b64decode(value: string): string | undefined {
   const bytes = base64Decode(value);
@@ -92,10 +93,11 @@ export class Scrubber {
       .filter((r) => r.reverse)
       .map((r) => ({ from: binary(r.to), to: binary(r.from) }))
       .sort((a, b) => b.from.length - a.from.length);
-    this.#maxFrom = Math.max(1, ...this.#rules.map((r) => r.from.length), OSC7501_START.length);
-    // Every proper prefix of a rule or the OSC start: a chunk ending in one of them may still complete a match.
+    const starts = [...this.#rules.map((r) => r.from), OSC7501_START, WRAPPED_HOME];
+    this.#maxFrom = Math.max(...starts.map((s) => s.length));
+    // A chunk ending in a proper prefix may still complete a match.
     this.#tails = new Set<string>();
-    for (const from of [...this.#rules.map((r) => r.from), OSC7501_START]) {
+    for (const from of starts) {
       for (let n = 1; n < from.length; n++) this.#tails.add(from.slice(0, n));
     }
   }
@@ -105,6 +107,8 @@ export class Scrubber {
     let out = text;
     for (const r of this.#rules) if (out.includes(r.from)) out = out.split(r.from).join(r.to);
     for (const p of this.#patterns) out = out.replace(p.pattern, p.to);
+    // Match guessed Linux home names before replacing the home fragment of a wrapped lab path.
+    out = out.replaceAll(WRAPPED_HOME, "/user/");
     out = out.replace(EMAIL, (m) => (PLACEHOLDER_EMAIL.test(m) ? m : "user@example.com"));
     return out.replace(OSC7501, (_m, body: string, end: string) => `\x1b]7501;${this.#oscBody(body)}${end}`);
   }

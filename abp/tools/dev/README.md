@@ -153,6 +153,8 @@ The `set-model` and `set-effort` scenarios send their prompt on the recording pr
 
 The Codex `apply-patch` scenario checks the actual files in the scratch workspace before continuing to the binary attempt. A `FileChange` record alone can describe a failed write. Use a lab that supports workspace writes under isolation. On macOS, nested sandbox policies can prevent the inner patch helper from writing even in the lab. The recording must retain external isolation.
 
+Exact workspace and home replacements run before profile patterns. The recorder then replaces any remaining `/home/` fragments from wrapped lab paths.
+
 Profiles can add named scenarios or supply their own version of a standard one in `scenarios`. The same list drives `--list`, a named recording and a full run. The background scenarios use `mkfifo` in the disposable workspace. The recorder waits for a tool, hook or picker to show that work is active before releasing each reader. In `background-multiple`, the snapshot after the first foreground turn shows two live commands. The transcript then records both results. A profile may also exercise cancellation from the native picker, with the selected row checked before a key is sent.
 
 | Piece | How |

@@ -239,8 +239,6 @@ export function scrubRules(lab: AgentLab, ws: Workspace, secrets: Readonly<Recor
     { from: hostname(), to: "example-host" },
     { from: release(), to: "6.0.0-generic" },
     ...(hostZone() ? [{ from: hostZone()!, to: "Etc/UTC" }] : []),
-    // What is left of a lab path that a TUI wrapped over two lines (the isolated home is a directory named `home`).
-    { from: "/home/", to: "/user/" },
     ...extra,
   ];
   for (const [name, value] of Object.entries(secrets)) {

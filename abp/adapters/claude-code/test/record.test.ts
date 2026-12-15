@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import { agentLab, scrubRules } from "../../../tools/dev/src/record/lab.js";
 import type { Run } from "../../../tools/dev/src/record/profile.js";
 import { recordProfiles } from "../../../tools/dev/src/record/profiles.js";
+import { Scrubber } from "../../../tools/dev/src/record/scrub.js";
 
 async function profile() {
   return (await recordProfiles()).find((p) => p.adapter.id === "claude-code")!;
@@ -37,10 +39,19 @@ test("a child's creation prompt settles before the recorder declines by label", 
   expect(calls).toEqual(["hook", "settled", "No", "closed"]);
 });
 
-test("xcrun errors in tool output hide the macOS per-user temporary path", async () => {
+test.each([
+  ["xcrun: cannot open '/private/var/folders/ab/user-123/T/xcrun_db-abc'", "xcrun: cannot open '/path/to/tmp/xcrun_db-abc'"],
+  ["ls -la /home/guessed-user/workspace", "ls -la /path/to/other-home/workspace"],
+  ["wrapped\n/home/.claude", "wrapped\n/user/.claude"],
+  ["cd /scratch/lab/claude/home/.claude", "cd /path/to/user/.claude"],
+  ["ls -la /Users/example", "ls -la /path/to/other-home"],
+  ["ls -la /Users/guessed-user/workspace", "ls -la /path/to/other-home/workspace"],
+  ["ls -la /Users/someone/ 2>/dev/null", "ls -la /path/to/other-home/ 2>/dev/null"],
+])("the recorder hides per-user paths in commands and tool output (%s)", async (original, scrubbed) => {
   const { patterns } = await profile();
-  const original = "xcrun: cannot open '/private/var/folders/ab/user-123/T/xcrun_db-abc'";
-  expect(patterns?.reduce((s, { pattern, to }) => s.replace(pattern, to), original)).toBe("xcrun: cannot open '/path/to/tmp/xcrun_db-abc'");
+  const lab = agentLab("/scratch/lab", "claude");
+  const rules = scrubRules(lab, { parent: "/scratch/run", cwd: "/scratch/run/repo" }, {});
+  expect(new Scrubber(rules, patterns).text(original)).toBe(scrubbed);
 });
 
 test("a Stop hook can arrive while the terminal still interprets Ctrl-C as interrupt", async () => {
