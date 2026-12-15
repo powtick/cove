@@ -31,7 +31,7 @@ test("help and the skill explain each command, operation, fixed error and its re
       if (spec.human_only) expect(row).toMatch(/Human in App|Owner CLI/);
     }
     expect(doc).toContain('{key="backup", value, version} or {key="connection", value, version}');
-    expect(doc).toContain("--service selects a provider by ID or exact name for this agent");
+    expect(doc).toContain("Without it, Cove uses the agent's own login on the target device and never inherits the caller's service.");
     expect(doc).toContain("--service with a provider ID or exact name for the archived agent");
     for (const name of CLI_ABP_METHODS) expect(doc).toContain("| `" + name + "` | CLI (ABP)");
     const identityError = doc.split("\n").find((line) => line.startsWith("| `invalid_credentials` |"));
