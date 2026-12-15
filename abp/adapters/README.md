@@ -27,7 +27,7 @@ Claude Code can record a steer as a `queued_command` with a string or with text 
 
 Codex marks a verified patch rejection as a failed edit even if the surrounding script catches the error and exits successfully.
 
-The Codex question recording checks both `request_user_input_async` followed by a normal prompt and a numbered question from `message_user`. Pressing a number submits the selected answer immediately.
+The Codex question recording checks both `request_user_input_async` followed by a normal prompt and a numbered question from `message_user`. Pressing a number submits the selected answer immediately. The decoder pairs the nested question and its answer by hook call id, even when the highlighted row never changes.
 
 The Codex recording profile sets low effort for both default and Plan mode. It verifies the model and effort on the Plan mode status line, including when it wraps. For macOS recordings the outer sandbox denies reads of the real home and confines file writes to the temporary lab. Only under this policy does Codex run ordinary commands without a nested sandbox. Approval scenarios still use read-only mode. The nested sub-agent recording waits for the parent to finish its report after both children stop. The command-list recording waits for a slash in the input box and removes it with one Backspace before running `/ps`. The background terminal hint mentions `/ps` even when the menu is closed.
 

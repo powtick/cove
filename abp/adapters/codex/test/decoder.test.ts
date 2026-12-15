@@ -337,6 +337,39 @@ describe("interactions", () => {
     expect(client.interactions[0]).toMatchObject({ state: "cancelled", resolution: { outcome: "cancelled", cancel_reason: "interrupted" } });
   });
 
+  test("nested questions use the actual answer even when the hook precedes its cell and the screen still highlights Cat", () => {
+    const input = { questions: [{ id: "pet", question: "Which pet?", options: [{ label: "Cat" }, { label: "Dog" }] }] };
+    for (const early of [false, true]) {
+      const log = meta(new Log())
+        .event({ type: "task_started", turn_id: "t1" })
+        .line("response_item", { type: "custom_tool_call", name: "exec", call_id: "previous", input: "text(ALL_TOOLS)" })
+        .line("response_item", { type: "custom_tool_call_output", call_id: "previous", output: "Script completed" });
+      const hook = { turn_id: "t1", tool_name: "request_user_input", tool_use_id: "exec-pet", tool_input: input };
+      if (early) log.hook("PreToolUse", hook);
+      log.line("response_item", { type: "custom_tool_call", name: "exec", call_id: "cell", input: "await tools.message_user__request_user_input(args)" });
+      if (!early) log.hook("PreToolUse", hook);
+      const dialog = {
+        kind: "question",
+        rule: "question@2",
+        selected: "cat",
+        options: [
+          { id: "cat", label: "Cat" },
+          { id: "dog", label: "Dog" },
+        ],
+      };
+      log.records.push({ seq: log.records.length + 1, channel: "screen", data: { text: JSON.stringify({ dialog }) } } as RawRecord);
+      const pending = decode(log.records).interactions;
+      expect(pending).toHaveLength(1);
+      expect(pending[0]).toMatchObject({ tool_call: "cell", kind: "question", state: "pending", questions: [{ id: "pet", text: "Which pet?" }] });
+      log.hook("PostToolUse", { ...hook, tool_response: JSON.stringify({ answers: { pet: { answers: ["Dog"] } } }) });
+      log.line("response_item", { type: "custom_tool_call_output", call_id: "cell", output: "Script completed" });
+      const result = decode(log.records);
+      expect(result.interactions[0]?.resolution).toMatchObject({ outcome: "answered", answers: [{ question: "pet", options: ["dog"] }] });
+      expect(result.items.find((i) => i.id === "cell")?.body).toMatchObject({ kind: "question", interaction: pending[0]!.id, status: "completed" });
+      expect(result.items.find((i) => i.id === "previous")?.body).not.toHaveProperty("interaction");
+    }
+  });
+
   test("a question's answers: an option by its label, free text as the note of the last option", () => {
     const args = {
       questions: [

@@ -90,7 +90,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.5";
+export const DECODER_VERSION = "1.1.6";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -251,7 +251,7 @@ class CodexDecoder implements Decoder {
   readonly #stopping = new Map<string, number | undefined>();
   #pendingStop: Map<string, number | undefined> | undefined;
   #exiting = false;
-  readonly #earlyCommands = new Map<string, { turn: string | undefined; agent: string | undefined; name: "Bash" | "apply_patch"; command: string; seq: number }>();
+  readonly #earlyTools = new Map<string, { turn: string | undefined; agent: string | undefined; seq: number } & ({ name: "Bash" | "apply_patch"; command: string } | { name: "request_user_input" })>();
   /** Nested tool call id → the cell that made it. */
   #inner = new Map<string, string>();
   /** A cell that still runs, by its cell id → its call. */
@@ -624,9 +624,16 @@ class CodexDecoder implements Decoder {
     const known = this.#inner.get(id);
     let tool = known !== undefined ? this.#tools.get(known) : /^exec-/.test(id) ? this.#cellFor(str(payload.turn_id), agent) : this.#tools.get(id);
     // The hook can precede the cell's rollout record. Never bind it to an already closed cell.
-    if ((name === "Bash" || name === "apply_patch") && command && /^exec-/.test(id) && !known && tool?.status !== "running" && tool?.status !== "pending") {
-      this.#earlyCommands.set(id, { turn: str(payload.turn_id), agent, name, command, seq: record.seq });
-      tool = undefined;
+    const nestedQuestion = name === "request_user_input" && agent === undefined && id.startsWith("exec-");
+    if (id.startsWith("exec-") && !known && tool?.status !== "running" && tool?.status !== "pending") {
+      const pending = { turn: str(payload.turn_id), agent, seq: record.seq };
+      if ((name === "Bash" || name === "apply_patch") && command) this.#earlyTools.set(id, { ...pending, name, command });
+      if (nestedQuestion) this.#earlyTools.set(id, { ...pending, name });
+      if (this.#earlyTools.has(id)) tool = undefined;
+    }
+    if (nestedQuestion) {
+      const turn = tool?.turn ?? this.#turnFor(record, at, str(payload.turn_id));
+      this.#question(id, turn, tool, this.#questions(input ?? null), record, at);
     }
     this.#lastPre = { inner: id, agent, ...(tool ? { call: tool.id } : {}), ...(command !== undefined ? { command } : {}) };
     if (!tool) return;
@@ -635,7 +642,7 @@ class CodexDecoder implements Decoder {
     if (/^exec-/.test(id) && !tool.inner.has(id)) {
       this.#inner.set(id, tool.id);
       tool.inner.set(id, { tool: name, ...(command !== undefined && name === "Bash" ? { command } : {}), done: false });
-      if (name !== "Bash" && name !== "apply_patch" && tool.calls.length === 0) tool.title = name;
+      if (!nestedQuestion && name !== "Bash" && name !== "apply_patch" && tool.calls.length === 0) tool.title = name;
       changed = true;
     }
     if (name === "apply_patch" && command && this.#hookPatch(tool, command)) changed = true;
@@ -651,6 +658,8 @@ class CodexDecoder implements Decoder {
     if (id === undefined) return;
     const call = this.#inner.get(id) ?? (this.#tools.has(id) ? id : undefined);
     const tool = call === undefined ? undefined : this.#tools.get(call);
+    // The number key can submit a question before the screen ever highlights the chosen row.
+    if (payload.tool_name === "request_user_input" && id.startsWith("exec-") && typeof payload.tool_response === "string") this.#answered(`question-${id}`, payload.tool_response, at);
     // The goal tool says the goal's new state.
     if (str(payload.tool_name) === "update_goal") this.#goalFrom(obj(obj(payload.tool_response)?.goal), at, record);
     if (!tool) return;
@@ -1167,14 +1176,22 @@ class CodexDecoder implements Decoder {
     for (const call of calls) {
       if (call.tool === "apply_patch" && call.patch !== undefined) this.#applyPatchDiffs(tool, call.patch);
     }
-    for (const [inner, pre] of this.#earlyCommands) {
+    for (const [inner, pre] of this.#earlyTools) {
       if (name !== "exec" || pre.agent !== actor.id || (turnId && pre.turn && pre.turn !== turnId)) continue;
-      this.#earlyCommands.delete(inner);
+      this.#earlyTools.delete(inner);
       this.#inner.set(inner, id);
       tool.inner.set(inner, { tool: pre.name, ...(pre.name === "Bash" && { command: pre.command }), done: false });
       if (pre.name === "apply_patch") {
         tool.records.unshift(pre.seq);
         this.#hookPatch(tool, pre.command);
+      }
+      if (pre.name === "request_user_input") {
+        const question = this.#core.interaction(`question-${inner}`);
+        if (question) {
+          tool.records.unshift(pre.seq);
+          this.#linkQuestion(tool, question.id, question.questions ?? []);
+          this.#updateInteraction({ ...question, tool_call: id });
+        }
       }
       const permission = this.#core.interaction(`perm-${inner}`);
       if (permission && !permission.tool_call) {
@@ -1224,7 +1241,7 @@ class CodexDecoder implements Decoder {
   }
 
   #cellEnded(tool: ToolState, result: ReturnType<typeof cellOutput>, at: string): void {
-    if (tool.interaction !== undefined && result.state !== "aborted") this.#settle(tool.interaction, "allowed", at);
+    if (tool.interaction !== undefined && result.state !== "aborted" && this.#core.interaction(tool.interaction)?.kind === "permission") this.#settle(tool.interaction, "allowed", at);
     tool.ended_at = at;
     // A caught verification error produces no FileChange or PostToolUse. The outer script can still finish successfully.
     const rejectedPatch =
@@ -1285,7 +1302,7 @@ class CodexDecoder implements Decoder {
         const questions = this.#questions(args);
         if (questions[0]) tool.title = shorten(`Ask: ${questions[0].text}`, 200);
         this.#showTool(tool);
-        if (actor.kind === "agent") this.#question(tool, questions, record, at);
+        if (actor.kind === "agent") this.#question(id, turn, tool, questions, record, at);
         return;
       }
       case "spawn_agent": {
@@ -1335,7 +1352,7 @@ class CodexDecoder implements Decoder {
     tool.status = "completed";
     tool.ended_at = at;
     tool.output = text;
-    if (tool.name === "request_user_input") this.#answered(tool, text, at);
+    if (tool.name === "request_user_input") this.#answered(tool.interaction, text, at);
     this.#showTool(tool);
   }
 
@@ -1900,20 +1917,26 @@ class CodexDecoder implements Decoder {
     });
   }
 
-  #question(tool: ToolState, questions: Question[], record: RawRecord, at: string): void {
-    const id = `question-${tool.id}`;
-    if (this.#core.hasInteraction(id) || questions.length === 0) return;
+  #linkQuestion(tool: ToolState, id: string, questions: readonly Question[]): void {
+    tool.kind = "question";
     tool.interaction = id;
+    if (questions[0]) tool.title = shorten(`Ask: ${questions[0].text}`, 200);
+  }
+
+  #question(call: string, turn: string, tool: ToolState | undefined, questions: Question[], record: RawRecord, at: string): void {
+    const id = `question-${call}`;
+    if (this.#core.hasInteraction(id) || questions.length === 0) return;
+    if (tool) this.#linkQuestion(tool, id, questions);
     this.#openInteraction(
       {
         id,
         occurrence: "",
         rev: 1,
-        turn: tool.turn,
+        turn,
         kind: "question",
         title: questions[0]!.header ?? "Question",
         prompt: questions[0]!.text,
-        tool_call: tool.id,
+        ...(tool && { tool_call: tool.id }),
         options: [],
         questions,
         state: "pending",
@@ -1926,8 +1949,7 @@ class CodexDecoder implements Decoder {
   }
 
   /** The answers of `request_user_input`: `{"answers": {"<question id>": {"answers": ["<label>", "user_note: …"]}}}`. */
-  #answered(tool: ToolState, text: string, at: string): void {
-    const id = tool.interaction;
+  #answered(id: string | undefined, text: string, at: string): void {
     const interaction = id === undefined ? undefined : this.#core.interaction(id);
     if (!interaction || !interactionOpen(interaction.state)) return;
     let given: JsonObject | undefined;

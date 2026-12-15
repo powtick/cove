@@ -738,7 +738,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           25
@@ -763,7 +763,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           27
@@ -814,7 +814,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           30,
@@ -854,7 +854,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           41,
@@ -880,7 +880,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "hook",
         "records": [
           75
@@ -935,7 +935,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           77,
@@ -966,7 +966,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           98
@@ -991,7 +991,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           104
@@ -1052,7 +1052,7 @@
       "created_at": "2026-12-12T23:31:32.911Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "hook",
         "records": [
           75

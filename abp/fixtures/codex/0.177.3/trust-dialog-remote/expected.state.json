@@ -638,7 +638,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "screen",
         "records": [
           3
@@ -684,7 +684,7 @@
       "created_at": "2026-12-12T23:29:38.640Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "screen",
         "records": [
           3

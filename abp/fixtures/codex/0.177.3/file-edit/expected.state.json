@@ -725,7 +725,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           25
@@ -777,7 +777,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           28,
@@ -832,7 +832,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           38,
@@ -860,7 +860,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           48
@@ -886,7 +886,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           65
@@ -911,7 +911,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           67
@@ -962,7 +962,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           70,
@@ -991,7 +991,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           80
