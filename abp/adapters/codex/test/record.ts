@@ -329,11 +329,27 @@ export default function record(kit: RecordKit): RecordProfile {
       question: {
         planMode: true,
         several: true,
-        async withoutPicker(r) {
-          await r.ask("Use your request_user_input tool to ask me one question: which color do I prefer, with the options Red and Blue. Then reply with my answer only.", "asked");
+        async atTerminal(r) {
+          const end = await r.turn("Use request_user_input_async directly to ask me which color I prefer, Red or Blue. No other tools. End your turn after asking.", { blocked: true });
+          if (end === "blocked") throw new Error("expected an asynchronous question");
           await kit.background.observed(r, /"name":"request_user_input_async"/);
+          await r.quiet();
+          await r.snap("asked");
           await r.ask("Blue", "answered");
-          r.note("request_user_input_async was accepted without a numbered terminal dialog. The answer was typed as an ordinary prompt.");
+          r.note("request_user_input_async accepted the question. The answer was typed as an ordinary prompt.");
+
+          const picker = await r.turn("Use exec to call tools.message_user__request_user_input to ask me which pet I prefer, Cat or Dog. Wait for the answer and reply with it only.", {
+            blocked: true,
+          });
+          if (picker !== "blocked") throw new Error("expected a numbered question");
+          await r.waitScreen(/Question 1\/1.*unanswered/i);
+          await r.quiet();
+          await r.snap("question");
+          const mark = r.oscMark();
+          await r.choose(/^Dog\b/);
+          await r.waitScreenGone(/Question 1\/1.*unanswered/i);
+          await r.afterAnswer(mark, "picked");
+          r.note("message_user showed a numbered question. Pressing the number next to Dog submitted the answer.");
         },
       },
       dialogShown: (screen) => /^\s*[❯›>]?\s*\d+\.\s+\S/m.test(screen) || /\(y\)|Press enter|enter Confirm|Enter to/i.test(screen),

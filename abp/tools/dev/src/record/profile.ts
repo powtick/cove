@@ -128,8 +128,8 @@ export interface Dialect {
     readonly planMode?: boolean;
     readonly multi?: boolean;
     readonly several?: boolean;
-    /** How to answer if this version asks without a client interaction or a terminal picker. */
-    readonly withoutPicker?: (r: Run) => Promise<void>;
+    /** How to answer when the agent has multiple ways to ask and the client cannot answer. */
+    readonly atTerminal?: (r: Run) => Promise<void>;
   };
   /** Sends a multi-select question's answers (the agent's own way: a submit tab, a key). Default: Enter. */
   submitMulti?(r: Run): Promise<void>;

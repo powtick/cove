@@ -100,3 +100,48 @@ test("only the lab-only sandbox can replace the nested Codex sandbox for ordinar
   expect(codex.args(ws, { permissions: "allow" }, { labOnly: true })).toContain("danger-full-access");
   expect(codex.args(ws, { permissions: "ask" }, { labOnly: true })).toContain("read-only");
 });
+
+test("Codex answers an asynchronous question by prompt and a nested question by its numbered choice", async () => {
+  const profile = (await recordProfiles()).find((p) => p.adapter.id === "codex")!;
+  const actions: string[] = [];
+  const run = {
+    main: "main",
+    agent: { dialect: { question: profile.dialect.question } },
+    launch() {},
+    ready() {},
+    planMode() {},
+    offers: () => false,
+    exit() {},
+    rec: {
+      outputs: [{ type: "store_raw", session: "main", record: { channel: "transcript", data: { text: '{"name":"request_user_input_async"}' } } }],
+      until(_description: string, found: () => boolean) {
+        expect(found()).toBe(true);
+      },
+    },
+    turn(text: string, { blocked }: { blocked: boolean }) {
+      expect(blocked).toBe(true);
+      return text.includes("request_user_input_async") ? "done" : "blocked";
+    },
+    quiet() {},
+    snap() {},
+    note() {},
+    ask(answer: string) {
+      actions.push(answer);
+    },
+    oscMark: () => 7,
+    choose(re: RegExp) {
+      for (const label of ["Cat", "Dog"]) if (re.test(label)) actions.push(label);
+    },
+    waitScreen(re: RegExp) {
+      expect(re.test("Question 1/1 (1 unanswered)\n› 2. Dog   Select Dog")).toBe(true);
+    },
+    waitScreenGone(re: RegExp) {
+      expect(re.test("Question 1/1 (1 unanswered)")).toBe(true);
+    },
+    afterAnswer(mark: number) {
+      actions.push(`answered ${mark}`);
+    },
+  } as unknown as Run;
+  await SCENARIOS.find((s) => s.name === "question")!.run(run);
+  expect(actions).toEqual(["Blue", "Dog", "answered 7"]);
+});

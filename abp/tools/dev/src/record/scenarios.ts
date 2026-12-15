@@ -356,8 +356,8 @@ export const SCENARIOS: readonly Scenario[] = [
         await r.exit();
         return;
       }
-      if (question?.withoutPicker) {
-        await question.withoutPicker(r);
+      if (question?.atTerminal) {
+        await question.atTerminal(r);
         await r.exit();
         return;
       }
