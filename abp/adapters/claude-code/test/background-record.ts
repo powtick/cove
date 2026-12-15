@@ -1,5 +1,11 @@
 import type { RecordKit, Run, Scenario } from "../../../tools/dev/src/record/profile.js";
 
+async function closePicker(r: Run) {
+  const close = /esc to close/i;
+  if (close.test(r.screen())) r.keys("escape");
+  await r.waitScreenGone(close);
+}
+
 async function details(r: Run, title: RegExp) {
   await r.submit("/tasks");
   await r.waitScreen(/x to stop/i);
@@ -26,8 +32,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await r.submit(`/tasks ${tasks[0]!.id}`);
       await r.rec.until("native task view", () => /x to stop|Unknown (?:command|skill)/.test(r.screen()), 10000);
       await r.snap("id-probe");
-      if (/Esc to close/.test(r.screen())) r.keys("escape");
-      await r.waitScreenGone(/Esc to close/);
+      await closePicker(r);
       await details(r, /3 shells/);
       r.keys("down");
       await r.waitScreen(/⏺ cat .*running[\s\S]*❯ ⏺ cat/);
@@ -36,8 +41,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       r.keys("x");
       await r.waitScreenGone(/3 shells/);
       await r.snap("stop-second");
-      r.keys("escape");
-      await r.waitScreenGone(/Esc to close/);
+      await closePicker(r);
     }),
     terminate(async (r) => {
       pipe(r, "gate");
@@ -50,8 +54,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       r.keys("x");
       await r.waitScreenGone(/3 shells/);
       await r.snap("stop-newest");
-      r.keys("escape");
-      await r.waitScreenGone(/Esc to close/);
+      await closePicker(r);
       await r.snap("closed");
     }),
     capture("background-truncated", "Three shell rows with the same visible prefix. Stop the middle task from the list.", async (r) => {
@@ -81,8 +84,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       r.keys("x");
       await r.waitScreenGone(/3 shells/);
       await r.snap("stop-one");
-      if (/Esc to close/.test(r.screen())) r.keys("escape");
-      await r.waitScreenGone(/Esc to close/);
+      await closePicker(r);
       await r.snap("closed");
       await observed(r, /<status>killed/);
     }),
@@ -96,7 +98,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           r.keys("x");
           await r.waitScreenGone(/2 shells/);
           await r.snap("stop-one");
-          if (/Esc to close/.test(r.screen())) r.keys("escape");
+          await closePicker(r);
           await (selected.includes("signal-a") ? second : first)();
           await prompt(r, "Report the status of these two tasks in one line without launching more work.", "stopped");
           return;
@@ -154,7 +156,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           r.keys("x");
           await r.waitScreenGone(/x to stop/i);
           await r.snap("cancelled");
-          if (/Esc to close/.test(r.screen())) r.keys("escape");
+          await closePicker(r);
           await prompt(r, "Only reply OK.", "notice");
           return;
         }

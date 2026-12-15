@@ -160,6 +160,7 @@ test("lowercase task hints still guard parent input on a history row", () => {
 });
 
 test.each([
+  ["background-id-probe", 1, ["004-picker", "005-second", "006-stop-second", "007-final"], [["down"], ["x"], ["escape"], "done"]],
   ["background-truncated", 1, ["003-picker", "004-second", "005-stop-one", "006-closed"], [["down"], ["x"], ["escape"], "done"]],
   ["background-terminate", 2, ["003-picker", "004-stop-newest", "005-closed"], [["x"], ["escape"], "done"]],
 ] satisfies [string, number, string[], (string[] | "done")[]][])("the launch id selects the exact %s shell without opening a detail", (scenario, index, frames, expected) => {
