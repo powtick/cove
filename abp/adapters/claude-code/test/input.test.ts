@@ -183,6 +183,14 @@ describe("answers", () => {
     ]);
   });
 
+  test("a lowercase permission footer still allows a reply by key after the hook expires", () => {
+    const dialog = edited("permission", /Esc to cancel · Tab to amend/, "tab to amend · esc to cancel");
+    expect(parseScreen(dialog).dialog).toEqual(parseScreen(screen("permission")).dialog);
+    const deny = permissionOptions.find((o) => o.kind === "deny")!;
+    const reply = input.respond!(ctx(), { interaction: interaction("permission", permissionOptions), option: deny.id });
+    expect(acts(reply.step(obs(dialog)))).toEqual(["keys:4"]);
+  });
+
   test("DialogGone: a dialog no longer on screen, or another one, is never answered", () => {
     const perm = interaction("permission", permissionOptions);
     const yes = permissionOptions.find((o) => o.kind === "allow_once")!;

@@ -263,6 +263,20 @@ describe("a client's answer", () => {
 
 describe("screen rules", () => {
   test.each([
+    [" ☐ Color", "Enter to select · ↑/↓ to navigate · Esc to cancel", "Type something.", "single"],
+    ["  Ask · Color", "↑/↓ to navigate · enter to select · esc to cancel", "Type something else", "single"],
+    ["  Ask · Color", "↑/↓ to navigate · space to toggle · esc to cancel", "Type something else", "multi"],
+    ["  Ask  Pet   Color   Submit", "↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel", "Type something else", "single"],
+  ])("recovers the visible question and its free-text choice from %s (%s)", (header, footer, other, mode) => {
+    const box = mode === "multi" ? "[ ] " : "";
+    const lines = [header, "  Do you want to choose a color?", `  ❯ 1. ${box}Blue`, `    2. ${box}${other}`, footer];
+    const styles = [header.endsWith("Submit") ? [{ start: header.indexOf("Color") - 1, length: 7, inverse: true }] : []];
+    const { dialog } = parseScreen({ cols: 100, rows: lines.length, lines, styles, cursor: { row: 2, col: 2 } });
+    expect(dialog?.questions).toEqual([{ id: "q1", header: "Color", text: "Do you want to choose a color?", mode, options: [{ id: "blue", label: "Blue" }], allow_other: true }]);
+    expect(dialog?.options.map((o) => o.id)).toEqual(["blue"]);
+  });
+
+  test.each([
     ["permission-allow", "permission", "Do you want to proceed?"],
     ["plan-approval", "plan_approval", "Claude has written up a plan and is ready to execute. Would you like to proceed?"],
     ["question", "question", "Which color do you prefer?"],
@@ -320,7 +334,7 @@ describe("screen rules", () => {
     const dialog = screens("permission-allow")
       .map(parseScreen)
       .find((s) => s.dialog)?.dialog;
-    expect(dialog?.rule).toBe("permission@3");
+    expect(dialog?.rule).toBe("permission@4");
     expect(dialog?.options.map((o) => [o.id, o.kind, o.persists === true, o.keys])).toEqual([
       ["yes", "allow_once", false, ["1"]],
       ["yes_and_always_allow_access_to_path_to_repo_from_this_project", "allow_always", true, ["2"]],

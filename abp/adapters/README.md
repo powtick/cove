@@ -17,6 +17,8 @@ Claude Code uses task notifications with a task id to identify stopped tasks. A 
 
 Claude Code reports `Session.context.window_tokens` when the main prompt’s hook gives its context window size and its recorded reply gives token usage. Either one can arrive first.
 
+Claude Code matches the navigation hints and active question tab before testing the permission prompt. Both dialogs can end in `esc to cancel` and ask “Do you want to …?”.
+
 Claude Code reports the native English label of every mode in its Shift+Tab cycle. Products can use the same choices including bypass (`BYPASS_MODE_CHOICES`) for the launch menu.
 
 The Claude Code launch settings merger accepts a product-owned `stagedDirectory` for this launch. It adds that directory to `permissions.additionalDirectories` alongside the configured paths. An opaque settings file stays in place and uses the agent's native directory confirmation.
