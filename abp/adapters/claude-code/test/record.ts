@@ -169,6 +169,8 @@ export default function record(kit: RecordKit): RecordProfile {
     },
     mcp: (_r, server) => ["--mcp-config", JSON.stringify({ mcpServers: { form: { command: server.command, args: server.args } } }), "--allowedTools", "mcp__form__ask_details"],
     async exit(r, s) {
+      // The Stop hook precedes the idle report. Until then Ctrl-C interrupts the turn.
+      if (r.p(s).state === "working") await r.ready(5000, s).catch(() => undefined);
       await kit.quitWithCtrlC(r, s, /again to exit/i);
       // With work in the background Claude Code asks first: stop it and exit.
       await r.waitScreen(/Background work is running/, 3_000, s).then(
