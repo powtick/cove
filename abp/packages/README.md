@@ -9,7 +9,7 @@ The SDK. Every package is pure computation: no processes, PTYs, sockets, file ac
 | [`@agent-bridge/term`](term/) | OSC 7501, key encoding (legacy and the Kitty keyboard protocol) and paste, terminal mode tracking, screen snapshots, the VT parser interface |
 | [`@agent-bridge/raw`](raw/) | `raw.jsonl` and asciicast v2: export, exchange and fixture formats; the terminal log entry |
 | [`@agent-bridge/adapter`](adapter/) | The adapter contract: `defineAgent`, manifests and the version policy, requirements and `resolveProfile`, hook, record file and screen sources, decoder and step machine helpers |
-| [`@agent-bridge/client`](client/) | `ClientEngine`, the client sync engine (standard commands, generic extension `request`, `hosts/changed` and `_<ns>/…` notifications) |
+| [`@agent-bridge/client`](client/) | `ClientEngine`, the client sync engine (restore a cached replay base with `restoreSession`, check readiness with `isSessionSynced`, standard commands, generic extension `request`, `hosts/changed` and `_<ns>/…` notifications) |
 | [`@agent-bridge/bridge`](bridge/) | `BridgeEngine` (the bridge as a pure state machine, with the terminal mux), `Bridge` (its driver), and `ShippedStore` (a store kept at the aggregator, from an outbox) |
 | [`@agent-bridge/aggregator`](aggregator/) | `AggregatorEngine` (several bridges shown to clients as one, `bridge.hosts@1`, with mirrors, and the stores of hosted bridges, `bridge.hosted_store@1`) and `Aggregator` (its driver) |
 | [`@agent-bridge/conformance`](conformance/) | Capability suites, fixtures, decoder golden tests, bridge replay, the store suite and `MemoryStore`, hosted stores in memory (`hostedStores`, `MemoryOutbox`), client cases |

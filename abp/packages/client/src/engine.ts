@@ -184,6 +184,23 @@ export class ClientEngine {
     return this.#sessions.get(id)?.draft.snapshot();
   }
 
+  /** Restore an immutable snapshot from this same bridge before subscribing after its cursor.
+   * Older requests still receive responses, but cannot change the restored session. */
+  restoreSession(snapshot: SessionSnapshot): void {
+    const id = snapshot.session.id;
+    for (const [request, pending] of this.#pending) {
+      if (pending.session === id) this.#pending.set(request, { ...pending, kind: "other" });
+    }
+    this.#setChannel(id, undefined);
+    this.#sessions.set(id, { draft: new SnapshotDraft(snapshot), replaying: false, stale: true, streams: new Map() });
+  }
+
+  /** True after a fresh snapshot or the matching session/synced at the end of replay. */
+  isSessionSynced(id: string): boolean {
+    const state = this.#sessions.get(id);
+    return !!state && !state.stale && !state.replaying;
+  }
+
   /** All subscribed sessions. */
   sessions(): SessionSnapshot[] {
     return [...this.#sessions.values()].map((s) => s.draft.snapshot());

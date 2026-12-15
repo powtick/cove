@@ -126,7 +126,7 @@ export async function sendInputNowOnHub(sessionKey: string, inputId: string): Pr
 function onScreen(sessionKey: string) {
   const s = feed?.store.getState();
   const key = unscoped(sessionKey);
-  return s?.open && key && s.open.hubId === key.hub && s.open.id === key.id ? s.snapshot?.session : undefined;
+  return s?.phase === "live" && s.open && key && s.open.hubId === key.hub && s.open.id === key.id ? s.snapshot?.session : undefined;
 }
 
 /** Whether the session on screen has a turn to interrupt and an agent that can be (the stop button shows, so ⌘. works). */

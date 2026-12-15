@@ -146,6 +146,11 @@ public struct DomainEngine: Sendable {
         abp.session(sessionID)?.cursor
     }
 
+    /// Resume a dismissed detail from the same pages used for its first paint.
+    mutating func restoreSession(_ snapshot: SessionSnapshot) {
+        abp.restoreSession(snapshot)
+    }
+
     /// Returns the preserved ABP snapshot for a subscribed session, if any.
     public func sessionSnapshot(for sessionID: String) -> SessionSnapshot? {
         abp.session(sessionID)

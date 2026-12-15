@@ -34,6 +34,26 @@ import Testing
         try decode(EventEnvelope.self, #"{"session":"s1","epoch":\#(epoch),"seq":\#(seq),"event":\#(event)}"#)
     }
 
+    @Test func restoredSessionIgnoresOldUnsubscribeAndWaitsForReplay() throws {
+        var engine = ClientEngine()
+        let saved = try Self.snapshot()
+        func rpc(_ json: String) -> Data { Frame(kind: .rpc, payload: Data(json.utf8)).encoded }
+        _ = engine.command(.sessionUnsubscribe(.init(session: "s1")))
+        engine.restoreSession(saved)
+        #expect(!engine.isSessionSynced("s1"))
+        _ = engine.command(.sessionSubscribe(.init(session: "s1", after: saved.cursor)))
+        _ = engine.receive(rpc(#"{"jsonrpc":"2.0","id":2,"result":{"mode":"replay","cursor":{"epoch":1,"seq":3}}}"#))
+        _ = engine.receive(rpc(#"{"jsonrpc":"2.0","id":1,"result":{}}"#))
+        let event = try Self.envelope(seq: 3, #"{"type":"session_updated","patch":{"title":"new"}}"#)
+        let message = RPCMessage.notification(method: "session/event", params: try JSONValue(encoding: event))
+        _ = engine.receive(Frame(kind: .rpc, payload: message.encoded).encoded)
+        #expect(!engine.isSessionSynced("s1"))
+        _ = engine.receive(rpc(#"{"jsonrpc":"2.0","method":"session/synced","params":{"session":"s1","cursor":{"epoch":1,"seq":3}}}"#))
+        #expect(engine.isSessionSynced("s1"))
+        #expect(engine.session("s1")?.session.title == "new")
+        #expect(engine.session("s1")?.items == saved.items)
+    }
+
     @Test func failedPromptsStayInTheSnapshotWhileRetryable() throws {
         let snapshot = try EngineTests.snapshot()
         let failed = try EngineTests.envelope(

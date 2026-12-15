@@ -180,6 +180,24 @@ public struct ClientEngine: Sendable {
         states[id]?.draft.snapshot
     }
 
+    /// Restore a snapshot from the same bridge before subscribing after its cursor.
+    /// Older requests still receive responses, but cannot change the restored session.
+    public mutating func restoreSession(_ snapshot: SessionSnapshot) {
+        let id = snapshot.session.id
+        for request in pending.keys {
+            guard let entry = pending[request], entry.session == id else { continue }
+            pending[request] = Pending(kind: .other, session: id, deadlineMs: entry.deadlineMs)
+        }
+        channels[id] = nil
+        states[id] = SessionState(draft: SnapshotDraft(snapshot), stale: true)
+    }
+
+    /// True after a fresh snapshot or the matching session/synced at the end of replay.
+    public func isSessionSynced(_ id: String) -> Bool {
+        guard let state = states[id] else { return false }
+        return !state.stale && !state.replaying
+    }
+
     /// All subscribed sessions, in the order they were first subscribed.
     public var sessions: [SessionSnapshot] {
         states.orderedValues.map(\.draft.snapshot)

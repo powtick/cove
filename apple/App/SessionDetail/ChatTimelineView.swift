@@ -188,7 +188,7 @@ struct ChatTimelineView: View {
         // stack had only estimated, and landed on nothing when the real heights came in shorter.
         .id(lastRowID == nil)
         .scrollPosition($scrollPosition)
-        .onChange(of: !model.isSubscribing && lastRowID != nil, initial: true) { _, ready in
+        .onChange(of: lastRowID != nil && (model.header.isCached || !model.isSubscribing), initial: true) { _, ready in
             guard ready, !didOpen else { return }
             didOpen = true
             guard let saved = model.readingPosition, !saved.followsBottom,
@@ -355,7 +355,7 @@ struct ChatTimelineView: View {
 
     /// Whether the bottom area is saying the session can't send (after its delay); both read the model's one gate.
     private var blocked: Bool {
-        model.visibleComposerBlock != nil
+        model.header.isCached || model.visibleComposerBlock != nil
     }
 
     /// components §6: no “Rewind to Here” while running, only copy while the device is out of reach.

@@ -124,9 +124,7 @@ describe("creation rows (components §6 Create)", () => {
 
   test("one made before the first turn shown waits for that page of turns, then is in its turn", async () => {
     const h = await setup();
-    await h.open(LEAD);
     for (let n = 1; n <= TAIL_TURNS; n++) await h.prompt(LEAD, `message ${n}`, n);
-    h.feed.close();
     const created = creationsOf(h.runtime.store.getState(), HUB_ID, LEAD, await h.run(listCreated(h.runtime, scoped(HUB_ID, LEAD))));
     const turns = () => {
       const snap = h.feed.store.getState().snapshot;

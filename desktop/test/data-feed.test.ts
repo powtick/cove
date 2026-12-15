@@ -33,7 +33,7 @@ async function setup() {
   const ctx = { hubId: HUB_ID, deviceName: (id: string) => runtime.store.getState().domains[HUB_ID]?.data.devices[id]?.name ?? "" };
   const view = () => {
     const s = feed.store.getState();
-    return s.snapshot ? timelineOf(s.snapshot, ctx, s.status) : undefined;
+    return s.snapshot ? timelineOf(s.snapshot, { ...ctx, writable: s.phase === "live" }, s.status) : undefined;
   };
   const link = () => {
     const l = runtime.link(HUB_ID);
@@ -136,9 +136,7 @@ describe("the session on screen", () => {
 
   test("older turns come a page at a time", async () => {
     const h = await setup();
-    await h.open(S.idle);
     for (let n = 1; n <= TAIL_TURNS + 2; n++) await h.prompt(S.idle, `message ${n}`, n);
-    h.feed.close();
     const v = await h.open(S.idle);
     expect(v?.transcript.turns).toHaveLength(TAIL_TURNS);
     expect(h.feed.store.getState().snapshot?.has_more_before).toBe(true);
@@ -155,9 +153,7 @@ describe("the session on screen", () => {
 
   test("a page of older turns goes above: the turns shown keep who they are, so the reading place stays", async () => {
     const h = await setup();
-    await h.open(S.idle);
     for (let n = 1; n <= TAIL_TURNS + 2; n++) await h.prompt(S.idle, `message ${n}`, n);
-    h.feed.close();
     const keys = (await h.open(S.idle))?.transcript.turns.map((t) => t.key);
     expect(new Set(keys).size).toBe(TAIL_TURNS);
     const read = h.feed.older();
@@ -169,6 +165,85 @@ describe("the session on screen", () => {
         ?.transcript.turns.slice(-TAIL_TURNS)
         .map((t) => t.key),
     ).toEqual(keys ?? []);
+  });
+
+  test("returning to chat restores browsed pages immediately and replays only missed events", async () => {
+    const h = await setup();
+    for (let n = 1; n <= TAIL_TURNS; n++) await h.prompt(S.idle, `message ${n}`, n);
+    await h.open(S.idle);
+    const read = h.feed.older();
+    await h.wire.settle();
+    await read;
+    const saved = h.feed.store.getState().snapshot;
+    expect(saved?.turns).toHaveLength(TAIL_TURNS + 1);
+    await h.open(S.working);
+    await h.prompt(S.idle, "while away", 100);
+    h.wire.requests.length = 0;
+    h.feed.open(HUB_ID, S.idle);
+    expect(h.feed.store.getState().snapshot).toBe(saved);
+    expect(h.feed.store.getState().phase).toBe("loading");
+    await h.wire.settle();
+    expect(h.wire.requests.filter((r) => r.method === "session/subscribe" || r.method === "session/history")).toEqual([
+      { method: "session/subscribe", params: { session: S.idle, tail_turns: TAIL_TURNS, after: saved?.cursor } },
+    ]);
+    expect(h.feed.store.getState().phase).toBe("live");
+    expect(h.view()?.transcript.turns).toHaveLength(TAIL_TURNS + 2);
+    expect(h.view()?.transcript.turns.at(-1)?.text).toBe("while away");
+  });
+
+  test("returning before unsubscribe finishes keeps the replay base and releases the old terminal", async () => {
+    const h = await setup();
+    await h.open(S.idle, true);
+    const saved = h.feed.store.getState().snapshot;
+    h.feed.open(HUB_ID, S.working);
+    h.feed.open(HUB_ID, S.idle);
+    expect(h.feed.store.getState().snapshot).toBe(saved);
+    expect(h.feed.store.getState().terminal).toBeUndefined();
+    await h.wire.settle();
+    expect(h.link().engine?.session(S.idle)?.cursor).toEqual(saved?.cursor);
+    expect(h.feed.store.getState().phase).toBe("live");
+    await h.prompt(S.idle, "still live", 42);
+    expect(h.view()?.transcript.turns.at(-1)?.text).toBe("still live");
+  });
+
+  test("a changed epoch replaces cached history and an old permission cannot be answered during catch-up", async () => {
+    const h = await setup();
+    const original = await h.open(S.permission);
+    expect(original?.card).toBeDefined();
+    await h.open(S.idle);
+    const record = h.wire.hub.state.sessions.get(S.permission);
+    if (!record) throw new Error("no session");
+    record.epoch++;
+    record.interactions = [];
+    record.turns = [];
+    record.items = [];
+    h.feed.open(HUB_ID, S.permission);
+    expect(h.view()?.transcript.turns.length).toBeGreaterThan(0);
+    expect(h.view()?.card).toBeUndefined();
+    await h.wire.settle();
+    expect(h.feed.store.getState().snapshot?.cursor.epoch).toBe(record.epoch);
+    expect(h.view()?.transcript.turns).toHaveLength(0);
+    expect(h.view()?.card).toBeUndefined();
+    expect(h.wire.methods).not.toContain("interaction/respond");
+  });
+
+  test("cached chats survive an outage but not leaving their domain", async () => {
+    const h = await setup();
+    await h.open(S.idle);
+    const saved = h.feed.store.getState().snapshot;
+    await h.open(S.working);
+    h.wire.drop();
+    h.feed.open(HUB_ID, S.idle);
+    expect(h.feed.store.getState().phase).toBe("away");
+    expect(h.feed.store.getState().snapshot).toBe(saved);
+    h.bridge.open();
+    await h.wire.settle();
+    expect(h.wire.requests.filter((r) => r.method === "session/subscribe").at(-1)?.params).toMatchObject({ session: S.idle, after: saved?.cursor });
+    expect(h.feed.store.getState().phase).toBe("live");
+    await h.runtime.forget(HUB_ID);
+    expect(h.feed.store.getState().snapshot).toBeUndefined();
+    h.feed.open(HUB_ID, S.working);
+    expect(h.feed.store.getState().snapshot).toBeUndefined();
   });
 
   test("the terminal: the screen so far, then what you type echoed back", async () => {

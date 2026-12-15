@@ -58,7 +58,8 @@ public enum SessionProjector {
         deviceNames: [String: String] = [:],
         creations: [SessionCreation] = [],
         localDeviceID: String? = nil,
-        background: SessionBackground? = nil
+        background: SessionBackground? = nil,
+        cached: Bool = false
     ) -> ProjectedSessionDetail {
         let header = projectHeader(
             domainID: domainID,
@@ -69,7 +70,8 @@ public enum SessionProjector {
             titles: sessionTitles,
             deviceName: deviceName,
             deviceOnline: deviceOnline,
-            domainReachable: domainReachable
+            domainReachable: domainReachable,
+            cached: cached
         )
 
         let interactionsByID: [String: Interaction] = Dictionary(
@@ -150,7 +152,8 @@ public enum SessionProjector {
         titles: [String: String],
         deviceName: String,
         deviceOnline: Bool,
-        domainReachable: Bool
+        domainReachable: Bool,
+        cached: Bool
     ) -> SessionHeaderProjection {
         let abpSession = snapshot?.session
         let summary = coveSession?.summary
@@ -247,7 +250,8 @@ public enum SessionProjector {
             queuePause: queuePause(abpSession?.queuePaused),
             configOptions: configOptions,
             slashCommands: slashCommands,
-            capabilities: capabilities
+            capabilities: capabilities,
+            isCached: cached
         )
     }
 

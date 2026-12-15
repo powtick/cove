@@ -15,6 +15,7 @@ import { readSwitches } from "./switches";
 
 /** How many turns a subscription starts with; older ones come a page at a time. */
 export const TAIL_TURNS = 20;
+const RECENT_SESSIONS = 8;
 
 /**
  * What came on the terminal's channel since its last picture is kept, so a screen that comes up later (the
@@ -50,11 +51,14 @@ export interface FeedHost {
   readonly store: StoreApi<HubData>;
   /** A domain's link, ready or not. */
   link(hubId: string): DomainLink | undefined;
+  onDropped(listener: (hubId: string) => void): () => void;
 }
 
 export class SessionFeed {
   readonly store: StoreApi<FeedState> = createStore<FeedState>()(() => EMPTY_FEED);
   readonly #host: FeedHost;
+  /** Only closed pages. The cursor always travels with its snapshot and all browsed turns. */
+  readonly #recent = new Map<string, Map<string, SessionSnapshot>>();
   /** Whether the page wants the terminal too. */
   #terminal = false;
   /** Bumped on every subscribe and close: answers to an older one are dropped. */
@@ -71,6 +75,10 @@ export class SessionFeed {
 
   constructor(host: FeedHost) {
     this.#host = host;
+    host.onDropped((hubId) => {
+      this.#recent.delete(hubId);
+      if (this.store.getState().open?.hubId === hubId) this.#close(false);
+    });
     host.store.subscribe((hub, previous) => {
       const open = this.store.getState().open;
       const now = open ? hub.domains[open.hubId]?.ready === true : false;
@@ -79,9 +87,9 @@ export class SessionFeed {
         return;
       }
       if (!open) return;
-      // A new link has an engine of its own: subscribe afresh. A link that went keeps what was shown.
-      if (now) this.#subscribe(undefined);
+      if (now) this.#resume();
       else {
+        this.#generation++;
         this.#forgetTerminal();
         this.#set({ phase: "away", status: undefined, streams: {}, terminal: undefined });
       }
@@ -110,8 +118,17 @@ export class SessionFeed {
     }
     this.close();
     this.#terminal = terminal;
-    this.store.setState({ ...EMPTY_FEED, open: { hubId, id }, phase: "loading" });
-    this.#subscribe(undefined);
+    const recent = this.#recent.get(hubId);
+    const snapshot = recent?.get(id);
+    recent?.delete(id);
+    this.store.setState({ ...EMPTY_FEED, open: { hubId, id }, snapshot, phase: this.#ready(hubId) ? "loading" : "away" });
+    this.#resume();
+  }
+
+  #resume(): void {
+    const { open, snapshot } = this.store.getState();
+    if (open && snapshot) this.#ready(open.hubId)?.engine?.restoreSession(snapshot);
+    this.#subscribe(snapshot?.cursor);
   }
 
   /** Re-subscribes for a fresh snapshot (e.g. after a rewind advances the session epoch). */
@@ -121,7 +138,18 @@ export class SessionFeed {
 
   /** The page closed: unsubscribe. */
   close(): void {
-    const open = this.store.getState().open;
+    this.#close(true);
+  }
+
+  #close(remember: boolean): void {
+    const { open, snapshot } = this.store.getState();
+    if (remember && open && snapshot) {
+      const recent = this.#recent.get(open.hubId) ?? new Map<string, SessionSnapshot>();
+      recent.set(open.id, snapshot);
+      const oldest = recent.keys().next().value;
+      if (recent.size > RECENT_SESSIONS && oldest !== undefined) recent.delete(oldest);
+      this.#recent.set(open.hubId, recent);
+    }
     this.#generation += 1;
     this.#forgetTerminal();
     this.#want = undefined;
@@ -138,8 +166,8 @@ export class SessionFeed {
 
   /** Reads the page of turns before the oldest shown. */
   async older(): Promise<void> {
-    const { open, snapshot, older } = this.store.getState();
-    if (!open || !snapshot?.has_more_before || !snapshot.before || older === true) return;
+    const { open, snapshot, older, phase } = this.store.getState();
+    if (!open || phase !== "live" || !snapshot?.has_more_before || !snapshot.before || older === true) return;
     const link = this.#ready(open.hubId);
     if (!link) return;
     const generation = this.#generation;
@@ -161,6 +189,7 @@ export class SessionFeed {
     if (!open || open.hubId !== hubId) return;
     switch (output.type) {
       case "session_changed":
+      case "synced":
       case "status":
       case "stream":
         if (output.session === open.id) this.#read();
@@ -293,13 +322,12 @@ export class SessionFeed {
     this.#switchHistory();
     const generation = ++this.#generation;
     const params = { session: open.id, tail_turns: TAIL_TURNS, ...(after ? { after } : {}), ...(this.#terminal ? { terminal: true } : {}) };
-    this.#set({ older: false, phase: this.store.getState().snapshot ? this.store.getState().phase : "loading" });
+    this.#set({ older: false, phase: "loading" });
     link.command({ method: "session/subscribe", params }).then(
       (result) => {
         if (generation !== this.#generation) return;
         const terminal = TerminalInfoSchema.safeParse(typeof result === "object" && result !== null && !Array.isArray(result) ? result.terminal : undefined);
         this.#read();
-        this.#set({ phase: "live", error: undefined });
         if (terminal.success) this.#setTerminal(terminal.data);
       },
       (error: CoveError) => {
@@ -366,7 +394,8 @@ export class SessionFeed {
     if (!open) return;
     const link = this.#host.link(open.hubId);
     const engine = link?.engine;
-    if (!link || !engine) return;
+    // A replay response precedes the missed events. Publish them together at session/synced.
+    if (!link || !engine?.isSessionSynced(open.id)) return;
     const snapshot = engine.session(open.id);
     if (!snapshot) return;
     const streams: Record<string, string> = {};
@@ -379,6 +408,6 @@ export class SessionFeed {
     const prior = this.store.getState().snapshot;
     const state = prior?.cursor.epoch === snapshot.cursor.epoch ? retainMissing(snapshot.session.state, prior.session.state.background) : snapshot.session.state;
     const visible = state === snapshot.session.state ? snapshot : { ...snapshot, session: { ...snapshot.session, state } };
-    this.#set({ snapshot: visible, status, streams });
+    this.#set({ snapshot: visible, status, streams, phase: "live", error: undefined });
   }
 }

@@ -399,7 +399,7 @@ function pendingCard(card: Interaction, snapshot: SessionSnapshot, work: Work | 
 /** The session page's conversation out of a snapshot of the session. */
 export function timelineOf(snapshot: SessionSnapshot, ctx: TimelineContext, status?: SessionStatus): Timeline {
   const { session } = snapshot;
-  const card = snapshot.interactions.find((i) => interactionOpen(i.state) && cardOf(i, snapshot) !== undefined);
+  const card = ctx.writable === false ? undefined : snapshot.interactions.find((i) => interactionOpen(i.state) && cardOf(i, snapshot) !== undefined);
   const { turns: baseTurns, turnIds, working, work } = turnsOf(snapshot, ctx, card, status);
   const config = (session.config ?? []).map(configItemOf);
   const { turns, pendingInputs, deliveredWork } = withPending(snapshot, ctx, baseTurns, turnIds, status);

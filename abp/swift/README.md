@@ -8,6 +8,8 @@
 
 It is the client side only. The bridge, the aggregator, the adapters and the conformance suites exist in TypeScript alone; the types of the bridge's own messages (bridge inputs and outputs, the store link) are generated too, but a client has no use for them. The transport, the clock and what is shown, terminal output included (the engine hands over a terminal channel's bytes and does not emulate a terminal), are the product's.
 
+To reopen a session, call `restoreSession(_:)` with the snapshot saved from this bridge, then subscribe with that snapshot’s cursor as `after`. The engine keeps the loaded pages during replay, discards transient status and terminal channels, and ignores the effects of older pending replies. Use `isSessionSynced(_:)` to wait for a replacement snapshot or the end of replay before enabling actions.
+
 ## Generate
 
 Generated decoders check boolean constants. When an object's `oneOf` alternatives each require a different optional field, the decoder checks that exactly one is present. The generated samples exercise every alternative.

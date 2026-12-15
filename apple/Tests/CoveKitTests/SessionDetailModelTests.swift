@@ -36,7 +36,12 @@ actor SessionMockServer {
     var pausedInput: PendingInput?
     private(set) var retries: [InputResumeParams] = []
 
-    func pause(_ input: PendingInput?) { pausedInput = input }
+    private var sequence = 3
+
+    func pause(_ input: PendingInput?) {
+        if pausedInput != input { sequence += 1 }
+        pausedInput = input
+    }
 
     private var switchPages: [SessionSwitchHistoryResult] = []
     private var messageStamp: Ext?
@@ -47,6 +52,7 @@ actor SessionMockServer {
     }
 
     var receivedMethods: [String] = []
+    private(set) var subscriptions: [SubscribeParams] = []
     /// The `input_id` of every `session/prompt`, in the order they came, accepted or not.
     private(set) var promptInputIDs: [String] = []
     private(set) var receivedTerminalSubscription = false
@@ -176,6 +182,19 @@ actor SessionMockServer {
         case "session/subscribe":
             receivedTerminalSubscription = params["terminal"] != nil
             var snapshot = makeSampleSnapshot()
+            if let request = try? params.decode(as: SubscribeParams.self) {
+                subscriptions.append(request)
+                if request.after == snapshot.cursor {
+                    let result = SubscribeResult.replay(.init(cursor: snapshot.cursor))
+                    let synced = SessionSynced(session: sessionID, cursor: snapshot.cursor)
+                    let reply = rpcOK(id, (try? JSONValue(encoding: result)) ?? .null)
+                    return [
+                        reply
+                            + WireFrameCodec.notification(
+                                method: "session/synced", params: try? JSONValue(encoding: synced))
+                    ]
+                }
+            }
             snapshot.items[0].ext = messageStamp
             if let input = pausedInput {
                 snapshot.session.queuePaused = .init(
@@ -347,7 +366,7 @@ actor SessionMockServer {
         )
         return SessionSnapshot(
             session: session,
-            cursor: Cursor(epoch: 1, seq: 3),
+            cursor: Cursor(epoch: 1, seq: sequence),
             turns: [turn],
             items: [userItem, toolItem],
             interactions: [interaction],
@@ -664,7 +683,8 @@ struct DetailHarness {
 
     static func connected(
         paused: PendingInput? = nil, now: @escaping @Sendable () -> Date = { .distantPast },
-        fileTransfer: FileTransferClient? = nil, switchPages: [SessionSwitchHistoryResult] = [], stamp: Ext? = nil
+        fileTransfer: FileTransferClient? = nil, switchPages: [SessionSwitchHistoryResult] = [], stamp: Ext? = nil,
+        recorder: RuntimeEventRecorder? = nil
     ) async -> DetailHarness {
         let server = SessionMockServer()
         await server.pause(paused)
@@ -681,7 +701,10 @@ struct DetailHarness {
             clientVersion: "0.1.0",
             transport: SessionMockTransport(server: server),
             sleepMs: { _ in try await sleeper.waitUntilCancelled() },
-            onEvent: { event in await eventCollector.forward(event) }
+            onEvent: { event in
+                await eventCollector.forward(event)
+                await recorder?.record(event)
+            }
         )
         let detail = SessionDetailModel(
             scopedID: ScopedSessionID(domainID: "hub-1", sessionID: "sess-1"), client: client, domainModel: domainModel,
@@ -722,7 +745,12 @@ private actor EventBridge {
             await MainActor.run { dm.apply(event) }
         }
         if let detail = detailModel {
-            await detail.handleEvent(event)
+            if case .connected = event {
+                // As in AppCoordinator, let the read loop deliver replies to the reconnect refresh.
+                Task { await detail.handleEvent(event) }
+            } else {
+                await detail.handleEvent(event)
+            }
         }
     }
 

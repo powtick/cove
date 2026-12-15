@@ -128,7 +128,7 @@ extension SessionDetailModel {
 
     /// Interrupts the currently running turn (`session/interrupt`).
     public func interrupt() async {
-        guard !isInterrupting, header.isWorking else { return }
+        guard !header.isCached, !isInterrupting, header.isWorking else { return }
         isInterrupting = true
         failure = nil
         do {
@@ -148,6 +148,7 @@ extension SessionDetailModel {
 
     /// Updates one session setting (`model`, `effort`, `mode`) via `session/set_config`.
     public func setConfigOption(id optionID: String, value: String) async {
+        guard !header.isCached else { return }
         guard !header.isWorking, pendingCard == nil else {
             failure = SessionFailure(action: .changeSetting, reason: .agentBusy)
             return

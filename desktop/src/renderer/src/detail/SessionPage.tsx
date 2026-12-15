@@ -95,6 +95,7 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
   const scroll = useConversationScroll(session.id, feedState);
   useBackTo(session, transcript, scroll);
   const online = problem === null;
+  const { showNotice, showFailure, interactive, controls } = chatState(feedState.phase, timeline, transcript, live, online);
   const attention: Attention = live && online ? attentionOf(session) : "idle";
   const terminal = face === "terminal";
   // Once shown, the terminal stays open under the conversation: turning back to it is instant and keeps its scroll position.
@@ -118,7 +119,8 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
           <div className="@container -mt-bar flex min-h-0 min-w-0 flex-1 flex-col">
             <div ref={scroll.ref} tabIndex={-1} className="conversation-scroll outline-none min-h-0 flex-1 overflow-y-auto pt-bar" data-scroll="conversation">
               <div className="conversation-column">
-                {!timeline && online && needsNotice(feedState.phase, transcript) ? (
+                {showFailure && <FeedNotice phase="failed" />}
+                {showNotice ? (
                   <FeedNotice phase={feedState.phase} />
                 ) : slowSample ? (
                   <Loading key={session.id} label={t("detail.readingSession")} />
@@ -127,7 +129,7 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
                     session={session}
                     attention={attention}
                     transcript={transcript}
-                    live={live}
+                    live={interactive}
                     online={online}
                     caps={timeline?.caps}
                     turnIds={timeline?.turnIds}
@@ -139,7 +141,7 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
             </div>
             <div className="conversation-column relative shrink-0 pb-3">
               {!terminal && <JumpToEnd scroll={scroll} />}
-              <SessionBottom toEnd={scroll.toEnd} found={found} preview={preview} card={mainCard} timeline={timeline} transcript={transcript} problem={problem} />
+              <SessionBottom toEnd={scroll.toEnd} found={found} preview={preview} card={mainCard} timeline={controls} transcript={transcript} problem={problem} />
             </div>
           </div>
           {panel}
@@ -259,6 +261,16 @@ function StartupBlocked({ session }: { session: Session }) {
       </div>
     </div>
   );
+}
+
+function chatState(phase: ReturnType<typeof useSessionFeed>["phase"], timeline: ReturnType<typeof useTimeline>, transcript: Transcript, live: boolean, online: boolean) {
+  const cached = !!timeline && phase !== "live";
+  return {
+    showNotice: !timeline && online && needsNotice(phase, transcript),
+    showFailure: cached && online && phase === "failed",
+    interactive: live && !cached,
+    controls: cached ? undefined : timeline,
+  };
 }
 
 function needsNotice(phase: ReturnType<typeof useSessionFeed>["phase"], transcript: Transcript) {

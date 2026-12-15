@@ -59,13 +59,25 @@ extension DomainClient {
         return out
     }
 
+    func isSessionSynced(_ sessionID: String) -> Bool {
+        engine.abp.isSessionSynced(sessionID)
+    }
+
     /// Reads the cached snapshot, activity and streamed fields in one actor hop.
-    func sessionPresentationInputs(for sessionID: String) -> (SessionSnapshot?, SessionStatus?, [String: StreamedText])
-    {
+    func sessionPresentationInputs(for sessionID: String) -> (
+        snapshot: SessionSnapshot?, status: SessionStatus?, streamed: [String: StreamedText], synced: Bool
+    ) {
         if let live = sessionSnapshot(for: sessionID) {
-            return (live, sessionStatus(for: sessionID), streamedItemTexts(for: sessionID))
+            return (
+                snapshot: live, status: sessionStatus(for: sessionID), streamed: streamedItemTexts(for: sessionID),
+                synced: isSessionSynced(sessionID)
+            )
         }
-        return (closedDetailSnapshots.last { $0.session.id == sessionID }, nil, [:])
+        return (snapshot: closedDetailSnapshot(for: sessionID), status: nil, streamed: [:], synced: false)
+    }
+
+    private func closedDetailSnapshot(for sessionID: String) -> SessionSnapshot? {
+        closedDetailSnapshots.last { $0.session.id == sessionID }
     }
 
     func subscribeToDetail(sessionID: String, owner: ObjectIdentifier, tailTurns: Int) async throws -> SubscribeResult {
@@ -73,8 +85,11 @@ extension DomainClient {
         // A quick reopen may paint from memory while the previous view's unsubscribe is still on the wire.
         if let closing = detailCloseJobs[sessionID] { await closing.value }
         guard detailOwners[sessionID] == owner else { throw CancellationError() }
+        if sessionSnapshot(for: sessionID) == nil, let saved = closedDetailSnapshot(for: sessionID) {
+            engine.restoreSession(saved)
+        }
         let cursor = sessionCursor(for: sessionID)
-        let params = SubscribeParams(session: sessionID, after: cursor, tailTurns: cursor == nil ? tailTurns : nil)
+        let params = SubscribeParams(session: sessionID, after: cursor, tailTurns: tailTurns)
         let result: SubscribeResult = try await callABP(.sessionSubscribe(params))
         guard detailOwners[sessionID] == owner else { throw CancellationError() }
         closedDetailSnapshots.removeAll { $0.session.id == sessionID }
@@ -87,7 +102,7 @@ extension DomainClient {
     func resubscribeOpenSessions() {
         for sessionID in detailOwners.keys where detailCloseJobs[sessionID] == nil {
             guard let cursor = sessionCursor(for: sessionID) else { continue }
-            let params = SubscribeParams(session: sessionID, after: cursor)
+            let params = SubscribeParams(session: sessionID, after: cursor, tailTurns: 20)
             Task { _ = try? await self.callABP(.sessionSubscribe(params)) as SubscribeResult }
         }
     }

@@ -38,7 +38,7 @@ extension SessionDetailModel {
     }
 
     public var canSubmitModel: Bool {
-        guard writingModel == nil, switchingTo == nil else { return false }
+        guard !header.isCached, writingModel == nil, switchingTo == nil else { return false }
         guard pendingModel != nil else { return true }
         return header.canSendPrompt && !isSending && !awaitingResend && heldMessages.isEmpty
             && !localQueue.contains(where: \.deferred)

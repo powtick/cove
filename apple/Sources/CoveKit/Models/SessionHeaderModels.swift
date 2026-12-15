@@ -133,6 +133,8 @@ public struct SessionForkOrigin: Hashable, Sendable {
 
 /// Projected session header and composer metadata, completely decoupled from `AgentBridgeKit` (C11).
 public struct SessionHeaderProjection: Hashable, Sendable {
+    /// Cached turns can be read before the subscription confirms the state of the session.
+    public let isCached: Bool
     public let sessionID: String
     public let domainID: String
     public let title: String
@@ -197,7 +199,8 @@ public struct SessionHeaderProjection: Hashable, Sendable {
         queuePause: SessionQueuePause? = nil,
         configOptions: [SessionConfigOption] = [],
         slashCommands: [SessionSlashCommand] = [],
-        capabilities: SessionCapabilitiesSummary = SessionCapabilitiesSummary()
+        capabilities: SessionCapabilitiesSummary = SessionCapabilitiesSummary(),
+        isCached: Bool = false
     ) {
         self.sessionID = sessionID
         self.domainID = domainID
@@ -230,6 +233,7 @@ public struct SessionHeaderProjection: Hashable, Sendable {
         self.configOptions = configOptions
         self.slashCommands = slashCommands
         self.capabilities = capabilities
+        self.isCached = isCached
     }
 
     /// Whether this kind of session takes a message at all, whatever the connection: not a closed one, a
@@ -252,6 +256,6 @@ public struct SessionHeaderProjection: Hashable, Sendable {
     }
 
     public var isInteractive: Bool {
-        !isArchived && domainReachable && deviceOnline
+        !isCached && !isArchived && domainReachable && deviceOnline
     }
 }

@@ -28,6 +28,25 @@ function subscribed(engine: ClientEngine, result: object = { mode: "snapshot", s
 }
 
 describe("subscribing", () => {
+  test("a restored session ignores an old unsubscribe and becomes live only at the replay boundary", () => {
+    const engine = new ClientEngine();
+    const saved = snapshot(1, 2);
+    engine.command({ method: "session/unsubscribe", params: { session: "s1" } });
+    engine.restoreSession(saved);
+    expect(engine.isSessionSynced("s1")).toBe(false);
+    expect(engine.onBytes(event(3, title("stale")))).toEqual([]);
+    engine.command({ method: "session/subscribe", params: { session: "s1", after: saved.cursor } });
+    const cursor = { epoch: 1, seq: 3 };
+    engine.onBytes(rpc(success(2, { mode: "replay", cursor })));
+    expect(types(engine.onBytes(rpc(success(1, {}))))).toEqual(["response"]);
+    engine.onBytes(event(3, title("new")));
+    expect(engine.isSessionSynced("s1")).toBe(false);
+    engine.onBytes(rpc(notification("session/synced", { session: "s1", cursor })));
+    expect(engine.isSessionSynced("s1")).toBe(true);
+    expect(engine.session("s1")?.session.title).toBe("new");
+    expect(saved.cursor.seq).toBe(2);
+  });
+
   test("a snapshot, then events in order; duplicates are ignored", () => {
     const engine = new ClientEngine();
     subscribed(engine);

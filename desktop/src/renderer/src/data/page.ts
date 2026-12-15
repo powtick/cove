@@ -62,10 +62,10 @@ export function useTimeline(session: Session, writable: boolean): Timeline | und
     return view;
   }, [hubId, snapshot, status, streams, switches, inputSwitches, session.id, outgoing, inputActions, created, launch, pending, writable, phase]);
   useLayoutEffect(() => {
-    if (!snapshot) return;
+    if (!snapshot || phase !== "live") return;
     background?.observe(session.id, snapshot.cursor.epoch, timeline?.work);
     observeInteraction(session.id, timeline?.card);
-  }, [session.id, snapshot, timeline]);
+  }, [session.id, snapshot, timeline, phase]);
   return timeline;
 }
 

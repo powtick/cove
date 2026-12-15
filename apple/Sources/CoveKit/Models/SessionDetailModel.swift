@@ -220,6 +220,9 @@ public final class SessionDetailModel: AttachmentComposer {
             }
         } catch is CancellationError {
             return
+        } catch let error as CoveCallError where header.isCached && (error == .notConnected || error == .disconnected) {
+            // The domain still owns this page and will subscribe from its saved cursor on reconnect.
+            hasSubscribed = true
         } catch {
             failure = SessionFailure(action: .open, error: error, machine: header.deviceName)
         }
@@ -248,7 +251,8 @@ public final class SessionDetailModel: AttachmentComposer {
 
     /// Re-projects session header, turns, cards, and queued inputs from the latest `DomainClient` snapshot.
     public func refreshFromClient() async {
-        let (snapshot, status, streamed) = await client.sessionPresentationInputs(for: sessionID)
+        let (snapshot, status, streamed, current) = await client.sessionPresentationInputs(for: sessionID)
+        let synced = hasSubscribed && current
         let coveSession = domainModel.sessions[sessionID]
         let deviceID = coveSession?.device ?? snapshot?.session.host?.id ?? ""
         let device = domainModel.devices[deviceID]
@@ -304,7 +308,8 @@ public final class SessionDetailModel: AttachmentComposer {
             deviceNames: domainModel.deviceNames,
             creations: domainModel.peers.creations(by: sessionID, devices: domainModel.deviceNames),
             localDeviceID: domainModel.record.deviceID,
-            background: background
+            background: background,
+            cached: snapshot != nil && !synced
         )
 
         background.creationsByItem = projected.creationsByItem
@@ -321,18 +326,18 @@ public final class SessionDetailModel: AttachmentComposer {
         turns = projected.turns
         projectSwitches(reposition: !switches.receipts.isEmpty)
         sendingMessages = projected.sendingMessages
-        pendingCard = projected.pendingCard
+        pendingCard = synced ? projected.pendingCard : nil
         answers.reconcile(pendingCard)
         if failure?.action == .answer && answerFailure == nil { failure = nil }
-        queuedInputs = projected.queuedInputs
-        canResumeFirstQueuedInput = projected.canResumeFirstQueuedInput
+        queuedInputs = synced ? projected.queuedInputs : []
+        canResumeFirstQueuedInput = synced && projected.canResumeFirstQueuedInput
         for held in localQueue {
             queuedInputs.append(held.queueRow)
         }
-        hasMoreBefore = projected.hasMoreBefore
+        hasMoreBefore = synced && projected.hasMoreBefore
         beforeCursor = projected.beforeCursor
         forkedFrom = projected.forkedFrom
-        hasSnapshot = hasSubscribed && snapshot != nil
+        hasSnapshot = synced
         resolveNotification()
 
         // A late acknowledgement may release the queue without a tap on this device.
@@ -387,6 +392,14 @@ public final class SessionDetailModel: AttachmentComposer {
     private func handleABPOutput(_ output: ClientOutput) async {
         switch output {
         case .sessionChanged(let sid) where sid == sessionID:
+            // A fresh snapshot is ready immediately. Replay waits for session/synced.
+            if header.isCached {
+                guard await client.isSessionSynced(sessionID) else { return }
+            }
+            await refreshFromClient()
+            await markSeenIfNeeded()
+
+        case .synced(let sid) where sid == sessionID:
             await refreshFromClient()
             await markSeenIfNeeded()
 

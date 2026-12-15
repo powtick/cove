@@ -158,7 +158,7 @@ struct SessionComposerView: View {
             .buttonStyle(.covePill)
             .disabled(!canSend)
         }
-        if working && model.header.capabilities.canInterrupt {
+        if working && model.header.capabilities.canInterrupt && !model.header.isCached {
             ComposerRoundButton(systemImage: "stop.fill", enabled: !model.isInterrupting) {
                 Task { await model.interrupt() }
             }
