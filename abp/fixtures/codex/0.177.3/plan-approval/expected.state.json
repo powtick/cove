@@ -783,7 +783,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           29
@@ -808,7 +808,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           33
@@ -832,7 +832,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "screen",
         "records": [
           40
@@ -858,7 +858,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           52
@@ -909,7 +909,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           57,
@@ -964,7 +964,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           66,
@@ -992,7 +992,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           76
@@ -1018,7 +1018,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           99
@@ -1043,7 +1043,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           103
@@ -1095,7 +1095,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           106,
@@ -1149,7 +1149,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           116,
@@ -1177,7 +1177,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           125
@@ -1201,7 +1201,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "screen",
         "records": [
           132
@@ -1227,7 +1227,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           144
@@ -1278,7 +1278,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           149,
@@ -1306,7 +1306,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           159
@@ -1369,7 +1369,7 @@
       "created_at": "2026-12-12T22:58:36.191Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "screen",
         "records": [
           40
@@ -1430,7 +1430,7 @@
       "created_at": "2026-12-12T22:59:07.335Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "screen",
         "records": [
           132

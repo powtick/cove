@@ -90,7 +90,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.4";
+export const DECODER_VERSION = "1.1.5";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -1226,10 +1226,16 @@ class CodexDecoder implements Decoder {
   #cellEnded(tool: ToolState, result: ReturnType<typeof cellOutput>, at: string): void {
     if (tool.interaction !== undefined && result.state !== "aborted") this.#settle(tool.interaction, "allowed", at);
     tool.ended_at = at;
+    // A caught verification error produces no FileChange or PostToolUse. The outer script can still finish successfully.
+    const rejectedPatch =
+      result.state === "completed" &&
+      tool.kind === "edit" &&
+      /^apply_patch verification failed:/.test(result.text.trimStart()) &&
+      [...tool.inner.values()].some((call) => call.tool === "apply_patch" && !call.done);
     if (result.state === "aborted") {
       tool.status = "cancelled";
       tool.error = result.text;
-    } else if (result.state === "failed") {
+    } else if (result.state === "failed" || rejectedPatch) {
       tool.status = "failed";
       tool.error = shorten(result.text.trim() || "the script failed", 500);
     } else {
@@ -1237,7 +1243,7 @@ class CodexDecoder implements Decoder {
       tool.status = failed ? "failed" : "completed";
       if (failed) tool.error = `exit code ${failed.exit_code}`;
     }
-    if (tool.output === undefined && (tool.inner.size === 0 || (tool.kind === "edit" && result.state === "failed"))) tool.output = trimEnd(result.text);
+    if (tool.output === undefined && (tool.inner.size === 0 || (tool.kind === "edit" && tool.status === "failed"))) tool.output = trimEnd(result.text);
     // Commands still running after the cell ended went on in the background.
     for (const [inner, command] of tool.inner) {
       if (command.done || result.state === "aborted" || (command.tool !== undefined && command.tool !== "Bash")) continue;

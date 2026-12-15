@@ -732,7 +732,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           25
@@ -757,7 +757,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           28
@@ -810,7 +810,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           31,
@@ -852,7 +852,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           41,

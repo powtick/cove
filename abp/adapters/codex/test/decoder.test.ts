@@ -451,6 +451,29 @@ describe("slash commands", () => {
 });
 
 describe("apply_patch diffs", () => {
+  test("a caught verification failure belongs to an unfinished patch even when the exec script succeeded", () => {
+    const error = "apply_patch verification failed: Failed to read sample/opaque.bin: invalid utf-8 sequence";
+    const patch = "*** Begin Patch\n*** Delete File: sample/opaque.bin\n*** End Patch";
+    for (const done of [false, true]) {
+      const hook = { turn_id: "t1", tool_name: "apply_patch", tool_use_id: "exec-1", tool_input: { command: patch } };
+      const log = meta(new Log())
+        .event({ type: "task_started", turn_id: "t1" })
+        .line("response_item", { type: "custom_tool_call", name: "exec", call_id: "c1", input: "try { await tools.apply_patch(patch); } catch(e) { text(String(e)); }" })
+        .hook("PreToolUse", hook);
+      if (done) log.hook("PostToolUse", { ...hook, tool_response: "Success" });
+      log.line("response_item", {
+        type: "custom_tool_call_output",
+        call_id: "c1",
+        output: [
+          { type: "input_text", text: "Script completed\nWall time 0.0 seconds\nOutput:\n" },
+          { type: "input_text", text: error },
+        ],
+      });
+      const body = decode(log.records).items.find((i) => i.id === "c1")!.body;
+      expect(body).toMatchObject(done ? { status: "completed" } : { status: "failed", error, output: { text: error } });
+    }
+  });
+
   test("the recorded patch keeps one change per file in request order, with names, ranges, exact text and a separate failed binary attempt", () => {
     const records = raw("apply-patch");
     const tools = decode(records).items.filter((i) => i.body.type === "tool_call");
