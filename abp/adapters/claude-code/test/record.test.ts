@@ -41,6 +41,7 @@ test("a child's creation prompt settles before the recorder declines by label", 
 
 test.each([
   ["xcrun: cannot open '/private/var/folders/ab/user-123/T/xcrun_db-abc'", "xcrun: cannot open '/path/to/tmp/xcrun_db-abc'"],
+  ["cache file '/var/folders/ab/user-123\n  /T/xcrun_db-abc'", "cache file '/path/to/tmp\n  /T/xcrun_db-abc'"],
   ["ls -la /home/guessed-user/workspace", "ls -la /path/to/other-home/workspace"],
   ["wrapped\n/home/.claude", "wrapped\n/user/.claude"],
   ["cd /scratch/lab/claude/home/.claude", "cd /path/to/user/.claude"],

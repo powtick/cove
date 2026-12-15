@@ -154,7 +154,7 @@ export default function record(kit: RecordKit): RecordProfile {
     },
     // Sandboxed tools can still report the host's per-user temporary directory in errors.
     patterns: [
-      { pattern: /(?:\/private)?\/var\/folders\/[\w-]+\/[\w-]+\/T\//g, to: "/path/to/tmp/" },
+      { pattern: /(?:\/private)?\/var\/folders\/[\w-]+\/[\w-]+(?:\/T)?/g, to: "/path/to/tmp" },
       // A goal can prompt the model to guess a workspace under a different home.
       { pattern: /\/(?:Users\/|home\/(?!\.))[A-Za-z0-9._-]+/g, to: "/path/to/other-home" },
     ],
