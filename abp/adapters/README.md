@@ -15,6 +15,8 @@ For file edits, use the [diff blocks](../spec/protocol/timeline.md#tool-calls) o
 
 Claude Code uses task notifications with a task id to identify stopped tasks. A group stop marker has no task id. The decoder treats it, API routing metadata and model-only context attachments as bookkeeping.
 
+Claude Code reports `Session.context.window_tokens` when the main prompt’s hook gives its context window size and its recorded reply gives token usage. Either one can arrive first.
+
 Claude Code reports the native English label of every mode in its Shift+Tab cycle. Products can use the same choices including bypass (`BYPASS_MODE_CHOICES`) for the launch menu.
 
 The Claude Code launch settings merger accepts a product-owned `stagedDirectory` for this launch. It adds that directory to `permissions.additionalDirectories` alongside the configured paths. An opaque settings file stays in place and uses the agent's native directory confirmation.

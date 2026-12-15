@@ -35,6 +35,7 @@ import {
   type Attachment,
   base64Decode,
   type ConfigOption,
+  type ContextUsage,
   EPOCH,
   type FormField,
   type Interaction,
@@ -94,7 +95,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.5";
+export const DECODER_VERSION = "1.3.6";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -272,6 +273,8 @@ class ClaudeDecoder implements Decoder {
   #main: string | undefined;
   #scope: { cwd?: string; home?: string } = {};
   #config: { model?: string; effort?: string; mode?: string } = {};
+  #window: { prompt: string; tokens: number } | undefined;
+  #lastContext: { prompt: string; usage: ContextUsage } | undefined;
   /** Where each setting's value was last read. */
   #configSource: { model?: "reported" | "screen"; effort?: "reported" | "screen"; mode?: "reported" | "screen" } = {};
   #bypassAllowed = false;
@@ -748,7 +751,7 @@ class ClaudeDecoder implements Decoder {
         }
         return;
       case "PostCompact":
-        this.#core.emit({ type: "session_updated", patch: { context: null } });
+        this.#clearContext();
         return;
       case "Elicitation":
         return this.#elicitation(record, payload, at);
@@ -763,10 +766,29 @@ class ClaudeDecoder implements Decoder {
 
   #configFromHook(payload: JsonObject): void {
     if (str(payload.agent_id) !== undefined) return;
+    // Main-agent hooks can precede or follow the transcript's usage for this prompt.
+    const prompt = str(payload.prompt_id);
+    const tokens = num(obj(payload.context_window)?.context_window_size);
+    if (prompt && tokens !== undefined && Number.isSafeInteger(tokens) && tokens > 0) {
+      this.#window = { prompt, tokens };
+      if (this.#lastContext?.prompt === prompt && this.#lastContext.usage.window_tokens !== tokens) this.#reportContext(prompt, this.#lastContext.usage);
+    }
     const effort = str(obj(payload.effort)?.level);
     const mode = str(payload.permission_mode);
     const model = payload.hook_event_name === "SessionStart" ? str(payload.model) : undefined;
     this.#configure({ ...(effort ? { effort } : {}), ...(mode ? { mode } : {}), ...(model ? { model } : {}) });
+  }
+
+  #reportContext(prompt: string | undefined, usage: ContextUsage): void {
+    const context = this.#window && this.#window.prompt === prompt ? { ...usage, window_tokens: this.#window.tokens } : usage;
+    this.#lastContext = prompt ? { prompt, usage: context } : undefined;
+    this.#core.emit({ type: "session_updated", patch: { context } });
+  }
+
+  #clearContext(): void {
+    this.#window = undefined;
+    this.#lastContext = undefined;
+    this.#core.emit({ type: "session_updated", patch: { context: null } });
   }
 
   /**
@@ -838,7 +860,7 @@ class ClaudeDecoder implements Decoder {
     if ((source === "clear" || source === "resume") && session !== undefined && session !== this.#native) {
       this.#native = session;
       this.#main = str(payload.transcript_path) ?? this.#main;
-      if (source === "clear") this.#core.emit({ type: "session_updated", patch: { context: null } });
+      if (source === "clear") this.#clearContext();
       this.#boundary = { kind: source, native: session, at, seq: record.seq, until: millisFromTimestamp(at) + RECORD_WAIT_MS };
     }
     if (source !== "compact" && !this.#tracker.current && !this.#pending) this.#idle("hook");
@@ -1728,7 +1750,7 @@ class ClaudeDecoder implements Decoder {
     if (usage && messageId !== undefined && rec) rec.usage.set(messageId, usage);
     if (usage) {
       const used = (num(usage.input_tokens) ?? 0) + (num(usage.cache_creation_input_tokens) ?? 0) + (num(usage.cache_read_input_tokens) ?? 0) + (num(usage.output_tokens) ?? 0);
-      if (used > 0) this.#core.emit({ type: "session_updated", patch: { context: { used_tokens: used, source: "agent", updated_at: at } } });
+      if (used > 0) this.#reportContext(rec?.prompt, { used_tokens: used, source: "agent", updated_at: at });
     }
     const model = str(message?.model);
     const effort = str(line.effort);
@@ -1847,7 +1869,7 @@ class ClaudeDecoder implements Decoder {
         const after = num(meta?.postTokens);
         const body = { type: "compaction", trigger, ...(before === undefined ? {} : { tokens_before: before }), ...(after === undefined ? {} : { tokens_after: after }) } as ItemBody;
         this.#core.put(this.#core.newItem(uuid, turn, { kind: "system" }, body, "Context compacted", record, at));
-        this.#core.emit({ type: "session_updated", patch: { context: null } });
+        this.#clearContext();
         return;
       }
       case "local_command": {

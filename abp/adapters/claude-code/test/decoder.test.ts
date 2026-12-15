@@ -132,6 +132,31 @@ test.each([
   expect(output.events).toEqual([]);
 });
 
+test("the main prompt's context window joins reply usage in either arrival order", () => {
+  const records = raw("prompt-and-answer");
+  const stop = records.find((r) => r.label === "Stop")!;
+  const transcript = records.filter((r) => r.channel === "transcript");
+  const report = (size: number, extra = {}) => ({
+    ...stop,
+    data: { text: JSON.stringify({ ...recordObject(stop), context_window: { context_window_size: size }, ...extra }) },
+  });
+  const usage = decode(transcript).session.context!;
+  expect(usage.used_tokens).toBeGreaterThan(0);
+  const window = report(1_000_000);
+  for (const order of [
+    [window, ...transcript],
+    [...transcript, window],
+  ]) {
+    expect(decode(order).session.context).toEqual({ ...usage, window_tokens: 1_000_000 });
+  }
+  const start = records.find((r) => r.label === "SessionStart")!;
+  for (const ignored of [report(12.5), report(0), report(123, { agent_id: "child" }), report(123, { prompt_id: "other" }), report(123, { session_id: "foreign" })]) {
+    expect(decode([start, ...transcript, ignored]).session.context).toEqual(usage);
+  }
+  const compact: RawRecord = { seq: records.at(-1)!.seq + 1, channel: "hook", label: "PostCompact", data: { text: "{}" } };
+  expect(decode([...transcript, compact, window]).session.context).toBeUndefined();
+});
+
 test("every record type in the recordings is in the adapter's tables", () => {
   const unknown = new Set<string>();
   for (const scenario of scenarios) {
