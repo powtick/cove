@@ -19,7 +19,7 @@ import { getProvider } from "../services/repo.js";
 import { COVE_EXT } from "../stamp.js";
 import { type ResumePlace, resolveResumePlace, resumePlace } from "./checkout.js";
 import { commitOf, type SessionDeps } from "./deps.js";
-import { agentConfig, launchSelectionExt, modelInput, releaseShellPatch, type ServiceSelection, selectionPatch, sessionSummary, validateSelection } from "./model.js";
+import { agentConfig, launchSelectionExt, modelInput, releaseShellPatch, type ServiceSelection, selectionPatch, sessionSummary, validateLaunch } from "./model.js";
 
 export async function sessionResumePreview(
   deps: SessionDeps & { readonly online: (device: string) => boolean },
@@ -51,7 +51,7 @@ async function resumeSelection(
   params: OpParams<"session/resume">,
 ): Promise<Outcome<{ readonly selection: ServiceSelection; readonly agent?: string | undefined }>> {
   const service = params.service === undefined ? loc.service_id : params.service;
-  const summary = service === null ? undefined : await sessionSummary(deps.db, loc.id);
+  const summary = await sessionSummary(deps.db, loc.id);
   const keep = service !== null && service === loc.service_id && params.config?.model === undefined;
   const selection = {
     service,
@@ -60,7 +60,7 @@ async function resumeSelection(
     effort: params.config?.effort ?? (keep ? (loc.model_effort ?? undefined) : undefined),
   };
   const agent = summary?.agent.id;
-  const valid = await validateSelection(deps.db, agent, selection);
+  const valid = await validateLaunch(deps.db, loc.device, agent, selection);
   return valid.ok ? ok({ selection: valid.value, agent }) : valid;
 }
 
@@ -69,9 +69,9 @@ export async function sessionResume(deps: SessionDeps, params: OpParams<"session
   if (!found.ok) return found;
   const loc = found.value;
   deps.launchProgress?.({ request_id: params.request_id, stage: "resuming_session" });
-  const keepName = await reserveSessionName(deps.db, loc.name, request);
   const choice = await resumeSelection(deps, loc, params);
   if (!choice.ok) return choice;
+  const keepName = await reserveSessionName(deps.db, loc.name, request);
   const { selection, agent } = choice.value;
   const config = agentConfig(selection, params.config);
   const refs = await checkAttachments(deps.db, { session: loc.id, parts: params.first_input?.parts ?? [] }, deps.clock.now());

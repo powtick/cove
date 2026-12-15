@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isJsonObject, type JsonObject, type JsonValue, type Session, SessionSchema, SessionSummarySchema } from "@agent-bridge/protocol";
 import { WatchedStore } from "../../../src/hub/db/abp-store/watched.js";
+import { replaceAgents } from "../../../src/hub/db/repos/agents.js";
 import { insertDevice } from "../../../src/hub/db/repos/devices.js";
 import { sessionsUsing } from "../../../src/hub/db/repos/files.js";
 import { insertNode } from "../../../src/hub/db/repos/nodes.js";
@@ -491,6 +492,48 @@ describe("session/create", () => {
       expect((await db.query("select request_id, created_by from sessions where id=$1", [id])).rows).toEqual([{ request_id: params.request_id, created_by: caller.actor }]);
     });
   }
+
+  test("a failed probe blocks create, resume and confirmed fork before reserving a name or touching a worktree", async () => {
+    const node = new ScriptedNode();
+    const abp = new ScriptedAbp();
+    const d = deps(node, abp);
+    const id = "unavailable-parent";
+    const agent = "claude-code";
+    const device = "d1";
+    const probe = (installed: boolean, state: "required" | "expired" | "unknown") =>
+      replaceAgents(db, device, [{ agent, name: "Claude Code", installed, installable: true, login: { state }, checked_at: NOW }], clock.now());
+    const unavailable = (reason: string) => ({ ok: false as const, error: "agent_unavailable" as const, data: { device, agent, reasons: [reason] } });
+    const params = createParams({ name: "unavailable", place: { new_worktree: { workspace: "ws1" } } });
+    const request = await claimed(params.request_id);
+    const watched = new WatchedStore(
+      db,
+      () => undefined,
+      () => undefined,
+      d,
+      () => "host-d1",
+    );
+    await insertSession(db, { id, device, created_by: caller.actor }, clock.now());
+    await watched.putSummary(SessionSummarySchema.parse({ ...session(id), pending_inputs: 0, pending_interactions: 0, read_only: false }));
+    try {
+      await probe(true, "required");
+      expect(await sessionCreate(d, caller, params, request)).toEqual(unavailable("auth_required"));
+      expect((await db.query("select session_name from requests where request_id=$1", [params.request_id])).rows).toEqual([{ session_name: null }]);
+      expect(await prepareFork(d, caller, { parent: id, preview: true })).toEqual({ ok: true, value: undefined });
+      expect(await prepareFork(d, caller, { parent: id })).toEqual(unavailable("auth_required"));
+      await archiveSession(db, id, clock.now());
+      await probe(true, "expired");
+      expect(await sessionResume(d, { session: id, request_id: "blocked-resume" })).toEqual(unavailable("auth_required"));
+      await probe(false, "required");
+      expect(await sessionCreate(d, caller, { ...params, service: "provider" })).toEqual(unavailable("not_installed"));
+      expect(node.made).toBe(0);
+      expect(abp.calls).toEqual([]);
+      await probe(true, "unknown");
+      abp.answers.push(started("unchecked-login"));
+      expect((await sessionCreate(d, caller, createParams())).ok).toBe(true);
+    } finally {
+      await replaceAgents(db, device, [], clock.now());
+    }
+  });
 
   test("an offline node: host_unreachable, nothing written", async () => {
     const abp = new ScriptedAbp();

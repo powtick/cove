@@ -28,7 +28,7 @@ import { type Outcome, ok, refuse } from "../outcome.js";
 import { stampExt } from "../stamp.js";
 import { commitOf, type SessionCaller, type SessionDeps } from "./deps.js";
 import { authoredInput } from "./letter.js";
-import { agentConfig, modelInput, type ServiceSelection, serviceFields, validateSelection } from "./model.js";
+import { agentConfig, modelInput, type ServiceSelection, serviceFields, validateLaunch } from "./model.js";
 import { type CreateStamp, recordStarted } from "./started.js";
 
 type Params = z.output<(typeof OPS)["session/create"]["params"]>;
@@ -49,12 +49,12 @@ const WORKTREE_STEP = "/worktree";
 export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, params: Params, request?: CallRequest): Promise<Outcome<Handled<Result>>> {
   const { request_id, agent } = params;
   deps.launchProgress?.({ request_id, stage: "creating_session" });
-  if (!(await reserveSessionName(deps.db, params.name, request))) return refuse("name_taken");
-  const valid = await validateSelection(deps.db, params.agent, { service: params.service ?? null, model: params.config?.model, effort: params.config?.effort });
-  if (!valid.ok) return valid;
-  const selection = valid.value;
   const node = await getNode(deps.db, params.device);
   if (node === undefined || node.removed_at !== null) return refuse("not_found");
+  const valid = await validateLaunch(deps.db, params.device, params.agent, { service: params.service ?? null, model: params.config?.model, effort: params.config?.effort });
+  if (!valid.ok) return valid;
+  const selection = valid.value;
+  if (!(await reserveSessionName(deps.db, params.name, request))) return refuse("name_taken");
   const refs = await checkAttachments(deps.db, { parts: params.first_input?.parts ?? [] }, deps.clock.now());
   if (!refs.ok) return refs;
   const placed = await place(deps, params, request);

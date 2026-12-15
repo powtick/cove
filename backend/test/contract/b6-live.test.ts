@@ -55,7 +55,7 @@ test("B6 real node and hub: P11 while logged out, credentials only to the launch
   await runB6(async (h, node, client) => {
     const other = await h.f.startNode({ identity: { device: ids.otherDevice, host: ids.otherHost } });
     await h.f.waitForLinks(other);
-    expectError(await createWith(client, "subscription-no-login"), "launch_failed");
+    expectError(await createWith(client, "subscription-no-login"), "agent_unavailable", { agent: claudeId, device: ids.personalDevice, reasons: ["auth_required"] });
     expect(h.launches).toHaveLength(0);
 
     const launches: unknown[] = [];
@@ -398,6 +398,14 @@ test("B6 real node and hub: a removed service keeps its archive reference and ei
     await h.exit(node, session.id, h.last().pty);
     await removeAndRefuse(replacement, "second");
 
+    expectError(await client.call(opMethod("session/resume"), { session: session.id, request_id: "signed-out", service: null }), "agent_unavailable", {
+      agent: claudeId,
+      device: ids.personalDevice,
+      reasons: ["auth_required"],
+    });
+    h.signedIn = true;
+    await node.agents.probeNow();
+    await h.f.wire.settled();
     const subscription = readResult(
       await client.call(opMethod("session/resume"), { session: session.id, request_id: "resume-subscription", service: null, config: { mode: "default" } }),
       OPS["session/resume"].result,

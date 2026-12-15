@@ -35,6 +35,12 @@
       "description": "`conflict`: the object as it is now.",
       "$ref": "JsonValue.json"
     },
+    "agent": {
+      "type": "string"
+    },
+    "device": {
+      "type": "string"
+    },
     "module": {
       "$ref": "HubModule.json"
     },
