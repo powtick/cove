@@ -6,9 +6,43 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { recordProfiles } from "../src/record/profiles.js";
+import type { Run } from "../src/record/run.js";
 import { SCENARIOS, scenariosFor } from "../src/record/scenarios.js";
 
 const ADAPTERS = join(import.meta.dir, "..", "..", "..", "adapters");
+
+test.each([
+  ["model", "restart"],
+  ["effort", "restart"],
+  ["effort", "now"],
+])("set-%s checks the switch (%s) without prompting on the new setting", async (id, applies) => {
+  const calls: string[] = [];
+  const run = {
+    agent: { dialect: { otherModel: "other" } },
+    rec: { until() {} },
+    configSnapshot() {},
+    configChanged() {},
+    launch() {},
+    ready() {},
+    async quiet() {},
+    note() {},
+    exit() {},
+    snap(name: string) {
+      calls.push(name);
+    },
+    offers: () => true,
+    config: () => [{ id, settable: true, applies, value: "low" }],
+    ask() {
+      calls.push("ask");
+    },
+    client(method: string) {
+      calls.push(method);
+      return { restarted: applies === "restart" };
+    },
+  } as unknown as Run;
+  await SCENARIOS.find((s) => s.name === `set-${id}`)!.run(run);
+  expect(calls).toEqual(["ready", "ask", "session/set_config", applies === "restart" ? "restarted" : "effort"]);
+});
 
 test("every recording profile names standard scenarios and its own hook events", async () => {
   const profiles = await recordProfiles();

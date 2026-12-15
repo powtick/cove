@@ -856,7 +856,7 @@ export const SCENARIOS: readonly Scenario[] = [
       const before = r.configSnapshot();
       await start(r);
       const otherModel = r.agent.dialect.otherModel;
-      // A turn first, so the agent reported its model; then the bridge changes it the agent's way (a restart, or in place).
+      // Prompt only on the recording model. Capture the switch without buying a turn on another model.
       const viaConfig = viaClient(r, "session.config@1");
       if (viaConfig) await r.ask("Reply with exactly one word: model");
       const model = r.config().find((c) => c.id === "model");
@@ -866,7 +866,6 @@ export const SCENARIOS: readonly Scenario[] = [
         await r.rec.until("the restarted process", () => r.rec.processes.get(r.main)?.alive === true, 60_000);
         await r.ready(180_000);
         await r.snap("restarted");
-        await r.ask("Reply with exactly one word: switched", "after");
         await r.exit();
         r.note(`global configuration of the isolated home changed: ${r.configChanged(before)}`);
         return;
@@ -896,6 +895,7 @@ export const SCENARIOS: readonly Scenario[] = [
       await start(r);
       const effort = () => r.config().find((c) => c.id === "effort");
       if (viaClient(r, "session.config@1")) {
+        // The post-switch screen verifies the new effort without a turn at that level.
         await r.ask("Reply with exactly one word: effort");
         const now = effort();
         if (now?.settable && now.applies === "restart") {
@@ -906,7 +906,6 @@ export const SCENARIOS: readonly Scenario[] = [
           await r.rec.until("the restarted process", () => r.rec.processes.get(r.main)?.alive === true, 60_000);
           await r.ready(180_000);
           await r.snap("restarted");
-          await r.ask("Reply with exactly one word: changed", "after");
           await r.exit();
           r.note(`global configuration of the isolated home changed: ${r.configChanged(before)}`);
           return;
@@ -917,7 +916,6 @@ export const SCENARIOS: readonly Scenario[] = [
           r.note(`the effort after session/set_config ${value}: ${result.config?.find((c) => c.id === "effort")?.value}`);
           await r.quiet(800, 10_000).catch(() => undefined);
           await r.snap("effort");
-          await r.ask("Reply with exactly one word: changed", "after");
           await r.exit();
           r.note(`global configuration of the isolated home changed: ${r.configChanged(before)}`);
           return;
