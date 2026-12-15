@@ -19,8 +19,17 @@ function childDetail(lines: string[], name: string, type?: string): boolean {
   return heading === name && (!type || meta?.startsWith(`${type} ·`) === true);
 }
 
+/** A stopped monitor can lose both its back and stop hints while the detail stays open. */
+export function stoppedMonitorFooter(lines: readonly string[]): string | undefined {
+  const footer = lines.findIndex((line) => /^\s*enter\/space to close · esc to close\s*$/i.test(line));
+  if (footer < 0) return;
+  const detail = lines.slice(0, footer).map(flat).filter(Boolean);
+  const start = lastIndex(detail, (line) => /^─{4,}$/.test(line));
+  return start >= 0 && detail[start + 2] === "monitor" && detail[start + 3] === "Status: stopped" ? lines[footer] : undefined;
+}
+
 function taskPanel(lines: string[]) {
-  const footer = lines.find((line) => BACK_HINT.test(line) && /\b(?:esc|enter\/space) to close/i.test(line));
+  const footer = lines.find((line) => BACK_HINT.test(line) && /\b(?:esc|enter\/space) to close/i.test(line)) ?? stoppedMonitorFooter(lines);
   if (footer) return { kind: "detail", footer } as const;
   if (lines.includes("Background") && lines.some((line) => /esc to close/i.test(line) || VIEW_HINT.test(line))) return { kind: "list" } as const;
   return;

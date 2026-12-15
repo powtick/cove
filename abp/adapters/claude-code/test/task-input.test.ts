@@ -239,6 +239,19 @@ test.each(["← to go back · x to stop · Enter/Space to close · Esc to close"
   },
 );
 
+test("a stopped monitor detail can remain open until dismissed", () => {
+  const { strategy } = launch("monitor-stop", 0);
+  const monitor = recorded("monitor-stop", "003-picker");
+  const stopped = {
+    ...monitor,
+    lines: ["❯ /tasks", "─".repeat(100), "Watch Orchard", "monitor", "Status:   stopped", "Runtime:  0s", "Output", "No output", "  enter/space to close · esc to close"],
+  };
+  const stillRunning = changed(stopped, "stopped", "running");
+  expect([ready, command, monitor, stillRunning, stopped, ready].map((s) => key(strategy.step(observed(s))))).toEqual([["type"], ["enter"], ["x"], "wait", ["escape"], "done"]);
+  const prompt = input.prompt!(context(), { input_id: "one", text: "parent", parts: [{ type: "text", text: "parent" }] });
+  expect(prompt.step(observed(stopped))).toMatchObject({ type: "abort", abort: { reason: "unexpected" } });
+});
+
 test("a sole row of a different kind cannot be the selected id", () => {
   const { task, context } = launch("monitor-stop", 0);
   const stop = input.background_stop!(context, { task });

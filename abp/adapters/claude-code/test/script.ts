@@ -52,10 +52,13 @@ async function rewindView(world: World, session: string, prompt: string): Promis
 }
 
 export default function script(kit: ScriptKit): AgentScript {
+  // Some monitor details stay open at "stopped" and require a fourth action, Escape.
+  const cancelled = kit.fixtures.get("monitor-stop")?.screens.find(({ name }) => name.endsWith("-cancelled.json"));
+  const dismiss = cancelled?.screen.lines.some((line) => /esc to close/i.test(line));
   const player = kit.player<State>({
     controls: {
       "background-stop": { command: "/tasks", steps: 4 },
-      "monitor-stop": { command: "/tasks", steps: 3 },
+      "monitor-stop": { command: "/tasks", steps: dismiss ? 4 : 3 },
       "subagent-stop": { command: "/tasks", steps: 3 },
       "subagent-message": { command: "/tasks", steps: 5 },
     },

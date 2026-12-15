@@ -51,7 +51,7 @@ import {
 import type { Interaction, JsonValue } from "@agent-bridge/protocol";
 import { BYPASS_CYCLE_MODES, CYCLE_MODES, EFFORT_LEVELS } from "./records.js";
 import { PICKER_TEXT } from "./screen.js";
-import { messageChild, stopTask } from "./task-input.js";
+import { messageChild, stoppedMonitorFooter, stopTask } from "./task-input.js";
 
 const abort = (reason: string, message?: string): Step => ({ type: "abort", abort: message === undefined ? { reason } : { reason, message } });
 
@@ -454,7 +454,8 @@ function actionText(kind: string, params: Readonly<Record<string, string>> | und
 function inParent(input: InputStrategy): InputStrategy {
   return strategy((obs) => {
     const lines = obs.screen?.lines ?? [];
-    if (lines.some((l) => /^\s*◯ main\s*$/.test(l) || /x to stop ·|↑\/↓ to navigate · enter to view/i.test(l))) return abort("unexpected", "the task view is still open");
+    if (stoppedMonitorFooter(lines) || lines.some((l) => /^\s*◯ main\s*$/.test(l) || /x to stop ·|↑\/↓ to navigate · enter to view/i.test(l)))
+      return abort("unexpected", "the task view is still open");
     return input.step(obs);
   });
 }
