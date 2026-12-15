@@ -27,8 +27,6 @@ export interface LaunchOptions {
   readonly permissions: Permissions;
   /** Whether the workspace is trusted ahead of time (default true). */
   readonly trusted?: boolean;
-  /** A stronger model for a scenario the cheap one cannot trigger. */
-  readonly upgraded?: boolean;
   /**
    * Animations: `reduced` (the default) turns them off where the agent has a
    * setting for it, so a recording holds what changes on the screen rather
@@ -188,8 +186,6 @@ export interface Dialect {
   readonly suggestions?: LaunchFeature;
   /** Scenarios this agent cannot record, and why (✅⚠️❌ as in spec/conformance.md). */
   readonly skip?: Readonly<Record<string, string>>;
-  /** Scenarios run with the stronger model. */
-  readonly upgrade?: readonly string[];
   /** Permissions other than the scenario's. */
   readonly permissions?: Readonly<Record<string, Permissions>>;
 }

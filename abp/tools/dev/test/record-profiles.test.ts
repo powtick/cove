@@ -57,8 +57,8 @@ test("every recording profile names standard scenarios and its own hook events",
     expect(new Set(custom.map((s) => s.name)).size).toBe(custom.length);
     for (const scenario of custom) expect(names.get(scenario.name)).toBe(scenario);
     for (const scenario of SCENARIOS) expect(names.has(scenario.name)).toBe(true);
-    const { skip, upgrade, permissions, hooks } = p.dialect;
-    for (const name of [...Object.keys(skip ?? {}), ...(upgrade ?? []), ...Object.keys(permissions ?? {})]) expect([p.short, names.has(name)]).toEqual([p.short, true]);
+    const { skip, permissions, hooks } = p.dialect;
+    for (const name of [...Object.keys(skip ?? {}), ...Object.keys(permissions ?? {})]) expect([p.short, names.has(name)]).toEqual([p.short, true]);
     for (const event of [...hooks.prompt, hooks.stop, hooks.tool, ...(hooks.compacted ? [hooks.compacted] : []), ...(hooks.notification ? [hooks.notification] : [])])
       expect(p.hookEvents).toContain(event);
     // A scenario nobody can record is skipped with a reason, not attempted.
@@ -66,4 +66,28 @@ test("every recording profile names standard scenarios and its own hook events",
     // Handing a held request back needs an agent whose permission requests can be held.
     if (!p.adapter.forms.terminal?.sources.hooks?.holdBudgetMs) expect(skip?.["permission-release"]).toBeTruthy();
   }
+});
+
+test("Codex records ordinary and plan turns at low effort on the same model", async () => {
+  const codex = (await recordProfiles()).find((p) => p.adapter.id === "codex")!;
+  expect(codex.model({ permissions: "allow" })).toEqual({
+    label: "gpt-6-luna low",
+    args: ["-m", "gpt-6-luna", "-c", "model_reasoning_effort=low", "-c", "plan_mode_reasoning_effort=low"],
+  });
+  const plan = (status: string) =>
+    codex.dialect.planMode({
+      rec: {
+        async until(_description: string, found: () => boolean) {
+          expect(found()).toBe(true);
+        },
+      },
+      screen: () => status,
+      slash() {},
+      ready() {},
+      async quiet() {},
+      note() {},
+    } as unknown as Run);
+  await plan("GPT-6-Luna low · /path/to/repo\n ← for agents     Plan mode (⇧tab to cycle)");
+  await expect(plan("GPT-6-Luna medium · /path/to/repo · Plan mode")).rejects.toThrow("gpt-6-luna low");
+  await expect(plan("GPT-6.1-Sol low · /path/to/repo · Plan mode")).rejects.toThrow("gpt-6-luna low");
 });

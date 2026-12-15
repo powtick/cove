@@ -25,6 +25,8 @@ The Claude Code launch settings merger accepts a product-owned `stagedDirectory`
 
 Claude Code can record a steer as a `queued_command` with a string or with text and image blocks. Both forms confirm delivery to the running turn. The adapter keeps the images on the message and ignores image markers and staged paths when matching the input.
 
+The Codex recording profile sets low effort for both default and Plan mode. It verifies the model and effort on the Plan mode status line, including when it wraps.
+
 The Claude Code recorder waits for the terminal to leave the working state after a stop hook before it attempts to quit. It scrubs macOS per-user temporary paths from tool output and macOS and Linux home directory names the model guesses in commands. A sandboxed tool can quote the host directory even when the terminal wraps the file name onto a second line.
 
 The Claude Code `steer-with-image` recording holds a foreground command on a named pipe. A client queues a message with text and a PNG, then calls `input/send_now`. The recorder releases the command when the native queue receives the message. It checks for the original input id, text and image reference on the delivered steer and for the input to leave the queue.

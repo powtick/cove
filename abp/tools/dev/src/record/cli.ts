@@ -106,7 +106,6 @@ function launchOptions(scenario: Scenario): LaunchOptions {
     permissions: agent.dialect.permissions?.[scenario.name] ?? scenario.permissions ?? "allow",
     trusted: scenario.trusted ?? true,
     motion: scenario.motion ?? "reduced",
-    ...(agent.dialect.upgrade?.includes(scenario.name) ? { upgraded: true } : {}),
   };
 }
 

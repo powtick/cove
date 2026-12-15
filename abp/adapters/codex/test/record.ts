@@ -74,7 +74,8 @@ function scrubLimits(limits: unknown): unknown {
 }
 
 /** Plan mode in the status line (model and effort, then "Plan mode", with "(shift+tab to cycle)" when it fits). */
-const PLAN_MODE = /^\s*\S+ (minimal|low|medium|high|xhigh) · .*\bPlan mode\b/m;
+const PLAN_MODE = /^\s*(\S+) (minimal|low|medium|high|xhigh) · [^\n]*(?:\n[^\n]*)?\bPlan mode\b/m;
+const MODEL = "gpt-6-luna";
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
@@ -189,10 +190,7 @@ export default function record(kit: RecordKit): RecordProfile {
     adapter: codex,
     short: "codex",
     program: () => join(vendor(), "bin/codex"),
-    model: (o) =>
-      o.upgraded
-        ? { args: ["-m", "gpt-6.1-sol", "-c", "model_reasoning_effort=low"], label: "gpt-6.1-sol low (upgraded)" }
-        : { args: ["-m", "gpt-6-luna", "-c", "model_reasoning_effort=low"], label: "gpt-6-luna low" },
+    model: () => ({ args: ["-m", MODEL, "-c", "model_reasoning_effort=low", "-c", "plan_mode_reasoning_effort=low"], label: `${MODEL} low` }),
     setup(lab, endpoint) {
       const home = join(lab.home, ".codex");
       const auth = join(home, "auth.json");
@@ -346,7 +344,8 @@ export default function record(kit: RecordKit): RecordProfile {
         await r.ready();
         // Plan mode holds once the screen has settled with it.
         await r.quiet(1000, 10_000).catch(() => undefined);
-        if (!PLAN_MODE.test(r.screen())) r.note("codex: plan mode is not shown on the screen");
+        const settings = PLAN_MODE.exec(r.screen());
+        if (settings?.[1]?.toLowerCase() !== MODEL || settings[2] !== "low") throw new Error(`expected ${MODEL} low in Plan mode before prompting`);
       },
       async planApproval(r, ask) {
         if (!(await planTurn(r, ask))) return r.note("codex: no approval menu appeared at the end of the plan");
@@ -443,7 +442,6 @@ export default function record(kit: RecordKit): RecordProfile {
         "permission-release": "— does not apply",
         "prompt-suggestion": "❌ no prompt suggestions",
       },
-      upgrade: ["subagent"],
       // Codex refuses an MCP tool call under `never` ("requires approval"): it asks, and the call is allowed at the terminal.
       permissions: { "mcp-form": "ask" },
     },
