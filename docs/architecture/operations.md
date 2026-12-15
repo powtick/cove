@@ -111,7 +111,7 @@ After the hub sends a write operation, the node may have already started a proce
   - ABP records `idempotency_key` in memory for only ten minutes and forgets it on Bridge restart, so deduplication relies on the hub's persistent record, with ABP's as a second line.
   - external actions such as starting a process can be queried by request number to see whether they were done: the node keeps what it did for 24 hours, and after reconnecting the hub checks "unknown result" ones by request number.
 - **Uncertain results**:
-  - mark "unknown result", keep a queryable record, and do not replay automatically.
+  - mark a still-dispatched request unknown and keep it queryable without automatic replay. A live summary with the matching hub launch and request stamps can complete a create, even if the answer was lost.
   - the client shows "unknown whether it succeeded", the user checks with `_cove/request/get`, and after looking decides to retry or inspect.
 - **Completion events**: claim by the specific `input_id` or that turn; an arbitrary turn of the target session cannot stand in for it.
 - **Scheduled tasks**:

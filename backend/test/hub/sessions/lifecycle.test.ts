@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isJsonObject, type JsonObject, type JsonValue, type Session, SessionSchema } from "@agent-bridge/protocol";
+import { isJsonObject, type JsonObject, type JsonValue, type Session, SessionSchema, SessionSummarySchema } from "@agent-bridge/protocol";
+import { WatchedStore } from "../../../src/hub/db/abp-store/watched.js";
 import { insertDevice } from "../../../src/hub/db/repos/devices.js";
 import { sessionsUsing } from "../../../src/hub/db/repos/files.js";
 import { insertNode } from "../../../src/hub/db/repos/nodes.js";
@@ -125,6 +126,20 @@ function cove(params: JsonObject | undefined): JsonObject {
   const value = isJsonObject(ext) ? ext._cove : undefined;
   if (!isJsonObject(value)) throw new Error("no ext._cove");
   return value;
+}
+
+async function uploadSpec(text: string) {
+  const store = new LocalAttachmentStore(root);
+  const uploads = new Uploads({ db, clock, newId, store });
+  const bytes = new TextEncoder().encode(text);
+  const opened = await uploads.create({ name: "spec.md", mime: "text/markdown", size: bytes.length });
+  if (!opened.ok) throw new Error(opened.error);
+  async function* spec() {
+    yield bytes;
+  }
+  const done = await uploads.append(opened.value.upload, 0, spec());
+  if (!done.ok || !done.value.done) throw new Error("upload not done");
+  return { store, ref: done.value.file.ref };
 }
 
 beforeAll(async () => {
@@ -287,6 +302,8 @@ describe("session/create", () => {
     expect(cove(sent)).toEqual({
       created_by: { kind: "device", device: "phone", client: "c1" },
       worktree: "wt-main",
+      request_id: params.request_id,
+      subdir: "app",
       checkout: { workspace: "ws1", path: "/work/project", branch: "main" },
       launch: expect.any(String),
     });
@@ -374,16 +391,7 @@ describe("session/create", () => {
   });
 
   test("Bridge launches before the hub has the answer: parameters and attachments are there, for this node only", async () => {
-    const store = new LocalAttachmentStore(root);
-    const uploads = new Uploads({ db, clock, newId, store });
-    const opened = await uploads.create({ name: "spec.md", mime: "text/markdown", size: 4 });
-    if (!opened.ok) throw new Error(opened.error);
-    async function* spec() {
-      yield new TextEncoder().encode("spec");
-    }
-    const done = await uploads.append(opened.value.upload, 0, spec());
-    if (!done.ok || !done.value.done) throw new Error("upload not done");
-    const ref = done.value.file.ref;
+    const { store, ref } = await uploadSpec("spec");
     const launches = new InFlightLaunches(clock);
     const access = { db, store, launching: (d: string, r: string) => launches.carries(d, r) };
     const seen: unknown[] = [];
@@ -427,6 +435,62 @@ describe("session/create", () => {
     expect((await getRequest(db, scope, params.request_id))?.state).toBe("unknown");
     expect((await getRequest(db, scope, params.request_id))?.node_device_id).toBe("d1");
   });
+
+  for (const order of ["summary", "reply", "lost"]) {
+    test(`a hosted create commits once with ${order} first`, async () => {
+      const abp = new ScriptedAbp();
+      const d = deps(new ScriptedNode(), abp);
+      const id = "recover-" + order;
+      const { ref } = await uploadSpec(id);
+      const params = createParams({
+        name: id,
+        subdir: "docs",
+        config: { effort: "high" },
+        first_input: { input_id: `input-${id}`, parts: [{ type: "attachment", ref, name: "spec.md" }] },
+      });
+      const request = await claimed(params.request_id);
+      const watched = new WatchedStore(
+        db,
+        () => undefined,
+        () => undefined,
+        d,
+        () => "host-d1",
+      );
+      const summary = (presence: string) =>
+        SessionSummarySchema.parse({
+          ...session(id),
+          state: { ...session(id).state, presence },
+          pending_inputs: 0,
+          pending_interactions: 0,
+          read_only: false,
+          ext: abp.calls[0]?.params.ext,
+        });
+      abp.answers.push(async () => {
+        for (const presence of ["starting", "exited"]) await watched.putSummary(summary(presence));
+        await watched.putSummary({ ...summary("live"), host: { id: "host-d2", name: "d2" } });
+        expect(await sessionLocation(db, id)).toBeUndefined();
+        if (order === "summary") {
+          await watched.putSummary(summary("live"));
+          expect(await sessionsUsing(db, ref)).toEqual([id]);
+          expect((await getRequest(db, scope, params.request_id))?.state).toBe("done");
+        }
+        return order === "lost" ? { kind: "lost" } : started(id)();
+      });
+      const out = await sessionCreate(d, caller, params, request);
+      expect(out.ok).toBe(order !== "lost");
+      if (order === "lost") {
+        expect((await getRequest(db, scope, params.request_id))?.state).toBe("unknown");
+        d.launches.remove(String(cove(abp.calls[0]?.params).launch));
+      }
+      await watched.putSummary(summary("live"));
+      expect(await sessionLocation(db, id)).toMatchObject({ name: id, device: "d1", subdir: "docs", workspace_id: "ws1", worktree_id: "wt-main", model_effort: "high" });
+      expect(await getRequest(db, scope, params.request_id)).toMatchObject({ state: "done", result: { session: { id, state: { presence: order === "reply" ? "starting" : "live" } } } });
+      await archiveSession(db, id, clock.now());
+      await watched.putSummary(summary("live"));
+      expect((await sessionLocation(db, id))?.archived_at).toBe(NOW);
+      expect((await db.query("select request_id, created_by from sessions where id=$1", [id])).rows).toEqual([{ request_id: params.request_id, created_by: caller.actor }]);
+    });
+  }
 
   test("an offline node: host_unreachable, nothing written", async () => {
     const abp = new ScriptedAbp();

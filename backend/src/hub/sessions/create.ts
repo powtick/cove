@@ -1,7 +1,7 @@
 // `_cove/session/create` (docs/architecture/api.md §3.2, boundary.md “Creating a session”): where the session runs (an existing
 // worktree, a new one the node makes first, or a plain directory), a launch noted in flight, then ABP's
 // `session/create` through the aggregator with `ext._cove` stamped and the request id as its idempotency key. The
-// answer in, one short transaction writes the `sessions` row and the first input's `file_uses`.
+// first successful reply or live summary records the session and completes the request.
 //
 // A new worktree is made with its own step id (`<request_id>/worktree`), which the node remembers: retrying the same
 // request after `worktree_created_session_failed` gets the same worktree back instead of a second one, and that step
@@ -17,11 +17,9 @@ import { type Checkout, checkoutOf } from "../../ops/types/checkout.js";
 import { fullAccess } from "../../shared/agent-modes.js";
 import { WorktreeDiscardResultSchema } from "../../shared/schemas/node.js";
 import type { Worktree } from "../../shared/schemas/workspace.js";
-import { recordUses } from "../db/repos/files.js";
 import { getNode } from "../db/repos/nodes.js";
 import { markDispatched, markUnknown } from "../db/repos/requests.js";
 import { reserveSessionName } from "../db/repos/session-names.js";
-import { insertSession } from "../db/repos/session-writes.js";
 import { findWorktree, workspacePath } from "../db/repos/workspaces.js";
 import { checkAttachments } from "../files/access.js";
 import { type CallRequest, type Handled, jsonObject } from "../handlers/context.js";
@@ -31,6 +29,7 @@ import { stampExt } from "../stamp.js";
 import { commitOf, type SessionCaller, type SessionDeps } from "./deps.js";
 import { authoredInput } from "./letter.js";
 import { agentConfig, modelInput, type ServiceSelection, serviceFields, validateSelection } from "./model.js";
+import { type CreateStamp, recordStarted } from "./started.js";
 
 type Params = z.output<(typeof OPS)["session/create"]["params"]>;
 type Result = OpResult<"session/create">;
@@ -67,7 +66,19 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
   // Use the task text before authoredInput wraps it for delivery to the peer.
   const title = caller.actor.kind === "agent" && params.first_input ? automaticTitle(inputText(params.first_input.parts)) : undefined;
   if (params.first_input) params = { ...params, first_input: await authoredInput(deps.db, caller.actor, modelInput(params.first_input, selection.image_input)) };
-  const create = abpCreate(params, { host: node.host_id, where, caller, launch, selection, title });
+  const stamp = {
+    launch,
+    request_id,
+    created_by: caller.actor,
+    checkout: where.checkout,
+    worktree: where.worktree,
+    subdir: params.subdir,
+    model_id: selection.model_id,
+    effort: selection.effort,
+    name: params.name,
+    ...serviceFields(selection),
+  };
+  const create = abpCreate(params, { host: node.host_id, where, stamp, selection, title });
   const stop = deps.launches.onBind(launch, () => deps.launchProgress?.({ request_id, stage: "starting_agent", agent }));
   const answer = await deps.abp.call("session/create", create).finally(stop);
   if (answer.kind === "lost" && request !== undefined) await markUnknown(deps.db, request.scope, request.request_id, deps.clock.now());
@@ -78,45 +89,20 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
     return failedStart(deps, params.device, where.created, started);
   }
   const { session, first_input: receipt } = started.value;
-  const now = deps.clock.now();
-  await commitOf(deps)(async (tx) => {
-    await insertSession(
-      tx,
-      {
-        id: session.id,
-        device: params.device,
-        created_by: caller.actor,
-        name: params.name,
-        request_id: params.request_id,
-        workspace_id: where.checkout.workspace,
-        worktree_id: where.worktree,
-        subdir: params.subdir,
-        ...selection,
-      },
-      now,
-    );
-    await recordUses(tx, { session: session.id, refs: refs.value, newId: deps.newId }, now);
-  });
-  deps.launches.remove(launch);
   const result: Result = { session, ...(receipt === undefined ? {} : { first_input: receipt }), ...(where.created === undefined ? {} : { worktree: where.created.worktree }) };
+  await commitOf(deps)((tx) => recordStarted(tx, deps, { stamp, device: params.device, refs: refs.value, result }));
+  deps.launches.remove(launch);
   return ok({ result, effects: { sessions: [session.id] } });
 }
 
 /** ABP `session/create` as the hub sends it: the node's host, the resolved workspace, `ext._cove` stamped. */
 function abpCreate(
   params: Params,
-  on: { readonly host: string; readonly where: Placed; readonly caller: SessionCaller; readonly launch: string; readonly selection: ServiceSelection; readonly title: string | undefined },
+  on: { readonly host: string; readonly where: Placed; readonly stamp: CreateStamp; readonly selection: ServiceSelection; readonly title: string | undefined },
 ): JsonObject {
   const { service } = on.selection;
   const mode = params.config?.mode ?? fullAccess(params.agent);
   const config = agentConfig(on.selection, mode === undefined ? params.config : { ...params.config, mode });
-  const stamp = {
-    created_by: on.caller.actor,
-    ...(params.name === undefined ? {} : { name: params.name }),
-    checkout: on.where.checkout,
-    ...(on.where.worktree === undefined ? {} : { worktree: on.where.worktree }),
-    ...serviceFields(on.selection),
-  };
   return jsonObject({
     agent: params.agent,
     host: on.host,
@@ -127,7 +113,7 @@ function abpCreate(
     ...(service === null ? {} : { external_auth: true }),
     ...(params.first_input === undefined ? {} : { first_input: params.first_input }),
     idempotency_key: params.request_id,
-    ext: stampExt(undefined, ["session", "launch"], { session: stamp, launch: on.launch }) ?? {},
+    ext: stampExt(undefined, ["session", "launch"], { session: on.stamp, launch: on.stamp.launch }) ?? {},
   });
 }
 

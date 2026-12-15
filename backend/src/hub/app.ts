@@ -374,6 +374,7 @@ export class HubApp {
         peerEvents.timeline(session, events);
         if (events.some(relevant)) this.pushTimeline.written(session);
       },
+      { launches: this.launches, clock: this.#options.clock, newId: this.#options.newId },
       (id) => this.aggregator.engine.hostOf(id),
     );
   }

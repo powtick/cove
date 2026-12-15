@@ -216,7 +216,7 @@ One per domain. The domain-creation transaction writes initial values from the c
 - PK `(scope, request_id)`; indexes `(expires_at)`, `(node_device_id) where state = 'unknown'`.
 - Operations whose result contains a secret (`client/create_pairing`, `node/create_join`) record only `done`, with `result` empty; calling again with the same number returns `result_unknown`.
 - Operations that need a node use two short transactions: insert `pending` → change to `dispatched` before dispatch → change to `done` / `failed` in the transaction that receives the result. Disconnect after dispatch changes it to `unknown`, and it is **not replayed automatically**.
-- After the node reconnects, the hub sends `request_status` (api.md §6) to verify: ones the node recognizes are changed to `done` / `failed`; for session creation it can also look for a `sessions.request_id` match among that node's sessions. Ones that remain unrecognized stay `unknown`, for a person to decide.
+- A live hosted summary can settle a `dispatched` or `unknown` create for the same scope, request ID and node. Only the writer that inserts the session records its file uses and settles the request. On reconnect the hub also sends `request_status` (api.md §6) and settles unknown requests the node recognizes.
 
 #### `audit_log`: operation audit (append-only)
 

@@ -76,7 +76,7 @@ export function releaseShellPatch(session: Session): Ext | undefined {
 /** ABP resume ext goes to launch only. Persist the new namespace, preserving the original location. */
 export function selectionPatch(session: Session, selection: ServiceSelection, dropName = false): Ext {
   const ext = (releaseShellPatch(session) ?? session.ext)?.[COVE_EXT];
-  const { launch: _launch, service: _service, model: _model, effort: _effort, ...unchanged } = isJsonObject(ext) ? ext : {};
+  const { launch: _launch, model_id: _modelId, service: _service, model: _model, effort: _effort, ...unchanged } = isJsonObject(ext) ? ext : {};
   if (dropName) delete unchanged.name;
   return { [COVE_EXT]: { ...unchanged, ...serviceFields(selection) } };
 }

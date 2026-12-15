@@ -11,10 +11,11 @@ import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import { insertAudit } from "../db/repos/audit.js";
 import type { Caller, CallRequest, Effects, HandlerDeps } from "../handlers/context.js";
 import { type Outcome, refuse } from "../outcome.js";
+import { requestScopeOf } from "../stamp.js";
 import { lookUp } from "./facts.js";
 import { stringOf } from "./frames.js";
 import { OP_HANDLERS, type OpConnection, type OpDeps } from "./ops.js";
-import { actorOf, decideOp, type Principal, requestScopeOf, type Stage } from "./policy/index.js";
+import { actorOf, decideOp, type Principal, type Stage } from "./policy/index.js";
 import { claim, finish, paramsHash } from "./requests.js";
 
 interface CallContext {
@@ -101,14 +102,15 @@ export class OpCalls {
     if (run === undefined) return undefined;
     // The hub acting for itself goes through the handlers directly, not through this entry.
     if (principal.kind === "system") return { outcome: refuse("forbidden") };
-    const caller: Caller = { ...(principal.kind === "client" ? { client: principal.client } : {}), scope: requestScopeOf(principal) };
+    const actor = actorOf(principal);
+    const caller: Caller = { ...(principal.kind === "client" ? { client: principal.client } : {}), scope: requestScopeOf(actor) };
     const requestId = KEYED.has(op) ? stringOf(object, "request_id") : undefined;
     const request: CallRequest | undefined = requestId === undefined ? undefined : { scope: caller.scope, request_id: requestId };
     if (request !== undefined) {
       const claimed = await this.#claim(request, op, params);
       if (claimed.kind === "answer") return { outcome: claimed.outcome };
     }
-    const out = await run({ deps: this.#deps, caller, connection, actor: actorOf(principal), session: looked.session, request }, params);
+    const out = await run({ deps: this.#deps, caller, connection, actor, session: looked.session, request }, params);
     const outcome: Outcome<JsonValue> = out.ok ? { ok: true, value: out.value.result } : out;
     if (request !== undefined) await finish(this.#deps.db, this.#deps.clock, request, outcome, OPS[op].secret_result);
     if (OPS[op].audit) await audit(outcome, requestId);
