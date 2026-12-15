@@ -8,7 +8,7 @@ import { encodeFrame, type Frame, FrameDecoder, FrameKind, type Response } from 
 
 import type { NodeAnswer } from "../handlers/context.js";
 import type { HubAbp, HubAbpMethod } from "../sessions/deps.js";
-import { abpErrorName, callFrame, type Params, readUpstream } from "./frames.js";
+import { abpErrorName, callFrame, errorFrame, type Params, readUpstream, resultFrame } from "./frames.js";
 import type { Upstream } from "./transport.js";
 
 type Answer = Response | undefined;
@@ -136,10 +136,15 @@ export class HubSelf implements HubAbp {
     return conn;
   }
 
-  #received(conn: SelfConnection, bytes: Uint8Array): void {
+  async #received(conn: SelfConnection, bytes: Uint8Array): Promise<void> {
     for (const frame of conn.decoder.push(bytes).frames) {
       conn.observe?.(frame);
       const out = readUpstream(frame);
+      if (out.kind === "request") {
+        const { id, method } = out.message;
+        await this.#upstream.send(conn.id, method === "ping" ? resultFrame(id, {}) : errorFrame(id, "method_not_found"));
+        continue;
+      }
       if (out.kind !== "response" || typeof out.message.id !== "number") continue;
       const resolve = conn.waiting.get(out.message.id);
       if (resolve === undefined) continue;

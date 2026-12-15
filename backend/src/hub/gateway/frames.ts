@@ -35,6 +35,7 @@ export function readFrame(frame: Frame, raw: Uint8Array): Incoming {
 
 /** What a frame from the aggregator carries, as far as the gateway looks. */
 export type Outgoing =
+  | { readonly kind: "request"; readonly message: Extract<Message, { kind: "request" }> }
   | { readonly kind: "response"; readonly message: Extract<Message, { kind: "response" }> }
   | { readonly kind: "hosts_changed"; readonly params: JsonObject }
   | { readonly kind: "other" };
@@ -44,6 +45,7 @@ export function readUpstream(frame: Frame): Outgoing {
   const packet = parsePacket(frame.payload);
   if (!packet.ok || packet.value.kind !== "single") return { kind: "other" };
   const { message } = packet.value;
+  if (message.kind === "request") return { kind: "request", message };
   if (message.kind === "response") return { kind: "response", message };
   if (message.kind === "notification" && message.method === "hosts/changed" && isJsonObject(message.params)) return { kind: "hosts_changed", params: message.params };
   return { kind: "other" };

@@ -34,6 +34,8 @@ Write each business rule in one place: put what can go in the hub in the hub (se
 | hub management commands → hub | Unix socket (directory 0700, socket 0600) | File permissions of the local system user | Private zod requests and replies, not on the TLS entry point |
 | CLI → node | Unix socket (600) | The running local session number / the device itself | CLI calls, which the node forwards to the hub with its verified identity |
 
+The hub's own aggregator connections answer ABP `ping`. Other requests from the aggregator receive `method_not_found`.
+
 **What goes over ABP, what over `_cove/*`, what over HTTP**:
 
 - **ABP native methods**: anything "about one session" that ABP already has (subscribe, history, send message, answer card, interrupt, close, rename, config, rewind, fork, terminal). Client connections **reject** `sessions/list` and `sessions/watch` (the list moves to `_cove/session/list`), `session/create` and `session/resume` (moved to `_cove/session/create` and `_cove/session/resume`, with the hub composing worktrees, services and launch parameters), and `session/adopt` and `sessions/import` (not used by the product).
