@@ -1,5 +1,15 @@
 import Foundation
 
+/// Transport-layer limits shared across WebSocket implementations.
+enum WebSocketTransportLimits {
+    /// Maximum size in bytes of a single WebSocket message exchanged with the hub (32 MiB).
+    ///
+    /// Matches `HUB_WS_MAX_MESSAGE_BYTES` in `backend/src/shared/constants.ts`. One WebSocket
+    /// message carries a whole ABP frame (up to `Frame.defaultMaxPayload` + `Frame.headerLength`),
+    /// so the transport limit must not be below that.
+    static let maximumMessageBytes = 32 * 1_024 * 1_024
+}
+
 /// Reason a WebSocket transport closed.
 public enum TransportClose: Hashable, Sendable {
     case normal

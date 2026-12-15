@@ -109,9 +109,11 @@
             config.waitsForConnectivity = false
             self.session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
 
-            var request = URLRequest(url: url)
-            request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
-            self.task = session.webSocketTask(with: request)
+            self.task = URLSessionWebSocketTransport.makeWebSocketTask(
+                session: session,
+                url: url,
+                bearerToken: bearerToken
+            )
             self.task.resume()
             startReceiving()
         }
@@ -195,6 +197,19 @@
                 bearerToken: bearerToken,
                 pinnedFingerprint: pinnedFingerprint
             )
+        }
+
+        /// Builds a WebSocket task configured with ``WebSocketTransportLimits/maximumMessageBytes`` before `resume()`.
+        static func makeWebSocketTask(
+            session: URLSession,
+            url: URL,
+            bearerToken: String
+        ) -> URLSessionWebSocketTask {
+            var request = URLRequest(url: url)
+            request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+            let task = session.webSocketTask(with: request)
+            task.maximumMessageSize = WebSocketTransportLimits.maximumMessageBytes
+            return task
         }
     }
 
