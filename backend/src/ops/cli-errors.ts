@@ -3,8 +3,10 @@ import type { ErrorName } from "./errors.js";
 
 type Guidance = readonly [meaning: string, action: string];
 
+export const REQUEST_ID_PLACEHOLDER = "<request-id>";
+
 export const ERROR_GUIDE = {
-  invalid_params: ["An argument, flag or JSON field is invalid.", "Check the command syntax, required fields and value types below."],
+  invalid_params: ["An argument, flag or JSON field is invalid.", "Check the command syntax, required fields and value types in cove --help."],
   internal: ["The request hit an unexpected internal error.", "Keep its request ID and ask the owner to check node and hub logs."],
   module_disabled: ["The requested hub module is disabled.", "Check modules in _cove/hello. To enable this module, update the hub configuration and restart the hub."],
   not_initialized: ["The connection has not completed its handshake.", "Reconnect the node or client and let initialization finish."],
@@ -31,7 +33,10 @@ export const ERROR_GUIDE = {
   not_found: ["The named session, device, request or resource was not found.", "List the relevant resources and copy the current ID. Use cove ls --all for archived sessions."],
   conflict: ["The resource changed since it was read.", "Read the current object and reapply the intended change with its version."],
   request_in_progress: ["The original request is still running.", "Inspect cove request get with the same request ID."],
-  result_unknown: ["The connection ended before the outcome was confirmed.", "Inspect the session with cove get. For a Cove request_id, use cove request get before retrying."],
+  result_unknown: [
+    "The connection ended before the outcome was confirmed.",
+    `Inspect the session with cove get. For a Cove operation, run cove request get ${REQUEST_ID_PLACEHOLDER} before retrying.`,
+  ],
   db_busy: ["The database is temporarily busy.", "Wait for current writes to finish, then retry with the same request ID."],
   invalid_credentials: [
     "The local session ID or the connection credentials were rejected.",
@@ -45,7 +50,10 @@ export const ERROR_GUIDE = {
   token_expired: ["The enrollment token expired.", "Request a fresh node join token in the App."],
   token_used: ["The one-time token was already used.", "Check cove device ls, then obtain a new token if another device must join."],
   client_outdated: ["This client is below the supported minimum.", "Update it to at least min_version and reconnect."],
-  agent_unavailable: ["The agent cannot run on the selected device.", "Check reasons and cove device get. Ask the owner to install or sign in to the agent in the App."],
+  agent_unavailable: [
+    "The agent cannot run on the selected device.",
+    "Check reasons. For auth_required, run cove provider ls --agent <id> and pass --service, or ask the owner to sign in through the App. For not_installed, ask the owner to install the agent in the App.",
+  ],
   service_not_for_agent: ["The selected model service does not support this agent.", "Use cove provider ls and select a compatible service."],
   invalid_secret: ["A required service credential is invalid.", "Ask the owner to update the indicated field in the App."],
   service_removed: ["The previous model service was removed.", "Choose another service or resume with --service none to use the agent subscription."],

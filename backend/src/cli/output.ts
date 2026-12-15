@@ -3,6 +3,7 @@
 import type { JsonValue } from "@agent-bridge/protocol";
 import type * as z from "zod";
 import { cardRef } from "../ops/cli-answer.js";
+import { ERROR_GUIDE, type GuideError, REQUEST_ID_PLACEHOLDER } from "../ops/cli-errors.js";
 import { exitCodeOf } from "../ops/index.js";
 import { sessionName } from "../ops/session.js";
 import type { NodeErrorSchema } from "../shared/schemas/node.js";
@@ -200,23 +201,35 @@ export function formatWaitItems(items: readonly CliWaitItem[], timedOut: boolean
   return `${items.map((item) => waitHead(item.session, item.state, item, timedOut && !item.settled).replace(/\n$/, "")).join("\n\n")}\n`;
 }
 
+function hasGuidance(name: string): name is GuideError {
+  return Object.hasOwn(ERROR_GUIDE, name);
+}
+
+function errorHint(error: CliError): string | undefined {
+  if (!hasGuidance(error.name)) return;
+  const action = ERROR_GUIDE[error.name][1];
+  const request = error.request_id ?? (isRecord(error.data) ? error.data.request_id : undefined);
+  return typeof request === "string" ? action.replace(REQUEST_ID_PLACEHOLDER, () => request) : action;
+}
+
+function errorText(error: CliError): string {
+  const detail = error.message ? `: ${error.message}` : "";
+  const data = isRecord(error.data) ? error.data : error;
+  const reasons = Array.isArray(data.reasons) ? data.reasons.filter((reason) => typeof reason === "string") : [];
+  const fields = [data.agent, data.device, ...reasons].filter((value) => typeof value === "string");
+  const context = fields.length ? ` (${fields.join(", ")})` : "";
+  const hint = errorHint(error);
+  return `${error.name}${detail}${context}${hint ? `\nhint: ${hint}` : ""}\n`;
+}
+
 /** `cove close <session>...`: what happened to each session, in the order given. */
 export function formatCloseItems(items: readonly CliCloseItem[], mode: OutputMode): string {
-  if (shouldUseJson(mode)) return `${JSON.stringify({ items }, null, 2)}\n`;
-  return `${items
-    .map((item) => {
-      if (item.ok) return `${item.session} closed\n`;
-      const detail = item.error.message ? `: ${item.error.message}` : "";
-      return `${item.session} failed: ${item.error.name}${detail}\n`;
-    })
-    .join("")}`;
+  if (shouldUseJson(mode)) return `${JSON.stringify({ items: items.map((item) => (item.ok ? item : { ...item, hint: errorHint(item.error) })) }, null, 2)}\n`;
+  return items.map((item) => (item.ok ? `${item.session} closed\n` : `${item.session} failed: ${errorText(item.error)}`)).join("");
 }
 
 /** Formats a structured CLI error for stderr. */
 export function formatCliError(error: CliError, mode: OutputMode): string {
-  if (shouldUseJson(mode)) return `${JSON.stringify({ error }, null, 2)}\n`;
-  const detail = error.message ? `: ${error.message}` : "";
-  const reqId = typeof error.request_id === "string" ? error.request_id : isRecord(error.data) && typeof error.data.request_id === "string" ? error.data.request_id : undefined;
-  const hint = error.name === "result_unknown" && reqId !== undefined ? `\nhint: inspect the session with "cove get"; for a Cove operation, run "cove request get ${reqId}" before retrying` : "";
-  return `cove: ${error.name}${detail}${hint}\n`;
+  if (shouldUseJson(mode)) return `${JSON.stringify({ error, hint: errorHint(error) }, null, 2)}\n`;
+  return `cove: ${errorText(error)}`;
 }

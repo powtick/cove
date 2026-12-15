@@ -4,10 +4,11 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isJsonObject } from "@agent-bridge/protocol";
 import { CLI_OPS, type CliAction, type CliError, formatCliSuccess, parseCliArgs, renderHelpText, renderSkillDoc, runThinCli } from "../../src/cli/index.js";
-import { formatCreateWait, formatSendWait, replyOfNewestTurn } from "../../src/cli/output.js";
+import { formatCliError, formatCreateWait, formatSendWait, replyOfNewestTurn } from "../../src/cli/output.js";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
 import { ControlRequestError } from "../../src/node/hub-link/control.js";
 import { AGENT_FLOW, AGENT_FLOW_ONE_STEP, PEER_FLOW } from "../../src/ops/cli-commands.js";
+import { ERROR_GUIDE } from "../../src/ops/cli-errors.js";
 import { AGENT_ALIASES, OPS, resolveAgentAlias } from "../../src/ops/index.js";
 import { createBunUnixTransport } from "../../src/platform/socket.js";
 import { CLI_WAIT_DEFAULT_TIMEOUT_S } from "../../src/shared/constants.js";
@@ -57,6 +58,8 @@ describe("CLI catalog and agent aliases", () => {
       expect(doc).toContain(`| \`${code}\` |`);
     }
     expect(doc).toContain("`cove send` uses it as the letter id");
+    expect(doc).toContain("never inherits the caller's service");
+    expect(doc).toContain("cove provider ls --agent <id>");
   });
 
   test("help and skill print the documented session command syntax", () => {
@@ -697,6 +700,16 @@ describe("cove create --wait", () => {
   });
 });
 
+test("agent_unavailable has the same guidance and reasons on the terminal and in JSON", () => {
+  const error = { name: "agent_unavailable", retryable: false, agent: "claude-code", device: "dev1", reasons: ["auth_required"] };
+  const hint = ERROR_GUIDE.agent_unavailable[1];
+  const tty = { json: false, isTTY: true };
+  expect(formatCliError(error, tty)).toBe(`cove: agent_unavailable (claude-code, dev1, auth_required)\nhint: ${hint}\n`);
+  expect(JSON.parse(formatCliError(error, { ...tty, json: true }))).toEqual({ error, hint });
+  expect(formatCliError({ name: error.name, data: { reasons: ["not_installed"] } }, tty)).toContain("(not_installed)");
+  expect(formatCliError({ name: "unknown_failure" }, tty)).toBe("cove: unknown_failure\n");
+});
+
 describe("cove close's report", () => {
   test("one session and several give the same {items} shape; a partial failure keeps the others and exits with the first error", async () => {
     const dir = makeShortTempDir("cv-close-");
@@ -726,7 +739,7 @@ describe("cove close's report", () => {
         out: {
           items: [
             { session: "s1", ok: true },
-            { session: "bad", ok: false, error: { name: "not_found", retryable: false, message: "no session bad" } },
+            { session: "bad", ok: false, hint: ERROR_GUIDE.not_found[1], error: { name: "not_found", retryable: false, message: "no session bad" } },
             { session: "s2", ok: true },
           ],
         },

@@ -46,7 +46,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     usage:
       'cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]',
     summary:
-      "Delegate a new task. Supply --agent outside a Cove session. --on selects a node. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. --service selects a provider by ID or exact name for this agent. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
+      "Delegate a new task. Supply --agent outside a Cove session. --on selects a node. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. Use --service to select a provider by ID or exact name. Without it, Cove uses the agent's own login on the target device and never inherits the caller's service. If cove device get shows login required or expired, pass --service. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
     output: "Session ID and first-input receipt. --wait adds the first turn's state and any text it produced.",
     errors: ["agent_unavailable", "name_taken", "worktree_created_session_failed"],
   },
@@ -138,7 +138,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     usage: RESUME_USAGE,
     summary: "Continue archived work with its saved selection. Use --service with a provider ID or exact name for the archived agent, or use --service none to return to the subscription.",
     output: "Resumed session and optional first-input receipt.",
-    errors: ["already_live", "not_resumable", "location_required", "service_removed"],
+    errors: ["already_live", "agent_unavailable", "not_resumable", "location_required", "service_removed"],
   },
   {
     usage: "cove answer <session> <interaction>:<occurrence> [option...] [--text text]... [--reason text] [--persist]",
