@@ -1,5 +1,5 @@
 id: session.queue
-version: 1.0.0
+version: 1.1.0
 status: preview
 level: session
 summary: Prompts sent while the agent is busy wait in a queue the bridge holds, and go out one by one after the turn ends.
@@ -28,15 +28,16 @@ errors:
   input_not_editable: "`input/cancel` on an input that is neither `queued` nor `unknown`."
   unknown_input: No pending input with this `input_id`.
   stale_request: The retry id or expected revision no longer identifies the input holding the queue.
-  not_idle: A failed or uncertain send blocks an immediate write.
+  not_idle: A queue hold for a failed or uncertain send blocks an immediate write.
   queue_full: The session already holds `queue_max` pending inputs (a bridge setting).
 
 behavior:
   - With this capability `when_busy` defaults to `queue`; a prompt while the agent is `working` or `waiting` becomes `queued`.
   - With the default queue policy, a prompt also waits behind a draft already visible in the terminal input box. Once the draft is submitted or cleared, normal queue delivery applies.
-  - After the turn ends, with the input box free, no dialog and nobody typing locally, the bridge sends the head of the queue; the next goes only after the previous one is delivered or has surely failed.
-  - An interrupt, a failed send, an `unknown` delivery, a bridge restart or the process exiting pauses the queue (`queue_paused.reason`). A late match or cancellation clears the hold for that uncertain input.
-  - A failed or uncertain send holds new prompts even while idle. For other pauses a new prompt may go at once when idle.
+  - After the turn ends, with the input box free, no dialog, nobody typing locally and no other send in progress, the bridge sends the head of the unpaused queue.
+  - An interrupt, a failed send, an `unknown` delivery except `taken_unmatched`, a bridge restart or the process exiting pauses the queue (`queue_paused.reason`). A late match or cancellation clears the hold for that uncertain input.
+  - When the agent took an input but the match was lost or the wait expired, `taken_unmatched` leaves other holds intact and allows the next input to go once the agent is free.
+  - A hold for a failed or uncertain send blocks new prompts even while idle. For other pauses a new prompt may go at once when idle.
   - "Pass `retry: { input_id, expected_rev }` to `input/resume` for the input named by `queue_paused.input_id`. Retry a failed prompt before later inputs. Never type an uncertain input again. Without retry, skip the error and resume the queue."
   - "`input/cancel` works only on `queued` inputs (withdrawn) and `unknown` ones (no longer tracked). Cancellation or the next actual write after an uncertain delivery prevents the old id from claiming identical text."
   - Pending inputs and their positions are in every snapshot, whatever the paging.
@@ -46,6 +47,7 @@ conformance:
   cases:
     - prompts while busy are queued and sent one by one after the turn ends; reject answers not_idle
   related:
+    - packages/conformance/test/retry.test.ts (an unmatched taken input releases its follower and preserves an unrelated pause)
     - "session.interrupt@1 (input.ts): not working: not_working and no keys; working: the turn ends interrupted, open interactions are cancelled, the queue pauses"
     - "session.prompt@1 (input.ts): typed but never confirmed: unknown after the delivery timeout, never typed again; a late match still delivers"
     - "session.queue_edit@1 (input.ts): update needs the current rev; move reorders for everyone; cancel withdraws"

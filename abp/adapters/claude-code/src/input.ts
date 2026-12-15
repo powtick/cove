@@ -454,7 +454,7 @@ function actionText(kind: string, params: Readonly<Record<string, string>> | und
 function inParent(input: InputStrategy): InputStrategy {
   return strategy((obs) => {
     const lines = obs.screen?.lines ?? [];
-    if (lines.some((l) => /^\s*◯ main\s*$/.test(l) || l.includes("x to stop ·") || l.includes("↑/↓ to navigate · Enter to view"))) return abort("unexpected", "the task view is still open");
+    if (lines.some((l) => /^\s*◯ main\s*$/.test(l) || /x to stop ·|↑\/↓ to navigate · enter to view/i.test(l))) return abort("unexpected", "the task view is still open");
     return input.step(obs);
   });
 }

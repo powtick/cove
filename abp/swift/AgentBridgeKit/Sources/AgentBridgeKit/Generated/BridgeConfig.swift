@@ -66,7 +66,8 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
     /// Report an unrecognized startup screen this long after launch. Omit to disable the prompt
     /// check.
     public var startupTimeoutMs: Int?
-    /// An input not confirmed this long after typing becomes `unknown`. Default 15 000.
+    /// Time to confirm or accept an input after typing. Default 15 000. After acceptance the bridge
+    /// waits up to 10 minutes or this interval if longer for a match.
     public var deliveryTimeoutMs: Int?
     /// Inputs the bridge holds per session. Default 10.
     public var queueMax: Int?

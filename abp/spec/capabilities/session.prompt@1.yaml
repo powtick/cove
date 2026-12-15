@@ -1,5 +1,5 @@
 id: session.prompt
-version: 1.0.0
+version: 1.1.0
 status: preview
 level: session
 summary: Send an input that starts a new turn, with a receipt at once and delivery confirmed by the agent's own records.
@@ -46,7 +46,7 @@ behavior:
   - After a bridge restart, inputs in `sending` become `unknown` and are not written again.
   - While the local user types, the input waits; waiting too long fails it as `local_input`.
   - Delivery is confirmed only by the agent's own records (session record, hook, OSC), never by the keys having been written.
-  - Evidence that the agent took the input (for example, it queued it) stops the delivery timeout; the input stays `sending` until its user message arrives. Local typing or a mismatch that invalidates it restarts its timer.
+  - After the agent takes the input, the bridge waits up to 10 minutes from first acceptance or `delivery_timeout_ms` if longer. The user message can arrive in the next turn. If the decoder loses the match or the wait expires, the input becomes `unknown` with error name `taken_unmatched` and the bridge never resends it.
   - The `ext` of the input travels to the receipt, the pending input, the `user_message`, and the turn it starts.
   - Text that starts with `/` goes to the agent as a slash command.
   - Every accepted `input_id` ends as exactly one `user_message`, or stays `failed`, `cancelled` or `unknown`.
@@ -58,8 +58,9 @@ conformance:
     - a multiline prompt is delivered verbatim as one user message
     - "typed but never confirmed: unknown after the delivery timeout, never typed again; a late match still delivers"
     - "ext travels with the input: receipt, pending input, user message and the turn it starts"
-    - "evidence that the agent took the input stops the delivery timeout: it stays sending until its user message arrives"
+    - "a taken input stays sending past the 15 s timeout and is delivered when its user message arrives at 20 s"
   related:
+    - packages/conformance/test/retry.test.ts (lost matches, the acceptance deadline and a late steer delivered once)
     - "session.commands@1 (input.ts): a prompt whose text starts with / naming a command that opens a picker is refused with command_interactive; other commands are typed as they are"
     - "protocol (lifecycle.ts): after a restart a session is loaded from the store: state not fresh, inputs being sent become unknown"
     - "protocol (input.ts): file, image and attachment parts need their cards: without them the prompt is refused with capability_missing and nothing is typed"

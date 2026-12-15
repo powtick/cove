@@ -15,7 +15,9 @@ export interface TaskMenu {
 /** Navigate a complete native picker, counting only running rows. The id snapshot guards against changes during navigation. */
 export function stopInTaskMenu(ids: readonly string[], position: number, menu: TaskMenu): InputStrategy {
   if (position < 0 || position >= ids.length || new Set(ids).size !== ids.length) return refuse("invalid_target");
-  let phase: "start" | "command" | "picker" | "submitted" = "start";
+  let phase: "start" | "command" | "picker" | "submitted" | "closed" = "start";
+  let initialPrompt: string;
+  let promptVisibleAtStop = false;
   let previous: number | undefined;
   let list: string | undefined;
   let changed = false;
@@ -27,7 +29,10 @@ export function stopInTaskMenu(ids: readonly string[], position: number, menu: T
     if (phase === "start") {
       if (menu.view(lines) || menu.blocked(lines) || changed) return wrong;
       const step = menuCommand(obs, "/tasks");
-      if (step.type !== "abort") phase = "command";
+      if (step.type !== "abort") {
+        initialPrompt = lines.join("\n");
+        phase = "command";
+      }
       return step;
     }
     if (phase === "command") {
@@ -38,7 +43,12 @@ export function stopInTaskMenu(ids: readonly string[], position: number, menu: T
     }
     const view = menu.view(lines);
     if (!view) {
-      if (phase === "submitted" && box?.ready && box.empty) return { type: "done" };
+      // A single-task detail can close itself on stop. A prompt visible throughout a picker
+      // is no evidence of that transition unless the original screen has returned.
+      if (phase === "submitted" && box?.ready && box.empty && (!promptVisibleAtStop || lines.join("\n") === initialPrompt)) {
+        phase = "closed";
+        return { type: "done" };
+      }
       return;
     }
     const rows = view.rows;
@@ -60,6 +70,7 @@ export function stopInTaskMenu(ids: readonly string[], position: number, menu: T
     previous = selected;
     if (key === menu.key) {
       remaining = running.filter((_, i) => i !== position).map((row) => row.text);
+      promptVisibleAtStop = box?.ready === true;
       phase = "submitted";
     }
     return press(key);
@@ -83,13 +94,19 @@ export function stopInTaskMenu(ids: readonly string[], position: number, menu: T
     const step = input.step(obs);
     if (step.type !== "abort" && step.type !== "done") return step;
     const result: Step = phase !== "submitted" && step.type === "abort" && (step.abort.reason === "timed_out" || step.abort.reason === "unexpected") ? wrong : step;
-    if (phase === "start" || obs.cancelled || obs.local_active || obs.screen_state?.dialog || obs.screen_state?.blocker) return result;
-    const draft = obs.screen_state?.input?.text;
-    const key = obs.screen && menu.view(obs.screen.lines.map(flat)) ? "escape" : draft && draft.length > 1 && "/tasks".startsWith(draft) ? "ctrl+u" : undefined;
-    if (!key) return result;
+    if (phase === "start" || phase === "closed" || obs.cancelled || obs.local_active || obs.screen_state?.dialog || obs.screen_state?.blocker) return result;
+    const box = obs.screen_state?.input;
+    const before = obs.screen?.lines.map(flat).join("\n");
+    if (phase === "command") {
+      const draft = box?.text;
+      if (!draft || draft.length <= 1 || !"/tasks".startsWith(draft)) return result;
+    } else if (box?.ready && box.empty && before === initialPrompt) return result;
+    // After Enter we own the menu, even if its hints changed beyond recognition.
+    const key = phase === "command" ? "ctrl+u" : "escape";
     closing = screenSteps((lines, next) => {
       const box = next.screen_state?.input;
-      if (!menu.view(lines) && box?.ready && box.empty) return result;
+      // The transcript and task count can change while the menu is open.
+      if (box?.ready && box.empty && lines.join("\n") !== before) return result;
       return;
     });
     return { type: "do", actions: [press(key)] };

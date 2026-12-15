@@ -62,13 +62,12 @@ export interface DecodeOutput {
    */
   readonly bases?: readonly string[];
   /**
-   * Inputs the agent has taken but not recorded as a user message yet (an
-   * agent that queues input typed while it works records the queueing
-   * first). Their delivery timeout stops; they stay `sending` until the
-   * matching user message arrives (6.3). Ids from `InputLedger.taken`.
+   * Ids from `InputLedger.taken` for inputs the agent accepted before
+   * recording their user messages. The first acknowledgement starts a
+   * longer, bounded wait for the match (6.3).
    */
   readonly taken?: readonly string[];
-  /** Taken inputs that lost their match to local typing or a different user message. Resume their delivery timers. */
+  /** Taken inputs that lost their match to local typing or a different user message. This ends the wait. */
   readonly unmatched?: readonly string[];
   /** Facts found (version, permission mode, native id, …); they take part in capability resolution. */
   readonly facts?: Readonly<Record<string, string>>;

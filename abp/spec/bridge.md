@@ -367,7 +367,7 @@ What ABP gives is a classification: every method a client may call has exactly o
 | `status_min_interval_ms` | 250 | Shortest interval between `session/status` notifications. |
 | `idempotency_ttl_ms` | 10 minutes | How long idempotency keys are remembered. |
 | `startup_timeout_ms` | off | For screen sources with `waitForPrompt`, hold prompts until the input box is ready after launch. After this delay an unexplained wait sets `state.startup_blocked`. Recognized interactions restart the timer. |
-| `delivery_timeout_ms` | 15 000 | An input without confirmation or acceptance within this interval becomes `unknown`. A lost queue match restarts the timer. Longer settings extend the [matching window](protocol/input.md#delivery-and-idempotency). |
+| `delivery_timeout_ms` | 15 000 | An input without confirmation or acceptance within this interval becomes `unknown`. From first acceptance, the bridge waits up to 10 minutes or this interval if longer for a [matching user message](protocol/input.md#delivery-and-idempotency). A lost match ends the wait immediately. |
 | `queue_max` | 10 | Pending inputs the bridge holds per session. |
 | `permission_hold` | `on` | Hold permission hooks for remote answers (the budget comes from the adapter). `off` makes every `hook_hold:` requirement fail. |
 | `resize_policy` | `local_first` | Who decides the terminal size: the local window first, or the last client that acted (`controller`). |

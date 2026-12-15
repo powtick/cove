@@ -105,6 +105,60 @@ test("stopping the last running row can move the selection to history", () => {
   expect(key(stop.step(observed(ready)))).toBe("done");
 });
 
+// The two-shell picker seen on 2.1.346, with paths shortened.
+const shellRow = "⏺ sed -n 225,250p docs/releasing.md; find ~ -maxdep…   running";
+const hints = "↑/↓ to navigate · x to stop · enter to view · esc to close";
+const picker = {
+  ...ready,
+  lines: ["❯ /tasks", "Background update waiting while this panel is open", "  Background", "  2 shells", "  ❯ ⏺ W=/path/to/scripts/wa…   running", `    ${shellRow}`, hints],
+};
+
+test("the 2.1.346 lowercase task picker stops the newest shell and closes", () => {
+  const { strategy } = launch("background-stop", 1);
+  const stopped = { ...picker, lines: ["❯ /tasks", "Background", "1 shell", `❯ ${shellRow}`, hints] };
+  expect([ready, command, picker, stopped, ready].map((s) => key(strategy.step(observed(s))))).toEqual([["type"], ["enter"], ["x"], ["escape"], "done"]);
+});
+
+test.each(["picker", "submitted"])("an unrecognized %s screen on timeout gets one Escape before the stop fails", (phase) => {
+  const { strategy } = launch("background-stop", 1);
+  expect([ready, command].map((s) => key(strategy.step(observed(s))))).toEqual([["type"], ["enter"]]);
+  if (phase === "submitted") expect(key(strategy.step(observed(recorded("background-stop", "003-picker"))))).toEqual(["x"]);
+  const unknown = { ...picker, lines: picker.lines.slice(0, -1) };
+  expect(key(strategy.step(observed(unknown)))).toBe("wait");
+  expect(key(strategy.step(observed(unknown, { screen_changed: false, timed_out: true })))).toEqual(["escape"]);
+  expect(key(strategy.step(observed(unknown)))).toBe("wait");
+  expect(strategy.step(observed(ready))).toMatchObject({ type: "abort", abort: { reason: phase === "picker" ? "invalid_target" : "timed_out" } });
+});
+
+test("a stop cannot dismiss an existing panel, a new dialog or the foreground prompt", () => {
+  expect(key(launch("background-stop", 1).strategy.step(observed(picker)))).toBe("abort");
+  for (const next of [
+    observed(ready, { timed_out: true }),
+    observed(picker, { cancelled: true }),
+    observed(picker, { local_active: true }),
+    observed(recorded("permission-allow", "002-dialog")),
+    observed(picker, { screen_state: { blocker: { kind: "auth", text: "Sign in" } } }),
+  ]) {
+    const { strategy } = launch("background-stop", 1);
+    expect([ready, command].map((s) => key(strategy.step(observed(s))))).toEqual([["type"], ["enter"]]);
+    expect(key(strategy.step(next))).toBe("abort");
+  }
+});
+
+test("child navigation ignores hint case and checks the exact name", () => {
+  const send = message();
+  const list = { ...ready, lines: ["Background", "❯ ⏺ orchard running", "⏺ Orchard running", hints] };
+  const selected = { ...list, lines: ["Background", "⏺ orchard running", "❯ ⏺ Orchard running", hints] };
+  const target = { ...detail, lines: detail.lines.map((l) => (l.includes("← to go back") ? l.toUpperCase() : l)) };
+  expect([ready, command, list, selected, target].map((s) => key(send.step(observed(s))))).toEqual([["type"], ["enter"], ["down"], ["enter"], ["f"]]);
+});
+
+test("lowercase task hints still guard parent input on a history row", () => {
+  const history = { ...ready, lines: ["Background", "❯ ✔ Finished done", "↑/↓ to navigate · enter to view · esc to close"] };
+  const prompt = input.prompt!(context(), { input_id: "one", text: "parent", parts: [{ type: "text", text: "parent" }] });
+  expect(key(prompt.step(observed(history)))).toBe("abort");
+});
+
 test.each([
   ["background-truncated", 1, ["003-picker", "004-second", "005-stop-one", "006-closed"], [["down"], ["x"], ["escape"], "done"]],
   ["background-terminate", 2, ["003-picker", "004-stop-newest", "005-closed"], [["x"], ["escape"], "done"]],
@@ -164,31 +218,25 @@ test("losing an existing background list invalidates even a sole child", () => {
   expect(stop.step(observed(ready))).toMatchObject({ type: "abort", abort: { reason: "invalid_target" } });
 });
 
-test("a sole running shell opens directly in its detail and accepts x", () => {
-  const task: BackgroundTask = { id: "one", kind: "shell", status: "running" };
-  const ctx = context([]);
-  ctx.session.state.background = { count: 1, tasks: [task] };
-  const stop = input.background_stop!(ctx, { task });
-  // The shell detail layout from 2.1.336, with the output pane omitted.
-  const shell = {
-    ...ready,
-    lines: [
-      "❯ /tasks",
-      "─".repeat(100),
-      "Wait on gate-charlie pipe",
-      "shell",
-      "Status:   running",
-      "Runtime:  0s",
-      "Command:  cat gate-charlie",
-      "← to go back · x to stop · Enter/Space to close · Esc to close",
-    ],
-  };
-  expect([ready, command, shell, ready].map((s) => key(stop.step(observed(s))))).toEqual([["type"], ["enter"], ["x"], "done"]);
-  const other = changed(recorded("monitor-stop", "003-picker"), "Watch Orchard", "shell");
-  const mismatch = input.background_stop!(ctx, { task });
-  expect([ready, command, other].map((s) => key(mismatch.step(observed(s))))).toEqual([["type"], ["enter"], ["escape"]]);
-  expect(mismatch.step(observed(ready))).toMatchObject({ type: "abort", abort: { reason: "invalid_target" } });
-});
+test.each(["← to go back · x to stop · Enter/Space to close · Esc to close", "← to go back · x to stop · enter/space to close · esc to close", "← TO GO BACK · X TO STOP · ENTER/SPACE TO CLOSE"])(
+  "a sole running shell accepts x with the detail hints %s",
+  (footer) => {
+    const task: BackgroundTask = { id: "one", kind: "shell", status: "running" };
+    const ctx = context([]);
+    ctx.session.state.background = { count: 1, tasks: [task] };
+    const stop = input.background_stop!(ctx, { task });
+    // The shell detail layout from 2.1.336, with the output pane omitted.
+    const shell = {
+      ...ready,
+      lines: ["❯ /tasks", "─".repeat(100), "Wait on gate-charlie pipe", "shell", "Status:   running", "Runtime:  0s", "Command:  cat gate-charlie", footer],
+    };
+    expect([ready, command, shell, ready].map((s) => key(stop.step(observed(s))))).toEqual([["type"], ["enter"], ["x"], "done"]);
+    const other = changed(recorded("monitor-stop", "003-picker"), "Watch Orchard", "shell");
+    const mismatch = input.background_stop!(ctx, { task });
+    expect([ready, command, other].map((s) => key(mismatch.step(observed(s))))).toEqual([["type"], ["enter"], ["escape"]]);
+    expect(mismatch.step(observed(ready))).toMatchObject({ type: "abort", abort: { reason: "invalid_target" } });
+  },
+);
 
 test("a sole row of a different kind cannot be the selected id", () => {
   const { task, context } = launch("monitor-stop", 0);

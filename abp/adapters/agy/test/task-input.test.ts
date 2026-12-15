@@ -85,6 +85,22 @@ test("a missing row, a changed list or an expired lookup closes without killing 
   }
 });
 
+test.each(["picker", "submitted"])("an unrecognized %s screen with a visible ready input gets one Escape on timeout", (phase) => {
+  const { task, context } = identical.before(0);
+  const stop = open(context, task);
+  const picker = identical.frame("picker");
+  if (phase === "submitted") {
+    expect(key(stop.step(view(picker)))).toEqual(["down"]);
+    expect(key(stop.step(view(identical.frame("second"))))).toEqual(["k"]);
+  }
+  const unknown = { ...picker, lines: picker.lines.map((line) => line.replace("k Kill Task", "k Cancel")) };
+  expect(parseScreen(unknown).input).toMatchObject({ ready: true, empty: true });
+  expect(key(stop.step(view(unknown)))).toBe("wait");
+  expect(key(stop.step(view(unknown, { timed_out: true, screen_changed: false })))).toEqual(["escape"]);
+  expect(key(stop.step(view(unknown)))).toBe("wait");
+  expect(stop.step(view(ready))).toMatchObject({ type: "abort", abort: { reason: phase === "picker" ? "invalid_target" : "timed_out" } });
+});
+
 test("unrelated native ids or an incomplete snapshot cannot establish schedule order", () => {
   for (const reason of ["scope", "id", "incomplete"]) {
     const { task, context } = identical.before(0);

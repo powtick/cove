@@ -79,6 +79,35 @@ test("two pasted blocks around an image match one input and keep the recorded at
   ]);
 });
 
+test("a queued child message joins text blocks and keeps image references on the child call", () => {
+  const records = raw("subagent-message");
+  const queued = records.find((r) => r.channel === "transcript" && rawRecordText(r)?.includes('"type":"queued_command"'))!;
+  const line = recordObject(queued);
+  const prompt = [
+    { type: "text", text: "Compare [Image #4]" },
+    { type: "image", source: { type: "base64", media_type: "image/png", data: "QUJD" } },
+    { type: "text", text: "with [Image #5]" },
+    { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "REVG" } },
+  ];
+  const data = { text: JSON.stringify({ ...line, attachment: { type: "queued_command", origin: { kind: "human" }, prompt } }) };
+  const { items } = decode([...records.slice(0, records.indexOf(queued)), { ...queued, data }]);
+  const text = "Compare [Image #4]\nwith [Image #5]";
+  expect(items.find((item) => item.id === line.uuid)).toMatchObject({
+    parent: expect.any(String),
+    fallback: text,
+    body: {
+      type: "user_message",
+      text,
+      origin: "terminal",
+      delivery: "queued",
+      attachments: [
+        { kind: "image", mime: "image/png", ref: `raw:${queued.seq}:0` },
+        { kind: "image", mime: "image/jpeg", ref: `raw:${queued.seq}:1` },
+      ],
+    },
+  });
+});
+
 test("a prompt and steer written before either user line keep their own receipts in transcript order", () => {
   const snapshot = decode(raw("prompt-and-steer"));
   expect(snapshot.items).toMatchObject([

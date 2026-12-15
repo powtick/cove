@@ -90,7 +90,7 @@
     "session.status@1: session/status reaches only clients that declared it, the latest status is in their snapshots, a cleared field goes away": "the codex script has no activity",
     "session.status@1: notifications are at least status_min_interval_ms apart; what changed meanwhile goes out as one": "the codex script has no activity",
     "session.meta@1: a user title is not overwritten; null gives it back; archived sessions leave the default list": "the codex script has no title",
-    "session.prompt@1: evidence that the agent took the input stops the delivery timeout: it stays sending until its user message arrives": "the codex script has no take",
+    "session.prompt@1: a taken input stays sending past the 15 s timeout and is delivered when its user message arrives at 20 s": "the codex script has no take",
     "session.background_wake@1: idle delivery creates a system turn linked to the visible event": "codex does not declare session.background_wake@1",
     "session.background_wake@1: a notification during a foreground turn stays in that turn": "codex does not declare session.background_wake@1",
     "item.monitor@1: numbered stream deliveries update one monitor before expiry": "codex does not declare item.monitor@1",

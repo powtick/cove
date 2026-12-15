@@ -159,9 +159,18 @@ function commandOf(text: string): { name: string; args: string } | undefined {
 /** Classifies a `user` line. */
 export function userLine(line: JsonObject): UserLine {
   if (line.isMeta === true || line.isCompactSummary === true || line.isVisibleInTranscriptOnly === true) return { kind: "context" };
-  const message = obj(line.message);
-  const content = message?.content;
-  if (typeof content === "string") return stringLine(content);
+  const parsed = messageContent(obj(line.message)?.content);
+  return parsed.kind === "prompt" && parsed.images.length === 0 ? stringLine(parsed.text) : parsed;
+}
+
+/** A queued command carries the same content as a user message, without command markup. */
+export function queuedPrompt(content: JsonValue | undefined) {
+  const parsed = messageContent(content);
+  return parsed.kind === "prompt" ? parsed : undefined;
+}
+
+function messageContent(content: JsonValue | undefined): UserLine {
+  if (typeof content === "string") return { kind: "prompt", text: content, images: [] };
   if (!Array.isArray(content)) return { kind: "context" };
   const blocks = content.filter(isJsonObject);
   const results = blocks.filter((b) => b.type === "tool_result");
@@ -170,9 +179,7 @@ export function userLine(line: JsonObject): UserLine {
   if (texts.length === 1 && texts[0]!.startsWith(INTERRUPTED)) return { kind: "interrupt", tool: texts[0]!.includes("for tool use") };
   const images = blocks.filter((b) => b.type === "image");
   if (texts.length === 0 && images.length === 0) return { kind: "context" };
-  const joined = texts.join("\n");
-  if (images.length === 0) return stringLine(joined);
-  return { kind: "prompt", text: joined, images };
+  return { kind: "prompt", text: texts.join("\n"), images };
 }
 
 function stringLine(text: string): UserLine {

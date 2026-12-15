@@ -187,6 +187,8 @@ export interface BridgeOptions extends BridgeConfig {
 
 const MAX_STEPS = 64;
 const SUMMARY_COALESCE_MS = 250;
+/** An accepted steer can wait through a long tool call or join the next turn. */
+export const TAKEN_TIMEOUT_MS = 10 * 60_000;
 
 /** Session capabilities that write to the agent (a session without any is read-only in lists). */
 const WRITE_CAPABILITIES = new Set([
@@ -383,6 +385,8 @@ interface InputPlan {
   staging?: boolean;
 }
 
+type DeliveryStage = "written" | "taken";
+
 interface S {
   readonly id: string;
   readonly agent: AgentDefinition;
@@ -423,9 +427,7 @@ interface S {
   evidenceMs: number;
   summarySentMs: number;
   readonly idem: Map<string, IdempotencyEntry>;
-  readonly deliveryDeadlines: Map<string, number>;
-  /** Inputs the agent took (queued) before recording them: no delivery timeout for them. */
-  readonly taken: Set<string>;
+  readonly deliveryDeadlines: Map<string, { stage: DeliveryStage; atMs: number }>;
   /** Queued input ids, in order. */
   queue: string[];
   /** What each input types, by id (kept while it is not over). */
@@ -1047,7 +1049,6 @@ export class BridgeEngine {
       summarySentMs: 0,
       idem: new Map(),
       deliveryDeadlines: new Map(),
-      taken: new Set(),
       queue: [],
       inputPlans: new Map(),
       queuedPlans: new Map(),
@@ -1913,10 +1914,8 @@ export class BridgeEngine {
     for (const stream of output.streams ?? []) this.#stream(s, stream.item, stream.field, stream.append);
     for (const follow of output.follow ?? []) this.#follow(s, follow);
     for (const native of output.bases ?? []) this.#readBase(s, native);
-    for (const id of output.taken ?? []) this.#taken(s, id);
-    for (const id of output.unmatched ?? []) {
-      if (s.taken.delete(id) && s.tl.inputs.get(id)?.state === "sending") this.#awaitDelivery(s, id);
-    }
+    for (const id of output.taken ?? []) this.#awaitDelivery(s, id, "taken");
+    for (const id of output.unmatched ?? []) this.#unconfirmed(s, id, "taken");
     for (const d of output.diagnostics ?? []) this.#diagnostic({ ...d, session: s.id });
     if (output.rewind) this.#rewound(s, output.rewind.to);
     this.#poke(s);
@@ -2724,6 +2723,7 @@ export class BridgeEngine {
     if (next.state !== "failed") delete next.retryable;
     if (next.state !== "failed" && next.state !== "unknown" && change.error === undefined) delete next.error;
     this.#emit(s, { type: "input_updated", input: next });
+    if (next.state !== "sending") s.deliveryDeadlines.delete(id);
     // A late user line can still confirm an uncertain write until cancellation or the next write.
     // Record the transition so replay never has to infer the bridge's timeout from elapsed time.
     if ((input.state === "sending" && next.state === "unknown") || (input.state === "unknown" && next.state === "cancelled")) {
@@ -2732,8 +2732,6 @@ export class BridgeEngine {
     if (next.state === "delivered" || next.state === "failed" || next.state === "cancelled") {
       s.inputPlans.delete(id);
       s.queuedPlans.delete(id);
-      s.deliveryDeadlines.delete(id);
-      s.taken.delete(id);
     }
     return s.tl.inputs.get(id);
   }
@@ -3083,15 +3081,23 @@ export class BridgeEngine {
     return true;
   }
 
-  #awaitDelivery(s: S, id: string): void {
-    if (!s.taken.has(id)) s.deliveryDeadlines.set(id, this.#nowMs + this.#cfg("delivery_timeout_ms", 15_000));
+  #awaitDelivery(s: S, id: string, stage: DeliveryStage = "written"): void {
+    // Neither a repeated acknowledgement nor the last typing step can reset the first acceptance deadline.
+    if (s.tl.inputs.get(id)?.state !== "sending" || s.deliveryDeadlines.get(id)?.stage === "taken") return;
+    const timeout = this.#cfg("delivery_timeout_ms", 15_000);
+    const wait = stage === "taken" ? Math.max(TAKEN_TIMEOUT_MS, timeout) : timeout;
+    s.deliveryDeadlines.set(id, { stage, atMs: this.#nowMs + wait });
   }
 
-  /** The agent took an input it has not recorded yet: the delivery timeout stops, the input stays `sending` (6.3). */
-  #taken(s: S, inputId: string): void {
-    if (s.tl.inputs.get(inputId)?.state !== "sending") return;
-    s.taken.add(inputId);
-    s.deliveryDeadlines.delete(inputId);
+  /** Losing the match after acceptance records uncertainty without putting a hold on later inputs. */
+  #unconfirmed(s: S, id: string, stage: DeliveryStage): void {
+    if (s.deliveryDeadlines.get(id)?.stage !== stage) return;
+    if (stage === "taken") {
+      this.#setInput(s, id, { state: "unknown", error: { name: "taken_unmatched", message: "the agent took the input but no matching user message was found" } });
+    } else {
+      this.#inputError(s, id, "unknown", { name: "timed_out", message: "the agent's records never showed the input" });
+    }
+    this.#diagnostic({ code: "delivery_unknown", severity: "warning", session: s.id, message: `no user message matched input ${id}`, data: { input_id: id } });
   }
 
   /** The decoder matched a user message to an input. */
@@ -4244,11 +4250,7 @@ export class BridgeEngine {
       for (const [key, held] of s.held) if (held.state === "answered" || held.state === "closed") s.held.delete(key);
       // Inputs typed but never confirmed.
       for (const [id, deadline] of [...s.deliveryDeadlines]) {
-        if (deadline > now) continue;
-        s.deliveryDeadlines.delete(id);
-        if (s.tl.inputs.get(id)?.state !== "sending") continue;
-        this.#inputError(s, id, "unknown", { name: "timed_out", message: "the agent's records never showed the input" });
-        this.#diagnostic({ code: "delivery_unknown", severity: "warning", session: s.id, message: `input ${id} was typed but never confirmed`, data: { input_id: id } });
+        if (deadline.atMs <= now) this.#unconfirmed(s, id, deadline.stage);
       }
       // Typing stopped.
       if (s.typing && s.typing.untilMs <= now) {
