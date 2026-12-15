@@ -274,7 +274,11 @@ struct RootView: View {
         case .module(let destination):
             switch destination {
             case .devices:
-                DevicesView(coordinator: coordinator).id(coordinator.appStore.selectedDomainID)
+                DevicesView(
+                    coordinator: coordinator,
+                    onJoinDomain: sizeClass == .regular ? nil : { openJoin(keepStack: true) }
+                )
+                .id(coordinator.appStore.selectedDomainID)
             case .settings:
                 SettingsView(
                     coordinator: coordinator,
@@ -293,10 +297,16 @@ struct RootView: View {
         }
     }
 
-    private func openJoin(link: String? = nil) {
+    private func openJoin(link: String? = nil, keepStack: Bool = false) {
         connectLink = link
         showSettingsSheet = false
-        if sizeClass == .regular { splitRoute = .join } else { path = [.join] }
+        if sizeClass == .regular {
+            splitRoute = .join
+        } else if keepStack {
+            path.append(.join)
+        } else {
+            path = [.join]
+        }
     }
 
     private func switchDomain(_ id: String) {

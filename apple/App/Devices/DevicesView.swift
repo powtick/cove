@@ -6,6 +6,7 @@ import SwiftUI
 /// Switches `device_resources` to `live: true` (5s sampling) while mounted and back to `live: false` (60s) on exit.
 struct DevicesView: View {
     @Bindable var coordinator: AppCoordinator
+    let onJoinDomain: (() -> Void)?
 
     @State private var showJoinDomain = false
     @State private var addingNode = false
@@ -25,6 +26,7 @@ struct DevicesView: View {
         }
         .navigationTitle("Devices")
         .navigationBarTitleDisplayMode(.inline)
+        // Only the regular-width detail stack pushes here. The compact root owns Join across domain changes.
         .navigationDestination(isPresented: $showJoinDomain) {
             ConnectDomainView(coordinator: coordinator, showsBrand: false) { _ in showJoinDomain = false }
         }
@@ -32,6 +34,7 @@ struct DevicesView: View {
 
     private func domainTopologyList(_ domain: DomainModel) -> some View {
         let topology = DeviceTopology(devices: Array(domain.devices.values))
+        let joinDomain = onJoinDomain ?? { showJoinDomain = true }
         return List {
             if let notice = domain.domainNotice {
                 Section {
@@ -39,7 +42,7 @@ struct DevicesView: View {
                         domainName: domain.record.name,
                         notice: notice,
                         onRetry: { Task { await coordinator.retryDomain(id: domain.id) } },
-                        onPairAgain: { showJoinDomain = true }
+                        onPairAgain: joinDomain
                     )
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
@@ -107,7 +110,7 @@ struct DevicesView: View {
             }
             if !coordinator.appStore.isMultiDomain {
                 Section {
-                    Button("Join Domain") { showJoinDomain = true }
+                    Button("Join Domain", action: joinDomain)
                 }
             }
         }
