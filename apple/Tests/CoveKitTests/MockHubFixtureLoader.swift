@@ -141,6 +141,7 @@ actor ScriptedWebSocketConnection: WebSocketConnection {
     private let continuation: AsyncStream<TransportEvent>.Continuation
     private var unreadFrames: [Data] = []
     private var frameWaiters: [CheckedContinuation<Data, Never>] = []
+    private var sendError: (any Error)?
     private(set) var isClosed = false
     private var isTerminated = false
     private var terminationWaiters: [CheckedContinuation<Void, Never>] = []
@@ -171,7 +172,14 @@ actor ScriptedWebSocketConnection: WebSocketConnection {
         }
     }
 
+    func setSendError(_ error: (any Error)?) {
+        sendError = error
+    }
+
     func send(_ data: Data) async throws {
+        if let sendError {
+            throw sendError
+        }
         if !frameWaiters.isEmpty {
             let waiter = frameWaiters.removeFirst()
             waiter.resume(returning: data)
@@ -260,13 +268,18 @@ actor SequencedWebSocketTransport: WebSocketTransport {
             dialWaiters.append((target: target, continuation: continuation))
         }
     }
+
+    func currentDialCount() -> Int {
+        dialCount
+    }
 }
 
 /// Deterministic, cancellation-aware delay controller (zero real wall-clock waits).
 actor ControllableDelayGate {
     private var recordedDelays: [Int] = []
-    private var pendingGates: [(id: UUID, continuation: CheckedContinuation<Void, any Error>)] = []
+    private var pendingGates: [(id: UUID, ms: Int, continuation: CheckedContinuation<Void, any Error>)] = []
     private var gateCallWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private var pendingMsWaiters: [(ms: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     func wait(ms: Int) async throws {
         let id = UUID()
@@ -277,7 +290,7 @@ actor ControllableDelayGate {
                     return
                 }
                 recordedDelays.append(ms)
-                pendingGates.append((id: id, continuation: continuation))
+                pendingGates.append((id: id, ms: ms, continuation: continuation))
                 var remaining: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
                 for waiter in gateCallWaiters {
                     if recordedDelays.count >= waiter.target {
@@ -287,6 +300,15 @@ actor ControllableDelayGate {
                     }
                 }
                 gateCallWaiters = remaining
+                var remainingMs: [(ms: Int, continuation: CheckedContinuation<Void, Never>)] = []
+                for waiter in pendingMsWaiters {
+                    if waiter.ms == ms {
+                        waiter.continuation.resume()
+                    } else {
+                        remainingMs.append(waiter)
+                    }
+                }
+                pendingMsWaiters = remainingMs
             }
         } onCancel: {
             Task { await self.cancelGate(id: id) }
@@ -303,10 +325,27 @@ actor ControllableDelayGate {
         return recordedDelays
     }
 
+    func waitForPendingDelay(ms targetMs: Int) async {
+        if pendingGates.contains(where: { $0.ms == targetMs }) {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            pendingMsWaiters.append((ms: targetMs, continuation: continuation))
+        }
+    }
+
     func resumeNext() {
         guard !pendingGates.isEmpty else { return }
         let entry = pendingGates.removeFirst()
         entry.continuation.resume()
+    }
+
+    @discardableResult
+    func resumeFirst(ms targetMs: Int) -> Bool {
+        guard let index = pendingGates.firstIndex(where: { $0.ms == targetMs }) else { return false }
+        let entry = pendingGates.remove(at: index)
+        entry.continuation.resume()
+        return true
     }
 
     func delays() -> [Int] {

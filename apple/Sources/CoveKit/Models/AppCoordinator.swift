@@ -197,6 +197,20 @@ public final class AppCoordinator {
         await runtime.client.start()
     }
 
+    /// Resumes every attached domain when the app becomes active, probing connected sockets and
+    /// immediately redialing domains that are disconnected or backing off.
+    public func resumeOnForeground() async {
+        let clients = runtimes.compactMap { id, runtime -> DomainClient? in
+            guard appStore.domain(id: id)?.credentialUnreadable != true else { return nil }
+            return runtime.client
+        }
+        await withTaskGroup(of: Void.self) { group in
+            for client in clients {
+                group.addTask { await client.resumeOnForeground() }
+            }
+        }
+    }
+
     /// Returns the live ``DomainClient`` for a domain, if attached.
     public func client(for domainID: String) -> DomainClient? {
         runtimes[domainID]?.client

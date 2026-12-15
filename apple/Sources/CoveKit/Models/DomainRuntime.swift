@@ -47,10 +47,12 @@ public final class DomainRuntime {
         transport: any WebSocketTransport,
         httpTransport: (any HTTPTransport)? = nil,
         backoff: BackoffPolicy = BackoffPolicy(),
+        liveness: ConnectionLivenessPolicy = ConnectionLivenessPolicy(),
         jitterSource: @escaping DomainClient.JitterSource = { 0.0 },
         sleepMs: @escaping DomainClient.SleepFunction = { ms in
             try await Task.sleep(nanoseconds: UInt64(max(0, ms)) * 1_000_000)
         },
+        nowMs: @escaping DomainClient.ClockFunction = DomainClient.defaultNowMs,
         refetchTimeoutMs: Int = 30_000,
         onEvent: (@MainActor @Sendable (DomainClientEvent) -> Void)? = nil
     ) {
@@ -72,8 +74,10 @@ public final class DomainRuntime {
             transport: transport,
             httpTransport: httpTransport,
             backoff: backoff,
+            liveness: liveness,
             jitterSource: jitterSource,
             sleepMs: sleepMs,
+            nowMs: nowMs,
             onEvent: { event in
                 await Self.dispatch(event, via: box)
             }

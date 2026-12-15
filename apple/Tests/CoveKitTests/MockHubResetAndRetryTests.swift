@@ -201,6 +201,7 @@ struct MockHubResetAndRetryTests {
             clientVersion: "0.2.0",
             transport: transport,
             backoff: BackoffPolicy(initialDelayMs: 500),
+            liveness: ConnectionLivenessPolicy(pingIntervalMs: 0),
             sleepMs: { ms in try await delayGate.wait(ms: ms) },
             refetchTimeoutMs: 0,
             onEvent: { event in Task { await recorder.record(event) } }
@@ -321,6 +322,7 @@ struct MockHubResetAndRetryTests {
             clientVersion: "0.2.0",
             transport: transport,
             backoff: BackoffPolicy(initialDelayMs: 500),
+            liveness: ConnectionLivenessPolicy(pingIntervalMs: 0),
             sleepMs: { ms in try await delayGate.wait(ms: ms) },
             refetchTimeoutMs: 0
         )

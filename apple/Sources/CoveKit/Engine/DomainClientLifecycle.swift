@@ -2,11 +2,143 @@ import AgentBridgeKit
 import Foundation
 
 extension DomainClient {
+    /// Resumes the connection when the app becomes active: probes a connected socket with a short
+    /// `ping` and immediately tears down and redials if it fails; resets backoff and dials at once
+    /// if disconnected or waiting on a recoverable reconnect.
+    public func resumeOnForeground() async {
+        switch connectionState {
+        case .connected:
+            await probeActiveConnectionOnForeground()
+        case .reconnecting(_, _, let lastFailure):
+            guard credential != nil, isRecoverableFailure(lastFailure) else { return }
+            await start()
+        case .disconnected:
+            guard credential != nil else { return }
+            await start()
+        case .connecting, .handshaking, .credentialRevoked, .clientOutdated, .hubOutdated:
+            return
+        }
+    }
+
+    private func probeActiveConnectionOnForeground() async {
+        guard engine.phase == .ready, activeConnection != nil else { return }
+        let generation = activeConnectionGeneration
+        if let inFlight = foregroundProbeTask, foregroundProbeGeneration == generation {
+            await inFlight.value
+            return
+        }
+        foregroundProbeGeneration = generation
+        let probe = Task<Void, Never> { [weak self] in
+            await self?.runForegroundProbe(generation: generation)
+        }
+        foregroundProbeTask = probe
+        await probe.value
+    }
+
+    private func runForegroundProbe(generation: UInt64) async {
+        defer {
+            if foregroundProbeGeneration == generation {
+                foregroundProbeTask = nil
+                foregroundProbeGeneration = nil
+            }
+        }
+        do {
+            _ = try await callRaw(
+                method: ConnectionLivenessPolicy.pingMethod,
+                params: .object([:]),
+                timeoutMs: liveness.foregroundProbeTimeoutMs
+            )
+        } catch {
+            guard !Task.isCancelled, generation == activeConnectionGeneration else { return }
+            let redial = redialImmediately()
+            await redial.value
+        }
+    }
+
+    @discardableResult
+    private func redialImmediately() -> Task<Void, Never> {
+        cancelReconnectTask()
+        shouldReconnect = true
+        attemptCount = 0
+        let task = Task<Void, Never> { [weak self] in
+            await self?.performConnectOnce(preserveVisibleState: false)
+        }
+        reconnectTask = task
+        return task
+    }
+
+    private func isRecoverableFailure(_ failure: ConnectionFailure?) -> Bool {
+        switch failure {
+        case nil, .network, .tlsFailed, .protocolFatal, .serverClosing:
+            true
+        case .fingerprintMismatch, .noAddresses, .invalidAddress, .missingCredential, .unauthorized,
+            .clientOutdated, .hubOutdated, .cancelled:
+            false
+        }
+    }
+
+    func startWatchdog(generation: UInt64) {
+        cancelWatchdogTask()
+        let intervalMs = liveness.pingIntervalMs
+        guard intervalMs > 0 else { return }
+        if lastInboundAtMs == nil {
+            lastInboundAtMs = nowMs()
+        }
+        let sleepFn = sleepMs
+        watchdogTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await sleepFn(intervalMs)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, let self else { return }
+                let keepRunning = await self.handleWatchdogTick(generation: generation)
+                if !keepRunning { return }
+            }
+        }
+    }
+
+    private func handleWatchdogTick(generation: UInt64) async -> Bool {
+        guard generation == activeConnectionGeneration,
+            engine.phase == .ready,
+            activeConnection != nil
+        else {
+            return false
+        }
+        guard let lastInbound = lastInboundAtMs, nowMs() - lastInbound < liveness.deadAfterMs else {
+            await handleConnectionFailure(.network("heartbeat timeout"))
+            return false
+        }
+        let (_, outputs) = engine.sendRawRequest(
+            method: ConnectionLivenessPolicy.pingMethod,
+            params: .object([:])
+        )
+        await processEngineOutputs(outputs)
+        return generation == activeConnectionGeneration && activeConnection != nil
+    }
+
+    func cancelWatchdogTask() {
+        watchdogTask?.cancel()
+        watchdogTask = nil
+    }
+
+    private func resetLivenessState() {
+        cancelWatchdogTask()
+        lastInboundAtMs = nil
+        foregroundProbeTask?.cancel()
+        foregroundProbeTask = nil
+        foregroundProbeGeneration = nil
+    }
+
     func handleTransportClosed(_ close: TransportClose) async {
+        let hadForegroundProbe = foregroundProbeGeneration == activeConnectionGeneration
         activeConnectionGeneration &+= 1
+        resetLivenessState()
         engine.transportClosed()
         pendingCalls.failAll(with: CoveCallError.disconnected)
         activeConnection = nil
+        receiveTask = nil
 
         if let disposition = pendingClosingDisposition {
             pendingClosingDisposition = nil
@@ -22,13 +154,17 @@ extension DomainClient {
 
         switch close {
         case .normal:
-            await scheduleReconnectIfAllowed(lastFailure: nil)
+            if hadForegroundProbe {
+                redialImmediately()
+            } else {
+                await scheduleReconnectIfAllowed(lastFailure: nil)
+            }
         case .tlsPinMismatch:
             await handleConnectionFailure(.fingerprintMismatch)
         case .unauthorized(let errorName):
             await handleUnauthorizedClose(errorName: errorName)
         case .network(let detail):
-            await handleConnectionFailure(.network(detail))
+            await handleConnectionFailure(.network(detail), immediateReconnect: hadForegroundProbe)
         }
     }
 
@@ -67,7 +203,8 @@ extension DomainClient {
         }
     }
 
-    func handleConnectionFailure(_ failure: ConnectionFailure) async {
+    func handleConnectionFailure(_ failure: ConnectionFailure, immediateReconnect: Bool = false) async {
+        let redialNow = immediateReconnect || foregroundProbeGeneration == activeConnectionGeneration
         activeAttemptPreservesState = false
         engine.transportClosed()
         pendingCalls.failAll(with: CoveCallError.disconnected)
@@ -87,7 +224,11 @@ extension DomainClient {
             await setState(.hubOutdated(supportedAPI: supportedAPI))
             scheduleBackoffTimerIfAllowed(preserveVisibleState: true)
         case .network, .tlsFailed, .protocolFatal, .serverClosing:
-            await scheduleReconnectIfAllowed(lastFailure: failure)
+            if redialNow {
+                redialImmediately()
+            } else {
+                await scheduleReconnectIfAllowed(lastFailure: failure)
+            }
         }
     }
 
@@ -146,6 +287,7 @@ extension DomainClient {
         // Bump generation BEFORE closing so any `.closed(.normal)` buffered on the stream is dropped.
         activeConnectionGeneration &+= 1
         let generation = activeConnectionGeneration
+        resetLivenessState()
         let sockets = cancelDials()
         if activeConnection != nil {
             engine.transportClosed()

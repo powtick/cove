@@ -6,7 +6,17 @@ import Foundation
 public actor DomainClient {
     public typealias EventHandler = @Sendable (DomainClientEvent) async -> Void
     public typealias SleepFunction = @Sendable (Int) async throws -> Void
+    public typealias ClockFunction = @Sendable () -> Int
     public typealias JitterSource = @Sendable () -> Double
+
+    private static let monotonicOrigin = ContinuousClock.now
+
+    /// Monotonic milliseconds elapsed since process start; advances across device sleep.
+    public static func defaultNowMs() -> Int {
+        let elapsed = monotonicOrigin.duration(to: ContinuousClock.now)
+        let (seconds, attoseconds) = elapsed.components
+        return Int(seconds) * 1_000 + Int(attoseconds / 1_000_000_000_000_000)
+    }
 
     public internal(set) var domain: DomainRecord
     public private(set) var connectionState: DomainConnectionState = .disconnected
@@ -16,8 +26,10 @@ public actor DomainClient {
     let transport: any WebSocketTransport
     let httpTransport: (any HTTPTransport)?
     let backoff: BackoffPolicy
+    let liveness: ConnectionLivenessPolicy
     let jitterSource: JitterSource
     let sleepMs: SleepFunction
+    let nowMs: ClockFunction
     let onEvent: EventHandler
 
     var engine: DomainEngine
@@ -27,8 +39,12 @@ public actor DomainClient {
     var activeConnection: (any WebSocketConnection)?
     var activeConnectionGeneration: UInt64 = 0
     var lastDialedAddress: String?
+    var lastInboundAtMs: Int?
     var receiveTask: Task<Void, Never>?
     var reconnectTask: Task<Void, Never>?
+    var watchdogTask: Task<Void, Never>?
+    var foregroundProbeTask: Task<Void, Never>?
+    var foregroundProbeGeneration: UInt64?
     var pendingClosingDisposition: ClosingDisposition?
     var shouldReconnect = false
     var attemptCount = 0
@@ -49,10 +65,12 @@ public actor DomainClient {
         transport: any WebSocketTransport,
         httpTransport: (any HTTPTransport)? = nil,
         backoff: BackoffPolicy = BackoffPolicy(),
+        liveness: ConnectionLivenessPolicy = ConnectionLivenessPolicy(),
         jitterSource: @escaping JitterSource = { 0.0 },
         sleepMs: @escaping SleepFunction = { ms in
             try await Task.sleep(nanoseconds: UInt64(max(0, ms)) * 1_000_000)
         },
+        nowMs: @escaping ClockFunction = DomainClient.defaultNowMs,
         onEvent: @escaping EventHandler
     ) {
         self.domain = domain
@@ -68,14 +86,23 @@ public actor DomainClient {
             #endif
         }
         self.backoff = backoff
+        self.liveness = liveness
         self.jitterSource = jitterSource
         self.sleepMs = sleepMs
+        self.nowMs = nowMs
         self.onEvent = onEvent
         self.engine = DomainEngine(
             domainID: domain.id,
             clientVersion: clientVersion,
             supportedAPIVersions: supportedAPIVersions
         )
+    }
+
+    deinit {
+        watchdogTask?.cancel()
+        reconnectTask?.cancel()
+        receiveTask?.cancel()
+        foregroundProbeTask?.cancel()
     }
 
     /// Updates domain metadata (e.g. dynamic `addrs` changes received on the `domain` topic).
@@ -263,12 +290,17 @@ public actor DomainClient {
                     if let requestID {
                         pendingCalls.fail(requestID, with: CoveCallError.disconnected)
                     }
+                    guard generation == activeConnectionGeneration else { return }
+                    await handleConnectionFailure(.network("send failed: \(error)"))
+                    return
                 }
 
             case .connected(let result):
                 helloResult = result
                 attemptCount = 0
                 activeAttemptPreservesState = false
+                lastInboundAtMs = nowMs()
+                startWatchdog(generation: generation)
                 await setState(.connected)
                 guard generation == activeConnectionGeneration else { return }
                 await onEvent(.connected(result))
@@ -277,6 +309,7 @@ public actor DomainClient {
                 if !resub.isEmpty {
                     await processEngineOutputs(resub)
                 }
+                guard generation == activeConnectionGeneration else { return }
                 resubscribeOpenSessions()
 
             case .clientOutdated, .hubOutdated, .handshakeFailed:

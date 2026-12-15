@@ -80,7 +80,9 @@ extension DomainClient {
         guard generation == activeConnectionGeneration else { return }
         if activeConnection != nil, lastDialedAddress == address {
             switch event {
-            case .binary(let data): await processEngineOutputs(engine.receive(data))
+            case .binary(let data):
+                lastInboundAtMs = nowMs()
+                await processEngineOutputs(engine.receive(data))
             case .closed(let close): await handleTransportClosed(close)
             case .opened: break
             }
