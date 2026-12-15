@@ -3,15 +3,19 @@ import type { RecordKit, Run } from "../../../tools/dev/src/record/profile.js";
 import { recordProfiles } from "../../../tools/dev/src/record/profiles.js";
 import { backgroundScenarios } from "./background-record.js";
 
-test("the /ps footer alone cannot open the recorded command list or confirm the slash was cleared", async () => {
-  const scripts = backgroundScenarios({
+function scripts() {
+  return backgroundScenarios({
     capture: (name: string, _description: string, step: unknown) => ({ name, run: step }),
     terminate: () => ({}),
     nested: () => ({}),
     pipe: () => () => {},
     prompt() {},
+    children: () => ({ second() {} }),
     observed() {},
   } as unknown as RecordKit["background"]);
+}
+
+test("the /ps footer alone cannot open the recorded command list or confirm the slash was cleared", async () => {
   const hint = "  1 background terminal running · /ps to view · /stop to close";
   const open = hint + "\n› /   \n  /model  choose a model";
   const actions: string[] = [];
@@ -38,7 +42,9 @@ test("the /ps footer alone cannot open the recorded command list or confirm the 
     slash: (s: string) => actions.push(s),
     screen: () => "Background terminals",
   } as unknown as Run;
-  await scripts.find((s) => s.name === "commands-list")!.run(run);
+  await scripts()
+    .find((s) => s.name === "commands-list")!
+    .run(run);
   expect(actions).toEqual(["/", "open", "commands", "backspace", "closed", "/ps", "ps"]);
 });
 
@@ -61,4 +67,24 @@ test("a nested recording leaves the parent time to report after the last child s
   } as unknown as Run;
   await profile.scenarios!.find((s) => s.name === "subagent-nested")!.run(run);
   expect(steps.slice(-4)).toEqual(["grandchild", "ready", "final", "exit"]);
+});
+
+test.each(["subagent-interrupt", "permission-subagent-allow"])("%s waits for the parent after the child event", async (scenario) => {
+  const steps: string[] = [];
+  const run = {
+    rec: { until() {} },
+    screen: () => "Thread: perm_child\n$ echo CHILD > proof.txt\n› 1. Yes, proceed (y)",
+    waitScreen() {},
+    waitScreenGone() {},
+    waitHook() {},
+    keys: (name: string) => steps.push(name),
+    quiet() {},
+    snap() {},
+    submit: () => steps.push("submit"),
+    ready: () => steps.push("ready"),
+  } as unknown as Run;
+  await scripts()
+    .find((s) => s.name === scenario)!
+    .run(run);
+  expect(steps).toEqual(scenario === "subagent-interrupt" ? ["submit", "ready"] : ["submit", "y", "ready"]);
 });

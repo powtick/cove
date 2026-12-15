@@ -99,6 +99,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         await r.snap("running");
         await r.submit("Use your subagent tools on this subagent. Stop the alpha subagent now using interrupt_agent. Use list_agents to confirm the result and report.");
         await observed(r, /SubAgentActivity.*interrupted/);
+        await r.ready();
       }),
     ),
     capture("subagent-message", "Relay a follow-up through the parent to a completed child.", async (r) => {
@@ -138,8 +139,10 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           await r.snap(allow ? "allow-once" : "child");
           r.keys(allow ? "y" : "escape");
           await r.waitScreenGone(/Press enter to confirm/i);
-          if (allow) await r.rec.until("marker written", () => existsSync(join(r.ws.cwd, "proof.txt")));
-          else await r.waitScreen(/Conversation interrupted/i);
+          if (allow) {
+            await r.rec.until("marker written", () => existsSync(join(r.ws.cwd, "proof.txt")));
+            await r.ready();
+          } else await r.waitScreen(/Conversation interrupted/i);
           await r.snap(allow ? "allowed" : "denied");
         },
         "ask",
