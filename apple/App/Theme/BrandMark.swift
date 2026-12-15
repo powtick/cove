@@ -44,50 +44,18 @@ struct CoveLogoView: View {
 
 /// Agent trademark mark rendered from `design/tokens/marks.js` using a table lookup (code rule C3).
 ///
-/// Optionally composites a status dot at the bottom-right corner with a 2pt cutout ring.
+/// It never carries state (that sits at the row's end, `StatusDotView`): given a session's state, a seen session's
+/// mark and one whose device is out of reach fade to `opacity.idle` in their own colors (foundations §Icons and marks).
 struct AgentMarkView: View {
     let agentID: String
-    let dotState: SessionDotState
-    let size: CGFloat
-    let cutoutBackground: Color
-    let showDot: Bool
-    @ScaledMetric(relativeTo: .body) private var dotSize = CoveTheme.Size.dot
-
-    init(
-        agentID: String,
-        dotState: SessionDotState = .none,
-        size: CGFloat = CoveTheme.Size.mark,
-        cutoutBackground: Color = CoveTheme.Colors.win,
-        showDot: Bool = true
-    ) {
-        self.agentID = agentID
-        self.dotState = dotState
-        self.size = size
-        self.cutoutBackground = cutoutBackground
-        self.showDot = showDot
-    }
-
-    private var isFaded: Bool {
-        showDot && (dotState == .none || dotState == .offline)
-    }
+    var state: SessionDotState?
+    var size: CGFloat = CoveTheme.Size.mark
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            AgentGlyph(agentID: agentID, size: size)
-                .opacity(isFaded ? CoveTheme.Opacity.idle : 1)
-
-            if showDot && dotState != .none {
-                StatusDotView(
-                    state: dotState,
-                    size: dotSize,
-                    cutoutColor: cutoutBackground
-                )
-                .modifier(BreathingModifier(active: dotState == .running))
-                .offset(x: CoveTheme.Size.dotRing, y: CoveTheme.Size.dotRing)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
+        AgentGlyph(agentID: agentID, size: size)
+            .opacity(state == SessionDotState.none || state == .offline ? CoveTheme.Opacity.idle : 1)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 

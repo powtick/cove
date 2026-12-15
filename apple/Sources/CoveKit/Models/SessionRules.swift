@@ -19,14 +19,14 @@ public struct ScopedSessionID: Hashable, Sendable, Codable {
     }
 }
 
-/// Visual status indicator drawn on the corner of a session's agent mark
+/// A session's status mark at the end of its row, never on its agent mark
 /// (`design/usecases/session-status.json` & `design/components.md` §1).
 public enum SessionDotState: Hashable, Sendable {
-    /// Idle and already viewed (or archived): no dot, dimmed mark.
+    /// Idle and already viewed (or archived): nothing at the row's end, a faded mark.
     case none
-    /// Unread completed turn (`lastActivityAt > seenAt` while idle): filled unread dot.
+    /// Unread completed turn (`lastActivityAt > seenAt` while idle): solid green dot.
     case unread
-    /// Agent is actively running a turn: solid working dot.
+    /// Agent is actively running a turn: the turning spinner.
     case running
     /// Agent is waiting on user input (question / permission / plan / form): solid amber dot.
     case waiting

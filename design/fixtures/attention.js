@@ -74,7 +74,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
 
 /**
  * A session in the tree. `offline`: its machine or hub cannot be reached, so its state is unknown: it
- * counts as idle (no dot, no urgency) and its mark shows a hollow dot.
+ * counts as idle (no urgency) and its row ends in a hollow ring.
  * @typedef {{ session: Session, attention: Attention, offline?: true }} SessionNode
  */
 
@@ -519,7 +519,7 @@ export function restoreSession(snap, id, opts = {}) {
 
 /**
  * Whether a machine can be reached: its domain's hub first, then the machine. When it cannot, its
- * sessions' states are unknown (a hollow dot) and nothing can be sent to them.
+ * sessions' states are unknown (a hollow ring) and nothing can be sent to them.
  * @param {Snapshot} snap
  * @param {string} machineId
  * @returns {Connection}

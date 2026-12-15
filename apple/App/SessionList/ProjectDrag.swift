@@ -75,9 +75,9 @@ struct ProjectDragIndex {
         let key: Key
         switch row {
         case .repo(let repo, _): return repo
-        case .branch(let branch, _, _):
+        case .branch(let branch, _):
             key = Key(domain: branch.domainID, device: branch.deviceID, workspace: branch.workspaceID)
-        case .session(let session, _):
+        case .session(let session):
             key = Key(domain: session.scopedID.domainID, device: session.deviceID, workspace: session.workspaceID)
         default: return nil
         }

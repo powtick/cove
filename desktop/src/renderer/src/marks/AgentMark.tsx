@@ -36,31 +36,23 @@ export function Logo({ agent, mono = false }: { agent: Agent; mono?: boolean }) 
 }
 
 /**
- * Agent logo with its status dot on the lower right, cut out of the logo so it reads on any color.
- * Idle: no dot, faded. Offline (its machine or hub out of reach): the state is unknown, a hollow dot.
+ * An agent's logo. State is never drawn on it (it goes to the end of the row, `StatusMark`): a seen session's
+ * logo fades in its own colors (foundations §Icons and marks). Out of reach a session counts as idle, so it fades too.
  */
-export function AgentMark({ agent, attention, offline = false }: { agent: Agent; attention: Attention; offline?: boolean | undefined }) {
+export function AgentMark({ agent, attention }: { agent: Agent; attention: Attention }) {
   const mono = useStore((s) => s.marks === "mono");
-  const dot = offline || attention !== "idle";
   return (
-    <span
-      className="mark relative inline-flex size-mark shrink-0"
-      data-agent={agent}
-      data-mono={mono ? "" : undefined}
-      data-attention={attention}
-      data-dot={dot ? "" : undefined}
-      data-conn={offline ? "offline" : undefined}
-      aria-hidden="true"
-    >
-      <span className="mark-face flex size-full">
-        <Logo agent={agent} mono={mono} />
-      </span>
-      {dot && <span className="dot" data-attention={attention} />}
+    <span className="mark relative inline-flex size-mark shrink-0" data-agent={agent} data-mono={mono ? "" : undefined} data-quiet={attention === "idle" ? "" : undefined} aria-hidden="true">
+      <Logo agent={agent} mono={mono} />
     </span>
   );
 }
 
-/** The same dot on its own, for the end of a collapsed branch row. */
-export function StatusDot({ attention }: { attention: Attention }) {
-  return <span className="dot" data-attention={attention} aria-hidden="true" />;
+/**
+ * A session's state at the end of its row (foundations §Colors): running turns, needs you, error and done-unseen
+ * are still dots, idle draws nothing. Out of reach the state is unknown: a hollow dot.
+ */
+export function StatusMark({ attention, offline = false }: { attention: Attention; offline?: boolean | undefined }) {
+  if (!offline && attention === "idle") return null;
+  return <span className="dot" data-attention={offline ? "offline" : attention} aria-hidden="true" />;
 }

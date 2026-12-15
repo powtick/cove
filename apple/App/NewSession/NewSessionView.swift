@@ -240,7 +240,7 @@ private struct NewSessionAgentTitle: ViewModifier {
             ToolbarItem(placement: .title) {
                 if let agent = model.agent {
                     HStack(spacing: CoveTheme.Space.tight) {
-                        AgentMarkView(agentID: agent.id, size: size, showDot: false)
+                        AgentMarkView(agentID: agent.id, size: size)
                         Text(verbatim: agent.name)
                             .font(CoveTheme.Typography.headline)
                     }
@@ -276,7 +276,7 @@ private struct NewSessionAgentTitle: ViewModifier {
 
     private func mark(_ id: String) -> Image? {
         let renderer = ImageRenderer(
-            content: AgentMarkView(agentID: id, size: size, showDot: false).environment(\.colorScheme, scheme))
+            content: AgentMarkView(agentID: id, size: size).environment(\.colorScheme, scheme))
         renderer.scale = scale
         return renderer.uiImage.map { Image(uiImage: $0).renderingMode(.original) }
     }

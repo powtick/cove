@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Transcript } from "../conversation";
 import { live } from "../data/live";
 import { useT } from "../i18n";
-import { StatusDot } from "../marks/AgentMark";
+import { StatusMark } from "../marks/AgentMark";
 import { runTimer, workingText } from "../shared";
 import { useStore } from "../store";
 
@@ -25,7 +25,7 @@ export function WorkingLine({ work, interrupting = false }: { work: NonNullable<
   const now = useClock(true);
   return (
     <div className="flex h-row items-center gap-1 text-base text-text2" data-working="">
-      <StatusDot attention="working" />
+      <StatusMark attention="working" />
       <span className="shimmer min-w-0 truncate">{interrupting ? t("detail.interrupting") : workingText(t, work)}</span>
       <span className="text-text3">·</span>
       <span className="shrink-0 text-text3 tabular-nums">{runTimer(work.since, now)}</span>

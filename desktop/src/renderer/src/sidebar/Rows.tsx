@@ -1,10 +1,9 @@
 import { Archive, ChevronRight, Ellipsis, Folder, Monitor, SquarePen } from "lucide-react";
 import { type MouseEvent, useLayoutEffect, useRef } from "react";
-import { useRowTime } from "../format";
 import { useT } from "../i18n";
-import { AgentMark, StatusDot } from "../marks/AgentMark";
+import { AgentMark, StatusMark } from "../marks/AgentMark";
 import { rowDomId } from "../rows";
-import { connectionOf, type Row } from "../shared";
+import { type Attention, connectionOf, type Row } from "../shared";
 import { useStore } from "../store";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
@@ -16,7 +15,7 @@ type RowOf<K extends Row["kind"]> = Extract<Row, { kind: K }>;
  * by size, words or lines (no guide lines, components §1):
  *   repo    semibold, text; a disclosure arrow and a plain folder icon at the left edge; a machine tag at the right
  *   branch  medium, text2; one `indent` step in, a disclosure arrow (no branch icon) and the name
- *   session regular, text; the agent's logo under the branch name, the title, a short time
+ *   session regular, text; the agent's logo under the branch name, the title, its state mark at the end
  */
 
 export interface RowState {
@@ -129,19 +128,18 @@ function HoverActions({ onNew }: { onNew?: () => void }) {
 
 /**
  * Branch: one step in from its repo.
- * A collapsed branch shows its most urgent session's dot or, if all idle, its time.
+ * A collapsed branch shows its most urgent session's state mark at its end; nothing when all are idle.
  * Hover swaps the end for “…” and “New Session” on this branch
  * (components §1); not on a device out of reach, and the one-column layout has no hover controls.
  */
 export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowState; onNew: () => void }) {
   const t = useT();
-  const time = useRowTime();
   const { branch, expanded } = row;
   const reachable = useStore((s) => connectionOf(s.snap, branch.worktree.machine) === "online");
   const lead = branch.lead;
   const name = branch.worktree.branch;
   const hoverSwap = !st.narrow && reachable;
-  const end = expanded || !lead ? null : lead.attention === "idle" ? <span className="text-caption tabular-nums">{time(lead.session)}</span> : <StatusDot attention={lead.attention} />;
+  const end = expanded || !lead || (lead.attention === "idle" && !lead.offline) ? null : <StatusEnd attention={lead.attention} offline={lead.offline} />;
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
     <div
@@ -161,18 +159,22 @@ export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowSta
   );
 }
 
-/** The tinted hover and selection backgrounds need the stronger time color on live and archived rows. */
-function sessionTime(selected: boolean) {
-  return `shrink-0 text-caption tabular-nums ${selected ? "text-text2" : "text-text3 group-hover/row:text-text2"}`;
+/** A row's state mark in a spinner-sized box, so a dot and the spinner share one center at the row's end. */
+function StatusEnd({ attention, offline }: { attention: Attention; offline?: boolean | undefined }) {
+  return (
+    <span className="flex size-spin shrink-0 items-center justify-center">
+      <StatusMark attention={attention} offline={offline} />
+    </span>
+  );
 }
 
 /**
- * Session: the main line. Logo under the branch name, title, short time. Unselected idle titles step back to text2. Out of
- * reach the state is unknown: a hollow dot, read as “Device offline” when it is the machine, “State unknown” when the hub.
+ * Session: the main line. Logo under the branch name, title, its state mark at the end (no time, components §1). A seen
+ * session's logo fades, keeping its colors, and its title steps back to text2 when unselected. Out of reach the state is unknown: a hollow
+ * dot, read as “Device offline” when it is the machine, “State unknown” when the hub.
  */
 export function SessionRow({ row, st }: { row: RowOf<"session">; st: RowState }) {
   const t = useT();
-  const time = useRowTime();
   const renaming = useStore((s) => s.renaming === row.node.session.id);
   const machineOffline = useStore((s) => connectionOf(s.snap, row.node.session.machine) === "offline");
   const { session, attention } = row.node;
@@ -190,14 +192,16 @@ export function SessionRow({ row, st }: { row: RowOf<"session">; st: RowState })
     >
       {/* The branch icon's column, one step in: the logo lines up with the branch name. */}
       <span className="ml-indent w-icon shrink-0" aria-hidden="true" />
-      <AgentMark agent={session.agent} attention={attention} offline={row.node.offline} />
+      <AgentMark agent={session.agent} attention={attention} />
       {renaming ? (
         <RenameField id={session.id} title={session.title} />
       ) : (
         <span className={`min-w-0 flex-1 truncate ${!st.selected && attention === "idle" ? "text-text2" : "text-text"}`}>{session.title || t("detail.untitled")}</span>
       )}
-      <span className="relative flex shrink-0 items-center justify-end">
-        <span className={`${sessionTime(st.selected)} ${!st.narrow && !renaming ? "group-hover/row:invisible" : ""}`}>{time(session)}</span>
+      <span className="relative flex w-hit shrink-0 items-center justify-end">
+        <span className={`flex ${!st.narrow && !renaming ? "group-hover/row:invisible" : ""}`}>
+          <StatusEnd attention={attention} offline={row.node.offline} />
+        </span>
         {!st.narrow && !renaming && (
           <span className="absolute right-0">
             <HoverActions />
@@ -227,10 +231,9 @@ export function ArchiveRow({ row, st }: { row: RowOf<"archive">; st: RowState })
   );
 }
 
-/** A closed session: faded logo, no dot, when it closed. */
+/** A closed session: a faded logo in its own colors and the title, nothing at the end. */
 export function ArchivedRow({ row, st }: { row: RowOf<"archived">; st: RowState }) {
   const t = useT();
-  const time = useRowTime();
   const { session } = row.node;
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
@@ -246,7 +249,6 @@ export function ArchivedRow({ row, st }: { row: RowOf<"archived">; st: RowState 
         <AgentMark agent={session.agent} attention="idle" />
       </span>
       <span className={`min-w-0 flex-1 truncate ${st.selected ? "text-text" : "text-text2"}`}>{session.title || t("detail.untitled")}</span>
-      <span className={sessionTime(st.selected)}>{time(session, true)}</span>
     </div>
   );
 }

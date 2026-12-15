@@ -133,7 +133,7 @@ A domain is an always-on hub plus the devices connected to it, a role (hub / nod
 
 | # | Event | On screen |
 |---|---|---|
-| 1 | A new Codex session s12, Codex stopped at “Hooks need review”: ← `interaction_updated` s12 / i20 / occ-a, pending, kind=dialog, title “Hooks need review”, options: “Trust all and continue” (`persists`), “Review hooks”, “Exit” | Confirmation card: the first row “Confirmation”, the title and description following the text, three numbered rows; the focus on the item selected on the screen; an amber dot in the mark's corner, pushing “Confirmation requested: Hooks need review” |
+| 1 | A new Codex session s12, Codex stopped at “Hooks need review”: ← `interaction_updated` s12 / i20 / occ-a, pending, kind=dialog, title “Hooks need review”, options: “Trust all and continue” (`persists`), “Review hooks”, “Exit” | Confirmation card: the first row “Confirmation”, the title and description following the text, three numbered rows; the focus on the item selected on the screen; an amber dot at the end of its row, pushing “Confirmation requested: Hooks need review” |
 | 2 | The earlier “Hello” | In the conversation as usual, no text written; the card waits, delivered only after the screen passes |
 | 3 | Tap “Trust all and continue” | Those three rows turn into “Write to config: Trust all and continue” + “Confirm”, “Cancel”, the focus on “Cancel”, 0 requests |
 | 4 | Tap “Confirm” → `interaction/respond` i20 occ-a, with `allow_persist: true` | — |

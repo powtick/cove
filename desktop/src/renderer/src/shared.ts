@@ -123,7 +123,7 @@ export {
 } from "@design/fixtures/schedule.js";
 export * from "@design/fixtures/targets.js";
 export { completePart, isLong, type Part, partLines, preview, sampleStep, toolDetail } from "@design/fixtures/tools.js";
-export { aroundSlot, clockTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, shortTime, type Translate, toolTime, workingText } from "@design/strings/format.js";
+export { aroundSlot, clockTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, type Translate, toolTime, workingText } from "@design/strings/format.js";
 export { AGENT_LOGOS, type Agent, LOGO, LOGO_STROKE, PLATFORM_LOGOS, type Platform } from "@design/tokens/marks.js";
 export { modelCheck, readConfig } from "../../shared/model-forms";
 

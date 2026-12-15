@@ -29,10 +29,9 @@ enum CoveTheme {
         static let onAccent = adaptive(dark: 0x0D0E11, light: 0xFFFFFF)
         static let accentFill = adaptiveAlpha(dark: 0xFFFFFF, darkAlpha: 0.10, light: 0x0C1018, lightAlpha: 0.06)
 
-        static let run = adaptive(dark: 0x9BA0A8, light: 0x4A4E56)
+        static let run = adaptive(dark: 0xE6E8EB, light: 0x0D0E11)
         static let wait = adaptive(dark: 0xF0A93B, light: 0xC47406)
         static let err = adaptive(dark: 0xF2685A, light: 0xD0392B)
-        static let done = adaptive(dark: 0xE6E8EB, light: 0x0D0E11)
         static let markFg = adaptive(dark: 0xC9CCD2, light: 0x4A4E56)
 
         /// `raised`'s shadow (foundations §Materials and elevation: radius 2, down 1, 4%).
@@ -166,6 +165,8 @@ enum CoveTheme {
         static let dot: CGFloat = 8
         static let dotSmall: CGFloat = 6
         static let dotRing: CGFloat = 2
+        /// The running spinner at a row's end (`spin`): a three-quarter arc `dotRing` thick.
+        static let spin: CGFloat = 13
         static let icon: CGFloat = 18
         static let iconSm: CGFloat = 16
         static let hit: CGFloat = 44
@@ -239,7 +240,6 @@ enum CoveTheme {
         static let disabled: Double = 0.45
         static let subtle: Double = 0.72
         static let unsent: Double = 0.6
-        static let breathe: Double = 0.45
     }
 
     /// Durations in seconds (tokens `duration`, `design/motion.md`).
@@ -248,8 +248,7 @@ enum CoveTheme {
         static let fast: Double = 0.15
         static let base: Double = 0.20
         static let shimmer: Double = 2.0
-        static let breathe: Double = 2.4
-        /// One turn of the reconnecting spinner (`spin`).
+        /// One turn of a spinner (`spin`): the running mark and the reconnecting spinner.
         static let spin: Double = 0.9
         /// How far a card rises as it appears, and sinks as it goes.
         static let cardRise: CGFloat = 8

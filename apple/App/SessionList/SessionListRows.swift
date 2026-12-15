@@ -154,23 +154,16 @@ struct BranchHeaderRow: View {
     let branch: BranchGroup
     let isExpanded: Bool
     let online: Bool
-    let collapsedTimeText: String?
     let onToggle: () -> Void
     let onNewSessionOnBranch: () -> Void
-    @ScaledMetric(relativeTo: .body) private var dotSize = CoveTheme.Size.dotSmall
 
     var body: some View {
         ProjectHeading(
             title: branch.branch, device: nil, expanded: isExpanded, empty: false, online: online,
             toggle: onToggle, create: onNewSessionOnBranch
         ) {
-            if !isExpanded {
-                if branch.collapsedDotState != .none {
-                    StatusDotView(state: branch.collapsedDotState, size: dotSize)
-                } else if let collapsedTimeText {
-                    Text(collapsedTimeText).font(CoveTheme.Typography.footnote).monospacedDigit()
-                        .foregroundStyle(CoveTheme.Colors.text3).fixedSize()
-                }
+            if !isExpanded && branch.collapsedDotState != .none {
+                RowStatusMark(state: branch.collapsedDotState)
             }
         }
         .contextMenu {
@@ -179,10 +172,9 @@ struct BranchHeaderRow: View {
     }
 }
 
-/// Active session row (`design/components.md` §1, §2): agent mark + corner dot, title or inline rename, short time.
+/// Active session row (`design/components.md` §1, §2): agent mark, title or inline rename, its status mark at the end.
 struct SessionListRow: View {
     let entry: SessionListEntry
-    let timeText: String
     let isRenaming: Bool
     @Binding var renameDraft: String
     let isSelected: Bool
@@ -251,12 +243,7 @@ struct SessionListRow: View {
 
     private var rowContent: some View {
         HStack(spacing: CoveTheme.Space.s1) {
-            AgentMarkView(
-                agentID: entry.agent,
-                dotState: entry.dotState,
-                size: markSize,
-                cutoutBackground: isSelected ? CoveTheme.Colors.sel : CoveTheme.Colors.win
-            )
+            AgentMarkView(agentID: entry.agent, state: entry.dotState, size: markSize)
 
             if isRenaming {
                 TextField("", text: $renameDraft)
@@ -274,9 +261,10 @@ struct SessionListRow: View {
                     }
             } else {
                 SessionRowLabel(
-                    title: displayTitle, time: timeText, color: titleColor,
+                    title: displayTitle, color: titleColor,
                     font: entry.dotState == .unread ? CoveTheme.Typography.bodyMedium : CoveTheme.Typography.body)
             }
+            RowStatusMark(state: entry.dotState)
         }
         .padding(.vertical, CoveTheme.Space.tight)
         .padding(.leading, chevronWidth + CoveTheme.Space.s1)
@@ -296,10 +284,10 @@ struct SessionListRow: View {
     }
 }
 
-/// Archived session row inside the collapsible Archive section (`design/components.md` §1, §3).
+/// Archived session row inside the collapsible Archive section (`design/components.md` §1, §3): a faded mark and the
+/// title, nothing at the end.
 struct ArchivedSessionRow: View {
     let entry: SessionListEntry
-    let timeText: String
     let onOpen: () -> Void
     let onRestore: () -> Void
 
@@ -309,15 +297,10 @@ struct ArchivedSessionRow: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: CoveTheme.Space.s1) {
-                AgentMarkView(
-                    agentID: entry.agent,
-                    dotState: .none,
-                    size: markSize,
-                    cutoutBackground: CoveTheme.Colors.win
-                )
+                AgentMarkView(agentID: entry.agent, state: SessionDotState.none, size: markSize)
 
                 SessionRowLabel(
-                    title: entry.title.isEmpty ? entry.agentName : entry.title, time: timeText,
+                    title: entry.title.isEmpty ? entry.agentName : entry.title,
                     color: CoveTheme.Colors.text2, font: CoveTheme.Typography.body)
             }
             .padding(.vertical, CoveTheme.Space.tight)
@@ -343,31 +326,31 @@ struct ArchivedSessionRow: View {
     }
 }
 
-/// At accessibility sizes the time gets its own line, leaving up to two for the title.
+/// A session title: one line, two at accessibility sizes.
 private struct SessionRowLabel: View {
     let title: String
-    let time: String
     let color: Color
     let font: Font
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let stacked = typeSize.isAccessibilitySize
-        let layout =
-            stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoveTheme.Space.tight))
-            : AnyLayout(HStackLayout(spacing: CoveTheme.Space.s1))
-        layout {
-            Text(verbatim: title)
-                .font(font)
-                .foregroundStyle(color)
-                .lineLimit(stacked ? 2 : 1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(verbatim: time)
-                .font(CoveTheme.Typography.footnote)
-                .monospacedDigit()
-                .foregroundStyle(CoveTheme.Colors.text3)
-                .fixedSize()
-        }
+        Text(verbatim: title)
+            .font(font)
+            .foregroundStyle(color)
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The status mark at a row's end (components §1), centred in a cell as wide as the spinner so dots and the spinner
+/// line up down the list.
+private struct RowStatusMark: View {
+    let state: SessionDotState
+    @ScaledMetric(relativeTo: .body) private var dotSize = CoveTheme.Size.dot
+    @ScaledMetric(relativeTo: .body) private var cell = CoveTheme.Size.spin
+
+    var body: some View {
+        StatusDotView(state: state, size: dotSize)
+            .frame(width: cell, height: cell)
     }
 }

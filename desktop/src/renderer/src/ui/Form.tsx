@@ -303,7 +303,7 @@ export function Stop({
   );
 }
 
-/** A result dot: Succeeded green, Failed red, Running the working gray, Skipped / Unknown hollow. */
+/** A result dot: Succeeded green, Failed red, Running the running spinner, Skipped / Unknown hollow. */
 export function ResultDot({ result }: { result: "ok" | "failed" | "running" | "skipped" | "offline" | null }) {
   if (!result) return <span className="dot invisible" aria-hidden="true" />;
   return <span className="dot" data-result={result} aria-hidden="true" />;
