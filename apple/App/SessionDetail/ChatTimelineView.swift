@@ -129,7 +129,9 @@ struct ChatTimelineView: View {
 
         // An answer that failed is said on its card while the card is up.
         if let failure = model.failure, failure.action != .answer || model.pendingCard == nil {
-            ErrorCardView(sentence: failure.sentence, details: failure.details)
+            ErrorCardView(
+                sentence: failure.sentence, details: failure.details,
+                onRetry: model.canRetryOpen ? { Task { await model.subscribe() } } : nil)
         }
 
     }

@@ -38,7 +38,7 @@ public actor DomainClient {
 
     var pendingCalls = PendingCallTable()
     var closedDetailSnapshots: [SessionSnapshot] = []
-    var detailOwners: [String: ObjectIdentifier] = [:]
+    var detailOwners: [String: DetailSubscription] = [:]
     var detailCloseJobs: [String: Task<Void, Never>] = [:]
 
     public init(

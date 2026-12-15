@@ -53,6 +53,14 @@ actor SessionMockServer {
 
     var receivedMethods: [String] = []
     private(set) var subscriptions: [SubscribeParams] = []
+    private var withheldSubscription: AsyncStream<RequestID>.Continuation?
+    func withholdNextSubscription() -> AsyncStream<RequestID> {
+        let (stream, continuation) = AsyncStream<RequestID>.makeStream()
+        withheldSubscription = continuation
+        return stream
+    }
+    private var subscriptionErrors: [String] = []
+    func rejectNextSubscription(_ name: String) { subscriptionErrors.append(name) }
     /// The `input_id` of every `session/prompt`, in the order they came, accepted or not.
     private(set) var promptInputIDs: [String] = []
     private(set) var receivedTerminalSubscription = false
@@ -184,6 +192,18 @@ actor SessionMockServer {
             var snapshot = makeSampleSnapshot()
             if let request = try? params.decode(as: SubscribeParams.self) {
                 subscriptions.append(request)
+                if let arrival = withheldSubscription {
+                    withheldSubscription = nil
+                    arrival.yield(id)
+                    arrival.finish()
+                    return []
+                }
+                if !subscriptionErrors.isEmpty {
+                    return [
+                        rpcErr(
+                            id, code: -32004, name: subscriptionErrors.removeFirst(), message: "Subscription rejected")
+                    ]
+                }
                 if request.after == snapshot.cursor {
                     let result = SubscribeResult.replay(.init(cursor: snapshot.cursor))
                     let synced = SessionSynced(session: sessionID, cursor: snapshot.cursor)
@@ -684,7 +704,7 @@ struct DetailHarness {
     static func connected(
         paused: PendingInput? = nil, now: @escaping @Sendable () -> Date = { .distantPast },
         fileTransfer: FileTransferClient? = nil, switchPages: [SessionSwitchHistoryResult] = [], stamp: Ext? = nil,
-        recorder: RuntimeEventRecorder? = nil
+        recorder: RuntimeEventRecorder? = nil, subscribe: Bool = true
     ) async -> DetailHarness {
         let server = SessionMockServer()
         await server.pause(paused)
@@ -694,13 +714,13 @@ struct DetailHarness {
             id: "hub-1", name: "Workshop", addresses: ["https://hub.example.test"], fingerprint: fingerprint)
         let domainModel = DomainModel(record: record, now: now)
         let eventCollector = EventBridge()
-        let sleeper = CancellableNeverSleep()
+        let sleeper = ControllableDelayGate()
         let client = DomainClient(
             domain: record,
             credential: DomainCredential(token: "tok-1"),
             clientVersion: "0.1.0",
             transport: SessionMockTransport(server: server),
-            sleepMs: { _ in try await sleeper.waitUntilCancelled() },
+            sleepMs: { ms in try await sleeper.wait(ms: ms) },
             onEvent: { event in
                 await eventCollector.forward(event)
                 await recorder?.record(event)
@@ -712,7 +732,7 @@ struct DetailHarness {
         await eventCollector.attach(domainModel: domainModel, detailModel: detail)
         await client.connectOnce()
         await eventCollector.waitUntilConnected()
-        await detail.subscribe()
+        if subscribe { await detail.subscribe() }
         return DetailHarness(server: server, domainModel: domainModel, client: client, detail: detail)
     }
 }
@@ -758,29 +778,6 @@ private actor EventBridge {
         if connected { return }
         await withCheckedContinuation { continuation in
             waiters.append(continuation)
-        }
-    }
-}
-
-private actor CancellableNeverSleep {
-    private var nextID = 0
-    private var waiters: [Int: CheckedContinuation<Void, any Error>] = [:]
-
-    func waitUntilCancelled() async throws {
-        nextID += 1
-        let id = nextID
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                waiters[id] = continuation
-            }
-        } onCancel: {
-            Task { await self.cancel(id: id) }
-        }
-    }
-
-    private func cancel(id: Int) {
-        if let continuation = waiters.removeValue(forKey: id) {
-            continuation.resume(throwing: CancellationError())
         }
     }
 }
