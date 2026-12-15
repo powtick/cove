@@ -153,7 +153,7 @@ Every scenario starts with the recording profile’s model. Codex uses `gpt-6-lu
 
 The `set-model` and `set-effort` scenarios send their prompt on the recording profile's model and effort. They capture the screen after switching and check the isolated configuration without requesting another reply at the new setting.
 
-The Codex `apply-patch` scenario checks the actual files in the scratch workspace before continuing to the binary attempt. A `FileChange` record alone can describe a failed write. Use a lab that supports workspace writes under isolation. On macOS, nested sandbox policies can prevent the inner patch helper from writing even in the lab. The recording must retain external isolation.
+The Codex `apply-patch` scenario checks the actual files in the scratch workspace before continuing to the binary attempt. A `FileChange` record alone can describe a failed write. Use a lab that supports workspace writes under isolation. On macOS a nested sandbox can block the inner patch helper. A profile can request `macosLabOnly` to deny reads of the real home and restrict regular file writes to the resolved lab in a temporary directory. The recorder passes this policy directly to `sandbox-exec` and signals `labOnly` to the profile only for that launch. The executable must be accessible outside the real home.
 
 Exact workspace and home replacements run before profile patterns. The recorder then replaces any remaining `/home/` fragments from wrapped lab paths.
 

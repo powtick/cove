@@ -149,9 +149,6 @@ export default function record(kit: RecordKit): RecordProfile {
           writeFileSync(sample("old name.txt"), "old\n");
           writeFileSync(sample("remove.txt"), "obsolete\n");
           writeFileSync(sample("opaque.bin"), new Uint8Array([0xff, 0, 0x80]));
-          // The outer recorder sandbox hides the host's /tmp. Only the workspace needs to be writable.
-          // For the 0.177.3 macOS fixture, nested workspace-write blocked edits, so Codex ran with -s danger-full-access
-          // only after we verified that the outer system sandbox confined file writes to the lab and restricted reads of the real home.
           await r.launch({ mode: "new" }, {}, { ...r.options.launch, extra: ["-c", "sandbox_workspace_write.exclude_slash_tmp=true"] });
           await r.ready();
           await r.agent.dialect.afterStart?.(r);
@@ -228,8 +225,10 @@ export default function record(kit: RecordKit): RecordProfile {
     motion: "tui.animations=false",
     facts: (lab) => ({ codex_home: join(lab.home, ".codex") }),
     // With `on-request` the model decides when to ask (0.167 no longer accepts `untrusted`); in a read-only sandbox a write needs escalation, which permission prompts ask for.
-    args: (_ws, o) => [
-      ...(o.permissions === "ask" ? ["-a", "on-request", "-s", "read-only"] : ["-a", "never", "-s", "workspace-write"]),
+    // macOS rejects a second sandbox-exec. Only delegate confinement when the recorder supplies the strict lab sandbox.
+    macosLabOnly: true,
+    args: (_ws, o, sandbox) => [
+      ...(o.permissions === "ask" ? ["-a", "on-request", "-s", "read-only"] : ["-a", "never", "-s", sandbox?.labOnly ? "danger-full-access" : "workspace-write"]),
       ...(o.motion === "default" ? [] : ["-c", "tui.animations=false"]),
       ...(o.extra ?? []),
     ],

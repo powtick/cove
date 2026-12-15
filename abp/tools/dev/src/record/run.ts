@@ -200,7 +200,7 @@ export class Run {
       abp_session: session,
       cwd: this.ws.cwd,
       ...request,
-      args: [...this.agent.model(launch).args, ...this.agent.args(this.ws, launch), ...(request.args ?? [])],
+      args: [...this.agent.model(launch).args, ...this.agent.args(this.ws, launch, this.#sandbox()), ...(request.args ?? [])],
       ...(perLaunch ? { hooks: this.endpoint() } : {}),
     });
     if (!spec.ok) throw new Error(spec.error);
@@ -245,7 +245,7 @@ export class Run {
     // The recording's own flags, unless the bridge's launch already sets them (a resume with another model or mode).
     const key = (flag: string, value: string | undefined) => this.agent.flagKey?.(flag, value) ?? flag;
     const taken = new Set(real.args.map((a, i) => key(a, real.args[i + 1])));
-    const mine = [...this.agent.model(this.options.launch).args, ...this.agent.args(this.ws, this.options.launch)];
+    const mine = [...this.agent.model(this.options.launch).args, ...this.agent.args(this.ws, this.options.launch, this.#sandbox())];
     const extra: string[] = [];
     for (let i = 0; i < mine.length; i++) {
       const flag = mine[i]!;
@@ -313,7 +313,7 @@ export class Run {
     const key = `external-${this.rec.processes.size + 1}`;
     const sandbox = this.#sandbox();
     const env = { ...baseEnv(this.lab.home), ...this.agent.env(this.lab, this.options.secretEnv, launch), ...sandbox.env };
-    const argv = [...sandbox.argv, this.agent.program(), ...this.agent.model(launch).args, ...this.agent.args(this.ws, launch)];
+    const argv = [...sandbox.argv, this.agent.program(), ...this.agent.model(launch).args, ...this.agent.args(this.ws, launch, sandbox)];
     this.rec.log(`launch external ${key}`);
     if (!this.main) this.main = key;
     this.rec.spawn(key, { argv, env, cwd: this.ws.cwd }, { cols: SIZE.cols, rows: SIZE.rows }, false);
@@ -811,6 +811,7 @@ export class Run {
     const config = this.rec.config;
     const reduced = this.options.launch.motion !== "default" && this.agent.motion !== undefined;
     const notes = [...(reduced ? [`animations off (${this.agent.motion})`] : []), ...this.notes];
+    if (this.#sandboxPrefix?.labOnly) notes.push("The macOS sandbox denies reads of the real home and confines regular file writes to the lab.");
     const meta = {
       agent: this.agent.adapter.id,
       agent_version: this.options.version,

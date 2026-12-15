@@ -83,3 +83,19 @@ test("a macOS profile escapes every hidden path in its rules", () => {
   expect(sbplString('a"b\\c')).toBe('"a\\"b\\\\c"');
   expect(macosProfile({ ...paths, hiddenDirs: PATHS.hiddenDirs })).not.toContain("Keychains");
 });
+
+test("only an inline macOS policy with a dedicated lab can provide lab-only writes", () => {
+  const paths: SandboxPaths = { ...PATHS, platform: "darwin", labReal: "/private/tmp/abp-lab/step3", macosLabOnly: true };
+  const plan = sandboxPlan(paths);
+  expect(plan.labOnly).toBe(true);
+  expect(plan.argv.slice(0, 2)).toEqual(["/usr/bin/sandbox-exec", "-p"]);
+  const profile = plan.argv[2]!;
+  expect(profile).toContain('(deny file-read* file-write* (subpath "/home/user"))');
+  expect(profile).toContain('(deny file-write* (subpath "/"))');
+  expect(profile).toContain('(allow file-read* file-write* (subpath "/private/tmp/abp-lab/step3"))');
+  expect(profile.indexOf("(deny file-write*")).toBeLessThan(profile.indexOf("(allow file-read* file-write*"));
+  expect(profile).not.toContain('(subpath "/tmp/abp-lab/step3")');
+  expect(() => sandboxPlan({ ...paths, labReal: "/private/tmp" })).toThrow("dedicated");
+  expect(sandboxPlan({ ...paths, macosLabOnly: false }).labOnly).toBeUndefined();
+  expect(sandboxPlan({ ...paths, platform: "linux" }).labOnly).toBeUndefined();
+});

@@ -91,3 +91,12 @@ test("Codex records ordinary and plan turns at low effort on the same model", as
   await expect(plan("GPT-6-Luna medium · /path/to/repo · Plan mode")).rejects.toThrow("gpt-6-luna low");
   await expect(plan("GPT-6.1-Sol low · /path/to/repo · Plan mode")).rejects.toThrow("gpt-6-luna low");
 });
+
+test("only the lab-only sandbox can replace the nested Codex sandbox for ordinary commands", async () => {
+  const codex = (await recordProfiles()).find((p) => p.adapter.id === "codex")!;
+  const ws = { parent: "/lab", cwd: "/lab/repo" };
+  expect(codex.macosLabOnly).toBe(true);
+  expect(codex.args(ws, { permissions: "allow" })).toContain("workspace-write");
+  expect(codex.args(ws, { permissions: "allow" }, { labOnly: true })).toContain("danger-full-access");
+  expect(codex.args(ws, { permissions: "ask" }, { labOnly: true })).toContain("read-only");
+});

@@ -87,6 +87,7 @@ function resolved(path: string): string {
 /** The sandbox command prefix and the environment it adds (its own `TMPDIR` in the lab). */
 export interface SandboxPrefix {
   readonly argv: string[];
+  readonly labOnly?: true;
   readonly env: { TMPDIR: string };
 }
 
@@ -175,9 +176,10 @@ export function sandboxPrefix(lab: string, profiles: readonly RecordProfile[], s
     hiddenDirs: paths.dirs,
     hiddenFiles: paths.files,
     local: paths.local,
+    macosLabOnly: profiles.find((p) => p.short === name)?.macosLabOnly === true,
   });
   if (plan.profile !== undefined) writeFileSync(profile, plan.profile);
-  return { argv: [...plan.argv], env: { ...plan.env } };
+  return { ...plan, argv: [...plan.argv], env: { ...plan.env } };
 }
 
 /**

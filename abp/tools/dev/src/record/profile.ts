@@ -211,8 +211,10 @@ export interface RecordProfile {
   facts(lab: AgentLab): Record<string, string>;
   /** How `motion: reduced` turns the agent's animations off (for the fixture's notes); absent when the agent has no setting for it. */
   readonly motion?: string;
+  /** On macOS, deny reads of the real home and restrict file writes to a temporary lab. */
+  readonly macosLabOnly?: boolean;
   /** Launch arguments beyond the adapter's: permissions, trust, motion. */
-  args(ws: Workspace, options: LaunchOptions): string[];
+  args(ws: Workspace, options: LaunchOptions, sandbox?: { readonly labOnly?: true }): string[];
   /** Identifies a flag of `args` and `model`, so a launch the bridge asked for keeps its own (`-c name=…` → `-c name`). Default: the flag. */
   flagKey?(flag: string, value: string | undefined): string;
   /** Hook events the session has. */
