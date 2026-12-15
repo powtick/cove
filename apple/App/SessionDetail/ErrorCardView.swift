@@ -7,6 +7,7 @@ import SwiftUI
 struct ErrorCardView: View {
     let sentence: String
     let details: String
+    var onRetry: (() -> Void)?
 
     @State private var showsDetails = false
 
@@ -23,6 +24,13 @@ struct ErrorCardView: View {
             .font(CoveTheme.Typography.chat)
 
             HStack(spacing: CoveTheme.Space.s1) {
+                if let onRetry {
+                    Button(action: onRetry) {
+                        Text("Retry").frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
+                    }
+                    .buttonStyle(.cove)
+                    .font(CoveTheme.Typography.subheadline)
+                }
                 if !details.isEmpty {
                     ErrorDetailsButton(expanded: $showsDetails, horizontalInset: CoveTheme.Space.s1)
                         .font(CoveTheme.Typography.footnote)

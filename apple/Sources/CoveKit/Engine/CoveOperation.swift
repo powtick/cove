@@ -20,6 +20,13 @@ public enum CoveCallError: Error, Equatable, Sendable {
 extension CoveCallError: LocalizedError {
     public var errorDescription: String? { presentation.localizedMessage }
 
+    var isConnectionLoss: Bool {
+        switch presentation {
+        case .notConnected, .disconnected, .timedOut: true
+        default: false
+        }
+    }
+
     /// Only stable protocol identifiers select copy. Internal diagnostics and payloads stay out of the UI.
     public var presentation: CoveActionErrorKind {
         switch self {

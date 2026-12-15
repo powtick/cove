@@ -80,35 +80,81 @@ extension DomainClient {
         closedDetailSnapshots.last { $0.session.id == sessionID }
     }
 
-    func subscribeToDetail(sessionID: String, owner: ObjectIdentifier, tailTurns: Int) async throws -> SubscribeResult {
-        detailOwners[sessionID] = owner
+    struct DetailSubscription: Sendable {
+        // Allow one automatic retry per subscription. A successful reply resets the limit.
+        static let attemptLimit = 2
+
+        let owner: ObjectIdentifier
+        let tailTurns: Int
+        let onResume: @Sendable (Result<SubscribeResult, any Error>) async -> Void
+        var generation: UInt64?
+        var attemptsLeft = attemptLimit
+    }
+
+    /// A nil reply leaves the page registered until the handshake completes.
+    func subscribeToDetail(
+        sessionID: String, owner: ObjectIdentifier, tailTurns: Int,
+        onResume: @escaping @Sendable (Result<SubscribeResult, any Error>) async -> Void = { _ in }
+    ) async throws -> SubscribeResult? {
+        detailOwners[sessionID] = DetailSubscription(owner: owner, tailTurns: tailTurns, onResume: onResume)
         // A quick reopen may paint from memory while the previous view's unsubscribe is still on the wire.
         if let closing = detailCloseJobs[sessionID] { await closing.value }
-        guard detailOwners[sessionID] == owner else { throw CancellationError() }
+        return try await requestDetail(sessionID: sessionID, owner: owner)?.get()
+    }
+
+    private func requestDetail(sessionID: String, owner: ObjectIdentifier) async -> Result<SubscribeResult, any Error>?
+    {
+        guard var detail = detailOwners[sessionID], detail.owner == owner else { return nil }
+        // A page opened during the connected callback can meet the reconnect pass on the same socket.
+        let generation = activeConnectionGeneration
+        guard detail.generation != generation else { return nil }
         if sessionSnapshot(for: sessionID) == nil, let saved = closedDetailSnapshot(for: sessionID) {
             engine.restoreSession(saved)
         }
-        let cursor = sessionCursor(for: sessionID)
-        let params = SubscribeParams(session: sessionID, after: cursor, tailTurns: tailTurns)
-        let result: SubscribeResult = try await callABP(.sessionSubscribe(params))
-        guard detailOwners[sessionID] == owner else { throw CancellationError() }
-        closedDetailSnapshots.removeAll { $0.session.id == sessionID }
-        return result
+        guard engine.phase == .ready, activeConnection != nil else { return nil }
+        detail.generation = generation
+        while detail.attemptsLeft > 0 {
+            detail.attemptsLeft -= 1
+            detailOwners[sessionID] = detail
+            let params = SubscribeParams(
+                session: sessionID, after: sessionCursor(for: sessionID), tailTurns: detail.tailTurns)
+            let reply: Result<SubscribeResult, any Error>
+            do {
+                reply = .success(try await callABP(.sessionSubscribe(params)))
+            } catch {
+                reply = .failure(error)
+            }
+            guard detailOwners[sessionID]?.owner == owner, detailOwners[sessionID]?.generation == generation
+            else { return nil }
+            switch reply {
+            case .success:
+                detailOwners[sessionID]?.attemptsLeft = DetailSubscription.attemptLimit
+                closedDetailSnapshots.removeAll { $0.session.id == sessionID }
+            case .failure(let call as CoveCallError) where call.isConnectionLoss && detail.attemptsLeft > 0:
+                // The same socket won't get another connected event.
+                if generation == activeConnectionGeneration { continue }
+                return nil
+            case .failure:
+                detailOwners[sessionID]?.attemptsLeft = 0
+            }
+            return reply
+        }
+        return nil
     }
 
-    /// api.md §5: after a reconnect, every session still open on screen subscribes again from the last cursor
-    /// it applied, so the page goes on with what happened while the hub was away. Not awaited: this runs on the
-    /// connection's read path, which the replies arrive on.
+    /// Reconnect resumes a cursor or completes a first open. Never await a reply on the socket's read path.
     func resubscribeOpenSessions() {
-        for sessionID in detailOwners.keys where detailCloseJobs[sessionID] == nil {
-            guard let cursor = sessionCursor(for: sessionID) else { continue }
-            let params = SubscribeParams(session: sessionID, after: cursor, tailTurns: 20)
-            Task { _ = try? await self.callABP(.sessionSubscribe(params)) as SubscribeResult }
+        for (sessionID, detail) in detailOwners where detailCloseJobs[sessionID] == nil && detail.attemptsLeft > 0 {
+            Task {
+                if let reply = await requestDetail(sessionID: sessionID, owner: detail.owner) {
+                    await detail.onResume(reply)
+                }
+            }
         }
     }
 
     func unsubscribeFromDetail(sessionID: String, owner: ObjectIdentifier) async {
-        guard detailOwners[sessionID] == owner else { return }
+        guard detailOwners[sessionID]?.owner == owner else { return }
         detailOwners.removeValue(forKey: sessionID)
         if let closing = detailCloseJobs[sessionID] {
             await closing.value

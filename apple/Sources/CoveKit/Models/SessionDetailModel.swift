@@ -74,6 +74,7 @@ public final class SessionDetailModel: AttachmentComposer {
 
     // MARK: Transient Activity & Error Flags
     public internal(set) var isSubscribing = false
+    public var canRetryOpen: Bool { failure?.action == .open && !hasSubscribed && !isSubscribing }
     public internal(set) var isLoadingHistory = false
     public internal(set) var historyFailed = false
     public internal(set) var isSending = false
@@ -198,15 +199,38 @@ public final class SessionDetailModel: AttachmentComposer {
         guard !hasSubscribed, !isSubscribing else { return }
         isSubscribing = true
         failure = nil
-        defer { isSubscribing = false }
-
         switches.hadPending = pendingModel != nil
         await refreshFromClient()
-        guard !Task.isCancelled else { return }
+        guard isSubscribing, !Task.isCancelled else {
+            isSubscribing = false
+            return
+        }
 
         do {
             let result = try await client.subscribeToDetail(
-                sessionID: sessionID, owner: ObjectIdentifier(self), tailTurns: tailTurns)
+                sessionID: sessionID, owner: ObjectIdentifier(self), tailTurns: tailTurns
+            ) { [weak self] result in
+                await self?.finishSubscription(result)
+            }
+            if let result {
+                await finishSubscription(.success(result))
+            } else if isSubscribing && header.isCached {
+                // The restored draft stays read-only until a fresh snapshot or session/synced.
+                hasSubscribed = true
+                isSubscribing = false
+            }
+        } catch {
+            await finishSubscription(.failure(error))
+        }
+    }
+
+    private func finishSubscription(_ result: Result<SubscribeResult, any Error>) async {
+        guard isSubscribing || hasSubscribed else { return }
+        switch result {
+        case .success(let result):
+            // Already open and cached pages follow the normal sessionChanged/synced events.
+            guard !hasSubscribed else { return }
+            defer { isSubscribing = false }
             recordSubscription(result)
             await refreshFromClient()
             guard !Task.isCancelled else { return }
@@ -218,12 +242,9 @@ public final class SessionDetailModel: AttachmentComposer {
             } else {
                 await markSeenIfNeeded()
             }
-        } catch is CancellationError {
-            return
-        } catch let error as CoveCallError where header.isCached && (error == .notConnected || error == .disconnected) {
-            // The domain still owns this page and will subscribe from its saved cursor on reconnect.
-            hasSubscribed = true
-        } catch {
+        case .failure(let error):
+            hasSubscribed = false
+            isSubscribing = false
             failure = SessionFailure(action: .open, error: error, machine: header.deviceName)
         }
     }
@@ -243,7 +264,7 @@ public final class SessionDetailModel: AttachmentComposer {
 
     /// Unsubscribes from the session.
     public func unsubscribe() async {
-        guard hasSubscribed || isSubscribing else { return }
+        isSubscribing = false
         hasSubscribed = false
         hasSnapshot = false
         await client.unsubscribeFromDetail(sessionID: sessionID, owner: ObjectIdentifier(self))
