@@ -57,7 +57,7 @@ A bridge replay builds its engine from the fixture: `home` and `hook_token`, the
 
 ### Decoder excerpts
 
-An excerpt contains just `meta.json`, `raw.jsonl` and `expected.items.jsonl`. The Claude Code 2.1.336 excerpts cover a multiline bracketed paste (`pasted-input`), two pastes surrounding an image (`pasted-image`), and two overlapping writes with the second delivered on the next turn (`prompt-and-steer`). The last also drives the bridge retry and `input/send_now` test in [delivery.test.ts](../adapters/claude-code/test/delivery.test.ts).
+An excerpt contains just `meta.json`, `raw.jsonl` and `expected.items.jsonl`. The Claude Code 2.1.348 excerpts cover a multiline bracketed paste (`pasted-input`), two pastes surrounding an image (`pasted-image`), and two overlapping writes with the second delivered on the next turn (`prompt-and-steer`). The last also drives the bridge retry and `input/send_now` test in [delivery.test.ts](../adapters/claude-code/test/delivery.test.ts).
 
 ## Standard scenarios
 
@@ -68,7 +68,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 - ★ marks the scenarios needed by features that are new in phase 1 with this contract.
 - Permission scenarios are recorded with launch arguments that override the user's global allow rules, and only in a scratch directory.
 
-| Scenario | New | What it records | Claude Code 2.1.336 | Codex 0.177.3 | agy 1.5.30 |
+| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.177.3 | agy 1.5.30 |
 | --- | --- | --- | --- | --- | --- |
 | `prompt-and-answer` |  | One ordinary turn: a prompt and an answer | ✅ | ✅ | ✅ |
 | `tool-call` |  | The agent runs a command | ✅ | ✅ | ✅ |
@@ -98,7 +98,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `external-session` |  | A session the user started is discovered, read-only | ✅ global hooks in its (isolated) settings | ✅ global hooks | ✅ global hooks |
 | `local-typing` |  | Remote input is held back while someone types locally; also the screen with leftover text in the input box (`input_draft`) | ✅ | ✅ | ✅ |
 | `session-end` |  | The agent exits | ✅ `/exit` | ✅ `/quit` | ✅ `/quit`, no hook |
-| `untested-version` |  | A version outside the tested list; write capabilities are narrowed | ✅ the product reports `2.1.336-untested` | ✅ | ✅ |
+| `untested-version` |  | A version outside the tested list; write capabilities are narrowed | ✅ the product reports `2.1.348-untested` | ✅ | ✅ |
 | `create-session` | ★ | A client creates a session with a first input | ✅ the first input typed by the bridge once the agent is ready | ✅ as Claude Code | ✅ |
 | `close-session` | ★ | Closing: `detach` and `terminate` once each (the keys for a normal exit) | ✅ `terminate` types `/exit` | ✅ | ✅ |
 | `adopt-external` | ★ | A client takes over a session the user started, after it exits | ✅ adopted after its process exited, resumed under the bridge | ⚠️ as Claude Code | ✅ |
@@ -143,7 +143,7 @@ The seven cards have nine cases. The terminal scripts run the cases covered by t
 | Recording profile | Additional observations |
 | --- | --- |
 | All three | `background-multiple` has two live shell commands at the first foreground stop. Each has its own completion. `subagent-parallel` and `subagent-nested` capture concurrent work and a grandchild. |
-| Claude Code | `subagent-message` includes the task view, a queued message and a follow-up after completion. The monitor series, shell failure, mid-turn delivery, recent results and separate stop scenarios include the terminal inputs and outcomes. |
+| Claude Code | `permission-subagent` records a refusal. The replay also closes the session before that refusal to check cancellation of the child request. `steer-with-image` sends a queued message with text and a PNG through `input/send_now` while a foreground tool runs. It checks the steer, its image reference and the empty queue. `subagent-message` includes the task view, a queued message and a follow-up after completion. The monitor series, shell failure, mid-turn delivery, recent results and separate stop scenarios include the terminal inputs and outcomes. |
 | Codex | `subagent-message` records the parent's relay and the direct queue refusal. `permission-subagent` follows the request into the child and cancels it. `permission-subagent-allow` grants it once from the parent. Background terminals provide output and bulk stop, with no wake on completion. |
 | agy | `subagent-resume` uses a second process only on a completed child in the isolated lab. The restart and settings change rule it out for directing live work. `permission-subagent-allow` checks the parent's shortcut. The schedule series captures timed delivery and both cancellation paths. |
 

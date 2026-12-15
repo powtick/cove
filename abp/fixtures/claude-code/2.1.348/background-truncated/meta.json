@@ -1,0 +1,20 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.348",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Three shell rows with the same visible prefix. Stop the middle task from the list.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a27bd4-1d09-7c7a-8098-2b2051747d98",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)"
+  ]
+}

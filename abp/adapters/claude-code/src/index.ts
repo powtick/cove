@@ -43,7 +43,7 @@ export * from "./settings.js";
 const SDK_DECODER_VERSION = "0.0.0";
 
 /** The versions whose recorded scenarios pass (`fixtures/claude-code/<version>/`). */
-export const TESTED_VERSIONS = ["2.1.322", "2.1.336"];
+export const TESTED_VERSIONS = ["2.1.322", "2.1.336", "2.1.348"];
 
 /** Large outputs Claude Code saved next to the session record: `<session>/tool-results/<id>.<ext>`. */
 const TOOL_RESULT = /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/tool-results\/[^/]+$/;

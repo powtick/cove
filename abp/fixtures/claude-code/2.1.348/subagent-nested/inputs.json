@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2177,
+      "session": "01a27be3-326e-7a9e-99bb-2f1b3a3fc58d",
+      "action": "paste",
+      "text": "Use Agent to create one child named outer. Set its instructions exactly to: Use Agent to start a subagent named inner. Tell inner to run echo NESTED via shell in this directory and return exactly its output. Wait for the result and report it. Do not run the command yourself. Wait for the outer child to report.",
+      "bytes": "G1syMDB+VXNlIEFnZW50IHRvIGNyZWF0ZSBvbmUgY2hpbGQgbmFtZWQgb3V0ZXIuIFNldCBpdHMgaW5zdHJ1Y3Rpb25zIGV4YWN0bHkgdG86IFVzZSBBZ2VudCB0byBzdGFydCBhIHN1YmFnZW50IG5hbWVkIGlubmVyLiBUZWxsIGlubmVyIHRvIHJ1biBlY2hvIE5FU1RFRCB2aWEgc2hlbGwgaW4gdGhpcyBkaXJlY3RvcnkgYW5kIHJldHVybiBleGFjdGx5IGl0cyBvdXRwdXQuIFdhaXQgZm9yIHRoZSByZXN1bHQgYW5kIHJlcG9ydCBpdC4gRG8gbm90IHJ1biB0aGUgY29tbWFuZCB5b3Vyc2VsZi4gV2FpdCBmb3IgdGhlIG91dGVyIGNoaWxkIHRvIHJlcG9ydC4bWzIwMX4="
+    },
+    {
+      "at_ms": 2190,
+      "session": "01a27be3-326e-7a9e-99bb-2f1b3a3fc58d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 20278,
+      "session": "01a27be3-326e-7a9e-99bb-2f1b3a3fc58d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 20294,
+      "session": "01a27be3-326e-7a9e-99bb-2f1b3a3fc58d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

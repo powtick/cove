@@ -59,16 +59,31 @@ test("mismatched paste delimiters stay verbatim in the user message and fallback
   expect(decode([{ ...hook, data }]).items).toMatchObject([{ body: { type: "user_message", text }, fallback: text }]);
 });
 
+/** The paired delimiters emitted by 2.1.336, also when the client quotes another paste. */
+function framed(text: string, id = "634d") {
+  return `\n\n<pasted_content id="${id}">\n${text}\n</pasted_content id="${id}">\n`;
+}
+
+test("a paired paste is unwrapped in both the hook and the transcript", () => {
+  const [input, hook, line] = raw("pasted-input");
+  const text = String(recordObject(input!).text);
+  const prompt = framed(text);
+  const submission = { ...hook!, data: { text: JSON.stringify({ ...recordObject(hook!), prompt }) } };
+  const message = { content: prompt, role: "user" };
+  const user = { ...line!, data: { text: JSON.stringify({ ...recordObject(line!), message }) } };
+  for (const source of [submission, user]) {
+    expect(decode([input!, source]).items).toMatchObject([{ body: { origin: "client", input_id: "first", text }, fallback: text }]);
+  }
+});
+
 test("literal delimiters in the client's input survive a paste around them", () => {
-  const records = raw("pasted-input").filter((r) => r.channel !== "transcript");
-  const [input, hook] = records;
-  const prompt = String(recordObject(hook!).prompt);
-  const literal = prompt.replaceAll("634d", "ffff");
+  const [input, hook] = raw("pasted-input");
+  const text = String(recordObject(input!).text);
+  const literal = framed(text, "ffff");
   const write = { ...input!, data: { text: JSON.stringify({ ...recordObject(input!), text: literal }) } };
-  expect(decode([write, hook!]).items[0]?.body).toMatchObject({ origin: "terminal" });
-  const wrapped = prompt.replace(String(recordObject(input!).text), literal);
-  const submission = { ...hook!, data: { text: JSON.stringify({ ...recordObject(hook!), prompt: wrapped }) } };
-  expect(decode([write, submission]).items[0]).toMatchObject({ body: { origin: "client", input_id: "first", text: literal }, fallback: literal });
+  const submission = (prompt: string) => ({ ...hook!, data: { text: JSON.stringify({ ...recordObject(hook!), prompt }) } });
+  expect(decode([write, submission(framed(text))]).items[0]?.body).toMatchObject({ origin: "terminal" });
+  expect(decode([write, submission(framed(literal))]).items[0]).toMatchObject({ body: { origin: "client", input_id: "first", text: literal }, fallback: literal });
 });
 
 test("two pasted blocks around an image match one input and keep the recorded attachment", () => {
@@ -188,7 +203,7 @@ test("a title can arrive after the first prompt and change later in the same tra
   const records = raw("plan-approval");
   const firstTitle = records.findIndex((record) => record.channel === "transcript" && rawRecordText(record)?.includes('"type":"ai-title"'));
   expect(decode(records.slice(0, firstTitle + 1)).session).toMatchObject({ title: "plan.txt creation plan", title_source: "agent" });
-  expect(decode(records).session).toMatchObject({ title: "append-planned-line", title_source: "agent" });
+  expect(decode(records).session).toMatchObject({ title: "append-line-to-plan", title_source: "agent" });
   const rename: RawRecord = { seq: records.at(-1)!.seq + 1, channel: "transcript", data: { text: JSON.stringify({ type: "custom-title", customTitle: "New name" }) } };
   expect(decode([...records, rename]).session).toMatchObject({ title: "New name", title_source: "agent" });
 });
@@ -278,9 +293,9 @@ describe("screen rules", () => {
 
   test.each([
     ["permission-allow", "permission", "Do you want to proceed?"],
-    ["plan-approval", "plan_approval", "Claude has written up a plan and is ready to execute. Would you like to proceed?"],
+    ["plan-approval", "plan_approval", "Would you like to proceed?"],
     ["question", "question", "Which color do you prefer?"],
-    ["question", "question", "Which fruits do you like? (Select all that apply)"],
+    ["question", "question", "Which fruits do you like?"],
     ["mcp-form", "form", "MCP server “form” requests your input"],
   ])("reattach recovers a missed %s request (%s, %s) despite earlier hooks", async (scenario, kind, prompt) => {
     const hook = JSON.parse(rawRecordText(raw(scenario).find((r) => r.label === "SessionStart")!)!);
@@ -387,7 +402,7 @@ describe("history and commands", () => {
     const bytes = utf8Encode(text);
     const info = history.summarize(bytes.slice(0, 64 * 1024), bytes.slice(Math.max(0, bytes.length - 64 * 1024)));
     expect(info?.native_id).toBe(JSON.parse(rawRecordText(records[0]!)!).sessionId);
-    expect([info?.cwd, info?.title, info?.resumable]).toEqual(["/path/to/repo", "Pong test", true]);
+    expect([info?.cwd, info?.title, info?.resumable]).toEqual(["/path/to/repo", "Ping-pong exchange", true]);
     const withoutTitle = utf8Encode(
       text
         .split("\n")
@@ -441,7 +456,7 @@ describe("background recordings", () => {
     // A parallel shell reports its id before the Agent launch receipt adds the child to background.tasks.
     const shell = { tool_name: "Bash", tool_use_id: "parallel", tool_response: { backgroundTaskId: "extra" } };
     const { session } = decode([
-      ...records.slice(0, records.indexOf(start) + 1),
+      ...records.slice(0, records.indexOf(start) + 1).filter((r) => r.label !== "PostToolUse" || recordObject(r).tool_name !== "Agent"),
       { seq: start.seq + 1, observed_at: start.observed_at, channel: "hook", label: "PostToolUse", data: { text: JSON.stringify(shell) } },
     ]);
     expect(session.state.subagents).toMatchObject([{ status: "running" }]);
@@ -474,7 +489,9 @@ describe("background recordings", () => {
       return line?.includes('"operation":"enqueue"') && /<summary>(Monitor|Background command) .*<\/summary>/.test(line) && line.includes("<status>completed");
     });
     expect(notifications).toHaveLength(2);
-    const before = records.slice(0, records.indexOf(notifications[0]!));
+    // The child can resume before the parent transcript catches up with the first notification.
+    const resume = records.filter((r) => r.label === "SubagentStart")[1]!;
+    const before = records.slice(0, Math.min(records.indexOf(resume), records.indexOf(notifications[0]!)));
     const active = decode(before);
     const child = active.session.state.subagents![0]!;
     expect(child.status).toBe("completed");
@@ -508,7 +525,8 @@ describe("background recordings", () => {
     const records = raw("monitor-stop");
     const index = records.findIndex((r) => r.channel === "transcript" && rawRecordText(r)?.includes("<status>killed</status>"));
     const kill = records[index]!;
-    const before = records.slice(0, index);
+    // Isolate the enqueue from the next prompt, whose hook can beat the transcript.
+    const before = records.slice(0, index).filter((r) => r.label !== "UserPromptSubmit" || recordObject(r).prompt !== "Only reply OK.");
     const running = decode(before);
     const task = running.session.state.background!.tasks![0]!;
     expect(task).toMatchObject({ kind: "monitor", status: "running" });
@@ -539,7 +557,7 @@ describe("background recordings", () => {
     const records = raw("permission-subagent");
     const id = JSON.parse(rawRecordText(records.find((r) => r.label === "PermissionRequest")!)!).agent_id;
     const snap = decode(records);
-    expect(snap.interactions).toMatchObject([{ subagent: { id, name: snap.session.state.subagents![0]!.name } }]);
+    expect(snap.interactions).toMatchObject([{ subagent: { id, name: snap.session.state.subagents![0]!.name }, state: "resolved", resolution: { outcome: "denied", option: "no" } }]);
   });
 
   test("a child's kill notification withdraws its permission and ends the pending call", () => {
@@ -567,14 +585,19 @@ describe("background recordings", () => {
 test("terminate stops each remaining shell by id after choosing Exit and stop tasks", () => {
   const records = raw("background-terminate");
   const close = records.findIndex((r) => r.label === "meta" && rawRecordText(r)?.includes('"close"'));
+  // The close request can beat the kill notification from the preceding picker stop.
   const before = decode(records.slice(0, close)).session.state.background!;
-  expect(before.count).toBe(2);
-  expect(before.ended).toHaveLength(1);
-  const atClose = decode(records.slice(0, close + 1)).session.state.background!;
-  expect(atClose).toEqual(before);
+  expect(before.count).toBe(3);
+  expect(decode(records.slice(0, close + 1)).session.state.background).toEqual(before);
+  const kill = records.findIndex((r) => r.channel === "transcript" && rawRecordText(r)?.includes("<status>killed"));
+  const stopped = records.slice(0, kill + 1).filter((r) => r !== records[close]);
+  const remaining = decode(stopped).session.state.background!;
+  expect(remaining.count).toBe(2);
+  expect(remaining.ended).toHaveLength(1);
+  expect(decode([...stopped, { ...records[close]!, seq: records[kill]!.seq + 1, observed_at: records[kill]!.observed_at! }]).session.state.background).toEqual(remaining);
   expect(screens("background-terminate").some((s) => s.lines.some((l) => l.includes("1. Exit and stop tasks")))).toBe(true);
   const after = decode(records).session.state.background!;
   expect(after.tasks).toEqual([]);
-  expect(after.ended?.map((t) => t.id).sort()).toEqual([...before.tasks!, ...before.ended!].map((t) => t.id).sort());
+  expect(after.ended?.map((t) => t.id).sort()).toEqual(before.tasks!.map((t) => t.id).sort());
   expect(after.ended?.map((t) => t.status)).toEqual(["cancelled", "cancelled", "cancelled"]);
 });

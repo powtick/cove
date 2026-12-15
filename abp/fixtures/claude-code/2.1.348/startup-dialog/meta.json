@@ -1,0 +1,20 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.348",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The trust dialog on first entering a directory that is not trusted, answered at the terminal with the option that trusts it (writes the isolated home's configuration only).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a27bca-eae7-7e29-8ef5-3b2d84f43283",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)"
+  ]
+}

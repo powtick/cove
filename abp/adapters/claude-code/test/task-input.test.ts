@@ -98,10 +98,14 @@ test.each(["unordered", "incomplete"])("a list that becomes %s during navigation
 
 test("stopping the last running row can move the selection to history", () => {
   const { strategy: stop } = launch("background-stop", 0);
-  const screen = (name: string) => recorded("background-stop", name);
-  expect([ready, command, screen("003-picker"), screen("007-last-row")].map((s) => key(stop.step(observed(s))))).toEqual([["type"], ["enter"], ["down"], ["x"]]);
-  expect(key(stop.step(observed(screen("007-last-row"))))).toBe("wait");
-  expect(key(stop.step(observed(screen("008-stop-last-row"))))).toEqual(["escape"]);
+  const picker = recorded("background-stop", "003-picker");
+  // Move the cursor to the older shell. When that row disappears the cursor lands on history.
+  const last = changed(changed(picker, "❯ ⏺ cat signal-b", "⏺ cat signal-b"), "⏺ cat signal-a", "❯ ⏺ cat signal-a");
+  const remaining = changed(recorded("background-stop", "004-stop-one"), "❯ ⏺ cat signal-a; echo OUTPUT_ALPHA", "⏺ cat signal-b; echo OUTPUT_BETA");
+  const history = changed(remaining, "Earlier in this session", "❯ Earlier in this session");
+  expect([ready, command, picker, last].map((s) => key(stop.step(observed(s))))).toEqual([["type"], ["enter"], ["down"], ["x"]]);
+  expect(key(stop.step(observed(last)))).toBe("wait");
+  expect(key(stop.step(observed(history)))).toEqual(["escape"]);
   expect(key(stop.step(observed(ready)))).toBe("done");
 });
 
@@ -169,10 +173,24 @@ test.each([
   expect(rawRecordText(killed)).toContain(`<task-id>${task.id}</task-id>`);
   if (scenario === "background-terminate") {
     expect(new Set(tasks.map((t) => t.command)).size).toBe(1);
-    const arrival = raw.filter((r) => r.label === "PostToolUse").map((r) => JSON.parse(rawRecordText(r)!).tool_response.backgroundTaskId);
-    expect(arrival).not.toEqual(tasks.map((t) => t.id));
   }
   expect([ready, command, ...frames.map((name) => recorded(scenario, name))].map((s) => key(strategy.step(observed(s))))).toEqual([["type"], ["enter"], ...expected]);
+});
+
+test("the Stop snapshot orders three identical shells despite reversed launch receipts", () => {
+  const {
+    raw,
+    tasks,
+    context: { profile },
+  } = launch("background-terminate", 2);
+  // Replay the recorded receipts newest first even when this run delivered them in launch order.
+  const stop = raw.findIndex((r) => r.label === "Stop");
+  const receipts = raw.filter((r) => r.label === "PostToolUse");
+  const ordered = tasks.map((t) => receipts.find((r) => JSON.parse(rawRecordText(r)!).tool_response.backgroundTaskId === t.id)!);
+  const reordered = raw.slice(0, stop + 1).map((r) => (r.label === "PostToolUse" ? { ...r, data: ordered.pop()!.data } : r));
+  const decoder = claudeCode.forms.terminal.decoder({ profile, name: decoderName(claudeCode, "terminal") });
+  const { session } = decodeSnapshot(decoder, blankSession("s", "terminal", { id: "claude-code", support: "supported" }), reordered);
+  expect(session.state.background!.tasks!.map((t) => t.id)).toEqual(tasks.map((t) => t.id));
 });
 
 test("a partial or changed picker, a replaced id and a stalled cursor close without stopping another row", () => {

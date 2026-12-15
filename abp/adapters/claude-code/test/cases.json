@@ -1,5 +1,5 @@
 {
-  "version": "2.1.336",
+  "version": "2.1.348",
   "failing": {},
   "passing": [
     "protocol: a snapshot holds the session and its turns; live events follow it",

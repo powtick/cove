@@ -1,6 +1,0 @@
-{
-  "agent": "claude-code",
-  "agent_version": "2.1.336",
-  "source": "terminal",
-  "description": "Decoder excerpt. Two pasted text blocks around a staged PNG in a single client prompt. Recorded in an isolated terminal with a local fixed reply."
-}

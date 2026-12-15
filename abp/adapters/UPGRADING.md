@@ -129,9 +129,9 @@ Normalized away: ids, timestamps, durations, token counts, model free text and s
 3. Prove the old baseline still works with the changed adapter *before* replacing it: `bun test` replays every fixture and runs every capability case. Fix what fails, or decide the old behavior cannot be kept and raise `supported.min` past it (say so in the commit, which then also deletes the old recording set).
 4. Record the affected scenarios again. If the version is to become the new baseline, record the full set again into `fixtures/<agent>/<version>/`; once step 3 passes, delete the old version's directory in the same commit.
 
-   When replacing the Claude Code baseline, also capture these decoder excerpts. Recheck the paste thresholds and id format on the new release. The four-line and 801-character ASCII samples and four lowercase hexadecimal digits were observed on 2.1.336 at 100×30.
+   When replacing the Claude Code baseline, also capture these decoder excerpts. Recheck the paste thresholds and id format on the new release. At 100×30, 2.1.336 wrapped four-line and 801-character ASCII pastes with matching four-digit lowercase hexadecimal ids. On 2.1.348 even the 20-line and 4,001-character samples stayed plain.
 
-   - `pasted-input` — a multiline bracketed paste reported by both `UserPromptSubmit` and the transcript. Compare the message and fallback with the typed text and check that the raw records keep the delimiters.
+   - `pasted-input` — a multiline bracketed paste reported by both `UserPromptSubmit` and the transcript. Compare the message and fallback with the typed text and check that the raw records keep any delimiters the agent supplied.
    - `pasted-image` — two pasted blocks around a staged image. Check the ids, whitespace, image marker and attachment reference.
    - `prompt-and-steer` — a prompt and a steer written before either user line, with the steer queued for the next turn. Check both input ids and delivery routes.
 

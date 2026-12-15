@@ -1,0 +1,70 @@
+{
+  "actions": [
+    {
+      "at_ms": 2168,
+      "session": "01a27bcf-17d1-75a4-b42f-08118e17cd6b",
+      "action": "paste",
+      "text": "Create a file named keep.txt containing: one",
+      "bytes": "G1syMDB+Q3JlYXRlIGEgZmlsZSBuYW1lZCBrZWVwLnR4dCBjb250YWluaW5nOiBvbmUbWzIwMX4="
+    },
+    {
+      "at_ms": 2180,
+      "session": "01a27bcf-17d1-75a4-b42f-08118e17cd6b",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 9842,
+      "session": "01a27bcf-17d1-75a4-b42f-08118e17cd6b",
+      "action": "paste",
+      "text": "Overwrite keep.txt so it contains: two",
+      "bytes": "G1syMDB+T3ZlcndyaXRlIGtlZXAudHh0IHNvIGl0IGNvbnRhaW5zOiB0d28bWzIwMX4="
+    },
+    {
+      "at_ms": 9857,
+      "session": "01a27bcf-17d1-75a4-b42f-08118e17cd6b",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 13869,
+      "session": "01a27bcf-17d1-75a4-b42f-08118e17cd6b",
+      "action": "paste",
+      "text": "Overwrite keep.txt so it contains: three",
+      "bytes": "G1syMDB+T3ZlcndyaXRlIGtlZXAudHh0IHNvIGl0IGNvbnRhaW5zOiB0aHJlZRtbMjAxfg=="
+    },
+    {
+      "at_ms": 13883,
+      "session": "01a27bcf-17d1-75a4-b42f-08118e17cd6b",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 22943,
+      "session": "01a27bcf-17d1-75a4-b42f-08118e17cd6b",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 22952,
+      "session": "01a27bcf-17d1-75a4-b42f-08118e17cd6b",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

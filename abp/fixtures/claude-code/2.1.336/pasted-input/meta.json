@@ -1,6 +1,0 @@
-{
-  "agent": "claude-code",
-  "agent_version": "2.1.336",
-  "source": "terminal",
-  "description": "Decoder excerpt. A four-line bracketed paste with neutral replacement text, as reported by both the hook and the transcript."
-}

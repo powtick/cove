@@ -1,0 +1,24 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.348",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A permission request for a shell command that writes, allowed by a client: once through the held hook (allow once), once by the keys of an option that does more than this call; at the terminal for an agent without the step machine.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "ask",
+  "session": "01a27bbc-c793-7513-998d-b9c9174c2bfd",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: allow once (the held hook)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Yes, and switch to auto mode (keys on the dialog)"
+  ]
+}

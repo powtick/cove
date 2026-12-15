@@ -86,7 +86,10 @@ test("a late update to a completed turn preserves the child's permission until s
   const [read] = inputs.splice(duration, 1);
   if (read?.type !== "file_read" || hook?.type !== "hook_http" || permission <= duration) throw new Error("missing duration before permission hook");
   inputs.splice(permission, 0, { ...read, now_ms: hook.now_ms });
-  const { events } = replayBridge(agent, inputs, settings);
+  // Close before the recorded refusal so the child still needs an answer when the session ends.
+  const close = inputs.find((i) => i.type === "close_session");
+  if (!close) throw new Error("missing session close");
+  const { events } = replayBridge(agent, [...inputs.slice(0, permission + 1), close], settings);
   const atUpdate = stateFromEvents(events.slice(0, lastIndex(events, ({ event }) => event.type === "turn_updated") + 1))!;
   const card = atUpdate.interactions[0]!;
   expect(atUpdate.turns).toMatchObject([{ id: card.turn, status: "completed" }]);
