@@ -9,6 +9,56 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 import { nodeFs, ROOT } from "../../../tools/fixtures/node-fs.js";
 import { claudeCode } from "../src/index.js";
 
+const ready: ScreenSnapshot = JSON.parse(readFileSync(join(import.meta.dir, "screens", "ready.json"), "utf8"));
+
+test("send_now delivers an image steer absorbed at a tool boundary and releases the queue", async () => {
+  const session = "00000000-0000-4000-8000-000000000001";
+  const path = `/path/to/user/.claude/projects/-path-to-repo/${session}.jsonl`;
+  const world = new World({ adapters: [claudeCode], config: { allow_untested_writes: true } });
+  await world.open({ id: session, agent: claudeCode.id, native_id: session, agent_version: "2.1.346", terminal: { writable: true, cols: 100, rows: 30, screen: true } });
+  const hook = { session_id: session, transcript_path: path };
+  await world.hook(claudeCode.id, { ...hook, hook_event_name: "SessionStart" }, session);
+  await world.screen(session, ready);
+  const client = await world.connect("phone");
+  await client.subscribe(session);
+  await world.append(path, { type: "user", uuid: "start", promptId: "turn", message: { role: "user", content: "Start work" } });
+  await world.output(session, "\x1b]7501;state=working:app=claude-code\x07");
+
+  const text = "这个 agent 的消息为什么一直在排队";
+  const image = { type: "image" as const, ref: "screen.png", mime: "image/png" };
+  const input = { session, input_id: "photo", parts: [{ type: "text" as const, text }, image] };
+  expect(await client.call("session/prompt", input)).toMatchObject({ state: "queued" });
+  await client.call("input/send_now", { session, input_id: input.input_id });
+  expect(world.typed(session)).toContain(`${world.stagingDir}/${image.ref}`);
+  const content = `${text} [Image #4]`;
+  await world.screen(session, { ...ready, lines: ready.lines.map((line) => (line.startsWith("❯") ? `❯ ${content}` : line)) });
+  expect(world.typed(session)).toEndWith("\r");
+  await world.screen(session, ready);
+  await world.append(path, { type: "queue-operation", operation: "enqueue", content });
+  await world.advance(65_000);
+  expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "sending" }]);
+  await client.call("session/prompt", { session, input_id: "next", parts: [{ type: "text", text: "Continue" }] });
+  expect(world.typed(session)).not.toContain("Continue");
+
+  const prompt = [
+    { type: "text", text: content },
+    { type: "image", source: { type: "base64", media_type: image.mime, data: "QUJD" } },
+  ];
+  await world.append(
+    path,
+    { type: "queue-operation", operation: "remove", content, reason: "absorbed_mid_turn" },
+    { type: "attachment", parentUuid: "start", uuid: "line", attachment: { type: "queued_command", prompt, source_uuid: "message", origin: { kind: "human" } } },
+  );
+  expect(client.snapshot(session).items.at(-1)).toMatchObject({
+    id: "message",
+    turn: "turn",
+    body: { type: "user_message", input_id: "photo", delivery: "steer", origin: "client", text: content, attachments: [{ kind: "image", ref: image.ref, mime: image.mime }] },
+  });
+  expect(await client.call("session/prompt", input)).toMatchObject({ state: "delivered", item: "message" });
+  await world.hook(claudeCode.id, { ...hook, hook_event_name: "Stop", prompt_id: "turn" }, session);
+  expect(world.typed(session)).toContain("Continue");
+});
+
 test("only send_now steers the follower past a retry awaiting its transcript, and both deliver", async () => {
   const fixtures = join(ROOT, "fixtures", claudeCode.id);
   const version = readdirSync(fixtures).sort().at(-1)!;
@@ -22,7 +72,6 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
   await world.open({ id: session, agent: claudeCode.id, native_id: session, agent_version: version, terminal: { writable: true, cols: 100, rows: 30, screen: true } });
   await world.hook(claudeCode.id, { session_id: session, transcript_path: hook.transcript_path, hook_event_name: "SessionStart" }, session);
   await world.output(session, "\x1b]7501;state=idle:app=claude-code\x07");
-  const ready: ScreenSnapshot = JSON.parse(readFileSync(join(import.meta.dir, "screens", "ready.json"), "utf8"));
   await world.screen(session, { ...ready, lines: ["◯ main", ...ready.lines.slice(1)] });
   const client = await world.connect("phone");
   await client.subscribe(session);

@@ -79,6 +79,7 @@ import {
   MODE_CHOICES,
   num,
   obj,
+  queuedPrompt,
   recordedMatchText,
   SYSTEM_SUBTYPES,
   sameText,
@@ -93,7 +94,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.4";
+export const DECODER_VERSION = "1.3.5";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -550,7 +551,7 @@ class ClaudeDecoder implements Decoder {
       this.#flushBoundaryAfterPrompt();
       return;
     }
-    const body = this.#userBody(p.text, p.system ? "system" : matched ? "client" : "terminal", "prompt", matched?.input_id, []);
+    const body = this.#userBody(record, p, p.system ? "system" : matched ? "client" : "terminal", "prompt", matched?.input_id);
     this.#core.put(
       this.#core.newItem(`prompt-${p.prompt}`, id, { kind: p.system ? "system" : "user" }, body, body.text, record, p.at, {
         ...(p.system ? { hidden: true } : {}),
@@ -561,12 +562,16 @@ class ClaudeDecoder implements Decoder {
   }
 
   #userBody(
-    text: string,
+    record: RawRecord,
+    { text, images = [] }: { text: string; images?: readonly JsonObject[] },
     origin: "client" | "terminal" | "system",
     delivery: "prompt" | "steer" | "queued",
     input: string | undefined,
-    attachments: Attachment[],
   ): Extract<ItemBody, { type: "user_message" }> {
+    const attachments: Attachment[] = images.map((image, index) => {
+      const mime = str(obj(image.source)?.media_type);
+      return { kind: "image", ...(mime ? { mime } : {}), ref: `raw:${record.seq}:${index}` };
+    });
     return {
       type: "user_message",
       text: unwrapPastedContent(text),
@@ -631,11 +636,7 @@ class ClaudeDecoder implements Decoder {
       this.#flushBoundaryAfterPrompt();
       return;
     }
-    const attachments: Attachment[] =
-      parsed.kind === "prompt"
-        ? parsed.images.map((image, index) => ({ kind: "image", ...(str(obj(image.source)?.media_type) ? { mime: str(obj(image.source)?.media_type)! } : {}), ref: `raw:${record.seq}:${index}` }))
-        : [];
-    const body = this.#userBody(text, system ? "system" : matched ? "client" : "terminal", delivery, matched?.input_id, attachments);
+    const body = this.#userBody(record, parsed, system ? "system" : matched ? "client" : "terminal", delivery, matched?.input_id);
     this.#core.put(
       this.#core.newItem(uuid, turn, { kind: system ? "system" : "user" }, body, body.text, record, at, { ...(system ? { hidden: true } : {}), ...(matched?.ext ? { ext: matched.ext } : {}) }),
     );
@@ -1786,12 +1787,12 @@ class ClaudeDecoder implements Decoder {
     const actor = this.#toolActor(agent);
     const uuid = str(line.uuid) ?? `r${record.seq}`;
     const attachment = obj(line.attachment);
-    const queued = attachment?.type === "queued_command" && obj(attachment.origin)?.kind === "human" ? str(attachment.prompt) : undefined;
+    const queued = attachment?.type === "queued_command" && obj(attachment.origin)?.kind === "human" ? queuedPrompt(attachment.prompt) : undefined;
     const direct =
       line.type === "user" ? /^The user sent a new message while you were working:\n([\s\S]+?)\n\nThis is how Claude Code surfaces/.exec(str(obj(line.message)?.content) ?? "")?.[1] : undefined;
-    const text = queued ?? direct;
-    if (text && place.parent) {
-      const body = this.#userBody(text, "terminal", queued ? "queued" : "prompt", undefined, []);
+    const prompt = queued ?? (direct ? { text: direct } : undefined);
+    if (prompt && place.parent) {
+      const body = this.#userBody(record, prompt, "terminal", queued ? "queued" : "prompt", undefined);
       this.#core.put(this.#core.newItem(uuid, turn, { kind: "user" }, body, body.text, record, at, { parent: place.parent }));
       return;
     }
@@ -1997,11 +1998,12 @@ class ClaudeDecoder implements Decoder {
     this.#core.emit({ type: "session_updated", patch: { extras: goal ? [goal] : null, ...(had !== (goal !== undefined) ? { actions: agentActions(goal !== undefined) } : {}) } });
   }
 
-  /** Text typed while the agent worked, taken into the running turn at a tool boundary. */
+  /** A prompt taken into the running turn at a tool boundary. */
   #steered(record: RawRecord, line: JsonObject, attachment: JsonObject, at: string): void {
     const turn = this.#lineTurn(record, line, at);
-    const text = str(attachment.prompt);
-    if (text === undefined) return;
+    const prompt = queuedPrompt(attachment.prompt);
+    if (!prompt) return;
+    const { text } = prompt;
     const notification = taskNotification(text);
     const want = sameText(text);
     const typedAt = this.#typed.findIndex((t) => sameText(t) === want);
@@ -2009,7 +2011,7 @@ class ClaudeDecoder implements Decoder {
     const id = str(attachment.source_uuid) ?? str(line.uuid) ?? `r${record.seq}`;
     if (notification) return this.#notified(record, notification, turn, at, id);
     const matched = this.#ledger.userMessage(text);
-    const body = this.#userBody(text, matched ? "client" : "terminal", "steer", matched?.input_id, []);
+    const body = this.#userBody(record, prompt, matched ? "client" : "terminal", "steer", matched?.input_id);
     this.#core.put(this.#core.newItem(id, turn, { kind: "user" }, body, body.text, record, at, { ...(matched?.ext && { ext: matched.ext }) }));
   }
 
