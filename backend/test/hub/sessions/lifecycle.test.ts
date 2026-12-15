@@ -4,7 +4,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isJsonObject, type JsonObject, type JsonValue, type Session, SessionSchema } from "@agent-bridge/protocol";
+import { isJsonObject, type JsonObject, type JsonValue, type Session, SessionSchema, SessionSummarySchema } from "@agent-bridge/protocol";
+import { WatchedStore } from "../../../src/hub/db/abp-store/watched.js";
+import { replaceAgents } from "../../../src/hub/db/repos/agents.js";
 import { insertDevice } from "../../../src/hub/db/repos/devices.js";
 import { sessionsUsing } from "../../../src/hub/db/repos/files.js";
 import { insertNode } from "../../../src/hub/db/repos/nodes.js";
@@ -125,6 +127,20 @@ function cove(params: JsonObject | undefined): JsonObject {
   const value = isJsonObject(ext) ? ext._cove : undefined;
   if (!isJsonObject(value)) throw new Error("no ext._cove");
   return value;
+}
+
+async function uploadSpec(text: string) {
+  const store = new LocalAttachmentStore(root);
+  const uploads = new Uploads({ db, clock, newId, store });
+  const bytes = new TextEncoder().encode(text);
+  const opened = await uploads.create({ name: "spec.md", mime: "text/markdown", size: bytes.length });
+  if (!opened.ok) throw new Error(opened.error);
+  async function* spec() {
+    yield bytes;
+  }
+  const done = await uploads.append(opened.value.upload, 0, spec());
+  if (!done.ok || !done.value.done) throw new Error("upload not done");
+  return { store, ref: done.value.file.ref };
 }
 
 beforeAll(async () => {
@@ -274,6 +290,24 @@ describe("cliWorktreeCreateParams", () => {
   }
 });
 
+describe("CLI worktree removal", () => {
+  const principal = { kind: "person" as const, device: "d1" };
+  const remove = (params: JsonObject) => cliParams({ db, nodes: new ScriptedNode() }, principal, "worktree/remove", params);
+  test("chooses the current repository and passes force and the resolved ID to the operation", async () => {
+    expect(await remove({ cwd: "/work/project/src", worktree: "topic", force: true })).toEqual({ ok: true, value: { worktree: "wt-topic", force: true } });
+    expect(await remove({ cwd: "/alias", local_cwd: "/work/project", device: "d1", worktree: "topic" })).toEqual({ ok: true, value: { worktree: "wt-topic" } });
+    expect(await remove({ cwd: "/work/project", worktree: "twin" })).toEqual({ ok: false, error: "conflict" });
+    expect(await remove({ cwd: "/elsewhere", worktree: "topic" })).toEqual({ ok: false, error: "not_found" });
+    expect(await remove({ cwd: "/notes", local_cwd: "/work/project", device: "d2", worktree: "topic" })).toMatchObject({ ok: false, error: "not_a_repo" });
+  });
+  test("IDs work anywhere and respect an explicit device", async () => {
+    const target = { worktree: "wt-twin-b" };
+    expect(await remove(target)).toEqual({ ok: true, value: target });
+    expect(await remove({ ...target, cwd: "/elsewhere" })).toEqual({ ok: true, value: target });
+    expect(await remove({ ...target, cwd: "/elsewhere", device: "d2" })).toEqual({ ok: false, error: "not_found" });
+  });
+});
+
 describe("session/create", () => {
   test("in an existing worktree: stamped, keyed by the request id, then the row", async () => {
     const abp = new ScriptedAbp();
@@ -287,6 +321,8 @@ describe("session/create", () => {
     expect(cove(sent)).toEqual({
       created_by: { kind: "device", device: "phone", client: "c1" },
       worktree: "wt-main",
+      request_id: params.request_id,
+      subdir: "app",
       checkout: { workspace: "ws1", path: "/work/project", branch: "main" },
       launch: expect.any(String),
     });
@@ -374,16 +410,7 @@ describe("session/create", () => {
   });
 
   test("Bridge launches before the hub has the answer: parameters and attachments are there, for this node only", async () => {
-    const store = new LocalAttachmentStore(root);
-    const uploads = new Uploads({ db, clock, newId, store });
-    const opened = await uploads.create({ name: "spec.md", mime: "text/markdown", size: 4 });
-    if (!opened.ok) throw new Error(opened.error);
-    async function* spec() {
-      yield new TextEncoder().encode("spec");
-    }
-    const done = await uploads.append(opened.value.upload, 0, spec());
-    if (!done.ok || !done.value.done) throw new Error("upload not done");
-    const ref = done.value.file.ref;
+    const { store, ref } = await uploadSpec("spec");
     const launches = new InFlightLaunches(clock);
     const access = { db, store, launching: (d: string, r: string) => launches.carries(d, r) };
     const seen: unknown[] = [];
@@ -426,6 +453,104 @@ describe("session/create", () => {
     expect(await sessionCreate(deps(new ScriptedNode(), abp), caller, params, request)).toEqual({ ok: false, error: "result_unknown", data: { request_id: params.request_id } });
     expect((await getRequest(db, scope, params.request_id))?.state).toBe("unknown");
     expect((await getRequest(db, scope, params.request_id))?.node_device_id).toBe("d1");
+  });
+
+  for (const order of ["summary", "reply", "lost"]) {
+    test(`a hosted create commits once with ${order} first`, async () => {
+      const abp = new ScriptedAbp();
+      const d = deps(new ScriptedNode(), abp);
+      const id = "recover-" + order;
+      const { ref } = await uploadSpec(id);
+      const params = createParams({
+        name: id,
+        subdir: "docs",
+        config: { effort: "high" },
+        first_input: { input_id: `input-${id}`, parts: [{ type: "attachment", ref, name: "spec.md" }] },
+      });
+      const request = await claimed(params.request_id);
+      const watched = new WatchedStore(
+        db,
+        () => undefined,
+        () => undefined,
+        d,
+        () => "host-d1",
+      );
+      const summary = (presence: string) =>
+        SessionSummarySchema.parse({
+          ...session(id),
+          state: { ...session(id).state, presence },
+          pending_inputs: 0,
+          pending_interactions: 0,
+          read_only: false,
+          ext: abp.calls[0]?.params.ext,
+        });
+      abp.answers.push(async () => {
+        for (const presence of ["starting", "exited"]) await watched.putSummary(summary(presence));
+        await watched.putSummary({ ...summary("live"), host: { id: "host-d2", name: "d2" } });
+        expect(await sessionLocation(db, id)).toBeUndefined();
+        if (order === "summary") {
+          await watched.putSummary(summary("live"));
+          expect(await sessionsUsing(db, ref)).toEqual([id]);
+          expect((await getRequest(db, scope, params.request_id))?.state).toBe("done");
+        }
+        return order === "lost" ? { kind: "lost" } : started(id)();
+      });
+      const out = await sessionCreate(d, caller, params, request);
+      expect(out.ok).toBe(order !== "lost");
+      if (order === "lost") {
+        expect((await getRequest(db, scope, params.request_id))?.state).toBe("unknown");
+        d.launches.remove(String(cove(abp.calls[0]?.params).launch));
+      }
+      await watched.putSummary(summary("live"));
+      expect(await sessionLocation(db, id)).toMatchObject({ name: id, device: "d1", subdir: "docs", workspace_id: "ws1", worktree_id: "wt-main", model_effort: "high" });
+      expect(await getRequest(db, scope, params.request_id)).toMatchObject({ state: "done", result: { session: { id, state: { presence: order === "reply" ? "starting" : "live" } } } });
+      await archiveSession(db, id, clock.now());
+      await watched.putSummary(summary("live"));
+      expect((await sessionLocation(db, id))?.archived_at).toBe(NOW);
+      expect((await db.query("select request_id, created_by from sessions where id=$1", [id])).rows).toEqual([{ request_id: params.request_id, created_by: caller.actor }]);
+    });
+  }
+
+  test("a failed probe blocks create, resume and confirmed fork before reserving a name or touching a worktree", async () => {
+    const node = new ScriptedNode();
+    const abp = new ScriptedAbp();
+    const d = deps(node, abp);
+    const id = "unavailable-parent";
+    const agent = "claude-code";
+    const device = "d1";
+    const probe = (installed: boolean, state: "required" | "expired" | "unknown") =>
+      replaceAgents(db, device, [{ agent, name: "Claude Code", installed, installable: true, login: { state }, checked_at: NOW }], clock.now());
+    const unavailable = (reason: string) => ({ ok: false as const, error: "agent_unavailable" as const, data: { device, agent, reasons: [reason] } });
+    const params = createParams({ name: "unavailable", place: { new_worktree: { workspace: "ws1" } } });
+    const request = await claimed(params.request_id);
+    const watched = new WatchedStore(
+      db,
+      () => undefined,
+      () => undefined,
+      d,
+      () => "host-d1",
+    );
+    await insertSession(db, { id, device, created_by: caller.actor }, clock.now());
+    await watched.putSummary(SessionSummarySchema.parse({ ...session(id), pending_inputs: 0, pending_interactions: 0, read_only: false }));
+    try {
+      await probe(true, "required");
+      expect(await sessionCreate(d, caller, params, request)).toEqual(unavailable("auth_required"));
+      expect((await db.query("select session_name from requests where request_id=$1", [params.request_id])).rows).toEqual([{ session_name: null }]);
+      expect(await prepareFork(d, caller, { parent: id, preview: true })).toEqual({ ok: true, value: undefined });
+      expect(await prepareFork(d, caller, { parent: id })).toEqual(unavailable("auth_required"));
+      await archiveSession(db, id, clock.now());
+      await probe(true, "expired");
+      expect(await sessionResume(d, { session: id, request_id: "blocked-resume" })).toEqual(unavailable("auth_required"));
+      await probe(false, "required");
+      expect(await sessionCreate(d, caller, { ...params, service: "provider" })).toEqual(unavailable("not_installed"));
+      expect(node.made).toBe(0);
+      expect(abp.calls).toEqual([]);
+      await probe(true, "unknown");
+      abp.answers.push(started("unchecked-login"));
+      expect((await sessionCreate(d, caller, createParams())).ok).toBe(true);
+    } finally {
+      await replaceAgents(db, device, [], clock.now());
+    }
   });
 
   test("an offline node: host_unreachable, nothing written", async () => {

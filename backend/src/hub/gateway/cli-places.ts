@@ -1,16 +1,16 @@
 // Turn the CLI's device and directory into ordinary params before dispatch through the gateway: the session's place
-// for `session/create`, the repository for `repo/branches` and `worktree/create`.
+// for `session/create`, the repository for `repo/branches` and `worktree/create`, the worktree for `worktree/remove`.
 import { posix } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
 import { CliCreateParamsSchema } from "../../ops/cli-create.js";
-import { type CliHere, CliRepoBranchesParamsSchema, CliWorktreeCreateParamsSchema } from "../../ops/cli-worktree.js";
+import { type CliHere, CliRepoBranchesParamsSchema, CliWorktreeCreateParamsSchema, CliWorktreeRemoveParamsSchema } from "../../ops/cli-worktree.js";
 import type { NewWorktree, OpParams, Place } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { cliLaunchMode } from "../../shared/agent-modes.js";
 import { RepoDiscoverResultSchema } from "../../shared/schemas/node.js";
 import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
 import { nodeDeviceByRef } from "../db/repos/nodes.js";
-import { workspacesOf } from "../db/repos/workspaces.js";
+import { workspacesOf, worktreeDevice } from "../db/repos/workspaces.js";
 import type { NodeDeps } from "../handlers/context.js";
 import { forwardToNode } from "../handlers/worktrees.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
@@ -140,4 +140,17 @@ export async function cliWorktreeCreateParams(db: SqlRunner, principal: Principa
   if (!dir.ok) return dir;
   const made = newWorktreeIn(dir.value, wanted);
   return made.ok ? ok({ ...made.value, request_id }) : made;
+}
+
+/** Exact IDs work outside the repository too. An explicit --on must still match the target. */
+export async function cliWorktreeRemoveParams(db: SqlRunner, principal: Principal, raw: JsonValue): Promise<Outcome<OpParams<"worktree/remove">>> {
+  const parsed = CliWorktreeRemoveParamsSchema.safeParse(raw);
+  if (!parsed.success) return refuse("invalid_params");
+  const { device, cwd: _cwd, local_cwd: _local, ...params } = parsed.data;
+  const owner = await worktreeDevice(db, params.worktree);
+  if (owner !== undefined) return device === undefined || owner === (await cliDevice(db, principal, device)) ? ok(params) : refuse("not_found");
+  const dir = await cliDirectory(db, principal, parsed.data);
+  if (!dir.ok) return dir;
+  const found = worktreeIn(dir.value, params.worktree);
+  return found.ok ? ok({ ...params, worktree: found.value }) : found;
 }

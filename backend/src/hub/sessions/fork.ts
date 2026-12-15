@@ -13,7 +13,7 @@ import { type Outcome, ok, refuse } from "../outcome.js";
 import type { SessionStamp } from "../stamp.js";
 import { recordedCheckout } from "./checkout.js";
 import { commitOf, type SessionCaller, type SessionDeps } from "./deps.js";
-import { type ServiceSelection, serviceFields, sessionSummary, validateSelection } from "./model.js";
+import { type ServiceSelection, serviceFields, sessionSummary, validateLaunch } from "./model.js";
 
 /** What the gateway stamps on a confirming fork and hands back to `recordFork` with the answer. */
 export interface ForkPlan {
@@ -44,7 +44,7 @@ export async function prepareFork(
   const launch = req.launch ?? deps.newId();
   const service = parent.service_id;
   const summary = await sessionSummary(deps.db, parent.id);
-  const valid = await validateSelection(deps.db, summary?.agent.id, { service, model_id: parent.model_id ?? undefined, effort: parent.model_effort ?? undefined });
+  const valid = await validateLaunch(deps.db, parent.device, summary?.agent.id, { service, model_id: parent.model_id ?? undefined, effort: parent.model_effort ?? undefined });
   if (!valid.ok) return valid;
   const selection = valid.value;
   const checkout = recordedCheckout(summary);

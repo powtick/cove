@@ -319,7 +319,8 @@ describe("B4 real node and hub", () => {
       if (choice === "switched") expect(git(["-C", tree.path, "switch", "-c", "feat/next"]).exitCode).toBe(0);
       else if (choice !== "reimport") {
         expectError(await client.call(opMethod("worktree/remove"), { worktree: tree.id }), "forbidden");
-        await peerCli(f, repo)(["worktree", "rm", tree.id]);
+        await peerCli(f, repo)(["worktree", "rm", choice === "checkout" ? tree.name : tree.id]);
+        expect(existsSync(tree.path)).toBe(false);
       }
       if (removeProject) readResult(await client.call(opMethod("repo/remove"), { workspace: workspace.id }), OPS["repo/remove"].result);
       if (choice === "reimport") {

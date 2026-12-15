@@ -105,6 +105,7 @@ export class ModelHarness {
   readonly logs: string[] = [];
   readonly project: string;
   readonly subdir: string;
+  signedIn = false;
   rejectKey?: string;
   onSpawn?: (request: FakeStartRequest) => Promise<void>;
 
@@ -128,9 +129,10 @@ export class ModelHarness {
         [claudeId]: { ...descriptor, installCommand: { program: "fixture-install", args: [claudeId] }, loginCommand: { program: "fixture-login", args: [claudeId] } },
       },
       runner: {
-        async exec(program, args) {
+        exec: async (program, args) => {
           if (program !== descriptor.binary) return { exitCode: 127, stdout: "", stderr: "", notFound: true };
-          return args[0] === "--version" ? { exitCode: 0, stdout: version, stderr: "" } : { exitCode: 1, stdout: "Not logged in", stderr: "" };
+          if (args[0] === "--version") return { exitCode: 0, stdout: version, stderr: "" };
+          return this.signedIn ? { exitCode: 0, stdout: '{"loggedIn":true}', stderr: "" } : { exitCode: 1, stdout: "Not logged in", stderr: "" };
         },
       },
       configure: async (runtime) => {

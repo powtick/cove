@@ -37,6 +37,7 @@ import {
   nextId,
   nowIso,
   partsText,
+  requireLaunchAgent,
   requireOnlineNode,
   sessionCapabilities,
   sessionOf,
@@ -820,6 +821,7 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
       const token = String(params.token ?? "");
       const preview = rec.previews.get(token);
       if (preview?.kind !== "fork" || preview.seq !== rec.seq) throw new MockError("preview_stale", "invalid or expired fork token");
+      requireLaunchAgent(state, rec.device, rec.session.agent.id, rec.service !== undefined);
       rec.previews.delete(token);
       const now = nowIso(state);
       const forkId = nextId(state, "0190a8f4");

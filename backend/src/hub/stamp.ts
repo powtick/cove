@@ -9,15 +9,34 @@ import { COVE_EXT } from "../ops/types/session.js";
 /** The namespace ABP keys Cove's extension data under. */
 export { COVE_EXT };
 
+/** The scope request ids are recorded under (tables.md `requests.scope`): `c:`, `s:`, `d:` or `t:`. */
+export function requestScopeOf(actor: CoveActor): string {
+  switch (actor.kind) {
+    case "device":
+      return actor.client === undefined ? `d:${actor.device}` : `c:${actor.client}`;
+    case "agent":
+      return `s:${actor.session}`;
+    case "extension":
+      throw new Error("extensions cannot issue requests");
+    case "task":
+      return `t:${actor.task}`;
+    case "system":
+      return "system";
+  }
+}
+
 /** `Session.ext._cove`: what the hub knows about a session, for clients to read. */
 export interface SessionStamp {
   readonly created_by: CoveActor;
-  readonly name?: string;
+  readonly request_id?: string;
+  readonly subdir?: string | undefined;
+  readonly model_id?: string | undefined;
+  readonly name?: string | undefined;
   readonly origin?: { readonly task: string; readonly run: string };
-  readonly service?: string;
-  readonly model?: string;
-  readonly effort?: string;
-  readonly worktree?: string;
+  readonly service?: string | undefined;
+  readonly model?: string | undefined;
+  readonly effort?: string | undefined;
+  readonly worktree?: string | undefined;
   readonly checkout?: Checkout | undefined;
   readonly purpose?: "agent_setup";
 }
@@ -56,6 +75,9 @@ function actorFields(actor: CoveActor): Record<string, JsonValue> {
 
 function sessionFields(session: SessionStamp): Record<string, JsonValue> {
   const fields: Record<string, JsonValue> = { created_by: actorFields(session.created_by) };
+  if (session.request_id !== undefined) fields.request_id = session.request_id;
+  if (session.subdir !== undefined) fields.subdir = session.subdir;
+  if (session.model_id !== undefined) fields.model_id = session.model_id;
   if (session.name !== undefined) fields.name = session.name;
   if (session.origin !== undefined) fields.origin = { ...session.origin };
   if (session.service !== undefined) fields.service = session.service;

@@ -82,6 +82,34 @@ async function start() {
   return { node, cli: (args: string[]) => cli(args, parent), parent };
 }
 
+test("a launch outlives the hub client connection and its hosted summary repairs request get and session get", async () => {
+  const { node, cli, parent } = await start();
+  const socket = new CliSocketClient({ socketPath: f.paths.cliSocketFile, transport: f.unix, scheduler: f.scheduler });
+  const observed = Promise.withResolvers<string>();
+  const allow = Promise.withResolvers<void>();
+  f.wire.beforeNodeFrame = (_device, frame) => {
+    if (frame.type !== "launch_params") return;
+    observed.resolve(frame.session);
+    return allow.promise;
+  };
+  const requestId = "lost-peer";
+  const create = socket.call({ op: "session/create", sessionId: parent, params: { name: "lost", request_id: requestId, agent: probeAgent, place: { cwd: project } } });
+  const id = await observed.promise;
+  try {
+    await f.hub.self.close();
+    expect(await create).toMatchObject({ ok: false, error: { name: "result_unknown", request_id: requestId } });
+    expect(await cli(["request", "get", requestId])).toMatchObject({ state: "unknown" });
+  } finally {
+    allow.resolve();
+    delete f.wire.beforeNodeFrame;
+  }
+  await hc.waitForStart(id);
+  await publishSummaries(node, f.scheduler);
+  await f.wire.settled();
+  expect(await cli(["request", "get", requestId])).toMatchObject({ state: "done", result: { session: { id } } });
+  expect((await cli(["get", "lost"])).session.id).toBe(id);
+});
+
 test("a peer creates a session, sends it a letter, waits, and reads its reply and provenance", async () => {
   const { node, cli, parent } = await start();
   const taskTitle = `${"a".repeat(79)}🐚`;

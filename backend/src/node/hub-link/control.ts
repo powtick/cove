@@ -280,6 +280,13 @@ export class ControlLink {
     }
   }
 
+  #disconnected(reason?: string): void {
+    this.#log.info("hub_control_disconnected", { reason: errorCodeForLog(reason, "control_closed") });
+    this.#stopReporting();
+    this.#rejectAllPending(reason ?? "hub disconnected");
+    this.#callbacks.onDisconnected?.(reason);
+  }
+
   #carryOut(output: ControlOutput): void {
     switch (output.type) {
       case "dial":
@@ -307,13 +314,12 @@ export class ControlLink {
         this.#sendRaw(output.message);
         return;
       case "connected":
+        this.#log.info("hub_control_connected", { device: output.welcome.device_id });
         if (output.welcome.report_host_addresses) this.#startReporting();
         this.#callbacks.onConnected?.(output.welcome);
         return;
       case "disconnected":
-        this.#stopReporting();
-        this.#rejectAllPending(output.reason ?? "hub disconnected");
-        this.#callbacks.onDisconnected?.(output.reason);
+        this.#disconnected(output.reason);
         return;
       case "open_link":
         runDetached("link_open", this.#openLink(output.link, output.kind));

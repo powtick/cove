@@ -1,8 +1,9 @@
 // `requests` (docs/architecture/tables.md, api.md §1.4): what became of a write that carries a `request_id`. A
 // failed request keeps its error data (name, `retryable` and the error's own fields) in `result`; `unknown` is
-// never replayed by itself, only settled by asking the node it went to.
+// never replayed by itself. The node can settle it through request_status or a hosted create summary.
 import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
 
+import { opMethod } from "../../../ops/define.js";
 import { SQL_STATE, type SqlRow, type SqlRunner, sqlStateOf } from "../../../platform/db.js";
 import { first, json, text, textOrNull } from "./row.js";
 
@@ -103,6 +104,21 @@ export async function markDispatched(db: SqlRunner, scope: string, requestId: st
     device,
     now.toISOString(),
   ]);
+}
+
+/** Authenticate a hosted create against the requesting actor, operation and reporting host. */
+export async function dispatchedCreateDevice(db: SqlRunner, scope: string, requestId: string, host: string, session: string): Promise<string | undefined> {
+  const row = first(
+    (
+      await db.query(
+        `select n.device_id from requests r join nodes n on n.device_id = r.node_device_id
+     where r.scope = $1 and r.request_id = $2 and r.op = $3 and r.state in ('dispatched', 'unknown')
+       and n.host_id = $4 and n.removed_at is null and not exists (select from sessions where id = $5)`,
+        [scope, requestId, opMethod("session/create"), host, session],
+      )
+    ).rows,
+  );
+  return row && text(row, "device_id");
 }
 
 /** Writes the outcome; a request already settled keeps the first one. */

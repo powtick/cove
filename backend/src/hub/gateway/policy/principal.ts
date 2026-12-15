@@ -43,22 +43,6 @@ export function isPerson(principal: Principal): boolean {
   return principal.kind === "client" || principal.kind === "person";
 }
 
-/** The scope request ids are recorded under (tables.md `requests.scope`): `c:`, `s:`, `d:` or `t:`. */
-export function requestScopeOf(principal: Principal): string {
-  switch (principal.kind) {
-    case "client":
-      return `c:${principal.client}`;
-    case "agent":
-      return `s:${principal.session}`;
-    case "person":
-      return `d:${principal.device}`;
-    case "task":
-      return `t:${principal.task}`;
-    case "system":
-      return "system";
-  }
-}
-
 /** Who did it, as the gateway stamps it into `ext._cove` and writes it to the audit log. */
 export function actorOf(principal: Principal): CoveActor {
   switch (principal.kind) {

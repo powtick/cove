@@ -3,6 +3,8 @@
 import { type Ext, type InputPart, isJsonObject, type JsonObject, type Session, type SessionSummary, SessionSummarySchema } from "@agent-bridge/protocol";
 
 import type { SqlRunner } from "../../platform/db.js";
+import { agentUnavailableReasons } from "../../shared/schemas/device.js";
+import { agentsOf } from "../db/repos/agents.js";
 import { first, flag, json } from "../db/repos/row.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { getModel, selectedModel } from "../services/models-repo.js";
@@ -15,6 +17,18 @@ export interface ServiceSelection {
   readonly model_id?: string | undefined;
   readonly effort?: string | undefined;
   readonly image_input?: boolean | undefined;
+}
+
+/** Only a positive probe failure blocks a launch. Missing or unknown login state leaves the decision to Bridge. */
+export async function validateLaunch(db: SqlRunner, device: string, agent: string | undefined, selection: ServiceSelection): Promise<Outcome<ServiceSelection>> {
+  if (agent !== undefined) {
+    const probe = (await agentsOf(db, [device])).get(device)?.find((entry) => entry.agent === agent);
+    if (probe) {
+      const reasons = agentUnavailableReasons(probe, selection.service !== null);
+      if (reasons.length) return refuse("agent_unavailable", { agent, device, reasons });
+    }
+  }
+  return validateSelection(db, agent, selection);
 }
 
 export async function validateSelection(db: SqlRunner, agent: string | undefined, selection: ServiceSelection): Promise<Outcome<ServiceSelection>> {
@@ -76,7 +90,7 @@ export function releaseShellPatch(session: Session): Ext | undefined {
 /** ABP resume ext goes to launch only. Persist the new namespace, preserving the original location. */
 export function selectionPatch(session: Session, selection: ServiceSelection, dropName = false): Ext {
   const ext = (releaseShellPatch(session) ?? session.ext)?.[COVE_EXT];
-  const { launch: _launch, service: _service, model: _model, effort: _effort, ...unchanged } = isJsonObject(ext) ? ext : {};
+  const { launch: _launch, model_id: _modelId, service: _service, model: _model, effort: _effort, ...unchanged } = isJsonObject(ext) ? ext : {};
   if (dropName) delete unchanged.name;
   return { [COVE_EXT]: { ...unchanged, ...serviceFields(selection) } };
 }

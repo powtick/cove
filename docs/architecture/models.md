@@ -19,7 +19,7 @@ A new session's permission mode, model and thinking level are published by the n
   - if the status command cannot start or times out, the state is recorded as "unknown".
 - **Probe automatically, no manual registration**:
   - the node finds agents along the login shell's `PATH`, probes path, version and login state, and reports to the hub.
-  - whether installed and which version are reported with ABP `bridge.lifecycle@1`'s agent list: not installed is `not_installed`, not logged in is `auth_required`.
+  - the node's ABP `bridge.lifecycle@1` agent list and the hub's launch checks use the same probe rules. A missing installation gives `not_installed`. Required or expired login gives `auth_required` unless a service supplies credentials. Unknown login or a missing probe leaves the launch to Bridge.
 - **Install**: in the devices module, tap this device's node, then "Install" on the agent page; the node opens a temporary terminal on that device and runs the agent's official install command.
 - **Login**: tap "Login" on the same page; the node opens a temporary terminal and runs the agent's own login flow.
 - Login links and device codes are made into buttons that can be copied; credentials stay on that device, and the hub records only state.

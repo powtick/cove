@@ -43,6 +43,7 @@ import {
   nextId,
   nodeHost,
   nowIso,
+  requireLaunchAgent,
   sessionCapabilities,
   withdrawSeen,
 } from "./state.js";
@@ -339,18 +340,10 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
 
     case "session/create": {
       const name = typeof params.name === "string" ? params.name : undefined;
-      if (name !== undefined && nameTaken(state, name)) throw new MockError("name_taken", "session name already in use");
-      const deviceId = String(params.device);
-      const device = state.devices.get(deviceId);
-      if (!device?.node) throw new MockError("not_found", `device ${deviceId} has no node`);
-      if (!device.node.online) throw new MockError("host_unreachable", "device node is offline");
       const agentId = String(params.agent);
-      const agentInfo = device.node.agents.find((a) => a.agent === agentId);
-      if (!agentInfo?.installed || (!params.service && (agentInfo.login.state === "required" || agentInfo.login.state === "expired"))) {
-        const reasons = !agentInfo?.installed ? ["not_installed"] : ["auth_required"];
-        throw new MockError("agent_unavailable", `agent ${agentId} unavailable`, { reasons });
-      }
       const serviceId = typeof params.service === "string" ? params.service : undefined;
+      const { device, agentInfo } = requireLaunchAgent(state, String(params.device), agentId, serviceId !== undefined);
+      if (name !== undefined && nameTaken(state, name)) throw new MockError("name_taken", "session name already in use");
       const selection = mockSelection(state, agentId, serviceId ?? null, params.config as { model?: string; effort?: string });
 
       const place = params.place as { worktree?: string; workspace?: string; new_worktree?: NewWorktree };
@@ -483,11 +476,9 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
       if (!rec.archived_at) throw new MockError("not_resumable", "session is already live");
       const oldName = sessionName(rec.session.ext);
       const droppedName = rec.archived_at && oldName !== undefined && nameTaken(state, oldName) ? oldName : undefined;
-      const dev = state.devices.get(rec.device);
-      if (!dev?.node) throw new MockError("not_found", "device has no node");
-      if (!dev.node.online) throw new MockError("host_unreachable", "device node is offline");
       const nextSvc = params.service as string | null | undefined;
       const provider = nextSvc === undefined ? (rec.service ?? null) : nextSvc;
+      requireLaunchAgent(state, rec.device, rec.session.agent.id, provider !== null);
       const config = params.config as { model?: string; effort?: string } | undefined;
       const oldStamp = rec.session.ext?._cove;
       const keep = provider === rec.service && !config?.model;

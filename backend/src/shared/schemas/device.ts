@@ -62,6 +62,13 @@ export const DeviceAgentSchema = z
   .describe("An agent on a device, as the node last probed it.");
 export type DeviceAgent = z.infer<typeof DeviceAgentSchema>;
 
+/** A service supplies credentials, but still needs the agent installed on the target device. */
+export function agentUnavailableReasons(agent: DeviceAgent, externalAuth = false): string[] {
+  if (!agent.installed) return ["not_installed"];
+  if (!externalAuth && (agent.login.state === "required" || agent.login.state === "expired")) return ["auth_required"];
+  return [];
+}
+
 export const UpdateTargetStateSchema = openEnum(["pending", "updating", "done", "failed"], "Where one device is in an update round.");
 export type UpdateTargetState = z.infer<typeof UpdateTargetStateSchema>;
 

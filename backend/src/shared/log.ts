@@ -81,6 +81,7 @@ const ALLOWED_DIAGNOSTIC_CODES = new Set([
   "cli_call_failed",
   "cli_dispatch_failed",
   "closed",
+  "client_closed",
   "conflict",
   "control_closed",
   "control_dial_failed",
@@ -92,6 +93,7 @@ const ALLOWED_DIAGNOSTIC_CODES = new Set([
   "forbidden",
   "heartbeat_timeout",
   "hub_offline",
+  "hub_restarting",
   "hub_requested",
   "install_failed",
   "internal",
@@ -122,6 +124,7 @@ const ALLOWED_DIAGNOSTIC_CODES = new Set([
   "outbox_io_error",
   "outbox_permission",
   "path_denied",
+  "ping_timeout",
   "rate_limited",
   "read_only_path",
   "reconnect",
@@ -137,8 +140,10 @@ const ALLOWED_DIAGNOSTIC_CODES = new Set([
   "settings_merge_failed",
   "shutdown",
   "signature_invalid",
+  "silent",
   "spawn_failed",
   "store_error",
+  "stopped",
   "superseded",
   "terminal_end_failed",
   "terminal_host_incompatible",
@@ -155,6 +160,7 @@ const ALLOWED_DIAGNOSTIC_CODES = new Set([
   "unsafe_ref",
   "update_in_progress",
   "update_unsupported",
+  "upstream_removed",
   "upload_failed",
 ]);
 
@@ -220,6 +226,10 @@ export function errorCodeForLog(error: unknown, fallback = "internal_error"): st
     return extractObjectErrorCode(error) ?? safeFallback;
   }
   return safeFallback;
+}
+
+export function closeReasonCode(reason: string): string {
+  return errorCodeForLog(reason.replaceAll(" ", "_"), "closed");
 }
 
 function sanitizeError(error: Error): { readonly name: string; readonly code: string } {

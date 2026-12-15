@@ -8,7 +8,7 @@ import type { Clock, Scheduler, TimerHandle } from "../../platform/clock.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { AGENT_MODEL_PROBE_TIMEOUT_MS, AGENT_PROBE_INTERVAL_MS } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
-import { type DeviceAgent, DeviceAgentSchema } from "../../shared/schemas/device.js";
+import { agentUnavailableReasons, type DeviceAgent, DeviceAgentSchema } from "../../shared/schemas/device.js";
 import { AGENT_CATALOG, type AgentDescriptor, listAgentDescriptors } from "./catalog.js";
 
 export type LifecycleAgent = NonNullable<BridgeConfig["lifecycle"]>["agents"][number];
@@ -172,9 +172,7 @@ export class AgentProber {
   lifecycleAgents(): LifecycleAgent[] {
     return this.#lastAgents.map((agent) => {
       const descriptor = this.#descriptorById.get(agent.agent);
-      const reasons: string[] = [];
-      if (!agent.installed) reasons.push("not_installed");
-      else if (agent.login.state === "required" || agent.login.state === "expired") reasons.push("auth_required");
+      const reasons = agentUnavailableReasons(agent);
       return {
         id: agent.agent,
         ...(descriptor?.launchConfig === undefined ? {} : { config: [...descriptor.launchConfig, ...(this.#options.get(agent.agent) ?? [])] }),

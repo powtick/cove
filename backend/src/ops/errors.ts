@@ -7,6 +7,8 @@ import { HubModuleSchema } from "./modules.js";
 
 /** Every field a Cove error may carry in `data`, besides ABP's `name`, `retryable`, `message`, `category`, `current`. */
 const FIELDS = {
+  agent: z.string(),
+  device: z.string(),
   module: HubModuleSchema,
   api: z.array(z.int()).describe("`unsupported_version`: the `_cove` API versions the hub speaks."),
   available: z.string().describe("The version now available."),
@@ -94,7 +96,7 @@ export const ERRORS = {
   token_used: cove(C.PreconditionFailed, false),
   client_outdated: cove(C.UnsupportedVersion, false, "min_version"),
   // Sessions.
-  agent_unavailable: cove(C.PreconditionFailed, false, "reasons"),
+  agent_unavailable: cove(C.PreconditionFailed, false, "agent", "device", "reasons"),
   service_not_for_agent: cove(C.PreconditionFailed, false),
   invalid_secret: cove(C.PreconditionFailed, false, "field"),
   service_removed: cove(C.PreconditionFailed, false),

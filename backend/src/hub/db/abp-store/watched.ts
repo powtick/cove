@@ -2,6 +2,7 @@ import type { StoreWrite } from "@agent-bridge/bridge";
 import { type EventEnvelope, isJsonObject, type SessionSummary } from "@agent-bridge/protocol";
 import { ADOPTED_ORIGIN, COVE_EXT } from "../../../ops/types/session.js";
 import type { SqlDatabase } from "../../../platform/db.js";
+import { missingCreate, recordStarted, type StartDeps } from "../../sessions/started.js";
 import { insertAdoptedSession } from "../repos/session-writes.js";
 import { PostgresAbpStore } from "./store.js";
 
@@ -11,6 +12,7 @@ export class WatchedStore extends PostgresAbpStore {
     private readonly db: SqlDatabase,
     private readonly summaryChanged: (s: SessionSummary) => void,
     private readonly eventsChanged: (s: string, events: readonly EventEnvelope[]) => void,
+    private readonly starts: StartDeps,
     private readonly hostOf: (id: string) => string | undefined,
   ) {
     super(db);
@@ -25,7 +27,16 @@ export class WatchedStore extends PostgresAbpStore {
         await insertAdoptedSession(tx, { id: summary.id, host, worktree_id: summary.workspace?.worktree?.id, subdir: summary.workspace?.subdir, at: summary.created_at });
         await this.writeSummary(tx, summary);
       });
-    } else await super.putSummary(summary);
+    } else {
+      const missing = await missingCreate(this.db, this.starts, summary, this.hostOf(summary.id));
+      if (missing) {
+        await this.db.transaction(async (tx) => {
+          await recordStarted(tx, this.starts, missing);
+          await this.writeSummary(tx, summary);
+        });
+        this.starts.launches.remove(missing.stamp.launch);
+      } else await super.putSummary(summary);
+    }
     this.summaryChanged(summary);
   }
   override async appendEvent(session: string, envelope: EventEnvelope) {

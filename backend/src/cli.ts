@@ -3,19 +3,22 @@
 import notices from "../../THIRD_PARTY_NOTICES.md" with { type: "text" };
 import { runSessionHook } from "./cli/hook-entry.js";
 
-async function main(): Promise<void> {
+async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   const [command, ...rest] = argv;
-  if (command === "hook") return runSessionHook(rest);
+  if (command === "hook") {
+    await runSessionHook(rest);
+    return 0;
+  }
   if (command === "notices") {
     process.stdout.write(notices);
-    return;
+    return 0;
   }
   const { BUILD_VERSION: VERSION } = await import("./shared/build.js");
 
   if (command === "version" || command === "--version") {
     process.stdout.write(`${VERSION}\n`);
-    return;
+    return 0;
   }
   const { readProcessEnv } = await import("./shared/env.js");
   const { resolveSelfLaunch } = await import("./platform/process.js");
@@ -63,16 +66,18 @@ async function main(): Promise<void> {
           )) === 0,
       },
     );
-    process.exit(code);
+    // The launcher's IPC channel otherwise keeps a stopped worker alive.
+    if (process.connected) process.disconnect?.();
+    return code;
   }
   if (command === "exec") {
     const { runExecCommand } = await import("./cli/exec.js");
-    process.exit(await runExecCommand(rest, env.inheritedEnv));
+    return runExecCommand(rest, env.inheritedEnv);
   }
   if (command === "node") {
     const { runNodeCommand } = await import("./node/cli.js");
     const { selfBin, selfPrefixArgs } = resolveSelfLaunch();
-    const code = await runNodeCommand(
+    return runNodeCommand(
       rest,
       {
         nodeDir: env.nodeDir,
@@ -83,7 +88,6 @@ async function main(): Promise<void> {
       },
       { nodeVersion: VERSION, selfBin, selfPrefixArgs, baseEnv: env.inheritedEnv, isStdinTTY: Boolean(process.stdin.isTTY) },
     );
-    process.exit(code);
   }
 
   const { join } = await import("node:path");
@@ -91,13 +95,13 @@ async function main(): Promise<void> {
   const { shellWord } = await import("./shared/shell-word.js");
   const self = resolveSelfLaunch();
   const { runThinCli } = await import("./cli/index.js");
-  const code = await runThinCli(argv, {
+  return runThinCli(argv, {
     executable: shellWord(self.selfPrefixArgs.length ? join(env.home, DEFAULT_COVE_BIN) : self.selfBin),
     nodeDir: env.nodeDir,
     ...(env.sessionId === undefined ? {} : { sessionId: env.sessionId }),
     isTTY: Boolean(process.stdout.isTTY),
   });
-  process.exit(code);
 }
 
-await main();
+// Let pending stdout and stderr writes finish, including responses larger than a pipe buffer.
+process.exitCode = await main();

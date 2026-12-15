@@ -20,6 +20,8 @@ public struct CoveErrorData: Codable, Hashable, Sendable {
     public var supported: [String]?
     /// `conflict`: the object as it is now.
     public var current: JSONValue?
+    public var agent: String?
+    public var device: String?
     public var module: HubModule?
     /// `unsupported_version`: the `_cove` API versions the hub speaks.
     public var api: [Int]?
@@ -53,6 +55,8 @@ public struct CoveErrorData: Codable, Hashable, Sendable {
         category: String? = nil,
         supported: [String]? = nil,
         current: JSONValue? = nil,
+        agent: String? = nil,
+        device: String? = nil,
         module: HubModule? = nil,
         api: [Int]? = nil,
         available: String? = nil,
@@ -80,6 +84,8 @@ public struct CoveErrorData: Codable, Hashable, Sendable {
         self.category = category
         self.supported = supported
         self.current = current
+        self.agent = agent
+        self.device = device
         self.module = module
         self.api = api
         self.available = available
@@ -109,6 +115,8 @@ public struct CoveErrorData: Codable, Hashable, Sendable {
         case category
         case supported
         case current
+        case agent
+        case device
         case module
         case api
         case available
@@ -139,6 +147,8 @@ public struct CoveErrorData: Codable, Hashable, Sendable {
         self.category = try c.decodeIfPresent(String.self, forKey: .category)
         self.supported = try c.decodeIfPresent([String].self, forKey: .supported)
         self.current = try c.decodeJSONIfPresent(forKey: .current)
+        self.agent = try c.decodeIfPresent(String.self, forKey: .agent)
+        self.device = try c.decodeIfPresent(String.self, forKey: .device)
         self.module = try c.decodeIfPresent(HubModule.self, forKey: .module)
         self.api = try c.decodeIfPresent([Int].self, forKey: .api)
         self.available = try c.decodeIfPresent(String.self, forKey: .available)
@@ -199,6 +209,8 @@ public struct CoveErrorData: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.category, forKey: .category)
         try c.encodeIfPresent(self.supported, forKey: .supported)
         try c.encodeIfPresent(self.current, forKey: .current)
+        try c.encodeIfPresent(self.agent, forKey: .agent)
+        try c.encodeIfPresent(self.device, forKey: .device)
         try c.encodeIfPresent(self.module, forKey: .module)
         try c.encodeIfPresent(self.api, forKey: .api)
         try c.encodeIfPresent(self.available, forKey: .available)

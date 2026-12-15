@@ -101,7 +101,7 @@ function reference(format: "help" | "skill", executable: string): string {
     "Use cove create to delegate, cove send to follow up, cove wait to wait for a turn, and cove read to collect the result. Use Cove session IDs or names. Use cove send and cove read for peer messages. Do not use hc send.",
     "The list aliases are device list, provider list, model list and worktree list. worktree remove also accepts rm. Bare cove node and cove hub start their respective daemons.",
     "Names are 1–32 lowercase ASCII letters, digits, hyphens or underscores and are unique among active sessions. Use -- before a name beginning with a hyphen.",
-    "Domain commands use the local node socket. Pass --json or pipe stdout for JSON. Failures on stderr have a stable name and a nonzero exit code.",
+    "Domain commands use the local node socket. Pass --json or pipe stdout for JSON. Failures on stderr have a stable name and a nonzero exit code. Known errors include a hint on the next line or alongside error in JSON.",
     "Mutations that take request_id accept --request-id or generate one. `cove send` uses it as the letter id <session>:<id>. Reusing that ID with the same message returns the original receipt.",
     "",
     "## Troubleshooting",
