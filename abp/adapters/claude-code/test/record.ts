@@ -152,6 +152,8 @@ export default function record(kit: RecordKit): RecordProfile {
         { from: projectName(lab.home), to: projectName("/path/to/user") },
       ];
     },
+    // Sandboxed tools can still report the host's per-user temporary directory in errors.
+    patterns: [{ pattern: /(?:\/private)?\/var\/folders\/[\w-]+\/[\w-]+\/T\//g, to: "/path/to/tmp/" }],
     configFiles: (lab) => [settingsPath(lab.home)],
     configNoise: /numStartups|lastSessionId|tipsHistory|"last/,
     commandFile: (_lab, ws, name) => join(ws.cwd, ".claude", "commands", `${name}.md`),

@@ -36,3 +36,9 @@ test("a child's creation prompt settles before the recorder declines by label", 
   await agent.scenarios!.find((s) => s.name === "permission-subagent")!.run(run);
   expect(calls).toEqual(["hook", "settled", "No", "closed"]);
 });
+
+test("xcrun errors in tool output hide the macOS per-user temporary path", async () => {
+  const { patterns } = await profile();
+  const original = "xcrun: cannot open '/private/var/folders/ab/user-123/T/xcrun_db-abc'";
+  expect(patterns?.reduce((s, { pattern, to }) => s.replace(pattern, to), original)).toBe("xcrun: cannot open '/path/to/tmp/xcrun_db-abc'");
+});

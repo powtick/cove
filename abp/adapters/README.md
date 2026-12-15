@@ -19,6 +19,8 @@ The Claude Code launch settings merger accepts a product-owned `stagedDirectory`
 
 Claude Code can record a steer as a `queued_command` with a string or with text and image blocks. Both forms confirm delivery to the running turn. The adapter keeps the images on the message and ignores image markers and staged paths when matching the input.
 
+The Claude Code recorder scrubs macOS per-user temporary paths from tool output. Even in the sandbox, a tool error can quote the host directory.
+
 The Claude Code `steer-with-image` recording holds a foreground command on a named pipe. A client queues a message with text and a PNG, then calls `input/send_now`. The recorder releases the command when the native queue receives the message. It checks for the original input id, text and image reference on the delivered steer and for the input to leave the queue.
 
 Clients can use the tested terminal versions listed above for reading and writing. Codex 0.177.3 accepts asynchronous questions. Only 0.167.0 among the tested versions offers the numbered picker for remote answers. Another version in an adapter's supported range is decoded but bridged read-only: every capability that writes to the agent is withheld as `untested_version`.
