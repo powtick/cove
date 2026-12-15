@@ -88,3 +88,15 @@ test.each(["subagent-interrupt", "permission-subagent-allow"])("%s waits for the
     .run(run);
   expect(steps).toEqual(scenario === "subagent-interrupt" ? ["submit", "ready"] : ["submit", "y", "ready"]);
 });
+
+test("tool listings inside exec output are scrubbed independently of long command output", async () => {
+  const codex = (await recordProfiles()).find((p) => p.adapter.id === "codex")!;
+  const description = "private definition ".repeat(20);
+  const listing = "Warning: truncated output\n" + JSON.stringify([{ name: "message_user__request_user_input", description }]);
+  const output = ["Script completed", listing, "a".repeat(500)].map((text) => ({ type: "input_text", text }));
+  const line = JSON.stringify({ type: "response_item", payload: { type: "custom_tool_call_output", output } });
+  const parts = JSON.parse(codex.transform(line)).payload.output;
+  expect(parts[0]).toEqual(output[0]);
+  expect(parts[1].text).toBe(`<omitted: ${listing.length} characters>`);
+  expect(parts[2]).toEqual(output[2]);
+});

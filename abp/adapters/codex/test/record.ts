@@ -90,6 +90,11 @@ export default function record(kit: RecordKit): RecordProfile {
       return { ...r, payload: p };
     }
     if (r.type === "response_item" && (payload.type === "additional_tools" || (payload.type === "message" && payload.role === "developer"))) return { ...r, payload: kit.omitLong(payload, 200, 1500) };
+    // Looking up a tool in ALL_TOOLS can copy its full definition into an exec result, even a truncated one.
+    if (r.type === "response_item" && payload.type === "custom_tool_call_output" && Array.isArray(payload.output)) {
+      const output = payload.output.map((part) => (typeof part?.text === "string" && /\{"name":"[\w-]+","description":"/.test(part.text) ? { ...part, text: kit.omitLong(part.text, 200) } : part));
+      return { ...r, payload: { ...payload, output } };
+    }
     // Codex's own instructions (collaboration modes), tool definitions and skills; tool descriptions are short but its own words too.
     if (r.type === "world_state") {
       const p = kit.omitLong(payload, 300) as { state?: { tools?: Record<string, unknown> } };

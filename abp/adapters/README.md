@@ -29,6 +29,8 @@ Codex marks a verified patch rejection as a failed edit even if the surrounding 
 
 The Codex question recording checks both `request_user_input_async` followed by a normal prompt and a numbered question from `message_user`. Pressing a number submits the selected answer immediately. The decoder pairs the nested question and its answer by hook call id, even when the highlighted row never changes.
 
+The Codex recorder removes long tool definitions returned by a tool lookup inside an `exec` result. It retains the exit status and ordinary command output.
+
 The Codex recording profile sets low effort for both default and Plan mode. It verifies the model and effort on the Plan mode status line, including when it wraps. For macOS recordings the outer sandbox denies reads of the real home and confines file writes to the temporary lab. Only under this policy does Codex run ordinary commands without a nested sandbox. Approval scenarios still use read-only mode. Sub-agent recordings wait for the parent to finish reporting a nested task, an interrupted child or an approved child command. The command-list recording waits for a slash in the input box and removes it with one Backspace before running `/ps`. The background terminal hint mentions `/ps` even when the menu is closed.
 
 The Claude Code recorder waits for the terminal to leave the working state after a stop hook before it attempts to quit. It scrubs macOS and Linux home directory names the model guesses in commands. The recorder scrubs macOS per-user temporary paths from tool output for all agents. A sandboxed tool can quote the host directory even when the terminal wraps the file name onto a second line.
