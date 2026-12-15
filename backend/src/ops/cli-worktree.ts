@@ -13,3 +13,5 @@ export type CliHere = z.infer<typeof CliHereSchema>;
 export const CliRepoBranchesParamsSchema = WORKTREE_OPS["repo/branches"].params.omit({ workspace: true }).extend(CliHereSchema.shape);
 
 export const CliWorktreeCreateParamsSchema = WORKTREE_OPS["worktree/create"].params.omit({ workspace: true }).extend(CliHereSchema.shape);
+
+export const CliWorktreeRemoveParamsSchema = WORKTREE_OPS["worktree/remove"].params.extend(CliHereSchema.shape);

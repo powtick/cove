@@ -67,8 +67,8 @@ describe("CLI catalog and agent aliases", () => {
     const block = reference.slice(reference.indexOf("```sh\n"), reference.indexOf("\n```\n"));
     const commands = block
       .split("\n")
-      .filter((line) => /^cove (?:create|ls|read|send --cancel|wait|interrupt|close|resume|worktree ls|worktree create|repo move|repo remove|repo branches)\b/.test(line));
-    expect(commands).toHaveLength(13);
+      .filter((line) => /^cove (?:create|ls|read|send --cancel|wait|interrupt|close|resume|worktree ls|worktree create|worktree rm|repo move|repo remove|repo branches)\b/.test(line));
+    expect(commands).toHaveLength(14);
     const help = renderHelpText().split("\n");
     const skill = renderSkillDoc();
     for (const usage of commands) {
@@ -193,7 +193,7 @@ describe("CLI argument parser", () => {
     expect(parseCliArgs(["worktree", "rm", "wt-1", "--force"], { resolveCwd, generateRequestId: nextId })).toEqual({
       kind: "call",
       op: "worktree/remove",
-      params: { worktree: "wt-1", force: true },
+      params: { worktree: "wt-1", cwd: "/repo/src", force: true },
       meta: { json: false },
     });
     expect(parseCliArgs(["repo", "add", "--device", "d1", "/srv/repo"], { resolveCwd, generateRequestId: nextId })).toEqual({
@@ -269,6 +269,11 @@ describe("CLI syntax from agent-comms.md", () => {
       name: "create in a new worktree on an existing branch",
       args: ["create", "--new-worktree", "--worktree", "fix-a", "--branch", "origin/fix-a"],
       action: { kind: "call", op: "session/create", params: { request_id: "r1", place: { cwd: "/repo/src", new_worktree: { name: "fix-a", branch: { existing: "origin/fix-a" } } } }, meta },
+    },
+    {
+      name: "worktree remove by name on the chosen device",
+      args: ["worktree", "remove", "topic", "--on", "mini", "--cwd", "../other"],
+      action: { kind: "call", op: "worktree/remove", params: { worktree: "topic", device: "mini", cwd: "/repo/other" }, meta },
     },
     {
       name: "worktree create with the defaults",

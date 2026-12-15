@@ -290,6 +290,24 @@ describe("cliWorktreeCreateParams", () => {
   }
 });
 
+describe("CLI worktree removal", () => {
+  const principal = { kind: "person" as const, device: "d1" };
+  const remove = (params: JsonObject) => cliParams({ db, nodes: new ScriptedNode() }, principal, "worktree/remove", params);
+  test("chooses the current repository and passes force and the resolved ID to the operation", async () => {
+    expect(await remove({ cwd: "/work/project/src", worktree: "topic", force: true })).toEqual({ ok: true, value: { worktree: "wt-topic", force: true } });
+    expect(await remove({ cwd: "/alias", local_cwd: "/work/project", device: "d1", worktree: "topic" })).toEqual({ ok: true, value: { worktree: "wt-topic" } });
+    expect(await remove({ cwd: "/work/project", worktree: "twin" })).toEqual({ ok: false, error: "conflict" });
+    expect(await remove({ cwd: "/elsewhere", worktree: "topic" })).toEqual({ ok: false, error: "not_found" });
+    expect(await remove({ cwd: "/notes", local_cwd: "/work/project", device: "d2", worktree: "topic" })).toMatchObject({ ok: false, error: "not_a_repo" });
+  });
+  test("IDs work anywhere and respect an explicit device", async () => {
+    const target = { worktree: "wt-twin-b" };
+    expect(await remove(target)).toEqual({ ok: true, value: target });
+    expect(await remove({ ...target, cwd: "/elsewhere" })).toEqual({ ok: true, value: target });
+    expect(await remove({ ...target, cwd: "/elsewhere", device: "d2" })).toEqual({ ok: false, error: "not_found" });
+  });
+});
+
 describe("session/create", () => {
   test("in an existing worktree: stamped, keyed by the request id, then the row", async () => {
     const abp = new ScriptedAbp();

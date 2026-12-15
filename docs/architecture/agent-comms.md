@@ -27,6 +27,7 @@ cove close <session>...
 cove resume <session> [prompt] [--location main|new_branch] [--service provider|none] [--model model] [--effort level] [--mode mode]
 cove worktree ls [--device <id>] [--limit N] [--after cursor]
 cove worktree create [--name name] [--branch existing | --new-branch new] [--base ref] [--cwd dir] [--on device] [--request-id <id>]
+cove worktree rm <name-or-id> [--cwd dir] [--on device] [--force]
 cove repo move <workspace> [--before <workspace>]
 cove repo remove <workspace>
 cove repo branches [--query text] [--cwd dir] [--on device] [--limit N] [--after cursor]
@@ -80,6 +81,7 @@ cove read "$peer"
   - `--branch existing-branch` checks out an existing branch: a local branch is checked out directly, and if it is already checked out by another worktree, returns `branch_checked_out` with that worktree; a remote branch is written as `<remote>/<branch>`, creating a local branch of the same name tracking it, and if that local branch already exists returns `branch_exists`; if neither exists returns `not_found`.
   - Without `--branch` it creates a new branch: the name is `--new-branch`, or the worktree's name if omitted, and an existing one returns `branch_exists`; it is based on `--base`, or on the branch of the current directory if omitted (when the current directory is not on a branch, on the repository's current branch).
   - An ordinary directory returns `not_a_repo`.
+- **`worktree rm`** removes a linked checkout by name in the current repository or by ID from anywhere. Use `--cwd` to select a directory and `--on` for the target device. If names collide, the hub returns `conflict` and requires an ID. The branch remains.
 - **`repo branches`**: lists the branches of the project of the current directory (or `--cwd`): local branches first, then remote branches, each sorted by name; a remote branch is written as `<remote>/<branch>`, and when a local branch of the same name exists only the local one is listed; a branch checked out by some worktree carries that worktree's id. `--query` filters by name, `--on` specifies the device, and paging uses `--limit` and `--after`. Not being in a registered project returns `not_found`; an ordinary directory returns `not_a_repo`.
 
 Example: dispatch an agent in a new worktree (the same passage appears in `cove --skill` and `cove --help`). In a registered Git project, list branches, create a branch and worktree with a free name, open a session in it, and wait for this turn to end:

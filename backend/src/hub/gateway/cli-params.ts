@@ -11,25 +11,23 @@ import { resolveProviderRef } from "../services/repo.js";
 import { sessionSummary } from "../sessions/model.js";
 import { isOpName } from "./calls.js";
 import { cliAnswer } from "./cli-answer.js";
-import { cliCreateParams, cliRepoBranchesParams, cliWorktreeCreateParams } from "./cli-places.js";
+import { cliCreateParams, cliRepoBranchesParams, cliWorktreeCreateParams, cliWorktreeRemoveParams } from "./cli-places.js";
 import { stringOf } from "./frames.js";
 import type { Principal } from "./policy/index.js";
 
+function jsonParams(resolved: Outcome<object>): Outcome<JsonValue> {
+  return resolved.ok ? ok(jsonObject(resolved.value)) : resolved;
+}
+
 export async function cliParams(deps: NodeDeps & { db: SqlRunner }, principal: Principal, method: string, params: JsonValue): Promise<Outcome<JsonValue>> {
   const { db } = deps;
-  if (method === "session/create") {
-    const create = await cliCreateParams(deps, principal, params);
-    return create.ok ? ok(jsonObject(create.value)) : create;
-  }
+  if (method === "session/create") return jsonParams(await cliCreateParams(deps, principal, params));
   if (!isJsonObject(params)) return ok(params);
-  // The CLI names a repository by a directory; a raw call may still name the workspace.
-  if (method === "repo/branches" && "cwd" in params) {
-    const branches = await cliRepoBranchesParams(db, principal, params);
-    return branches.ok ? ok(jsonObject(branches.value)) : branches;
-  }
-  if (method === "worktree/create" && "cwd" in params) {
-    const made = await cliWorktreeCreateParams(db, principal, params);
-    return made.ok ? ok(jsonObject(made.value)) : made;
+  // Raw calls with an explicit workspace or worktree ID need no directory resolution.
+  if ("cwd" in params) {
+    if (method === "repo/branches") return jsonParams(await cliRepoBranchesParams(db, principal, params));
+    if (method === "worktree/create") return jsonParams(await cliWorktreeCreateParams(db, principal, params));
+    if (method === "worktree/remove") return jsonParams(await cliWorktreeRemoveParams(db, principal, params));
   }
   if (isOpName(method)) {
     const spec = OPS[method];

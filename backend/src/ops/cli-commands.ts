@@ -161,10 +161,11 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     errors: ["file_exists", "branch_exists", "branch_checked_out", "not_a_repo", "git_failed"],
   },
   {
-    usage: "cove worktree rm <worktree> [--force]",
-    summary: "Remove a linked checkout after its sessions finish. --force discards remaining uncommitted changes.",
+    usage: "cove worktree rm <name-or-id> [--cwd dir] [--on device] [--force]",
+    summary:
+      "Remove a linked checkout by name in the current repository or by ID from anywhere. Use --cwd and --on to select the directory and device. If several checkouts share a name, use the ID. --force discards remaining uncommitted changes.",
     output: "Removal acknowledgement. The branch remains.",
-    errors: ["is_main_worktree", "worktree_has_sessions", "uncommitted_changes"],
+    errors: ["conflict", "is_main_worktree", "worktree_has_sessions", "uncommitted_changes"],
   },
   {
     usage: "cove repo branches [--query text] [--cwd dir] [--on device] [--limit N] [--after cursor]",

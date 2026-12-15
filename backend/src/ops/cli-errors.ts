@@ -31,7 +31,7 @@ export const ERROR_GUIDE = {
   already_resolved: ["Someone already answered this interaction.", "Read the session to see the outcome."],
   attachment_unavailable: ["An input attachment cannot be opened for this agent.", "Check the attachment and upload or select it again."],
   not_found: ["The named session, device, request or resource was not found.", "List the relevant resources and copy the current ID. Use cove ls --all for archived sessions."],
-  conflict: ["The resource changed since it was read.", "Read the current object and reapply the intended change with its version."],
+  conflict: ["A name is ambiguous or the resource changed.", "For a shared name, use the exact ID. For a version conflict, read the current object and reapply the change with its version."],
   request_in_progress: ["The original request is still running.", "Inspect cove request get with the same request ID."],
   result_unknown: [
     "The connection ended before the outcome was confirmed.",

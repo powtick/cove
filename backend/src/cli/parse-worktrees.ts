@@ -1,5 +1,5 @@
 // Repository and worktree subcommands.
-import { CliRepoBranchesParamsSchema, CliWorktreeCreateParamsSchema } from "../ops/cli-worktree.js";
+import { CliRepoBranchesParamsSchema, CliWorktreeCreateParamsSchema, CliWorktreeRemoveParamsSchema } from "../ops/cli-worktree.js";
 import type { WorktreeBranch } from "../ops/index.js";
 import { type CliAction, errorAction, type ParseCliOptions } from "./actions.js";
 import { type CliGlobalMeta, parseFlags, parsePositiveInt } from "./flags.js";
@@ -38,19 +38,25 @@ function parseWorktreeCreate(rest: readonly string[], meta: CliGlobalMeta, opts:
   return validatedCall("worktree/create", CliWorktreeCreateParamsSchema, params, meta);
 }
 
-function parseWorktreeRemove(rest: readonly string[], meta: CliGlobalMeta): CliAction {
-  const f = parseFlags(rest, { boolFlags: ["--force"] });
+function parseWorktreeRemove(rest: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
+  const f = parseFlags(rest, { boolFlags: ["--force"], valueFlags: ["--on", "--cwd"] });
   if (!f.ok) return errorAction(f.message);
   const [worktree] = f.positionals;
-  if (!worktree || f.positionals.length !== 1) return errorAction("usage: cove worktree rm <worktree> [--force]");
-  return validatedOpCall("worktree/remove", { worktree, ...(f.bools.has("--force") ? { force: true } : {}) }, meta);
+  if (!worktree || f.positionals.length !== 1) return errorAction("usage: cove worktree rm <name-or-id> [--cwd dir] [--on device] [--force]");
+  const device = f.values["--on"];
+  return validatedCall(
+    "worktree/remove",
+    CliWorktreeRemoveParamsSchema,
+    { worktree, cwd: opts.resolveCwd(f.values["--cwd"]), ...(device !== undefined && { device }), ...(f.bools.has("--force") ? { force: true } : {}) },
+    meta,
+  );
 }
 
 export function parseWorktree(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
   const [sub, ...rest] = args;
   if (sub === "ls" || sub === "list") return parsePagedList("worktree/list", rest, meta, ["--device"]);
   if (sub === "create") return parseWorktreeCreate(rest, meta, opts);
-  if (sub === "rm" || sub === "remove") return parseWorktreeRemove(rest, meta);
+  if (sub === "rm" || sub === "remove") return parseWorktreeRemove(rest, meta, opts);
   return errorAction("usage: cove worktree <ls|create|rm> ...");
 }
 
