@@ -372,6 +372,7 @@ struct MockHubAuthLifecycleTests {
                 clientVersion: "0.2.0",
                 transport: transport,
                 backoff: BackoffPolicy(initialDelayMs: 500),
+                liveness: ConnectionLivenessPolicy(pingIntervalMs: 0),
                 sleepMs: { ms in try await delayGate.wait(ms: ms) },
                 onEvent: { await recorder.record($0) }
             )

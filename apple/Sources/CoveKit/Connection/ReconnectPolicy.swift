@@ -66,3 +66,40 @@ public struct BackoffPolicy: Hashable, Sendable {
         return max(0, Int(adjusted.rounded()))
     }
 }
+
+/// Heartbeat interval and probe timeout policy for hub connection liveness.
+///
+/// The watchdog cadence and dead threshold mirror desktop's `PING_MS` (20 s) and `2 * PING_MS` (40 s)
+/// in `desktop/src/main/connection.ts`.
+public struct ConnectionLivenessPolicy: Hashable, Sendable {
+    /// ABP method answered directly by the hub gateway (`backend/src/hub/gateway/gateway.ts`,
+    /// `backend/src/ops/abp-policy.ts`).
+    public static let pingMethod = "ping"
+    /// Interval between watchdog checks and `ping` probes in milliseconds (20 s, matching desktop `PING_MS`).
+    public static let defaultPingIntervalMs = 20_000
+    /// Number of silent watchdog intervals before a connected socket is declared dead (matching desktop `2 * PING_MS`).
+    public static let defaultDeadIntervalCount = 2
+    /// Silence threshold in milliseconds before tearing down a connected socket (40 s, matching desktop `2 * PING_MS`).
+    public static let defaultDeadAfterMs = defaultPingIntervalMs * defaultDeadIntervalCount
+    /// Timeout in milliseconds for the foreground `ping` probe when the app becomes active (15 s).
+    ///
+    /// The largest session snapshots are ~4 MiB and take ~9 s over a ~3.8 Mbit/s relay, with the
+    /// `ping` reply queued behind them on the hub; 15 s leaves headroom so returning to the
+    /// foreground does not drop a healthy connection mid-transfer.
+    public static let defaultForegroundProbeTimeoutMs = 15_000
+
+    public let pingIntervalMs: Int
+    public let deadAfterMs: Int
+    public let foregroundProbeTimeoutMs: Int
+
+    public init(
+        pingIntervalMs: Int = defaultPingIntervalMs,
+        deadAfterMs: Int? = nil,
+        foregroundProbeTimeoutMs: Int = defaultForegroundProbeTimeoutMs
+    ) {
+        let interval = max(0, pingIntervalMs)
+        self.pingIntervalMs = interval
+        self.deadAfterMs = max(interval, deadAfterMs ?? (interval * Self.defaultDeadIntervalCount))
+        self.foregroundProbeTimeoutMs = max(0, foregroundProbeTimeoutMs)
+    }
+}

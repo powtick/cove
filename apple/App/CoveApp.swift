@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct CoveApp: App {
     @UIApplicationDelegateAdaptor(PushNotifications.self) private var notifications
+    @Environment(\.scenePhase) private var scenePhase
     private var coordinator: AppCoordinator { notifications.coordinator }
 
     var body: some Scene {
@@ -12,6 +13,10 @@ struct CoveApp: App {
                 .preferredColorScheme(preferredScheme)
                 .task {
                     await coordinator.start()
+                }
+                .onChange(of: scenePhase) { oldPhase, newPhase in
+                    guard newPhase == .active, oldPhase != .active else { return }
+                    Task { await coordinator.resumeOnForeground() }
                 }
         }
     }

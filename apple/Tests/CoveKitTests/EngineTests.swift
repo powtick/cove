@@ -290,6 +290,7 @@ struct EngineTests {
             credential: DomainCredential(token: "cvc_test"),
             clientVersion: "0.1.0",
             transport: transport,
+            liveness: ConnectionLivenessPolicy(pingIntervalMs: 0),
             sleepMs: { _ in },
             onEvent: { event in
                 await collector.append(event)
