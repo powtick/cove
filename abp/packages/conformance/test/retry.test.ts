@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
+import { recordObject } from "@agent-bridge/adapter";
 import echo from "@agent-bridge/adapter-echo";
+import { TAKEN_TIMEOUT_MS } from "@agent-bridge/bridge";
+import { knownEvent } from "@agent-bridge/protocol";
 
 import { echoScript, World } from "../src/index.js";
 
@@ -93,19 +96,82 @@ test.each(["resume", "cancel"])("after %s an uncertain input cannot claim its fo
   if (action === "resume") expect(input("first").state).toBe("unknown");
 });
 
-test.each(["local typing", "a mismatch"])("%s ends tracking of a taken input without leaving it sending forever", async (cause) => {
+test("a taken input without a user message releases its follower at the deadline and is never retyped", async () => {
+  const { world, session, phone, desk, prompt, input } = await connected();
+  await phone.call("session/prompt", prompt("lost"));
+  await world.advance(10_000);
+  await echoScript.take!(world, session);
+  await desk.call("session/prompt", prompt("after"));
+  await world.advance(TAKEN_TIMEOUT_MS - 1);
+  expect(input("lost").state).toBe("sending");
+  expect(input("after").state).toBe("queued");
+  await world.advance(1);
+  expect(input("lost")).toMatchObject({ state: "unknown", error: { name: "taken_unmatched" } });
+  expect(phone.snapshot(session).session.queue_paused).toBeUndefined();
+  expect(input("after").state).toBe("sending");
+  expect((await world.store.readRaw(session)).filter((r) => r.label === "delivery").map(recordObject)).toEqual([{ kind: "delivery", input_id: "lost", action: "unknown" }]);
+  await echoScript.deliver!(world, session, "after");
+  await echoScript.endTurn!(world, session);
+  await echoScript.deliver!(world, session, "lost");
+  expect(phone.snapshot(session).items.map((i) => i.body)).toMatchObject([{ input_id: "after", origin: "client" }, { origin: "terminal" }]);
+  expect(await desk.call("session/prompt", prompt("lost"))).toMatchObject({ replayed: true, state: "unknown" });
+  expect(world.typed(session).match(/lost|after/g)).toEqual(["lost", "after"]);
+});
+
+test("a taken steer can match once in the next turn just before the deadline", async () => {
+  const { world, session, phone, desk, prompt, input } = await connected();
+  await echoScript.deliver!(world, session, "work");
+  await phone.call("session/steer", prompt("late"));
+  await echoScript.take!(world, session);
+  await echoScript.endTurn!(world, session);
+  await world.advance(TAKEN_TIMEOUT_MS - 1);
+  expect(input("late").state).toBe("sending");
+  await echoScript.deliver!(world, session, "late");
+  await world.advance(1);
+  expect(await desk.call("session/steer", prompt("late"))).toMatchObject({ replayed: true, state: "delivered" });
+  expect(world.typed(session).match(/late/g)).toHaveLength(1);
+  await echoScript.endTurn!(world, session);
+  await echoScript.deliver!(world, session, "late");
+  const view = phone.snapshot(session);
+  expect(view.items.map((i) => i.body)).toMatchObject([{ origin: "terminal" }, { input_id: "late", origin: "client" }, { origin: "terminal" }]);
+  const events = (await world.store.readEvents(session, view.cursor.epoch)).map(({ event }) => knownEvent(event));
+  expect(events.filter((e) => e?.type === "input_updated").map((e) => e.input.state)).toEqual(["sending", "delivered"]);
+});
+
+test("a taken input respects a longer delivery timeout and leaves another input's hold in place", async () => {
+  const { world, session, phone, prompt, input } = await connected({ delivery_timeout_ms: TAKEN_TIMEOUT_MS + 60_000 });
+  await echoScript.deliver!(world, session, "work");
+  await phone.call("session/steer", prompt("unconfirmed"));
+  await world.advance(1_000);
+  await phone.call("session/steer", prompt("taken"));
+  await echoScript.take!(world, session, "taken");
+  await world.advance(TAKEN_TIMEOUT_MS + 59_000);
+  expect(input("taken").state).toBe("sending");
+  expect(input("unconfirmed")).toMatchObject({ state: "unknown", error: { name: "timed_out" } });
+  await world.advance(1_000);
+  expect(input("taken")).toMatchObject({ state: "unknown", error: { name: "taken_unmatched" } });
+  expect(phone.snapshot(session).session.queue_paused).toEqual({ reason: "delivery_unknown", input_id: "unconfirmed" });
+});
+
+test.each(["local typing", "a mismatch"])("%s immediately invalidates a taken input without pausing the queue", async (cause) => {
   const { world, session, phone, prompt, input } = await connected();
   await phone.call("session/prompt", prompt("queued"));
   await echoScript.take!(world, session);
+  await phone.call("session/prompt", prompt("later"));
   await world.advance(90_000);
   expect(input("queued").state).toBe("sending");
   if (cause === "local typing") await world.bridge.onLocalInput(session);
   else await echoScript.deliver!(world, session, "different");
-  await world.advance(16_000);
-  expect(input("queued").state).toBe("unknown");
+  await world.settle();
+  expect(input("queued")).toMatchObject({ state: "unknown", error: { name: "taken_unmatched" } });
+  expect(phone.snapshot(session).session.queue_paused).toBeUndefined();
+  expect(input("later").state).toBe("queued");
   await echoScript.deliver!(world, session, "queued");
   expect(input("queued").state).toBe("unknown");
   expect(phone.snapshot(session).items.at(-1)?.body).toMatchObject({ origin: "terminal" });
+  await echoScript.endTurn!(world, session);
+  await world.advance(2_000);
+  expect(input("later").state).toBe("sending");
 });
 
 test("a late identical message after the match window cannot clear an uncertain input", async () => {

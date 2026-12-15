@@ -161,9 +161,15 @@ The enum is open; the fallback is `unknown`. A user sees four outcomes: in progr
 
 **Actions.** An action has the same place in the queue and the same lifetime. At the head it accepts the next user message regardless of text. The adapter chooses its keys or command, so the bridge knows only its label.
 
-**Queued steering.** A queue acknowledgement can precede an earlier user line. It reserves the earliest matching input still awaiting acceptance, once per acknowledgement, without consuming any candidate. In Claude Code, `queue-operation(enqueue)` stops the delivery timeout and the age limit. The input stays `sending` even during a long tool call. If local typing or a mismatched user message invalidates an accepted candidate, its delivery timer starts again so the input can become `unknown`. When it joins the turn (`queued_command`) or becomes the next turn's user line, the decoder emits the `user_message` with the right `turn` and `delivery`, and the input becomes `delivered`.
+**Queued steering.** A queue acknowledgement can precede an earlier user line. It reserves the earliest matching input still awaiting acceptance, once per acknowledgement, without consuming any candidate. For example, Claude Code reports `queue-operation(enqueue)` before a steer joins the turn (`queued_command`) or becomes the next turn's user line. The bridge keeps waiting across a turn boundary. A match delivers the input once with the recorded `turn` and `delivery`.
 
-**Timeout.** When there is neither a match nor evidence of acceptance by `delivery_timeout_ms` (default 15 000) after typing, the input becomes `unknown`. A late match while the candidate is still eligible changes it to `delivered`. The bridge records uncertainty and cancellation in the raw journal so the decoder can apply the same rules on replay.
+**Delivery deadlines.** The bridge uses its own clock for both waits.
+
+- Without a match or evidence of acceptance by `delivery_timeout_ms` (default 15 000) after typing, the input becomes `unknown` with error name `timed_out` and pauses the queue. A late match while the candidate is still eligible changes it to `delivered`.
+- The first `taken` from the decoder suspends the candidate's age limit and replaces the ordinary deadline. The input stays `sending` for up to 10 minutes from that acknowledgement, or `delivery_timeout_ms` if longer. Repeated acknowledgements do not extend the wait.
+- If the decoder reports `unmatched` (local typing or a different user message consumed the candidate), the bridge immediately marks the taken input `unknown` with error name `taken_unmatched`. It does the same at the first tick at or past the deadline if the input is still `sending`. This outcome leaves the queue free to advance when the agent is ready and preserves any other hold.
+
+The bridge records uncertainty and cancellation in the raw journal so the decoder can apply the same rules on replay. Becoming `unknown` ends the suspension of the age limit. It never restores an invalidated candidate.
 
 **Uncertain inputs are not resent.** A retry keeps the original id. A second terminal write could start another turn. An `unknown` input stays unconfirmed until the agent supplies evidence of delivery.
 
@@ -185,14 +191,14 @@ Every accepted `input_id` ends as exactly one `user_message`, or stays `failed`,
 The bridge holds the queue, not the agent. Every client sees the same queued inputs and positions.
 
 - While the agent is busy, a prompt with `when_busy: "queue"` becomes `queued` in the bridge's pending list. While the queue holds inputs and is not paused, new prompts go to its end even if the agent looks free, so the order holds.
-- The bridge sends the head of the queue when the turn has ended, the input box is free, no dialog is on screen, no interaction is open, nobody types at the local terminal, and no other input or step machine runs. It sends the next one only after the previous one is delivered.
+- The bridge sends the head of the queue when the turn has ended, the input box is free, no dialog is on screen, no interaction is open, nobody types at the local terminal, and no other input or step machine runs. The next input waits for delivery or for the bridge to [settle a taken input](#delivery-and-idempotency) as `unknown` with `taken_unmatched`.
 - The queue **pauses**, and `Session.queue_paused.reason` says why:
 
 | Reason | When |
 | --- | --- |
 | `interrupted` | A client interrupted the turn. |
 | `send_failed` | An input became `failed`. |
-| `delivery_unknown` | An input became `unknown`. |
+| `delivery_unknown` | An input became `unknown` for any reason except `taken_unmatched`. |
 | `restarted` | The bridge restarted. |
 | `exited` | The agent process exited. |
 

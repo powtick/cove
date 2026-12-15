@@ -111,7 +111,7 @@ export class InputLedger {
   }
 
   #add(message: ClientMessage, text: string | undefined, expiresAt: number): void {
-    // A new write after the client resumed the queue ends late matching for uncertain writes.
+    // A new write ends late matching for uncertain writes.
     for (let i = this.#pending.length - 1; i >= 0; i--) {
       if (this.#pending[i]!.state === "unknown") this.#pending.splice(i, 1);
     }

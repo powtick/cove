@@ -406,7 +406,7 @@ export function echoDecoder(name: string): Decoder {
       case "title":
         return typeof value.text === "string" ? { events: [{ type: "session_updated", patch: { title: value.text, title_source: "agent" } }] } : { events: [] };
       case "queued": {
-        // Taken while working, recorded as a user message later: the input it belongs to is no longer at risk of timing out.
+        // The agent accepted this input before recording its user message.
         const taken = typeof value.text === "string" ? ledger.taken(value.text) : undefined;
         return taken ? { events: [], taken: [taken.input_id] } : { events: [] };
       }

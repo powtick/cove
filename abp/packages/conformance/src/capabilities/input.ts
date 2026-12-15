@@ -75,22 +75,25 @@ export const inputCases: CapabilityCase[] = [
 
   define({
     card: "session.prompt@1",
-    title: "evidence that the agent took the input stops the delivery timeout: it stays sending until its user message arrives",
+    title: "a taken input stays sending past the 15 s timeout and is delivered when its user message arrives at 20 s",
     needs: ["deliver", "take"],
     run: async (ctx) => {
       const { world, script } = ctx;
       const session = await script.start(world);
       const phone = await world.connect("phone");
       await phone.subscribe(session);
-      await phone.call("session/prompt", { session, input_id: "in-1", parts: text("later, please") });
+      const prompt = { session, input_id: "in-1", parts: text("later, please") };
+      await phone.call("session/prompt", prompt);
       await script.take!(world, session);
       await world.advance(20_000);
       const input = phone.snapshot(session).inputs.find((i) => i.id === "in-1");
       equal([input?.state, phone.snapshot(session).session.queue_paused], ["sending", undefined], "still sending, the queue not paused");
       await script.deliver!(world, session);
-      equal(phone.snapshot(session).inputs, [], "delivered");
-      const message = phone.snapshot(session).items.find((i) => (i.body as { input_id?: string }).input_id === "in-1");
-      check(message !== undefined, "its user message");
+      const receipt = (await phone.call("session/prompt", prompt)) as InputReceipt;
+      equal([receipt.state, receipt.replayed], ["delivered", true], "delivered receipt");
+      equal(phone.snapshot(session).inputs, [], "nothing pending");
+      const messages = phone.snapshot(session).items.filter((i) => (i.body as { input_id?: string }).input_id === "in-1");
+      equal(messages.length, 1, "one user message");
     },
   }),
 

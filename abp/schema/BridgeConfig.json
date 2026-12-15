@@ -223,7 +223,7 @@
       "maximum": 9007199254740991
     },
     "delivery_timeout_ms": {
-      "description": "An input not confirmed this long after typing becomes `unknown`. Default 15 000.",
+      "description": "Time to confirm or accept an input after typing. Default 15 000. After acceptance the bridge waits up to 10 minutes or this interval if longer for a match.",
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
