@@ -63,11 +63,15 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           "running",
         );
         if (name === "commands-list") {
+          // The running-terminal footer already mentions /ps and /stop before the menu opens.
+          await r.ready();
           r.type("/");
-          await r.waitScreen(/\/ps|\/stop|\/model/);
+          await r.waitScreen(/^› \/ *$/m);
+          await r.quiet();
           await r.snap("commands");
           r.keys("escape");
           r.keys("ctrl+u");
+          await r.waitScreenGone(/^› \//m);
           await r.ready();
           await ps(r);
         }
