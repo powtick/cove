@@ -83,6 +83,8 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await count(r, "SubagentStart");
       await r.snap("grandchild");
       await count(r, "SubagentStop");
+      // Both children can be done while the parent is still reporting their result.
+      await r.ready();
     }),
     ...["parallel", "interrupt"].map((mode) =>
       capture(`subagent-${mode}`, "Two children, one finishes while the other remains active.", async (r) => {

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { RecordKit, Run } from "../../../tools/dev/src/record/profile.js";
+import { recordProfiles } from "../../../tools/dev/src/record/profiles.js";
 import { backgroundScenarios } from "./background-record.js";
 
 test("the /ps footer alone cannot open the recorded command list or confirm the slash was cleared", async () => {
@@ -39,4 +40,25 @@ test("the /ps footer alone cannot open the recorded command list or confirm the 
   } as unknown as Run;
   await scripts.find((s) => s.name === "commands-list")!.run(run);
   expect(actions).toEqual(["/", "open", "commands", "escape", "ctrl+u", "closed", "/ps", "ps"]);
+});
+
+test("a nested recording leaves the parent time to report after the last child stops", async () => {
+  const profile = (await recordProfiles()).find((p) => p.adapter.id === "codex")!;
+  const steps: string[] = [];
+  const run = {
+    agent: { dialect: {} },
+    launch() {},
+    ready: () => steps.push("ready"),
+    snap: (name: string) => steps.push(name),
+    submit() {},
+    rec: {
+      hooks: ["SubagentStart", "SubagentStart", "SubagentStop", "SubagentStop"].map((event) => ({ event })),
+      until(_what: string, found: () => boolean) {
+        expect(found()).toBe(true);
+      },
+    },
+    exitOrKill: () => steps.push("exit"),
+  } as unknown as Run;
+  await profile.scenarios!.find((s) => s.name === "subagent-nested")!.run(run);
+  expect(steps.slice(-4)).toEqual(["grandchild", "ready", "final", "exit"]);
 });
