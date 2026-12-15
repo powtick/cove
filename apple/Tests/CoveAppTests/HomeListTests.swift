@@ -57,7 +57,7 @@ final class HomeListTests: XCTestCase {
             dotState: .none, openedAt: time, lastActivityAt: time)
         for selected in [false, true] {
             let row = SessionListRow(
-                entry: entry, timeText: "", isRenaming: false, renameDraft: .constant(""), isSelected: selected,
+                entry: entry, isRenaming: false, renameDraft: .constant(""), isSelected: selected,
                 onOpen: {}, onStartRename: {}, onCommitRename: {}, onNewHere: {}, online: true, onClose: {})
             XCTAssertEqual(row.titleColor, CoveTheme.Colors.text2, "Idle title with selection = \(selected)")
         }
@@ -153,7 +153,7 @@ final class HomeListTests: XCTestCase {
         let rows = HomeListRow.build(
             tree: tree, coordinator: coordinator, isSearching: false, searchQuery: "",
             isArchiveExpanded: domain.archiveExpanded, expanded: tree.expansion(saved: [:], revealing: target).values,
-            order: [], now: Date(timeIntervalSince1970: 0))
+            order: [])
         func frame(_ name: String, matching predicate: (HomeListRow) -> Bool) throws -> CGRect {
             let index = try XCTUnwrap(rows.firstIndex(where: predicate), "Missing \(name) row")
             let path = IndexPath(item: index, section: 0)

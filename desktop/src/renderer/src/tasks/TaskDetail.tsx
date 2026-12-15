@@ -251,7 +251,9 @@ function Runs({ task }: { task: Task }) {
           {task.runs.map((r, i) => {
             const body = (
               <>
-                <ResultDot result={r.result} />
+                <span className="flex size-spin shrink-0 items-center justify-center">
+                  <ResultDot result={r.result} />
+                </span>
                 <span className="w-label shrink-0 text-text2">{runTime(r.at, task.tz, lang)}</span>
                 <span className={`min-w-0 flex-1 truncate ${r.result === "failed" ? "text-err" : "text-text"}`} title={resultText(r)}>
                   {resultText(r)}

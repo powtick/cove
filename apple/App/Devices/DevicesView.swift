@@ -198,13 +198,8 @@ struct DevicesView: View {
                 HStack(spacing: CoveTheme.Space.s1) {
                     ForEach(installedAgents, id: \.agent) { agent in
                         let dimmed = agent.login.state == .required || agent.login.state == .expired
-                        AgentMarkView(
-                            agentID: agent.agent,
-                            dotState: .none,
-                            size: CoveTheme.Size.iconSm,
-                            showDot: false
-                        )
-                        .opacity(dimmed ? CoveTheme.Opacity.idle : 1)
+                        AgentMarkView(agentID: agent.agent, size: CoveTheme.Size.iconSm)
+                            .opacity(dimmed ? CoveTheme.Opacity.idle : 1)
                     }
                 }
                 .accessibilityElement(children: .ignore)

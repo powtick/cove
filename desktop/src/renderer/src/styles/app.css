@@ -742,11 +742,9 @@ main[data-scrolled] > .title-bar {
   background: var(--color-ring);
 }
 
-/* Agent mark: the agent's logo; a status dot sits on the lower right, cut out of the logo (a ring of
-   whatever is behind) so it stays apart from the brand colors. */
+/* Agent mark: the agent's logo, never carrying state (that is at the row's end, foundations §Icons and marks). A seen
+   session's logo, and one whose machine or hub is out of reach, fades in its own colors. */
 .mark {
-  --dot-center: calc(var(--spacing-mark) - var(--spacing-dot) / 2 + 1px);
-  --dot-cut: calc(var(--spacing-dot) / 2 + var(--spacing-dot-ring));
   color: var(--color-text);
 }
 
@@ -755,18 +753,8 @@ main[data-scrolled] > .title-bar {
   color: var(--color-mark-fg);
 }
 
-.mark[data-dot] > .mark-face {
-  mask: radial-gradient(circle at var(--dot-center) var(--dot-center), transparent var(--dot-cut), black calc(var(--dot-cut) + 0.5px));
-}
-
-.mark[data-attention="idle"] > .mark-face {
+.mark[data-quiet] {
   opacity: var(--opacity-idle);
-}
-
-.mark > .dot {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
 }
 
 .dot {
@@ -784,12 +772,19 @@ main[data-scrolled] > .title-bar {
   background: var(--color-err);
 }
 
-.dot[data-attention="working"] {
-  background: var(--color-run);
+.dot[data-attention="done"] {
+  background: var(--color-ok);
 }
 
-.dot[data-attention="done"] {
-  box-shadow: inset 0 0 0 var(--spacing-dot-ring) var(--color-done);
+/* Running is the one state that is not a dot: a three-quarter arc turning (foundations §Colors “Running must move”). */
+.dot[data-attention="working"],
+.dot[data-result="running"] {
+  width: var(--spacing-spin);
+  height: var(--spacing-spin);
+  border: var(--spacing-dot-ring) solid var(--color-run);
+  border-left-color: transparent;
+  /* motion: Running spinner */
+  animation: spin var(--duration-spin) linear infinite;
 }
 
 /*
@@ -933,8 +928,8 @@ main[data-scrolled] > .title-bar {
 }
 
 /* Running, it moves (foundations §Colors “Running must move”): the working line's words carry a highlight sweeping
-   left to right; a running session's dot in the sidebar and the rail breathes. The amber “Needs you” dot
-   never moves. With reduced motion both stand still (the words in text2, the dot solid). */
+   left to right, and every running mark turns (the arc above). The dots never move. With reduced motion both stand
+   still (the words in text2, the arc where it is). */
 .shimmer {
   background: linear-gradient(90deg, var(--color-text2) 35%, var(--color-text) 50%, var(--color-text2) 65%) 0 0 / 300% 100%;
   background-clip: text;
@@ -953,19 +948,7 @@ main[data-scrolled] > .title-bar {
   }
 }
 
-.tree-scroll .dot[data-attention="working"],
-nav .rail-item .dot[data-attention="working"] {
-  /* motion: Running dot */
-  animation: breathe var(--duration-breathe) linear infinite;
-}
-
-@keyframes breathe {
-  50% {
-    opacity: var(--opacity-breathe);
-  }
-}
-
-/* The one spinner (states §3, its exception): before “… Offline, reconnecting” on the new-session page; still under reduced motion. */
+/* The reconnect spinner (states §3, its exception): before “… Offline, reconnecting” on the new-session page; still under reduced motion. */
 .spin {
   display: block;
   width: var(--spacing-icon-sm);
@@ -990,8 +973,8 @@ nav .rail-item .dot[data-attention="working"] {
     color: var(--color-text2);
   }
 
-  .tree-scroll .dot[data-attention="working"],
-  nav .rail-item .dot[data-attention="working"],
+  .dot[data-attention="working"],
+  .dot[data-result="running"],
   .spin {
     animation: none;
   }
@@ -1006,24 +989,10 @@ nav .rail-item .dot[data-attention="working"] {
   background: var(--color-err);
 }
 
-.dot[data-result="running"] {
-  background: var(--color-run);
-}
-
 .dot[data-result="skipped"],
 .dot[data-result="offline"],
 .dot[data-attention="offline"] {
   box-shadow: inset 0 0 0 var(--spacing-dot-ring) var(--color-text3);
-}
-
-/* A session whose machine or hub cannot be reached: its state is unknown, the dot goes hollow. */
-.mark[data-conn="offline"] > .dot {
-  background: none;
-  box-shadow: inset 0 0 0 var(--spacing-dot-ring) var(--color-text3);
-}
-
-.mark[data-conn="offline"] > .mark-face {
-  opacity: var(--opacity-idle);
 }
 
 /* Preserve the xs shadow inside each track. The controls themselves clear every edge. */

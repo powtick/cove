@@ -63,7 +63,7 @@ struct SessionDetailView: View {
                     VStack(spacing: 0) {
                         HStack(spacing: CoveTheme.Space.tight) {
                             AgentMarkView(
-                                agentID: model.header.agentID, dotState: model.displayDotState, size: markSize)
+                                agentID: model.header.agentID, state: model.displayDotState, size: markSize)
                             Text(verbatim: displayTitle)
                                 .font(CoveTheme.Typography.headline)
                             Image(systemName: "chevron.down")

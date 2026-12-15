@@ -70,50 +70,38 @@ struct CommandCopyRow: View {
     }
 }
 
-/// Status dot following Cove's semantic palette (`design/foundations.md` color tokens).
+/// A status mark in Cove's semantic palette (foundations §Colors): running the turning `RunningSpinner`, always at
+/// `spin` whatever `size` says; needs you, error and done-unseen solid dots (`wait`, `err`, `ok`); unknown state a
+/// hollow `text3` ring; idle draws nothing.
 struct StatusDotView: View {
     let state: SessionDotState
     let size: CGFloat
-    let cutoutColor: Color?
+    @ScaledMetric(relativeTo: .body) private var spinSize = CoveTheme.Size.spin
 
-    init(state: SessionDotState, size: CGFloat = CoveTheme.Size.dot, cutoutColor: Color? = nil) {
+    init(state: SessionDotState, size: CGFloat = CoveTheme.Size.dot) {
         self.state = state
         self.size = size
-        self.cutoutColor = cutoutColor
     }
 
     var body: some View {
-        if state != .none {
-            ZStack {
-                if let cutoutColor {
-                    Circle()
-                        .fill(cutoutColor)
-                        .frame(
-                            width: size + CoveTheme.Size.dotRing * 2,
-                            height: size + CoveTheme.Size.dotRing * 2
-                        )
-                }
-                if state == .offline {
-                    Circle()
-                        .strokeBorder(CoveTheme.Colors.text3, lineWidth: CoveTheme.Size.selectedStroke)
-                        .frame(width: size, height: size)
-                } else {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: size, height: size)
-                }
-            }
-            .accessibilityHidden(true)
-        }
-    }
-
-    private var dotColor: Color {
         switch state {
-        case .waiting: CoveTheme.Colors.wait
-        case .error: CoveTheme.Colors.err
-        case .unread: CoveTheme.Colors.done
-        case .running: CoveTheme.Colors.run
-        case .offline, .none: CoveTheme.Colors.text3
+        case .none:
+            EmptyView()
+        case .running:
+            RunningSpinner(size: spinSize)
+        case .offline:
+            Circle()
+                .strokeBorder(CoveTheme.Colors.text3, lineWidth: CoveTheme.Size.selectedStroke)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        case .waiting, .error, .unread:
+            Circle()
+                .fill(
+                    state == .waiting
+                        ? CoveTheme.Colors.wait : state == .error ? CoveTheme.Colors.err : CoveTheme.Colors.ok
+                )
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
         }
     }
 }

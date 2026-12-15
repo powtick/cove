@@ -16,14 +16,16 @@
   max-width: min(80%, calc(100% - 3 * var(--spacing-act) - var(--spacing)));
 }
 
-/* Background status marks keep the same cutout as the marks in the sidebar. */
+/* A background item's status sits in a cutout at its group icon's corner; running spins there at dot size. */
 .work-glyph[data-state] > svg {
   --cut: calc(var(--spacing-dot) / 2 + var(--spacing-dot-ring));
   mask: radial-gradient(circle at calc(100% - var(--spacing-dot) / 2 + 1px) calc(100% - var(--spacing-dot) / 2 + 1px), transparent var(--cut), black calc(var(--cut) + 0.5px));
 }
-.work-glyph > .dot {
+.work-glyph > .dot[data-attention] {
   right: -1px;
   bottom: -1px;
+  width: var(--spacing-dot);
+  height: var(--spacing-dot);
 }
 .work-name {
   flex-shrink: 0;

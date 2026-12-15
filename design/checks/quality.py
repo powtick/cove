@@ -184,10 +184,9 @@ TEXT_CONTRAST = "(row, name) => {" + COMPOSITED_COLORS + """
 }"""
 
 ROW_CONTRAST = "row => {" + COMPOSITED_COLORS + """
-  const title = row.querySelector('.truncate'), time = row.querySelector('.tabular-nums');
-  return {title: ratio(title), time: ratio(time), selected: row.getAttribute('aria-selected') === 'true',
-    primary: getComputedStyle(title).color === token('text'), secondary: getComputedStyle(time).color === token('text2'),
-    bg: pixel(time,false), ink: pixel(time,true)};
+  const title = row.querySelector('.truncate');
+  return {title: ratio(title), selected: row.getAttribute('aria-selected') === 'true',
+    primary: getComputedStyle(title).color === token('text'), bg: pixel(title,false), ink: pixel(title,true)};
 }"""
 
 DESK_SHADOW = """(sel) => { const e = document.querySelector(sel); if (!e) return null;
@@ -200,9 +199,9 @@ DESK_PLACEHOLDERS = "() => [...document.querySelectorAll('[placeholder]')].filte
 DESK_SAID = """(s) => { const text = document.body.innerText + '\\n' + [...document.querySelectorAll('[placeholder]')].map((e) => e.getAttribute('placeholder')).join('\\n');
   return text.split(s).length - 1; }"""
 
-# The running animations on the working line and on a working dot in the session list, as durations.
+# The running animations on the working line and on a running mark in the session list, as durations.
 DESK_MOTION = """(() => { const run = (sel) => { const e = document.querySelector(sel); return e ? e.getAnimations().map((a) => Math.round(a.effect.getComputedTiming().duration)) : null; };
-  return { shimmer: run('main [data-working] .shimmer'), dot: run('.tree-scroll .dot[data-attention=working]') }; })()"""
+  return { shimmer: run('main [data-working] .shimmer'), spin: run('.tree-scroll .dot[data-attention=working]') }; })()"""
 
 # The open menu: its max height against min(menu-max, 50vh), whether it scrolls inside, and its distance from the window's edges.
 DESK_MENU = """(() => { const m = document.querySelector('.menu-popup'); if (!m) return null; const s = getComputedStyle(m); const r = m.getBoundingClientRect();
@@ -414,7 +413,7 @@ async def desktop_screens(browser, base: str, ok) -> None:
         (hub, line, machine),
     )
 
-    # Q10 working (motion): the working row's shimmer cycles every 2 seconds, the running dot in the session list breathes every 2.4; the system's Reduce Motion stops both
+    # Q10 working (motion): the working row's shimmer cycles every 2 seconds, the running mark in the session list turns once every 0.9; the system's Reduce Motion stops both
     runs = {}
     pg = await open_desktop(browser, base, "theme=dark")
     for reduce in (False, True):
@@ -424,8 +423,8 @@ async def desktop_screens(browser, base: str, ok) -> None:
         runs[reduce] = await pg.evaluate(DESK_MOTION)
     await pg.close()
     ok(
-        "Q10 the desktop working row's shimmer cycles every 2 seconds and the running dot in the session list breathes every 2.4; Reduce Motion stops both",
-        runs == {False: {"shimmer": [tokens["duration"]["shimmer"]], "dot": [tokens["duration"]["breathe"]]}, True: {"shimmer": [], "dot": []}},
+        "Q10 the desktop working row's shimmer cycles every 2 seconds and the running mark in the session list turns every 0.9; Reduce Motion stops both",
+        runs == {False: {"shimmer": [tokens["duration"]["shimmer"]], "spin": [tokens["duration"]["spin"]]}, True: {"shimmer": [], "spin": []}},
         runs,
     )
 

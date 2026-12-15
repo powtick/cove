@@ -21,10 +21,9 @@
   --color-on-accent: #0D0E11;
   --color-accent-fill: rgba(255, 255, 255, 0.10);
   --color-knob: #FFFFFF;
-  --color-run: #9BA0A8;
+  --color-run: #E6E8EB;
   --color-wait: #F0A93B;
   --color-err: #F2685A;
-  --color-done: #E6E8EB;
   --color-mark-fg: #C9CCD2;
   --color-scrim: rgba(0, 0, 0, 0.48);
   --color-glass: rgba(36, 37, 41, 0.72);
@@ -112,6 +111,7 @@
   --spacing-mark: 16px;
   --spacing-dot: 6px;
   --spacing-dot-ring: 1.5px;
+  --spacing-spin: 10px;
   --spacing-icon: 14px;
   --spacing-icon-sm: 12px;
   --spacing-hit: 28px;
@@ -206,7 +206,6 @@
   --radius-bubble: 16px;
   --radius-group: 26px;
   --opacity-idle: 0.45;
-  --opacity-breathe: 0.45;
   --opacity-unsent: 0.6;
   --stroke-icon: 1.75;
   --stroke-selected: 1.5;
@@ -216,7 +215,6 @@
   --duration-enter: 180ms;
   --duration-exit: 120ms;
   --duration-shimmer: 2000ms;
-  --duration-breathe: 2400ms;
   --duration-spin: 900ms;
   --delay-load: 300ms;
   --delay-show: 1500ms;
@@ -297,10 +295,9 @@
   --color-on-accent: #FFFFFF;
   --color-accent-fill: rgba(12, 16, 24, 0.06);
   --color-knob: #FFFFFF;
-  --color-run: #4A4E56;
+  --color-run: #0D0E11;
   --color-wait: #C47406;
   --color-err: #D0392B;
-  --color-done: #0D0E11;
   --color-mark-fg: #4A4E56;
   --color-scrim: rgba(12, 16, 24, 0.18);
   --color-glass: rgba(250, 250, 251, 0.72);
@@ -371,6 +368,7 @@
   --spacing-mark-hero: 44px;
   --spacing-dot: 8px;
   --spacing-dot-ring: 2px;
+  --spacing-spin: 13px;
   --spacing-icon: 18px;
   --spacing-icon-sm: 16px;
   --spacing-hit: 44px;

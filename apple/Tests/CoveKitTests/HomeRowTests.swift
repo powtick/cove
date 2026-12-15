@@ -9,7 +9,7 @@ struct HomeRowTests {
         #expect(session.menuActions(online: false) == [.rename, .copyID, .close])
     }
 
-    @Test func aCollapsedBranchShowsItsLeadSessionsTimeOnlyWhileIdle() {
+    @Test func aCollapsedBranchShowsItsLeadSessionsStateAndNothingWhenIdle() {
         func entry(_ id: String, _ dot: SessionDotState, since: String) -> SessionListEntry {
             SessionListEntry(
                 scopedID: ScopedSessionID(domainID: "d", sessionID: id), deviceID: "n", deviceName: "Mac",
@@ -24,12 +24,11 @@ struct HomeRowTests {
         let idle = branch([
             entry("a", .none, since: "2026-12-10T08:00:00Z"), entry("b", .none, since: "2026-12-11T08:00:00Z"),
         ])
-        #expect(idle.collapsedSince == "2026-12-11T08:00:00Z")
+        #expect(idle.collapsedDotState == .none)
         let busy = branch([
             entry("a", .none, since: "2026-12-11T09:00:00Z"), entry("b", .running, since: "2026-12-10T08:00:00Z"),
         ])
         #expect(busy.collapsedDotState == .running)
-        #expect(busy.collapsedSince == nil)
-        #expect(branch([]).collapsedSince == nil)
+        #expect(branch([]).collapsedDotState == .none)
     }
 }

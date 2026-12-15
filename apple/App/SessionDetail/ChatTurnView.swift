@@ -350,7 +350,7 @@ struct ChatTurnView: View {
     }
 }
 
-/// The last line while a turn runs (components §6“Running”): a solid dot, what it is doing and the time, with a
+/// The last line while a turn runs (components §6“Running”): the running spinner, what it is doing and the time, with a
 /// highlight sweeping over the words (still, in `text2`, with Reduce Motion).
 struct WorkingStatusRow: View {
     let detail: String?

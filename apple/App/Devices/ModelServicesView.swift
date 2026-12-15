@@ -69,7 +69,7 @@ struct ModelServicesView: View {
 
     private func providerLabel(_ provider: Provider) -> some View {
         HStack(alignment: .center, spacing: CoveTheme.Space.s1) {
-            AgentMarkView(agentID: provider.agent, showDot: false)
+            AgentMarkView(agentID: provider.agent)
             ViewThatFits(in: .horizontal) {
                 HStack {
                     Text(verbatim: provider.name).fixedSize()

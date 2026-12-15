@@ -23,7 +23,7 @@ const MARKS = 4;
  * Devices a red dot while the domain's devices are in error (modules §4“status”). A domain that cannot be used
  * lights none (its states are not known). With the sidebar folded away and
  * the sessions module on screen, the sessions waiting on you or in error follow under a hairline as their
- * own logos (one click opens one), so nothing that needs you hides. The window controls' row is above it:
+ * own logos, each with its dot at the top right (one click opens one), so nothing that needs you hides. The window controls' row is above it:
  * the rail starts under that row, and a hairline down its right edge parts it from the sidebar.
  */
 export function Rail({ onPick }: { onPick?: () => void }) {
@@ -81,7 +81,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
       {folded && urgent.length > 0 && (
         <section aria-label={t("nav.needsYou", { n: urgent.length })} className="mt-1 flex flex-col items-center gap-tight border-t border-hair pt-1">
           {urgent.slice(0, MARKS).map(({ session }) => (
-            <RailButton key={session.id} name={session.title} selected={openId === session.id} onClick={() => openSession(session.id)}>
+            <RailButton key={session.id} name={session.title} dot={attentionOf(session)} selected={openId === session.id} onClick={() => openSession(session.id)}>
               <AgentMark agent={session.agent} attention={attentionOf(session)} />
             </RailButton>
           ))}

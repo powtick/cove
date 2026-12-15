@@ -152,24 +152,27 @@ private enum ShimmerBand {
     static let mid: Double = 0.5
 }
 
-/// A running session's dot breathes (foundations §Colors “Running must move”, motion “Running dot”): opacity between
-/// `opacity.breathe` and 1 every `duration.breathe`; still with Reduce Motion.
-struct BreathingModifier: ViewModifier {
-    let active: Bool
+/// Running is a three-quarter arc turning once per `duration.spin` in `run` (foundations §Colors “Running must move”,
+/// motion “Running spinner”); a still arc with Reduce Motion.
+struct RunningSpinner: View {
+    let size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    func body(content: Content) -> some View {
-        if active && !reduceMotion {
-            // motion: Running dot
-            TimelineView(.animation) { context in
-                let cycle = CoveTheme.Motion.breathe
-                let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle) / cycle
-                let low = CoveTheme.Opacity.breathe
-                content.opacity(low + (1 - low) * (0.5 + 0.5 * cos(2 * .pi * phase)))
-            }
-        } else {
-            content
+    var body: some View {
+        // motion: Running spinner
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let turn = CoveTheme.Motion.spin
+            let phase =
+                reduceMotion
+                ? 0 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: turn) / turn
+            Circle()
+                .inset(by: CoveTheme.Size.dotRing / 2)
+                .trim(from: 0, to: 0.75)
+                .stroke(CoveTheme.Colors.run, lineWidth: CoveTheme.Size.dotRing)
+                .frame(width: size, height: size)
+                .rotationEffect(.degrees(360 * phase))
         }
+        .accessibilityHidden(true)
     }
 }
 

@@ -84,7 +84,7 @@ Rules as global:
 
 Samples in `design/fixtures/tasks.json`, time rules in `design/fixtures/schedule.js` (shared by both ends and tests). Both ends list only the current domain's tasks (§1 “Domain”), without grouping by domain; new tasks are created in the current domain.
 
-**List row**: one row. Agent mark (the terminal mark for a terminal) + name (truncated) + a short rule at the row end (“Weekdays 09:00”, “Sat 18:00”, “Every hour”, “12/8 10:00”, in the same type as sidebar session row-end times). No second row, no next run or time zone. Normal ones draw no dot, only three cases show: the latest run failed (red dot at the row end), running (a `run` grey dot at the row end), paused (the whole row faded, a pause icon at the row end; a paused task isn't marked red even if its latest run failed).
+**List row**: one row. Agent mark (the terminal mark for a terminal) + name (truncated) + a short rule at the row end (“Weekdays 09:00”, “Sat 18:00”, “Every hour”, “12/8 10:00”). No second row, no next run or time zone. Normal ones draw no dot, only three cases show: the latest run failed (red dot at the row end), running (the running spinner at the row end), paused (the whole row faded, a pause icon at the row end; a paused task isn't marked red even if its latest run failed).
 
 When paused the task name uses `text2` and the row-end text `text3`, also `text2` when the row is filled. Keep the text opaque so the [composited contrast](foundations.md#colors) reaches 4.5:1.
 
@@ -101,7 +101,7 @@ When paused the task name uses `text2` and the row-end text `text3`, also `text2
 - **Latest failure**: only when the latest run failed and the task isn't paused. A card with the normal background, a red dot + “Latest failure” + the reason in red, the time at the row end. This is the only place a failure is marked red.
 - **Time**: clock icon + the rule; below it the concrete times of the next three.
 - **Action**: looks like the input fields in the create form (read-only): a row above with agent, device, and folder (written when “A new worktree each time”), with the permission mode and model on the right; below the first message's text and attachments. A terminal writes the command to run. Sending to an existing session writes the session title (tappable) and the message text.
-- **Run history**: group name “Run history”, the count at the row end. Newest first, each row a result dot + result + that run's session title + time: running (a `run` grey dot), succeeded (an `ok` green dot), failed (a red dot, the text in body color “Failed: reason”), skipped (a hollow dot “Skipped”, the previous run still running). A row with a session is tappable and opens that run's session.
+- **Run history**: group name “Run history”, the count at the row end. Newest first, each row a result dot + result + that run's session title + time: running (the running spinner), succeeded (an `ok` green dot), failed (a red dot, the text in body color “Failed: reason”), skipped (a hollow dot “Skipped”, the previous run still running). A row with a session is tappable and opens that run's session.
 - No modified time written.
 
 **Run rules**:

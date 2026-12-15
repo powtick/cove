@@ -241,21 +241,19 @@ struct BackgroundSymbol: View {
             .foregroundStyle(CoveTheme.Colors.text2)
             .overlay(alignment: .bottomTrailing) {
                 if let dot {
-                    Circle().fill(color(dot))
-                        .frame(width: dotSize, height: dotSize)
-                        .background(Circle().fill(ring).padding(-CoveTheme.Size.dotRing))
-                        .offset(x: CoveTheme.Size.hairline, y: CoveTheme.Size.hairline)
+                    Group {
+                        if dot == .running {
+                            RunningSpinner(size: dotSize)
+                        } else {
+                            Circle().fill(dot == .waiting ? CoveTheme.Colors.wait : CoveTheme.Colors.err)
+                                .frame(width: dotSize, height: dotSize)
+                        }
+                    }
+                    .background(Circle().fill(ring).padding(-CoveTheme.Size.dotRing))
+                    .offset(x: CoveTheme.Size.hairline, y: CoveTheme.Size.hairline)
                 }
             }
             .accessibilityHidden(true)
-    }
-
-    private func color(_ dot: BackgroundEntry.Dot) -> Color {
-        switch dot {
-        case .running: CoveTheme.Colors.run
-        case .waiting: CoveTheme.Colors.wait
-        case .error: CoveTheme.Colors.err
-        }
     }
 }
 

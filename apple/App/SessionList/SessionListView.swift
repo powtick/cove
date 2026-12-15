@@ -259,21 +259,18 @@ struct SessionListView: View {
                 }, remove: { reorder.actions.confirming = repo }, removing: reorder.actions.removing.contains(repo.id)
             )
 
-        case .branch(let branch, let expanded, let timeText):
-            branchRow(
-                branch: branch, expanded: expanded,
-                timeText: timeText)
+        case .branch(let branch, let expanded):
+            branchRow(branch: branch, expanded: expanded)
 
-        case .session(let session, let timeText):
-            sessionRow(session: session, timeText: timeText)
+        case .session(let session):
+            sessionRow(session: session)
 
         case .archiveHeader(let count):
             archiveHeaderRow(count: count)
 
-        case .archivedSession(let entry, let timeText):
+        case .archivedSession(let entry):
             ArchivedSessionRow(
                 entry: entry,
-                timeText: timeText,
                 onOpen: { open(entry) },
                 onRestore: {
                     Task {
@@ -322,14 +319,11 @@ struct SessionListView: View {
         .buttonStyle(.coveListRow)
     }
 
-    private func branchRow(
-        branch: BranchGroup, expanded: Bool, timeText: String?
-    ) -> some View {
+    private func branchRow(branch: BranchGroup, expanded: Bool) -> some View {
         BranchHeaderRow(
             branch: branch,
             isExpanded: expanded,
             online: coordinator.deviceAvailable(domainID: branch.domainID, deviceID: branch.deviceID),
-            collapsedTimeText: timeText,
             onToggle: { toggle(branch.id, open: expanded) },
             onNewSessionOnBranch: {
                 onOpenNewSession(
@@ -340,10 +334,9 @@ struct SessionListView: View {
         )
     }
 
-    private func sessionRow(session: SessionListEntry, timeText: String) -> some View {
+    private func sessionRow(session: SessionListEntry) -> some View {
         SessionListRow(
             entry: session,
-            timeText: timeText,
             isRenaming: renamingSessionID == session.scopedID,
             renameDraft: $renameDraft,
             isSelected: selectedSession == session.scopedID,

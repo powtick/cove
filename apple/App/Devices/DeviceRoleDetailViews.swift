@@ -70,13 +70,8 @@ struct NodeDetailView: View {
                     Section("Agents") {
                         ForEach(node.agents, id: \.agent) { agent in
                             HStack(spacing: CoveTheme.Space.s1) {
-                                AgentMarkView(
-                                    agentID: agent.agent,
-                                    dotState: .none,
-                                    size: CoveTheme.Size.mark,
-                                    showDot: false
-                                )
-                                .opacity(agent.installed ? 1 : CoveTheme.Opacity.idle)
+                                AgentMarkView(agentID: agent.agent, size: CoveTheme.Size.mark)
+                                    .opacity(agent.installed ? 1 : CoveTheme.Opacity.idle)
 
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(verbatim: AgentDisplay.name(for: agent.agent, reported: agent.name))

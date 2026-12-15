@@ -181,7 +181,7 @@ RAIL = """(() => {
     rail: { left: Math.round(box(rail).left), width: Math.round(box(rail).width) },
     domain: domain ? { ...item(domain), text: domain.querySelector('[data-domain-mark]').textContent, faded: domain.querySelector('[data-domain-mark]').classList.contains('faded') } : null,
     items: buttons.filter((b) => b !== domain).map(item),
-    marks: marks.filter((b) => b.querySelector('.mark')).map((b) => ({ title: b.title, attention: b.querySelector('.mark').dataset.attention })),
+    marks: marks.filter((b) => b.querySelector('.mark')).map((b) => ({ title: b.title, attention: b.querySelector('.rail-dot')?.dataset.attention ?? null })),
     more: marks.map((b) => b.textContent.trim()).filter((x) => x.startsWith('+')),
     sidebar: others,
   };
@@ -1067,26 +1067,36 @@ async def desktop(browser, base: str) -> None:
         rows,
     )
 
-    # D13 list rows for an offline device: a running session no longer shows as running (hollow dot, title dropped to text2), the screen reader reads “Device offline”; an unreachable hub reads “State unknown”
+    # D13 list rows for an offline device: a running session no longer shows as running (faded logo, hollow dot at the row end, title dropped to text2 once
+    # another session is open), the screen reader reads “Device offline”; an unreachable hub reads “State unknown”; its collapsed branch ends in the same ring
     row = (
         "(key) => { const r = document.querySelector(`#session-tree [data-row-key=\"${key}\"]`); const m = r?.querySelector('.mark');"
-        " return r && { label: r.getAttribute('aria-label'), attention: r.dataset.attention, conn: m?.dataset.conn ?? null,"
-        " dot: m?.querySelector('.dot')?.dataset.attention ?? null, dim: !!r.querySelector('.text-text2') }; }"
+        " return r && { label: r.getAttribute('aria-label'), attention: r.dataset.attention, quiet: m?.dataset.quiet !== undefined,"
+        " dot: r.querySelector('.dot')?.dataset.attention ?? null, onMark: !!m?.querySelector('.dot'), dim: !!r.querySelector('.text-text2') }; }"
     )
     seen = {}
     for conn in ("machine", "hub"):
         await fresh(f"conn={conn}")
         await pg.evaluate(f"{st}.openSession('s03')")
         await settled(pg)
+        await pg.evaluate(f"{st}.openSession('s01')")
+        await settled(pg)
         seen[conn] = await pg.evaluate(row, "s:s03")
+        await pg.evaluate(f"{st}.setExpanded('mini/harbor/main', false)")
+        await settled(pg)
+        seen[conn]["branch"] = await pg.evaluate(
+            "document.querySelector('#session-tree [data-row-key=\"b:mini/harbor/main\"] .dot')?.dataset.attention ?? null"
+        )
     off, hub = seen["machine"], seen["hub"]
     ok(
-        "D13 list rows for an offline device: a running session isn't shown as running (hollow dot, title text2), reads “…, Device offline”; an unreachable hub reads “State unknown”",
+        "D13 list rows for an offline device: a running session isn't shown as running (faded logo, hollow dot at the row end, title text2), reads “…, Device offline”; an unreachable hub reads “State unknown”; the collapsed branch ends in the same ring",
         off is not None
-        and (off["attention"], off["conn"], off["dot"], off["dim"]) == ("idle", "offline", "idle", True)
+        and (off["attention"], off["quiet"], off["dot"], off["onMark"], off["dim"]) == ("idle", True, "offline", False, True)
         and off["label"].endswith("，设备离线")
+        and off["branch"] == "offline"
         and hub is not None
-        and hub["conn"] == "offline"
+        and hub["dot"] == "offline"
+        and hub["branch"] == "offline"
         and hub["label"].endswith("，状态未知"),
         seen,
     )
@@ -1102,14 +1112,19 @@ async def desktop(browser, base: str) -> None:
     body = await pg.inner_text("main")
     ok("D14 /goal sets the goal without starting a new turn", phase == "stopped" and "每条说明都是一句话" in body, (phase,))
 
-    # D15 done-unseen: the hollow ring disappears once seen, and doesn't come back after switching away
+    # D15 done-unseen: the green dot at the row end disappears once seen, and doesn't come back after switching away
     await fresh()
     dot = "document.querySelector('#session-tree [data-row-key=\"s:s04\"] .dot')?.dataset.attention ?? null"
     before = await pg.evaluate(dot)
+    on_mark = await pg.evaluate("!!document.querySelector('#session-tree .mark .dot')")
     await pg.evaluate(f"{st}.openSession('s04')")
     await pg.evaluate(f"{st}.openSession('s01')")
     await settled(pg)
-    ok("D15 done-unseen: the hollow ring disappears once seen", before == "done" and await pg.evaluate(dot) in (None, "idle"), (before, await pg.evaluate(dot)))
+    ok(
+        "D15 done-unseen: the green dot sits at the row end, never on the mark, and disappears once seen",
+        before == "done" and not on_mark and await pg.evaluate(dot) is None,
+        (before, on_mark, await pg.evaluate(dot)),
+    )
 
     # D16 keyboard: ↑↓ move the cursor, Return opens, ← returns to the branch and collapses it, → expands
     await fresh()
@@ -3063,7 +3078,7 @@ async def desktop(browser, base: str) -> None:
     ok("D125 the other session keeps its own selection and follow-to-bottom state", second[2:5] == ["另一会话", 0, 2]
        and following[1] > second[1] and following[0] == following[1], (second, following))
 
-    # D126 the selected and hover fills change the time text's composite contrast. The keyboard cursor uses a thin ring instead, not changing the selected fill.
+    # D126 the selected and hover fills change the title's composite contrast. The keyboard cursor uses a thin ring instead, not changing the selected fill.
     for theme in ["light", "dark"]:
         await fresh("theme=" + theme)
         row = pg.locator("[data-row-key='s:s04']")
@@ -3088,9 +3103,9 @@ async def desktop(browser, base: str) -> None:
         await settled(pg)
         closed = await archived.evaluate(quality.ROW_CONTRAST)
         checks = [normal, hover, chosen, closed]
-        ok(f"D126 {theme} session row titles and times pass in the normal, hover, selected and archive-selected states, keyboard focus keeps the thin ring",
-           all(min(r["time"], r["title"]) >= 4.5 for r in checks) and not normal["selected"] and hover["bg"] != normal["bg"]
-           and all(r["selected"] and r["primary"] and r["secondary"] for r in [chosen, closed]) and ring, (checks, ring))
+        ok(f"D126 {theme} session row titles pass in the normal, hover, selected and archive-selected states, keyboard focus keeps the thin ring",
+           all(r["title"] >= 4.5 for r in checks) and not normal["selected"] and hover["bg"] != normal["bg"]
+           and all(r["selected"] and r["primary"] for r in [chosen, closed]) and ring, (checks, ring))
 
     # D127 a desktop button darkens its own fill on press, releasing outside doesn't trigger, releasing in place switches.
     for theme in ["light", "dark"]:

@@ -222,16 +222,10 @@ public struct BranchGroup: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// Most urgent child status dot, displayed when the branch row is collapsed.
+    /// The most urgent session's status, shown at the end of the branch row while it is collapsed; nothing when idle
+    /// (components §1).
     public var collapsedDotState: SessionDotState {
         leadSession?.dotState ?? .none
-    }
-
-    /// When the collapsed row's lead session entered its state, shown at the row's end only while it is idle
-    /// (components §1: a dot when it is not idle, its time when it is).
-    public var collapsedSince: String? {
-        guard let lead = leadSession, lead.dotState == .none else { return nil }
-        return lead.since
     }
 
     /// Whether this branch should start expanded on initial load (`design/usecases/session-list.json`).

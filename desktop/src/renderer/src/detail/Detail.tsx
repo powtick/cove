@@ -87,7 +87,7 @@ function SessionTitle({ found }: { found: Found }) {
   const afterClose = useRef<(() => void) | null>(null);
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
-      <AgentMark agent={session.agent} attention={live && conn === "online" ? attentionOf(session) : "idle"} offline={live && conn !== "online"} />
+      <AgentMark agent={session.agent} attention={live && conn === "online" ? attentionOf(session) : "idle"} />
       <div className="flex min-w-0 flex-1 flex-col items-start">
         <DropMenu
           label={t("detail.sessionMenu")}
