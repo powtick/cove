@@ -259,7 +259,7 @@ public final class SessionDetailModel: AttachmentComposer {
 
         let wasBlocked = awaitingResend || header.startupBlocked
         if let snapshot {
-            let update = BackgroundSnapshot(snapshot, goal: snapshot.session.extras?.first { $0.key == "goal" }?.text)
+            let update = BackgroundSnapshot(snapshot)
             if snapshot.cursor.epoch != currentEpoch {
                 background = SessionBackground(snapshot: update)
             } else {

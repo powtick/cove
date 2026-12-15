@@ -87,7 +87,7 @@ describe("D2b session write actions", () => {
     expect(JSON.stringify(afterPrompt?.transcript.turns.at(-1)?.reply)).toContain("echo: ping hub");
 
     await h.run(runSlashCommand(h.runtime, key, "goal", "finish wave 2", { ids: h.ids }));
-    expect(h.view()?.transcript.goal).toEqual({ text: "finish wave 2", done: false });
+    expect(h.view()?.transcript.goal).toEqual({ text: "finish wave 2" });
 
     await h.run(runSlashCommand(h.runtime, key, "/compact", undefined, { ids: h.ids }));
     expect(JSON.stringify(h.view()?.transcript.turns.at(-1)?.reply)).toContain("/compact executed");

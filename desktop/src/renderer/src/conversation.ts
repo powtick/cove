@@ -154,8 +154,8 @@ export interface Transcript {
   error?: SessionError;
   /** The permission mode the session runs in, when the sample says (another session may have changed it). */
   mode?: "ask" | "edits" | "plan" | "bypass";
-  /** The goal set with /goal: the agent keeps at it until it is met. */
-  goal?: { text: string; done: boolean } | undefined;
+  /** The active goal above the composer. */
+  goal?: { text: string } | undefined;
   /** A fork: the session it was forked from (its turns up to the fork point are copied here). */
   forked?: string;
   /** Rewound: when the turn it went back to was sent; later turns are gone. */

@@ -315,6 +315,15 @@ public enum AttachmentRules {
     }
 }
 
+extension Session {
+    var activeGoalText: String? {
+        extras?.first {
+            $0.key == "goal" && $0.status != "completed" && $0.status != "done" && $0.status != "cleared"
+                && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }?.text
+    }
+}
+
 extension Device {
     /// Whether the device's node is connected, which is what its sessions run on. `online` also counts the
     /// device's clients: a laptop whose app is open but whose node is down still has its sessions out of reach.

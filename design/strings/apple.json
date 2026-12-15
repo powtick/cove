@@ -153,7 +153,6 @@
   "Form": { "from": "card.form" },
   "General": { "from": "settings.groups.general" },
   "Generated": "生成方式",
-  "Goal reached": { "from": "goal.done" },
   "Hidden input": { "from": "detail.secret" },
   "Permission Mode": "权限模式",
   "Model": { "from": "detail.model" },

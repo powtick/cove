@@ -45,7 +45,7 @@ export function backgroundTranscript(work: SampleWork): Transcript {
   const r = work.pending;
   const pending = r && cardOf(r, { items: work.items }, field(r.subject?.input, "cwd"));
   if (pending?.kind === "plan" && r) pending.markdown = r.subject?.plan ?? r.prompt;
-  return { turns, ...(pending && { pending }), ...(goal && { goal: { text: goal, done: false } }) };
+  return { turns, ...(pending && { pending }), ...(goal && { goal: { text: goal } }) };
 }
 
 export function thread(work: Work, agent: Entry) {

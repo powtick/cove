@@ -12,9 +12,9 @@ struct ComposerTopRows: View {
     var body: some View {
         if hasRows {
             VStack(alignment: .leading, spacing: 0) {
-                if showsBackground || !(model.header.goalText ?? "").isEmpty {
+                if showsBackground || model.header.goalText != nil {
                     HStack(spacing: 0) {
-                        if let goal = model.header.goalText, !goal.isEmpty {
+                        if let goal = model.header.goalText {
                             goalRow(goal)
                                 .padding(.leading, CoveTheme.Space.s2)
                                 .padding(.trailing, showsBackground ? 0 : CoveTheme.Space.s2)
@@ -36,7 +36,7 @@ struct ComposerTopRows: View {
     }
 
     private var hasRows: Bool {
-        showsBackground || !(model.header.goalText ?? "").isEmpty || !model.queuedInputs.isEmpty
+        showsBackground || model.header.goalText != nil || !model.queuedInputs.isEmpty
     }
 
     private var rule: some View {
@@ -51,13 +51,12 @@ struct ComposerTopRows: View {
     }
 
     private func goalRow(_ goal: String) -> some View {
-        let done = model.header.goalDone
-        return HStack(spacing: CoveTheme.Space.s1) {
-            Image(systemName: done ? "checkmark.circle.fill" : "target")
+        HStack(spacing: CoveTheme.Space.s1) {
+            Image(systemName: "target")
                 .font(CoveTheme.Typography.footnote)
-                .foregroundStyle(done ? CoveTheme.Colors.ok : CoveTheme.Colors.text3)
+                .foregroundStyle(CoveTheme.Colors.text3)
                 .accessibilityHidden(true)
-            Text(done ? "Goal reached" : "Goal")
+            Text("Goal")
                 .foregroundStyle(CoveTheme.Colors.text3)
                 .fixedSize()
             Text(goal)

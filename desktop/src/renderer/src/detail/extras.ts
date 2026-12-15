@@ -54,7 +54,7 @@ interface ExtrasState {
   /** Forked sessions: where they came from and up to which turn. */
   forks: Record<string, { from: string; turn: number }>;
   /** Goals set or cleared here (null: cleared). */
-  goals: Record<string, { text: string; done: boolean } | null>;
+  goals: Record<string, NonNullable<Transcript["goal"]> | null>;
   preview: Preview | null;
   /** A session created here: its first message as written (the whole prompt, the attachments). */
   firsts: Record<string, Turn>;
@@ -195,7 +195,7 @@ export const useExtras = create<ExtrasState>()((set, get) => ({
     set((s) => ({
       discarded: { ...s.discarded, [id]: false },
       sent: { ...s.sent, [id]: [...(s.sent[id] ?? []), turn] },
-      ...(turn.command === "goal" && goes !== "refused" ? { goals: { ...s.goals, [id]: turn.text ? { text: turn.text, done: false } : null } } : {}),
+      ...(turn.command === "goal" && goes !== "refused" ? { goals: { ...s.goals, [id]: turn.text ? { text: turn.text } : null } } : {}),
     }));
     if (goes === "waits") settleAll();
   },

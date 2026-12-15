@@ -68,6 +68,30 @@ function withTurn(snap: SessionSnapshot, bodies: Item["body"][], running = false
 
 const lastTurn = (snap: SessionSnapshot) => timelineOf(snap, ctx).transcript.turns.at(-1);
 
+describe("the goal above the composer (components §7)", () => {
+  test.each([{}, { status: "active" }, { status: "paused" }])("shows a goal with %j", async (fields) => {
+    const snap = await base();
+    const text = "Finish the review";
+    snap.session.extras = [{ key: "goal", label: "Goal", text, ...fields, updated_at: snap.session.updated_at }];
+    expect(timelineOf(snap, ctx).transcript.goal).toEqual({ text });
+  });
+
+  test.each(["completed", "done", "cleared"])("hides a goal with status %s", async (status) => {
+    const snap = await base();
+    snap.session.extras = [{ key: "goal", label: "Goal", text: "Finish the review", status, updated_at: snap.session.updated_at }];
+    expect(timelineOf(snap, ctx).transcript.goal).toBeUndefined();
+  });
+
+  test("ignores other extras and blank goals", async () => {
+    const snap = await base();
+    snap.session.extras = [
+      { key: "note", label: "Note", text: "Other text", updated_at: snap.session.updated_at },
+      { key: "goal", label: "Goal", text: " \n ", updated_at: snap.session.updated_at },
+    ];
+    expect(timelineOf(snap, ctx).transcript.goal).toBeUndefined();
+  });
+});
+
 describe("the agent's thinking is a step of its turn (components §6 Thinking)", () => {
   test("in the order it came among the tool calls, with what it thought and how long", async () => {
     const snap = withTurn(await base(), [
