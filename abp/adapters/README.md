@@ -13,6 +13,8 @@ One package per agent. Each declares everything about its agent in a single `def
 
 For file edits, use the [diff blocks](../spec/protocol/timeline.md#tool-calls) of a tool call. Claude Code can supply a structured patch, agy supplies text fragments, and Codex can report several files in a single `exec` call. Each adapter uses the same path, change and bounded text fields.
 
+Claude Code uses task notifications with a task id to identify stopped tasks. A group stop marker has no task id. The decoder treats it, API routing metadata and model-only context attachments as bookkeeping.
+
 Claude Code reports the native English label of every mode in its Shift+Tab cycle. Products can use the same choices including bypass (`BYPASS_MODE_CHOICES`) for the launch menu.
 
 The Claude Code launch settings merger accepts a product-owned `stagedDirectory` for this launch. It adds that directory to `permissions.additionalDirectories` alongside the configured paths. An opaque settings file stays in place and uses the agent's native directory confirmation.

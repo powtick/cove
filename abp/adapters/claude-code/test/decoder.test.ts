@@ -117,6 +117,21 @@ test("a prompt and steer written before either user line keep their own receipts
   expect(snapshot.turns).toMatchObject([{ input: "first" }, { input: "second" }]);
 });
 
+test.each([
+  { type: "api-request-route", provider: "customEndpoint", credential: "token" },
+  { type: "system", subtype: "agents_killed" },
+  { type: "attachment", attachment: { type: "auto_mode" } },
+  { type: "attachment", attachment: { type: "read_truncation_notice" } },
+])("bookkeeping produces neither timeline events nor unknown-record diagnostics for %j", (line) => {
+  const profile = resolveProfile(claudeCode, { form: "terminal", agent_version: "2.1.348" });
+  const decoder = claudeCode.forms.terminal.decoder({ profile, name: decoderName(claudeCode, "terminal") });
+  // The first record publishes the session's actions.
+  decoder.decode({ seq: 1, channel: "transcript", data: { text: JSON.stringify({ type: "mode", mode: "normal", sessionId: "s" }) } });
+  const output = decoder.decode({ seq: 2, channel: "transcript", data: { text: JSON.stringify({ ...line, sessionId: "s" }) } });
+  expect(output.diagnostics ?? []).toEqual([]);
+  expect(output.events).toEqual([]);
+});
+
 test("every record type in the recordings is in the adapter's tables", () => {
   const unknown = new Set<string>();
   for (const scenario of scenarios) {
