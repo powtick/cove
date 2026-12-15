@@ -39,7 +39,7 @@ test("the /ps footer alone cannot open the recorded command list or confirm the 
     screen: () => "Background terminals",
   } as unknown as Run;
   await scripts.find((s) => s.name === "commands-list")!.run(run);
-  expect(actions).toEqual(["/", "open", "commands", "escape", "ctrl+u", "closed", "/ps", "ps"]);
+  expect(actions).toEqual(["/", "open", "commands", "backspace", "closed", "/ps", "ps"]);
 });
 
 test("a nested recording leaves the parent time to report after the last child stops", async () => {

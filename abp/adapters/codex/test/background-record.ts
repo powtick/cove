@@ -69,8 +69,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           await r.waitScreen(/^› \/ *$/m);
           await r.quiet();
           await r.snap("commands");
-          r.keys("escape");
-          r.keys("ctrl+u");
+          r.keys("backspace");
           await r.waitScreenGone(/^› \//m);
           await r.ready();
           await ps(r);
