@@ -814,8 +814,7 @@
     "by": "「{session}」里的 agent {what}"
   },
   "goal": {
-    "label": "目标",
-    "done": "目标已完成"
+    "label": "目标"
   },
   "newSession": {
     "mode": "权限",

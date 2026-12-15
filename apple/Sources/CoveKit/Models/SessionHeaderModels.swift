@@ -162,7 +162,6 @@ public struct SessionHeaderProjection: Hashable, Sendable {
     public let workingSinceISO: String?
     public let errorMessage: String?
     public let goalText: String?
-    public let goalDone: Bool
     public let queuePause: SessionQueuePause?
     public let configOptions: [SessionConfigOption]
     public let slashCommands: [SessionSlashCommand]
@@ -195,7 +194,6 @@ public struct SessionHeaderProjection: Hashable, Sendable {
         workingSinceISO: String? = nil,
         errorMessage: String? = nil,
         goalText: String? = nil,
-        goalDone: Bool = false,
         queuePause: SessionQueuePause? = nil,
         configOptions: [SessionConfigOption] = [],
         slashCommands: [SessionSlashCommand] = [],
@@ -228,7 +226,6 @@ public struct SessionHeaderProjection: Hashable, Sendable {
         self.workingSinceISO = workingSinceISO
         self.errorMessage = errorMessage
         self.goalText = goalText
-        self.goalDone = goalDone
         self.queuePause = queuePause
         self.configOptions = configOptions
         self.slashCommands = slashCommands

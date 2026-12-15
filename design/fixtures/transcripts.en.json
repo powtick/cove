@@ -853,8 +853,7 @@
       ],
       "mode": "edits",
       "goal": {
-        "text": "Export 500k orders without timing out, memory flat as the table grows",
-        "done": false
+        "text": "Export 500k orders without timing out, memory flat as the table grows"
       }
     },
     "s08": {

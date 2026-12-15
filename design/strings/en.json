@@ -814,8 +814,7 @@
     "by": "The agent in \"{session}\" {what}"
   },
   "goal": {
-    "label": "Goal",
-    "done": "Goal reached"
+    "label": "Goal"
   },
   "newSession": {
     "mode": "Permission",

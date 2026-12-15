@@ -60,6 +60,33 @@ struct LiveBackgroundTests {
         return (h, snapshot)
     }
 
+    @Test func onlyActiveGoalsAppearInTheHeaderAndBackground() async throws {
+        let (h, snapshot) = try await Self.subscribed()
+        let start = try #require(snapshot.session.updatedAt.date)
+        let text = "Finish the review"
+        let cases: [(status: String?, text: String, expected: String?)] = [
+            (nil, text, text), ("active", text, text), ("paused", text, text),
+            ("completed", text, nil), ("done", text, nil), ("cleared", text, nil), ("active", " \n ", nil),
+        ]
+        for (index, goal) in cases.enumerated() {
+            let at = Timestamp(start.addingTimeInterval(TimeInterval(index + 1)))
+            let extras = [
+                AgentExtra(key: "note", label: "Note", text: "Other text", updatedAt: at),
+                AgentExtra(key: "goal", label: "Goal", text: goal.text, status: goal.status, updatedAt: at),
+            ]
+            try await h.server.pushEvent(
+                .init(
+                    session: h.detail.sessionID, epoch: snapshot.cursor.epoch, seq: snapshot.cursor.seq + index + 1,
+                    event: .sessionUpdated(.init(extras: .value(extras), updatedAt: at))))
+            while h.detail.background.snapshot.now != at {
+                try Task.checkCancellation()
+                await Task.yield()
+            }
+            #expect(h.detail.header.goalText == goal.expected, "\(goal)")
+            #expect(h.detail.background.snapshot.goal == goal.expected, "\(goal)")
+        }
+    }
+
     @Test func subscribedTimelineKeepsChildrenAndEventsOffMainThread() async throws {
         let (h, snapshot) = try await Self.subscribed()
         let all = h.detail.turns.flatMap(\.items)

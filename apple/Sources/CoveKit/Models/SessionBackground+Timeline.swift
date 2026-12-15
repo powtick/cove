@@ -1,11 +1,12 @@
 import AgentBridgeKit
 
 extension BackgroundSnapshot {
-    init(_ snapshot: SessionSnapshot, goal: String? = nil) {
+    init(_ snapshot: SessionSnapshot) {
         let session = snapshot.session
         self.init(
             session: session.id, title: session.title ?? session.agent.name ?? session.agent.id,
-            now: session.updatedAt, goal: goal, capabilities: session.capabilities, state: session.state,
+            now: session.updatedAt, goal: session.activeGoalText, capabilities: session.capabilities,
+            state: session.state,
             turns: snapshot.turns, items: snapshot.items, interactions: snapshot.interactions,
             tails: [:], events: [:])
     }

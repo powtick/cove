@@ -409,8 +409,7 @@ export function timelineOf(snapshot: SessionSnapshot, ctx: TimelineContext, stat
   const blocked = card || session.state.error || session.state.startup_blocked || session.state.activity === "waiting" || turns.at(-1)?.unsent;
   const step = blocked ? undefined : working?.item ? working : (deliveredWork ?? working);
   const rewound = [...snapshot.items].reverse().find((i) => i.body.type === "boundary" && "kind" in i.body && i.body.kind === "rewind");
-  const goalExtra = session.extras?.find((e) => e.key === "goal");
-  const goal = goalExtra && goalExtra.text.trim() !== "" && goalExtra.status !== "cleared" ? { text: goalExtra.text, done: goalExtra.status === "completed" } : undefined;
+  const goal = session.extras?.find(({ key, status, text }) => key === "goal" && status !== "completed" && status !== "done" && status !== "cleared" && text.trim() !== "");
   const transcript: Transcript = {
     turns,
     ...(switchFailures.length && { switchFailures }),
@@ -418,7 +417,7 @@ export function timelineOf(snapshot: SessionSnapshot, ctx: TimelineContext, stat
     ...(session.state.startup_blocked ? { startupBlocked: true } : {}),
     ...(step ? { working: step } : {}),
     ...(session.state.error ? { error: { code: session.state.error.name, detail: [session.state.error.name, session.state.error.message] } } : {}),
-    ...(goal ? { goal } : {}),
+    ...(goal ? { goal: { text: goal.text } } : {}),
     ...(session.origin?.kind === "fork" && session.origin.from_session ? { forked: scoped(ctx.hubId, session.origin.from_session) } : {}),
     ...(rewound ? { rewound: rewound.created_at } : {}),
   };

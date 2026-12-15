@@ -1563,16 +1563,6 @@
         }
       }
     },
-    "Goal reached": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目标已完成"
-          }
-        }
-      }
-    },
     "Hidden input": {
       "localizations": {
         "zh-Hans": {

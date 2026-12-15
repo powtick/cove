@@ -198,7 +198,6 @@ public enum SessionProjector {
             attachmentCapability: AttachmentCapability.from(capabilities: caps)
         )
 
-        let goalExtra = abpSession?.extras?.first(where: { $0.key == "goal" })
         let configOptions = (abpSession?.config ?? []).map(projectConfigOption)
         let slashCommands = (abpSession?.commands ?? [])
             .map {
@@ -245,8 +244,7 @@ public enum SessionProjector {
             activityDetail: activityDetail,
             workingSinceISO: sessionState?.since.rawValue,
             errorMessage: sessionState?.error?.message,
-            goalText: goalExtra?.text,
-            goalDone: goalExtra?.status == "done" || goalExtra?.status == "completed",
+            goalText: abpSession?.activeGoalText,
             queuePause: queuePause(abpSession?.queuePaused),
             configOptions: configOptions,
             slashCommands: slashCommands,

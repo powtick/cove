@@ -1,4 +1,4 @@
-import { Archive, CircleCheck, Goal } from "lucide-react";
+import { Archive, Goal } from "lucide-react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { agentIdOf } from "../../../shared/agents";
 import { runDetached } from "../../../shared/detached";
@@ -225,7 +225,7 @@ function SessionBottom({
       <div className="composer-block flex shrink-0 flex-col rounded-composer bg-surface">
         {(transcript.goal || entry) && (
           <div data-bg-head="" className="flex min-w-0 items-center">
-            {transcript.goal && <GoalRow goal={transcript.goal} />}
+            {transcript.goal && <GoalRow text={transcript.goal.text} />}
             {entry && <BackgroundEntry work={work} />}
           </div>
         )}
@@ -294,15 +294,14 @@ function FeedNotice({ phase }: { phase: ReturnType<typeof useSessionFeed>["phase
   return <Loading label={t("detail.readingSession")} />;
 }
 
-/** The goal set with /goal, at the top of the bottom area while the agent keeps at it; green once met. */
-function GoalRow({ goal }: { goal: { text: string; done: boolean } }) {
+function GoalRow({ text }: { text: string }) {
   const t = useT();
   return (
     <div className="flex h-row min-w-0 flex-1 items-center gap-1 px-2 text-base only:pt-tight">
-      <Icon icon={goal.done ? CircleCheck : Goal} className={goal.done ? "text-ok" : "text-text3"} />
-      <span className="shrink-0 text-text3">{t(goal.done ? "goal.done" : "goal.label")}</span>
-      <span className="min-w-0 truncate text-text2" title={goal.text}>
-        {goal.text}
+      <Icon icon={Goal} className="text-text3" />
+      <span className="shrink-0 text-text3">{t("goal.label")}</span>
+      <span className="min-w-0 truncate text-text2" title={text}>
+        {text}
       </span>
     </div>
   );
