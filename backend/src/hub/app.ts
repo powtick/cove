@@ -129,11 +129,16 @@ export class HubApp {
     this.registry = new NodeRegistry({ db, clock });
     this.fsDownloads = new FsDownloadRegistry({ clock, newId: options.newId, nodes: this.registry, store: options.fsBlobStore });
     this.fsWatches = new FsWatchHub({ newId: options.newId, nodes: this.registry, notify: (conn, params) => this.gateway.fsChanged(conn, params) });
-    const upstream = new AggregatorUpstream(() => this.aggregator);
-    this.links = new NodeLinks(this.registry, options.scheduler, () => ({
-      bytes: (link, bytes) => this.aggregator.onLinkBytes(link, bytes),
-      closed: (link, reason) => this.aggregator.onLinkClosed(link, reason),
-    }));
+    const upstream = new AggregatorUpstream(() => this.aggregator, this.#log);
+    this.links = new NodeLinks(
+      this.registry,
+      options.scheduler,
+      () => ({
+        bytes: (link, bytes) => this.aggregator.onLinkBytes(link, bytes),
+        closed: (link, reason) => this.aggregator.onLinkClosed(link, reason),
+      }),
+      this.#log,
+    );
     const modules = options.modules ?? DEFAULT_MODULES;
     const wake = options.wakeJobs ?? (() => undefined);
     this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile }) : undefined;

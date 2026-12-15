@@ -4,6 +4,7 @@
 import type { Aggregator } from "@agent-bridge/aggregator";
 import type { Clients } from "@agent-bridge/bridge";
 
+import { closeReasonCode, type Logger } from "../../shared/log.js";
 import type { Upstream, UpstreamSink } from "./transport.js";
 
 export class AggregatorUpstream implements Upstream {
@@ -13,6 +14,7 @@ export class AggregatorUpstream implements Upstream {
   readonly clients: Clients = {
     send: (conn, bytes) => this.#sinks.get(conn)?.frame(bytes),
     close: (conn, reason) => {
+      this.log.info("aggregator_client_closed", { conn, reason: closeReasonCode(reason) });
       const sink = this.#sinks.get(conn);
       this.#sinks.delete(conn);
       return sink?.closed(reason);
@@ -20,7 +22,10 @@ export class AggregatorUpstream implements Upstream {
   };
 
   /** `aggregator` is late-bound: the aggregator is made with these clients. */
-  constructor(aggregator: () => Aggregator) {
+  constructor(
+    aggregator: () => Aggregator,
+    private readonly log: Logger,
+  ) {
     this.#aggregator = aggregator;
   }
 

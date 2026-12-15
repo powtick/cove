@@ -36,6 +36,8 @@ Write each business rule in one place: put what can go in the hub in the hub (se
 
 The hub's own aggregator connections answer ABP `ping`. Other requests from the aggregator receive `method_not_found`.
 
+Both ends log control connections as they come up and go down. The hub records aggregator client and link closures by connection ID and a fixed reason code (`ping_timeout`, `silent`, `upstream_removed`, etc.). Frames and free-form close messages stay out of the logs.
+
 **What goes over ABP, what over `_cove/*`, what over HTTP**:
 
 - **ABP native methods**: anything "about one session" that ABP already has (subscribe, history, send message, answer card, interrupt, close, rename, config, rewind, fork, terminal). Client connections **reject** `sessions/list` and `sessions/watch` (the list moves to `_cove/session/list`), `session/create` and `session/resume` (moved to `_cove/session/create` and `_cove/session/resume`, with the hub composing worktrees, services and launch parameters), and `session/adopt` and `sessions/import` (not used by the product).

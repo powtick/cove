@@ -6,6 +6,7 @@ import type { Host } from "@agent-bridge/protocol";
 
 import type { Scheduler, TimerHandle } from "../../platform/clock.js";
 import { NODE_REQUEST_TIMEOUT_MS } from "../../shared/constants.js";
+import { closeReasonCode, type Logger } from "../../shared/log.js";
 import type { NodeRegistry } from "./registry.js";
 
 /** The node's end of a link once it dialled in. */
@@ -35,7 +36,12 @@ export class NodeLinks implements Upstreams {
   readonly #open = new Map<string, { readonly device: string; readonly socket: LinkSocket }>();
 
   /** `sink` is late-bound: the aggregator is made with these upstreams. */
-  constructor(registry: NodeRegistry, scheduler: Scheduler, sink: () => LinkSink) {
+  constructor(
+    registry: NodeRegistry,
+    scheduler: Scheduler,
+    sink: () => LinkSink,
+    private readonly log: Logger,
+  ) {
     this.#registry = registry;
     this.#scheduler = scheduler;
     this.#sink = sink;
@@ -61,6 +67,7 @@ export class NodeLinks implements Upstreams {
     const open = this.#open.get(link);
     this.#open.delete(link);
     if (open === undefined) return;
+    this.log.info("aggregator_link_closed", { device: open.device, link, reason: closeReasonCode(reason) });
     this.#registry.get(open.device)?.send({ type: "link_close", link });
     open.socket.close(reason);
   }

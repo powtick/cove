@@ -25,6 +25,7 @@ import type { CommandResult, CommandRunner } from "../../src/platform/process.js
 import type { RawSystemSnapshot, SystemStatsReader } from "../../src/platform/system.js";
 import { AGENT_PROBE_INTERVAL_MS, NODE_RECONNECT_INITIAL_MS, RESOURCES_INTERVAL_S, RESOURCES_LIVE_INTERVAL_S } from "../../src/shared/constants.js";
 import { runDetached } from "../../src/shared/detached.js";
+import { createLogger } from "../../src/shared/log.js";
 import type { DeviceAgent, Resources } from "../../src/shared/schemas/device.js";
 import type { CoveWorkspace } from "../../src/shared/schemas/workspace.js";
 import { createFakeWsPair, FakeClock, FakeScheduler, FakeWsDialer, flushMicrotasks } from "./helpers.js";
@@ -65,7 +66,9 @@ describe("node/hub-link/control + links", () => {
 
     const rates: number[] = [];
     let opExecCount = 0;
+    const lines: string[] = [];
     const control = new ControlLink({
+      log: createLogger({ now: () => 0, write: (line) => lines.push(line) }),
       dialer,
       scheduler,
       identity,
@@ -174,6 +177,10 @@ describe("node/hub-link/control + links", () => {
     peer1?.server.close(1000, "hub_restarting");
     await flushMicrotasks();
     expect(control.connected).toBe(false);
+    expect(lines.map((line) => JSON.parse(line))).toEqual([
+      expect.objectContaining({ event: "hub_control_connected", device: "d1" }),
+      expect.objectContaining({ event: "hub_control_disconnected", reason: "hub_restarting" }),
+    ]);
     expect(links.activeCount).toBe(0);
 
     await scheduler.advanceBy(NODE_RECONNECT_INITIAL_MS - 1);

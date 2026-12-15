@@ -130,7 +130,9 @@ export class NodeControl {
     const node = this.#node;
     this.#node = undefined;
     const registry = this.#deps.registry;
-    if (node === undefined || registry.get(node.device) !== node) return;
+    if (node === undefined) return;
+    this.#log.info("node_control_disconnected");
+    if (registry.get(node.device) !== node) return;
     const detached = registry.detach(node);
     this.#deps.files?.disconnected(node.device);
     this.#deps.agentSetup?.disconnected(node.device);
@@ -202,6 +204,7 @@ export class NodeControl {
     const node = new OnlineNode(this.#id.device, this.#id.host, this.#sink, this.#id.dockerHost);
     this.#node = node;
     const replaced = registry.attach(node);
+    this.#log.info("node_control_connected");
     if (replaced !== undefined) {
       this.#deps.files?.disconnected(node.device);
       this.#deps.agentSetup?.disconnected(node.device);
