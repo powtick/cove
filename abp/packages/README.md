@@ -16,6 +16,8 @@ The SDK. Every package is pure computation: no processes, PTYs, sockets, file ac
 
 For interaction receipts, `@agent-bridge/protocol` exports `RESOLUTION_OUTCOMES`, `RESOLUTION_ROUTES` and `RESOLUTION_CANCEL_REASONS`. These lists describe the values this version knows. The corresponding wire fields accept other strings.
 
+For a targeted background stop, `@agent-bridge/adapter` provides [`stopInTaskMenu`](adapter/src/task-menu.ts). It remembers the empty prompt before typing and clears its own unfinished command before submission. If lookup fails or times out after submission, it sends Escape once unless the original empty prompt has returned. This also covers menus that keep the input box visible. It waits for a changed screen with an empty prompt. Cancellation, local typing and other dialogs prevent further keystrokes.
+
 Dependencies point one way only:
 
 ```text

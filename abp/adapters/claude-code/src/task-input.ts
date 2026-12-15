@@ -1,12 +1,17 @@
 import { flat, type InputContext, type InputStrategy, lastIndex, menuCommand, menuKey, refuse, screenSteps, stopInTaskMenu, toPresses } from "@agent-bridge/adapter";
 import type { BackgroundTask } from "@agent-bridge/protocol";
 
+const VIEW_HINT = /enter to view/i;
+const STOP_HINT = /\bx to stop/i;
+const FOREGROUND_HINT = /\bf to foreground/i;
+const BACK_HINT = /^← to go back\b/i;
+
 function title(task: BackgroundTask): string {
   return flat((task.kind === "shell" ? task.command : task.description) ?? task.label ?? "");
 }
 
 function childDetail(lines: string[], name: string, type?: string): boolean {
-  const footer = lastIndex(lines, (l) => l.includes("← to go back") && l.includes("f to foreground"));
+  const footer = lastIndex(lines, (l) => BACK_HINT.test(l) && FOREGROUND_HINT.test(l));
   if (footer < 0) return false;
   const start = lastIndex(lines, (l, i) => i < footer && /^─{4,}$/.test(l));
   if (start < 0) return false;
@@ -15,9 +20,14 @@ function childDetail(lines: string[], name: string, type?: string): boolean {
 }
 
 function taskPanel(lines: string[]) {
-  if (lines.some((line) => line.startsWith("← to go back") && line.includes("Esc to close"))) return "detail";
-  if (lines.includes("Background") && lines.some((line) => line.includes("Esc to close") || line.includes("Enter to view"))) return "list";
+  const footer = lines.find((line) => BACK_HINT.test(line) && /\b(?:esc|enter\/space) to close/i.test(line));
+  if (footer) return { kind: "detail", footer } as const;
+  if (lines.includes("Background") && lines.some((line) => /esc to close/i.test(line) || VIEW_HINT.test(line))) return { kind: "list" } as const;
   return;
+}
+
+function blocked(lines: string[]): boolean {
+  return lines.some((l) => /esc to stop/i.test(l) || l.includes("Message @") || STOP_HINT.test(l));
 }
 
 function taskRows(lines: string[]) {
@@ -44,17 +54,17 @@ export function stopTask(ctx: InputContext, request: { task: BackgroundTask } | 
   return stopInTaskMenu(ids, position, {
     key: "x",
     tracksBackground: !childOnly,
-    blocked: (lines) => lines.some((l) => l.includes("esc to stop") || l.includes("Message @") || l.includes("x to stop")),
+    blocked,
     commandReady: (lines, draft) => draft === "/tasks" && lines.some((l) => l.startsWith("❯ /tasks View and manage")),
     view(lines) {
       const panel = taskPanel(lines);
       if (!panel) return;
-      if (panel === "list") return { rows: taskRows(lines), actionable: lines.some((l) => l.includes("x to stop") && l.includes("Enter to view")) };
+      if (panel.kind === "list") return { rows: taskRows(lines), actionable: lines.some((l) => STOP_HINT.test(l) && VIEW_HINT.test(l)) };
       // A sole task opens automatically. Check its kind without reading the title or command.
-      const footer = lines.find((line) => line.startsWith("← to go back"))!;
+      const { footer } = panel;
       const body = lines.slice(lastIndex(lines, (l) => /^─{4,}$/.test(l)) + 1).filter(Boolean);
-      const kindMatches = task.kind === "subagent" ? footer.includes("f to foreground") : body[1] === task.kind && body.includes("Status: running");
-      const running = footer.includes("x to stop");
+      const kindMatches = task.kind === "subagent" ? FOREGROUND_HINT.test(footer) : body[1] === task.kind && body.includes("Status: running");
+      const running = STOP_HINT.test(footer);
       return { rows: [{ selected: true, running, text: "" }], actionable: running && kindMatches };
     },
   });
@@ -86,7 +96,7 @@ export function messageChild(ctx: InputContext, { agent, text }: { agent: string
     if (phase === "start") {
       if (empty) phase = "child";
       else {
-        if (taskPanel(lines) || lines.some((l) => l.includes("esc to stop") || l.includes("Message @") || l.includes("x to stop"))) return wrong;
+        if (taskPanel(lines) || blocked(lines)) return wrong;
         phase = "command";
         return menuCommand(obs, "/tasks");
       }
@@ -101,7 +111,7 @@ export function messageChild(ctx: InputContext, { agent, text }: { agent: string
         phase = "child";
         return press("f");
       }
-      if (phase !== "picker" || taskPanel(lines) !== "list") return;
+      if (phase !== "picker" || taskPanel(lines)?.kind !== "list") return;
       const rows = taskRows(lines);
       const key = menuKey(
         rows.map((row) => ({ selected: row.selected, target: row.running === running && row.text === name })),
@@ -129,7 +139,7 @@ export function messageChild(ctx: InputContext, { agent, text }: { agent: string
     }
     if (phase === "receipt" && empty && lines.includes(`❯ ${flat(text)}`)) {
       if (queued > queue) return { type: "done", value: { state: "queued" } };
-      if (!running && lines.some((l) => l.includes("esc to stop"))) return { type: "done", value: { state: "delivered" } };
+      if (!running && lines.some((l) => /esc to stop/i.test(l))) return { type: "done", value: { state: "delivered" } };
     }
     return;
   });
