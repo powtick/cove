@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { AGENT_LOGOS, type Agent, type Attention, LOGO_STROKE } from "../shared";
 import { useStore } from "../store";
+import { useSpinSync } from "../ui/spinSync";
 
 /**
  * An agent's own logo in its own colors (the one exception to "color only for state"); `mono` draws
@@ -53,6 +54,7 @@ export function AgentMark({ agent, attention }: { agent: Agent; attention: Atten
  * are still dots, idle draws nothing. Out of reach the state is unknown: a hollow dot.
  */
 export function StatusMark({ attention, offline = false }: { attention: Attention; offline?: boolean | undefined }) {
+  const ref = useSpinSync(!offline && attention === "working");
   if (!offline && attention === "idle") return null;
-  return <span className="dot" data-attention={offline ? "offline" : attention} aria-hidden="true" />;
+  return <span ref={ref} className="dot" data-attention={offline ? "offline" : attention} aria-hidden="true" />;
 }
