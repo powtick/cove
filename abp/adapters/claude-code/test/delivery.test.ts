@@ -48,7 +48,7 @@ async function workingSession(version: string) {
   return { world, client, session, path, hook };
 }
 
-test("send_now waits past the write deadline for a framed steer accepted on enqueue", async () => {
+test("send_now delivers a framed steer three and a half minutes after enqueue without pausing the queue", async () => {
   const { world, client, session, path, hook } = await workingSession("2.1.348");
   const text = '<atrium from="phone">Include the final result.</atrium>';
   const input = { session, input_id: "note", parts: [{ type: "text" as const, text }] };
@@ -59,8 +59,9 @@ test("send_now waits past the write deadline for a framed steer accepted on enqu
   await world.hook(claudeCode.id, { ...hook, hook_event_name: "UserPromptSubmit", prompt_id: "turn", prompt: content }, session);
   await world.advance(2_000);
   await world.append(path, { type: "queue-operation", operation: "enqueue", content });
-  await world.advance(16_000);
+  await world.advance(210_000);
   expect(client.snapshot(session).inputs).toMatchObject([{ id: input.input_id, state: "sending" }]);
+  expect(client.snapshot(session).session.queue_paused).toBeUndefined();
   await world.append(
     path,
     { type: "queue-operation", operation: "remove", content, reason: "absorbed_mid_turn" },
@@ -71,7 +72,7 @@ test("send_now waits past the write deadline for a framed steer accepted on enqu
   expect(client.snapshot(session).session.queue_paused).toBeUndefined();
 });
 
-test("send_now delivers an image steer absorbed at a tool boundary and releases the queue", async () => {
+test.each(["observed", "missed"])("send_now delivers an image steer at a tool boundary and releases the queue with enqueue %s", async (enqueue) => {
   const { world, client, session, path, hook } = await workingSession("2.1.346");
   const text = "这个 agent 的消息为什么一直在排队";
   const image = { type: "image" as const, ref: "screen.png", mime: "image/png" };
@@ -83,9 +84,15 @@ test("send_now delivers an image steer absorbed at a tool boundary and releases 
   await world.screen(session, { ...ready, lines: ready.lines.map((line) => (line.startsWith("❯") ? `❯ ${content}` : line)) });
   expect(world.typed(session)).toEndWith("\r");
   await world.screen(session, ready);
-  await world.append(path, { type: "queue-operation", operation: "enqueue", content });
-  await world.advance(65_000);
-  expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "sending" }]);
+  if (enqueue === "observed") await world.append(path, { type: "queue-operation", operation: "enqueue", content });
+  await world.advance(210_000);
+  if (enqueue === "observed") {
+    expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "sending" }]);
+    expect(client.snapshot(session).session.queue_paused).toBeUndefined();
+  } else {
+    expect(client.snapshot(session).inputs).toMatchObject([{ id: "photo", state: "unknown", error: { name: "timed_out" } }]);
+    expect(client.snapshot(session).session.queue_paused).toEqual({ reason: "delivery_unknown", input_id: "photo" });
+  }
   await client.call("session/prompt", { session, input_id: "next", parts: [{ type: "text", text: "Continue" }] });
   expect(world.typed(session)).not.toContain("Continue");
 
@@ -104,6 +111,7 @@ test("send_now delivers an image steer absorbed at a tool boundary and releases 
     body: { type: "user_message", input_id: "photo", delivery: "steer", origin: "client", text: content, attachments: [{ kind: "image", ref: image.ref, mime: image.mime }] },
   });
   expect(await client.call("session/prompt", input)).toMatchObject({ state: "delivered", item: "message" });
+  expect(client.snapshot(session).session.queue_paused).toBeUndefined();
   await world.hook(claudeCode.id, { ...hook, hook_event_name: "Stop", prompt_id: "turn" }, session);
   expect(world.typed(session)).toContain("Continue");
 });
@@ -149,12 +157,14 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
   ]);
   const dequeue = raw.findIndex((r) => recordObject(r).operation === "dequeue");
   await kit.play(world, session, raw.slice(steer, dequeue));
-  await world.advance(90_000);
+  await world.advance(210_000);
   expect(view().inputs).toMatchObject([{ id: "second", state: "sending" }]);
+  expect(view().session.queue_paused).toBeUndefined();
   await kit.play(world, session, raw.slice(dequeue));
   await world.advance(16_000);
   expect(view().inputs).toEqual([]);
   expect(view().session.queue_paused).toBeUndefined();
+  expect(await prompt("second")).toMatchObject({ replayed: true, state: "delivered" });
   expect(view().items.map((i) => i.body)).toMatchObject([
     { input_id: "first", delivery: "prompt" },
     { input_id: "second", delivery: "queued" },

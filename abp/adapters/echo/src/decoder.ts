@@ -18,7 +18,7 @@ import {
 } from "@agent-bridge/protocol";
 
 /** Version of the echo decoder, stamped into item sources. */
-export const DECODER_VERSION = "2.1.1";
+export const DECODER_VERSION = "2.1.2";
 
 /** Settings echo reports at session start. */
 export const ECHO_CONFIG: ConfigOption[] = [

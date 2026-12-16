@@ -43,6 +43,7 @@ import {
   type StructuredFacet,
   screenStateChanged,
   splitLines,
+  TAKEN_TIMEOUT_MS,
   type TerminalFacet,
   type TerminalQuirks,
   type TextInputRequest,
@@ -160,6 +161,8 @@ import {
   UNDECODED_CURSOR,
 } from "./types.js";
 
+export { TAKEN_TIMEOUT_MS };
+
 /** Generates session ids (UUIDv7). Injected by the product: ABP never generates random values. */
 export interface Ids {
   session(): string;
@@ -188,8 +191,6 @@ export interface BridgeOptions extends BridgeConfig {
 
 const MAX_STEPS = 64;
 const SUMMARY_COALESCE_MS = 250;
-/** An accepted steer can wait through a long tool call or join the next turn. */
-export const TAKEN_TIMEOUT_MS = 10 * 60_000;
 
 /** Session capabilities that write to the agent (a session without any is read-only in lists). */
 const WRITE_CAPABILITIES = new Set([
@@ -2804,8 +2805,7 @@ export class BridgeEngine {
     if (next.state !== "failed" && next.state !== "unknown" && change.error === undefined) delete next.error;
     this.#emit(s, { type: "input_updated", input: next });
     if (next.state !== "sending") s.deliveryDeadlines.delete(id);
-    // A late user line can still confirm an uncertain write until cancellation or the next write.
-    // Record the transition so replay never has to infer the bridge's timeout from elapsed time.
+    // Start or cancel the decoder's late match window at the same point on replay.
     if ((input.state === "sending" && next.state === "unknown") || (input.state === "unknown" && next.state === "cancelled")) {
       this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "delivery", input_id: id, action: next.state }) }, { label: "delivery" });
     }

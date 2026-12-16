@@ -209,7 +209,7 @@
       },
       "source": {
         "decoder": "echo/terminal",
-        "decoder_version": "2.1.1",
+        "decoder_version": "2.1.2",
         "channel": "hook",
         "records": [
           2
@@ -233,7 +233,7 @@
       },
       "source": {
         "decoder": "echo/terminal",
-        "decoder_version": "2.1.1",
+        "decoder_version": "2.1.2",
         "channel": "transcript",
         "records": [
           3

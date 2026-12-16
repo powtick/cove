@@ -88,7 +88,7 @@ import {
 } from "./records.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.3";
+export const DECODER_VERSION = "1.1.4";
 
 /** How long a step's tool calls wait for their `PreToolUse` hook (it names the call id). */
 export const HOOK_WAIT_MS = 3_000;
