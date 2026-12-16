@@ -63,7 +63,7 @@ Read the [security model](#security-model) first: a node runs agents as you, may
 3. **Install an app and pair it.** On **Mac** (Apple silicon, macOS 26 or later), check the [latest release](https://github.com/powtick/cove/releases/latest). If it includes `Cove-X.Y.Z-arm64.dmg`, download it and its `.dmg.sha256`, run `shasum -a 256 -c Cove-X.Y.Z-arm64.dmg.sha256`, open the DMG and drag Cove to Applications. Otherwise [build from source](#build-from-source) with [`bun run desktop:dist --local`](docs/architecture/deployment.md#building-the-apps). The **iPhone** app has no public download yet. [Build it from source](docs/architecture/deployment.md#building-the-apps). For a **pairing link**, run the last command the installer prints, `docker compose -f ~/.cove/hub-docker/compose.yaml exec hub cove hub pair` or `~/.cove/hub/runtime/cove hub pair --data ~/.cove/hub` for a direct install. Open the link within 10 minutes. It works once, so run the command again for a new link.
 4. **Add other nodes** from the app: open the device module, choose **+ Add** under Nodes and run the command it gives you on the new computer.
 
-The hub checks GitHub for new releases. **Update all** in the app updates the hub and every node together. Install app updates separately. Each app tells you when a hub requires a newer version.
+The hub checks GitHub for new releases. **Update all** in the app updates the hub and every node together. Release Mac builds update from **Settings → About** using verified packages cached on the hub, TestFlight iOS builds open TestFlight from **Settings → About**, and each app prompts when a hub requires a newer version.
 
 ## Build from source
 

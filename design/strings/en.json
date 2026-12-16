@@ -568,7 +568,20 @@
       "linux": "Linux",
       "windows": "Windows"
     },
-    "pairAgain": "Pair Again"
+    "pairAgain": "Pair Again",
+    "update": {
+      "to": "Update to {v}",
+      "downloading": "Downloading {p}%",
+      "preparing": "Preparing",
+      "restart": "Restart to finish updating",
+      "available": "Update available",
+      "failedDownload": "Couldn't download the update",
+      "failedIntegrity": "Couldn't verify the update",
+      "failedPrepare": "Couldn't prepare the update",
+      "failedInstall": "Couldn't install the update",
+      "moveToApplications": "Move Cove to Applications before updating",
+      "testflight": "Update in TestFlight"
+    }
   },
   "devices": {
     "title": "Devices",
@@ -782,7 +795,8 @@
     "hubOutdatedVer": "Hub update required (current {v})",
     "credentialRevoked": "This credential was revoked; local cache cleared",
     "wrongHub": "Certificate fingerprint mismatch — not this domain",
-    "credentialUnreadable": "Cannot read the credential saved on this device"
+    "credentialUnreadable": "Cannot read the credential saved on this device",
+    "updateApp": "Update App"
   },
   "restore": {
     "checkout": "The worktree was deleted; restoring checks out {branch} again",

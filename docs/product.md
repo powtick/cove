@@ -22,7 +22,7 @@ Communication and session translation are built on the [Agent Bridge Protocol](.
 
 ## MVP scope
 
-- **Multiple domains and devices**: everything is organized by domain: set up a domain, add nodes, pair clients. A device module draws the hub, nodes and clients per device, with resource usage, installed agents and online state. "Update all" updates the hub and every node in the domain. Settings → About shows the installed app version; newer app builds are installed separately.
+- **Multiple domains and devices**: everything is organized by domain: set up a domain, add nodes, pair clients. A device module draws the hub, nodes and clients per device, with resource usage, installed agents and online state. "Update all" updates the hub and every node in the domain. Settings → About shows the installed app version and updates the app when a newer build is available (in-app on Apple silicon Mac releases, or through TestFlight on iPhone).
 - **Session list and navigation**: a three-level tree, repository → branch/worktree → session, with all devices in a domain merged into one tree. With several domains you switch between them and see one at a time.
 - **Search**: session titles, repositories, branches and device names, in the current domain only.
 - **Three agents**: Claude Code, Codex and Antigravity (`agy`), all connected through ABP adapters. Adding an agent means adding an adapter; product code never branches on agent names.

@@ -101,11 +101,14 @@ export function retryDomainConnectionOnHub(hubId: string): void {
 
 /** Reactive notice (`outdated`, `hub_outdated`, `credential_revoked`, `wrong_hub`) for one domain. */
 export function useDomainNotice(hubId: string | undefined): DomainNotice | null {
-  return useZustand(live?.store ?? NO_HUB, (s) => {
-    if (!hubId) return null;
-    const entry = s.domains[hubId];
-    return entry ? domainNoticeOf(entry) : null;
-  });
+  return useZustand(
+    live?.store ?? NO_HUB,
+    useShallow((s) => {
+      if (!hubId) return null;
+      const entry = s.domains[hubId];
+      return entry ? domainNoticeOf(entry) : null;
+    }),
+  );
 }
 
 /** Whether `hubId` currently has a ready ABP link. */

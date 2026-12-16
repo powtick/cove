@@ -55,8 +55,17 @@ export function problemText(t: Translate, p: Problem): string {
   }
 }
 
-/** Retry takes the send button's place, except where nothing here can help (the device is off, this App is too old). */
+/** Retry takes the send button's place where retrying can help. */
 export const canRetry = (p: Problem): boolean => p.kind === "unreachable" || p.kind === "hubOutdated";
+
+/** What button, if any, replaces send while a session cannot send (states.md §2). */
+export function problemAction(t: Translate, p: Problem, canUpdateApp: boolean): { label: string; run: () => void } | null {
+  if (canRetry(p)) return { label: t("conn.retry"), run: () => retryConnection(p) };
+  if (p.kind === "clientOutdated" && canUpdateApp) {
+    return { label: t("conn.updateApp"), run: () => useStore.getState().openSettings("about") };
+  }
+  return null;
+}
 
 const keyOf = (p: Problem) => (p.kind === "offline" ? `offline:${p.machine}` : `${p.kind}:${p.domain}`);
 

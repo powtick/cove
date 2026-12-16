@@ -4,7 +4,7 @@ import { access, mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DESKTOP_ZIP, releaseUrlPath } from "@cove/backend/ops";
 import type { AutoUpdater } from "electron";
-import type { UpdateFailure, UpdateState } from "../shared/bridge";
+import { type UpdateFailure, type UpdateState, updatePercent } from "../shared/bridge";
 import { reportDetached } from "../shared/detached";
 import { type Clock, compatibility } from "./connection";
 import { saveDownload } from "./files";
@@ -161,7 +161,7 @@ export class AppUpdater {
     const path = join(dir, DESKTOP_ZIP);
     let percent = -1;
     const progress = (received: number) => {
-      const next = Math.floor((received * 100) / total);
+      const next = updatePercent(received, total);
       if (next === percent) return;
       percent = next;
       this.#step = { kind: "downloading", version, received, total, required };

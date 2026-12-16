@@ -14,6 +14,7 @@ import { inElectron, usePlatform } from "./platform";
 import { resolveTheme, SYSTEM_DARK } from "./settings/preferences";
 import { SettingsMain } from "./settings/SettingsPage";
 import { useSettings } from "./settings/store";
+import { useAppUpdateStore } from "./settings/update";
 import { Sidebar } from "./sidebar/Sidebar";
 import { WindowControls } from "./sidebar/WindowControls";
 import { useStore } from "./store";
@@ -128,6 +129,9 @@ export function App() {
     if (accent === "system") delete html.dataset.accent;
     else html.dataset.accent = accent;
   }, [theme, lang, popup, accent]);
+
+  // Keep the window-wide client update state synced with the main process (or preview updater).
+  useEffect(() => platform.update.onState((state) => useAppUpdateStore.setState({ state })), [platform]);
 
   // Switches take the OS highlight color (foundations §Colors “Switches follow the system”).
   useEffect(

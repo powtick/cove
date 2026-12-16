@@ -8,6 +8,7 @@ import { useT } from "../i18n";
 import { Logo } from "../marks/AgentMark";
 import { CoveLogo } from "../marks/CoveLogo";
 import { PageBar } from "../nav/PageBar";
+import { usePlatform } from "../platform";
 import { type Agent, STRINGS, UI_AGENTS } from "../shared";
 import { SidebarHead, type SidebarVariant } from "../sidebar/SidebarHead";
 import { SETTINGS_GROUPS, type SettingsGroup, useStore } from "../store";
@@ -15,10 +16,12 @@ import { Avatar, useProfile } from "../ui/Avatar";
 import { Switch } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { AccountPage } from "./Account";
+import { AppUpdate } from "./AppUpdate";
 import { DomainNoticeBanner } from "./DomainNoticeBanner";
 import { resolveLanguage, resolveTheme, SYSTEM_DARK } from "./preferences";
 import { AppVersion, SettingsHeader, SettingsRow, SettingsSection, SettingsSelect } from "./SettingsParts";
 import { type Appearance, type Language, useSettings } from "./store";
+import { hasAppUpdate, useAppUpdate } from "./update";
 
 /** Each group's line icon; Account leads with your avatar instead (components §16). */
 const ICONS: Record<Exclude<SettingsGroup, "account">, LucideIcon> = {
@@ -44,6 +47,8 @@ function SettingsNavRow({
   groupKey,
   icon,
   label,
+  state = null,
+  dot = false,
   selected,
   tabIndex,
   onClick,
@@ -52,15 +57,19 @@ function SettingsNavRow({
   groupKey: SettingsGroup;
   icon: ReactNode;
   label: string;
+  state?: string | null;
+  dot?: boolean;
   selected: boolean;
   tabIndex: number;
   onClick: () => void;
   onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       data-settings-nav={groupKey}
+      aria-label={state ? t("nav.labelWith", { name: label, state }) : undefined}
       tabIndex={tabIndex}
       aria-current={selected ? "page" : undefined}
       onClick={onClick}
@@ -70,6 +79,7 @@ function SettingsNavRow({
       {/* The lead is as wide as Account's avatar, so every label starts at the same place. */}
       <span className="flex w-avatar-sm shrink-0 justify-center">{icon}</span>
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      {dot && <span className="dot shrink-0" data-attention="needs_you" aria-hidden="true" />}
     </button>
   );
 }
@@ -87,6 +97,9 @@ export function SettingsNav({ variant }: { variant: SidebarVariant }) {
   const navRef = useRef<HTMLDivElement>(null);
   const roving = variant !== "page";
   const profile = useProfile();
+  const update = useAppUpdate();
+  const aboutDot = hasAppUpdate(update);
+  const aboutState = aboutDot ? t(update.required ? "conn.clientOutdated" : "settings.update.available") : null;
 
   // Keep keyboard focus and current selection in sync so a focus ring never lingers on another row.
   useEffect(() => {
@@ -125,6 +138,8 @@ export function SettingsNav({ variant }: { variant: SidebarVariant }) {
             groupKey={g}
             icon={g === "account" ? <Avatar profile={profile} size="avatar-sm" /> : <Icon icon={ICONS[g]} className="text-text2" />}
             label={t(`settings.groups.${g}`)}
+            state={g === "about" ? aboutState : null}
+            dot={g === "about" && aboutDot}
             selected={roving && g === group}
             tabIndex={roving ? (g === group ? 0 : -1) : 0}
             onClick={() => {
@@ -299,6 +314,11 @@ function Notifications() {
 
 function About() {
   const t = useT();
+  const platform = usePlatform();
+  const domain = useStore((s) => s.domain);
+  useEffect(() => {
+    runDetached("update.check", platform.update.check());
+  }, [platform]);
   return (
     <>
       <SettingsHeader title={t("settings.groups.about")} />
@@ -306,6 +326,7 @@ function About() {
         <CoveLogo className="size-logo text-text" />
         <span className="text-title text-text">Cove</span>
         <AppVersion />
+        <AppUpdate currentHubId={domain ?? undefined} />
       </div>
     </>
   );

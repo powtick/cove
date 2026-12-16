@@ -155,6 +155,9 @@ export type UpdateState = { readonly required: boolean } & (
   | { readonly kind: "failed"; readonly reason: UpdateFailure }
 );
 
+/** Download progress percentage shared by main-process throttling and the renderer. */
+export const updatePercent = (received: number, total: number): number => Math.floor((received * 100) / total);
+
 export interface UpdateBridge {
   /** Subscribe to the current snapshot and changes without triggering a network check. */
   onState(handler: (state: UpdateState) => void): () => void;

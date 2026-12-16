@@ -1,11 +1,14 @@
 import { Plus } from "lucide-react";
 import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { live } from "../data/live";
-import { retryDomainConnectionOnHub } from "../data/settings-web";
+import type { DomainNotice } from "../data/settings-ops";
+import { retryDomainConnectionOnHub, useDomainNotice } from "../data/settings-web";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
 import { PageBar } from "../nav/PageBar";
-import { DomainNoticeBanner } from "../settings/DomainNoticeBanner";
+import { DomainNoticeView } from "../settings/DomainNoticeBanner";
+import { devicesFrameWords, shouldShowDevicesBanner } from "../settings/domain-notice";
+import { hasAppUpdate, useAppUpdate } from "../settings/update";
 import { connectionsOf, currentDomain, isMultiDomain } from "../shared";
 import { useStore } from "../store";
 import { Button, ResultDot } from "../ui/Form";
@@ -24,15 +27,16 @@ import { Topology } from "./Topology";
 const RETRY_MS = 900;
 
 /** The frame's head: the domain's name, and only here whether its hub can be reached (modules §5“When the domain is unusable”). */
-function FrameHead({ domain, name, state }: { domain: string; name: string; state: string | undefined }) {
+function FrameHead({ domain, name, state, notice }: { domain: string; name: string; state: string | undefined; notice: DomainNotice | null }) {
   const t = useT();
+  const canUpdate = hasAppUpdate(useAppUpdate());
   const [retrying, setRetrying] = useState(false);
   useEffect(() => {
     if (!retrying) return;
     const timer = setTimeout(() => setRetrying(false), RETRY_MS);
     return () => clearTimeout(timer);
   }, [retrying]);
-  const words = state === "client_outdated" ? t("conn.clientOutdated") : state === "hub_outdated" ? t("conn.hubOutdated") : t("devices.unreachable");
+  const words = state ? devicesFrameWords(t, state, notice) : "";
   return (
     <header className="flex min-h-hit items-center gap-1 px-1" data-frame-head>
       <h1 className="m-0 min-w-0 truncate text-base font-semibold text-text">{name}</h1>
@@ -48,6 +52,11 @@ function FrameHead({ domain, name, state }: { domain: string; name: string; stat
           )}
         </span>
       )}
+      {state === "client_outdated" && canUpdate && (
+        <Button tone="ghost" onClick={() => useStore.getState().openSettings("about")}>
+          {t("conn.updateApp")}
+        </Button>
+      )}
       {state && state !== "client_outdated" && !retrying && (
         <Button
           tone="ghost"
@@ -60,6 +69,29 @@ function FrameHead({ domain, name, state }: { domain: string; name: string; stat
         </Button>
       )}
     </header>
+  );
+}
+
+function DevicesStatus({
+  domain,
+  name,
+  state,
+  notice,
+  showBanner,
+  onRetry,
+}: {
+  domain: string;
+  name: string;
+  state: string | undefined;
+  notice: DomainNotice | null;
+  showBanner: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <>
+      <FrameHead domain={domain} name={name} state={state} notice={notice} />
+      {showBanner && notice && shouldShowDevicesBanner(notice) && <DomainNoticeView notice={notice} onRetry={onRetry} />}
+    </>
   );
 }
 
@@ -86,6 +118,7 @@ export function DevicesMain() {
     return () => observer.disconnect();
   }, [alone]);
   const domain = snap.domains.find((d) => d.id === domainId);
+  const notice = useDomainNotice(domain?.id);
   if (!domain) return <main className="flex h-full min-w-0 flex-1 bg-canvas" />;
   const out = domain.hub !== undefined;
   const closeOnBlank = (e: MouseEvent) => {
@@ -109,8 +142,7 @@ export function DevicesMain() {
           <div className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
             <div ref={canvas} className="m-auto flex w-full flex-col gap-1">
               <div className="mx-auto flex max-w-full flex-col gap-1">
-                <FrameHead domain={domain.id} name={domain.name} state={domain.hub} />
-                {live && <DomainNoticeBanner hubId={domain.id} onRetry={() => retryDomainConnectionOnHub(domain.id)} />}
+                <DevicesStatus domain={domain.id} name={domain.name} state={domain.hub} notice={notice} showBanner={live !== null} onRetry={() => retryDomainConnectionOnHub(domain.id)} />
                 <OpsBanner opKey={`domain:${domain.id}`} />
                 <Topology domain={domain.id} graph={connectionsOf(snap, data, domain.id)} out={out} width={width} />
               </div>

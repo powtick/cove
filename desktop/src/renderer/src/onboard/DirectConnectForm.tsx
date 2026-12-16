@@ -10,7 +10,9 @@ import { runDetached } from "../../../shared/detached";
 import { live } from "../data/live";
 import { operationError } from "../data/messages";
 import { useT } from "../i18n";
+import { usePlatform } from "../platform";
 import { bridge } from "../platform/electron";
+import { AppUpdate } from "../settings/AppUpdate";
 import { AppVersion, CopyButton } from "../settings/SettingsParts";
 import { useSettings } from "../settings/store";
 import { HUB_COMMAND, type Translate } from "../shared";
@@ -34,13 +36,50 @@ function CommandLine({ command }: { command: string }) {
   );
 }
 
-/** Pairing stops here if the hub requires a newer client. */
+/**
+ * Drops the pairing update probe once this component truly unmounts (StrictMode remounts synchronously
+ * before microtasks drain, so the probe stays intact on initial mount).
+ */
+function useDismissPairingOnUnmount(shouldDismiss?: { readonly current: boolean }) {
+  const platform = usePlatform();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      queueMicrotask(() => {
+        if (!mounted.current && (shouldDismiss === undefined || shouldDismiss.current)) {
+          runDetached("update.dismiss_pairing", platform.update.dismissPairing());
+        }
+      });
+    };
+  }, [platform, shouldDismiss]);
+}
+
+/** Esc on a version page returns to the link field (design/modules.md §5), then Esc again cancels. */
+function useVersionPageEscape(page: VersionPage | null, setPage: (page: VersionPage | null) => void) {
+  useEffect(() => {
+    if (!page) return;
+    const onEscape = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (document.querySelector('[role="menu"], [role="dialog"], [role="alertdialog"]')) return;
+      e.preventDefault();
+      setPage(null);
+    };
+    window.addEventListener("keydown", onEscape, true);
+    return () => window.removeEventListener("keydown", onEscape, true);
+  }, [page, setPage]);
+}
+
+/** Pairing stops here if the hub requires a newer client; when this build can update, it updates in place. */
 function ClientOutdatedPage() {
   const t = useT();
+  useDismissPairingOnUnmount();
   return (
     <div data-direct-connect className="flex w-full flex-col items-center gap-3">
       <span className="text-title text-text">{t("conn.clientOutdated")}</span>
       <AppVersion />
+      <AppUpdate />
     </div>
   );
 }
@@ -147,6 +186,8 @@ export function DirectConnectForm({
   const [failure, setFailure] = useState<Problem | null>(null);
   const [page, setPage] = useState<VersionPage | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const pairingStarted = useRef(false);
+  useDismissPairingOnUnmount(pairingStarted);
 
   const fail = (error: HubFailure) => {
     if (error.name === "link_newer" || error.name === "client_outdated") {
@@ -172,6 +213,7 @@ export function DirectConnectForm({
   const submit = (raw: string, retry = false) => {
     const text = raw.trim();
     if (busy || cooldown > 0 || text === "") return;
+    pairingStarted.current = true;
     setFailure(null);
     if (!retry) setPage(null);
     const hub = bridge()?.hub;
@@ -192,6 +234,7 @@ export function DirectConnectForm({
           setPage(outcome);
           return;
         }
+        pairingStarted.current = false;
         onConnected?.({
           hub_id: parsed.target.hub_id,
           name: parsed.target.hub_id,
@@ -213,6 +256,7 @@ export function DirectConnectForm({
             fail(res.error);
             return;
           }
+          pairingStarted.current = false;
           await live?.refresh();
           onConnected?.(res.value.domain);
         })
@@ -247,17 +291,7 @@ export function DirectConnectForm({
     if (cooldown === 0 && failure?.name === "rate_limited") setFailure(null);
   }, [cooldown, failure]);
 
-  // Esc on a version page goes back to the link field (design/modules.md §5), then Esc again cancels.
-  useEffect(() => {
-    if (!page) return;
-    const onEscape = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      setPage(null);
-    };
-    window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
-  }, [page]);
+  useVersionPageEscape(page, setPage);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
