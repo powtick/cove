@@ -92,6 +92,8 @@ The comparison omits ids, timestamps, durations, token counts, model free text a
 - Whether a capability must be declared for a version range (`versions`), whether the decoder's `version` must be bumped (it must whenever its output changes), and whether `supported.min` must rise.
 - The expected results of the new fixtures, once the version becomes the baseline: `bun tools/fixtures/expected.ts <agent> [scenario…]` writes `expected.items.jsonl` and `expected.state.json`; read them against the screens and notes, fix the decoder where they disagree, and commit them.
 
+When you bump the Claude Code decoder version, also run `bun tools/fixtures/expected.ts claude-code --raw fork` before replaying the fixtures. The `fork_history` records in `fork/raw.jsonl` embed the parent items' `decoder_version`.
+
 ### What to do with each kind of difference
 
 | check | what it means | what to do |
@@ -126,7 +128,7 @@ The comparison omits ids, timestamps, durations, token counts, model free text a
 ### `needs_review`
 
 1. Work through every difference in the report. Use its scenario, file, line and snapshot name. Where the cause may be the model's choice, re-record that scenario once and compare again (above).
-2. Fix the code if it is the agent: decoder, screen rules, step machines, launch arguments, `versions` ranges, the decoder's `version`. If the fixtures must stay, fix them too (expected files).
+2. For changes in the agent, update the decoder, screen rules, step machines, launch arguments, `versions` ranges and decoder `version` as needed. Update the expected results for any affected fixtures you keep. If you bump the Claude Code decoder version, [regenerate the fork journal](../fixtures/README.md#regenerating-decoder-fixtures) before replaying the baseline.
 3. Prove the old baseline still works with the changed adapter *before* replacing it: `bun test` replays every fixture and runs every capability case. Fix what fails, or decide the old behavior cannot be kept and raise `supported.min` past it (say so in the commit, which then also deletes the old recording set).
 4. Record the affected scenarios again. If the version is to become the new baseline, record the full set again into `fixtures/<agent>/<version>/`; once step 3 passes, delete the old version's directory in the same commit.
 

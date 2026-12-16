@@ -33,11 +33,11 @@ test("the recorded client image steer stays in the running turn and leaves the q
   ]);
 });
 
-test("send_now delivers an image steer absorbed at a tool boundary and releases the queue", async () => {
+async function workingSession(version: string) {
   const session = "00000000-0000-4000-8000-000000000001";
   const path = `/path/to/user/.claude/projects/-path-to-repo/${session}.jsonl`;
   const world = new World({ adapters: [claudeCode], config: { allow_untested_writes: true } });
-  await world.open({ id: session, agent: claudeCode.id, native_id: session, agent_version: "2.1.346", terminal: { writable: true, cols: 100, rows: 30, screen: true } });
+  await world.open({ id: session, agent: claudeCode.id, native_id: session, agent_version: version, terminal: { writable: true, cols: 100, rows: 30, screen: true } });
   const hook = { session_id: session, transcript_path: path };
   await world.hook(claudeCode.id, { ...hook, hook_event_name: "SessionStart" }, session);
   await world.screen(session, ready);
@@ -45,7 +45,34 @@ test("send_now delivers an image steer absorbed at a tool boundary and releases 
   await client.subscribe(session);
   await world.append(path, { type: "user", uuid: "start", promptId: "turn", message: { role: "user", content: "Start work" } });
   await world.output(session, "\x1b]7501;state=working:app=claude-code\x07");
+  return { world, client, session, path, hook };
+}
 
+test("send_now waits past the write deadline for a framed steer accepted on enqueue", async () => {
+  const { world, client, session, path, hook } = await workingSession("2.1.348");
+  const text = '<atrium from="phone">Include the final result.</atrium>';
+  const input = { session, input_id: "note", parts: [{ type: "text" as const, text }] };
+  expect(await client.call("session/prompt", input)).toMatchObject({ state: "queued" });
+  await client.call("input/send_now", { session, input_id: input.input_id });
+  expect(world.typed(session)).toEndWith(`${text}\r`);
+  const content = `<pasted_content id="6fde">\n${text}\n</pasted_content id="6fde">`;
+  await world.hook(claudeCode.id, { ...hook, hook_event_name: "UserPromptSubmit", prompt_id: "turn", prompt: content }, session);
+  await world.advance(2_000);
+  await world.append(path, { type: "queue-operation", operation: "enqueue", content });
+  await world.advance(16_000);
+  expect(client.snapshot(session).inputs).toMatchObject([{ id: input.input_id, state: "sending" }]);
+  await world.append(
+    path,
+    { type: "queue-operation", operation: "remove", content, reason: "absorbed_mid_turn" },
+    { type: "attachment", parentUuid: "start", uuid: "line", attachment: { type: "queued_command", prompt: content, source_uuid: "message", origin: { kind: "human" } } },
+  );
+  expect(await client.call("session/prompt", input)).toMatchObject({ state: "delivered", item: "message" });
+  expect(client.snapshot(session).inputs).toEqual([]);
+  expect(client.snapshot(session).session.queue_paused).toBeUndefined();
+});
+
+test("send_now delivers an image steer absorbed at a tool boundary and releases the queue", async () => {
+  const { world, client, session, path, hook } = await workingSession("2.1.346");
   const text = "这个 agent 的消息为什么一直在排队";
   const image = { type: "image" as const, ref: "screen.png", mime: "image/png" };
   const input = { session, input_id: "photo", parts: [{ type: "text" as const, text }, image] };

@@ -51,7 +51,13 @@ bridge.onInput((input) => inputs.write(`${JSON.stringify(BridgeInputSchema.encod
 bridge.onOutput((output) => outputs.push(output)); // later: agentWrites(outputs) → expected.writes.jsonl
 ```
 
-and exports what it stored with `exportSession(store, session)` (`raw.jsonl`, `term.cast`). The bridge must be built with the options a replay uses (`replayEngineOptions` from `@agent-bridge/conformance`, with the same `config`), or the replay does not reproduce the recording. Expected items and state come from the agent's notes and the recording, not from what the decoder happens to produce: once a decoder exists, `bun tools/fixtures/expected.ts <agent> [scenario…]` writes `expected.items.jsonl` and `expected.state.json` from it as a starting point, and they are read against the recording (its screens and notes) before they are kept; the decoder is fixed where they disagree. After a decoder change the same command and `git diff` show what changed in every scenario. Claude Code's fixtures have them; Codex's and agy's have none until their decoders exist.
+and exports what it stored with `exportSession(store, session)` (`raw.jsonl`, `term.cast`). The bridge must be built with the options a replay uses (`replayEngineOptions` from `@agent-bridge/conformance`, with the same `config`), or the replay does not reproduce the recording.
+
+### Regenerating decoder fixtures
+
+Use `bun tools/fixtures/expected.ts <agent> [scenario…]` to generate `expected.items.jsonl` and `expected.state.json`. After a decoder change, omit the scenario names to regenerate all expectations. Review `git diff` against the recorded screens and notes and fix the decoder where they disagree.
+
+When the Claude Code decoder version changes, also run `bun tools/fixtures/expected.ts claude-code --raw fork` to [regenerate the journal](../tools/README.md#fixture-and-client-case-generators). The `fork_history` records in `fork/raw.jsonl` embed the parent items' `decoder_version`.
 
 A recording holds what changed, not every frame (DECISIONS D50): terminal output reaches the bridge in short windows, screens when they settle, and the agents run with their animations off where they have a setting for it, except in `prompt-and-answer` and `tool-call`; `meta.json`'s `notes` say when they were off. Recordings are made at 100×30.
 
