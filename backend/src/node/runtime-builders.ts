@@ -156,8 +156,12 @@ export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): Ter
   return {
     onOutput: (session, bytes, snapshot) => {
       refs.setup?.onOutput(session, bytes);
-      if (!refs.bridge) return;
       const bridge = refs.bridge;
+      if (!bridge?.engine.session(session)) {
+        // The emulator owns the paint until registration. Never answer its queries later.
+        refs.terminals?.takeReplies(session);
+        return;
+      }
       runDetached(
         "bridge_term_out",
         bridge.onTerminalOutput(session, bytes).then(() => {
@@ -167,13 +171,16 @@ export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): Ter
       );
       runDetached("bridge_screen", bridge.onScreen(session, snapshot));
     },
+    onModes: (session, bytes) => {
+      if (refs.bridge?.engine.session(session)) runDetached("bridge_term_modes", refs.bridge.onTerminalOutput(session, bytes));
+    },
     onResized: (session, cols, rows, snapshot) => {
-      if (!refs.bridge) return;
+      if (!refs.bridge?.engine.session(session)) return;
       runDetached("bridge_term_resize", refs.bridge.onTerminalResized(session, cols, rows));
       runDetached("bridge_screen", refs.bridge.onScreen(session, snapshot));
     },
     onSnapshot: (session, snapshot) => {
-      runDetached("bridge_screen", refs.bridge ? refs.bridge.onScreen(session, snapshot) : Promise.resolve());
+      if (refs.bridge?.engine.session(session)) runDetached("bridge_screen", refs.bridge.onScreen(session, snapshot));
     },
     onReattached: (terminal) => refs.onReattached?.(terminal),
     onStartupInventory: () => {

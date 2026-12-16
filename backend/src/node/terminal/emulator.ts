@@ -9,7 +9,7 @@
 
 import type { TerminalQuery, TerminalQuirks } from "@agent-bridge/adapter";
 import { concatBytes, type TerminalDisplay, utf8Encode } from "@agent-bridge/protocol";
-import type { ScreenSnapshot, StyleRun } from "@agent-bridge/term";
+import { ModeTracker, modeReplay, type ScreenSnapshot, type StyleRun } from "@agent-bridge/term";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { Terminal } from "@xterm/headless";
@@ -31,6 +31,10 @@ function oscColor(code: number, hex: string): string {
 /** The OSC the bridge's probe uses; only the bridge answers it. */
 const OSC_PROBE = 7501;
 
+// An unfinished mode sequence can straddle the point where the bridge starts following the stream.
+// ModeTracker accepts up to 64 parameter bytes after ESC [.
+const MODE_PREFIX_LIMIT = 2 + 64;
+
 interface Reply {
   /** What was asked, for the adapter's quirks; `other` is never held back. */
   readonly query: TerminalQuery | "other";
@@ -46,6 +50,9 @@ const first = (params: Params): number => {
 
 export class NodeTerminal {
   readonly #term: Terminal;
+  /** Also keep the keyboard and mouse flags that xterm does not expose. */
+  readonly #modes = new ModeTracker();
+  readonly #modeTail = new Uint8Array(MODE_PREFIX_LIMIT);
   readonly #serializer = new SerializeAddon();
   readonly #replies: Reply[] = [];
   /** The query xterm is answering by itself right now, so its answer is filed under it. */
@@ -83,7 +90,25 @@ export class NodeTerminal {
   feed(bytes: Uint8Array, parsed?: () => void): void {
     if (this.#closed) return;
     // xterm keeps the array until it is parsed: a copy, in case the caller reuses its buffer.
-    this.#term.write(bytes.slice(), parsed);
+    const copy = bytes.slice();
+    this.#term.write(copy, () => {
+      this.#modes.feed(copy);
+      const tail = copy.subarray(-MODE_PREFIX_LIMIT);
+      this.#modeTail.copyWithin(0, tail.length);
+      this.#modeTail.set(tail, MODE_PREFIX_LIMIT - tail.length);
+      parsed?.();
+    });
+  }
+
+  /** Start the bridge's input encoder at this exact parse boundary, without replaying text or queries. */
+  modeBytes(target: "new" | "existing"): Uint8Array {
+    const { applicationCursorKeysMode: applicationCursor, bracketedPasteMode: bracketedPaste } = this.#term.modes;
+    const prefix = /\x1b(?:\[(?:[?<=>][0-9;]*)?)?$/u.exec(String.fromCharCode(...this.#modeTail))?.[0] ?? "";
+    if (target === "existing") {
+      // Set both DEC modes explicitly on an existing mux. Replaying a Kitty push would grow its stack.
+      return utf8Encode(`\x1b[?1${applicationCursor ? "h" : "l"}\x1b[?2004${bracketedPaste ? "h" : "l"}${prefix}`);
+    }
+    return concatBytes(modeReplay({ ...this.#modes.modes, applicationCursor, bracketedPaste }), utf8Encode(prefix));
   }
 
   /** Resolves once everything fed so far is parsed. */
