@@ -368,6 +368,24 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         guard isWorking, let last = turns.last, last.endedAtISO == nil else { return nil }
         return last.id
     }
+
+    /// Whether this turn contains any inline timeline error item.
+    var hasErrorItem: Bool {
+        items.contains { item in
+            if case .error = item { return true }
+            return false
+        }
+    }
+
+    /// Whether this turn already renders an inline timeline error item with the given message.
+    func showsError(_ message: String) -> Bool {
+        items.contains { item in
+            if case .error(_, let itemMessage) = item {
+                return itemMessage == message
+            }
+            return false
+        }
+    }
 }
 
 /// User message currently being delivered to the agent (or waiting on initial session startup),
