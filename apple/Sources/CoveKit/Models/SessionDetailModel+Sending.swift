@@ -50,7 +50,9 @@ extension SessionDetailModel {
                     whenBusy: .queue, expectedRun: expectedRun))
         }
 
-        let bubble = SendingMessageProjection(id: inputID, text: trimmed, attachments: bubbleAttachments)
+        let bubble = SendingMessageProjection(
+            id: inputID, text: trimmed, attachments: bubbleAttachments,
+            timestampISO: Timestamp(domainModel.now()).rawValue)
         let originalAttachments = attachments
         let originalText = draftText
         if pendingModel != nil, let choice = selectedModel {

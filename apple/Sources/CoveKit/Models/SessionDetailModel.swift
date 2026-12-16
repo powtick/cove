@@ -292,14 +292,11 @@ public final class SessionDetailModel: AttachmentComposer {
             currentEpoch = snapshot.cursor.epoch
             currentRunID = snapshot.session.run?.id
             let tracked = Set(snapshot.inputs.map(\.id))
-            var confirmed = Set<String>()
             var messages: [String: String] = [:]
-            for item in snapshot.items {
-                guard case .userMessage(let message) = item.body, let id = message.inputID else { continue }
-                confirmed.insert(id)
+            let confirmed = SessionProjector.confirmedInputs(in: snapshot, collectItemIDs: false) { item, id in
                 switches.merge(item.ext, inputID: id)
                 if item.hidden != true, messages[id] == nil { messages[id] = item.id }
-            }
+            }.inputIDs
             switches.messageIDs = messages
             for input in snapshot.inputs { switches.merge(input.ext, inputID: input.id) }
             let settled = tracked.union(confirmed)

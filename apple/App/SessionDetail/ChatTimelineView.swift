@@ -50,11 +50,6 @@ struct ChatTimelineView: View {
     @State private var restoredTop: CGFloat?
     @State private var locatingReceipt: String?
 
-    private var rows: TimelineRows {
-        TimelineRows(turns: model.turns, messages: model.sendingMessages)
-    }
-
-    private var lastRowID: String? { model.sendingMessages.last?.scrollID ?? model.turns.last?.scrollID }
     @ViewBuilder private func turnView(_ turn: TimelineTurn, index: Int) -> some View {
         if !turn.hasUserMessage, let wake = model.background.wake(for: turn.id) {
             BackgroundWakeLine(wake: wake)
@@ -104,12 +99,12 @@ struct ChatTimelineView: View {
         )
     }
 
-    @ViewBuilder private var timelineTail: some View {
+    @ViewBuilder private func timelineTail(for rows: TimelineRows) -> some View {
         // states.md §2: while the bottom area says the connection is gone, the running line goes.
         if !blocked, model.pendingCard == nil, !model.header.startupBlocked {
             if let since = model.resumingSince {
                 WorkingStatusRow(detail: String(localized: "Resuming session"), sinceISO: since.ISO8601Format())
-            } else if model.header.isWorking, model.sendingMessages.last?.failure == nil {
+            } else if model.header.isWorking, !rows.endsWithFailure {
                 let activity = model.turns.last(where: { $0.id == liveTurnID })?.activity
                 WorkingStatusRow(
                     detail: progressLabel(activity),
@@ -137,6 +132,8 @@ struct ChatTimelineView: View {
     }
 
     var body: some View {
+        let rows = TimelineRows(turns: model.turns, messages: model.sendingMessages)
+        let lastRowID = rows.lastRowID
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CoveTheme.Size.turnGap) {
                 if model.isSubscribing && model.turns.isEmpty {
@@ -162,7 +159,7 @@ struct ChatTimelineView: View {
                             if let change = model.switchedInputs[message.id] { ModelSwitchBanner(change: change) }
                             sendingView(message)
                         }
-                        if last { timelineTail }
+                        if last { timelineTail(for: rows) }
                     }
                     .errorMotion(last && (model.failure != nil || model.header.dotState == .error))
                     .onGeometryChange(for: CGRect.self) { geometry in
@@ -174,7 +171,7 @@ struct ChatTimelineView: View {
                     .onDisappear { measuredRows.frames[row.id] = nil }
                     .id(row.id)
                 }
-                if lastRowID == nil { timelineTail }
+                if lastRowID == nil { timelineTail(for: rows) }
                 Color.clear
                     .frame(height: CoveTheme.Space.s2)
                     .id(Self.endID)
@@ -304,7 +301,7 @@ struct ChatTimelineView: View {
                 let geometry = context.geometry
                 let top = geometry.contentOffset.y + geometry.contentInsets.top
                 followsLatest = top + geometry.containerSize.height >= geometry.contentSize.height - CoveTheme.Space.s2
-                rememberPosition(at: top)
+                rememberPosition(at: top, in: rows)
             }
         }
         .onChange(of: model.latestSentInputID) { _, id in
@@ -344,11 +341,14 @@ struct ChatTimelineView: View {
         scrollPosition.scrollTo(y: top)
     }
 
-    private func rememberPosition(at top: CGFloat) {
+    private func rememberPosition(at top: CGFloat, in rows: TimelineRows) {
         guard let (id, frame) = measuredRows.firstVisible(at: top) else { return }
-        let turn = model.turns.first { $0.scrollID == id }
         model.readingPosition = SessionReadingPosition(
-            rowID: id, offset: frame.minY - top, followsBottom: followsLatest, turnPosition: turn?.position)
+            rowID: id,
+            offset: frame.minY - top,
+            followsBottom: followsLatest,
+            turnPosition: rows.anchorTurnPosition(forRowID: id)
+        )
     }
 
     private var liveTurnID: String? {

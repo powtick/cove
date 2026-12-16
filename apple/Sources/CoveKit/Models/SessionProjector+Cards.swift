@@ -242,6 +242,42 @@ extension SessionProjector {
         }
     }
 
+    internal struct ConfirmedInputs {
+        let itemIDs: Set<String>
+        let inputIDs: Set<String>
+    }
+
+    /// Collects item IDs and confirmed input IDs from a snapshot in one pass, matching both `user_message.input_id`
+    /// and `turn.input` for turns that already render a visible main-timeline user message.
+    internal static func confirmedInputs(
+        in snapshot: SessionSnapshot?,
+        collectItemIDs: Bool = true,
+        onUserMessage: (Item, String) -> Void = { _, _ in }
+    ) -> ConfirmedInputs {
+        guard let snapshot else { return ConfirmedInputs(itemIDs: [], inputIDs: []) }
+        var itemIDs: Set<String> = []
+        if collectItemIDs { itemIDs.reserveCapacity(snapshot.items.count) }
+        var inputIDs: Set<String> = []
+        var turnsWithUserMessage: Set<String> = []
+        for item in snapshot.items {
+            if collectItemIDs { itemIDs.insert(item.id) }
+            guard case .userMessage(let msg) = item.body else { continue }
+            if isVisibleMainTimelineItem(item) {
+                turnsWithUserMessage.insert(item.turn)
+            }
+            if let inputID = msg.inputID {
+                inputIDs.insert(inputID)
+                onUserMessage(item, inputID)
+            }
+        }
+        for turn in snapshot.turns where turnsWithUserMessage.contains(turn.id) {
+            if let inputID = turn.input {
+                inputIDs.insert(inputID)
+            }
+        }
+        return ConfirmedInputs(itemIDs: itemIDs, inputIDs: inputIDs)
+    }
+
     internal static func projectSendingMessages(
         snapshot: SessionSnapshot?,
         turnsEmpty: Bool,
@@ -249,14 +285,7 @@ extension SessionProjector {
         deviceName: String,
         localSending: [SendingMessageProjection] = []
     ) -> [SendingMessageProjection] {
-        var confirmedItemIDs: Set<String> = []
-        var confirmedInputIDs: Set<String> = []
-        for item in snapshot?.items ?? [] {
-            confirmedItemIDs.insert(item.id)
-            if case .userMessage(let msg) = item.body, let inputID = msg.inputID {
-                confirmedInputIDs.insert(inputID)
-            }
-        }
+        let confirmed = confirmedInputs(in: snapshot)
 
         var result: [SendingMessageProjection] = []
         var trackedInputIDs: Set<String> = []
@@ -265,8 +294,8 @@ extension SessionProjector {
             guard !input.isFinal, input.kind == .prompt else { continue }
             if snapshot?.session.archivedAt != nil && input.state != .sending { continue }
             guard isInConversationSending(input, snapshot: snapshot, turnsEmpty: turnsEmpty) else { continue }
-            if let itemID = input.item, confirmedItemIDs.contains(itemID) { continue }
-            if confirmedInputIDs.contains(input.id) { continue }
+            if let itemID = input.item, confirmed.itemIDs.contains(itemID) { continue }
+            if confirmed.inputIDs.contains(input.id) { continue }
             result.append(
                 SendingMessageProjection(
                     id: input.id,
@@ -281,7 +310,7 @@ extension SessionProjector {
         }
 
         for local in localSending {
-            guard !trackedInputIDs.contains(local.id), !confirmedInputIDs.contains(local.id) else { continue }
+            guard !trackedInputIDs.contains(local.id), !confirmed.inputIDs.contains(local.id) else { continue }
             result.append(local)
         }
         return result
