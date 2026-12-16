@@ -24,7 +24,7 @@ import {
 import { FirstInputSchema, InputPartSchema, InputReceiptSchema } from "./input.js";
 import { AnswerSchema, ResolutionSchema } from "./interaction.js";
 import { JsonObjectSchema, JsonValueSchema } from "./json.js";
-import { CounterSchema, PositiveSchema, UInt16Schema } from "./schema.js";
+import { CounterSchema, openEnum, PositiveSchema, UInt16Schema } from "./schema.js";
 import { ConfigOptionSchema, HostInfoSchema, SessionSchema, SessionStatusSchema, SessionSummarySchema } from "./session.js";
 
 // ------------------------------------------------------------------ initialize
@@ -127,7 +127,8 @@ export const CreateParamsSchema = z
     host: z.string().optional().describe("For an aggregator: which bridge. Direct: absent or this bridge's host id."),
     workspace: z.string().optional().describe("Workspace id; the product resolves it to a directory."),
     form: z.literal("terminal").optional(),
-    title: z.string().optional().describe("Initial automatic title. The agent or user can replace it."),
+    title: z.string().optional().describe("Initial title. Automatic unless `title_source` is `user`."),
+    title_source: openEnum(["auto", "user"], "Source of the initial title. Defaults to `auto`. A `user` title takes precedence over agent titles. Ignored without `title`.", "auto").optional(),
     config: z.record(z.string(), z.string()).optional().describe("Launch settings (model, effort, mode, …)."),
     first_input: FirstInputSchema.optional(),
     idempotency_key: z.string().min(1).describe("Required: retrying with the same key returns the same session."),

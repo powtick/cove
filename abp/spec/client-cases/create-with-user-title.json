@@ -1,0 +1,103 @@
+{
+  "description": "A client supplies a user title at creation and gets it back with its source.",
+  "steps": [
+    {
+      "do": "command",
+      "command": {
+        "method": "session/create",
+        "params": {
+          "agent": "example",
+          "title": "Review",
+          "title_source": "user",
+          "idempotency_key": "create"
+        }
+      },
+      "expect": [
+        {
+          "type": "send",
+          "request": 1,
+          "frames": [
+            {
+              "kind": 1,
+              "channel": 0,
+              "json": {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "session/create",
+                "params": {
+                  "agent": "example",
+                  "title": "Review",
+                  "title_source": "user",
+                  "idempotency_key": "create"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "do": "receive",
+      "frames": [
+        {
+          "kind": 1,
+          "channel": 0,
+          "json": {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {
+              "session": {
+                "id": "s1",
+                "agent": {
+                  "id": "example",
+                  "support": "supported"
+                },
+                "source": "terminal",
+                "state": {
+                  "presence": "live",
+                  "activity": "idle",
+                  "since": "2026-01-01T00:00:00.000Z",
+                  "fresh": true
+                },
+                "capabilities": {},
+                "created_at": "2026-01-01T00:00:00.000Z",
+                "updated_at": "2026-01-01T00:00:00.000Z",
+                "last_activity_at": "2026-01-01T00:00:00.000Z",
+                "title": "Review",
+                "title_source": "user"
+              }
+            }
+          }
+        }
+      ],
+      "expect": [
+        {
+          "type": "response",
+          "request": 1,
+          "result": {
+            "session": {
+              "id": "s1",
+              "agent": {
+                "id": "example",
+                "support": "supported"
+              },
+              "source": "terminal",
+              "state": {
+                "presence": "live",
+                "activity": "idle",
+                "since": "2026-01-01T00:00:00.000Z",
+                "fresh": true
+              },
+              "capabilities": {},
+              "created_at": "2026-01-01T00:00:00.000Z",
+              "updated_at": "2026-01-01T00:00:00.000Z",
+              "last_activity_at": "2026-01-01T00:00:00.000Z",
+              "title": "Review",
+              "title_source": "user"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

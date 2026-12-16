@@ -349,7 +349,7 @@ interface IdempotencyEntry {
 interface NewSessionOptions {
   mode: "new" | "fork";
   origin: Session["origin"];
-  title?: string;
+  initialTitle?: { title: string; title_source: "auto" | "user" };
   native_session?: string;
   workspace?: Session["workspace"];
   config?: Record<string, string>;
@@ -958,7 +958,11 @@ export class BridgeEngine {
    * refused (bad spec, unknown agent, an untested version under
    * `strict_tested_only`).
    */
-  #open(rawSpec: SessionSpec, nowMs: number, extra: { origin?: Session["origin"]; ext?: Ext; presence?: SessionState["presence"]; resumable?: boolean; created?: boolean }): S | undefined {
+  #open(
+    rawSpec: SessionSpec,
+    nowMs: number,
+    extra: { origin?: Session["origin"]; presence?: SessionState["presence"]; resumable?: boolean; created?: Pick<NewSessionOptions, "initialTitle" | "ext"> },
+  ): S | undefined {
     const parsed = SessionSpecSchema.safeParse(rawSpec);
     if (!parsed.success) {
       this.#error("invalid_input", `bad session spec: ${parsed.error.message}`);
@@ -1008,7 +1012,8 @@ export class BridgeEngine {
     }
     const at = timestampFromMillis(nowMs);
     const presence: SessionState["presence"] = extra.presence ?? (spec.terminal || spec.agent_link ? "live" : spec.reattach ? "live" : "detached");
-    const initialTitle = spec.title === undefined ? {} : { title: spec.title, title_source: "auto" as const };
+    const initialTitle = extra.created?.initialTitle ?? (spec.title === undefined ? {} : { title: spec.title, title_source: "auto" as const });
+    const ext = extra.created?.ext;
     const session: Session = {
       id: spec.id,
       ...(this.#config.host ? { host: this.#config.host } : {}),
@@ -1026,7 +1031,7 @@ export class BridgeEngine {
       created_at: spec.created_at ?? at,
       updated_at: at,
       last_activity_at: spec.created_at ?? at,
-      ...(extra.ext ? { ext: extra.ext } : {}),
+      ...(ext ? { ext } : {}),
     };
     const name = decoderName(agent, form);
     const s: S = {
@@ -1104,7 +1109,7 @@ export class BridgeEngine {
     // A session the bridge creates has nothing stored: it is loaded empty at once, the store is not asked.
     if (extra.created) {
       this.#sessionLoaded(s.id, EMPTY_HEAD);
-      const meta = { ...initialTitle, ...(extra.ext && Object.keys(extra.ext).length > 0 && { ext: extra.ext }), ...(extra.origin?.kind === "fork" && { origin: extra.origin }) };
+      const meta = { ...initialTitle, ...(ext && Object.keys(ext).length > 0 && { ext }), ...(extra.origin?.kind === "fork" && { origin: extra.origin }) };
       if (Object.keys(meta).length > 0) {
         this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "meta", patch: meta }) }, { label: "meta", atMs: nowMs });
       }
@@ -5608,7 +5613,7 @@ export class BridgeEngine {
         {
           mode: "new",
           origin: { kind: "new" },
-          ...(params.title === undefined ? {} : { title: params.title }),
+          ...(params.title === undefined ? {} : { initialTitle: { title: params.title, title_source: params.title_source === "user" ? "user" : "auto" } }),
           ...(params.workspace === undefined ? {} : { workspace: { id: params.workspace, name: params.workspace } }),
           ...(params.config ? { config: params.config } : {}),
           ...(params.first_input ? { first_input: params.first_input } : {}),
@@ -5629,12 +5634,11 @@ export class BridgeEngine {
         id: sessionId,
         agent: agent.id,
         source: "terminal",
-        ...(options.title === undefined ? {} : { title: options.title }),
         ...(options.workspace ? { workspace: options.workspace } : {}),
         ...(options.version === undefined ? {} : { agent_version: options.version }),
       },
       this.#nowMs,
-      { ...(options.origin ? { origin: options.origin } : {}), ...(options.ext ? { ext: options.ext } : {}), presence: "starting", created: true },
+      { origin: options.origin, presence: "starting", created: options },
     );
     if (!s) throw abpError("launch_failed", "the session could not be opened");
     const output = {

@@ -12,8 +12,12 @@ public struct CreateParams: Codable, Hashable, Sendable {
     /// Workspace id; the product resolves it to a directory.
     public var workspace: String?
     public var form: CreateParams.Form?
-    /// Initial automatic title. The agent or user can replace it.
+    /// Initial title. Automatic unless `title_source` is `user`.
     public var title: String?
+    /// Source of the initial title. Defaults to `auto`. A `user` title takes precedence over agent
+    /// titles. Ignored without `title`. Open enum: unknown values must be accepted and kept. Values
+    /// starting with `_` are reserved for extensions. Unknown values are treated as `auto`.
+    public var titleSource: CreateParams.TitleSourceParams?
     /// Launch settings (model, effort, mode, …).
     public var config: [String: String]?
     public var firstInput: FirstInput?
@@ -31,6 +35,7 @@ public struct CreateParams: Codable, Hashable, Sendable {
         workspace: String? = nil,
         form: CreateParams.Form? = nil,
         title: String? = nil,
+        titleSource: CreateParams.TitleSourceParams? = nil,
         config: [String: String]? = nil,
         firstInput: FirstInput? = nil,
         idempotencyKey: String,
@@ -42,6 +47,7 @@ public struct CreateParams: Codable, Hashable, Sendable {
         self.workspace = workspace
         self.form = form
         self.title = title
+        self.titleSource = titleSource
         self.config = config
         self.firstInput = firstInput
         self.idempotencyKey = idempotencyKey
@@ -55,6 +61,7 @@ public struct CreateParams: Codable, Hashable, Sendable {
         case workspace
         case form
         case title
+        case titleSource = "title_source"
         case config
         case firstInput = "first_input"
         case idempotencyKey = "idempotency_key"
@@ -69,6 +76,7 @@ public struct CreateParams: Codable, Hashable, Sendable {
         self.workspace = try c.decodeIfPresent(String.self, forKey: .workspace)
         self.form = try c.decodeIfPresent(CreateParams.Form.self, forKey: .form)
         self.title = try c.decodeIfPresent(String.self, forKey: .title)
+        self.titleSource = try c.decodeIfPresent(CreateParams.TitleSourceParams.self, forKey: .titleSource)
         self.config = try c.decodeIfPresent([String: String].self, forKey: .config)
         self.firstInput = try c.decodeIfPresent(FirstInput.self, forKey: .firstInput)
         self.idempotencyKey = try c.decode(String.self, forKey: .idempotencyKey)
@@ -84,6 +92,7 @@ public struct CreateParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.workspace, forKey: .workspace)
         try c.encodeIfPresent(self.form, forKey: .form)
         try c.encodeIfPresent(self.title, forKey: .title)
+        try c.encodeIfPresent(self.titleSource, forKey: .titleSource)
         try c.encodeIfPresent(self.config, forKey: .config)
         try c.encodeIfPresent(self.firstInput, forKey: .firstInput)
         try c.encode(self.idempotencyKey, forKey: .idempotencyKey)
@@ -93,5 +102,45 @@ public struct CreateParams: Codable, Hashable, Sendable {
 
     public enum Form: String, Codable, Hashable, Sendable, CaseIterable {
         case terminal
+    }
+
+    /// Source of the initial title. Defaults to `auto`. A `user` title takes precedence over agent
+    /// titles. Ignored without `title`. Open enum: unknown values must be accepted and kept. Values
+    /// starting with `_` are reserved for extensions. Unknown values are treated as `auto`.
+    public struct TitleSourceParams: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
+        public var rawValue: String
+
+        public init(rawValue: String) {
+            self.rawValue = rawValue
+        }
+
+        public init(stringLiteral value: String) {
+            self.rawValue = value
+        }
+
+        public init(from decoder: any Decoder) throws {
+            self.rawValue = try decoder.singleValueContainer().decode(String.self)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.singleValueContainer()
+            try c.encode(rawValue)
+        }
+
+        public var description: String { rawValue }
+
+        /// `auto`
+        public static let auto = TitleSourceParams(rawValue: "auto")
+        /// `user`
+        public static let user = TitleSourceParams(rawValue: "user")
+
+        /// The values this version knows.
+        public static let knownValues: [TitleSourceParams] = [.auto, .user]
+
+        /// Whether this version knows the value.
+        public var isKnown: Bool { Self.knownValues.contains(self) }
+
+        /// The value as this version understands it: itself when known, `.auto` otherwise.
+        public var normalized: TitleSourceParams { isKnown ? self : .auto }
     }
 }

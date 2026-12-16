@@ -21,7 +21,7 @@ The type is `Session` ([`schema/Session.json`](../../schema/Session.json)). The 
 | `source` | The product, when it opens the session | How the bridge reaches the agent. It never changes during the session. `terminal` is the only form specified. The other known values (`sdk`, `app-server`, `acp`, `runtime`) are reserved for structured forms and are not specified yet. |
 | `native` | The adapter's decoder, from hooks and records | `NativeRef`, the agent's own session id. It may arrive late and may change; earlier ids are kept in `previous`, oldest first. See [Native ids](#native-ids). |
 | `workspace` | The product | `Workspace`, the agent's working directory or code checkout. See [Workspaces](#workspaces). |
-| `title`, `title_source` | The adapter, the bridge or the user | `title_source` says where the title came from and who may replace it: `user` (set with `session/set_meta`; nothing else replaces it), `agent` (the agent's own session name), `auto` (supplied at creation or taken from the first message), `terminal` (the terminal title). Unknown values count as `auto`. A title the product generates (with a model, for example) is product data: it goes into `Session.ext`, and the product's clients show it first. |
+| `title`, `title_source` | The adapter, the bridge or the user | A `user` title set at creation or with `session/set_meta` takes precedence over `agent` (the agent's own session name), `auto` (supplied at creation or taken from the first message) and `terminal` (the terminal title). Unknown values count as `auto`. A title the product generates (with a model, for example) goes into `Session.ext`, and the product's clients show it first. |
 | `origin` | The bridge | How the session came to be: `kind` is `new`, `resume` (continues another session), `fork`, `external` (started outside the product and discovered) or `imported` (from the agent's history on this machine); unknown values count as `new`. `from_session` names the source of a resume or fork, `from_item` the fork point. A fork's timeline starts with the turns up to the fork point, decoded from the agent's own records (the history it copied, or the original's files its file refers to); its own turns follow. |
 | `parent` | The adapter's decoder | Only a parent that the agent's own records state: a sub-agent bridged as a session of its own, a teammate. A session that a product spawns for an orchestration is a plain create for ABP; that relation goes into the `ext` of `session/create`. |
 | `run` | The bridge | The agent process (or connection) currently bridged. `id` is the product's terminal id or one the bridge derives; a new process gets a new id. `writable` says whether the bridge can type into it. Absent when no process is bridged. |
@@ -145,7 +145,7 @@ Parameters: `session`, `title`, `archived`, `ext`, `idempotency_key`. The result
 - `archived: true` sets `archived_at` (an archived session keeps its first `archived_at`); `false` clears it. `sessions/list` leaves archived sessions out unless asked.
 - `ext` is merged into `Session.ext` by namespace key; a `null` value removes the key. It is the one place where several writers share an `ext` ([overview.md](../overview.md#update-semantics)). An `ext` larger than `max_ext_bytes` fails with `invalid_params`. The merged `ext` is also carried in `SessionSummary.ext`.
 - Only ABP's data changes. The agent's own session keeps its name.
-- Changes made with `session/set_meta`, the initial automatic title from `session/create` and initial `Session.ext` from `session/create` or `session/fork` are recorded as `meta` raw records so they survive re-decoding into a new epoch.
+- Changes made with `session/set_meta`, the initial title and its source from `session/create` and initial `Session.ext` from `session/create` or `session/fork` are recorded as `meta` raw records so they survive re-decoding into a new epoch.
 
 ### `session/create`
 
@@ -155,7 +155,8 @@ Parameters: `session`, `title`, `archived`, `ext`, `idempotency_key`. The result
 - `host`: through an aggregator, which bridge creates the session. On a bridge itself it is absent or this bridge's host id.
 - `workspace`: a workspace id; the product resolves it to a directory. When absent, the product decides (a scratch directory, for example).
 - `form`: `terminal`, the only form.
-- `title`: an optional initial automatic title (`title_source: "auto"`). An agent title or a user rename can replace it.
+- `title` supplies an optional initial title. By default it is automatic, so an agent title or a user rename can replace it.
+- `title_source` can be `auto` or `user`. With `user`, the session has a user title from `starting` onward, with the same precedence as a title set through `session/set_meta`. Missing or unknown sources count as `auto`. Without `title` the bridge ignores this field.
 - `config`: launch settings by option id (`model`, `effort`, `mode`, …), with values from the launch `ConfigOption`s in the capability parameters.
 - `first_input`: a `FirstInput` (`input_id`, `parts`, its own `ext`), handled like `session/prompt` once the agent is ready. Codex in the terminal form creates its thread only with a first message.
 - `ext`: becomes the new session's `Session.ext` and goes to the product with `launch`. Orchestration relations and requesters go here.

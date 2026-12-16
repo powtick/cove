@@ -70,7 +70,7 @@ errors:
 behavior:
   - A terminate request records its time and optional extension data in Session.close and SessionSummary.close. Exit retains it. A successful relaunch clears it.
   - A retried `session/create` with the same `idempotency_key` joins the in-flight request or returns the same successful session. A confirmed startup failure allows a new attempt.
-  - "The optional title in `session/create` sets an initial automatic title. The agent or user can replace it."
+  - "The optional `session/create` title starts as `auto` unless `title_source` is `user`. User titles take precedence over agent and automatic titles, including after re-decoding."
   - A new session appears with `presence = starting`; its `first_input` is typed once the agent's input box is ready.
   - A startup dialog may be answered before the input box is ready. Its dismissal alone keeps the first input queued.
   - The reply waits for the product's launch result. A launch that fails returns `launch_failed`, leaves the session `exited`, and fails its first input with the same name.
@@ -96,6 +96,7 @@ conformance:
     - "with hook_url set, every launch delivers the hooks for that launch: the URL and the hook token in the launch request"
     - "external_auth lets session/create proceed past auth_required while still refusing other unavailability reasons"
   related:
+    - "packages/conformance/test/titles.test.ts (initial titles and their sources survive a decoder upgrade)"
     - "bridge.lifecycle@1 (races.ts): two clients create with the same idempotency key at once: one session and one launch, the same answer to both"
     - "protocol (restart.ts): after a restart every session is back from the store with its history, not fresh: a live terminal is the same run, a session whose terminal is gone exited and can be resumed"
   missing: []
