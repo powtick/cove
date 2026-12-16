@@ -12,7 +12,7 @@ function savedWidth(): number {
 
 const useWidth = create<number>()(savedWidth);
 
-/** The widest the right panel gets in a detail area `room` wide: `reader-max`, leaving the conversation `content-min`. */
+/** The widest the right panel gets in a detail area `room` wide: at least `reader`, up to `reader-max` while keeping `content-min` for the conversation. */
 const panelMax = (room: number) => Math.max(SIZE.reader, Math.min(SIZE["reader-max"], room - SIZE["content-min"]));
 
 /** The panel's width, dragged or reset: between `reader` and `panelMax`. */

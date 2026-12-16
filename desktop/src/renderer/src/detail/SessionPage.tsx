@@ -48,7 +48,8 @@ function useStopping(id: string, turn: string | undefined): boolean {
  * A session's page: the conversation in one centered column and one bottom area under it (a card
  * the agent waits on sits in its own box above the input box), or the terminal face, which has no
  * bottom area. Shells only have the terminal face. The right panel (a plan or agent on the chat face, the
- * file panel beside either face, files.md §1) docks on the right on a wide window and takes the page otherwise.
+ * file panel beside either face, files.md §1) docks on the right when the window fits it beside a sidebar up
+ * to its default width (a wider dragged sidebar narrows the conversation instead) and takes the page otherwise.
  *
  * Out of reach (the machine offline, the domain's hub unreachable or unusable) the state is unknown: no
  * card, no working line; only the bottom area says so (states.md §2), once the problem has lasted. A
