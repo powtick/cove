@@ -34,7 +34,9 @@ struct PairingScannerView: View {
                     gate: gate,
                     appVersion: coordinator.appVersion,
                     onBack: { self.gate = nil },
-                    onRetry: retryLast
+                    onRetry: retryLast,
+                    onUpdateApp: coordinator.appUpdate.canOpenTestFlight
+                        ? { Task { await AppUpdateOpener.openTestFlight() } } : nil
                 )
                 .background(CoveTheme.Colors.win.ignoresSafeArea())
             } else {

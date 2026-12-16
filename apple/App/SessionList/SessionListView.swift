@@ -197,6 +197,7 @@ struct SessionListView: View {
             SessionListBottomDock(
                 search: $search,
                 account: domain.account,
+                showsUpdateDot: coordinator.appUpdate.state.showsSettingsDot,
                 onNewSession: { onOpenNewSession(.home) },
                 onOpenSettings: { onOpenModule(.settings) }
             )

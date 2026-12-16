@@ -60,4 +60,64 @@ extension AppCoordinator {
         }
         return revokedRemotely
     }
+
+    /// Reads `GET /auth/info` on a joined domain to discover `latest_client.ios` and compatibility.
+    /// No-op when this build has no update channel (`distribution != .testflight`).
+    public func refreshAppUpdate(for domainID: String) async {
+        guard appUpdate.canOpenTestFlight,
+            let httpTransport,
+            let record = appStore.domain(id: domainID)?.record
+        else {
+            return
+        }
+        let authClient = HubAuthClient(transport: httpTransport)
+        do {
+            let info = try await authClient.fetchInfo(for: record)
+            guard let domain = appStore.domain(id: domainID) else { return }
+            let outdatedByInfo: Bool
+            if case .clientOutdated = HubAuthClient.evaluateCompatibility(
+                address: record.preferredAddress ?? record.addresses.first ?? "",
+                info: info,
+                clientVersion: clientVersion
+            ) {
+                outdatedByInfo = true
+            } else {
+                outdatedByInfo = false
+            }
+            let outdatedByState: Bool
+            if case .clientOutdated = domain.connectionState {
+                outdatedByState = true
+            } else {
+                outdatedByState = false
+            }
+            appUpdate.observe(
+                domainID: domainID,
+                latestIOSVersion: info.latestClient?.ios?.version,
+                outdated: outdatedByInfo || outdatedByState
+            )
+        } catch {
+            // View cancellation (e.g. leaving Settings → About while refreshing) is not a hub failure;
+            // keep any previously discovered offer intact.
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
+            guard let domain = appStore.domain(id: domainID) else { return }
+            let outdatedByState: Bool
+            if case .clientOutdated = domain.connectionState {
+                outdatedByState = true
+            } else {
+                outdatedByState = false
+            }
+            appUpdate.observe(domainID: domainID, latestIOSVersion: nil, outdated: outdatedByState)
+        }
+    }
+
+    /// Refreshes client update discovery across every joined domain (called when Settings → About opens).
+    public func checkForAppUpdates() async {
+        guard appUpdate.canOpenTestFlight else { return }
+        let ids = appStore.domains.map(\.id)
+        await withTaskGroup(of: Void.self) { group in
+            for id in ids {
+                group.addTask { await self.refreshAppUpdate(for: id) }
+            }
+        }
+    }
 }

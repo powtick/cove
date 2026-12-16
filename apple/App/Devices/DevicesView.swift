@@ -42,7 +42,9 @@ struct DevicesView: View {
                         domainName: domain.record.name,
                         notice: notice,
                         onRetry: { Task { await coordinator.retryDomain(id: domain.id) } },
-                        onPairAgain: joinDomain
+                        onPairAgain: joinDomain,
+                        onUpdateApp: coordinator.appUpdate.state.showsAboutAction
+                            ? { coordinator.requestAppUpdate() } : nil
                     )
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)

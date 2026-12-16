@@ -1,6 +1,11 @@
 import CoveKit
 import SwiftUI
 
+/// Destinations that can be pushed programmatically inside Settings (e.g. “Update App” → About).
+enum SettingsRoute: Hashable {
+    case about
+}
+
 /// Settings surface (`design/modules.md` §3): one card of four rows — Account, General, Notifications, About.
 ///
 /// Domains, devices, pairing, and leaving a domain live in the device module.
@@ -43,18 +48,20 @@ struct SettingsView: View {
                     }
                 }
 
-                NavigationLink {
-                    AboutSettingsView(coordinator: coordinator)
-                } label: {
-                    HStack {
+                NavigationLink(value: SettingsRoute.about) {
+                    HStack(spacing: CoveTheme.Space.s1) {
                         Label("About", systemImage: "info.circle")
                             .foregroundStyle(CoveTheme.Colors.text)
                         Spacer()
+                        if coordinator.appUpdate.state.showsAboutAction {
+                            StatusDotView(state: .waiting, size: CoveTheme.Size.dotSmall)
+                        }
                         Text(coordinator.appVersion)
                             .font(CoveTheme.Typography.code)
                             .foregroundStyle(CoveTheme.Colors.text3)
                     }
                 }
+                .accessibilityValue(aboutUpdateLabel)
             }
         }
         .navigationTitle("Settings")
@@ -70,6 +77,14 @@ struct SettingsView: View {
                     .accessibilityLabel("Close")
                 }
             }
+        }
+    }
+
+    private var aboutUpdateLabel: String {
+        switch coordinator.appUpdate.state {
+        case .required: String(localized: "App update required")
+        case .available: String(localized: "Update available")
+        case .none: ""
         }
     }
 }
@@ -231,6 +246,11 @@ struct AboutSettingsView: View {
                         .font(CoveTheme.Typography.code)
                         .foregroundStyle(CoveTheme.Colors.text3)
                 }
+                if coordinator.appUpdate.state.showsAboutAction {
+                    Button("Update in TestFlight") {
+                        Task { await AppUpdateOpener.openTestFlight() }
+                    }
+                }
             }
 
             if !coordinator.appStore.domains.isEmpty {
@@ -253,5 +273,8 @@ struct AboutSettingsView: View {
         }
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await coordinator.checkForAppUpdates()
+        }
     }
 }

@@ -26,6 +26,8 @@ struct RootView: View {
     @State private var onboardingLink: String?
     @State private var pendingLaunchLink: String?
     @State private var showSettingsSheet = false
+    @State private var settingsPath: [SettingsRoute] = []
+    @State private var splitDetailPath: [SettingsRoute] = []
     @State private var visibleDetails: Set<ScopedSessionID> = []
 
     private var selectedSessionID: ScopedSessionID? {
@@ -146,12 +148,23 @@ struct RootView: View {
                 )
             }
         }
+        .onChange(of: coordinator.wantsAppUpdate) { _, requested in
+            guard requested else { return }
+            coordinator.wantsAppUpdate = false
+            openAppUpdate()
+        }
         .sheet(isPresented: $showSettingsSheet) {
-            NavigationStack {
+            NavigationStack(path: $settingsPath) {
                 SettingsView(
                     coordinator: coordinator,
                     isSheet: true
                 )
+                .navigationDestination(for: SettingsRoute.self) { route in
+                    switch route {
+                    case .about:
+                        AboutSettingsView(coordinator: coordinator)
+                    }
+                }
             }
         }
     }
@@ -169,8 +182,14 @@ struct RootView: View {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
                     sessionListScreen
                 } detail: {
-                    NavigationStack {
+                    NavigationStack(path: $splitDetailPath) {
                         splitDetailContent
+                            .navigationDestination(for: SettingsRoute.self) { route in
+                                switch route {
+                                case .about:
+                                    AboutSettingsView(coordinator: coordinator)
+                                }
+                            }
                     }
                 }
                 // The split view owns the pushed detail pages. Reset it while retaining sidebar visibility.
@@ -198,8 +217,10 @@ struct RootView: View {
                 onOpenNewSession: openNewSession,
                 onOpenModule: { module in
                     if module == .settings && sizeClass != .regular {
+                        settingsPath = []
                         showSettingsSheet = true
                     } else {
+                        splitDetailPath = []
                         openRoute(.module(module))
                     }
                 },
@@ -257,7 +278,10 @@ struct RootView: View {
                 if sizeClass == .regular { splitRoute = nil } else { path = [] }
             }
         case .newSession:
-            NewSessionView(model: coordinator.newSession) { createdID in
+            NewSessionView(
+                model: coordinator.newSession,
+                onUpdateApp: coordinator.appUpdate.state.showsAboutAction ? { coordinator.requestAppUpdate() } : nil
+            ) { createdID in
                 guard coordinator.appStore.selectedDomainID == createdID.domainID,
                     (sizeClass == .regular ? splitRoute : path.last) == .newSession
                 else { return }
@@ -375,8 +399,19 @@ struct RootView: View {
         revealSession = id
     }
 
+    private func openAppUpdate() {
+        if sizeClass == .regular {
+            splitRoute = .module(.settings)
+            splitDetailPath = [.about]
+        } else {
+            settingsPath = [.about]
+            showSettingsSheet = true
+        }
+    }
+
     private func openRoute(_ route: AppRoute) {
         if sizeClass == .regular {
+            splitDetailPath = []
             splitRoute = route
         } else {
             path.append(route)

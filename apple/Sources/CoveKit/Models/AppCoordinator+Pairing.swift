@@ -127,6 +127,11 @@ extension AppCoordinator {
         } else {
             await attachDomain(record, credential: credential)
         }
+        appUpdate.observe(
+            domainID: record.id,
+            latestIOSVersion: info.latestClient?.ios?.version,
+            outdated: false
+        )
         await selectDomain(record.id)
         return .joined(domainID: record.id)
     }

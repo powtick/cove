@@ -191,6 +191,7 @@ struct SessionDetailView: View {
             SessionBottomArea(
                 model: model,
                 onRetryConnection: { Task { await coordinator.retryDomain(id: model.domainID) } },
+                onUpdateApp: coordinator.appUpdate.state.showsAboutAction ? { coordinator.requestAppUpdate() } : nil,
                 onReadPlan: openCurrentPlanReader,
                 onOpenSession: openPeer,
                 onForked: { forkedID in onOpenSession(forkedID) }

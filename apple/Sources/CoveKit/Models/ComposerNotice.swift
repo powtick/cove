@@ -16,6 +16,11 @@ public enum ComposerBlock: Hashable, Sendable {
         case .deviceOffline, .appOutdated: false
         }
     }
+
+    /// Whether the strip carries “Update App” when this build can open an update channel (states.md §2).
+    public var canUpdateApp: Bool {
+        self == .appOutdated
+    }
 }
 
 /// A block and the moment the bottom area may say it.

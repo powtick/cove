@@ -2,11 +2,12 @@ import CoveKit
 import SwiftUI
 
 /// The composer folded into one line (states.md §2, `composer-line`): greyed, the sentence and, when it can,
-/// “Retry”, both centred; the draft and attachments stay in the model, out of sight, until it unfolds. A goal
-/// or queued messages stay above the line, inside the same block (`top`).
+/// “Retry” or “Update App”, both centred; the draft and attachments stay in the model, out of sight, until it
+/// unfolds. A goal or queued messages stay above the line, inside the same block (`top`).
 struct ComposerStrip<Top: View>: View {
     let text: String
-    let onRetry: (() -> Void)?
+    var actionTitle: LocalizedStringKey = "Retry"
+    let onAction: (() -> Void)?
     /// The new-session page's offline device: a small spinner before the sentence (states.md §3's exception).
     var reconnecting = false
     @ViewBuilder let top: () -> Top
@@ -23,9 +24,9 @@ struct ComposerStrip<Top: View>: View {
                     .foregroundStyle(CoveTheme.Colors.text3)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let onRetry {
-                    Button(action: onRetry) {
-                        Text("Retry")
+                if let onAction {
+                    Button(action: onAction) {
+                        Text(actionTitle)
                             .font(CoveTheme.Typography.subheadlineMedium)
                             .foregroundStyle(CoveTheme.Colors.text)
                             .padding(.horizontal, CoveTheme.Space.s1Half)

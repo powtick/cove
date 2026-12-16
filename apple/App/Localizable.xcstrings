@@ -6070,6 +6070,36 @@
           }
         }
       }
+    },
+    "Update in TestFlight": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 TestFlight 中更新"
+          }
+        }
+      }
+    },
+    "Update App": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 App"
+          }
+        }
+      }
+    },
+    "Update available": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有可用更新"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
