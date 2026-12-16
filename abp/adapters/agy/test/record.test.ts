@@ -1,7 +1,26 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
+import { agentLab, scrubRules } from "../../../tools/dev/src/record/lab.js";
 import type { Run } from "../../../tools/dev/src/record/profile.js";
 import { KIT } from "../../../tools/dev/src/record/profiles.js";
+import { Scrubber } from "../../../tools/dev/src/record/scrub.js";
 import record from "./record.js";
+
+function linkScrubber(path: string) {
+  const lab = agentLab(path, "agy");
+  const parent = join(lab.root, "ws", "rewind-remote");
+  const ws = { parent, cwd: join(parent, "repo") };
+  return new Scrubber(scrubRules(lab, ws, {}, record(KIT).scrub!(lab, ws)));
+}
+
+test("animated file links use the configured lab and leave full workspace replacements first", () => {
+  const lab = "/mnt/scratch/recordings/custom";
+  const scrubber = linkScrubber(lab);
+  expect(scrubber.text("file:///mnt/scratch/re\n")).toBe("file:///path/to/re\n");
+  expect(scrubber.text("file:///private/tmp/other")).toBe("file:///private/tmp/other");
+  expect(scrubber.text("unrelated /scratch/\r\n")).toBe("unrelated /scratch/\r\n");
+  expect(scrubber.text(`file://${lab}/agy/ws/rewind-remote/repo/hello.txt`)).toBe("file:///path/to/repo/hello.txt");
+});
 
 test("the separate child resume process uses the recording model and effort", async () => {
   const agent = record({ ...KIT, background: { ...KIT.background, observed: async () => {} } });
