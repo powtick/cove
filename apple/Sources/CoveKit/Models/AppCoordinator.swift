@@ -17,11 +17,14 @@ public final class AppCoordinator {
     public let appStore: AppStore
     public let configStore: LocalConfigStore
     public let domainStore: DomainStore
+    public let appUpdate: AppUpdate
 
     public private(set) var preferences: LocalPreferences = LocalPreferences()
     public private(set) var isBootstrapped = false
     /// A pairing sheet is asked for from a domain notice; `RootView` presents it and clears it.
     public var wantsPairing = false
+    /// Settings → About is asked for from an “App update required” action; `RootView` opens it and clears it.
+    public var wantsAppUpdate = false
     public var retainedEndedSessions: Set<ScopedSessionID> = []
     public var unknownRequest: UnknownRequestNotice?
     public var notifyPrefsByDomain: [String: NotifyPrefs] = [:]
@@ -58,12 +61,14 @@ public final class AppCoordinator {
         wsTransport: any WebSocketTransport,
         httpTransport: (any HTTPTransport)? = nil,
         clientVersion: String = "0.1.0",
-        localDeviceLabel: String = "iPhone"
+        localDeviceLabel: String = "iPhone",
+        distribution: AppDistribution? = nil
     ) {
         self.appStore = appStore
         self.cache = cache
         self.configStore = configStore
         self.domainStore = DomainStore(credentials: credentialStore, cache: cache, configStore: configStore)
+        self.appUpdate = AppUpdate(installedVersion: clientVersion, distribution: distribution)
         self.wsTransport = wsTransport
         self.httpTransport = httpTransport
         self.fileTransferClient = httpTransport.map { FileTransferClient(transport: $0) }
@@ -117,7 +122,8 @@ public final class AppCoordinator {
                 wsTransport: ws,
                 httpTransport: http,
                 clientVersion: resolvedVersion,
-                localDeviceLabel: localDeviceLabel
+                localDeviceLabel: localDeviceLabel,
+                distribution: AppDistribution.current()
             )
         }
     #endif
@@ -157,6 +163,11 @@ public final class AppCoordinator {
     /// Asks `RootView` to present the pairing sheet (a domain notice's Pair Again).
     public func requestPairing() {
         wantsPairing = true
+    }
+
+    /// Asks `RootView` to open Settings → About (an “App update required” action).
+    public func requestAppUpdate() {
+        wantsAppUpdate = true
     }
 
     /// Connects or re-attaches a domain record with its bearer credential and hydrates its cache.
@@ -324,12 +335,23 @@ public final class AppCoordinator {
             Task { [weak self] in
                 await self?.dropRevokedDomain(id: domainID)
             }
+        case .stateChanged(.clientOutdated):
+            appUpdate.setOutdated(true, for: domainID)
+            Task { [weak self] in
+                await self?.refreshAppUpdate(for: domainID)
+            }
+        case .stateChanged(.hubOutdated):
+            appUpdate.setOutdated(false, for: domainID)
         default:
             break
         }
         if case .connected = event {
+            appUpdate.setOutdated(false, for: domainID)
             Task { [weak self] in
                 await self?.bootstrapTopicsIfNeeded(domainID: domainID)
+            }
+            Task { [weak self] in
+                await self?.refreshAppUpdate(for: domainID)
             }
         }
         if case .topicChanged(.sessions(let payload)) = event {
@@ -366,6 +388,7 @@ public final class AppCoordinator {
         bootstrappedDomains.remove(domainID)
         liveResourceDomainIDs.remove(domainID)
         notifyPrefsByDomain.removeValue(forKey: domainID)
+        appUpdate.remove(domainID: domainID)
         #if canImport(CryptoKit)
             pushRegistrations.removeValue(forKey: domainID)
         #endif

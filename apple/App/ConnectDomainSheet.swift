@@ -47,7 +47,9 @@ struct ConnectDomainView: View {
                     onRetry: {
                         self.gate = nil
                         Task { await attempt(connectLink) }
-                    }
+                    },
+                    onUpdateApp: coordinator.appUpdate.canOpenTestFlight
+                        ? { Task { await AppUpdateOpener.openTestFlight() } } : nil
                 )
             } else {
                 connectPage

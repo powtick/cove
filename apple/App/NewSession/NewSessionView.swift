@@ -4,6 +4,7 @@ import SwiftUI
 /// The hero yields to the composer. While offline the draft stays in the model and the composer folds.
 struct NewSessionView: View {
     @Bindable var model: NewSessionModel
+    var onUpdateApp: (() -> Void)? = nil
     let onCreated: (ScopedSessionID) -> Void
 
     @FocusState private var promptFocused: Bool
@@ -116,9 +117,15 @@ struct NewSessionView: View {
             } else {
                 nil
             }
+        let actionTitle: LocalizedStringKey = block.canUpdateApp ? "Update App" : "Retry"
+        let onAction: (() -> Void)? =
+            block.canRetry
+            ? { Task { await model.retryConnection() } }
+            : (block.canUpdateApp ? onUpdateApp : nil)
         return ComposerStrip(
             text: reconnecting ?? block.sentence,
-            onRetry: block.canRetry ? { Task { await model.retryConnection() } } : nil,
+            actionTitle: actionTitle,
+            onAction: onAction,
             reconnecting: reconnecting != nil
         ) {
             EmptyView()

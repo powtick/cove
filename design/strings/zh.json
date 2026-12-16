@@ -568,7 +568,20 @@
       "linux": "Linux",
       "windows": "Windows"
     },
-    "pairAgain": "重新配对"
+    "pairAgain": "重新配对",
+    "update": {
+      "to": "更新到 {v}",
+      "downloading": "正在下载 {p}%",
+      "preparing": "正在准备",
+      "restart": "重启以完成更新",
+      "available": "有可用更新",
+      "failedDownload": "无法下载更新",
+      "failedIntegrity": "无法校验更新包",
+      "failedPrepare": "无法准备更新",
+      "failedInstall": "无法安装更新",
+      "moveToApplications": "将 Cove 移到「应用程序」后再更新",
+      "testflight": "在 TestFlight 中更新"
+    }
   },
   "devices": {
     "title": "设备",
@@ -782,7 +795,8 @@
     "hubOutdatedVer": "中枢需要更新（当前版本 {v}）",
     "credentialRevoked": "本机凭据已撤销，本地缓存已清除",
     "wrongHub": "证书指纹不匹配，不是这个域",
-    "credentialUnreadable": "无法读取本机凭据"
+    "credentialUnreadable": "无法读取本机凭据",
+    "updateApp": "更新 App"
   },
   "restore": {
     "checkout": "worktree 已删，恢复时重新检出 {branch}",

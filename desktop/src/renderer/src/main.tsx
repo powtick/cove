@@ -22,6 +22,7 @@ import { dropReadingPlaces } from "./detail/reading";
 import { changedOnDisk, useFiles } from "./files/store";
 import { navigation } from "./navigation";
 import { currentPlatform, inElectron } from "./platform";
+import { previewUpdate } from "./platform/browser";
 import { useStore } from "./store";
 import { useTasks } from "./tasks/store";
 import { useNotice } from "./ui/SystemNotice";
@@ -56,6 +57,7 @@ if (!inElectron) {
       files: () => useFiles.getState(),
       // A file changed on its device by something else (the agent): files.md §2“Changed on disk”.
       changeOnDisk: (machine: string, path: string, text: string[]) => changedOnDisk(machine, path, text),
+      update: previewUpdate,
     },
   });
 }

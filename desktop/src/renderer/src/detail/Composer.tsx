@@ -11,6 +11,7 @@ import type { PromptBlock, QueuedItem } from "../data/timeline";
 import { unscoped } from "../data/view";
 import { useFileSearch } from "../files/store";
 import { useT } from "../i18n";
+import { hasAppUpdate, useAppUpdate } from "../settings/update";
 import { canAttachFiles, canSteer, hasModel, type Session, type Translate } from "../shared";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
@@ -19,7 +20,7 @@ import { maxAttachmentsFor, useAttachLimit } from "./attach-limit";
 import { ModelPicker, ModelPill, ModePill, useModel } from "./Choices";
 import { ComposerBox } from "./ComposerBox";
 import { HubQueueList, PreviewQueueList, type Queued } from "./ComposerQueue";
-import { canRetry, type Problem, problemText, retryConnection } from "./connection";
+import { type Problem, problemAction, problemText } from "./connection";
 import { type Picked, putBack } from "./drafts";
 import { useExtras } from "./extras";
 import { hubSubmit } from "./hub-composer";
@@ -142,15 +143,17 @@ function useHubQueueOps(id: string, canQueueEdit: boolean, toEnd: () => void, re
 
 /**
  * What the box says and does while nothing can be sent (states.md §2): the sentence as its placeholder,
- * Retry in the send button's place where retrying can help. Otherwise its placeholder names the agent.
+ * and Retry or Update App in the send button's place where an action helps. Otherwise its placeholder names the agent.
  */
 function useBoxState(session: Session, problem: Problem | null) {
   const t = useT();
+  const canUpdate = hasAppUpdate(useAppUpdate());
+  const action = problem ? problemAction(t, problem, canUpdate) : null;
   return {
     note: problem ? problemText(t, problem) : undefined,
     // design-lint: allow H13 (the session box's one placeholder, states.md §4)
     placeholder: t("detail.replyTo", { agent: t(`agent.${session.agent}`) }),
-    retry: problem && canRetry(problem) ? <Button onClick={() => retryConnection(problem)}>{t("conn.retry")}</Button> : undefined,
+    retry: action ? <Button onClick={action.run}>{action.label}</Button> : undefined,
   };
 }
 

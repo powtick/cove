@@ -3,6 +3,7 @@ import type { Transcript, Turn } from "../conversation";
 import type { FolderSource } from "../data/create-ops";
 import { useT } from "../i18n";
 import { lastLooked, settled } from "../new-from";
+import { hasAppUpdate, useAppUpdate } from "../settings/update";
 import {
   type Agent,
   canAttachFiles,
@@ -28,7 +29,7 @@ import { Presence } from "../ui/Presence";
 import { maxAttachmentsFor, useAttachLimit } from "./attach-limit";
 import { AgentPill } from "./Choices";
 import { ComposerBox } from "./ComposerBox";
-import { canRetry, problemText, retryConnection, useProblem } from "./connection";
+import { problemAction, problemText, useProblem } from "./connection";
 import { newDraftKey, type Picked } from "./drafts";
 import { FolderBrowser } from "./FolderBrowser";
 import { NewSessionHero } from "./NewSessionHero";
@@ -148,6 +149,8 @@ export function NewSessionBody({
   const limit = useAttachLimit(machine?.domain);
   // A domain with no device yet says what its hub says, not an offline device without a name.
   const problem = useProblem(target.machine, domain);
+  const canUpdate = hasAppUpdate(useAppUpdate());
+  const stripAction = problem ? problemAction(t, problem, canUpdate) : null;
   const reachable = connectionOf(snap, target.machine) === "online";
   const box = useRef<HTMLDivElement>(null);
   const prompt = () => box.current?.querySelector("textarea") ?? null;
@@ -203,7 +206,7 @@ export function NewSessionBody({
           disabled={problem !== null}
           note={problem ? (problem.kind === "offline" ? t("newSession.reconnecting", { machine: problem.name }) : problemText(t, problem)) : undefined}
           noteLead={problem?.kind === "offline" ? <span className="spin" aria-hidden="true" /> : undefined}
-          retry={problem && canRetry(problem) ? <Button onClick={() => retryConnection(problem)}>{t("conn.retry")}</Button> : undefined}
+          retry={stripAction ? <Button onClick={stripAction.run}>{stripAction.label}</Button> : undefined}
           canSendEmpty={canSendEmpty(agent)}
           blocked={reason !== null || !reachable || busy}
           attach={{ limit, maxFiles: maxAttachmentsFor(machine?.domain), faded: !canAttachFiles(agent), asFiles: imagesAsFiles }}

@@ -14,6 +14,7 @@ import sys
 import traceback
 
 import send
+import app_update
 import devices
 import files
 import pairing
@@ -218,6 +219,13 @@ FAKE_ELECTRON = """window.cove = {
   os: 'darwin', windowAction() {}, setNavigation() {}, setLaunchAtLogin: async () => {},
   onOpenUrl: () => () => {}, onOpenNotice: () => () => {}, onCommand: () => () => {},
   onAccentColor: (handler) => { window.__accent = handler; handler('#FF2D55'); return () => {}; },
+  update: {
+    onState: (handler) => { handler({ kind: 'none', required: false }); return () => {}; },
+    check: async () => ({ kind: 'none', required: false }),
+    dismissPairing: async () => {},
+    start: async () => {},
+    install: async () => {},
+  },
 };"""
 
 
@@ -3270,6 +3278,7 @@ CASES = {
     "D154": ("light and dark file tree name and Git mark contrast, and editor added/removed line number contrast", row_contrast.desktop_files),
     "D189": ("one edit changing three files, the second page filled by bytes, the path truncated in the middle, the keyboard expanding each block in place from 20 lines", diff_expand.desktop),
     **pairing.CASES,
+    **app_update.CASES,
     **files.CASES,
     **desktop_background.CASES,
     **desktop_background_states.CASES,

@@ -13,6 +13,7 @@ struct PairingVersionGateView: View {
     let appVersion: String
     let onBack: () -> Void
     let onRetry: () -> Void
+    var onUpdateApp: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: CoveTheme.Space.s2) {
@@ -74,6 +75,16 @@ struct PairingVersionGateView: View {
                     .padding(.top, CoveTheme.Space.s1)
             }
             Spacer()
+            if case .clientUpdate = gate, let onUpdateApp {
+                Button(action: onUpdateApp) {
+                    Text("Update in TestFlight")
+                        .font(CoveTheme.Typography.subheadlineSemibold)
+                        .foregroundStyle(CoveTheme.Colors.onAccent)
+                        .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.button)
+                        .background(CoveTheme.Colors.accent, in: Capsule())
+                }
+                .buttonStyle(.covePill)
+            }
         }
         .padding(.horizontal, CoveTheme.Space.s2)
         .padding(.bottom, CoveTheme.Space.s2)

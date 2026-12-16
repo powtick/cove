@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useDevicesInError } from "../devices/model";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
+import { needsUpdateEntryDot, useAppUpdate } from "../settings/update";
 import { type Attention, attentionOf, buildTree, isUsable, RANK, unseenFailures } from "../shared";
 import { type Module, useStore } from "../store";
 import { useTasks } from "../tasks/store";
@@ -47,6 +48,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const failed = usable && unseenFailures(tasks, seen).some((task) => task.domain === domain);
   const devicesRed = useDevicesInError();
   const deviceError = usable && domain !== null && devicesRed.has(domain);
+  const settingsDot = needsUpdateEntryDot(useAppUpdate());
   const folded = module === "sessions" && tier !== "narrow" && sidebar !== "docked";
   const go = (to: Module) => {
     if (to === "settings") openSettings();
@@ -93,7 +95,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
         </section>
       )}
       <span className="flex-1" />
-      <RailButton name={t("nav.settings")} selected={module === "settings"} onClick={() => go("settings")}>
+      <RailButton name={t("nav.settings")} state={settingsDot ? t("conn.clientOutdated") : null} dot={settingsDot ? "needs_you" : null} selected={module === "settings"} onClick={() => go("settings")}>
         <Avatar profile={profile} size="avatar" />
       </RailButton>
     </nav>

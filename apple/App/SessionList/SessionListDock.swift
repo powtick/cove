@@ -5,6 +5,7 @@ import SwiftUI
 struct SessionListBottomDock: View {
     @Binding var search: SessionListSearch
     let account: DomainProfile
+    var showsUpdateDot = false
     let onNewSession: () -> Void
     let onOpenSettings: () -> Void
 
@@ -91,10 +92,17 @@ struct SessionListBottomDock: View {
 
                     Button(action: onOpenSettings) {
                         AvatarView(account: account)
+                            .overlay(alignment: .topTrailing) {
+                                if showsUpdateDot {
+                                    StatusDotView(state: .waiting, size: CoveTheme.Size.dotSmall)
+                                        .offset(x: CoveTheme.Size.stroke, y: -CoveTheme.Size.stroke)
+                                }
+                            }
                             .coveIconFrame(CoveTheme.Size.toolbar)
                     }
                     .buttonStyle(.coveInsetPill)
                     .accessibilityLabel("Settings")
+                    .accessibilityValue(showsUpdateDot ? String(localized: "App update required") : "")
                 }
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay {

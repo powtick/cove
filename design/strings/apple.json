@@ -601,5 +601,8 @@
   "Plan approval requested: %@": { "from": "notify.plan", "args": ["title"] },
   "Confirmation requested: %@": { "from": "notify.dialog", "args": ["title"] },
   "Waiting at a screen": { "from": "notify.waiting" },
-  "Question: %@": { "from": "notify.question", "args": ["q"] }
+  "Question: %@": { "from": "notify.question", "args": ["q"] },
+  "Update in TestFlight": { "from": "settings.update.testflight" },
+  "Update App": { "from": "conn.updateApp" },
+  "Update available": { "from": "settings.update.available" }
 }

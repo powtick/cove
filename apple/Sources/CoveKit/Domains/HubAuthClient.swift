@@ -60,6 +60,16 @@ public struct HubAuthClient: Sendable {
         return address
     }
 
+    /// Fetches `GET /auth/info` over a pinned route whose `hub_id` matches `domain.id`.
+    public func fetchInfo(for domain: DomainRecord) async throws -> AuthInfo {
+        let addresses = domain.dialAddresses
+        guard !addresses.isEmpty else { throw HubAuthError.noAddresses }
+        let result = try await firstRoute(
+            addresses, hubID: domain.id, fingerprint: domain.fingerprint, clientVersion: nil)
+        guard case .compatible(_, let info) = result else { throw HubAuthError.unreachable(HubAddress.wrongHub) }
+        return info
+    }
+
     private enum Attempt: Sendable {
         case result(HubProbeResult)
         case failed(HubAuthError)

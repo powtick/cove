@@ -8,6 +8,7 @@ struct SessionBottomArea: View {
     @Bindable var model: SessionDetailModel
     @Environment(BackgroundModel.self) private var background
     let onRetryConnection: () -> Void
+    var onUpdateApp: (() -> Void)? = nil
     let onReadPlan: () -> Void
     let onOpenSession: (String) -> Void
     let onForked: (ScopedSessionID) -> Void
@@ -379,7 +380,10 @@ struct SessionBottomArea: View {
 
     @ViewBuilder private var liveComposer: some View {
         if let block = model.visibleComposerBlock {
-            ComposerStrip(text: block.sentence, onRetry: block.canRetry ? onRetryConnection : nil) {
+            let actionTitle: LocalizedStringKey = block.canUpdateApp ? "Update App" : "Retry"
+            let onAction: (() -> Void)? =
+                block.canRetry ? onRetryConnection : (block.canUpdateApp ? onUpdateApp : nil)
+            ComposerStrip(text: block.sentence, actionTitle: actionTitle, onAction: onAction) {
                 ComposerTopRows(model: model)
             }
         } else if model.header.startupBlocked {
@@ -387,12 +391,12 @@ struct SessionBottomArea: View {
                 text: String(
                     localized:
                         "\(model.header.agentName) is waiting at a screen. Continue in the terminal on your computer"),
-                onRetry: nil
+                onAction: nil
             ) {
                 ComposerTopRows(model: model)
             }
         } else if let restriction = model.header.capabilities.promptRestriction {
-            ComposerStrip(text: restriction.sentence, onRetry: nil) {
+            ComposerStrip(text: restriction.sentence, onAction: nil) {
                 ComposerTopRows(model: model)
             }
         } else {

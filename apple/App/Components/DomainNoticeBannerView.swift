@@ -10,6 +10,8 @@ struct DomainNoticeBannerView: View {
     let onRetry: () -> Void
     /// The Pair Again action: opens the paste field. Given only by screens that can present it.
     var onPairAgain: (() -> Void)? = nil
+    /// The Update App action: opens Settings → About when this build can open an update channel.
+    var onUpdateApp: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: CoveTheme.Space.s1) {
@@ -32,37 +34,35 @@ struct DomainNoticeBannerView: View {
 
             switch notice {
             case .unreachable, .hubOutdated:
-                Button(action: onRetry) {
-                    Text("Retry")
-                        .font(CoveTheme.Typography.footnoteMedium)
-                        .foregroundStyle(CoveTheme.Colors.text)
-                        .padding(.horizontal, CoveTheme.Space.s1Half)
-                        .frame(minHeight: CoveTheme.Size.send)
-                        .background(CoveTheme.Colors.fill2, in: Capsule())
-                }
-                .buttonStyle(.plain)
+                actionButton("Retry", action: onRetry)
             case .credentialUnreadable:
                 if let onPairAgain {
-                    Button(action: onPairAgain) {
-                        Text("Pair Again")
-                            .font(CoveTheme.Typography.footnoteMedium)
-                            .foregroundStyle(CoveTheme.Colors.text)
-                            .padding(.horizontal, CoveTheme.Space.s1Half)
-                            .frame(minHeight: CoveTheme.Size.send)
-                            .background(CoveTheme.Colors.fill2, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+                    actionButton("Pair Again", action: onPairAgain)
                 }
             case .clientOutdated:
-                EmptyView()
+                if let onUpdateApp {
+                    actionButton("Update App", action: onUpdateApp)
+                }
             }
         }
         .padding(.horizontal, CoveTheme.Space.s2)
-        .padding(.vertical, CoveTheme.Space.s1)
+        .padding(.vertical, CoveTheme.Space.tight)
         .background(CoveTheme.Colors.fill)
         .overlay(alignment: .bottom) {
             Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.hairline)
         }
+    }
+
+    private func actionButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(CoveTheme.Typography.footnoteMedium)
+                .foregroundStyle(CoveTheme.Colors.text)
+                .padding(.horizontal, CoveTheme.Space.s1Half)
+                .frame(minHeight: CoveTheme.Size.send)
+                .background(CoveTheme.Colors.fill2, in: Capsule())
+        }
+        .buttonStyle(.covePill)
     }
 
     private var titleText: String {
