@@ -201,28 +201,30 @@ test.each([
   );
 });
 
-test("an agent session cannot stage or start a hub upgrade", async () => {
-  const output: string[] = [];
-  const code = await runHubAdminCommand(
-    ["upgrade", "--bundle", "/fixture/1.2.3", "--stage-only", "--json"],
-    { dataDir: "/fixture/hub", nodeDir: "/fixture/node", inherited: { ABP_SESSION_ID: "agent-session" } },
-    { version: "1.0.0", out: (line) => output.push(line), isTTY: false },
-  );
-  expect(code).toBe(4);
-  expect(output.map((line) => JSON.parse(line))).toEqual([{ ok: false, error: "forbidden" }]);
+test("local upgrade and staging reach the admin socket with or without a session", async () => {
+  const bundle = ["--bundle", "/fixture/1.2.3"];
+  for (const args of [[], bundle, [...bundle, "--stage-only"]]) {
+    for (const inherited of [{}, { ABP_SESSION_ID: "agent-session" }] as const) {
+      const output: string[] = [];
+      const code = await runHubAdminCommand(
+        ["upgrade", ...args, "--json"],
+        { dataDir: "/fixture/hub", nodeDir: "/fixture/node", inherited },
+        { version: "1.0.0", out: (line) => output.push(line), isTTY: false },
+      );
+      expect(code).toBe(5);
+      expect(JSON.parse(output.join(""))).toMatchObject({ ok: false, error: "host_unreachable" });
+    }
+  }
 });
 
-test("release-token refuses command-line secrets and agent sessions before reading stdin", async () => {
+test("release-token refuses command-line secrets before reading stdin", async () => {
   const output: string[] = [];
   const control = { version: "1.0.0", out: (line: string) => output.push(line), isTTY: false };
   const home = { dataDir: "/fixture/hub", nodeDir: "/fixture/node", inherited: {} };
   const secret = "do-not-echo-this";
-  await runHubAdminCommand(["release-token", "--token", secret, "--json"], home, control);
+  expect(await runHubAdminCommand(["release-token", "--token", secret, "--json"], home, control)).toBe(2);
   expect(JSON.parse(output[0] ?? "")).toMatchObject({ ok: false, error: "invalid_params" });
   expect(output.join("")).not.toContain(secret);
-  const agent = { ...home, inherited: { ABP_SESSION_ID: "agent-session" } };
-  expect(await runHubAdminCommand(["release-token", "--json"], agent, control)).toBe(4);
-  expect(JSON.parse(output[1] ?? "")).toEqual({ ok: false, error: "forbidden" });
 });
 
 test("release-token ignores the old error until the fresh check finishes, then cancels its deadline", async () => {
@@ -269,10 +271,10 @@ test("release-token on stdin reports a saved token and the check outcome in both
       return { ok: true, value: { ...target, local_addr: "127.0.0.1:47600", version: "1.0.0", install: "direct", setup_done: true, online_nodes: 0, release } };
     },
     async (dir) => {
-      const run = async (json: boolean) => {
+      const run = async (json: boolean, sessionId?: string) => {
         const entry = join(import.meta.dir, "../../../src/cli.ts");
         const proc = Bun.spawn([process.execPath, "--conditions=source", entry, "hub", "release-token", "--data", dir, ...(json ? ["--json"] : [])], {
-          env: { HOME: dir },
+          env: { HOME: dir, ...(sessionId && { ABP_SESSION_ID: sessionId }) },
           stdin: Buffer.from(secret + "\r\n"),
           stdout: "pipe",
           stderr: "pipe",
@@ -283,6 +285,7 @@ test("release-token on stdin reports a saved token and the check outcome in both
         return json ? JSON.parse(stdout) : stderr;
       };
       expect(await run(true)).toEqual({ saved: true });
+      expect(await run(true, "agent-session")).toEqual({ saved: true });
       for (reason of ["unauthorized", "not_found", "network"]) {
         expect(await run(true)).toMatchObject({ ok: false, error: "release_check_failed", data: { reason } });
       }
@@ -290,7 +293,7 @@ test("release-token on stdin reports a saved token and the check outcome in both
       const text = await run(false);
       expect(text).toContain("release_check_failed");
       expect(text).toContain(reason);
-      expect(saves).toBe(5);
+      expect(saves).toBe(6);
     },
   );
 });

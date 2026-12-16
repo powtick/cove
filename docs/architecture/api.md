@@ -22,13 +22,13 @@ A domain has one user, no members or accounts. The hub recognizes where a reques
 | **T** | Scheduled task (inside the hub) | Calls the operation layer directly | Task + run |
 | **N** | node | `/node` control connection | Device (node credential) |
 
-A and P are collectively the CLI. The "who calls" column writes `C`, `C·CLI`, `C·CLI·T`, `CLI`. Ones marked "**humans only**" always return `forbidden` when called by A or T.
+A and P have identical permissions. Both use the `CLI` entry in the caller column, which lists `C`, `C·CLI`, `C·CLI·T` or `CLI`.
 
 ### 1.2 Permissions
 
 Authorization is all done once in the gateway, checked against the `ops/` table. An authenticated caller can operate all sessions, devices and tasks in the domain; there is no sharing, and lists, events and push are not filtered per person. The gateway checks only three things:
 
-- whether the caller kind is among "who calls"; ones marked "humans only" reject A and T.
+- whether the operation lists the caller kind in its `callers` field.
 - scope: anything not written is `domain` (the whole domain); `self` applies only to the calling client (notification switches, push registration, presence).
 - whether the module the operation belongs to is enabled: when push, scheduled tasks, IM channels or backup are off, their operations return `module_disabled { module }` (see [extensions.md](extensions.md#9-built-in-hub-modules)).
 
@@ -311,13 +311,13 @@ Per files.md:
 |---|---|---|---|---|---|---|
 | `device/list` | `{ after?, limit? }` → `{ items: Device[], next?, cursor }` | — | C·CLI | Paginated | M1 | Devices, new session (device picker), scheduled tasks (device picker) |
 | `device/get` | `{ device }` → `{ device }` | — | C·CLI | — | M1 | Devices (drawer) |
-| `device/rename` | `{ device, name, version }` → `{ device }` | `name_taken` | C; humans only | — | M1 | Devices (drawer) |
-| `client/create_pairing` | `{ request_id }` → `{ code, link, expires_at }` (one-time pairing code, 10 minutes, usable once; `link` is the pairing link with the code (§2), drawn as a QR code) | — | C; humans only | — | M1 | Devices (pair a client: QR code and link only) |
+| `device/rename` | `{ device, name, version }` → `{ device }` | `name_taken` | C | — | M1 | Devices (drawer) |
+| `client/create_pairing` | `{ request_id }` → `{ code, link, expires_at }` (one-time pairing code, 10 minutes, usable once; `link` is the pairing link with the code (§2), drawn as a QR code) | — | C | — | M1 | Devices (pair a client: QR code and link only) |
 | `client/revoke` | `{ client }` → `{}` (revokes this client's credential, disconnects it, clears push registration) | `is_current_client` (logging out this machine uses `POST /auth/logout`) | C | — | M1 | Devices (client drawer "Unpair") |
-| `node/create_join` | `{ request_id }` → `{ command, token, expires_at }` (`command` is the install command without the token, `token` is a one-time join token, 10 minutes, usable once; after running the command on a new device the script asks for it in the terminal, and the token never enters the command line, see [deployment.md](deployment.md#install-upgrade-and-uninstall)) | — | C; humans only | — | M7 | Devices (add node) |
-| `node/remove` | `{ request_id, device }` → `{ ended_sessions: int }` (revokes the node credential; unended sessions on it are handled as closed: the node receives `node_removed` and ends the agents (ones offline at the time receive it on return), unanswered cards are cancelled, sessions are archived; history stays on the hub and remains readable, see [sessions.md](sessions.md#close-archive-and-resume); resending with the same request number returns the first result) | `is_hub_device` | C; humans only | — | M7 | Devices (drawer) |
-| `agent/install` | `{ request_id, device, agent }` → `{ session }` (temporary terminal, clients `terminal/attach` directly) | `not_installable`, `setup_in_progress { session }` | C; humans only | — | M6 | Devices (agent page "Install") |
-| `agent/login` | `{ request_id, device, agent }` → `{ session }` | `not_installed`, `login_not_supported`, `setup_in_progress { session }` | C; humans only | — | M6 | Devices (agent page "Login") |
+| `node/create_join` | `{ request_id }` → `{ command, token, expires_at }` (`command` is the install command without the token, `token` is a one-time join token, 10 minutes, usable once; after running the command on a new device the script asks for it in the terminal, and the token never enters the command line, see [deployment.md](deployment.md#install-upgrade-and-uninstall)) | — | C | — | M7 | Devices (add node) |
+| `node/remove` | `{ request_id, device }` → `{ ended_sessions: int }` (revokes the node credential; unended sessions on it are handled as closed: the node receives `node_removed` and ends the agents (ones offline at the time receive it on return), unanswered cards are cancelled, sessions are archived; history stays on the hub and remains readable, see [sessions.md](sessions.md#close-archive-and-resume); resending with the same request number returns the first result) | `is_hub_device` | C | — | M7 | Devices (drawer) |
+| `agent/install` | `{ request_id, device, agent }` → `{ session }` (temporary terminal, clients `terminal/attach` directly) | `not_installable`, `setup_in_progress { session }` | C | — | M6 | Devices (agent page "Install") |
+| `agent/login` | `{ request_id, device, agent }` → `{ session }` | `not_installed`, `login_not_supported`, `setup_in_progress { session }` | C | — | M6 | Devices (agent page "Login") |
 
 - The devices page does not show session counts, and secondary pages do not carry a resource bar (12-07): `Device` has no session field.
 - An observation hook on the local `cli.sock` receiving `{status:200,body:""}` only means the node has accepted it. Decision hooks' responses still carry the actual decision.
@@ -330,16 +330,16 @@ Per files.md:
 
 | Operation | Parameters → return | Errors | Who / permission | Page | M | Screen |
 |---|---|---|---|---|---|---|
-| `profile/get` | `{}` → `{ profile: { name, avatar? }, avatar_max_bytes }` | — | C·CLI; humans only | — | M7 | Account, navigation avatar |
-| `profile/update` | `{ field: "name", name }` or `{ field: "avatar", avatar? }` → `{ profile }` | `invalid_params`, `attachment_too_large { max_bytes }` | C·CLI; humans only | — | M7 | Account |
+| `profile/get` | `{}` → `{ profile: { name, avatar? }, avatar_max_bytes }` | — | C·CLI | — | M7 | Account, navigation avatar |
+| `profile/update` | `{ field: "name", name }` or `{ field: "avatar", avatar? }` → `{ profile }` | `invalid_params`, `attachment_too_large { max_bytes }` | C·CLI | — | M7 | Account |
 | `domain/get` | `{}` → `{ domain, cursor }` | — | C·CLI | — | M1 | Devices (hub drawer), settings (about) |
-| `domain/rename` | `{ name }` → `{ domain }` (last write wins) | — | C·CLI; humans only | — | M1 | Devices (hub drawer) |
-| `domain/update_settings` | `{ key: "backup" \| "connection", value, version }` → `{ domain }` (replaces the whole category; sent once per control changed in the drawer) | `invalid_settings { field }`, `dir_unwritable` | C·CLI; humans only | — | M1 | Devices (hub drawer: backup, connection and messages) |
-| `backup/run` | `{ request_id }` → `{ domain }` (results pushed with the `domain` subscription) | `backup_in_progress` | C·CLI; humans only | — | M1 | Devices ("Backup and recovery key", "Back up now") |
-| `update/start` | `{ request_id, version }` → `{ round: UpdateRound }` | `update_in_progress`, `no_update_available`, `version_changed { available }` | C·CLI; humans only | — | M7 | Devices (version row "Update all"); CLI `cove hub upgrade` |
-| `update/retry` | `{ request_id }` → `{ round }`: **restarts the whole round** — a new round targeting all online devices not yet on the target version, skipping the hub if already updated | `update_in_progress`, `no_update_available` | C·CLI; humans only | — | M7 | Devices (version row "Retry") |
-| `audit/list` | `{ session?, target?, after?, limit? }` → `{ items: AuditEntry[], next? }` | — | CLI; humans only | Paginated | M7 | `cove audit` (not in the UI) |
-| `doctor/run` | `{ device?, fix? }` → `{ checks: { scope, name, ok, reason? }[] }` | — | CLI; humans only | — | M7 | `cove doctor` checks the hub, the target node, the three agents' hooks and skills, and on macOS hc's service registration, login session and login keychain. Defaults to this machine; `--fix` aligns files and repairs the login session only when hc is idle |
+| `domain/rename` | `{ name }` → `{ domain }` (last write wins) | — | C·CLI | — | M1 | Devices (hub drawer) |
+| `domain/update_settings` | `{ key: "backup" \| "connection", value, version }` → `{ domain }` (replaces the whole category; sent once per control changed in the drawer) | `invalid_settings { field }`, `dir_unwritable` | C·CLI | — | M1 | Devices (hub drawer: backup, connection and messages) |
+| `backup/run` | `{ request_id }` → `{ domain }` (results pushed with the `domain` subscription) | `backup_in_progress` | C·CLI | — | M1 | Devices ("Backup and recovery key", "Back up now") |
+| `update/start` | `{ request_id, version }` → `{ round: UpdateRound }` | `update_in_progress`, `no_update_available`, `version_changed { available }` | C·CLI | — | M7 | Devices (version row "Update all"); CLI `cove hub upgrade` |
+| `update/retry` | `{ request_id }` → `{ round }`: **restarts the whole round** — a new round targeting all online devices not yet on the target version, skipping the hub if already updated | `update_in_progress`, `no_update_available` | C·CLI | — | M7 | Devices (version row "Retry") |
+| `audit/list` | `{ session?, target?, after?, limit? }` → `{ items: AuditEntry[], next? }` | — | CLI | Paginated | M7 | `cove audit` filters on the target session or resource. The `actor` field identifies the caller |
+| `doctor/run` | `{ device?, fix? }` → `{ checks: { scope, name, ok, reason? }[] }` | — | CLI | — | M7 | `cove doctor` checks the hub, the target node, the three agents' hooks and skills, and on macOS hc's service registration, login session and login keychain. The default is the calling device. `--fix` repairs managed files and can restart idle hc to correct a login session mismatch |
 
 - When the macOS node lacks the hc job registered by Cove, it returns `scope=node`, `name=hc_service_not_registered`, `ok=false`, with the install command in `reason`. In that case `--fix` does not restart hc.
 - The macOS node checks the `scope=node`, `name=hc_gui_session` row independently. On an audit session mismatch, `reason` starts with `hc_gui_session_mismatch`, and when it cannot be verified, with `hc_gui_session_unavailable`, followed by a suggestion. Confirming inside hc that the login keychain is unreadable reports `hc_keychain_unreadable`, and a failure of the probe itself reports `hc_keychain_unavailable`. It returns `ok=true`, `reason=repaired` only when both the new core and the current holder pass the desktop audit session recheck and the login keychain is readable. Repair conditions are in [Terminal host](terminals.md#3-the-herdr-core-adapter).
@@ -355,20 +355,20 @@ Model names are validated with `ModelName` exported from `ops/`, and native conf
 | Operation | Parameters → return | Errors | Who / permission | Page | Screen |
 |---|---|---|---|---|---|
 | `provider/list` | `{ agent?, after?, limit? }` → `{ items: Provider[], next?, cursor }` | — | C·CLI·T | Paginated | Model services, model menu |
-| `provider/create` | `{ request_id, name, agent, config_text, api_key? }` → `{ provider }` | `name_taken`, `invalid_secret { field }` | C·CLI; humans only | — | Register provider |
-| `provider/update` | `{ provider, version, name?, config_text?, api_key? }` → `{ provider }`. Omitted credentials are kept | `name_taken`, `invalid_secret` | C·CLI; humans only | — | Edit provider |
-| `provider/remove` | `{ provider }` → `{}` | — | C·CLI; humans only | — | Delete provider |
+| `provider/create` | `{ request_id, name, agent, config_text, api_key? }` → `{ provider }` | `name_taken`, `invalid_secret { field }` | C·CLI | — | Register provider |
+| `provider/update` | `{ provider, version, name?, config_text?, api_key? }` → `{ provider }`. Omitted credentials are kept | `name_taken`, `invalid_secret` | C·CLI | — | Edit provider |
+| `provider/remove` | `{ provider }` → `{}` | — | C·CLI | — | Delete provider |
 | `model/list` | `{ provider?, after?, limit? }` → `{ items: ProviderModel[], next? }` | — | C·CLI·T | Paginated | Provider's models |
-| `model/create` | `{ request_id, provider, ...ModelFields }` → `{ model }` | `name_taken`, `service_removed` | C·CLI; humans only | — | Register model |
-| `model/update` | `{ model: id, version, ...ModelFields to change }` → `{ model }` | `name_taken`, `service_removed` | C·CLI; humans only | — | Edit model |
-| `model/remove` | `{ model: id }` → `{}` | — | C·CLI; humans only | — | Delete model |
+| `model/create` | `{ request_id, provider, ...ModelFields }` → `{ model }` | `name_taken`, `service_removed` | C·CLI | — | Register model |
+| `model/update` | `{ model: id, version, ...ModelFields to change }` → `{ model }` | `name_taken`, `service_removed` | C·CLI | — | Edit model |
+| `model/remove` | `{ model: id }` → `{}` | — | C·CLI | — | Delete model |
 | `model/menu` | `{ device, agent, provider?, after?, limit? }` → `{ provider: id or null, name: string or null, items: MenuModel[], next? }` | `service_not_for_agent`, `service_removed` | C·CLI·T | Paginated | New session and session page |
 
 Omitting `provider` returns the subscription group, with every page carrying `provider: null` and `name: null`. Clients identify the subscription group by `provider === null` and show the title in the local language. Provider groups return the registered id and name. When choosing a model, pass the raw model name and level. The `service` field of create, resume and service switch is the provider id. Create and resume use `config.model` and `config.effort`, and when a third-party model is omitted the earliest valid registration is taken. Credentials return only the suffix. Registration and native configuration formats are in [Model access](models.md).
 
 ### 3.7 Scheduled tasks (`_cove/task/*`, M4)
 
-When the scheduled tasks module is off, everything returns `module_disabled`. Agents in sessions can also create and change tasks ([schedules.md](schedules.md#4-operations-and-cli)), so it is not marked "humans only".
+When the scheduled tasks module is off, all task operations return `module_disabled`. Both the app and the CLI can create and change tasks ([schedules.md](schedules.md#4-operations-and-cli)).
 
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|

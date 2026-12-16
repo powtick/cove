@@ -1,5 +1,4 @@
-// Scheduled tasks (docs/architecture/api.md §3.7, M4). Agents in sessions may make and change tasks too, so these
-// are not human-only.
+// Scheduled tasks (docs/architecture/api.md §3.7, M4).
 import { TimestampSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 

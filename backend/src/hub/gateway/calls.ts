@@ -15,7 +15,7 @@ import { requestScopeOf } from "../stamp.js";
 import { lookUp } from "./facts.js";
 import { stringOf } from "./frames.js";
 import { OP_HANDLERS, type OpConnection, type OpDeps } from "./ops.js";
-import { actorOf, decideOp, type Principal, type Stage } from "./policy/index.js";
+import { actorOf, decideOp, deviceOf, type Principal, type Stage } from "./policy/index.js";
 import { claim, finish, paramsHash } from "./requests.js";
 
 interface CallContext {
@@ -110,7 +110,7 @@ export class OpCalls {
       const claimed = await this.#claim(request, op, params);
       if (claimed.kind === "answer") return { outcome: claimed.outcome };
     }
-    const out = await run({ deps: this.#deps, caller, connection, actor, session: looked.session, request }, params);
+    const out = await run({ deps: this.#deps, caller, connection, actor, device: deviceOf(principal), session: looked.session, request }, params);
     const outcome: Outcome<JsonValue> = out.ok ? { ok: true, value: out.value.result } : out;
     if (request !== undefined) await finish(this.#deps.db, this.#deps.clock, request, outcome, OPS[op].secret_result);
     if (OPS[op].audit) await audit(outcome, requestId);

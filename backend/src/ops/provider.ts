@@ -3,7 +3,7 @@ import { defineOp } from "./define.js";
 import { Empty, Id, MenuModelSchema, ModelFields, ProviderModelSchema, ProviderSchema, page, pageParams, RequestId, Version, watchedPage } from "./types/index.js";
 
 const read = { callers: ["client", "cli", "task"], milestone: "M6", audit: false, paged: true } as const;
-const write = { callers: ["client", "cli"], human_only: true, milestone: "M6", audit: true } as const;
+const write = { callers: ["client", "cli"], milestone: "M6", audit: true } as const;
 const provider = z.object({ provider: ProviderSchema });
 const model = z.object({ model: ProviderModelSchema });
 const providerFields = z.object({

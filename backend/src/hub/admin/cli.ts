@@ -3,6 +3,7 @@ import { userInfo } from "node:os";
 import { resolve } from "node:path";
 import type * as z from "zod";
 
+import { HUB_ADMIN_COMMANDS } from "../../ops/cli-commands.js";
 import { type ErrorName, exitCodeOf } from "../../ops/index.js";
 import { type Scheduler, systemScheduler, type TimerHandle } from "../../platform/clock.js";
 import { promptLine, readStdinLine } from "../../platform/console.js";
@@ -60,13 +61,7 @@ const FLAGS = {
 } as const;
 
 const SWITCHES = new Set(["--json", "--join-local", "--stage-only"]);
-export const ADMIN_USAGE = [
-  "cove hub release-token [--data <dir>] [--json]",
-  "cove hub upgrade [--bundle <version-directory>] [--stage-only] [--data <dir>] [--json]",
-  "cove hub status [--data <dir>] [--json]",
-  "cove hub setup [--data <dir>] [--domain <name>] [--recovery random|passphrase] [--passphrase-env <VAR>] [--join-local] [--node-dir <dir>] [--json]",
-  "cove hub pair [--data <dir>] [--json]",
-].join("\n");
+export const ADMIN_USAGE = HUB_ADMIN_COMMANDS.map((command) => command.usage).join("\n");
 
 function parseFlags(args: readonly string[], op: keyof typeof FLAGS): Map<string, string> | undefined {
   const allowed = new Set(FLAGS[op].split(" "));
@@ -254,8 +249,7 @@ async function pairCommand({ path, report }: CommandContext): Promise<number> {
   return 0;
 }
 
-async function upgradeCommand({ path, flags, report, env }: CommandContext): Promise<number> {
-  if (env.inherited.ABP_SESSION_ID) return report.fail("forbidden");
+async function upgradeCommand({ path, flags, report }: CommandContext): Promise<number> {
   const bundle = flags.get("--bundle");
   const stage = flags.has("--stage-only");
   if (stage && !bundle) return report.fail("invalid_params", ADMIN_USAGE);
@@ -294,8 +288,7 @@ export async function waitForReleaseCheck(read: () => Promise<Outcome<Pick<z.inf
 
 const TOKEN_STDIN_BYTES = RELEASE_TOKEN_MAX_BYTES + "\r\n".length;
 
-async function releaseTokenCommand({ path, report, env }: CommandContext): Promise<number> {
-  if (env.inherited.ABP_SESSION_ID) return report.fail("forbidden");
+async function releaseTokenCommand({ path, report }: CommandContext): Promise<number> {
   const input = process.stdin.isTTY ? await promptLine("GitHub token: ", true) : await readStdinLine(TOKEN_STDIN_BYTES);
   const token = ReleaseToken.safeParse(input);
   if (!token.success) return report.fail("invalid_params", "Supply one token on standard input.");

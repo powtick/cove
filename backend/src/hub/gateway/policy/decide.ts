@@ -6,7 +6,7 @@ import { type Ext, METHOD_CATEGORIES, type MethodCategory, TERMINAL_INPUT_CATEGO
 
 import { ABP_POLICY, type AbpPolicy, type ErrorName, OPS, type OpName, opMethod, type Stamp } from "../../../ops/index.js";
 import { patchesCove } from "../../stamp.js";
-import { callerOf, isPerson, type Principal } from "./principal.js";
+import { callerOf, type Principal } from "./principal.js";
 
 /** How far a client connection has got through the handshake. */
 export type Stage = "fresh" | "initialized" | "ready";
@@ -70,14 +70,13 @@ export interface OpRequest {
   readonly principal: Principal;
 }
 
-/** What to do with a `_cove/*` operation. The hub answers every one of them itself; a paired client may do anything in the domain. */
+/** The hub handles each `_cove/*` operation for the callers in its operation table. */
 export function decideOp(request: OpRequest): Decision {
   const { op, stage, principal } = request;
   const spec = OPS[op];
   if (!admits(stage, opMethod(op))) return refuse("not_initialized");
   const caller = callerOf(principal);
   if (caller !== undefined && !spec.callers.includes(caller)) return refuse("forbidden");
-  if (spec.human_only && !isPerson(principal)) return refuse("forbidden");
   return { kind: "hub" };
 }
 

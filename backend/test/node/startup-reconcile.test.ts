@@ -404,7 +404,23 @@ test("the live device reports login keychain access once and refreshes it when t
     expect(checks).toEqual([false, true]);
   }));
 
-test("human CLI doctor inspects then repairs the calling device through the hub", async () =>
+test("doctor defaults to the agent's device and honors an explicit device", async () =>
+  withHub(async (f) => {
+    await f.db.query("update sessions set worktree_id = null where id = $1", [ids.otherSession]);
+    const node = await f.startNode({ identity: { device: ids.otherDevice, host: ids.otherHost } });
+    await f.waitForLinks(node);
+    await launchAndAsk(node, ids.otherSession);
+    const cli = new CliSocketClient({ socketPath: node.paths.cliSocketFile, transport: f.unix, scheduler: f.scheduler });
+    async function doctor(params: { device?: string }) {
+      const reply = await cli.call({ op: "doctor/run", sessionId: ids.otherSession, params });
+      if (!reply.ok) throw Error(reply.error.name);
+      return OPS["doctor/run"].result.parse(reply.result).checks;
+    }
+    expect(await doctor({})).toContainEqual({ scope: ids.otherDevice, name: "connection", ok: true });
+    expect(await doctor({ device: ids.personalDevice })).toContainEqual({ scope: ids.personalDevice, name: "connection", ok: false, reason: "host_unreachable" });
+  }));
+
+test("CLI doctor inspects then repairs the calling device through the hub", async () =>
   withHub(async (f, owner) => {
     const dir = join(f.homeDir, ".claude");
     await mkdir(dir);

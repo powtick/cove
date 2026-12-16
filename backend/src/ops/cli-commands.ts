@@ -1,5 +1,6 @@
 import type { GuideError } from "./cli-errors.js";
-import type { OpName } from "./index.js";
+import { DOMAIN_OPS } from "./domain.js";
+import { PROVIDER_OPS } from "./provider.js";
 import { PROVIDER_EXAMPLES as ex } from "./provider-examples.js";
 import { WORKTREE_LOOKUP_ERRORS, WORKTREE_OPS } from "./worktree.js";
 
@@ -40,15 +41,57 @@ export const AGENT_FLOW: readonly string[] = [
 /** The same in one step: the worktree is made by the `session/create` that starts the agent. */
 export const AGENT_FLOW_ONE_STEP = 'cove create "Fix the redirect after login" --new-worktree --worktree login-review --new-branch login-review --name review-login';
 
+const UPDATE_ROUND_OUTPUT = "Round state, node counts (total, done, failed) and hub status when the round includes the hub.";
 export const RESUME_USAGE = "cove resume <session> [prompt] [--location main|new_branch] [--service provider|none] [--model model] [--effort level] [--mode mode]";
 export const RENAME_USAGE = "cove rename <session> <title> [--request-id <id>]";
+
+export const HUB_ADMIN_COMMANDS: readonly CommandGuide[] = [
+  {
+    usage: "cove hub apns import --file <path> [--data <dir>]",
+    summary: "Validate the signing key and replace the local hub's APNs key file.",
+    output: "Import status.",
+    errors: [],
+    diagnostic: "Check the signing key and write access to the hub data directory.",
+  },
+  {
+    usage: "cove hub release-token [--data <dir>] [--json]",
+    summary: "Replace the local hub's GitHub release token from stdin and start a fresh release check.",
+    output: "The check result, without the token. The saved token remains in place if the check fails.",
+    errors: ["invalid_params", "host_unreachable", "release_check_failed"],
+  },
+  {
+    usage: "cove hub upgrade [--bundle <version-directory>] [--stage-only] [--data <dir>] [--json]",
+    summary:
+      "Use the local hub's available release or import a signed --bundle. An upgrade restarts services on older versions, first the hub and then online nodes. If the release matches the running hub version, no round starts, even for older nodes. --stage-only requires --bundle and only verifies and caches the release.",
+    output: "Release version and, if a round starts, its state. With --json, the round also includes node counts and hub status when targeted.",
+    errors: ["invalid_params", "host_unreachable", "setup_not_done", ...DOMAIN_OPS["update/start"].errors],
+  },
+  {
+    usage: "cove hub status [--data <dir>] [--json]",
+    summary: "Check the local hub's initialization and identity before setup or pairing.",
+    output: "Hub identity, address and setup state.",
+    errors: ["host_unreachable"],
+  },
+  {
+    usage: "cove hub setup [--data <dir>] [--domain <name>] [--recovery random|passphrase] [--passphrase-env <VAR>] [--join-local] [--node-dir <dir>] [--json]",
+    summary: "Initialize the domain and its recovery key. --join-local also enrolls this device's node on a direct install.",
+    output: "Domain, pairing and enrollment details. A newly generated random recovery key is shown once.",
+    errors: ["host_unreachable", "invalid_params"],
+  },
+  {
+    usage: "cove hub pair [--data <dir>] [--json]",
+    summary: "Issue a one-time link that lets another App join the domain.",
+    output: "Expiring pairing link and, on interactive terminals, a QR code.",
+    errors: ["setup_not_done", "host_unreachable"],
+  },
+];
 
 export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
     usage:
       'cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]',
     summary:
-      "Delegate a new task. Use --name for the address and --title for a display title that agent titles cannot replace. Supply --agent outside a Cove session. --on selects a node. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. Use --service to select a provider by ID or exact name. Without it, Cove uses the agent's own login on the target device and never inherits the caller's service. If cove device get shows login required or expired, pass --service. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
+      "Start a session on the selected device and send it the task. Use --name for the address and --title for a display title that agent titles cannot replace. The agent defaults to the calling session's agent. Without a session ID, supply --agent. --on selects a node. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. Use --service to select a provider by ID or exact name. Without it, Cove uses the agent's own login on the target device and never inherits the caller's service. If cove device get shows login required or expired, pass --service. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
     output: "Session ID and first-input receipt. --wait adds the first turn's state and any text it produced.",
     errors: ["invalid_params", "agent_unavailable", "name_taken", ...WORKTREE_LOOKUP_ERRORS, "worktree_created_session_failed"],
   },
@@ -74,11 +117,11 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     usage: RENAME_USAGE,
     summary: "Set the display title of any session, including an archived one. The session ID and --name stay the same. Agent titles cannot replace this title.",
     output: "Empty object on success.",
-    errors: ["not_found", "conflict", "invalid_params", "forbidden", "capability_missing", "result_unknown"],
+    errors: ["not_found", "conflict", "invalid_params", "capability_missing", "result_unknown"],
   },
   {
     usage: "cove keys <session> <key>... [--request-id <id>]",
-    summary: "Send text or keys such as enter, esc, up and ctrl+c to a terminal.",
+    summary: "Send text or keys directly to the session's terminal, where enter can submit a command and ctrl+c can interrupt it.",
     output: "Terminal write acknowledgement.",
     errors: ["no_terminal", "conflict", "result_unknown"],
   },
@@ -90,7 +133,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   },
   {
     usage: 'cove send <session> "message" [--file path]... [--now] [--wait] [--request-id <id>]',
-    summary: "Send a peer instructions. Repeat --file to attach local files in order. --now steers during a turn, --wait also waits for a result.",
+    summary: "Deliver a message to a session or queue it if busy. Repeat --file to upload and attach local files in order. --now steers during a turn, --wait also waits for a result.",
     output: "Receipt with the letter ID. Waiting adds the current turn's state and any text it produced.",
     errors: ["archived", "input_draft", "result_unknown"],
   },
@@ -138,20 +181,21 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   },
   {
     usage: "cove close <session>...",
-    summary: "Close sessions after collecting results. --detach releases the bridge while keeping the terminal when supported.",
+    summary: "Terminate the selected sessions and archive them on exit. --detach releases the bridge and keeps the terminal when supported.",
     output: "One acknowledgement or error per session. After closing, wait for the session to appear as archived in cove ls --all before resuming.",
     errors: ["not_found", "host_unreachable"],
   },
   {
     usage: RESUME_USAGE,
-    summary: "Continue archived work with its saved selection. Use --service with a provider ID or exact name for the archived agent, or use --service none to return to the subscription.",
+    summary:
+      "Reopen an archived session with its saved selection and send the optional prompt. Use --service with a provider ID or exact name for the archived agent, or use --service none to return to the subscription.",
     output: "Resumed session and optional first-input receipt.",
     errors: ["already_live", "agent_unavailable", "not_resumable", "location_required", "service_removed"],
   },
   {
     usage: "cove answer <session> <interaction>:<occurrence> [option...] [--text text]... [--reason text] [--persist]",
     summary:
-      "Answer the currently open question or permission card. Copy the request from get or wait. Supply option IDs in question order and repeat --text for free-text fields. Use --occurrence to pass a raw ID and version separately.",
+      "Submit a response to the open card. The first accepted answer resolves it, and --persist allows a lasting permission grant. Copy the request from get or wait. Supply option IDs in question order and repeat --text for free-text fields. Use --occurrence to pass a raw ID and version separately.",
     output: "Response acknowledgement for that occurrence.",
     errors: ["stale_request", "already_resolved", "forbidden"],
   },
@@ -215,18 +259,23 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
     usage: "cove provider add --name NAME --agent ID (--env TEXT|- or --toml TEXT|- [--api-key KEY|-])",
     summary:
-      "Human only. Ask the user to run this command or use the App. Claude Code reads credentials from --env. Codex accepts --api-key for the env_key in its TOML. Use - to read the configuration or key from stdin.",
+      "Register a provider for the domain and store its credentials encrypted on the hub. Claude Code reads credentials from --env. Codex accepts --api-key for the env_key in its TOML. Use - to read the configuration or key from stdin.",
     output: "Public provider.",
-    errors: ["invalid_params", "forbidden"],
+    errors: ["invalid_params", ...PROVIDER_OPS["provider/create"].errors],
   },
   {
     usage: "cove provider edit ID --version N [--name NAME] [--env TEXT|- or --toml TEXT|-] [--api-key KEY|-]",
     summary:
-      "Human only. Ask the user to run this command or use the App. Omit credentials to keep them. Update Claude Code credentials in --env. For Codex, paste the TOML or update its env_key with --api-key.",
+      "Change the provider settings used by future launches across the domain. Omit credentials to keep them. Update Claude Code credentials in --env. For Codex, paste the TOML or update its env_key with --api-key.",
     output: "Public provider.",
-    errors: ["invalid_params", "forbidden"],
+    errors: ["invalid_params", "not_found", "conflict", ...PROVIDER_OPS["provider/update"].errors],
   },
-  { usage: "cove provider rm ID", summary: "Human only. Ask the user to run this command or use the App.", output: "Empty result.", errors: ["invalid_params", "forbidden"] },
+  {
+    usage: "cove provider rm ID",
+    summary: "Removing a provider immediately erases its encrypted credentials from the hub, hides its models and makes resumes using it fail with service_removed.",
+    output: "Empty result.",
+    errors: ["invalid_params", "not_found"],
+  },
   {
     usage: "cove model ls [--provider ID] [--limit N] [--after cursor]",
     summary: "List model IDs, context windows, effort levels and image input.",
@@ -235,36 +284,42 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   },
   {
     usage: "cove model add --provider ID --name MODEL --context-window N [--efforts low,high --default-effort high] [--image-input true|false] [--other TEXT]",
-    summary: "Human only. Ask the user to run this command or use the App.",
+    summary: "Add a model to the provider's menu for launches across the domain.",
     output: "Registered model.",
-    errors: ["invalid_params", "forbidden"],
+    errors: ["invalid_params", "not_found", ...PROVIDER_OPS["model/create"].errors],
   },
   {
     usage: "cove model edit ID --version N [--name MODEL] [--context-window N] [--efforts LIST] [--default-effort LEVEL] [--image-input true|false] [--other TEXT]",
-    summary: "Human only. Ask the user to run this command or use the App. Pass empty efforts and default effort to clear both.",
+    summary: "Change the model settings used by future launches. Pass empty efforts and default effort to clear both.",
     output: "Updated model.",
-    errors: ["invalid_params", "forbidden"],
+    errors: ["invalid_params", "not_found", "conflict", ...PROVIDER_OPS["model/update"].errors],
   },
-  { usage: "cove model rm ID", summary: "Human only. Ask the user to run this command or use the App.", output: "Empty result.", errors: ["invalid_params", "forbidden"] },
+  {
+    usage: "cove model rm ID",
+    summary: "Removing a model invalidates saved launch selections that reference it, so resumes using it fail with service_removed.",
+    output: "Empty result.",
+    errors: ["invalid_params", "not_found"],
+  },
   { usage: "cove domain get", summary: "Inspect current settings, backups and upgrade progress.", output: "Domain object and watch cursor.", errors: ["host_unreachable"] },
-  { usage: "cove domain rename <name>", summary: "Rename the shared domain when its owner requests a new display name.", output: "Updated domain.", errors: ["forbidden", "invalid_params"] },
+  { usage: "cove domain rename <name>", summary: "Change the domain name shown on every device and in every paired App.", output: "Updated domain.", errors: ["invalid_params"] },
   {
     usage: "cove backup run [--request-id id]",
-    summary: "Start an immediate domain backup. Check its completion with cove domain get.",
+    summary: "Start a background backup that occupies the hub's only backup slot until it finishes. Check progress with cove domain get.",
     output: "Accepted backup run.",
-    errors: ["forbidden", "backup_in_progress"],
+    errors: DOMAIN_OPS["backup/run"].errors,
   },
   {
     usage: "cove hub upgrade <version> [--request-id id]",
-    summary: "Start an upgrade to the advertised version on the hub and online nodes. Also spelled cove update start or cove update upgrade.",
-    output: "Upgrade round with per-target state.",
-    errors: ["forbidden", "version_changed", "update_in_progress"],
+    summary:
+      "Start an upgrade to the advertised version. Services on older versions restart as they update, first the hub and then online nodes. Also spelled cove update start or cove update upgrade.",
+    output: UPDATE_ROUND_OUTPUT,
+    errors: DOMAIN_OPS["update/start"].errors,
   },
   {
     usage: "cove update retry [--request-id id]",
-    summary: "Retry devices left behind after an upgrade round.",
-    output: "New round and target states.",
-    errors: ["forbidden", "no_update_available", "update_in_progress"],
+    summary: "Start a new round that updates and restarts only the hub and online nodes still below the target version.",
+    output: UPDATE_ROUND_OUTPUT,
+    errors: DOMAIN_OPS["update/retry"].errors,
   },
   {
     usage: "cove request get <request-id>",
@@ -274,16 +329,15 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   },
   {
     usage: "cove audit [--session id] [--target id] [--limit N] [--after cursor]",
-    summary: "Owner CLI. Trace who performed a write using filters and a pagination cursor.",
-    output: "Page of audit entries.",
-    errors: ["forbidden", "invalid_params"],
+    summary: "Trace who performed a write. --session filters by the affected session.",
+    output: "Page of audit entries. Use cove audit --json to see the full actor field, including session, device, client or task IDs.",
+    errors: ["invalid_params"],
   },
   {
     usage: "cove doctor [--node-dir dir] [--device id] [--fix]",
-    summary:
-      "Owner CLI. Check the hub, node, hooks, skills and macOS hc registration and login session. --fix repairs managed files and restarts hc through launchd only when misplaced and idle. Defaults to this device.",
+    summary: "Check the hub and the selected node, defaulting to this device. --fix rewrites managed hooks and skills as needed and can restart idle hc on macOS if its login session is wrong.",
     output: "Check rows with scope, name, ok and reason, including conflicts and pending Codex review.",
-    errors: ["forbidden", "not_found", "host_unreachable"],
+    errors: ["not_found", "host_unreachable"],
   },
   {
     usage: "cove call <op> [json-params]",
@@ -300,73 +354,56 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   },
   {
     usage: "cove node join --token-stdin --hub host:port --fp fingerprint [--node-dir dir]",
-    summary: "Owner enrollment on a new device. Use the printed address, TLS fingerprint and one-time token on stdin. COVE_JOIN_TOKEN also works.",
+    summary: "Enroll this node in the domain and store its credentials locally. Use the printed address, TLS fingerprint and one-time token on stdin. COVE_JOIN_TOKEN also works.",
     output: "Enrollment status or a diagnostic on stderr.",
     errors: ["token_used", "token_expired", "invalid_credentials"],
   },
   {
     usage: "cove node run [--node-dir dir] [--home dir] [--hub-data-dir dir] [--worktrees-dir dir]",
-    summary: "Internal. The service manager starts the node, reconciles integrations, reconnects terminals and opens its local endpoints. Do not run manually from a session.",
+    summary: "Start the node service, update managed hooks and skills, reconnect terminals and open the local endpoints.",
     output: "Long-running process with JSON log lines. Missing hc registration is reported at startup and in cove doctor.",
     errors: ["invalid_params", "host_unreachable", "hc_service_not_registered"],
   },
   {
     usage: "cove node service install [--node-dir dir] [--no-start]",
     summary:
-      "Owner CLI. Register the node and hc with launchd on macOS, or the node with systemd on Linux. --node-dir overrides COVE_NODE_DIR. --no-start only installs the files. Run outside a session.",
+      "Install managed hooks and skills and register the node and hc with launchd on macOS or the node with systemd on Linux. --node-dir overrides COVE_NODE_DIR. --no-start writes files without starting services.",
     output: "Installer output and per-agent file status rows.",
     errors: ["invalid_params"],
   },
   {
     usage: "cove node service uninstall [--node-dir dir]",
-    summary: "Owner CLI. Unregister Cove services and remove managed hooks and skills. --node-dir overrides COVE_NODE_DIR. Keep node data and other hc installations.",
+    summary: "Stop and unregister Cove services and remove managed hooks and skills, keeping node data and other hc installations. --node-dir overrides COVE_NODE_DIR.",
     output: "Uninstaller output and per-agent file status rows.",
     errors: ["invalid_params"],
   },
   {
     usage: "cove node agent-files install|uninstall [--home dir] [--bin path]",
-    summary: "Internal. Installers reconcile or remove the selected home's managed hook and skill files. Do not run manually from a session.",
-    output: "JSON rows with agent, kind, state and optional reason. File conflicts and invalid JSON need owner attention.",
+    summary: "Install or remove Cove's managed hooks and skills in the selected home directory.",
+    output: "JSON rows with agent, kind, state and optional reason. Conflicting files and invalid JSON stay unchanged.",
     errors: ["invalid_params"],
   },
   {
     usage: "cove hook <agent>",
-    summary: "Internal. Global hooks pass agent event JSON on stdin. Do not invoke manually. Without a Cove session it exits immediately.",
+    summary: "Global hooks forward event JSON from stdin to the node for the current session or host terminal.",
     output: "Silent exit 0 for observations and errors. Only a successful decision writes a body.",
     errors: [],
-    diagnostic: "Missing session environment, offline node and invalid input all produce empty output. Inspect cove doctor in an owner terminal.",
+    diagnostic: "Missing session and terminal IDs, an offline node or invalid input produce empty output. Check integrations with cove doctor.",
   },
   {
     usage: "cove exec --env-file path -- program [args...]",
-    summary: "Internal. The terminal manager loads a protected environment and replaces the wrapper with the agent process. Do not invoke manually.",
+    summary: "The launch wrapper reads the protected environment file and replaces itself with the requested program.",
     output: "The program takes over the terminal. Launch errors are printed on stderr.",
     errors: [],
     diagnostic: "A missing env file or program prints a local launch diagnostic. Inspect node logs for this session.",
   },
   {
     usage: "cove hub run [--data dir] [--listen addr] [--addr addr] [--database-url url]",
-    summary: "Internal. The service manager starts the hub and opens its local admin socket. Do not invoke manually from a session.",
+    summary: "Start the hub service and open its network endpoints and local admin socket.",
     output: "Long-running process with JSON log lines.",
     errors: ["invalid_params", "db_busy"],
   },
-  {
-    usage: "cove hub status [--data dir] [--json]",
-    summary: "Check the local hub's initialization and identity before setup or pairing.",
-    output: "Hub identity, address and setup state.",
-    errors: ["host_unreachable"],
-  },
-  {
-    usage: "cove hub setup [--domain name] [--recovery random|passphrase] [--passphrase-env VAR] [--join-local] [--node-dir dir] [--data dir] [--json]",
-    summary: "Owner bootstrap. Initialize the domain, select recovery credentials and optionally enroll this host.",
-    output: "Domain, recovery and pairing information with local enrollment instructions.",
-    errors: ["host_unreachable", "invalid_params"],
-  },
-  {
-    usage: "cove hub pair [--data dir] [--json]",
-    summary: "Owner bootstrap. Request a fresh pairing link on the local hub to connect another App.",
-    output: "Expiring pairing link and, on interactive terminals, a QR code.",
-    errors: ["setup_not_done", "host_unreachable"],
-  },
+  ...HUB_ADMIN_COMMANDS,
   {
     usage: "cove hub --help",
     summary: "Show daemon startup and local administration syntax when setting up a hub.",
@@ -403,84 +440,3 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     diagnostic: "Use the installed absolute path if the shell cannot find cove.",
   },
 ];
-
-export const OP_USAGE = {
-  "request/get": "Before retrying a write whose acknowledgement was lost.",
-  "session/events": "To follow session state, letters, cards and lifecycle changes.",
-  "session/get": "To inspect pending letters or obtain a current card reference.",
-  "session/keys": "To respond to a terminal prompt using raw input.",
-  "session/list": "To locate an active session, search a page or find archived work.",
-  "session/create": "To delegate a task to an agent on a chosen device.",
-  "session/resume_preview": "Before asking the owner where or how to resume an archived session.",
-  "session/resume": "To continue work with its previous conversation.",
-  "session/mark_seen": "After the person views new events.",
-  "session/task_output": "To inspect command output without the live terminal.",
-  "session/monitor_events": "To inspect events received by one monitor.",
-  "session/read": "To collect another session's reply or inspect its screen.",
-  "session/switch_service": "When the next prompt needs different model credentials.",
-  "session/switch_history": "To match service switches and refusals to the prompts that triggered them.",
-  "session/ops": "To see which peer agents acted on a session.",
-  "worktree/list": "To choose an existing checkout or workspace.",
-  "worktree/create": "To check out an existing branch separately or start work on a new branch.",
-  "worktree/remove": "After finishing work in a linked checkout.",
-  "repo/branches": "To find a branch and its checkout before creating a worktree.",
-  "repo/move": "To reorder projects on a device or change its default project.",
-  "repo/remove": "To stop listing a project without deleting any files.",
-  "repo/add": "When the desired directory is missing from the workspace list.",
-  "fs/browse": "While selecting a directory on a device.",
-  "fs/search": "To find files for an input mention.",
-  "fs/list": "To populate a directory in the file panel.",
-  "fs/read": "To inspect text or continue a chunked read.",
-  "fs/write": "To create text or save an edit against its known version.",
-  "fs/trash": "When the owner removes a file or directory from the workspace.",
-  "fs/download": "To retrieve the contents of a binary or large file.",
-  "fs/watch": "While a file or directory remains open in the App.",
-  "fs/unwatch": "When leaving that file or directory.",
-  "fs/git_status": "To inspect the working tree before a commit.",
-  "fs/git_diff": "To review a particular changed file.",
-  "device/list": "To select an online node.",
-  "device/get": "To inspect a device's agents and integration health.",
-  "device/rename": "To assign a unique display name.",
-  "node/create_join": "When adding a new machine to the domain.",
-  "node/remove": "When retiring a host and its credentials.",
-  "client/revoke": "When a paired client should lose access.",
-  "client/create_pairing": "To connect another App to the current domain.",
-  "agent/install": "When an agent is missing on a target device.",
-  "agent/login": "When an installed agent needs credentials.",
-  "profile/get": "To read the domain owner’s name, avatar and upload limit.",
-  "profile/update": "When the owner changes their name or avatar.",
-  "domain/get": "To inspect hub identity, backups and upgrade state.",
-  "domain/rename": "When the owner changes the domain display name.",
-  "domain/update_settings": "To save one category of domain settings.",
-  "backup/run": "When an immediate recovery point is required.",
-  "update/start": "To roll out an advertised release.",
-  "update/retry": "After an upgrade leaves devices behind.",
-  "audit/list": "To identify the actor behind a write.",
-  "doctor/run": "To diagnose hub connectivity, agent integrations, macOS hc registration and the login session.",
-  "provider/list": "Before selecting a provider or model.",
-  "provider/create": "Ask the user to register it.",
-  "provider/update": "Ask the user to change its configuration.",
-  "provider/remove": "Ask the user to retire it.",
-  "model/list": "Before selecting a provider or model.",
-  "model/create": "Ask the user to register it.",
-  "model/update": "Ask the user to change its configuration.",
-  "model/remove": "Ask the user to retire it.",
-  "model/menu": "When building the model picker for a device and agent.",
-  "task/list": "To find a scheduled task and its state.",
-  "task/get": "To inspect one task and its next executions.",
-  "task/create": "To schedule repeated or one-time work.",
-  "task/update": "When changing a task's rule or action.",
-  "task/delete": "When permanently removing a task and its run history.",
-  "task/duplicate": "To prepare a paused copy for editing.",
-  "task/pause": "To suspend future executions.",
-  "task/resume": "To reactivate a paused schedule.",
-  "task/run": "To trigger an execution immediately.",
-  "task/runs": "To diagnose a missed or failed execution.",
-  "task/preview": "When validating a schedule before saving.",
-  "task/mark_seen": "After the owner inspects a task failure.",
-  "push/register": "When a client has a new notification endpoint or key.",
-  "push/unregister": "When the client stops receiving push notifications.",
-  "client/notify_prefs": "When opening the client's notification preferences.",
-  "client/set_notify_prefs": "When the person changes a notification preference.",
-  "presence/report": "When the foreground, activity or visible session changes.",
-} as const satisfies Record<OpName, string>;

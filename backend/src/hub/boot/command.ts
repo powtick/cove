@@ -49,7 +49,7 @@ const USAGE = "usage: cove hub [run] [--data <dir>] [--listen <host:port>] [--ad
 export async function runHubCommand(args: readonly string[], env: HubEnv, control: HubRunControl): Promise<number> {
   const dataDefault = env.dataDir ?? join(env.home, ".cove", "hub");
   if (args[0] === "--help" || args[0] === "-h") {
-    control.out(USAGE + "cove hub apns import --file <path> [--data <dir>]\n" + ADMIN_USAGE + "\n");
+    control.out(USAGE + ADMIN_USAGE + "\n");
     return 0;
   }
   if (args[0] === "apns") return importKeyCommand(args.slice(1), dataDefault, control);

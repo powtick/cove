@@ -246,7 +246,7 @@ export function handleCoveMethod(state: MockState, listeners: HubListeners, ctx:
     throw new MockError("module_disabled", `the ${spec.module} module is off`, { module: spec.module });
   }
   const caller = ctx.caller ?? "client";
-  if (!(spec.callers as readonly string[]).includes(caller) || (spec.human_only && (ctx.agentSession !== undefined || caller === "task"))) {
+  if (!spec.callers.includes(caller)) {
     throw new MockError("forbidden", `${op} is not allowed for ${caller} callers`);
   }
   const parsed = spec.params.safeParse(rawParams ?? {});
