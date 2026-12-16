@@ -2,9 +2,9 @@
 // cannot reach GitHub, Apple, Docker or the host's credential store.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import { releaseAttachments, releaseSigner } from "./backend.js";
 import { NOTICES, root } from "./common.js";
@@ -126,6 +126,41 @@ esac
   expect(outputs).toContain(`covekit=${apple}`);
   expect(outputs).toContain(`design=${apple}`);
   expect(outputs).toContain(`backend=${backend}`);
+});
+
+test("the root test command runs each suite once and isolates desktop files", () => {
+  const cwd = join(dir, "checkout");
+  const desktop = ["desktop/test/data-lists.test.ts", "desktop/test/terminal-input.test.ts"];
+  const files = ["backend/test/hub.test.ts", ...desktop, "scripts/release/desktop.test.ts", "tools/mock-hub/test/hub.test.ts"];
+  for (const file of files) {
+    const path = join(cwd, file);
+    mkdirSync(dirname(path), { recursive: true });
+    // Both desktop files mark their global so sharing fails in either order, regardless of machine speed.
+    writeFileSync(
+      path,
+      `
+import { expect, test } from "bun:test";
+import { appendFileSync } from "node:fs";
+test("${file}", () => {
+  if ("${file}".startsWith("desktop/")) {
+    expect(globalThis.desktopFile).toBeUndefined();
+    globalThis.desktopFile = import.meta.file;
+  }
+  appendFileSync("ran", "${file}\\n");
+});
+`,
+    );
+  }
+  for (const file of ["package.json", "scripts/test.sh"]) copyFileSync(join(root, file), join(cwd, file));
+  function runTests(...args: string[]) {
+    const ran = join(cwd, "ran");
+    writeFileSync(ran, "");
+    const result = Bun.spawnSync([process.execPath, "run", "test", ...args], { cwd });
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    return readFileSync(ran, "utf8").trim().split("\n").sort();
+  }
+  expect(runTests()).toEqual(files);
+  expect(runTests("-t", "^desktop/")).toEqual(desktop);
 });
 
 test("only the owner can dispatch a release and only the final job can write", () => {
