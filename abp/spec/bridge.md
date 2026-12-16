@@ -45,7 +45,7 @@ Every input that reports something happening now carries `now_ms`.
 | `local_input` | the local terminal | Someone typed at the local terminal. The product writes those keys itself; the bridge holds remote input and step machines for a moment. |
 | `session_hook` | a product-authenticated channel | The product binds the caller to an open session and supplies its id and the raw hook body. An unknown session gets 404. |
 | `hook_http` | its hook endpoint | A hook request (`HookRequest`: headers and body, verbatim) with the product's `hook_id`. Answered with exactly one `hook_response` with the same id, possibly later. |
-| `file_changed` | file watching, if any | A file the bridge reads may have changed. |
+| `file_changed` | file watching, if any | A file the bridge reads may have changed. If a read or stat of that file is in progress, the bridge checks the file again once the operation finishes, even if it fails. |
 | `file_read`, `file_read_failed` | answer to `read_file` | The bytes at an offset (fewer than asked means end of file), or why not. |
 | `file_stat`, `file_stat_failed` | answer to `stat_file` | A file's size and platform identity, or why not (for example no such file). Also the size of a staged attachment. |
 | `dir_listed`, `dir_list_failed` | answer to `list_dir` | The file names in a directory, or why not. |
