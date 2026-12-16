@@ -6,7 +6,7 @@ import { basename } from "node:path";
 
 import type { Scheduler, TimerHandle } from "../../../platform/clock.js";
 import { type CommandRunner, signalProcess } from "../../../platform/process.js";
-import type { ByteStreamDialer } from "../../../platform/socket.js";
+import type { ByteStream, ByteStreamDialer } from "../../../platform/socket.js";
 import {
   DEFAULT_TERMINAL_DISPLAY,
   HC_PROTOCOL_GENERATION,
@@ -112,6 +112,8 @@ export class HerdrCoreTerminalHost implements TerminalHost {
   readonly #minVersion: string;
   readonly #timeoutMs: number;
   readonly #events = new Set<(event: TerminalHostEvent) => void>();
+  // Track sockets before hello so close also reaches unfinished connections and health checks.
+  readonly #streams = new Set<ByteStream>();
   #calls: HcConnection | undefined;
   #eventStream: HcConnection | undefined;
   #attachStream: HcConnection | undefined;
@@ -142,9 +144,9 @@ export class HerdrCoreTerminalHost implements TerminalHost {
   }
 
   async diagnose(fix: boolean) {
-    const { launchd, runner, socketPath, dialer, scheduler } = this.#options;
-    if (!launchd || !runner) return undefined;
-    return diagnoseHc({ ...launchd, runner, socketPath, dialer, scheduler }, fix);
+    const { launchd, runner, socketPath, scheduler } = this.#options;
+    if (this.#closed || !launchd || !runner) return undefined;
+    return diagnoseHc({ ...launchd, runner, socketPath, dialer: { dial: (path) => this.#dial(path) }, scheduler }, fix);
   }
 
   async start(command: StartTerminalCommand): Promise<TerminalRecord> {
@@ -283,6 +285,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     this.#calls?.close();
     this.#eventStream?.close();
     this.#attachStream?.close();
+    for (const stream of this.#streams) stream.close();
     this.#calls = undefined;
     this.#eventStream = undefined;
     this.#attachStream = undefined;
@@ -294,8 +297,23 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     for (const listener of this.#events) listener(event);
   }
 
+  #assertOpen(lateStream?: ByteStream): void {
+    if (!this.#closed) return;
+    lateStream?.close();
+    throw new TerminalHostError(TERMINAL_HOST_UNAVAILABLE, "the terminal host is closed");
+  }
+
+  async #dial(path: string): Promise<ByteStream> {
+    this.#assertOpen();
+    const stream = await this.#options.dialer.dial(path);
+    this.#assertOpen(stream);
+    this.#streams.add(stream);
+    stream.onClose(() => this.#streams.delete(stream));
+    return stream;
+  }
+
   async #ensure(): Promise<void> {
-    if (this.#closed) throw new TerminalHostError(TERMINAL_HOST_UNAVAILABLE, "the terminal host is closed");
+    this.#assertOpen();
     if (this.online) return;
     if (this.#connecting !== undefined) return this.#connecting;
     this.#connecting = this.#connectAll().finally(() => {
@@ -308,6 +326,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     try {
       await this.#connectOnce();
     } catch (error) {
+      this.#assertOpen();
       const wrapped = asUnavailable(error);
       const { launchd, startCommand } = this.#options;
       const start = launchd ? ["launchctl", "kickstart", hcLaunchTarget(launchd.uid)] : startCommand;
@@ -317,6 +336,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
         this.#canAutoStart = false;
         try {
           if (await this.registrationError()) throw wrapped;
+          this.#assertOpen();
           this.#log.info("terminal_host_starting", {});
           await runner.exec(start[0] ?? "hc", start.slice(1));
           await this.#connectOnce();
@@ -329,6 +349,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
         throw wrapped;
       }
     }
+    this.#assertOpen();
     this.#hadConnection = true;
     this.#reconnectDelayMs = TERMINAL_HOST_RECONNECT_INITIAL_MS;
     // A connection came back (the first one, or after a loss): whoever deferred its terminals may attach now.
@@ -351,6 +372,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
       eventStream = await this.#open(false, (message) => this.#onEventStreamMessage(message));
       await eventStream.call("events.subscribe", {});
       attachStream = await this.#open(true, undefined);
+      this.#assertOpen();
       if (calls.closed || eventStream.closed || attachStream.closed) throw new Error("herdr-core closed a connection while connecting");
     } catch (error) {
       calls.close();
@@ -368,7 +390,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
   }
 
   async #open(framed: boolean, onNotification: ((message: HcJson) => void) | undefined): Promise<HcConnection> {
-    const { connection, hello } = await HcConnection.open(await this.#options.dialer.dial(this.#options.socketPath), {
+    const { connection, hello } = await HcConnection.open(await this.#dial(this.#options.socketPath), {
       framed,
       generation: HC_PROTOCOL_GENERATION,
       scheduler: this.#options.scheduler,
@@ -408,6 +430,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     this.#reconnectTimer = this.#options.scheduler.scheduleOnce(() => {
       this.#reconnectTimer = undefined;
       this.#ensure().catch((error: unknown) => {
+        if (this.#closed) return;
         // The failed connection already scheduled the next attempt.
         this.#log.warn("terminal_host_reconnect_failed", { code: errorCodeForLog(error, TERMINAL_HOST_UNAVAILABLE) });
       });

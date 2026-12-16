@@ -102,6 +102,18 @@ function fixture(statuses: unknown[] = [idle, idle, replaced], closeOnRestart = 
 }
 
 describe("macOS hc doctor", () => {
+  test("closing the host cancels a pending handshake on the separate diagnostic socket", async () => {
+    const { host, options } = fixture();
+    const hello = Promise.withResolvers<void>();
+    options.dialer.listen(options.socketPath, (stream) => stream.onData(() => hello.resolve()));
+    const checking = host.diagnose(false);
+    await hello.promise;
+    expect(options.scheduler.pendingCount()).toBe(1);
+    host.close();
+    expect(options.scheduler.pendingCount()).toBe(0);
+    expect((await checking)?.ok).toBe(false);
+  });
+
   test("registration requires the owner's loaded plist even when hc is reachable", async () => {
     const { host, output, options, calls } = fixture();
     expect(await new HerdrCoreTerminalHost(options).registrationError()).toBeUndefined();

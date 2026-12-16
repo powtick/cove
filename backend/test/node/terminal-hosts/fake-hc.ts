@@ -68,6 +68,8 @@ export class FakeHcServer {
   readonly facts: { terminal: string; display: unknown }[] = [];
   /** Calls the server answered, in order, for assertions. */
   readonly calls: { method: string; params: Record<string, unknown> }[] = [];
+  /** Explicit stream CLOSE frames, distinct from losing the entire connection. */
+  readonly detached: string[] = [];
   readonly #runListeners = new Set<(terminal: FakeHcTerminal) => void>();
   readonly #inputListeners = new Set<(terminal: FakeHcTerminal, input: { readonly bytes: Uint8Array; readonly automatic: boolean }) => void>();
   readonly #now: () => number;
@@ -274,7 +276,10 @@ export class FakeHcServer {
       if (size !== undefined) this.resize(stream.terminal.address, size.cols, size.rows);
       return;
     }
-    if (kind === HC_FRAME_KIND.close) this.#forgetStream(stream);
+    if (kind === HC_FRAME_KIND.close) {
+      this.detached.push(stream.terminal.address);
+      this.#forgetStream(stream);
+    }
   }
 
   #onMessage(connection: FakeHcConnection, message: unknown): void {
