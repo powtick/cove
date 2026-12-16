@@ -70,10 +70,24 @@ describe("typing", () => {
   test("only the paired paste delimiters are removed for comparison, including adjacent pastes", () => {
     const paste = '\n\n<pasted_content id="94b2">\none\ntwo\nthree\nfour\n</pasted_content id="94b2">\n';
     expect(inputMatchText(paste)).toContain("<pasted_content");
+    expect(recordedMatchText(paste.trim())).toBe("one two three four");
+    expect(recordedMatchText(`before${paste.trimEnd()}`)).toBe("beforeone two three four");
+    expect(recordedMatchText(`${paste.trimStart()}\nafter`)).toBe("one two three fourafter");
     expect(recordedMatchText(`before${paste}\nafter`)).toBe("beforeone two three fourafter");
     expect(recordedMatchText(paste + paste)).toBe("one two three fourone two three four");
-    for (const literal of [paste.trim(), paste.replace("94b2", "ffff"), paste.replaceAll("94b2", "XX"), paste.replaceAll("94b2", "12345"), paste.split("</")[0]!]) {
-      expect(recordedMatchText(literal)).toContain("<pasted_content");
+    expect(recordedMatchText(paste.trim() + paste.trimEnd())).toBe("one two three fourone two three four");
+    expect(recordedMatchText((paste + paste).trim())).toBe("one two three fourone two three four");
+  });
+
+  test("malformed or incomplete paste frames leave the entire submission intact", () => {
+    const paste = '<pasted_content id="6fde">\ntext\n</pasted_content id="6fde">';
+    const incomplete = paste.split("</")[0]!;
+    for (const literal of [paste.replace("6fde", "ffff"), paste.replaceAll("6fde", "XX"), paste.replaceAll("6fde", "ABCD"), paste.replaceAll("6fde", "12345"), incomplete]) {
+      expect(recordedMatchText(literal)).toBe(inputMatchText(literal));
+      expect(recordedMatchText(`\n\n${literal}\n`)).toBe(inputMatchText(literal));
+    }
+    for (const literal of [`before\n${paste}`, `${paste}\nafter`, `${incomplete}\n\n${paste}`, `${paste}\n\n${incomplete}`]) {
+      expect(recordedMatchText(literal)).toBe(inputMatchText(literal));
     }
   });
 

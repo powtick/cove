@@ -241,22 +241,24 @@ export function sameText(text: string): string {
  * Claude Code can frame an expanded paste with a pair of tagged lines.
  * A submission reuses the same id. Split at its openings so a missing
  * close cannot consume the next paste or strip a quoted, nested example.
- * A closing line has one final LF at the end or before the next opening,
- * two before ordinary text. Keep the actual hook and transcript untouched.
+ * At the edges of the record the surrounding LFs can be absent. Between
+ * blocks the next opening owns two LFs, even if the close has its own LF.
  */
 export function unwrapPastedContent(text: string): string {
-  const opening = /\n\n<pasted_content id="([0-9a-f]{4})">\n/.exec(text);
+  const opening = /(?:^|\n\n)(<pasted_content id="([0-9a-f]{4})">\n)/.exec(text);
   if (!opening) return text;
-  const parts = text.split(opening[0]);
-  const close = `\n</pasted_content id="${opening[1]}">\n`;
-  for (let i = 1; i < parts.length; i++) {
-    const block = parts[i]!;
+  const [first, tag, id] = opening;
+  const blocks = text.slice(opening.index + first.length).split(`\n\n${tag}`);
+  const close = `\n</pasted_content id="${id}">`;
+  for (let i = 0; i < blocks.length; i++) {
+    const block = blocks[i]!;
     const end = block.indexOf(close);
-    const after = end + close.length;
-    if (end < 0 || (after < block.length && block[after] !== "\n")) return text;
-    parts[i] = block.slice(0, end) + block.slice(after + 1);
+    if (end < 0) return text;
+    const rest = block.slice(end + close.length);
+    if (rest !== "" && rest !== "\n" && !rest.startsWith("\n\n")) return text;
+    blocks[i] = block.slice(0, end) + rest.slice(2);
   }
-  return parts.join("");
+  return text.slice(0, opening.index) + blocks.join("");
 }
 
 /** Only delivery matching ignores whitespace differences, image markers and paths. */

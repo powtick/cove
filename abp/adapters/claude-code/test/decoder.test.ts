@@ -27,10 +27,13 @@ const screens = (scenario: string): ScreenSnapshot[] =>
     .map((l) => JSON.parse(l) as { type: string; snapshot?: ScreenSnapshot })
     .flatMap((i) => (i.type === "screen" && i.snapshot ? [i.snapshot] : []));
 
+function terminalDecoder(version = VERSION) {
+  const profile = resolveProfile(claudeCode, { form: "terminal", agent_version: version });
+  return claudeCode.forms.terminal.decoder({ profile, name: decoderName(claudeCode, "terminal") });
+}
+
 function decode(records: readonly RawRecord[]) {
-  const profile = resolveProfile(claudeCode, { form: "terminal", agent_version: VERSION });
-  const decoder = claudeCode.forms.terminal.decoder({ profile, name: decoderName(claudeCode, "terminal") });
-  return decodeSnapshot(decoder, blankSession("s", "terminal", { id: "claude-code", support: "supported" }), records);
+  return decodeSnapshot(terminalDecoder(), blankSession("s", "terminal", { id: "claude-code", support: "supported" }), records);
 }
 
 test("a four-line paste confirms the input from the transcript or the hook alone", () => {
@@ -74,6 +77,24 @@ test("a paired paste is unwrapped in both the hook and the transcript", () => {
   for (const source of [submission, user]) {
     expect(decode([input!, source]).items).toMatchObject([{ body: { origin: "client", input_id: "first", text }, fallback: text }]);
   }
+});
+
+test("a 2.1.348 steer framed without surrounding newlines is taken on enqueue and confirmed by the queued command", () => {
+  const decoder = terminalDecoder();
+  const records = raw("steer-while-working");
+  const { text, input_id } = recordObject(records.find((r) => r.label === "steer")!);
+  if (typeof text !== "string" || typeof input_id !== "string") throw new Error("Missing steer text or input id");
+  const plain = JSON.stringify(text);
+  const pasted = JSON.stringify(`<pasted_content id="6fde">\n${text}\n</pasted_content id="6fde">`);
+  // Only the hook, queue operations and queued_command contain the paste frame.
+  const outputs = records.map((r) => {
+    if (r.channel !== "hook" && r.channel !== "transcript") return decoder.decode(r);
+    return decoder.decode({ ...r, data: { text: rawRecordText(r)!.replace(plain, pasted) } });
+  });
+  const enqueue = records.findIndex((r) => recordObject(r).operation === "enqueue");
+  expect(outputs[enqueue]!.taken).toEqual([input_id]);
+  const attachment = records.findIndex((r) => r.channel === "transcript" && rawRecordText(r)?.includes('"type":"queued_command"'));
+  expect(outputs[attachment]!.events).toMatchObject([{ type: "item_added", item: { body: { type: "user_message", origin: "client", input_id, delivery: "steer", text }, fallback: text } }]);
 });
 
 test("literal delimiters in the client's input survive a paste around them", () => {
@@ -138,8 +159,7 @@ test.each([
   { type: "attachment", attachment: { type: "auto_mode" } },
   { type: "attachment", attachment: { type: "read_truncation_notice" } },
 ])("bookkeeping produces neither timeline events nor unknown-record diagnostics for %j", (line) => {
-  const profile = resolveProfile(claudeCode, { form: "terminal", agent_version: "2.1.348" });
-  const decoder = claudeCode.forms.terminal.decoder({ profile, name: decoderName(claudeCode, "terminal") });
+  const decoder = terminalDecoder("2.1.348");
   // The first record publishes the session's actions.
   decoder.decode({ seq: 1, channel: "transcript", data: { text: JSON.stringify({ type: "mode", mode: "normal", sessionId: "s" }) } });
   const output = decoder.decode({ seq: 2, channel: "transcript", data: { text: JSON.stringify({ ...line, sessionId: "s" }) } });
