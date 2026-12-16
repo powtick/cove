@@ -73,7 +73,7 @@ export type Workspace = z.infer<typeof WorkspaceSchema>;
 export const TITLE_SOURCES = ["user", "agent", "auto", "terminal"] as const;
 export const TitleSourceSchema = openEnum(
   TITLE_SOURCES,
-  "Where the title came from: `user` (set with `session/set_meta`; nothing else overrides it), `agent` (the agent's own session name), `auto` (supplied at creation or taken from the first message), `terminal` (the terminal title). A title a product generates goes into `Session.ext`.",
+  "A `user` title set at creation or with `session/set_meta` takes precedence over `agent` (the agent's own session name), `auto` (supplied at creation or taken from the first message) and `terminal` (the terminal title). A title a product generates goes into `Session.ext`.",
   "auto",
 );
 

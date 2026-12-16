@@ -307,7 +307,7 @@ Set aside: one-time hooks for Codex through the bypass flag (it also lets throug
 
 **D129. Read a native session name from the session's own screen.** *In effect.* A screen adapter can report a session name in `observed.title` after removing terminal decorations. The decoder can then follow renames even when the transcript omits the name. Set aside: reading a machine-wide index or using the entire terminal title, which may show only activity and a directory.
 
-**D130. Accept an initial automatic title at creation.** *In effect.* An optional `session/create.title` supplies an `auto` title that the agent or user can replace. Set aside: using `session/set_meta`, which reserves the title for the user.
+**D130. Accept automatic and user titles at creation.** *In effect.* `session/create.title` is automatic by default. An optional `title_source: "user"` gives the title user precedence from the first summary. Both fields travel together in the initial `meta` record. Keeping one title field lets bridges that ignore the source still display the text. A second title field would need a precedence rule, and a separate `session/set_meta` could leave the title replaceable if the create reply is lost.
 
 **D131. Separate background task details, the child index, wake turns and directed operations.** *In effect.* Each has its own capability so clients can show observed work without assuming the agent can act on it. Keep the 32 most recent completions across all kinds in `background.ended` to bound snapshot growth while preserving recent results. The draft omits `output_ref` and `awaited`.
 

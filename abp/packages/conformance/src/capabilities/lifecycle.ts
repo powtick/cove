@@ -46,14 +46,23 @@ export const lifecycleCases: CapabilityCase[] = [
         agents.agents.some((a) => a.id === script.agent.id && a.support !== undefined),
         "the agent can be created, with its support level",
       );
-      const params = { agent: script.agent.id, idempotency_key: "k1", ext: { _app: { task: 7 } }, first_input: { input_id: "first", parts: text("start"), ext: { _app: { by: "bot" } } } };
+      const params = {
+        agent: script.agent.id,
+        idempotency_key: "k1",
+        title: "Review",
+        title_source: "user",
+        ext: { _app: { task: 7 } },
+        first_input: { input_id: "first", parts: text("start"), ext: { _app: { by: "bot" } } },
+      };
       const created = (await phone.call("session/create", params)) as { session: Session; first_input?: InputReceipt };
       const again = (await phone.call("session/create", params)) as { session: Session };
       equal(again.session.id, created.session.id, "the same session for the same key");
+      equal([again.session.title, again.session.title_source], ["Review", "user"], "the retry returns the user title");
       equal(world.launches.length, 1, "launched once");
       equal(world.launches[0]!.ext, { _app: { task: 7 } }, "ext went with the launch");
       equal(created.first_input?.state, "queued", "the first input waits");
       const snapshot = await phone.subscribe(created.session.id);
+      equal([snapshot.session.title, snapshot.session.title_source], ["Review", "user"], "the user title is part of the new session");
       equal(snapshot.session.ext, { _app: { task: 7 } }, "ext on the session");
       equal(snapshot.session.origin?.kind, "new", "origin");
       check(!world.typed(created.session.id).includes("start"), "nothing typed before the agent is up");

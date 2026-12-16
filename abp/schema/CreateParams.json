@@ -20,8 +20,16 @@
       "const": "terminal"
     },
     "title": {
-      "description": "Initial automatic title. The agent or user can replace it.",
+      "description": "Initial title. Automatic unless `title_source` is `user`.",
       "type": "string"
+    },
+    "title_source": {
+      "type": "string",
+      "description": "Source of the initial title. Defaults to `auto`. A `user` title takes precedence over agent titles. Ignored without `title`. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions. Unknown values are treated as `auto`.",
+      "examples": [
+        "auto",
+        "user"
+      ]
     },
     "config": {
       "description": "Launch settings (model, effort, mode, …).",

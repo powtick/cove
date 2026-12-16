@@ -10,7 +10,7 @@
 // takes the worktree away again if nothing has touched it (`worktree/discard`): the request leaves nothing behind and
 // answers the start's own error. A touched one stays, with `worktree_created_session_failed`.
 import { automaticTitle } from "@agent-bridge/bridge";
-import { inputText, type JsonObject, SessionResultSchema } from "@agent-bridge/protocol";
+import { type CommandParams, inputText, type JsonObject, SessionResultSchema } from "@agent-bridge/protocol";
 import type * as z from "zod";
 import { OPS, type OpResult, worktreeNameFor } from "../../ops/index.js";
 import { type Checkout, checkoutOf } from "../../ops/types/checkout.js";
@@ -33,6 +33,7 @@ import { type CreateStamp, recordStarted } from "./started.js";
 
 type Params = z.output<(typeof OPS)["session/create"]["params"]>;
 type Result = OpResult<"session/create">;
+type InitialTitle = Pick<CommandParams<"session/create">, "title" | "title_source">;
 
 /** Where the session runs: the ABP workspace id the node resolves to a directory, and the worktree, if any. */
 interface Placed {
@@ -63,8 +64,7 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
   const launch = deps.newId();
   deps.launches.add({ id: launch, device: params.device, workspace: where.checkout.workspace, subdir: params.subdir ?? null, ...selection, agent: params.agent, refs: refs.value });
   if (request !== undefined) await markDispatched(deps.db, request.scope, request.request_id, params.device, deps.clock.now());
-  // Use the task text before authoredInput wraps it for delivery to the peer.
-  const title = caller.actor.kind === "agent" && params.first_input ? automaticTitle(inputText(params.first_input.parts)) : undefined;
+  const title = initialTitle(caller, params);
   if (params.first_input) params = { ...params, first_input: await authoredInput(deps.db, caller.actor, modelInput(params.first_input, selection.image_input)) };
   const stamp = {
     launch,
@@ -95,11 +95,15 @@ export async function sessionCreate(deps: SessionDeps, caller: SessionCaller, pa
   return ok({ result, effects: { sessions: [session.id] } });
 }
 
+/** Derive a peer's fallback title before authoredInput wraps the task for delivery. */
+function initialTitle(caller: SessionCaller, params: Params): InitialTitle {
+  if (params.title !== undefined) return { title: params.title, title_source: "user" };
+  if (caller.actor.kind === "agent" && params.first_input) return { title: automaticTitle(inputText(params.first_input.parts)) };
+  return {};
+}
+
 /** ABP `session/create` as the hub sends it: the node's host, the resolved workspace, `ext._cove` stamped. */
-function abpCreate(
-  params: Params,
-  on: { readonly host: string; readonly where: Placed; readonly stamp: CreateStamp; readonly selection: ServiceSelection; readonly title: string | undefined },
-): JsonObject {
+function abpCreate(params: Params, on: { readonly host: string; readonly where: Placed; readonly stamp: CreateStamp; readonly selection: ServiceSelection; readonly title: InitialTitle }): JsonObject {
   const { service } = on.selection;
   const mode = params.config?.mode ?? fullAccess(params.agent);
   const config = agentConfig(on.selection, mode === undefined ? params.config : { ...params.config, mode });
@@ -107,7 +111,7 @@ function abpCreate(
     agent: params.agent,
     host: on.host,
     workspace: on.where.workspace,
-    ...(on.title === undefined ? {} : { title: on.title }),
+    ...on.title,
     ...(params.form === undefined ? {} : { form: params.form }),
     ...(config === undefined ? {} : { config }),
     ...(service === null ? {} : { external_auth: true }),

@@ -15,7 +15,7 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 - **Adopting hand-started agents** in herdr-core terminals and in Cove's own shell sessions.
 - **Attachments and `@` file mentions**; edit tool rows show per-file diffs with line numbers and page in full content up to 8 MiB per field.
 - **File browser**: browse, preview and edit files on the session's device, with git status, save conflicts and file links from replies.
-- **Agents working together**: create peers, send messages, wait and read replies through the `cove` CLI; clients show creation rows and incoming messages and jump between sessions.
+- **Agents working together** can create peers with an optional title, rename sessions, send messages, wait and read replies through the `cove` CLI. Clients show creation rows and incoming messages and jump between sessions.
 - **Background work**: subagents, background tasks, monitors and schedules, as far as each agent supports them, with details, paging, stop actions and notifications.
 - **Model providers**: provider → model registration with encrypted keys, grouped model menus, switching service or model mid-session with a recorded receipt.
 - **Notifications**: APNs for iPhone and a desktop notification stream that follows presence.

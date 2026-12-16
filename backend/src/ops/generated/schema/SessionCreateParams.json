@@ -18,6 +18,11 @@
       "pattern": "^[a-z0-9_-]{1,32}$",
       "description": "A name unique among active sessions in the domain."
     },
+    "title": {
+      "description": "Display title set at creation. Agent titles cannot replace it.",
+      "type": "string",
+      "minLength": 1
+    },
     "agent": {
       "type": "string",
       "description": "ABP agent id."

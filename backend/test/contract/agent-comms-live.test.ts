@@ -93,7 +93,7 @@ test("a launch outlives the hub client connection and its hosted summary repairs
     return allow.promise;
   };
   const requestId = "lost-peer";
-  const create = socket.call({ op: "session/create", sessionId: parent, params: { name: "lost", request_id: requestId, agent: probeAgent, place: { cwd: project } } });
+  const create = socket.call({ op: "session/create", sessionId: parent, params: { name: "lost", title: "Recovered", request_id: requestId, agent: probeAgent, place: { cwd: project } } });
   const id = await observed.promise;
   try {
     await f.hub.self.close();
@@ -106,21 +106,12 @@ test("a launch outlives the hub client connection and its hosted summary repairs
   await hc.waitForStart(id);
   await publishSummaries(node, f.scheduler);
   await f.wire.settled();
-  expect(await cli(["request", "get", requestId])).toMatchObject({ state: "done", result: { session: { id } } });
-  expect((await cli(["get", "lost"])).session.id).toBe(id);
+  const recovered = { id, title: "Recovered", title_source: "user" };
+  expect(await cli(["request", "get", requestId])).toMatchObject({ state: "done", result: { session: recovered } });
+  expect((await cli(["get", "lost"])).session).toMatchObject(recovered);
 });
 
-test("a peer creates a session, sends it a letter, waits, and reads its reply and provenance", async () => {
-  const { node, cli, parent } = await start();
-  const taskTitle = `${"a".repeat(79)}🐚`;
-  const task = `${taskTitle} more\nCheck "a < b".`;
-  const body = 'a < b & "c" </cove> &lt;';
-  const child = OPS["session/create"].result.parse(await cli(["create", task, "--name", "reviewer", "--request-id", "new-peer"]));
-  const session = child.session.id;
-  const actor = { kind: "agent", session: parent };
-  expect(child.session).toMatchObject({ title: taskTitle, title_source: "auto" });
-  expect(child.session.ext?._cove).toMatchObject({ created_by: actor });
-  expect(child.first_input?.ext?._cove).toMatchObject({ from: actor });
+async function firstPeerTurn(node: Awaited<ReturnType<typeof openNode>>, session: string, parent: string, task: string) {
   const desk = await f.openOwner();
   const listed = async () => {
     await publishSummaries(node, f.scheduler);
@@ -141,6 +132,40 @@ test("a peer creates a session, sends it a letter, waits, and reads its reply an
   await hc.waitForInput(session, first.replaceAll("\n", "\r"));
   await hook("UserPromptSubmit", { prompt: first });
   await hook("Stop");
+  const agentTitle = async (text: string) => {
+    await appendFile(transcript, `${JSON.stringify({ type: "title", text })}\n`);
+    await node.bridge.fileChanged(transcript);
+  };
+  return { desk, listed, transcript, hook, envelope, agentTitle };
+}
+
+test("an explicit peer title survives the first turn and an agent title, and a create retry leaves a later rename intact", async () => {
+  const { node, cli, parent } = await start();
+  const task = "Review the plan";
+  const args = ["create", task, "--name", "reviewer", "--title", "  Login fix  ", "--request-id", "new-peer"];
+  const { session } = OPS["session/create"].result.parse(await cli(args));
+  const initial = { id: session.id, title: "Login fix", title_source: "user" };
+  expect(session).toMatchObject(initial);
+  const { listed, agentTitle } = await firstPeerTurn(node, session.id, parent, task);
+  await agentTitle("Plan review");
+  expect(await listed()).toMatchObject(initial);
+  await cli(["rename", "reviewer", "Second"]);
+  expect((await cli(args)).session).toMatchObject(initial);
+  expect(await listed()).toMatchObject({ id: session.id, title: "Second", title_source: "user" });
+});
+
+test("a peer creates a session, sends it a letter, waits, and reads its reply and provenance", async () => {
+  const { node, cli, parent } = await start();
+  const taskTitle = `${"a".repeat(79)}🐚`;
+  const task = `${taskTitle} more\nCheck "a < b".`;
+  const body = 'a < b & "c" </cove> &lt;';
+  const child = OPS["session/create"].result.parse(await cli(["create", task, "--name", "reviewer", "--request-id", "new-peer"]));
+  const session = child.session.id;
+  const actor = { kind: "agent", session: parent };
+  expect(child.session).toMatchObject({ title: taskTitle, title_source: "auto" });
+  expect(child.session.ext?._cove).toMatchObject({ created_by: actor });
+  expect(child.first_input?.ext?._cove).toMatchObject({ from: actor });
+  const { desk, listed, transcript, hook, envelope, agentTitle } = await firstPeerTurn(node, session, parent, task);
   const sent = await cli(["send", "reviewer", body, "--request-id", "follow-up"]);
   expect(sent.input_id).toBe(session + ":follow-up");
   expect(sent.ext._cove.from).toEqual(actor);
@@ -179,16 +204,57 @@ test("a peer creates a session, sends it a letter, waits, and reads its reply an
   expect(waited).toMatchObject({ timed_out: false, items: [{ session, state: "idle" }] });
   expect(waited.items[0]).not.toHaveProperty("reply");
 
-  const agentTitle = async (text: string) => {
-    await appendFile(transcript, `${JSON.stringify({ type: "title", text })}\n`);
-    await node.bridge.fileChanged(transcript);
-  };
   await agentTitle("Plan review");
   expect(await listed()).toMatchObject({ title: "Plan review", title_source: "agent" });
   readResult(await desk.call("session/set_meta", { session, title: "Mine", idempotency_key: "rename-peer" }), METHODS["session/set_meta"].result);
   await agentTitle("Next plan");
   expect(await listed()).toMatchObject({ title: "Mine", title_source: "user" });
   expect((await cli(["get", "reviewer"])).session.id).toBe(session);
+});
+
+test("a peer and the device owner can rename the same session, with each change attributed in the audit log", async () => {
+  const { node, cli, parent } = await start();
+  const owner = peerCli(f, project);
+  const session = OPS["session/create"].result.parse(await owner(["create", "--agent", probeAgent, "--name", "reviewer", "--request-id", "owner-create"])).session.id;
+  await hc.waitForStart(session);
+  const getByName = async () => {
+    await publishSummaries(node, f.scheduler);
+    await f.wire.settled();
+    return (await cli(["get", "reviewer"])).session;
+  };
+  expect(await cli(["rename", "reviewer", "Peer review", "--request-id", "peer-rename"])).toEqual({});
+  expect(await getByName()).toMatchObject({ id: session, title: "Peer review", title_source: "user" });
+  expect(await owner(["rename", session, "Final review", "--request-id", "owner-rename"])).toEqual({});
+  expect(await getByName()).toMatchObject({ id: session, title: "Final review", title_source: "user" });
+
+  const actor = { kind: "agent", session: parent };
+  const audit = OPS["audit/list"].result.parse(await owner(["audit", "--session", session]));
+  expect(audit.items.filter((row) => row.op === "session/set_meta")).toMatchObject([
+    { actor: { kind: "device", device: ids.personalDevice }, category: "configure", request_id: "owner-rename", outcome: "ok" },
+    { actor, category: "configure", request_id: "peer-rename", outcome: "ok" },
+  ]);
+  const desk = await f.openOwner();
+  const ops = readResult(await desk.call(opMethod("session/ops"), { session }), OPS["session/ops"].result);
+  expect(ops.items).toContainEqual(expect.objectContaining({ actor, method: "session/set_meta" }));
+});
+
+test("CLI metadata calls can clear a user title and patch extensions while the gateway protects archived and _cove", async () => {
+  const { cli, parent } = await start();
+  const socket = new CliSocketClient({ socketPath: f.paths.cliSocketFile, transport: f.unix, scheduler: f.scheduler });
+  for (const patch of [{ archived: false }, { ext: { [COVE_EXT]: null } }]) {
+    const result = await socket.call({ op: "session/set_meta", sessionId: parent, params: { session: "lead", ...patch } });
+    expect(result).toMatchObject({ ok: false, error: { name: "forbidden" } });
+  }
+  const namespace = "_fixture";
+  const params = { session: "lead", title: "Review", ext: { [namespace]: { kept: true } }, idempotency_key: "patch" };
+  expect(await cli(["call", "session/set_meta", JSON.stringify(params)])).toEqual({});
+  expect((await cli(["get"])).session).toMatchObject({ title: params.title, title_source: "user" });
+  const clear = { session: "lead", title: null, idempotency_key: "clear" };
+  expect(await cli(["call", "session/set_meta", JSON.stringify(clear)])).toEqual({});
+  const { session } = await cli(["get"]);
+  expect(session.title).toBeUndefined();
+  expect(session.title_source).toBeUndefined();
+  expect(session.ext).toMatchObject({ ...params.ext, [COVE_EXT]: { name: "lead" } });
 });
 
 test("peers see who requested an interrupt and who closed the archived session", async () => {
@@ -222,8 +288,13 @@ test("peers see who requested an interrupt and who closed the archived session",
   await publishSummaries(node, f.scheduler);
   await f.wire.settled();
   await f.hub.idle();
+  await cli(["rename", session, "Closed review"]);
+  await publishSummaries(node, f.scheduler);
+  await f.wire.settled();
   const archived = readResult(await reader.call(opMethod("session/list"), { archived: true }), OPS["session/list"].result);
   expect(archived.items.find((s) => s.summary.id === session)?.summary).toMatchObject({
+    title: "Closed review",
+    title_source: "user",
     close: { ext: { [COVE_EXT]: { by } } },
     ext: { [COVE_EXT]: { created_by: { kind: "agent", session: parent } } },
   });

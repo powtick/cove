@@ -8,12 +8,13 @@ UI presentation rules: see [design/components.md](../../design/components.md#6-m
 
 The `cove` command-line tool is forwarded by the local node to the hub for execution, and can operate across devices within the domain. It outputs JSON when piped and tables on an interactive terminal; `--on <device>` selects the device in the domain that runs the session (the value is a device name, and that device must carry the node role).
 
-Sending letters, answering cards, interrupting and closing go through `cli_call` into the same gateway as the app; the method whitelist is in [API §3.1](api.md#31-abp-native-methods-gateway-authenticates-then-hands-to-the-aggregator).
+Sending letters, answering cards, renaming, interrupting and closing go through `cli_call` into the same gateway as the app; the method whitelist is in [API §3.1](api.md#31-abp-native-methods-gateway-authenticates-then-hands-to-the-aggregator).
 
 ```sh
-cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]
+cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--title title] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]
 cove ls [--all] [--by <session>|me]
 cove get [session]
+cove rename <session> <title> [--request-id <id>]
 cove read <session> [--turns N] [--screen]
 cove send <session> "…" [--file path]... [--now] [--wait]
 cove send --cancel <letter>
@@ -52,9 +53,16 @@ cove --skill
 
 ## Core subcommand semantics
 
+### Changing a session title (`rename`)
+
+People and agents can use `cove rename` on any session in the domain, including archived sessions. The CLI joins words with spaces and trims the ends. A blank title returns `invalid_params`. Use `--` before a title that looks like an option.
+
+The command sends only the new display title, session ID and idempotency key to `session/set_meta`. The [user title](sessions.md#session-titles) takes precedence over agent titles. The address set by `--name` and the agent's native session name stay unchanged. The hub audits the actor, session and request ID.
+
 ### Creation and peer relationships (`create`)
 
-- By default it creates on the local device, in the command line's current directory, using the calling session's agent; outside a session, `--agent` is required, and a missing one returns `invalid_params`. The hub picks the nearest root among the directories and worktrees registered for the target device, and the relative path within that root becomes `subdir`. When the directory is not in a registered project, the node registers the Git main checkout or the current ordinary directory. Without `--service`, create uses the agent's own login on the target device. Cove never inherits the calling session's service. If `cove device get` shows login `required` or `expired`, use `cove provider ls --agent <id>` and pass `--service`, or ask the owner to sign in through the App. `--terminal` selects the terminal form, and `--request-id` specifies an idempotent request number. The original task text is delivered as the first letter. The hub first extracts the [initial auto title](sessions.md#session-titles) from the task body, then adds the envelope. `--name` is used for addressing; changing the title does not change this name.
+- By default it creates on the local device, in the command line's current directory, using the calling session's agent; outside a session, `--agent` is required, and a missing one returns `invalid_params`. The hub picks the nearest root among the directories and worktrees registered for the target device, and the relative path within that root becomes `subdir`. When the directory is not in a registered project, the node registers the Git main checkout or the current ordinary directory. Without `--service`, create uses the agent's own login on the target device. Cove never inherits the calling session's service. If `cove device get` shows login `required` or `expired`, use `cove provider ls --agent <id>` and pass `--service`, or ask the owner to sign in through the App. `--terminal` selects the terminal form, and `--request-id` specifies an idempotent request number. The original task text is delivered as the first letter.
+- `--name` gives the session an address. `--title` sets a [user title](sessions.md#session-titles) at creation, even when an agent runs the command. It must be nonempty after trimming. Quote a multiword title. Without `--title`, the hub takes the initial automatic title for a peer from the task body before adding the envelope.
 - **Which worktree to open in** depends on the current directory or `--cwd`. `--worktree` selects an existing checkout in that project by ID or name and opens the session at its root. A missing worktree returns `not_found`. If several share the name, both `create --worktree` and `worktree rm` return `conflict` with a `message` asking for the worktree ID. An ordinary directory has no branches or worktrees, so `--worktree`, `--new-worktree`, `worktree create` and `repo branches` return `not_a_repo` with the reason. Cove does not run `git init` there.
 - **Create a worktree and open a session in one step**: add `--new-worktree` to create a new worktree in the project and open the session in it; this is the same `session/create` (worktree creation rules are in `worktree create` below). Here `--worktree` names the new worktree, and `--branch`, `--new-branch`, `--base` choose its branch; without `--new-worktree` these three return `invalid_params`. If the worktree is created but the session does not start: if the worktree was not touched, delete it (along with the branch created this time), return the session's own error, leave nothing behind, and just resend; if it was touched, keep it, return `worktree_created_session_failed` with this worktree, and retrying with the same request number will reuse it rather than create another.
 - Record `created_by` and the optional `name` in `ext._cove` (not in ABP's `Session.parent`, which is reserved for native subagents). There is no cascading close or automatic reporting between sessions; `cove ls --by me` queries sessions created by the current session, and outside a session returns `invalid_params`. `--by <session>` uses the given session as the creator, and the hub filters before pagination.

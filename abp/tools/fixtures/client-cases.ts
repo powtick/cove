@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { ClientEngine, type ClientOutput } from "@agent-bridge/client";
-import { clientConfigOf, clientOutputJson, encodeFrameJson, type FrameJson } from "@agent-bridge/conformance";
+import { clientConfigOf, clientOutputJson, decodeFramesJson, encodeFrameJson, type FrameJson } from "@agent-bridge/conformance";
 import { type Command, CommandSchema, type Event, type Interaction, type Item, type JsonObject, type PendingInput, type Session, type SessionSnapshot, utf8Encode } from "@agent-bridge/protocol";
 
 const DIR = join(import.meta.dir, "../../spec/client-cases");
@@ -481,6 +481,23 @@ const cases: Case[] = [
           .join() === "s1",
         "the list before the jump",
       );
+    },
+  },
+  {
+    file: "create-with-user-title.json",
+    description: "A client supplies a user title at creation and gets it back with its source.",
+    steps: [
+      command("session/create", { agent: "example", title: "Review", title_source: "user", idempotency_key: "create" }),
+      { do: "receive", frames: [result(1, { session: { ...session(), title: "Review", title_source: "user" } })] },
+    ],
+    sessions: [],
+    check(outputs) {
+      const sent = outputs[0]![0]!;
+      assert(sent.type === "send", "creation request sent");
+      const request = CommandSchema.parse((decodeFramesJson(sent.bytes)[0] as FrameJson).json);
+      assert(request.method === "session/create" && request.params.title_source === "user", "request carries the title source");
+      const reply = outputs[1]![0]!;
+      assert(reply.type === "response" && reply.outcome.ok, "creation succeeded");
     },
   },
   {

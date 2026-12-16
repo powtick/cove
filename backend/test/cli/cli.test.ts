@@ -67,8 +67,8 @@ describe("CLI catalog and agent aliases", () => {
     const block = reference.slice(reference.indexOf("```sh\n"), reference.indexOf("\n```\n"));
     const commands = block
       .split("\n")
-      .filter((line) => /^cove (?:create|ls|read|send --cancel|wait|interrupt|close|resume|worktree ls|worktree create|worktree rm|repo move|repo remove|repo branches)\b/.test(line));
-    expect(commands).toHaveLength(14);
+      .filter((line) => /^cove (?:create|rename|ls|read|send --cancel|wait|interrupt|close|resume|worktree ls|worktree create|worktree rm|repo move|repo remove|repo branches)\b/.test(line));
+    expect(commands).toHaveLength(15);
     const help = renderHelpText().split("\n");
     const skill = renderSkillDoc();
     for (const usage of commands) {
@@ -347,6 +347,7 @@ describe("CLI syntax from agent-comms.md", () => {
     },
     { name: "wait --any --timeout", args: ["wait", "s1", "s2", "--any", "--timeout", "30"], action: { kind: "wait", sessions: ["s1", "s2"], any: true, timeoutSeconds: 30, meta } },
     { name: "interrupt", args: ["interrupt", "s1"], action: { kind: "call", op: "session/interrupt", params: { session: "s1", idempotency_key: "r1" }, meta } },
+    { name: "rename", args: ["rename", "s1", "New", "title"], action: { kind: "call", op: "session/set_meta", params: { session: "s1", title: "New title", idempotency_key: "r1" }, meta } },
     {
       name: "close one",
       args: ["close", "s1"],

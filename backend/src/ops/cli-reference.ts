@@ -14,6 +14,7 @@ const ABP_USAGE = {
   "input/send_now": ["Steer an already queued message into a running turn.", "input_draft", "unsupported"],
   "input/cancel": ["Withdraw a queued message by its input ID.", "not_found", "stale_request"],
   "interaction/respond": ["Answer the currently pending occurrence on a card.", "stale_request", "already_resolved"],
+  "session/set_meta": ["Set a title, clear a user title with null or patch extension data. The hub reserves archived and ext._cove.", "not_found", "forbidden"],
   "session/agent_message": ["Send text to one sub-agent by ID.", "unknown_subagent", "invalid_target"],
   "session/background_stop": ["Stop one task or all background shell commands.", "unknown_task", "task_not_stoppable"],
   "session/interrupt": ["Ask the agent to stop its current turn.", "no_terminal", "unsupported"],

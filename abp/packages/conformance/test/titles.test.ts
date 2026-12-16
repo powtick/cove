@@ -4,21 +4,24 @@ import { isJsonObject, SessionResultSchema } from "@agent-bridge/protocol";
 
 import { echoScript, World } from "../src/index.js";
 
-test("an initial automatic title survives the first prompt and a decoder upgrade", async () => {
+test.each(["auto", "user"])("an initial %s title survives the first prompt and a decoder upgrade", async (source) => {
   const world = new World({ adapters: [echo], config: { lifecycle: { agents: [{ id: echo.id, version: "1.0.0" }] } } });
   const client = await world.connect("desk");
-  const initial = { title: "Initial name", title_source: "auto" };
+  const initial = { title: "Initial name", title_source: source };
   const { session } = SessionResultSchema.parse(
     await client.call("session/create", {
       agent: echo.id,
       idempotency_key: "create",
       title: initial.title,
+      ...(source === "user" && { title_source: source }),
       first_input: { input_id: "first", parts: [{ type: "text", text: "First prompt" }] },
     }),
   );
   expect(session).toMatchObject(initial);
+  expect(await world.store.readEvents(session.id, 1, { to: 1 })).toMatchObject([{ event: { type: "session_updated", patch: { ...initial, state: { presence: "starting" } } } }]);
   await echoScript.ready!(world, session.id);
   await echoScript.deliver!(world, session.id, "First prompt");
+  if (source === "user") await echoScript.title!(world, session.id, "From the agent");
   expect(await client.call("sessions/list", {})).toMatchObject({ sessions: [initial] });
 
   const next = world.restart();
@@ -29,6 +32,18 @@ test("an initial automatic title survives the first prompt and a decoder upgrade
   const snapshot = await reader.subscribe(session.id);
   expect(snapshot.cursor.epoch).toBe(2);
   expect(snapshot.session).toMatchObject(initial);
+});
+
+test("an unknown creation source counts as automatic and a source alone does not reserve a title", async () => {
+  const world = new World({ adapters: [echo], config: { lifecycle: { agents: [{ id: echo.id, version: "1.0.0" }] } } });
+  const client = await world.connect("desk");
+  const named = await client.call("session/create", { agent: echo.id, idempotency_key: "named", title: "Initial", title_source: "_future" });
+  expect(named).toMatchObject({ session: { title: "Initial", title_source: "auto" } });
+  const { session } = SessionResultSchema.parse(await client.call("session/create", { agent: echo.id, idempotency_key: "unnamed", title_source: "user" }));
+  expect(session.title_source).toBeUndefined();
+  await echoScript.ready!(world, session.id);
+  await echoScript.title!(world, session.id, "From the agent");
+  expect((await client.subscribe(session.id)).session).toMatchObject({ title: "From the agent", title_source: "agent" });
 });
 
 test("the first user line stays in the session and its summary until the agent or the user names it", async () => {
