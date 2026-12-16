@@ -6,6 +6,7 @@ import { DropMenu, type MenuActions, MenuItem, MenuSeparator, SubMenu } from "..
 import { ResultDot } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
+import { syncSpinElement } from "../ui/spinSync";
 import { ProjectFilter } from "./ProjectFilter";
 
 /**
@@ -161,7 +162,7 @@ function Checkouts({ snap, project, target, onPick, onFresh }: { snap: Snapshot;
         >
           <span className="flex min-w-0 items-center gap-tight">
             <span className="truncate">{c.main ? c.branch : c.name}</span>
-            {c.running && <span className="dot shrink-0" data-attention="working" role="img" aria-label={t("newSession.running")} />}
+            {c.running && <span ref={syncSpinElement} className="dot shrink-0" data-attention="working" role="img" aria-label={t("newSession.running")} />}
           </span>
         </MenuItem>
       ))}

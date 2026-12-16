@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { DropMenu, MenuItem } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { Presence } from "./Presence";
+import { useSpinSync } from "./spinSync";
 
 /*
  * Form pieces for the module pages (scheduled tasks, settings): grouped sections of name / value
@@ -305,8 +306,9 @@ export function Stop({
 
 /** A result dot: Succeeded green, Failed red, Running the running spinner, Skipped / Unknown hollow. */
 export function ResultDot({ result }: { result: "ok" | "failed" | "running" | "skipped" | "offline" | null }) {
+  const ref = useSpinSync(result === "running");
   if (!result) return <span className="dot invisible" aria-hidden="true" />;
-  return <span className="dot" data-result={result} aria-hidden="true" />;
+  return <span ref={ref} className="dot" data-result={result} aria-hidden="true" />;
 }
 
 export function FormHead({ title, children }: { title: string; children?: ReactNode }) {

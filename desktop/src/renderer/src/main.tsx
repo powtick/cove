@@ -26,6 +26,7 @@ import { previewUpdate } from "./platform/browser";
 import { useStore } from "./store";
 import { useTasks } from "./tasks/store";
 import { useNotice } from "./ui/SystemNotice";
+import { installSpinSync } from "./ui/spinSync";
 // Geist (Latin and figures) and Geist Mono ship with the app; Chinese falls back to the system's PingFang SC.
 import "@fontsource-variable/geist";
 import "./styles/mono.css";
@@ -97,6 +98,8 @@ if (live) {
   look();
   runDetached("hub.refresh", live.refresh());
 }
+
+installSpinSync();
 
 const root = document.getElementById("root");
 if (root) {

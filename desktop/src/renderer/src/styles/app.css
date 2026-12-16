@@ -776,7 +776,7 @@ main[data-scrolled] > .title-bar {
   background: var(--color-ok);
 }
 
-/* Running is the one state that is not a dot: a three-quarter arc turning (foundations §Colors “Running must move”). */
+/* Running is the one state that is not a dot: a three-quarter arc turning in one shared phase via ui/spinSync.ts (foundations §Colors “Running must move”). */
 .dot[data-attention="working"],
 .dot[data-result="running"] {
   width: var(--spacing-spin);

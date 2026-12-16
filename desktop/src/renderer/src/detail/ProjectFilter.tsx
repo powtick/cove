@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { type Snapshot, searchTargets, type Target } from "../shared";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
+import { syncSpinElement } from "../ui/spinSync";
 
 function typing(e: KeyboardEvent, filtering: boolean) {
   if (e.ctrlKey || e.metaKey) return false;
@@ -106,7 +107,7 @@ export function ProjectFilter({ snap, target, onPick, children }: { snap: Snapsh
           >
             <Icon icon={Folder} className="shrink-0 text-text3" />
             <span className="truncate">{item.label}</span>
-            {item.running && <span className="dot shrink-0" data-attention="working" role="img" aria-label={t("newSession.running")} />}
+            {item.running && <span ref={syncSpinElement} className="dot shrink-0" data-attention="working" role="img" aria-label={t("newSession.running")} />}
             <span className="flex-1" />
             {item.detail && <MiddleText text={item.detail} keep={8} className="max-w-label shrink-0 pl-2 text-text3" />}
             {item.checked && <Icon icon={Check} className="shrink-0 text-text2" />}

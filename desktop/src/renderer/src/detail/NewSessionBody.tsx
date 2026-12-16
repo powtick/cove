@@ -26,6 +26,7 @@ import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { Button } from "../ui/Form";
 import { Presence } from "../ui/Presence";
+import { syncSpinElement } from "../ui/spinSync";
 import { maxAttachmentsFor, useAttachLimit } from "./attach-limit";
 import { AgentPill } from "./Choices";
 import { ComposerBox } from "./ComposerBox";
@@ -205,7 +206,7 @@ export function NewSessionBody({
           placeholder={t("newSession.describe")}
           disabled={problem !== null}
           note={problem ? (problem.kind === "offline" ? t("newSession.reconnecting", { machine: problem.name }) : problemText(t, problem)) : undefined}
-          noteLead={problem?.kind === "offline" ? <span className="spin" aria-hidden="true" /> : undefined}
+          noteLead={problem?.kind === "offline" ? <span ref={syncSpinElement} className="spin" aria-hidden="true" /> : undefined}
           retry={stripAction ? <Button onClick={stripAction.run}>{stripAction.label}</Button> : undefined}
           canSendEmpty={canSendEmpty(agent)}
           blocked={reason !== null || !reachable || busy}

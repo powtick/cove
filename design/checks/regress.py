@@ -3310,6 +3310,7 @@ CASES = {
     "D134": ("the bottom card answering elsewhere, appearing, erroring and the two halves of the narrow strip all move; typing and Reduce Motion don't", desktop_motion.bottom),
     "D136": ("a new session or the device going offline during Remove Project confirmation keeps the project with an in-place explanation, expanding details not covering the next row", desktop_rows.refused),
     "D135": ("reopening the sidebar, round button and Worked for mid-collapse keeps the node and reverses from the current value", desktop_motion.reverse),
+    "D192": ("every running spinner and reconnect spinner shares one phase across late mounts, branch folding, project menu, filter, virtual scroll, scheduled tasks and Reduce Motion", desktop_motion.spin_sync),
     "D116": ("the project title always shows the collapse arrow on its left, collapsing sends no requests, searching expands", project_tree.desktop_fold),
     "D120": ("projects take part in the tree's keyboard navigation, ← → move between levels, Return toggles expansion, Tab leaves the whole tree", project_tree.desktop_fold_keys),
     "D115": ("back and forward enable and disable with drawers, session jumps, the single column and modules, and do nothing with nowhere to go", navigation.navigation),

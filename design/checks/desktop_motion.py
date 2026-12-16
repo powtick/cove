@@ -1,8 +1,9 @@
 """Check both directions against the browser's real transition events and layout."""
 
 import asyncio
+import json
 
-from harness import open_desktop, still
+from harness import ROOT, open_desktop, settled, still
 from projects import ST
 
 
@@ -237,3 +238,139 @@ async def reverse(browser, base):
     await turn_back(".step-detail", "height", "[data-took]", "[data-took]")
     assert not pg.errors, pg.errors
     await pg.close()
+
+
+SPIN_SAMPLE = """(selector) => new Promise(resolve => requestAnimationFrame(() => {
+  const nodes = [...document.querySelectorAll(selector)].filter(el => el.getClientRects().length > 0);
+  resolve(nodes.map(el => {
+    const anims = el.getAnimations();
+    const spin = anims.find(a => a.animationName === 'spin');
+    const timing = spin?.effect?.getComputedTiming();
+    const style = getComputedStyle(el);
+    return {
+      anims: anims.length,
+      startTime: spin ? spin.startTime : null,
+      duration: timing ? Math.round(timing.duration) : null,
+      progress: timing ? timing.progress : null,
+      pose: style.transform !== 'none' ? style.transform : style.rotate,
+    };
+  }));
+}))"""
+
+
+async def spin_sync(browser, base):
+    """Every running spinner (and the reconnect spinner) shares one clock phase across late mounts, branch folding, menus, filter, virtual scroll, tasks, and Reduce Motion."""
+    spin_ms = json.loads((ROOT / "design/tokens/tokens.json").read_text())["duration"]["spin"]
+    spinners = '.dot[data-attention="working"], .dot[data-result="running"]'
+
+    async def frames(pg, n=8):
+        await pg.evaluate(
+            "(n) => new Promise(resolve => { const step = () => (--n <= 0 ? resolve(true) : requestAnimationFrame(step)); requestAnimationFrame(step); })",
+            n,
+        )
+
+    async def assert_in_step(pg, minimum, selector=spinners):
+        items = await pg.evaluate(SPIN_SAMPLE, selector)
+        assert len(items) >= minimum, (minimum, items)
+        assert all(i["anims"] == 1 and i["duration"] == spin_ms for i in items), items
+        starts = {i["startTime"] for i in items}
+        assert len(starts) == 1 and next(iter(starts)) is not None, items
+        poses = {i["pose"] for i in items}
+        assert len(poses) == 1 and next(iter(poses)) not in ("", "none"), items
+        progresses = [i["progress"] for i in items]
+        assert max(progresses) - min(progresses) < 1e-6, items
+        return items
+
+    pg = await open_desktop(browser, base, "theme=dark")
+    await settled(pg)
+    # Start a second and third running row right away, then advance several frames so the document clock moves on
+    # before mounting a brand-new spinner (s02 idle -> running) and transitioning an existing dot (s04 done -> running).
+    await pg.evaluate("window.coveDebug.simulate('s01', 'running'); window.coveDebug.simulate('s05', 'running')")
+    await settled(pg)
+    await assert_in_step(pg, 3, '.tree-scroll .dot[data-attention="working"]')
+
+    await frames(pg, 8)
+    await pg.evaluate("window.coveDebug.simulate('s02', 'running'); window.coveDebug.simulate('s04', 'running')")
+    await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
+
+    # Folding a branch mounts the branch row's running spinner later (and unhovering transitions it from display:none);
+    # unfolding remounts its session row later.
+    await frames(pg, 6)
+    branch = pg.locator("#session-tree [data-row-key='b:mini/harbor/feat/export-csv']")
+    await branch.click()
+    await frames(pg, 6)
+    await pg.mouse.move(0, 0)
+    await settled(pg)
+    assert await branch.locator('.dot[data-attention="working"]').count() == 1
+    await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
+    await frames(pg, 6)
+    await branch.click()
+    await pg.mouse.move(0, 0)
+    await settled(pg)
+    await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
+
+    # Reordering a project containing a running session (s05 under mbp/harbor) keeps all spinners in step.
+    await frames(pg, 6)
+    await pg.locator("[data-row-key='g:mbp/harbor'] + fieldset").get_by_role("button", name="上移", exact=True).evaluate("b => b.click()")
+    await still(pg)
+    await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
+
+    # Opening the new-session project menu mounts running worktree spinners inside the menu portal;
+    # typing filters into ProjectFilter, mounting filtered running dots later.
+    await frames(pg, 6)
+    await pg.evaluate(f"{ST}.newSession(null)")
+    await still(pg)
+    await pg.locator("main [aria-label='项目']").click()
+    await still(pg)
+    await pg.get_by_role("menuitem", name="harbor").first.hover()
+    await pg.locator('.menu-popup .dot[data-attention="working"]').first.wait_for()
+    assert await pg.locator('.menu-popup .dot[data-attention="working"]').count() >= 1
+    await assert_in_step(pg, 6)
+    await frames(pg, 6)
+    await pg.keyboard.type("har")
+    await still(pg)
+    assert await pg.locator('.menu-popup .dot[data-attention="working"]').count() >= 1
+    await assert_in_step(pg, 6)
+    await pg.keyboard.press("Escape")
+    await pg.keyboard.press("Escape")
+    await still(pg)
+
+    # Reconnect spinner (.spin) mounted later when the default device goes offline shares the same phase as sidebar spinners.
+    await frames(pg, 6)
+    await pg.evaluate(f"{ST}.setConnection('machine')")
+    await pg.locator("main .spin").wait_for()
+    assert await pg.locator("main .spin").count() == 1
+    await assert_in_step(pg, 2, f"{spinners}, .spin")
+    await pg.evaluate(f"{ST}.setConnection('sample')")
+    await still(pg)
+
+    # Reduce Motion stops every running spinner as a still arc; turning it back off resumes them all in step.
+    await pg.emulate_media(reduced_motion="reduce")
+    await settled(pg)
+    stopped = await pg.evaluate(SPIN_SAMPLE, '.tree-scroll .dot[data-attention="working"]')
+    assert len(stopped) >= 5 and all(i["anims"] == 0 and i["pose"] == "none" for i in stopped), stopped
+    await frames(pg, 6)
+    await pg.emulate_media(reduced_motion="no-preference")
+    await settled(pg)
+    await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
+
+    # Scheduled-task running dots (data-result="running") share the same phase across sidebar and newly opened detail.
+    await frames(pg, 6)
+    await pg.evaluate(f"{ST}.setModule('tasks')")
+    await settled(pg)
+    await frames(pg, 6)
+    await pg.get_by_role("navigation", name="定时任务").locator("li", has_text="每小时汇报进度").click()
+    await settled(pg)
+    await assert_in_step(pg, 2, '.dot[data-result="running"]')
+    assert not pg.errors, pg.errors
+    await pg.close()
+
+    # Virtualized scrolling mounts lower running rows later; they must join in step with earlier rows.
+    worst = await open_desktop(browser, base, "theme=dark&data=worst", height=480)
+    await settled(worst)
+    await frames(worst, 8)
+    await worst.evaluate("(() => { const el = document.querySelector('.tree-scroll'); el.scrollTop = Math.round(el.scrollHeight / 2); })()")
+    await settled(worst)
+    await assert_in_step(worst, 2, '.tree-scroll .dot[data-attention="working"]')
+    assert not worst.errors, worst.errors
+    await worst.close()
