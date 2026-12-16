@@ -591,7 +591,7 @@
         "category": "mode",
         "label": "Collaboration mode",
         "value": "default",
-        "value_source": "screen",
+        "value_source": "reported",
         "choices": [
           {
             "value": "default",
@@ -663,7 +663,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 121
+    "seq": 115
   },
   "turns": [
     {
@@ -687,7 +687,7 @@
     },
     {
       "id": "screen-40",
-      "pos": 26,
+      "pos": 24,
       "initiator": {
         "kind": "system"
       },
@@ -697,7 +697,7 @@
     },
     {
       "id": "01a26c7a-cfad-7ea0-a6a4-99ab991df767",
-      "pos": 38,
+      "pos": 36,
       "initiator": {
         "kind": "user"
       },
@@ -716,7 +716,7 @@
     },
     {
       "id": "01a26c7b-292a-7d83-8e9a-cee73d77bf25",
-      "pos": 70,
+      "pos": 65,
       "initiator": {
         "kind": "user"
       },
@@ -735,7 +735,7 @@
     },
     {
       "id": "screen-132",
-      "pos": 90,
+      "pos": 84,
       "initiator": {
         "kind": "system"
       },
@@ -745,7 +745,7 @@
     },
     {
       "id": "01a26c7b-4997-7051-b1a7-d7776a1541cd",
-      "pos": 102,
+      "pos": 96,
       "initiator": {
         "kind": "user"
       },
@@ -767,7 +767,7 @@
     {
       "id": "01a26c7a-bdfb-7262-85d9-415a2981a129",
       "turn": "01a26c7a-af48-7f51-ba17-2c7649a2b657",
-      "pos": 18,
+      "pos": 17,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -793,7 +793,7 @@
     {
       "id": "01a26c7a-be18-7f43-8a88-d6b9709bf32c",
       "turn": "01a26c7a-af48-7f51-ba17-2c7649a2b657",
-      "pos": 21,
+      "pos": 19,
       "rev": 2,
       "actor": {
         "kind": "agent"
@@ -818,7 +818,7 @@
     {
       "id": "i-plan_approval-40",
       "turn": "screen-40",
-      "pos": 31,
+      "pos": 29,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -842,7 +842,7 @@
     {
       "id": "01a26c7a-cff0-7341-bb99-04f369aec753",
       "turn": "01a26c7a-cfad-7ea0-a6a4-99ab991df767",
-      "pos": 40,
+      "pos": 38,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -868,7 +868,7 @@
     {
       "id": "call_fb84e8caefc1420c95e3fea3385c27a7",
       "turn": "01a26c7a-cfad-7ea0-a6a4-99ab991df767",
-      "pos": 45,
+      "pos": 43,
       "rev": 5,
       "actor": {
         "kind": "agent"
@@ -923,7 +923,7 @@
     {
       "id": "call_a856c6cf6e4e4b2bbda0dfabd7329d32",
       "turn": "01a26c7a-cfad-7ea0-a6a4-99ab991df767",
-      "pos": 53,
+      "pos": 51,
       "rev": 4,
       "actor": {
         "kind": "agent"
@@ -977,7 +977,7 @@
     {
       "id": "msg_083fd1288f64f022016b1dd1a1d35887d18e055ef6d56ec41d",
       "turn": "01a26c7a-cfad-7ea0-a6a4-99ab991df767",
-      "pos": 59,
+      "pos": 57,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -1002,7 +1002,7 @@
     {
       "id": "01a26c7b-2965-7770-a38f-f43b5f840a9d",
       "turn": "01a26c7b-292a-7d83-8e9a-cee73d77bf25",
-      "pos": 73,
+      "pos": 68,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -1028,7 +1028,7 @@
     {
       "id": "msg_083fd1288f64f022016b1dd1b5bbec87d192646a560eba6217",
       "turn": "01a26c7b-292a-7d83-8e9a-cee73d77bf25",
-      "pos": 75,
+      "pos": 69,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -1053,7 +1053,7 @@
     {
       "id": "call_9e4f8b87a40b40798d91599330c5a6f2",
       "turn": "01a26c7b-292a-7d83-8e9a-cee73d77bf25",
-      "pos": 76,
+      "pos": 70,
       "rev": 4,
       "actor": {
         "kind": "agent"
@@ -1108,7 +1108,7 @@
     {
       "id": "call_d900ba9a54c94c10934337ba3061b8ef",
       "turn": "01a26c7b-292a-7d83-8e9a-cee73d77bf25",
-      "pos": 81,
+      "pos": 75,
       "rev": 4,
       "actor": {
         "kind": "agent"
@@ -1162,7 +1162,7 @@
     {
       "id": "01a26c7b-298c-7991-99e6-2b61a207d1e7",
       "turn": "01a26c7b-292a-7d83-8e9a-cee73d77bf25",
-      "pos": 86,
+      "pos": 80,
       "rev": 2,
       "actor": {
         "kind": "agent"
@@ -1187,7 +1187,7 @@
     {
       "id": "i-plan_approval-132",
       "turn": "screen-132",
-      "pos": 95,
+      "pos": 89,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -1211,7 +1211,7 @@
     {
       "id": "01a26c7b-49c0-77c0-b2c1-85600555772c",
       "turn": "01a26c7b-4997-7051-b1a7-d7776a1541cd",
-      "pos": 104,
+      "pos": 98,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -1237,7 +1237,7 @@
     {
       "id": "call_62549eaef8684d64be2f3013aa923310",
       "turn": "01a26c7b-4997-7051-b1a7-d7776a1541cd",
-      "pos": 108,
+      "pos": 102,
       "rev": 4,
       "actor": {
         "kind": "agent"
@@ -1291,7 +1291,7 @@
     {
       "id": "msg_083fd1288f64f022016b1dd1beb2f887d1a007dbf607de7b90",
       "turn": "01a26c7b-4997-7051-b1a7-d7776a1541cd",
-      "pos": 114,
+      "pos": 108,
       "rev": 1,
       "actor": {
         "kind": "agent"

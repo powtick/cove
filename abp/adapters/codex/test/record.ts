@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync,
 import { join } from "node:path";
 import { forwardCommand } from "@agent-bridge/adapter";
 import type { AgentLab, RecordKit, RecordProfile, Run } from "../../../tools/dev/src/record/profile.js";
-import codex from "../src/index.js";
+import codex, { parseScreen } from "../src/index.js";
 import { backgroundScenarios } from "./background-record.js";
 
 /** Every Codex hook event, forwarded: the adapter's own four and the rest. */
@@ -73,8 +73,12 @@ function scrubLimits(limits: unknown): unknown {
   return out;
 }
 
-/** Plan mode in the status line (model and effort, then "Plan mode", with "(shift+tab to cycle)" when it fits). */
-const PLAN_MODE = /^\s*(\S+) (minimal|low|medium|high|xhigh) · [^\n]*(?:\n[^\n]*)?\bPlan mode\b/m;
+/** Only the current status and its footer count. The transcript can mention Plan mode too. */
+function planSettings(r: Run) {
+  const { observed } = parseScreen(r.p().emulator.snapshot());
+  return observed?.settings?.collaboration === "plan" ? observed : undefined;
+}
+
 const MODEL = "gpt-6-luna";
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
@@ -116,7 +120,7 @@ export default function record(kit: RecordKit): RecordProfile {
   const planPickers = async (r: Run) => {
     for (let i = 0; i < 3; i++) {
       // The status line says "Plan mode"; the command menu's "Plan mode" is not it.
-      await r.rec.until("plan mode or a picker", () => PLAN_MODE.test(r.screen()) || /Select Reasoning Level|Select Model and Effort/i.test(r.screen()), 15_000).catch(() => undefined);
+      await r.rec.until("plan mode or a picker", () => !!planSettings(r) || /Select Reasoning Level|Select Model and Effort/i.test(r.screen()), 15_000).catch(() => undefined);
       if (/Select Model and Effort/i.test(r.screen())) {
         await r.snap("plan-model-picker");
         r.note("codex: /plan asked for the model of plan mode; Enter kept the current one");
@@ -364,8 +368,11 @@ export default function record(kit: RecordKit): RecordProfile {
         await r.ready();
         // Plan mode holds once the screen has settled with it.
         await r.quiet(1000, 10_000).catch(() => undefined);
-        const settings = PLAN_MODE.exec(r.screen());
-        if (settings?.[1]?.toLowerCase() !== MODEL || settings[2] !== "low") throw new Error(`expected ${MODEL} low in Plan mode before prompting`);
+        const settings = planSettings(r);
+        if (settings?.model !== MODEL || settings.effort !== "low") {
+          await r.snap("unexpected-plan-mode");
+          throw new Error(`expected ${MODEL} low in Plan mode before prompting`);
+        }
       },
       async planApproval(r, ask) {
         if (!(await planTurn(r, ask))) return r.note("codex: no approval menu appeared at the end of the plan");

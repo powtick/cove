@@ -663,7 +663,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 68
+    "seq": 65
   },
   "turns": [
     {
@@ -687,7 +687,7 @@
     },
     {
       "id": "screen-44",
-      "pos": 27,
+      "pos": 25,
       "initiator": {
         "kind": "system"
       },
@@ -697,7 +697,7 @@
     },
     {
       "id": "01a26c8d-abdb-7820-9888-f2e1953db534",
-      "pos": 44,
+      "pos": 41,
       "initiator": {
         "kind": "user"
       },
@@ -716,7 +716,7 @@
     },
     {
       "id": "screen-68",
-      "pos": 54,
+      "pos": 50,
       "initiator": {
         "kind": "system"
       },
@@ -729,7 +729,7 @@
     {
       "id": "01a26c8d-7978-7050-bf34-8d7cba007d82",
       "turn": "01a26c8d-5a6f-73e2-b48c-0e1b273b696f",
-      "pos": 18,
+      "pos": 17,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -755,7 +755,7 @@
     {
       "id": "01a26c8d-86f7-7003-8c04-b1d3301e1bd9",
       "turn": "01a26c8d-5a6f-73e2-b48c-0e1b273b696f",
-      "pos": 21,
+      "pos": 19,
       "rev": 2,
       "actor": {
         "kind": "agent"
@@ -780,7 +780,7 @@
     {
       "id": "i-plan_approval-44",
       "turn": "screen-44",
-      "pos": 32,
+      "pos": 30,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -804,7 +804,7 @@
     {
       "id": "01a26c8d-ae5b-76e2-bf97-c0a5f10b5579",
       "turn": "01a26c8d-abdb-7820-9888-f2e1953db534",
-      "pos": 48,
+      "pos": 44,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -830,7 +830,7 @@
     {
       "id": "01a26c8d-b090-7f41-a4a7-2384a3740ffc",
       "turn": "01a26c8d-abdb-7820-9888-f2e1953db534",
-      "pos": 49,
+      "pos": 45,
       "rev": 2,
       "actor": {
         "kind": "agent"
@@ -855,7 +855,7 @@
     {
       "id": "i-plan_approval-68",
       "turn": "screen-68",
-      "pos": 59,
+      "pos": 55,
       "rev": 1,
       "actor": {
         "kind": "system"

@@ -153,7 +153,7 @@ Every scenario starts with the recording profile’s model. Codex uses `gpt-6-lu
 
 The `set-model` and `set-effort` scenarios send their prompt on the recording profile's model and effort. They capture the screen after switching and check the isolated configuration without requesting another reply at the new setting.
 
-A profile can supply `question.atTerminal` when the client cannot answer. Codex records the asynchronous prompt and the nested tool’s numbered dialog in the same Plan session.
+A profile can supply `question.atTerminal` when the client cannot answer. Codex records the asynchronous prompt and the nested tool’s numbered dialog in the same Plan session. Its model check uses the adapter’s screen parser so it can read Plan mode below a wrapped title.
 
 The terminal rewind scenario waits for the rewind view to close before capturing the result. A transcript can stop changing while the agent reopens the thread.
 

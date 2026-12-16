@@ -663,7 +663,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 46
+    "seq": 43
   },
   "turns": [
     {
@@ -687,7 +687,7 @@
     },
     {
       "id": "01a26c7f-7693-7832-9c42-4bbd6c74c037",
-      "pos": 33,
+      "pos": 30,
       "initiator": {
         "kind": "user"
       },
@@ -709,7 +709,7 @@
     {
       "id": "01a26c7f-5765-7a13-9202-cadc59d14cde",
       "turn": "01a26c7f-41f1-7112-b098-50314030ed80",
-      "pos": 18,
+      "pos": 17,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -735,7 +735,7 @@
     {
       "id": "call_51cd771a304844b8b887a0c7b9021de1",
       "turn": "01a26c7f-41f1-7112-b098-50314030ed80",
-      "pos": 21,
+      "pos": 19,
       "rev": 4,
       "actor": {
         "kind": "agent"
@@ -783,7 +783,7 @@
     {
       "id": "01a26c7f-79b4-7a83-b8ec-c37def698da0",
       "turn": "01a26c7f-7693-7832-9c42-4bbd6c74c037",
-      "pos": 36,
+      "pos": 33,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -809,7 +809,7 @@
     {
       "id": "msg_05bb80bd882c698d016b1dd2d1498c87d18116a307548703c3",
       "turn": "01a26c7f-7693-7832-9c42-4bbd6c74c037",
-      "pos": 38,
+      "pos": 34,
       "rev": 1,
       "actor": {
         "kind": "agent"

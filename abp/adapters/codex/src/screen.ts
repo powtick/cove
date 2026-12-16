@@ -34,8 +34,8 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { effortOfLabel, hasAdvancedReasoning, modelOfLabel, presetOfLabel } from "./records.js";
 
-/** Version of the screen rules (Codex 0.167). */
-export const SCREEN_RULES = "2";
+/** Version of the screen rules. */
+export const SCREEN_RULES = "3";
 
 /**
  * Codex's dialogs: `›` marks the selected row, which a hot key (`(y)`) or
@@ -274,11 +274,11 @@ function observe(lines: readonly ScreenLine[], status: number | undefined): { ob
   return { ...(Object.keys(observed).length > 0 ? { observed } : {}), busy };
 }
 
-/** Whether the status line shows plan mode. */
+/** The indicator can move to the shortcut footer below a wrapped thread title. */
 export function planModeShown(lines: readonly string[]): boolean | undefined {
   const at = lastIndex(lines, (l) => STATUS.test(l));
-  const status = at < 0 ? undefined : lines[at];
-  return status === undefined ? undefined : /\bPlan mode\b/.test(status);
+  if (at < 0) return undefined;
+  return lines.slice(at).some((line) => /(?:^| {2,}| · )Plan mode(?: *\(| *·| *$)/.test(line));
 }
 
 /** The permission preset the screen said was chosen last (`Permission selection requested: Read Only`). */
