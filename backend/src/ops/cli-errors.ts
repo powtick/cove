@@ -13,7 +13,7 @@ export const ERROR_GUIDE = {
   unsupported_version: ["The peers have no supported protocol version in common.", "Check the advertised versions and update the older peer."],
   forbidden: ["This caller cannot use the operation or the request is restricted.", "Check the caller column in the operations table. Use the App for App-only operations."],
   idempotency_mismatch: ["The request ID already names a different operation or input.", "Look up its original result. Use a new ID for deliberately different work."],
-  host_unreachable: ["The target device is offline or its connection was lost.", "Run cove device ls and reconnect the target node."],
+  host_unreachable: ["The target service is unreachable.", "Check the local hub service for admin commands or run cove device ls to check node connectivity."],
   launch_failed: ["The agent process could not start.", "Inspect the device and its agent status with cove device get, then correct its installation or configuration."],
   not_resumable: ["This archived session cannot be resumed.", "Read its history and start a new session with the needed context."],
   already_live: ["The session is still active or closing.", "Use its existing ID for active work. After close, check cove ls --all for archival before resuming with a new request ID."],

@@ -1,6 +1,5 @@
 import type { GuideError } from "./cli-errors.js";
 import { DOMAIN_OPS } from "./domain.js";
-import type { OpName } from "./index.js";
 import { PROVIDER_OPS } from "./provider.js";
 import { PROVIDER_EXAMPLES as ex } from "./provider-examples.js";
 import { WORKTREE_LOOKUP_ERRORS, WORKTREE_OPS } from "./worktree.js";
@@ -45,6 +44,47 @@ export const AGENT_FLOW_ONE_STEP = 'cove create "Fix the redirect after login" -
 const UPDATE_ROUND_OUTPUT = "Round state, node counts (total, done, failed) and hub status when the round includes the hub.";
 export const RESUME_USAGE = "cove resume <session> [prompt] [--location main|new_branch] [--service provider|none] [--model model] [--effort level] [--mode mode]";
 export const RENAME_USAGE = "cove rename <session> <title> [--request-id <id>]";
+
+export const HUB_ADMIN_COMMANDS: readonly CommandGuide[] = [
+  {
+    usage: "cove hub apns import --file <path> [--data <dir>]",
+    summary: "Validate the signing key and replace the local hub's APNs key file.",
+    output: "Import status.",
+    errors: [],
+    diagnostic: "Check the signing key and write access to the hub data directory.",
+  },
+  {
+    usage: "cove hub release-token [--data <dir>] [--json]",
+    summary: "Replace the local hub's GitHub release token from stdin and start a fresh release check.",
+    output: "The check result, without the token. The saved token remains in place if the check fails.",
+    errors: ["invalid_params", "host_unreachable", "release_check_failed"],
+  },
+  {
+    usage: "cove hub upgrade [--bundle <version-directory>] [--stage-only] [--data <dir>] [--json]",
+    summary:
+      "Use the local hub's available release or import a signed --bundle. An upgrade restarts services on older versions, first the hub and then online nodes. If the release matches the running hub version, no round starts, even for older nodes. --stage-only requires --bundle and only verifies and caches the release.",
+    output: "Release version and, if a round starts, its state. With --json, the round also includes node counts and hub status when targeted.",
+    errors: ["invalid_params", "host_unreachable", "setup_not_done", ...DOMAIN_OPS["update/start"].errors],
+  },
+  {
+    usage: "cove hub status [--data <dir>] [--json]",
+    summary: "Check the local hub's initialization and identity before setup or pairing.",
+    output: "Hub identity, address and setup state.",
+    errors: ["host_unreachable"],
+  },
+  {
+    usage: "cove hub setup [--data <dir>] [--domain <name>] [--recovery random|passphrase] [--passphrase-env <VAR>] [--join-local] [--node-dir <dir>] [--json]",
+    summary: "Initialize the domain and its recovery key. --join-local also enrolls this device's node on a direct install.",
+    output: "Domain, pairing and enrollment details. A newly generated random recovery key is shown once.",
+    errors: ["host_unreachable", "invalid_params"],
+  },
+  {
+    usage: "cove hub pair [--data <dir>] [--json]",
+    summary: "Issue a one-time link that lets another App join the domain.",
+    output: "Expiring pairing link and, on interactive terminals, a QR code.",
+    errors: ["setup_not_done", "host_unreachable"],
+  },
+];
 
 export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
@@ -363,24 +403,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     output: "Long-running process with JSON log lines.",
     errors: ["invalid_params", "db_busy"],
   },
-  {
-    usage: "cove hub status [--data dir] [--json]",
-    summary: "Check the local hub's initialization and identity before setup or pairing.",
-    output: "Hub identity, address and setup state.",
-    errors: ["host_unreachable"],
-  },
-  {
-    usage: "cove hub setup [--domain name] [--recovery random|passphrase] [--passphrase-env VAR] [--join-local] [--node-dir dir] [--data dir] [--json]",
-    summary: "Initialize the domain and its recovery key. --join-local also enrolls this device's node on a direct install.",
-    output: "Domain, pairing and enrollment details. A newly generated random recovery key is shown once.",
-    errors: ["host_unreachable", "invalid_params"],
-  },
-  {
-    usage: "cove hub pair [--data dir] [--json]",
-    summary: "Issue a one-time link that lets another App join the domain.",
-    output: "Expiring pairing link and, on interactive terminals, a QR code.",
-    errors: ["setup_not_done", "host_unreachable"],
-  },
+  ...HUB_ADMIN_COMMANDS,
   {
     usage: "cove hub --help",
     summary: "Show daemon startup and local administration syntax when setting up a hub.",
@@ -417,84 +440,3 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     diagnostic: "Use the installed absolute path if the shell cannot find cove.",
   },
 ];
-
-export const OP_USAGE = {
-  "request/get": "Before retrying a write whose acknowledgement was lost.",
-  "session/events": "To follow session state, letters, cards and lifecycle changes.",
-  "session/get": "To inspect pending letters or obtain a current card reference.",
-  "session/keys": "To respond to a terminal prompt using raw input.",
-  "session/list": "To locate an active session, search a page or find archived work.",
-  "session/create": "To delegate a task to an agent on a chosen device.",
-  "session/resume_preview": "To check the location and service needed to resume an archived session.",
-  "session/resume": "To continue work with its previous conversation.",
-  "session/mark_seen": "After the person views new events.",
-  "session/task_output": "To inspect command output without the live terminal.",
-  "session/monitor_events": "To inspect events received by one monitor.",
-  "session/read": "To collect another session's reply or inspect its screen.",
-  "session/switch_service": "When the next prompt needs different model credentials.",
-  "session/switch_history": "To match service switches and refusals to the prompts that triggered them.",
-  "session/ops": "To see which peer agents acted on a session.",
-  "worktree/list": "To choose an existing checkout or workspace.",
-  "worktree/create": "To check out an existing branch separately or start work on a new branch.",
-  "worktree/remove": "After finishing work in a linked checkout.",
-  "repo/branches": "To find a branch and its checkout before creating a worktree.",
-  "repo/move": "To reorder projects on a device or change its default project.",
-  "repo/remove": "To stop listing a project without deleting any files.",
-  "repo/add": "When the desired directory is missing from the workspace list.",
-  "fs/browse": "While selecting a directory on a device.",
-  "fs/search": "To find files for an input mention.",
-  "fs/list": "To populate a directory in the file panel.",
-  "fs/read": "To inspect text or continue a chunked read.",
-  "fs/write": "To create text or save an edit against its known version.",
-  "fs/trash": "When the owner removes a file or directory from the workspace.",
-  "fs/download": "To retrieve the contents of a binary or large file.",
-  "fs/watch": "While a file or directory remains open in the App.",
-  "fs/unwatch": "When leaving that file or directory.",
-  "fs/git_status": "To inspect the working tree before a commit.",
-  "fs/git_diff": "To review a particular changed file.",
-  "device/list": "To select an online node.",
-  "device/get": "To inspect a device's agents and integration health.",
-  "device/rename": "To assign a unique display name.",
-  "node/create_join": "When adding a new machine to the domain.",
-  "node/remove": "When retiring a host and its credentials.",
-  "client/revoke": "When a paired client should lose access.",
-  "client/create_pairing": "To connect another App to the current domain.",
-  "agent/install": "When an agent is missing on a target device.",
-  "agent/login": "When an installed agent needs credentials.",
-  "profile/get": "To read the domain owner’s name, avatar and upload limit.",
-  "profile/update": "To update the name or avatar shared by all clients in the domain.",
-  "domain/get": "To inspect hub identity, backups and upgrade state.",
-  "domain/rename": "To change the display name across the domain.",
-  "domain/update_settings": "To replace the domain's backup or connection settings with the supplied values.",
-  "backup/run": "When an immediate recovery point is required.",
-  "update/start": "To roll out an advertised release.",
-  "update/retry": "After an upgrade leaves devices behind.",
-  "audit/list": "To identify the actor behind a write.",
-  "doctor/run": "To diagnose hub connectivity, agent integrations, macOS hc registration and the login session.",
-  "provider/list": "Before selecting a provider or model.",
-  "provider/create": "To connect a third-party service for launches.",
-  "provider/update": "To rotate credentials or change the service endpoint.",
-  "provider/remove": "To retire a service across the domain.",
-  "model/list": "Before selecting a provider or model.",
-  "model/create": "To make a model available through its provider.",
-  "model/update": "To change the model's launch options or capabilities.",
-  "model/remove": "To retire one model while keeping the provider.",
-  "model/menu": "When building the model picker for a device and agent.",
-  "task/list": "To find a scheduled task and its state.",
-  "task/get": "To inspect one task and its next executions.",
-  "task/create": "To schedule repeated or one-time work.",
-  "task/update": "When changing a task's rule or action.",
-  "task/delete": "When permanently removing a task and its run history.",
-  "task/duplicate": "To prepare a paused copy for editing.",
-  "task/pause": "To suspend future executions.",
-  "task/resume": "To reactivate a paused schedule.",
-  "task/run": "To trigger an execution immediately.",
-  "task/runs": "To diagnose a missed or failed execution.",
-  "task/preview": "When validating a schedule before saving.",
-  "task/mark_seen": "After the owner inspects a task failure.",
-  "push/register": "When a client has a new notification endpoint or key.",
-  "push/unregister": "When the client stops receiving push notifications.",
-  "client/notify_prefs": "When opening the client's notification preferences.",
-  "client/set_notify_prefs": "When the person changes a notification preference.",
-  "presence/report": "When the foreground, activity or visible session changes.",
-} as const satisfies Record<OpName, string>;

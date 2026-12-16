@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { CLI_SUBCOMMANDS, renderHelpText, renderSkillDoc } from "../../src/cli/catalog.js";
 import { CLI_ABP_METHODS } from "../../src/ops/abp-policy.js";
-import { OP_USAGE } from "../../src/ops/cli-commands.js";
 import { ERROR_GUIDE } from "../../src/ops/cli-errors.js";
+import { OP_USAGE } from "../../src/ops/cli-reference.js";
 import { ERRORS, OPS } from "../../src/ops/index.js";
 
 test("worktree rm guides callers through every lookup, dispatch and removal error", () => {
@@ -37,6 +37,9 @@ test.each([
   ["domain rename", /every device.*App/],
   ["backup run", /only backup slot/],
   ["hub upgrade <version>", /restart.*hub.*online nodes/],
+  ["hub upgrade [--bundle", /restart.*online nodes.*matches the running hub version.*no round starts.*older nodes.*--stage-only requires --bundle.*caches/],
+  ["hub release-token", /stdin.*release check.*saved token remains/],
+  ["hub apns import", /replace.*APNs key file/],
   ["update retry", /restart.*hub.*online nodes/],
   ["doctor", /--fix .*hooks and skills.*restart idle hc/],
 ] as const)("%s explains its effects in the shared command reference", (name, impact) => {
@@ -48,6 +51,9 @@ test.each([
 
 test("help and the skill explain each command, operation, fixed error and its recovery", () => {
   for (const doc of [renderSkillDoc(), renderHelpText()]) {
+    expect(doc).toMatch(/cove hub upgrade <version>.*local node socket/);
+    expect(doc).toMatch(/admin socket.*status, setup, pair, release-token and upgrade without a version/);
+    expect(doc).toMatch(/cove hub apns import.*writes the key file directly/);
     expect(doc).not.toMatch(/humans?[ -]only|human in app|owner CLI|ask(?:ing)? (?:the (?:user|owner)|a person)|outside (?:an? )?(?:agent )?sessions?\b|run manually from a session/i);
     for (const cmd of CLI_SUBCOMMANDS) {
       expect(doc).toContain(cmd.usage);
