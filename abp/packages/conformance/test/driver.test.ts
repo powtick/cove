@@ -1,7 +1,7 @@
 /** The driver keeps every store append in seq order, whatever order I/O completes in. */
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import echo from "@agent-bridge/adapter-echo";
-import { Bridge, BridgeEngine, type BridgeNotice, type Store } from "@agent-bridge/bridge";
+import { type AgentFs, Bridge, BridgeEngine, type BridgeNotice, type Store } from "@agent-bridge/bridge";
 import { utf8Encode } from "@agent-bridge/protocol";
 
 import { MemoryStore } from "../src/index.js";
@@ -11,33 +11,41 @@ const TOKEN = "t";
 const path = `${HOME}/.echo/sessions/e-1.jsonl`;
 const LINE = '{"type":"agent","id":"m1","text":"ready"}\n';
 
-/** File reads that complete only when the test says so. */
+/** Hold the next read or stat after taking its snapshot of the file. */
 function slowFs(content: string) {
-  const pending: (() => void)[] = [];
+  type Operation = "read" | "stat";
+  let pending: { operation: Operation; start: () => void; wait: Promise<void> } | undefined;
+  async function snapshot<T>(operation: Operation, value: T) {
+    if (pending?.operation === operation) {
+      const { start, wait } = pending;
+      pending = undefined;
+      start();
+      await wait;
+    }
+    return value;
+  }
   return {
-    pending,
-    fs: {
-      read: (_p: string, offset: number, length: number) => new Promise<Uint8Array | undefined>((resolve) => pending.push(() => resolve(utf8Encode(content).slice(offset, offset + length)))),
-      stat: async () => ({ size: utf8Encode(content).length }),
-      write: async () => undefined,
+    content,
+    id: "1",
+    hold(operation: Operation) {
+      const started = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      pending = { operation, start: started.resolve, wait: release.promise };
+      return { started: started.promise, release: release.resolve, fail: release.reject };
     },
-    /** Lets the driver run, completing reads as they are issued, until it goes quiet. */
-    release: async () => {
-      for (let quiet = 0; quiet < 5; ) {
-        await new Promise((r) => setTimeout(r, 0));
-        if (pending.length === 0) quiet++;
-        else {
-          quiet = 0;
-          pending.shift()!();
-        }
-      }
+    read(_path: string, offset: number, length: number) {
+      return snapshot("read", utf8Encode(this.content).slice(offset, offset + length));
     },
+    stat(): Promise<{ size: number; file_id?: string }> {
+      return snapshot("stat", { size: utf8Encode(this.content).length, file_id: this.id });
+    },
+    write: async () => undefined,
   };
 }
 
-function setup(store: Store, fs: ReturnType<typeof slowFs>["fs"]) {
+function setup(store: Store, fs: AgentFs, readChunk?: number) {
   const notices: BridgeNotice[] = [];
-  const bridge = new Bridge(new BridgeEngine({ server: { name: "t" }, hook_token: TOKEN, home: HOME, adapters: [echo], transcript_poll_ms: 0 }), {
+  const bridge = new Bridge(new BridgeEngine({ server: { name: "t" }, hook_token: TOKEN, home: HOME, adapters: [echo], transcript_poll_ms: 0, read_chunk: readChunk }), {
     store,
     fs,
     clients: { send: () => undefined, close: () => undefined },
@@ -69,14 +77,29 @@ test("a product-authenticated hook stays with its open session and HTTP ingress 
   expect((await store.readRaw("s1")).map((r) => r.channel)).toEqual(["hook"]);
 });
 
-test("records from a slow file read are stored after what was numbered before them", async () => {
+async function holdFirstRead(content: string, readChunk?: number) {
   const store = new MemoryStore();
-  const slow = slowFs(LINE);
-  const { bridge, notices, hook } = setup(store, slow.fs);
+  const fs = slowFs(content);
+  const { bridge, notices, hook } = setup(store, fs, readChunk);
   await bridge.openSession({ id: "s1", agent: "echo", source: "terminal", native_id: "e-1", agent_version: "1.0.0" });
-  await hook({ event: "SessionStart", session_id: "e-1", transcript_path: path }); // read in flight
+  const read = fs.hold("read");
+  await hook({ event: "SessionStart", session_id: "e-1", transcript_path: path });
+  await read.started;
+  return { store, fs, bridge, notices, hook, read };
+}
+
+async function followTranscript(content: string) {
+  const store = new MemoryStore();
+  const fs = slowFs(content);
+  const { bridge } = setup(store, fs);
+  await bridge.openSession({ id: "s1", agent: "echo", source: "terminal", native_id: "e-1", transcript_path: path });
+  return { store, fs, bridge };
+}
+
+test("records from a slow file read are stored after what was numbered before them", async () => {
+  const { store, bridge, notices, hook, read } = await holdFirstRead(LINE);
   await hook({ event: "UserPromptSubmit", session_id: "e-1", prompt: "hi" }); // numbered before the read's records
-  await slow.release();
+  read.release();
   await bridge.idle();
   expect(notices.filter((n) => n.kind === "error")).toEqual([]);
   expect((await store.readRaw("s1")).map((r) => [r.seq, r.channel])).toEqual([
@@ -90,29 +113,130 @@ test("records from a slow file read are stored after what was numbered before th
 
 test("a hook that arrives while the session loads is stored in order with the first read", async () => {
   const store = new MemoryStore();
-  const slow = slowFs(LINE);
-  const { bridge, notices, hook } = setup(store, slow.fs);
+  const fs = slowFs(LINE);
+  const { bridge, notices, hook } = setup(store, fs);
+  const read = fs.hold("read");
   const opened = bridge.openSession({ id: "s1", agent: "echo", source: "terminal", native_id: "e-1", agent_version: "1.0.0", transcript_path: path });
   await hook({ event: "UserPromptSubmit", session_id: "e-1", prompt: "hi" });
-  await slow.release();
+  await read.started;
+  read.release();
   await opened;
-  await slow.release();
   await bridge.idle();
   expect(notices.filter((n) => n.kind === "error")).toEqual([]);
   expect((await store.readRaw("s1")).map((r) => r.channel)).toEqual(["hook", "transcript"]);
 });
 
+test.each(["succeeds", "fails"])("a change during the first read is checked again when the read %s", async (outcome) => {
+  const { store, fs, bridge, read } = await holdFirstRead("");
+  fs.content = LINE;
+  await bridge.fileChanged(path);
+  if (outcome === "fails") read.fail(new Error("read failed"));
+  else read.release();
+  await bridge.idle();
+  expect((await store.readRaw("s1")).filter((r) => r.channel === "transcript").map((r) => r.data)).toEqual([{ text: LINE.trimEnd() }]);
+});
+
+test.each(["succeeds", "fails"])("changes during a stat trigger one more check when the stat %s", async (outcome) => {
+  const { store, fs, bridge } = await followTranscript("");
+  const stats = spyOn(fs, "stat");
+  const stat = fs.hold("stat");
+  const checking = bridge.fileChanged(path);
+  await stat.started;
+  fs.content = LINE;
+  await bridge.fileChanged(path);
+  await bridge.fileChanged(path);
+  if (outcome === "fails") stat.fail(new Error("stat failed"));
+  else stat.release();
+  await checking;
+  await bridge.idle();
+  expect(stats).toHaveBeenCalledTimes(2);
+  expect((await store.readRaw("s1")).map((r) => r.data)).toEqual([{ text: LINE.trimEnd() }]);
+});
+
+test("a failed stat after a file change does not interrupt a chunked read", async () => {
+  const { store, fs, bridge, read } = await holdFirstRead(LINE, LINE.length);
+  const next = LINE.replace("m1", "m2");
+  fs.content += next;
+  await bridge.fileChanged(path);
+  const stat = spyOn(fs, "stat").mockRejectedValueOnce(new Error("stat failed"));
+  read.release();
+  await bridge.idle();
+  expect(stat).toHaveBeenCalledTimes(1);
+  expect((await store.readRaw("s1")).filter((r) => r.channel === "transcript").map((r) => r.data)).toEqual([{ text: LINE.trimEnd() }, { text: next.trimEnd() }]);
+});
+
+async function expectReset(store: MemoryStore, content: string) {
+  expect(await store.readRaw("s1")).toMatchObject([{ file: { offset: 0 }, data: { text: LINE.trimEnd() } }, { label: "file_reset" }, { file: { offset: 0 }, data: { text: content.trimEnd() } }]);
+}
+
+test.each(["truncated", "replaced"])("a file %s during a read is checked and read from the beginning", async (change) => {
+  const { store, fs, bridge } = await followTranscript("");
+  fs.content = LINE;
+  const read = fs.hold("read");
+  const reading = bridge.fileChanged(path); // Establish the file id before the read.
+  await read.started;
+  fs.content = LINE.replace("m1", "m2");
+  if (change === "truncated") fs.content = fs.content.replace("ready", "ok");
+  else fs.id = "2";
+  await bridge.fileChanged(path);
+  read.release();
+  await reading;
+  await bridge.idle();
+  await expectReset(store, fs.content);
+});
+
+test("a truncation observed by a slow stat still triggers a fingerprint check if the file grows back", async () => {
+  const { store, fs, bridge } = await followTranscript(LINE);
+  const stats = spyOn(fs, "stat");
+  fs.content = "";
+  const stat = fs.hold("stat");
+  const checking = bridge.fileChanged(path);
+  await stat.started;
+  fs.content = LINE.replace("m1", "m2");
+  await bridge.fileChanged(path);
+  stat.release();
+  await checking;
+  await bridge.idle();
+  expect(stats).toHaveBeenCalledTimes(2);
+  await expectReset(store, fs.content);
+});
+
+test("a file that regrows with the same first record is reread after an observed truncation", async () => {
+  const second = LINE.replace("m1", "m2");
+  const rewritten = second.replace("ready", "later");
+  const { store, fs, bridge } = await followTranscript(LINE + second);
+  fs.content = "";
+  const stat = fs.hold("stat");
+  const checking = bridge.fileChanged(path);
+  await stat.started;
+  fs.content = LINE + rewritten;
+  const recheck = spyOn(fs, "stat").mockResolvedValueOnce({ size: utf8Encode(fs.content).length });
+  await bridge.fileChanged(path);
+  stat.release();
+  await checking;
+  await bridge.idle();
+  expect(recheck).toHaveBeenCalledTimes(1);
+  expect(await store.readRaw("s1")).toMatchObject([
+    { data: { text: LINE.trimEnd() } },
+    { data: { text: second.trimEnd() } },
+    { label: "file_reset" },
+    { file: { offset: 0 }, data: { text: LINE.trimEnd() } },
+    { file: { offset: LINE.length }, data: { text: rewritten.trimEnd() } },
+  ]);
+  expect((await store.head("s1")).cursors[path]?.file_id).toBe(fs.id);
+});
+
 test("a store that cannot load a session's history drops the session and rejects openSession", async () => {
   const store = new MemoryStore();
   store.head = () => Promise.reject(new Error("disk unavailable"));
-  const { bridge, notices } = setup(store, slowFs("").fs);
+  const { bridge, notices } = setup(store, slowFs(""));
   await expect(bridge.openSession({ id: "s1", agent: "echo", source: "terminal", native_id: "e-1" })).rejects.toThrow("could not be opened");
   expect(bridge.engine.sessions()).toEqual([]);
   expect(notices.flatMap((n) => (n.kind === "error" ? [n.code] : n.kind === "session_closed" ? [n.kind] : []))).toEqual(["load_failed", "session_closed"]);
 });
 
 test("a listener that throws does not stop the bridge", async () => {
-  const { bridge, hook } = setup(new MemoryStore(), slowFs("").fs);
+  const { bridge, hook } = setup(new MemoryStore(), slowFs(""));
   bridge.onEvent(() => {
     throw new Error("listener bug");
   });

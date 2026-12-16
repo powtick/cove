@@ -260,9 +260,12 @@ interface FileState extends TranscriptFile {
   buffer: Uint8Array;
   reading: boolean;
   requestedAt: number;
-  dirty: boolean;
+  /** A read is due regardless of whether the next stat reports growth. */
+  readPending: boolean;
   lastPollMs: number;
   statting: boolean;
+  /** Changes during a read or stat require one fresh check before reading on. */
+  statPending: boolean;
   /** Reading the first record again to compare fingerprints. */
   checking?: { size: number; fileId?: string } | undefined;
 }
@@ -846,7 +849,7 @@ export class BridgeEngine {
       case "file_stat":
         return this.#fileStat(input.path, input.size, input.file_id);
       case "file_stat_failed":
-        return this.#fileStatFailed(input.path);
+        return this.#fileStat(input.path);
       case "dir_listed":
         return this.#dirListed(input.request, input.path, input.entries);
       case "dir_list_failed":
@@ -3748,9 +3751,10 @@ export class BridgeEngine {
       buffer: new Uint8Array(),
       reading: false,
       requestedAt: 0,
-      dirty: false,
+      readPending: false,
       lastPollMs: this.#nowMs,
       statting: false,
+      statPending: false,
     };
     s.files.set(request.path, file);
     this.#byPath.set(request.path, s.id);
@@ -3765,19 +3769,27 @@ export class BridgeEngine {
   }
 
   #stat(s: S, file: FileState): void {
-    if (file.statting || file.reading) return;
-    file.statting = true;
-    this.#out.push({ type: "stat_file", path: file.path, session: s.id });
+    file.statPending = true;
+    this.#continueFile(s, file);
   }
 
   #requestRead(s: S, file: FileState): void {
-    if (s.phase !== "ready" && s.phase !== "recording" && !s.redecoding) return;
-    if (file.reading || file.statting) {
-      file.dirty = true;
+    file.readPending = true;
+    this.#continueFile(s, file);
+  }
+
+  /** Check for replacement first, keeping any read already due even if the stat fails. */
+  #continueFile(s: S, file: FileState): void {
+    if (file.reading || file.statting) return;
+    if (file.statPending) {
+      file.statPending = false;
+      file.statting = true;
+      this.#out.push({ type: "stat_file", path: file.path, session: s.id });
       return;
     }
+    if (!file.readPending || (s.phase !== "ready" && s.phase !== "recording" && !s.redecoding)) return;
     file.reading = true;
-    file.dirty = false;
+    file.readPending = false;
     file.requestedAt = file.checking ? 0 : file.cursor.offset + file.buffer.length;
     this.#out.push({ type: "read_file", path: file.path, offset: file.requestedAt, length: this.#readChunk(), session: s.id });
   }
@@ -3795,32 +3807,28 @@ export class BridgeEngine {
     this.#watch(found.s);
   }
 
-  #fileStat(path: string, size: number, fileId: string | undefined): void {
+  #fileStat(path: string, size?: number, fileId?: string): void {
     if (this.#importStat(path, size)) return;
-    if (this.#attachmentSized(path, size)) return;
+    if (this.#attachmentSized(path, size ?? null)) return;
     const found = this.#fileOf(path);
     if (!found) return;
     const { s, file } = found;
     file.statting = false;
     file.lastPollMs = this.#nowMs;
+    if (size === undefined) return this.#continueFile(s, file);
     const end = file.cursor.offset + file.buffer.length;
     const replaced = file.cursor.file_id !== undefined && fileId !== undefined && fileId !== file.cursor.file_id;
-    if (size < file.cursor.offset || replaced) {
-      // Smaller than what was read, or another file: compare the first record's fingerprint.
-      file.checking = { size, ...(fileId === undefined ? {} : { fileId }) };
+    const check = file.checking;
+    if (check || size < file.cursor.offset || replaced) {
+      // Keep the smallest observed size so regrowth cannot hide a truncation when the first record matches.
+      const minSize = check ? Math.min(check.size, size) : size;
+      const latestFileId = fileId ?? check?.fileId;
+      file.checking = { size: minSize, ...(latestFileId === undefined ? {} : { fileId: latestFileId }) };
       return this.#requestRead(s, file);
     }
     if (fileId !== undefined && file.cursor.file_id === undefined) file.cursor = { ...file.cursor, file_id: fileId };
-    if (size > end || file.dirty) this.#requestRead(s, file);
-  }
-
-  #fileStatFailed(path: string): void {
-    if (this.#importStat(path, undefined)) return;
-    if (this.#attachmentSized(path, null)) return;
-    const found = this.#fileOf(path);
-    if (!found) return;
-    found.file.statting = false;
-    found.file.lastPollMs = this.#nowMs;
+    if (size > end) file.readPending = true;
+    this.#continueFile(s, file);
   }
 
   #fileRead(path: string, offset: number, bytes: Uint8Array): void {
@@ -3889,7 +3897,8 @@ export class BridgeEngine {
       file.cursor = { ...file.cursor, offset: file.cursor.offset + result.consumed };
       if (result.consumed > 0) this.#storeCursor(s, file);
     }
-    if (bytes.length >= this.#readChunk() || file.dirty) this.#requestRead(s, file);
+    if (bytes.length >= this.#readChunk()) file.readPending = true;
+    this.#continueFile(s, file);
   }
 
   // ------------------------------------------------------------------ other sessions' files (a fork's history)
@@ -4005,6 +4014,7 @@ export class BridgeEngine {
     found.file.reading = false;
     found.file.checking = undefined;
     this.#error("read_failed", `${path}: ${reason}`, found.s.id);
+    this.#continueFile(found.s, found.file);
   }
 
   #dirListed(request: string, path: string, entries: readonly string[]): void {
