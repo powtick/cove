@@ -10,15 +10,37 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-17
+
 ### Added
 
-- In-app client updates on Apple silicon Mac releases: Settings → About shows the update control when a hub caches a newer verified desktop package, with amber update dots (on About when available, and also on the Settings avatar when required), "Update App" actions on app-outdated notices, and direct updates from the pairing version gate. Existing 0.1.3 Mac installs need one manual DMG upgrade to a build containing the updater before in-app updates take over.
-- TestFlight update prompts on iPhone and iPad builds: Settings → About and the pairing version gate open TestFlight (falling back to the TestFlight App Store page) when a hub announces a newer iOS version or requires an update, with matching amber dots and "Update App" actions on app-outdated notices.
+- On Apple silicon Macs, Settings → About can install a verified update from the hub. If you use 0.1.3 or
+  earlier, install the 0.1.4 DMG once and upgrade the hub to enable future in-app updates.
+- On iPhone and iPad, Settings → About opens TestFlight for updates, or its App Store page if needed.
+  Both clients flag available updates and offer Update App when pairing requires a newer version.
+- Set a session title with `cove create --title` or change it later with `cove rename`.
 
 ### Changed
 
-- The bridge is verified against agy 1.5.32. Finished background commands leave the running list and show
-  their exit code even when agy truncates long output.
+- Agents in sessions can run the same Cove CLI commands as the device owner, including hub upgrades and
+  release token management on the hub host.
+- The bridge is verified against agy 1.5.32.
+- Running indicators on the desktop share one clock. Both clients keep them out of the conversation.
+
+### Fixed
+
+- Failed turns show their error once, in place, including after a retry. Desktop also shows errors from
+  slash commands. Claude Code API failures now put the session in the error state.
+- Claude Code questions can still be answered from the app when the hook expires and the question
+  remains on screen. A late input confirmation now unblocks the send queue.
+- Stopped Claude Code tasks leave the running list. Finished agy commands leave it and show their exit
+  code even when agy truncates long output.
+- Busy sessions keep their connection during one-way traffic. Reattached sessions keep their agent
+  version across decoder upgrades, and the node removes finished session terminals from herdr-core.
+- First-time node installs can wait for a cold download and retry failed connections. Hub address discovery
+  skips container and virtual machine interfaces. Worktree creation handles paths through symbolic links.
+- Widening the desktop sidebar keeps the conversation visible beside the file panel. Long iPhone titles
+  fit the navigation bar and leave with the page when you swipe back.
 
 ## [0.1.3] - 2026-12-16
 
@@ -98,6 +120,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/powtick/cove/compare/v0.1.3...v0.1.4
+[0.1.3]: https://github.com/powtick/cove/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/powtick/cove/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/powtick/cove/releases/tag/v0.1.1
