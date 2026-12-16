@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { rawRecordText } from "@agent-bridge/protocol";
 import type { RecordKit, Run, Scenario } from "../../../tools/dev/src/record/profile.js";
 
 async function tasks(r: Run) {
@@ -12,6 +13,29 @@ async function closeTasks(r: Run) {
   r.keys("escape");
   await r.waitScreenGone(/Kill Task/);
   await r.waitScreen(/Exited .tasks/);
+}
+
+/** A child's assignment can repeat the expected reply. Wait for delivery in the parent and its subsequent Stop. */
+async function parentReport(r: Run, ...results: RegExp[]) {
+  await r.rec.until("the parent to finish reporting the results", () => {
+    const parent = r.rec.hooks.find((h) => h.event === "SessionStart")?.payload.conversationId;
+    if (typeof parent !== "string") return false;
+    const pending = [...results];
+    for (const output of r.rec.outputs) {
+      if (output.type !== "store_raw" || output.session !== r.main) continue;
+      const { record } = output;
+      if (record.channel === "transcript" && record.label === undefined) {
+        const text = rawRecordText(record) ?? "";
+        const index = pending.findIndex((pattern) => pattern.test(text));
+        if (index >= 0) pending.splice(index, 1);
+      }
+      if (pending.length === 0 && record.channel === "hook" && record.label === "Stop") {
+        const stop = JSON.parse(rawRecordText(record) ?? "{}");
+        if (stop.conversationId === parent) return true;
+      }
+    }
+    return false;
+  });
 }
 
 export function backgroundScenarios({ capture, terminate, pipe, prompt, commands, observed, children, nested }: RecordKit["background"]): Scenario[] {
@@ -113,7 +137,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           await closeTasks(r);
           await first("FIRST_RESULT");
           await second("SECOND_RESULT");
-          await observed(r, /SYSTEM_MESSAGE.*finished with result/, 2);
+          await parentReport(r, /SYSTEM_MESSAGE.*finished with result/, /SYSTEM_MESSAGE.*finished with result/);
         }
       }),
     ),
@@ -124,10 +148,8 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         "Use run_command with WaitMsBeforeAsync=1, asynchronous once on this exact command: cat ready; echo APPLE. A test host controls this named pipe. Reply STARTED immediately and do not wait or poll.",
         "active",
       );
-      const mark = r.hookMark();
       await release("ORCHARD");
-      await observed(r, /SYSTEM_MESSAGE.*finished with result/);
-      await r.waitHook("Stop", mark);
+      await parentReport(r, /SYSTEM_MESSAGE.*finished with result/);
     }),
     ...["timer", "cron", "cancel"].map((name) =>
       capture(`schedule-${name}`, "Observe delivery, cancellation by the parent or cancellation in the native task list.", async (r) => {
@@ -147,6 +169,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         if (timer) {
           await observed(r, /SYSTEM_MESSAGE.*\/task-\d+.*ORCHARD-TIMER/);
           await r.snap("fired");
+          await parentReport(r, /SYSTEM_MESSAGE.*\/task-\d+.*ORCHARD-TIMER/);
           return;
         }
         await prompt(r, "Use manage_task list, then manage_task kill on the schedule just created. Confirm cancellation. Do not start anything else.", "removed");
@@ -156,26 +179,28 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
     nested(verb, async (r) => {
       await r.waitScreen(/2 subagent\(s\)/);
       await r.snap("grandchild");
-      await observed(r, /SYSTEM_MESSAGE.*NESTED/);
+      await parentReport(r, /SYSTEM_MESSAGE.*NESTED/);
       await r.waitScreenGone(/subagent\(s\)/);
     }),
     capture("subagent-parallel", "Parallel responses wake the parent after its own turn.", async (r) => {
       const { first, second } = await children(r, verb);
       await first("ALPHA");
       await second("BETA");
-      await observed(r, /SYSTEM_MESSAGE.*ALPHA/);
-      await observed(r, /SYSTEM_MESSAGE.*BETA/);
+      await parentReport(r, /SYSTEM_MESSAGE.*ALPHA/, /SYSTEM_MESSAGE.*BETA/);
+      await r.waitScreenGone(/subagent\(s\)/);
     }),
     capture("subagent-message", "The parent relays a message after the child's first result.", async (r) => {
       await r.submit("Explicitly spawn one subagent with invoke_subagent TypeName self named writer. Its job is to reply with exactly ONE-RESULT. Wait for its response and tell me what it said.");
-      await observed(r, /SYSTEM_MESSAGE.*ONE-RESULT/);
+      await parentReport(r, /SYSTEM_MESSAGE.*ONE-RESULT/);
+      await r.waitScreenGone(/subagent\(s\)/);
       await r.snap("child-done");
       await r.submit("Delegate to the existing writer subagent via send_message. Send the subagent exactly: Reply only SECOND-ROUND. Wait for its response and report.");
-      await observed(r, /SYSTEM_MESSAGE.*SECOND-ROUND/);
+      await parentReport(r, /SYSTEM_MESSAGE.*SECOND-ROUND/);
+      await r.waitScreenGone(/subagent\(s\)/);
     }),
     capture("subagent-resume", "Resume an idle child from a separate process and check for restart side effects.", async (r) => {
       await r.submit("Use invoke_subagent TypeName self to launch a subagent with Role archive. Its only task is to reply ARCHIVED once. Wait for this child to report.");
-      await observed(r, /SYSTEM_MESSAGE.*ARCHIVED/);
+      await parentReport(r, /SYSTEM_MESSAGE.*ARCHIVED/);
       const starts = r.rec.hooks.filter((h) => h.event === "SessionStart");
       const child = starts[1]?.payload.conversationId;
       if (starts.length !== 2 || typeof child !== "string" || !/^[a-f0-9-]{36}$/.test(child) || child === starts[0]?.payload.conversationId) throw new Error("missing completed child");
@@ -198,7 +223,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         "active",
       );
       await r.submit("Stop hold now using manage_subagents kill. Use manage_subagents list to confirm the result and report.");
-      await observed(r, /Successfully killed|Killed roles/);
+      await parentReport(r, /Successfully killed|Killed roles/);
     }),
     capture("question-subagent", "Answer a child's question after the parent turn completes.", async (r) => {
       const mark = r.hookMark();
@@ -213,6 +238,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await r.snap("question");
       r.keys("1");
       await observed(r, /A1: Apple/);
+      await parentReport(r, /SYSTEM_MESSAGE.*Apple/i);
       await r.waitScreenGone(/subagent\(s\)/);
     }),
     ...["permission-subagent", "permission-subagent-allow", "subagent-cancelled"].map((name) =>

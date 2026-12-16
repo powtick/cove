@@ -23,13 +23,13 @@ test("animated file links use the configured lab and leave full workspace replac
 });
 
 test("the separate child resume process uses the recording model and effort", async () => {
-  const agent = record({ ...KIT, background: { ...KIT.background, observed: async () => {} } });
+  const agent = record(KIT);
   const child = "00000000-0000-7000-8000-000000000002";
   const args: string[] = [];
   const run = {
     agent,
     options: { launch: { permissions: "allow" } },
-    rec: { hooks: ["parent", child].map((conversationId) => ({ event: "SessionStart", payload: { conversationId } })) },
+    rec: { hooks: ["parent", child].map((conversationId) => ({ event: "SessionStart", payload: { conversationId } })), until() {} },
     launch() {},
     ready() {},
     snap() {},
@@ -43,4 +43,42 @@ test("the separate child resume process uses the recording model and effort", as
   const scenario = agent.scenarios!.find((s) => s.name === "subagent-resume")!;
   await expect(scenario.run(run)).rejects.toThrow("probe captured");
   expect(args).toEqual(["--conversation", child, "--model", "gemini-4-neon-low", "--print", "Reply only ARCHIVE-RESUMED."]);
+});
+
+test("the child follow-up and exit both wait for the parent's report after delivery", async () => {
+  const agent = record(KIT);
+  const outputs: unknown[] = [];
+  const events: string[] = [];
+  const message = (content: string, label?: string) =>
+    outputs.push({ type: "store_raw", session: "main", record: { channel: "transcript", label, data: { text: JSON.stringify({ type: "SYSTEM_MESSAGE", content }) } } });
+  const stop = (conversationId: string) => outputs.push({ type: "store_raw", session: "main", record: { channel: "hook", label: "Stop", data: { text: JSON.stringify({ conversationId }) } } });
+  const run = {
+    main: "main",
+    agent,
+    options: { launch: { permissions: "allow" } },
+    launch() {},
+    ready() {},
+    snap() {},
+    waitScreenGone() {},
+    submit: () => events.push("submit"),
+    exitOrKill: () => events.push("exit"),
+    rec: {
+      hooks: [{ event: "SessionStart", payload: { conversationId: "parent" } }],
+      outputs,
+      until(_what: string, check: () => boolean) {
+        const reply = events.length === 1 ? "ONE-RESULT" : "SECOND-ROUND";
+        message(reply, "subagent:writer");
+        stop("parent");
+        expect(check()).toBe(false);
+        message(reply);
+        stop("writer");
+        expect(check()).toBe(false);
+        stop("parent");
+        expect(check()).toBe(true);
+        events.push(reply);
+      },
+    },
+  } as unknown as Run;
+  await agent.scenarios!.find((s) => s.name === "subagent-message")!.run(run);
+  expect(events).toEqual(["submit", "ONE-RESULT", "submit", "SECOND-ROUND", "exit"]);
 });
