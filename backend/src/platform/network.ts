@@ -8,6 +8,8 @@ import type { Scheduler } from "./clock.js";
 import type { CommandRunner } from "./process.js";
 
 type Interfaces = Record<string, readonly { address: string; internal: boolean }[] | undefined>;
+// Container and host-only VM links have recognizable names. Ordinary LAN bridges and VPNs can use the same subnets.
+const LOCAL_VIRTUAL_LINK = /^(?:docker_gwbridge|br-[0-9a-f]{12}|veth.*|virbr\d+(?:-nic)?|(?:docker|cni|cni-podman|podman|lxcbr|lxdbr|vboxnet|vmnet|vmenet)\d+)$/i;
 const tailscaleStatus = z.object({
   BackendState: z.literal("Running"),
   Self: z.object({ DNSName: z.string(), TailscaleIPs: z.array(z.string()).optional() }),
@@ -37,7 +39,8 @@ async function magicDns(runner: CommandRunner, ips: Set<string>, os: string): Pr
 
 export async function networkHosts(runner: CommandRunner, interfaces: Interfaces = networkInterfaces(), os: string = platform()): Promise<string[]> {
   const ips = new Set<string>();
-  for (const entries of Object.values(interfaces)) {
+  for (const [name, entries] of Object.entries(interfaces)) {
+    if (LOCAL_VIRTUAL_LINK.test(name)) continue;
     for (const { address, internal } of entries ?? []) {
       if (!internal && InterfaceIpSchema.safeParse(address).success) ips.add(address);
     }
