@@ -6,9 +6,9 @@
 import { describe, expect, test } from "bun:test";
 import { type AgentDefinition, defineAgent, type InputFactories, MAX_HISTORY_DEPTH, pasteAndSubmit, pathWithin, refuse, sentAsMessage, sequence, type TranscriptSource } from "@agent-bridge/adapter";
 import echo from "@agent-bridge/adapter-echo";
-import { RESERVED_CURSOR, Timeline } from "@agent-bridge/bridge";
-import { type PendingInput, rawRecordText, type SessionSummary } from "@agent-bridge/protocol";
-import { screenFromText } from "@agent-bridge/term";
+import { RESERVED_CURSOR, type TerminalSpec, Timeline } from "@agent-bridge/bridge";
+import { type PendingInput, rawRecordText, type SessionSummary, utf8Encode } from "@agent-bridge/protocol";
+import { type ScreenSnapshot, screenFromText } from "@agent-bridge/term";
 
 import { echoScript, MemoryStore, World } from "../src/index.js";
 
@@ -230,6 +230,150 @@ describe("watched directories", () => {
     await world.hook("echo", { event: "Stop", session_id: "n-3" }, id);
     const followed = (await world.store.readRaw(id)).filter((r) => r.label === "watch").map((r) => r.file?.path);
     expect(followed).toEqual([`${shared}/n-3_seg2.jsonl`]);
+  });
+});
+
+describe("terminal output during launch", () => {
+  const term = { writable: true, cols: 80, rows: 24, screen: true };
+  const ready = screenFromText(80, 24, "> ");
+  const paste = "\x1b[?2004h";
+  const probe = "\x1b]7501;?\x07";
+  const first = { input_id: "first", parts: [{ type: "text" as const, text: "hello" }] };
+  const previous = { id: "00000000-0000-7000-8000-000000000015", agent: "echo", agent_version: "1.0.0", native_id: "native", terminal: term };
+
+  // The driver handles each callback synchronously, before its launcher promise resolves.
+  function duringLaunch(launch: (output: (text: string) => void, screen: (snapshot: ScreenSnapshot) => void) => { ok: boolean; terminal?: TerminalSpec }): World {
+    const world: World = new World({
+      adapters: [echo],
+      config: { lifecycle: { agents: [{ id: "echo", version: "1.0.0" }] }, terminal_replay_bytes: 1 },
+      launch: (session) =>
+        launch(
+          (text) => void world.bridge.onTerminalOutput(session, utf8Encode(text)),
+          (snapshot) => void world.bridge.onScreen(session, snapshot),
+        ),
+    });
+    return world;
+  }
+
+  for (const { order, before, after, earlyScreen } of [
+    { order: "early paint", before: paste, earlyScreen: true },
+    { order: "early bytes", before: paste },
+    { order: "split mode", before: "\x1b[?20", after: "04h" },
+    { order: "late paint", after: paste },
+  ]) {
+    test(`${order} sends the first prompt once after the terminal opens`, async () => {
+      const world = duringLaunch((output, screen) => {
+        if (before) output(before);
+        if (earlyScreen) screen(ready);
+        return { ok: true, terminal: term };
+      });
+      const steps: string[] = [];
+      world.bridge.onInput((input) => {
+        if (input.type === "launch_result") steps.push(input.type);
+      });
+      world.bridge.onOutput((output) => {
+        if (output.type === "terminal_write") steps.push(output.type);
+      });
+      const client = await world.connect("writer");
+      await client.call("session/create", { agent: "echo", idempotency_key: "create", first_input: first });
+      const session = world.launches[0]!.session;
+      if (after) await world.output(session, after);
+      if (!earlyScreen) {
+        expect(world.typed(session)).toBe("");
+        await world.screen(session, ready);
+      }
+      expect(world.typed(session)).toBe("\x1b[200~hello\x1b[201~\r");
+      expect(steps).toEqual(["launch_result", "terminal_write", "terminal_write"]);
+      expect(world.errors()).toEqual([]);
+      const output = (await world.store.readTerm(session)).filter((entry) => entry.kind === "output");
+      expect(output.map((entry) => entry.bytes)).toEqual([before, after].flatMap((text) => (text ? [utf8Encode(text)] : [])));
+      expect((await world.store.readRaw(session)).filter((record) => record.channel === "screen").map((record) => record.term_seq)).toEqual([output.at(-1)!.seq]);
+    });
+  }
+
+  test("the latest startup screen and modes govern the first write", async () => {
+    const world = duringLaunch((output, screen) => {
+      screen(ready);
+      output("first paint");
+      screen(screenFromText(80, 24, "> draft"));
+      output(paste);
+      return { ok: true, terminal: term };
+    });
+    const client = await world.connect("writer");
+    await client.call("session/create", { agent: "echo", idempotency_key: "create", first_input: first });
+    const session = world.launches[0]!.session;
+    expect(world.bridge.engine.status(session)?.input_draft).toBe(true);
+    const screens = (await world.store.readRaw(session)).filter((record) => record.channel === "screen");
+    expect(screens.at(-1)?.term_seq).toBe(1);
+    expect(world.typed(session)).toBe("");
+    await world.screen(session, ready);
+    expect(world.typed(session)).toBe("\x1b[200~hello\x1b[201~\r");
+    expect(world.errors()).toEqual([]);
+  });
+
+  test("resume keeps attached clients and honors early busy output beyond the replay window", async () => {
+    const working = "\x1b]7501;state=working\x07";
+    const world = duringLaunch((output, screen) => {
+      output(paste);
+      output(probe + working);
+      screen(ready);
+      return { ok: true, terminal: term };
+    });
+    const session = await world.open(previous);
+    const client = await world.connect("writer");
+    const { channel } = (await client.call("terminal/attach", { session })) as { channel: number };
+    const picture = client.terminal.get(channel)!;
+    await world.bridge.closeSession(session);
+    await client.call("session/resume", { session, idempotency_key: "resume", first_input: first });
+    expect(client.terminal.get(channel)).toBe(picture + paste + probe + working);
+    expect(world.typed(session)).toBe(probe);
+    await world.output(session, "\x1b]7501;state=idle\x07");
+    expect(world.typed(session)).toBe(`${probe}\x1b[200~hello\x1b[201~\r`);
+    expect(world.errors()).toEqual([]);
+  });
+
+  test("resume starts with a fresh terminal after an exited run and a failed launch", async () => {
+    let fail = true;
+    const world = duringLaunch((output, screen) => {
+      if (!fail) return { ok: true, terminal: term };
+      output(paste + probe);
+      screen(ready);
+      return { ok: false };
+    });
+    const client = await world.connect("writer");
+    const session = await world.open(previous);
+    await world.output(session, paste);
+    await world.screen(session, screenFromText(80, 24, "> previous draft"));
+    await world.bridge.closeSession(session);
+    expect(await client.fails("session/resume", { session, idempotency_key: "failed", first_input: first })).toBe("launch_failed");
+    expect(world.typed(session)).toBe("");
+    fail = false;
+    await client.call("session/resume", { session, idempotency_key: "resume", first_input: { ...first, input_id: "second" } });
+    expect(world.typed(session)).toBe("");
+    const { channel } = (await client.call("terminal/attach", { session })) as { channel: number };
+    expect(client.terminal.get(channel)).not.toContain("previous draft");
+    expect(world.bridge.engine.status(session)?.input_draft).toBeUndefined();
+    await world.screen(session, ready);
+    expect(world.typed(session)).toBe("hello\r");
+    expect(world.errors()).toEqual([]);
+  });
+
+  test("a launch without a terminal discards its screen and leaves no writable endpoint", async () => {
+    const world = duringLaunch((output, screen) => {
+      output(paste + probe);
+      screen(ready);
+      return { ok: true };
+    });
+    const session = await world.open(previous);
+    const client = await world.connect("writer");
+    await world.bridge.closeSession(session);
+    await client.call("session/resume", { session, idempotency_key: "resume", first_input: first });
+    expect(world.typed(session)).toBe("");
+    expect(world.bridge.engine.status(session)?.input_draft).toBeUndefined();
+    expect(world.errors()).toEqual([]);
+    await world.output(session, "unowned");
+    await world.screen(session, ready);
+    expect(world.errors()).toEqual(["no_terminal", "no_terminal"]);
   });
 });
 
