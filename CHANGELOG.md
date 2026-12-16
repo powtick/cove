@@ -28,6 +28,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - Creating, resuming or forking a session without a model service fails at once with `agent_unavailable`
   when the agent is not installed or not signed in on that device, before any worktree is created. Cove never
   reuses the calling session's service; pass `--service` to use one.
+- The bridge is verified against Claude Code 2.1.348, Codex 0.177.4 and agy 1.5.31, including Claude Code's
+  lowercase key hints in permission and question prompts and Codex's Plan mode under a wrapped title.
 
 ### Fixed
 
@@ -42,6 +44,18 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - The iPhone app no longer drops its hub connection when one message is over 1 MiB; it accepts messages up
   to the hub's 32 MiB limit.
 - Completed and cleared goals no longer stay above the composer, for every agent.
+- On iPhone, opening a session while the hub connection is not ready no longer leaves the page stuck on
+  "the hub didn't respond": it finishes opening once the connection is back, retries a lost request once, and
+  offers Retry in place when the open really fails.
+- The iPhone app notices a dead hub connection: a failed send drops the connection and reconnects, a socket
+  silent for 40 seconds is replaced, and returning to the foreground checks the connection and redials at once
+  when it is gone.
+- A message with an image sent to a working Claude Code session is delivered instead of staying "sending"
+  and blocking every later message.
+- Stopping a background task in Claude Code 2.1.346 and later works with its lowercase task panel, and a
+  task panel that Cove opened is always closed again.
+- An input the agent took but never acknowledged no longer blocks the queue: after 10 minutes, or as soon as
+  it can no longer match, it is marked unknown (`taken_unmatched`) and the next message is sent.
 
 ## [0.1.2] - 2026-12-15
 
