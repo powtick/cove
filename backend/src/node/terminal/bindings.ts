@@ -84,7 +84,7 @@ export class TerminalBindings {
     live.foreground = record;
     this.sessions.set(record.session, live);
     this.agents.set(record.session, live);
-    return { session: record.session, record, cols: screen.cols, rows: screen.rows, alive: true, firstScreen: screen.picture(), snapshot: screen.snapshot() };
+    return { session: record.session, record, cols: screen.cols, rows: screen.rows, alive: true, firstScreen: new Uint8Array(), snapshot: screen.snapshot() };
   }
 
   async finish(live: LiveTerminal): Promise<void> {
@@ -110,6 +110,7 @@ export class TerminalBindings {
     this.sessions.delete(agent.session);
     this.agents.delete(agent.session);
     live.pendingInput.length = 0;
+    if (live.alive) this.#callbacks.onModes?.(live.session, live.screen.modeBytes("existing"));
     const ended = this.#callbacks.onExited?.(agent.session, { ...(agent.run && { run: agent.run }), ...(live.alive && { shellSession: live.session }) });
     await this.#records.remove(agent.session);
     await ended;

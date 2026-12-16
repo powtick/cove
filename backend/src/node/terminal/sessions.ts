@@ -283,6 +283,11 @@ export class SessionTerminals implements Terminals {
     return this.#bindings.sessions.get(session)?.screen.snapshot();
   }
 
+  modeBytes(session: string): Uint8Array | undefined {
+    const live = this.#bindings.sessions.get(session);
+    return live?.alive && activeRecord(live).session === session ? live.screen.modeBytes("new") : undefined;
+  }
+
   /** What redraws the session's terminal for a client attaching now (ABP `drawTerminal`). */
   picture(session: string): Uint8Array | undefined {
     return this.#bindings.sessions.get(session)?.screen.picture();
@@ -484,9 +489,6 @@ export class SessionTerminals implements Terminals {
   async #resync(live: LiveTerminal, record: TerminalRecord): Promise<void> {
     const screen = new NodeTerminal(record.cols, record.rows);
     await this.#attachAndPaint(live, screen);
-    const previous = live.screen;
-    live.screen = screen;
-    previous.dispose();
     this.#callbacks.onSnapshot?.(activeRecord(live).session, screen.snapshot());
   }
 

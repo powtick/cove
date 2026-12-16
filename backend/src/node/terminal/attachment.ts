@@ -81,9 +81,19 @@ export async function attachAndPaint(
   painting = false;
   ref.current = attachment;
   live.attachment = attachment;
-  await screen.settled();
-  screen.takeReplies();
-  if (screen !== live.screen) screen.setDisplay(live.display);
+  // Finish the paint in the parser queue. A live chunk can be parsed before an awaiting caller resumes.
+  await new Promise<void>((resolve) => {
+    screen.after(() => {
+      screen.takeReplies();
+      if (screen !== live.screen) {
+        live.screen.dispose();
+        live.screen = screen;
+        screen.setDisplay(live.display);
+        callbacks.onModes?.(activeRecord(live).session, screen.modeBytes("existing"));
+      }
+      resolve();
+    });
+  });
   return { attachment, firstScreen: concatBytes(...collected) };
 }
 

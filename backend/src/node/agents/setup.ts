@@ -8,6 +8,7 @@ import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS } from "../../shared/constants.js"
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import { AgentSetupParamsSchema } from "../../shared/schemas/node.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
+import { openTerminalSession } from "../terminal/bridge.js";
 import { exitReason, type ReattachedTerminal, type SessionTerminals } from "../terminal/sessions.js";
 import { AGENT_CATALOG, type AgentDescriptor, type AgentSetupCommand } from "./catalog.js";
 import { type LoginHint, LoginHintScanner } from "./login-hints.js";
@@ -127,7 +128,7 @@ export class AgentSetupManager {
         allowImmediateExit: true,
       });
 
-      await bridge.openSession({
+      await openTerminalSession(bridge, this.#terminals, {
         id: sessionId,
         agent: "shell",
         source: "terminal",
@@ -136,11 +137,7 @@ export class AgentSetupManager {
         terminal: { writable: true, cols: started.cols, rows: started.rows, screen: true },
       });
 
-      if (started.firstScreen.length > 0) {
-        await bridge.onTerminalOutput(sessionId, started.firstScreen);
-        await bridge.onScreen(sessionId, started.snapshot);
-        this.onOutput(sessionId, started.firstScreen);
-      }
+      if (started.alive) await bridge.onScreen(sessionId, this.#terminals.snapshot(sessionId) ?? started.snapshot);
 
       this.#prober.refreshSetupOverlay();
       this.#log.info("agent_setup_started", { session: sessionId, agent, kind, pid: started.pid });
@@ -179,7 +176,8 @@ export class AgentSetupManager {
 
     const descriptor = this.#catalog[setup.agent];
     const run = terminal.record.run ?? `${terminal.session}.1`;
-    await bridge.openSession({
+    if (terminal.firstScreen.length > 0) this.onOutput(terminal.session, terminal.firstScreen);
+    await openTerminalSession(bridge, this.#terminals, {
       id: terminal.session,
       agent: "shell",
       source: "terminal",
@@ -188,10 +186,6 @@ export class AgentSetupManager {
       terminal: { writable: true, cols: terminal.cols, rows: terminal.rows, screen: true },
     });
     await bridge.onTerminalResized(terminal.session, terminal.cols, terminal.rows);
-    if (terminal.firstScreen.length > 0) {
-      await bridge.onTerminalOutput(terminal.session, terminal.firstScreen);
-      this.onOutput(terminal.session, terminal.firstScreen);
-    }
     await this.#terminals.settled(terminal.session);
     await bridge.onScreen(terminal.session, this.#terminals.snapshot(terminal.session) ?? terminal.snapshot);
     this.#prober.refreshSetupOverlay();

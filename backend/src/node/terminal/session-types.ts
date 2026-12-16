@@ -54,6 +54,8 @@ export interface ReattachedTerminal {
 
 export interface TerminalSessionCallbacks {
   readonly onOutput?: (session: string, bytes: Uint8Array, snapshot: ScreenSnapshot) => void;
+  /** A different stream or foreground now supplies the terminal's input modes. */
+  readonly onModes?: (session: string, bytes: Uint8Array) => void;
   readonly onResized?: (session: string, cols: number, rows: number, snapshot: ScreenSnapshot) => void;
   /** The screen was rebuilt from the host's paint (after its restart); no output was forwarded for it. */
   readonly onSnapshot?: (session: string, snapshot: ScreenSnapshot) => void;

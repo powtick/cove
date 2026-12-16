@@ -11,6 +11,7 @@ import { TERMINAL_HOST_TIMEOUT_MS } from "../../shared/constants.js";
 import type { CliHookRequest } from "../../shared/schemas/cli-socket.js";
 import type { AgentDescriptor } from "../agents/catalog.js";
 import type { NodeLauncher } from "../launcher/launcher.js";
+import { openTerminalSession } from "../terminal/bridge.js";
 import type { TerminalSessionRecord } from "../terminal/records.js";
 import { sameProgram } from "../terminal/session-types.js";
 import type { ReattachedTerminal, SessionTerminals } from "../terminal/sessions.js";
@@ -217,7 +218,7 @@ export class TerminalTakeover {
       ...(tree && { branch: tree.branch, worktree: { id: tree.id, name: tree.name, primary: tree.main } }),
     };
     const terminal = { cols, rows, screen: true, writable: true as const };
-    await bridge.openSession({
+    await openTerminalSession(bridge, this.#options.terminals, {
       id: session,
       agent,
       source: "terminal",
@@ -238,7 +239,6 @@ export class TerminalTakeover {
     };
     await bridge.takeOverTerminal(session, { native_id: bridge.engine.session(session)?.native?.id ?? native_id, run, terminal, ext: { [COVE_EXT]: stamp } });
     if (!reattach) launcher.trackSessionCwd(session, cwd, record.workspace_id, record.subdir, run);
-    if (attached.firstScreen.length) await bridge.onTerminalOutput(session, attached.firstScreen);
     await bridge.onScreen(session, this.#options.terminals.snapshot(session) ?? attached.snapshot);
   }
 }
