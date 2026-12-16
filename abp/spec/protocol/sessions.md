@@ -33,7 +33,7 @@ The type is `Session` ([`schema/Session.json`](../../schema/Session.json)). The 
 | `resumable` | The bridge | The session can be resumed with `session/resume` after its process ended (`bridge.lifecycle@1`). |
 | `queue_paused` | The bridge | The bridge's input queue is paused; `input_id` identifies a retryable failure or uncertain send holding the queue. Resume with `input/resume` or wait for a late confirmation. `reason` is `interrupted`, `send_failed`, `delivery_unknown`, `restarted` or `exited` (open) ([input.md](input.md)). |
 | `capabilities` | The bridge | The session capabilities in effect. Always within what the adapter declares: a session may narrow them, never widen them. The map is replaced whole when it changes. |
-| `withheld` | The bridge | Capabilities the session does not offer, each with `reasons` (open: `not_supported_by_agent`, `untested_version`, `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …) and an optional `message` for people ("available once the hook is installed"). |
+| `withheld` | The bridge | Capabilities the session does not offer, each with `reasons` (open: `not_supported_by_agent`, `version_unknown`, `untested_version`, `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …) and an optional `message` for people ("available once the hook is installed"). |
 | `updated_at` | The bridge | The last change of the session object. |
 | `last_activity_at` | The bridge | The last activity with content (a new item, a turn change); lists sort by it. It equals `created_at` until there is any. |
 | `archived_at` | The bridge | When the session was archived with `session/set_meta`. Absent means not archived. |
@@ -197,7 +197,7 @@ Parameters: `session`, `ext`, `idempotency_key` (required).
 - Only for external sessions (`origin.kind: "external"`), which are read-only while someone else's process runs them; any other session gets `invalid_target`. It also needs `bridge.lifecycle@1`, because the product starts the new process.
 - While the external process runs, or while the bridge cannot tell (`presence: "unknown"`): `already_live`. The product may separately attach the running agent's terminal through [bridge.terminal_takeover@1](../capabilities/bridge.terminal_takeover@1.yaml).
 - Once it has exited, adopting works like `session/resume`. The product starts a new run with the same session id and the permission mode from `Session.config` if known. After that the session is writable.
-- While observed, the session's agent version is unknown to the bridge (`agent.support: "untested"`). The adopted run is the version installed here, as `bridge.lifecycle@1` lists it in `agents`, and the session's capabilities are resolved for that version.
+- While observed, the session's agent version is unknown to the bridge (`agent.support: "untested"`). Withheld writes include the reason `version_unknown`. The adopted run uses the installed version listed in `bridge.lifecycle@1`'s `agents`, and the bridge resolves the session's capabilities for that version.
 - `ext` goes to the product with `launch`. The result is `{ session }`.
 
 ### `sessions/import`

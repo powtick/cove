@@ -7,11 +7,11 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import type { CaseExpectations } from "@agent-bridge/conformance";
+import { blankSession, type CaseExpectations, emptySnapshot } from "@agent-bridge/conformance";
 
 import { ROOT } from "./node-fs.js";
 import { upgradeCheck, versions } from "./upgrade/check.js";
-import { screenShapeOf } from "./upgrade/shape.js";
+import { screenShapeOf, stateShape } from "./upgrade/shape.js";
 
 const AGENT = "claude-code";
 /** The newest fixture set, as the SOP keeps one and deletes the one it replaces. */
@@ -241,6 +241,16 @@ test("a new hook event and payload field are differences with their line", async
   expect(report.verdict).toBe("needs_review");
   expect(report.differences.some((d) => d.check === "hook_event" && d.summary.includes("AbpProbe"))).toBe(true);
   expect(report.differences.some((d) => d.check === "hook_field" && d.summary.includes("AbpProbe.abp_probe"))).toBe(true);
+});
+
+test("the state shape ignores unknown and untested versions but keeps other withheld reasons", () => {
+  const session = blankSession("s", "terminal", { id: AGENT, support: "untested" });
+  const shape = (...reasons: string[]) => stateShape(emptySnapshot({ ...session, withheld: [{ capability: "session.prompt@1", reasons }] }));
+  const external = shape("external_session");
+  expect(shape("external_session", "version_unknown")).toEqual(external);
+  expect(shape("external_session", "untested_version")).toEqual(external);
+  expect(shape("external_session", "unsupported_version")).not.toEqual(external);
+  expect(shape("version_unknown")).not.toEqual(external);
 });
 
 test("a changed tool name in the records is a state shape difference", async () => {

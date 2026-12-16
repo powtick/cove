@@ -3,10 +3,10 @@
 
 import Foundation
 
-/// How well the adapter supports this agent version: `supported` (tested), `untested` (in the
-/// supported range but not tested, or unknown: bridged read-only), `unsupported` (outside the
-/// range: bridged read-only). Open enum: unknown values must be accepted and kept. Values starting
-/// with `_` are reserved for extensions. Unknown values are treated as `untested`.
+/// How well the adapter supports this agent version: `supported` (tested), `untested` (in range but
+/// not tested, or unknown), `unsupported` (outside the range). Check the session capabilities for
+/// write access. Open enum: unknown values must be accepted and kept. Values starting with `_` are
+/// reserved for extensions. Unknown values are treated as `untested`.
 public struct SupportLevel: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
     public var rawValue: String
 

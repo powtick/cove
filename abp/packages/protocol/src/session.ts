@@ -22,7 +22,7 @@ export const SUPPORT_LEVELS = ["supported", "untested", "unsupported"] as const;
 export type SupportLevel = OpenEnum<(typeof SUPPORT_LEVELS)[number]>;
 export const SupportLevelSchema = openEnum(
   SUPPORT_LEVELS,
-  "How well the adapter supports this agent version: `supported` (tested), `untested` (in the supported range but not tested, or unknown: bridged read-only), `unsupported` (outside the range: bridged read-only).",
+  "How well the adapter supports this agent version: `supported` (tested), `untested` (in range but not tested, or unknown), `unsupported` (outside the range). Check the session capabilities for write access.",
   "untested",
 );
 
@@ -113,7 +113,7 @@ export const WithheldCapabilitySchema = z
     reasons: z
       .array(z.string())
       .describe(
-        "Reason names (open): `not_supported_by_agent`, `untested_version`, `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …",
+        "Reason names (open): `not_supported_by_agent`, `version_unknown`, `untested_version`, `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …",
       ),
     message: z.string().optional().describe('For people ("available once the hook is installed").'),
   })

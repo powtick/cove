@@ -44,6 +44,16 @@ struct ComposerStrip<Top: View>: View {
     }
 }
 
+extension SessionPromptRestriction {
+    var sentence: String {
+        switch self {
+        case .versionUnknown: String(localized: "Read-only. The agent version could not be identified.")
+        case .untestedVersion: String(localized: "Read-only. This agent version has not been tested.")
+        case .readOnly: String(localized: "This session is read-only")
+        }
+    }
+}
+
 extension ComposerBlock {
     /// states.md §2: the one sentence, said in the bottom area only.
     var sentence: String {

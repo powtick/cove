@@ -93,7 +93,7 @@ Clients decide what to offer from capabilities only; the agent's name is for dis
 { "session.prompt@1": {}, "session.steering@1": { "joins": "immediate" }, "terminal.view@1": {} }
 ```
 
-- The key is `capability.id@major`; the value holds its parameters. A capability that is not offered is absent. A session lists the session capabilities it does not offer in `Session.withheld`, with reasons (`not_supported_by_agent`, `untested_version`, `hook_missing`, `read_only_terminal`, …).
+- The key is `capability.id@major`; the value holds its parameters. A capability that is not offered is absent. A session lists the session capabilities it does not offer in `Session.withheld`, with reasons (`not_supported_by_agent`, `version_unknown`, `untested_version`, `hook_missing`, `read_only_terminal`, …).
 - Bridge capabilities (`bridge.sessions@1`, `bridge.lifecycle@1`, `bridge.import@1`, `bridge.hosts@1`, `bridge.hosted_store@1`) are in the `initialize` result; session capabilities are in `Session.capabilities` and may change during the session; clients declare in `initialize` what they can consume (`session.status@1`, `stream.delta@1`).
 - A method whose capability is absent fails with `capability_missing`.
 
@@ -107,7 +107,7 @@ Every capability has a [card](spec/capabilities/) listing its parameters, method
 | Protocol | `2027-03-01` (release date; `draft` for now) | Client and bridge, once, in `initialize` |
 | Capability | `session.steering@1`, card `1.2.0` | Clients, through the capability map |
 
-Within a major version things are only added. Agent versions are known only to adapters: an untested agent version is still bridged, with every capability that writes to the agent withheld. Details in [`spec/versioning.md`](spec/versioning.md).
+Within a major version things are only added. Adapters interpret agent versions. By default the bridge withholds writes for unknown and untested versions. Products can opt into writes for known untested versions in the supported range. Details in [`spec/versioning.md`](spec/versioning.md).
 
 ## Using the SDK
 

@@ -92,7 +92,7 @@ ABP does the logic; the product does the I/O. No package starts a process, opens
   - **client**: what a client says in `initialize` it can consume; the bridge degrades what it sends on that connection.
 - Clients decide behavior from capabilities only. `agent.id` is for display.
 - A method whose capability is absent fails with `capability_missing`; the bridge never tries something close instead.
-- A capability an agent cannot offer is not declared. It appears in `Session.withheld` with reason names such as `not_supported_by_agent`, `untested_version` or `hook_missing`.
+- A capability an agent cannot offer is not declared. It appears in `Session.withheld` with reason names such as `not_supported_by_agent`, `version_unknown`, `untested_version` or `hook_missing`.
 
 ## Unknown fields and values
 

@@ -155,12 +155,13 @@ function sessionCapsOf(caps: Capabilities): SessionCaps {
   };
 }
 
-export type PromptBlock = "untested_version" | "unsupported_version" | "read_only";
+export type PromptBlock = "version_unknown" | "untested_version" | "unsupported_version" | "read_only";
 
 /** A capability withheld at run time disables sending, not the history or the chat face. */
 export function promptBlockOf(session: AbpSession): PromptBlock | undefined {
   if (supports(session.capabilities, "session.prompt", 1)) return undefined;
   const reasons = session.withheld?.find((c) => c.capability === "session.prompt@1")?.reasons ?? [];
+  if (reasons.includes("version_unknown")) return "version_unknown";
   if (reasons.includes("untested_version")) return "untested_version";
   if (reasons.includes("unsupported_version")) return "unsupported_version";
   return "read_only";

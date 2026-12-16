@@ -42,7 +42,8 @@ Reason names are an open set; a client shows an unknown one as plain "not availa
 | Reason | Meaning |
 | --- | --- |
 | `not_supported_by_agent` | The adapter does not declare the capability, has no step machine for the input it needs, or turns it off for this agent version: this agent cannot do it. |
-| `untested_version` | The agent version is in the supported range but was not tested, or is unknown, so write capabilities are narrowed away; also when the declaration's own version range leaves this version out. |
+| `version_unknown` | The bridge has no version for a versioned agent form. It withholds writes and capabilities with their own version range even when `allow_untested_writes` is on. |
+| `untested_version` | For a known version within the adapter's supported range, the default policy withholds writes if the version is untested. A capability whose own version range excludes that version gets the same reason. |
 | `unsupported_version` | The agent version is outside the supported range; write capabilities are narrowed away. |
 | `hook_missing` | A hook the capability needs is not installed. |
 | `hold_disabled` | The hook is installed, but the bridge may not hold it for a remote answer (`permission_hold` is off, or the adapter gives no hold budget). |

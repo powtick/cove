@@ -43,17 +43,17 @@ Each adapter's `defineAgent` call has a `manifest` (a facet may override it for 
 
 Each terminal facet says where the version comes from (`version`): `launch` (the product finds it out before launching and passes `agent_version`), `transcript` (a field of the session record, reported by the decoder), `screen` (read by the screen parser), or `none` (a program whose version does not matter, such as a plain shell; always treated as tested). When the version becomes known during a session, its capabilities are resolved again.
 
-Resolving a version (`resolveProfile`) gives a status and a policy:
+Resolving a version (`resolveProfile`) gives a status and the following default policy.
 
 | Version | Status | Session |
 | --- | --- | --- |
 | in `supported` and in `tested` | `supported` | every declared capability the session meets |
 | in `supported` but not tested | `untested` | bridged; every capability that writes to the agent is withheld, listed in `Session.withheld` with reason `untested_version` |
-| unknown | `untested` | as above (diagnostic `version_unknown`) |
+| unknown | `untested` | the bridge withholds write capabilities with reason and diagnostic `version_unknown` |
 | outside `supported`, or no `supported` range | `unsupported` | bridged; every capability that writes to the agent is withheld with reason `unsupported_version` |
 
 A capability counts as writing to the agent when its requirements include `terminal.write`, `agent.link`, an `input:*` step machine or `agent.launch`, which starts the agent again as a fork does (for a choice of requirement groups, the group the session comes closest to meeting). Read-only capabilities (the timeline, viewing the terminal, the session list) stay. A declaration may also name its own `versions` range; outside it, or while the version is unknown, the capability is withheld with the same reasons.
 
-With `strict_tested_only` in the bridge configuration, the bridge refuses to open a session whose status is not `supported` (diagnostic `session_refused`).
+With `allow_untested_writes`, a known version in the supported range can write even when untested. Its support level and `untested_version` diagnostic stay the same. An unknown version stays read-only. With `strict_tested_only`, the bridge refuses to open a session whose status is not `supported` (diagnostic `session_refused`).
 
 The details are in [adapter.md](adapter.md#manifests-and-the-version-policy).

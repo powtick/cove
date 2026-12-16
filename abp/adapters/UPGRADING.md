@@ -81,7 +81,7 @@ Exit code **0** means `clean`, **1** `needs_review`, **2** `blocked`. The comman
 - For a complete recording, the capability cases compare the proposed tested release with `adapters/<agent>/test/cases.json`. The runner adds just that release to an in-memory copy of the terminal manifest. All other versions retain their normal policy, including the read-only and strict-mode negative cases. Replay and the supported-range checks still use the installed adapter.
 - The `--help` options, when both recordings have `help.txt`. A baseline without one leaves this check unavailable; the new recording's `help.txt` gives the next baseline its copy.
 
-Normalized away: ids, timestamps, durations, token counts, model free text and scrubbed paths, and the version's support status and `untested_version` reason (they say which list the version is on, not how the agent behaves).
+The comparison omits ids, timestamps, durations, token counts, model free text and scrubbed paths. It also omits the version's support status and the `version_unknown` and `untested_version` reasons. It still compares the withheld capabilities and all other reasons, including `unsupported_version`.
 
 ### What only the agent can judge
 

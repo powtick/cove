@@ -64,7 +64,7 @@ public struct Profile: Codable, Hashable, Sendable {
 
     public struct Withheld: Codable, Hashable, Sendable {
         public var capability: String
-        /// Reason names (open): `not_supported_by_agent`, `untested_version`,
+        /// Reason names (open): `not_supported_by_agent`, `version_unknown`, `untested_version`,
         /// `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`,
         /// `external_session`, `condition_failed`, …
         public var reasons: [String]

@@ -6,8 +6,9 @@ import Foundation
 /// A capability the session does not offer, and why.
 public struct WithheldCapability: Codable, Hashable, Sendable {
     public var capability: String
-    /// Reason names (open): `not_supported_by_agent`, `untested_version`, `unsupported_version`,
-    /// `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …
+    /// Reason names (open): `not_supported_by_agent`, `version_unknown`, `untested_version`,
+    /// `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`,
+    /// `external_session`, `condition_failed`, …
     public var reasons: [String]
     /// For people ("available once the hook is installed").
     public var message: String?
