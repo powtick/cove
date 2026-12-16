@@ -49,6 +49,7 @@ import {
   type JsonObject,
   type JsonValue,
   jsonEqual,
+  knownItemBody,
   millisFromTimestamp,
   type Question,
   type RawData,
@@ -95,7 +96,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.8";
+export const DECODER_VERSION = "1.3.9";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -214,6 +215,25 @@ interface AgentRec {
   buffered: RawRecord[];
   /** Launched by a slash command (a forked skill), not by a tool call. */
   skill?: string;
+}
+
+/** Claude Code reports a category in `error` and the explanation separately. Later reports can fill in missing details. */
+function apiError(data: JsonObject, text: string | undefined, previous?: Turn["error"]): NonNullable<Turn["error"]> {
+  const detail = obj(data.error);
+  const raw = str(data.error)?.trim();
+  const code = str(data.apiErrorType) ?? str(data.error_type) ?? str(detail?.type) ?? raw;
+  const fallback = "The API request failed.";
+  const description = text?.trim() || str(detail?.message)?.trim() || raw;
+  const bareCode = description && /^[\w.-]+$/.test(description) && (description === raw || description === code || description.includes("_"));
+  let message = description && !bareCode ? description : fallback;
+  if (previous && previous.message !== fallback && (message === fallback || previous.message.length >= message.length)) message = previous.message;
+
+  let name = previous?.name ?? "api_error";
+  if (code === "overloaded" || code === "overloaded_error") name = "overloaded";
+  else if (code === "authentication_error" || code === "authentication_failed" || code === "auth") name = "auth";
+  else if (code === "billing_error" || code === "usage_limit" || /\b(?:quota|usage limit|credit balance is too low)\b/i.test(message)) name = "usage_limit";
+  else if (code === "rate_limit" || code === "rate_limit_error" || code === "rate_limited") name = "rate_limited";
+  return { name, message };
 }
 
 /** What a plan approval option means beyond its kind: the mode it enters, or that it needs a text. */
@@ -401,8 +421,8 @@ class ClaudeDecoder implements Decoder {
     this.#core.working(evidence, this.#tracker.current?.id);
   }
 
-  #idle(evidence: string): void {
-    this.#core.idle(evidence);
+  #idle(evidence: string, error = this.#core.state.error): void {
+    this.#core.setState({ activity: "idle", evidence, ...(error && { error }) });
   }
 
   #hookQuiet(now: number): boolean {
@@ -478,7 +498,7 @@ class ClaudeDecoder implements Decoder {
     }
     this.#typed = [];
     this.#core.out.setStatus({ activity_detail: null });
-    this.#idle(evidence);
+    this.#idle(evidence, fields.error);
   }
 
   /** Changes a turn, running or ended. */
@@ -737,8 +757,11 @@ class ClaudeDecoder implements Decoder {
         return this.#permissionDenied(record, payload, at);
       case "Stop":
         return this.#stop(payload, at);
-      case "StopFailure":
-        return this.#stopFailure(record, payload, at);
+      case "StopFailure": {
+        const prompt = str(payload.prompt_id);
+        const turn = prompt !== undefined && prompt !== this.#pending?.prompt ? this.#byPrompt.get(prompt) : undefined;
+        return this.#reportApiError(record, at, payload, str(payload.last_assistant_message), turn);
+      }
       case "SubagentStart":
         return this.#subagentStart(payload, at, record.seq);
       case "SubagentStop":
@@ -1590,12 +1613,34 @@ class ClaudeDecoder implements Decoder {
     else this.#idle("hook");
   }
 
-  #stopFailure(record: RawRecord, payload: JsonObject, at: string): void {
-    const turn = this.#turnFor(record, at);
-    const name = str(payload.error_type) ?? str(obj(payload.error)?.type) ?? "api_error";
-    const message = str(payload.error) ?? str(obj(payload.error)?.message) ?? str(payload.last_assistant_message) ?? "The turn ended with an error.";
-    this.#core.put(this.#core.newItem(`error-${record.seq}`, turn, { kind: "system" }, { type: "error", name, message } as ItemBody, message, record, at));
-    this.#endTurn(at, "failed", "hook", { stop_reason: "error", error: { name, message } });
+  /** The hook, transcript and OSC report can arrive in any order, even after the first one ended the turn. */
+  #reportApiError(record: RawRecord, at: string, data: JsonObject, text: string | undefined, turn?: string): void {
+    turn ??= (this.#core.state.error ? this.#order.at(-1) : undefined) ?? this.#turnFor(record, at);
+    const turnError = this.#rec(turn)?.turn.error;
+    const transient = record.channel === "transcript" && data.apiErrorIsTransient === true;
+    if (transient && turnError) return;
+    const id = `error-${turn}`;
+    const known = this.#core.items.get(id);
+    // Until the agent stops, only the item carries the explanation for a retry.
+    const priorBody = known && knownItemBody(known.body);
+    const error = apiError(data, text, turnError ?? (priorBody?.type === "error" ? priorBody : undefined));
+    const body: ItemBody = { type: "error", ...error, ...(transient && { ends_turn: false }) };
+    if (!jsonEqual(known?.body, body) || (record.channel === "transcript" && known?.source.channel !== "transcript")) {
+      const source = this.#core.source(record, [...(known?.source.records ?? []), record.seq]);
+      if (known?.source.channel === "transcript") source.channel = "transcript";
+      this.#core.put(this.#core.newItem(id, turn, { kind: "system" }, body, error.message, record, known?.created_at ?? at, { source }));
+    }
+    if (transient) return;
+
+    const fields = { stop_reason: "error", error };
+    if (this.#tracker.current?.id === turn) {
+      this.#doneAt = undefined;
+      return this.#endTurn(at, "failed", record.channel, fields);
+    }
+    this.#updateTurn(turn, { status: "failed", ...fields });
+    // Late evidence for an earlier turn must not stop a new prompt.
+    if (this.#order.at(-1) !== turn || this.#pending) return;
+    this.#idle(record.channel === "hook" ? "hook" : (this.#core.state.evidence ?? record.channel), error);
   }
 
   // ------------------------------------------------------------------ session record lines
@@ -1757,8 +1802,7 @@ class ClaudeDecoder implements Decoder {
     this.#configure({ ...(model && model !== "<synthetic>" ? { model } : {}), ...(effort ? { effort } : {}) });
     if (line.isApiErrorMessage === true) {
       const text = blocks.map((b) => str(b.text) ?? "").join("\n");
-      this.#core.put(this.#core.newItem(uuid, turn, { kind: "system" }, { type: "error", name: "api_error", message: text, ends_turn: false } as ItemBody, text, record, at));
-      return;
+      return this.#reportApiError(record, at, line, text, turn);
     }
     blocks.forEach((block, index) => {
       const id = index === 0 ? uuid : `${uuid}#${index}`;
@@ -2108,6 +2152,10 @@ class ClaudeDecoder implements Decoder {
     const fields = new Map(text.split(":").map((part) => [part.slice(0, part.indexOf("=")), part.slice(part.indexOf("=") + 1)] as const));
     const state = fields.get("state") ?? record.label ?? "";
     const at = record.observed_at ?? EPOCH;
+    const now = millisFromTimestamp(at);
+    const quiet = this.#hookQuiet(now);
+    // OSC has no prompt id. A report observed before the next prompt belongs to the previous turn.
+    if (state === "error" && (!quiet || now < millisFromTimestamp(this.#pending?.at) || now < millisFromTimestamp(this.#tracker.current?.started_at))) return;
     const encoded = fields.get("msg");
     let message: string | undefined;
     if (encoded !== undefined) {
@@ -2120,12 +2168,13 @@ class ClaudeDecoder implements Decoder {
     }
     if ((state === "working" || state === "blocked") && message) this.#core.out.setStatus({ activity_detail: { text: shorten(message, 160), since: at } });
     else if (state !== "blocked") this.#core.out.setStatus({ activity_detail: null });
-    const now = millisFromTimestamp(at);
-    if (!this.#hookQuiet(now)) return;
+    if (!quiet) return;
     // No hooks (or silent ones): OSC 7501 says what the agent does.
     if (state === "working") {
       this.#doneAt = undefined;
       this.#working("osc");
+    } else if (state === "error") {
+      this.#reportApiError(record, at, {}, message);
     } else if (state === "done") this.#doneAt = now + DONE_QUIET_MS;
     else if (state === "idle") {
       this.#doneAt = undefined;

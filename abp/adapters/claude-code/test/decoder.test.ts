@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { decoderName, recordObject, resolveProfile } from "@agent-bridge/adapter";
 import { blankSession, decodeSnapshot, World } from "@agent-bridge/conformance";
-import { type RawRecord, RawRecordSchema, rawRecordText, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
+import { base64Encode, type RawRecord, RawRecordSchema, rawRecordText, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { ATTACHMENT_TYPES, claudeCode, commands, HOOK_EVENTS, history, LINE_TYPES, parseScreen, RECORD_WAIT_MS, SYSTEM_SUBTYPES } from "../src/index.js";
@@ -256,6 +256,176 @@ describe("hooks first, the record after", () => {
     const snapshot = decode(raw("edit-resend"));
     const texts = snapshot.items.flatMap((i) => (i.body.type === "user_message" ? [(i.body as { text: string }).text] : []));
     expect(texts).toEqual(["Reply with exactly: first", "Reply with exactly: edited"]);
+  });
+});
+
+describe("Claude Code API errors", () => {
+  const message =
+    "API Error: Request rejected (429) · upstream account quota usage limit has been reached; an account becomes available again at 10:43 UTC (in 48m)（额度已用完，约 18:43 北京时间恢复）";
+  const error = { name: "usage_limit", message };
+  const hook = { hook_event_name: "StopFailure", error: "rate_limit", last_assistant_message: message };
+  const assistant = {
+    type: "assistant",
+    uuid: "failure",
+    isApiErrorMessage: true,
+    error: "rate_limit",
+    apiErrorStatus: 429,
+    apiErrorType: "rate_limit_error",
+    apiErrorIsTransient: false,
+    message: { model: "<synthetic>", stop_reason: "stop_sequence", content: [{ type: "text", text: message }] },
+  };
+  const failure: RawRecord = { seq: 9381, channel: "hook", data: { text: JSON.stringify(hook) } };
+  const bare = { ...failure, data: { text: JSON.stringify({ hook_event_name: "StopFailure", error: "rate_limit" }) } };
+  const line: RawRecord = { seq: 9383, channel: "transcript", data: { text: JSON.stringify(assistant) } };
+  const transient = { ...line, data: { text: JSON.stringify({ ...assistant, apiErrorIsTransient: true }) } };
+  const osc: RawRecord = { seq: 9444, channel: "osc", data: { text: `state=error:app=claude-code:msg=${base64Encode(utf8Encode(message))}` } };
+  const retry: RawRecord = { seq: 9445, channel: "hook", label: "UserPromptSubmit", data: { text: JSON.stringify({ prompt_id: "next", prompt: "Try again" }) } };
+  const retryAt = "2026-12-16T09:54:34.000Z";
+  const retryLine: RawRecord = {
+    seq: 9445,
+    channel: "transcript",
+    observed_at: retryAt,
+    data: { text: JSON.stringify({ type: "user", parentUuid: "failure", uuid: "next", message: { content: "Try again" } }) },
+  };
+
+  test("StopFailure reports the full quota message and fails the turn", () => {
+    const { session, turns, items } = decode([failure]);
+    expect(session.state.error).toEqual(error);
+    expect(session.state).toMatchObject({ activity: "idle", evidence: "hook" });
+    expect(turns).toMatchObject([{ status: "failed", stop_reason: "error", error }]);
+    expect(items).toMatchObject([{ body: { type: "error", ...error }, fallback: message }]);
+  });
+
+  test("a non-transient transcript error alone stops the turn", () => {
+    const { session, turns, items } = decode([line]);
+    expect(session.state.error).toEqual(error);
+    expect(session.state).toMatchObject({ activity: "idle", evidence: "transcript" });
+    expect(turns).toMatchObject([{ status: "failed", stop_reason: "error", error }]);
+    expect(items.map((i) => i.body)).toEqual([{ type: "error", ...error }]);
+  });
+
+  test("an OSC error without hooks survives an idle report", () => {
+    const idle: RawRecord = { seq: 9445, channel: "osc", data: { text: "state=idle:app=claude-code" } };
+    const { session, turns, items } = decode([osc, idle]);
+    expect(session.state.error).toEqual(error);
+    expect(session.state).toMatchObject({ activity: "idle", evidence: "osc" });
+    expect(turns).toMatchObject([{ status: "failed", error }]);
+    expect(items.map((i) => i.body)).toEqual([{ type: "error", ...error }]);
+  });
+
+  test("a fresh hook takes precedence over an OSC error", () => {
+    const { session, turns, items } = decode([
+      { ...retry, observed_at: retryAt },
+      { ...osc, seq: 9446, observed_at: "2026-12-16T09:54:35.000Z" },
+    ]);
+    expect(session.state.error).toBeUndefined();
+    expect(turns.map((t) => t.status)).toEqual(["running"]);
+    expect(items.map((i) => i.body.type)).toEqual(["user_message"]);
+  });
+
+  test("a new transcript prompt clears the error without a hook", () => {
+    const { session } = decode([line, retryLine]);
+    expect(session.state.activity).toBe("working");
+    expect(session.state.error).toBeUndefined();
+  });
+
+  test("an OSC error observed before a running or pending retry cannot stop it", () => {
+    const late = { ...osc, seq: 9446, observed_at: "2026-12-16T09:54:33.332Z" };
+    for (const start of [retryLine, { ...retry, observed_at: retryAt }]) {
+      const { session, turns, items } = decode([line, start, late]);
+      expect(session.state.error).toBeUndefined();
+      expect(turns.map((t) => t.status)).toEqual(["failed", "running"]);
+      expect(items.filter((i) => i.body.type === "error").map((i) => i.turn)).toEqual([turns[0]!.id]);
+    }
+    const current = decode([line, retryLine, { ...late, observed_at: retryAt }]);
+    expect(current.turns.map((t) => t.status)).toEqual(["failed", "failed"]);
+  });
+
+  test("the hook, transcript and OSC report describe a single failure in any order", () => {
+    for (const records of [
+      [failure, line, osc],
+      [failure, osc, line],
+      [line, failure, osc],
+      [line, osc, failure],
+      [osc, failure, line],
+      [osc, line, failure],
+    ]) {
+      const { session, turns, items } = decode(records.map((r, index) => ({ ...r, seq: index + 1 })));
+      expect(session.state.error).toEqual(error);
+      expect(turns).toHaveLength(1);
+      expect(turns[0]).toMatchObject({ status: "failed", error });
+      expect(items.map((i) => i.body)).toEqual([{ type: "error", ...error }]);
+      expect(items[0]?.source.channel).toBe("transcript");
+    }
+  });
+
+  test("UserPromptSubmit clears the error and a second rejection belongs to the new turn", () => {
+    const records = [failure, line, retry];
+    const { session } = decode(records);
+    expect(session.state.activity).toBe("working");
+    expect(session.state.error).toBeUndefined();
+    const again = decode([...records, { ...failure, seq: 9446 }]);
+    expect(again.session.state.error).toEqual(error);
+    expect(again.turns.map((t) => t.status)).toEqual(["failed", "failed"]);
+    expect(again.items.filter((i) => i.body.type === "error").map((i) => i.turn)).toEqual(again.turns.map((t) => t.id));
+  });
+
+  test("a code alone is never the message and a later transcript supplies the missing detail", () => {
+    const first = decode([bare]);
+    expect(first.session.state.error).toEqual({ name: "rate_limited", message: "The API request failed." });
+    const after = decode([bare, line]);
+    expect(after.session.state.error).toEqual(error);
+    expect(after.turns).toMatchObject([{ error }]);
+    expect(after.items.map((i) => i.body)).toEqual([{ type: "error", ...error }]);
+    expect(after.items[0]?.source.records).toEqual([bare.seq, line.seq]);
+  });
+
+  test("late reports identified by the old prompt or its parent leave a retry running", () => {
+    const user: RawRecord = { seq: 9380, channel: "transcript", data: { text: JSON.stringify({ type: "user", uuid: "u", promptId: "first", message: { content: "Hello" } }) } };
+    const lateHook = { ...failure, seq: 9446, data: { text: JSON.stringify({ ...hook, prompt_id: "first" }) } };
+    const lateLine = { ...line, seq: 9446, data: { text: JSON.stringify({ ...assistant, parentUuid: "u" }) } };
+    for (const records of [
+      [user, failure, retry, lateLine],
+      [user, line, retry, lateHook],
+    ]) {
+      const { session, turns, items } = decode(records);
+      expect(session.state.error).toBeUndefined();
+      expect(turns.map((t) => t.status)).toEqual(["failed", "running"]);
+      expect(items.filter((i) => i.body.type === "error").map((i) => i.turn)).toEqual(["first"]);
+    }
+  });
+
+  test("an error object supplies the category and text when the hook has no assistant message", () => {
+    const detail = { type: "overloaded_error", message: "The service is overloaded." };
+    const record = { ...failure, label: "StopFailure", data: { text: JSON.stringify({ error: detail }) } };
+    expect(decode([record]).session.state.error).toEqual({ name: "overloaded", message: detail.message });
+  });
+
+  test("a transient error leaves the turn running while the agent retries", () => {
+    const { session, turns, items } = decode([transient]);
+    expect(session.state.error).toBeUndefined();
+    expect(turns).toMatchObject([{ status: "running" }]);
+    expect(items).toMatchObject([{ body: { type: "error", ends_turn: false, message } }]);
+    const stopped = decode([transient, { ...failure, seq: 9384 }]);
+    expect(stopped.session.state.error).toEqual(error);
+    expect(stopped.items.map((i) => i.body)).toEqual([{ type: "error", ...error }]);
+  });
+
+  test("a bare stop code or short OSC report keeps the transient quota explanation when the turn fails", () => {
+    const short = { ...osc, data: { text: `state=error:app=claude-code:msg=${base64Encode(utf8Encode("Request rejected (429)"))}` } };
+    for (const stop of [{ ...bare, seq: 9384 }, short]) {
+      const { session, turns, items } = decode([transient, stop]);
+      expect(session.state.error).toEqual(error);
+      expect(turns).toMatchObject([{ status: "failed", error }]);
+      expect(items.map((i) => i.body)).toEqual([{ type: "error", ...error }]);
+    }
+  });
+
+  test("an ordinary reply can quote the same error without stopping the turn", () => {
+    const reply = { ...line, data: { text: JSON.stringify({ type: "assistant", message: { content: message } }) } };
+    const { session, items } = decode([reply]);
+    expect(session.state.error).toBeUndefined();
+    expect(items).toMatchObject([{ body: { type: "agent_message", text: message } }]);
   });
 });
 
