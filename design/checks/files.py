@@ -3,7 +3,7 @@
 import file_saving
 from playwright.async_api import expect as expect_ui
 from file_session import CHANGES, D_FILE, EDITOR, FILE, PANEL, ROOT, SRC, TREE, change, desktop_moved_mention, editor, log, open_tree, session, tree, writes
-from harness import ST, settled, still
+from harness import ST, open_desktop, settled, still
 
 
 async def folder_title(p, name):
@@ -212,6 +212,76 @@ async def desktop_mention(browser, base):
         assert not await log(p, "fs/download")
 
 
+async def drag_sidebar(p, delta):
+    edge = p.locator(".sidebar-panel [role=separator]")
+    box = await edge.bounding_box()
+    x, y = box["x"] + box["width"] / 2, box["y"] + 80
+    await p.mouse.move(x, y)
+    await p.mouse.down()
+    await p.mouse.move(x + delta, y, steps=4)
+    await p.mouse.up()
+    await still(p)
+
+
+async def desktop_sidebar_widen(browser, base):
+    async with session(browser, base, sid="s01", width=1440) as p:
+        await open_tree(p)
+        await still(p)
+        assert (await p.locator(".sidebar-panel").bounding_box())["width"] == 264
+        assert (await p.locator(PANEL).bounding_box())["width"] == 440
+        assert (await p.locator("[data-scroll=conversation]").bounding_box())["width"] == 684
+        await drag_sidebar(p, 120)
+        sidebar_w = (await p.locator(".sidebar-panel").bounding_box())["width"]
+        main_w = (await p.locator("main").bounding_box())["width"]
+        panel_w = (await p.locator(PANEL).bounding_box())["width"]
+        conv = p.locator("[data-scroll=conversation]")
+        assert sidebar_w == 360 and main_w == 1028, (sidebar_w, main_w)
+        assert panel_w == 440 and panel_w < main_w, (panel_w, main_w)
+        assert await conv.count() == 1 and (await conv.bounding_box())["width"] == 588
+        assert await p.locator("main .title-bar").count() == 1
+        # A plan waiting for approval also docks beside the 588px conversation at 1440/360.
+        await p.evaluate(ST + ".openSession('s07')")
+        await still(p)
+        assert await p.evaluate(ST + ".reader.kind") == "plan"
+        assert (await p.locator("section:has(article)").last.bounding_box())["width"] == 440
+        assert (await conv.bounding_box())["width"] == 588
+        assert await p.locator("main .title-bar").count() == 1
+        # Returning to s01: a genuinely narrower window (1439) still takes the full page at 360 and default 264.
+        await p.evaluate(ST + ".openSession('s01')")
+        await still(p)
+        await p.set_viewport_size({"width": 1439, "height": 800})
+        await still(p)
+        assert (await p.locator(PANEL).bounding_box())["width"] == (await p.locator("main").bounding_box())["width"] == 1027
+        assert not await p.locator("[data-scroll=conversation],main .title-bar").count()
+        await p.locator(".sidebar-panel [role=separator]").dblclick()
+        await still(p)
+        assert (await p.locator(".sidebar-panel").bounding_box())["width"] == 264
+        assert (await p.locator(PANEL).bounding_box())["width"] == (await p.locator("main").bounding_box())["width"] == 1123
+        assert not await p.locator("[data-scroll=conversation],main .title-bar").count()
+        # Folding the sidebar at 1300 still leaves enough room to dock.
+        await p.set_viewport_size({"width": 1300, "height": 800})
+        await p.evaluate(ST + ".setSidebar('rail')")
+        await still(p)
+        assert (await p.locator(PANEL).bounding_box())["width"] == 440
+        assert await conv.count() == 1 and (await conv.bounding_box())["width"] == 808
+        assert await p.locator("main .title-bar").count() == 1
+    # An Agent detail panel also stays docked at 1440 when the sidebar is widened to 360.
+    ap = await open_desktop(browser, base, "background=claude&still=1", width=1440)
+    try:
+        ap.set_default_timeout(4000)
+        await still(ap)
+        await ap.locator('[data-agent-card="done"]').first.click()
+        await still(ap)
+        await drag_sidebar(ap, 120)
+        assert (await ap.locator(".sidebar-panel").bounding_box())["width"] == 360
+        assert (await ap.locator("[data-agent-panel]").bounding_box())["width"] == 440
+        assert (await ap.locator("[data-scroll=conversation]").bounding_box())["width"] == 588
+        assert await ap.locator("main .title-bar").count() == 1
+        assert not ap.errors, ap.errors
+    finally:
+        await ap.close()
+
+
 CASES = {
     "D108": ("clicking a reply goes straight to a file and line outside the repository, Back returns to the session repository, and outside folders aren't listed", desktop_link),
     "D139": ("the file panel's title is fixed to the session repository, expanding level by level, keyboard, changed-only and stopping the watch", desktop_tree),
@@ -222,6 +292,7 @@ CASES = {
     "D144": ("in a narrow window the file panel fills the details area, Back closing only the panel", desktop_narrow),
     "D145": ("@ in the composer searches once per change, picking a folder searches on, picking a file only fills it in", desktop_mention),
     "D190": ("moving the cursor to another @ word of the same name folds the suggestions, and neither clicking nor Return fills in wrongly", desktop_moved_mention),
+    "D191": ("widening the sidebar at 1440 keeps the file, plan and agent panels docked beside the conversation, while 1439 still takes the full page and 1300 folded still docks", desktop_sidebar_widen),
     "D146": ("in a narrow window offline the read-only content is kept, allowing Back to the tree and conversation", desktop_offline),
     "D147": ("closing or folding stops the watch; reopening lists the folder again, fetches the diff again and resumes the watch", desktop_watches),
     "D148": ("the narrow-window list page doesn't save background files, and the task module doesn't open the session file panel", desktop_hidden),

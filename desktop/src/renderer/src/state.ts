@@ -177,11 +177,23 @@ export interface DomainMemory {
   reader: Reader | null;
 }
 
-export function sessionRoom(s: State) {
+export type Layout = Pick<State, "frameWidth" | "tier" | "sidebar" | "sidebarWidth">;
+
+function roomOf(s: Layout, sidebarWidth: number) {
   if (s.tier === "narrow") return s.frameWidth;
-  return s.frameWidth - SIZE.rail - (s.sidebar === "docked" ? s.sidebarWidth : 0);
+  return s.frameWidth - SIZE.rail - (s.sidebar === "docked" ? sidebarWidth : 0);
 }
-export const canDock = (s: State) => sessionRoom(s) >= SIZE.reader + SIZE["content-min"];
+
+/** Detail-area width left beside the rail and docked sidebar (used to clamp the right panel's dragged width). */
+export const sessionRoom = (s: Layout) => roomOf(s, s.sidebarWidth);
+
+/**
+ * Whether the right panel can dock beside the conversation: the window fits the rail, a docked
+ * sidebar up to its default width (a wider dragged sidebar shrinks the conversation instead of
+ * switching the panel to full page), `reader`, and `content-min`. A narrower or folded sidebar
+ * still counts at its actual width.
+ */
+export const canDock = (s: Layout) => roomOf(s, Math.min(s.sidebarWidth, SIZE.sidebar)) >= SIZE.reader + SIZE["content-min"];
 
 export function tierOf(width: number): Tier {
   if (width < BREAKPOINT.medium) return "narrow";

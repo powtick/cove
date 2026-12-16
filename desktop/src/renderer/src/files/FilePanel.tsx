@@ -11,10 +11,11 @@ import { closePanel, leave, type Panel, setOnly, useFiles } from "./store";
 import { Tree } from "./Tree";
 
 /*
- * The file panel (files.md §2) shares the right panel with plans and agents. Docked on a wide
- * window it sits right of the conversation (`width` dragged between `reader` and `reader-max`, `win` with a
- * `hair` line on its left); narrower it takes the detail area and its bar carries the window's controls and
- * ‹ back to the conversation. Two layers: the tree from the session's folder, and one file.
+ * The file panel (files.md §2) shares the right panel with plans and agents. Docked when the window fits
+ * it beside a default-width (or narrower/folded) sidebar, it sits right of the conversation (`width` dragged
+ * between `reader` and `reader-max`, staying at least `reader` while a wider sidebar narrows the conversation;
+ * `win` with a `hair` line on its left); on narrower windows it takes the detail area and its bar carries the
+ * window's controls and ‹ back to the conversation. Two layers: the tree from the session's folder, and one file.
  *
  * Out of reach (the device offline, the hub unreachable) it stays as it was, faded: nothing new opens and
  * nothing saves; it does not say why (the title bar and the bottom area do).

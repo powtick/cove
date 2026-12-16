@@ -59,7 +59,7 @@ The desktop switches capabilities and sessions in the browser by `?background=cl
 
 - Top bar (height `bar`, `small`): robot icon (with waiting/failed dot, §1) + name (600, truncated at the end) + a lock when read-only; on the right the time and ×.
 - On open the focus goes into its composer, or into its conversation when read-only; keys in the composer as in the main session (flows key handling). ⌘. still interrupts the main session (a session-level key targets the session on screen); stop this Agent with its own stop button.
-- When the window is too narrow for the main area to keep `content-min`, the panel fills the details area, with ‹ back to the conversation at the top-left (files §1).
+- When the window is too narrow to dock the right panel (files §1), the panel fills the details area, with ‹ back to the conversation at the top-left.
 
 **iPhone**: pushes a page, like a normal session page.
 
