@@ -123,6 +123,7 @@ private struct BackgroundDetails: View {
     @State private var pages = BackgroundPages()
     @State private var followsOutput = true
     @State private var position = ScrollPosition(edge: .bottom)
+    @State private var pageWidth: CGFloat = 0
     // The bounded history can evict a finished task while the user is still reading it.
     @State var entry: BackgroundEntry
 
@@ -162,17 +163,24 @@ private struct BackgroundDetails: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(CoveTheme.Colors.side)
+        .measurePageWidth($pageWidth)
+        .navigationTitle(entry.displayName)
         .toolbar {
-            ToolbarItem(placement: .principal) {
+            ToolbarItem(placement: .title) {
                 HStack(spacing: CoveTheme.Space.s1) {
                     BackgroundSymbol(group: entry.group, dot: entry.dot)
+                        .fixedSize()
                     Text(verbatim: entry.displayName)
                         .font(
                             entry.isCommand
                                 ? CoveTheme.Typography.codeBold : CoveTheme.Typography.headline
                         )
                         .lineLimit(1)
+                        .truncationMode(.tail)
                 }
+                .capped(
+                    .horizontal,
+                    at: NavigationTitleWidth.cap(pageWidth: pageWidth, trailing: CoveTheme.Size.hit))
             }
         }
         .onChange(of: model.work[entry.id], initial: true) { _, latest in

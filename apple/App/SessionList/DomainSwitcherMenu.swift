@@ -5,6 +5,7 @@ import SwiftUI
 struct DomainSwitcherMenu: View {
     let coordinator: AppCoordinator
     let compact: Bool
+    var maxWidth: CGFloat = .infinity
     let onSwitch: (String) -> Void
     let onJoin: () -> Void
     @Environment(\.displayScale) private var scale
@@ -31,28 +32,40 @@ struct DomainSwitcherMenu: View {
                 Divider()
                 Button(action: onJoin) { Label("Join Domain", systemImage: "plus") }
             } label: {
-                HStack(spacing: CoveTheme.Space.s1) {
-                    if sizeClass == .regular {
-                        DomainMark(name: current.record.name)
-                            .opacity(current.isUnavailable ? CoveTheme.Opacity.idle : 1)
-                    }
-                    Text(verbatim: current.record.name)
-                        .font(compact ? CoveTheme.Typography.headline : CoveTheme.Typography.largeTitle)
-                        .lineLimit(compact ? 1 : nil)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "chevron.down")
-                        .font(compact ? CoveTheme.Typography.footnote : CoveTheme.Typography.subheadlineMedium)
-                        .foregroundStyle(CoveTheme.Colors.text3)
-                    if dot != .none { StatusDotView(state: dot, size: CoveTheme.Size.dotSmall) }
+                if compact {
+                    menuLabel(for: current, dot: dot)
+                        .capped(.horizontal, at: maxWidth)
+                } else {
+                    menuLabel(for: current, dot: dot)
                 }
-                .foregroundStyle(CoveTheme.Colors.text)
-                .frame(maxWidth: compact ? nil : .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
-                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Domain, \(current.record.name)"))
             .accessibilityValue(status(dot, other: true))
         }
+    }
+
+    private func menuLabel(for current: DomainModel, dot: SessionDotState) -> some View {
+        HStack(spacing: CoveTheme.Space.s1) {
+            if sizeClass == .regular {
+                DomainMark(name: current.record.name)
+                    .opacity(current.isUnavailable ? CoveTheme.Opacity.idle : 1)
+                    .fixedSize()
+            }
+            Text(verbatim: current.record.name)
+                .font(compact ? CoveTheme.Typography.headline : CoveTheme.Typography.largeTitle)
+                .lineLimit(compact ? 1 : nil)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "chevron.down")
+                .font(compact ? CoveTheme.Typography.footnote : CoveTheme.Typography.subheadlineMedium)
+                .foregroundStyle(CoveTheme.Colors.text3)
+                .fixedSize()
+            if dot != .none { StatusDotView(state: dot, size: CoveTheme.Size.dotSmall).fixedSize() }
+        }
+        .foregroundStyle(CoveTheme.Colors.text)
+        .frame(maxWidth: compact ? nil : .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     // System menus accept a single image per choice. Keep the role dot attached to the neutral mark.
