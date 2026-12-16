@@ -1,6 +1,7 @@
 // The node's `op_call` dispatcher (docs/architecture/api.md §6) against the local launcher and terminal layer.
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
+import { realpath, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -130,9 +131,11 @@ test("doctor reports missing registration alongside the login check and never tr
 test("repo/remove counts only sessions of the selected project at a shared path", async () => {
   const { dispatch, terminals, launcher } = await dispatcher();
   try {
-    const path = makeTempDir();
+    const path = await realpath(makeTempDir());
+    const alias = join(makeTempDir(), "project");
+    await symlink(path, alias);
     const workspace = "ws-1";
-    expect(await dispatch("repo/add", { device: "dev-1", path })).toMatchObject({ ok: true, result: { workspace: { id: workspace } } });
+    expect(await dispatch("repo/add", { device: "dev-1", path: alias })).toMatchObject({ ok: true, result: { workspace: { id: workspace, path } } });
     launcher.trackSessionCwd("own", path, workspace);
     launcher.trackSessionCwd("other", path, "other-project");
     expect(launcher.liveSessionsAt(path)).toBe(2);

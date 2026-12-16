@@ -9,7 +9,7 @@ import type { CommandRunner } from "../../platform/process.js";
 import { WorktreeDiscardParamsSchema } from "../../shared/schemas/node.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import type { RequestLedger } from "../requests/ledger.js";
-import { MadeWorktreeSchema } from "./make.js";
+import { MadeWorktreeSchema, removeMadeWorktree } from "./make.js";
 import type { RepoRegistry } from "./repos.js";
 import type { WorktreeScanner } from "./scanner.js";
 
@@ -39,10 +39,7 @@ export async function discardWorktree(deps: DiscardDeps, rawParams: JsonValue): 
   const head = await git(path, "rev-parse", "HEAD");
   const on = await git(path, "symbolic-ref", "-q", "HEAD");
   if (branch === undefined || head.stdout.trim() !== start || on.stdout.trim() !== `refs/heads/${branch}`) return kept;
-  const removed = await deps.runner.exec("git", ["-C", repo.path, "worktree", "remove", path], { timeoutMs: 15_000 });
-  if (removed.exitCode !== 0) return kept;
-  // Deleted only while it still points where this request made it.
-  if (madeBranch !== undefined) await git(repo.path, "update-ref", "-d", `refs/heads/${madeBranch}`, start);
+  if (!(await removeMadeWorktree(deps.runner, repo.path, path, start, madeBranch))) return kept;
   await deps.ledger.forget(step);
   await deps.scanner.scanNow();
   return { ok: true, result: { discarded: true } };

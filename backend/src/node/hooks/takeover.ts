@@ -172,8 +172,9 @@ export class TerminalTakeover {
       return other?.agent.id === hook.agent && other.native?.id === native && other.state.presence === "live";
     });
     if (hasSession) return undefined;
-    const cwd = fg.cwd || identity.cwd;
-    if (!cwd || !isAbsolute(cwd)) return undefined;
+    const reportedCwd = fg.cwd || identity.cwd;
+    if (!reportedCwd || !isAbsolute(reportedCwd)) return undefined;
+    const cwd = await this.#options.worktrees.physicalPath(reportedCwd);
     const place = await this.#place(cwd);
     const id = makeId();
     const record: TerminalSessionRecord = {
@@ -203,7 +204,8 @@ export class TerminalTakeover {
   async open(attached: ReattachedTerminal, reattach = false): Promise<void> {
     const { bridge, launcher, device, worktrees, version } = this.#options;
     const { session, record, cols, rows } = attached;
-    const { agent, run, native_id, cwd } = record;
+    const { agent, run, native_id } = record;
+    const cwd = reattach ? launcher.cwdOf(session) : record.cwd;
     if (!agent || !run || !native_id || !cwd) throw new Error("incomplete external terminal record");
     const place = placeOf(worktrees, cwd);
     const tree = place?.tree;
@@ -235,7 +237,7 @@ export class TerminalTakeover {
       ...(tree && { worktree: tree.id }),
     };
     await bridge.takeOverTerminal(session, { native_id: bridge.engine.session(session)?.native?.id ?? native_id, run, terminal, ext: { [COVE_EXT]: stamp } });
-    launcher.trackSessionCwd(session, cwd, record.workspace_id, record.subdir, run);
+    if (!reattach) launcher.trackSessionCwd(session, cwd, record.workspace_id, record.subdir, run);
     if (attached.firstScreen.length) await bridge.onTerminalOutput(session, attached.firstScreen);
     await bridge.onScreen(session, this.#options.terminals.snapshot(session) ?? attached.snapshot);
   }

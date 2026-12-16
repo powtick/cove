@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import { type JsonValue, JsonValueSchema } from "@agent-bridge/protocol";
 import type * as z from "zod";
 import { checkoutOf, type ReportedWorkspace, RestoreCheckoutParams } from "../../ops/types/checkout.js";
+import { GIT_WORKTREE_TIMEOUT_MS } from "../../shared/constants.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import type { MakeDeps } from "./make.js";
 import { worktreeIdOf } from "./scanner.js";
@@ -78,7 +79,7 @@ async function inspectCheckout(deps: MakeDeps, ws: ReportedWorkspace, { checkout
   const main = ws.worktrees.find((wt) => wt.main);
   if (!main) return fail("not_resumable", "repository is missing");
   if (ws.worktrees.some((wt) => wt.path === path)) return ready(path);
-  const git = (...args: string[]) => deps.runner.exec("git", ["-C", main.path, ...args], { timeoutMs: 15_000 });
+  const git = (...args: string[]) => deps.runner.exec("git", ["-C", main.path, ...args], { timeoutMs: GIT_WORKTREE_TIMEOUT_MS });
   const freePath = await pathAvailable(path);
   const exists = branch !== undefined && (await git("show-ref", "--verify", "--quiet", `refs/heads/${branch}`)).exitCode === 0;
   const available = freePath && exists && !ws.worktrees.some((tree) => tree.branch === branch);
