@@ -66,7 +66,7 @@ All operations are registered in one place, the single source of truth.
 - which module it belongs to (none means core, always on);
 - whether to audit;
 - whether the result carries a secret (if so it is not stored in `requests`, and replaying the same number returns `result_unknown`);
-- possible error names;
+- possible error names. An operation may list a shared error when it has its own reason to return it, as `session/create` and `worktree/remove` do for CLI worktree lookups.
 - whether it can be retried;
 - default values and limits the clients need.
 
@@ -93,6 +93,7 @@ CI compares whether generated artifacts are up to date (`check:generated`, see [
 The simulated hub and the gateway use the same Cove and ABP error names and status codes. Editing a queued input after it has been delivered returns `input_not_editable`, and clients refresh using the input state in the subscription.
 
 - `fs/browse` has the target node list one page of visible directories, and the hub matches project ids for this page and the current directory by device and real path.
+- For `worktree/remove`, the hub returns `not_found` for an unknown device, a mismatched `--on`, an unregistered directory during name lookup or a missing worktree. A name in a registered plain directory returns `not_a_repo`. If multiple worktrees in the repository share a name, both `worktree rm` and `create --worktree` return `conflict { message }` asking for the worktree ID. The hub sends only the resolved ID and optional `force` to the node. An offline node or lost reply gives `host_unreachable`. The node checks again for `not_found`, then checks for `is_main_worktree`, `worktree_has_sessions` and, unless forced, `uncommitted_changes`. A failed Git removal returns `git_failed`.
 - Projects are paginated by device and node registration position. `repo/move` and `repo/remove` are written to disk by the target node, and the hub updates the list and the `worktrees` subscription from the full report it subsequently receives. A missing project returns `not_found` for both. On move, if the given `before` is not on the same device, `not_found` is returned too. Before removal the hub checks unarchived sessions and in-flight launches, and the node checks local terminals. If the project still has sessions it returns `repo_has_sessions`; there is no forced removal option.
 - ABP's `sessions/list` paginates by last activity descending. The hub's `_cove/session/list` provides pagination and cursors by open order, and a single session's state change keeps its position. [Session list](api.md#41-session-list-_covesessionlist--topic-sessions)
 

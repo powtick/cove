@@ -26,7 +26,7 @@ export interface OpSpec<P extends z.ZodType = z.ZodType, R extends z.ZodType = z
   readonly description: string;
   readonly params: P;
   readonly result: R;
-  /** Errors of this operation besides the general ones (`GENERAL_ERRORS`). */
+  /** Include a shared name from `GENERAL_ERRORS` when this operation has its own reason to return it. */
   readonly errors: readonly ErrorName[];
   readonly scope: readonly Scope[];
   readonly callers: readonly Caller[];

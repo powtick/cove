@@ -93,6 +93,8 @@ const errors: readonly ContractCase[] = [
     params: { request_id: ids.request, workspace: ids.workspace, branch: { existing: "main" } },
     expect: { error: "branch_checked_out", data: { worktree: { id: ids.mainWorktree, branch: "main" } } },
   },
+  { ...forOperation("worktree/remove"), title: "rejects a missing name in the current repository", params: { cwd: path.repo, worktree: "missing" }, expect: { error: "not_found" } },
+  { ...forOperation("worktree/remove"), title: "rejects a name in a plain directory", params: { cwd: path.home, worktree: "idle" }, expect: { error: "not_a_repo" } },
   { ...forOperation("worktree/remove"), title: "does not remove the main worktree", params: { worktree: ids.mainWorktree }, expect: { error: "is_main_worktree" } },
   { ...forOperation("worktree/remove"), title: "requires force for an uncommitted worktree", seed: variant("dirty_worktree"), expect: { error: "uncommitted_changes", data: { files: 1 } } },
   { ...forOperation("repo/remove"), title: "refuses a project with unarchived sessions", params: { workspace: ids.workspace }, expect: { error: "repo_has_sessions" } },

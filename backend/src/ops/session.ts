@@ -19,6 +19,7 @@ import { MONITOR_EVENT_MAX_CHARS, READ_TURNS_DEFAULT, READ_TURNS_MAX, TASK_OUTPU
 import { WorktreeSchema } from "../shared/schemas/workspace.js";
 import { defineOp } from "./define.js";
 import { CoveActorSchema, CoveSessionSchema, Empty, Id, PlaceSchema, page, pageParams, RequestId, ServiceSwitchReceiptSchema } from "./types/index.js";
+import { WORKTREE_LOOKUP_ERRORS } from "./worktree.js";
 
 /** Domain session event types, including the cursor markers emitted by the CLI. */
 export const SESSION_EVENT_TYPES = { ready: "ready", reset: "reset", changed: "session_changed", removed: "session_removed", timeline: "session_event" } as const;
@@ -135,7 +136,7 @@ export const SESSION_OPS = {
       "file_exists",
       "branch_exists",
       "branch_checked_out",
-      "not_a_repo",
+      ...WORKTREE_LOOKUP_ERRORS,
       "git_failed",
       "worktree_created_session_failed",
       "launch_failed",

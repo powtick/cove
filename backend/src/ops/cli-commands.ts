@@ -1,6 +1,7 @@
 import type { GuideError } from "./cli-errors.js";
 import type { OpName } from "./index.js";
 import { PROVIDER_EXAMPLES as ex } from "./provider-examples.js";
+import { WORKTREE_LOOKUP_ERRORS, WORKTREE_OPS } from "./worktree.js";
 
 interface CommandGuide {
   readonly usage: string;
@@ -48,7 +49,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     summary:
       "Delegate a new task. Supply --agent outside a Cove session. --on selects a node. Use --worktree to select a checkout by name or ID. With --new-worktree, --worktree instead names the checkout to create before launch. Use --branch for an existing local or remote branch, or --new-branch for a new branch from --base. Use --service to select a provider by ID or exact name. Without it, Cove uses the agent's own login on the target device and never inherits the caller's service. If cove device get shows login required or expired, pass --service. --model and --effort select a model and its reasoning level. --terminal requests a plain terminal.",
     output: "Session ID and first-input receipt. --wait adds the first turn's state and any text it produced.",
-    errors: ["agent_unavailable", "name_taken", "worktree_created_session_failed"],
+    errors: ["agent_unavailable", "name_taken", ...WORKTREE_LOOKUP_ERRORS, "worktree_created_session_failed"],
   },
   {
     usage: "cove ls [--all] [--by <session>|me]",
@@ -163,9 +164,9 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
     usage: "cove worktree rm <name-or-id> [--cwd dir] [--on device] [--force]",
     summary:
-      "Remove a linked checkout by name in the current repository or by ID from anywhere. Use --cwd and --on to select the directory and device. If several checkouts share a name, use the ID. --force discards remaining uncommitted changes.",
+      "Remove a linked checkout by name in the current repository or by ID from anywhere. Use --cwd to select the repository. An explicit --on must match the device. If names collide, copy the worktree ID from cove worktree ls --json. --force discards uncommitted changes.",
     output: "Removal acknowledgement. The branch remains.",
-    errors: ["conflict", "is_main_worktree", "worktree_has_sessions", "uncommitted_changes"],
+    errors: WORKTREE_OPS["worktree/remove"].errors,
   },
   {
     usage: "cove repo branches [--query text] [--cwd dir] [--on device] [--limit N] [--after cursor]",

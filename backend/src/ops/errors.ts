@@ -147,7 +147,7 @@ export const ERRORS = {
 
 export type ErrorName = keyof typeof ERRORS;
 
-/** Errors every operation may return; operations list only their own. */
+/** Errors common to all operations. An operation can also list one to document a specific failure. */
 export const GENERAL_ERRORS = [
   "invalid_params",
   "module_disabled",

@@ -30,8 +30,14 @@ export const ERROR_GUIDE = {
   stale_request: ["The interaction occurrence or request is out of date.", "Read the current card and use its latest occurrence."],
   already_resolved: ["Someone already answered this interaction.", "Read the session to see the outcome."],
   attachment_unavailable: ["An input attachment cannot be opened for this agent.", "Check the attachment and upload or select it again."],
-  not_found: ["The named session, device, request or resource was not found.", "List the relevant resources and copy the current ID. Use cove ls --all for archived sessions."],
-  conflict: ["A name is ambiguous or the resource changed.", "For a shared name, use the exact ID. For a version conflict, read the current object and reapply the change with its version."],
+  not_found: [
+    "The named session, device, request or resource was not found.",
+    "List the resources and check the ID. For worktree names, check --cwd and --on. Use cove ls --all for archived sessions.",
+  ],
+  conflict: [
+    "A name is ambiguous or the resource changed.",
+    "Use the exact ID for a shared name. Find worktree IDs with cove worktree ls --json. For a version conflict, read the current object and reapply the change with its version.",
+  ],
   request_in_progress: ["The original request is still running.", "Inspect cove request get with the same request ID."],
   result_unknown: [
     "The connection ended before the outcome was confirmed.",
@@ -69,8 +75,8 @@ export const ERROR_GUIDE = {
   is_main_worktree: ["The main checkout cannot be removed as a worktree.", "Select a linked worktree from cove worktree ls."],
   worktree_has_sessions: ["Sessions still use this worktree.", "Inspect cove ls and close its active sessions before removal."],
   repo_has_sessions: ["Sessions still use this project.", "Use cove ls to find and close open sessions in the project and its worktrees."],
-  uncommitted_changes: ["The worktree contains local changes.", "Inspect and preserve the changes before trying removal again."],
-  not_a_repo: ["The target is not a Git repository.", "Choose a repository root or start a plain-directory session."],
+  uncommitted_changes: ["The worktree contains local changes.", "Save the changes before removal. Use --force only to discard them."],
+  not_a_repo: ["The target is not a Git repository.", "For worktree commands, use --cwd to select a registered Git repository. For a plain directory, start a session without worktree flags."],
   git_failed: ["Git could not perform the requested operation.", "Read the Git error and check the repository, branch and base reference."],
   path_denied: ["The requested path is outside the permitted roots.", "Select a path within the workspace or the device owner's home."],
   read_only_path: ["The path is available for reading only.", "Make the edit in a writable checkout under the device owner's home."],

@@ -4,13 +4,28 @@ import { expect, test } from "bun:test";
 import { OPS, opMethod } from "../../src/ops/index.js";
 import { useDatabaseTemplate } from "../db/database.js";
 import { type ContractTarget, expectError, readResult, rpc } from "./case.js";
-import { ids, now, standard, variant } from "./fixtures.js";
+import { agent, ids, now, standard, variant } from "./fixtures.js";
 import { hubDatabaseTemplate } from "./hub-database.js";
 import { hubTarget } from "./hub-target.js";
 import { registerContract, withTarget } from "./suite.js";
+import { workspace } from "./topic-fixtures.js";
 
 const hub = hubTarget(useDatabaseTemplate(hubDatabaseTemplate));
 registerContract(hub);
+
+test("worktree/remove and session/create report the same CLI conflict for duplicate worktree names", async () => {
+  await withTarget(hub, standard, async (target) => {
+    const twins = ["a", "b"].map((id) => ({ id, name: "twin", path: `${workspace.path}.${id}/twin`, main: false, live_sessions: 0 }));
+    await target.sendNode!(ids.personalDevice, { type: "worktrees", workspaces: [{ ...workspace, worktrees: [...workspace.worktrees, ...twins] }] });
+    const cli = rpc(await target.open("owner_cli"));
+    const place = { cwd: workspace.path, worktree: "twin" };
+    const removal = await cli(opMethod("worktree/remove"), place);
+    const creation = await cli(opMethod("session/create"), { request_id: ids.request, agent, place });
+    expectError(removal, "conflict");
+    expect(removal.error?.data.message).toContain("Use the worktree ID");
+    expect(creation.error).toEqual(removal.error);
+  });
+});
 
 test("overlapping contract targets keep their own seeded data", async () => {
   const version = async (target: ContractTarget) => {
