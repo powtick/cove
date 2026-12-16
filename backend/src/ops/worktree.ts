@@ -5,6 +5,9 @@ import { CoveWorkspaceSchema, WorktreeSchema } from "../shared/schemas/workspace
 import { defineOp } from "./define.js";
 import { Empty, Id, NewWorktreeSchema, page, pageParams, RepoBranchSchema, RequestId, watchedPage } from "./types/index.js";
 
+/** Selecting an existing worktree for `create --worktree` or `worktree rm`. */
+export const WORKTREE_LOOKUP_ERRORS = ["not_found", "not_a_repo", "conflict"] as const;
+
 export const WORKTREE_OPS = {
   "worktree/list": defineOp({
     description: "Repositories and directories with their worktrees, by device and then by position in the node's registry.",
@@ -29,7 +32,7 @@ export const WORKTREE_OPS = {
     description: "Removes a worktree; never deletes its branch. With uncommitted changes it needs `force`.",
     params: z.object({ worktree: Id, force: z.boolean().optional() }),
     result: Empty,
-    errors: ["uncommitted_changes", "worktree_has_sessions", "is_main_worktree", "git_failed", "host_unreachable"],
+    errors: [...WORKTREE_LOOKUP_ERRORS, "host_unreachable", "is_main_worktree", "worktree_has_sessions", "uncommitted_changes", "git_failed"],
     callers: ["cli"],
     milestone: "M1",
     audit: true,

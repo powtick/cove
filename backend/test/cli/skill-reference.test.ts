@@ -5,6 +5,14 @@ import { OP_USAGE } from "../../src/ops/cli-commands.js";
 import { ERROR_GUIDE } from "../../src/ops/cli-errors.js";
 import { ERRORS, OPS } from "../../src/ops/index.js";
 
+test("worktree rm guides callers through every lookup, dispatch and removal error", () => {
+  const command = CLI_SUBCOMMANDS.find((cmd) => cmd.usage.startsWith("cove worktree rm "));
+  const errors = OPS["worktree/remove"].errors;
+  expect([...errors].sort()).toEqual(["conflict", "git_failed", "host_unreachable", "is_main_worktree", "not_a_repo", "not_found", "uncommitted_changes", "worktree_has_sessions"]);
+  expect(command?.errors).toEqual(errors);
+  expect(ERROR_GUIDE.conflict[1]).toContain("cove worktree ls --json");
+});
+
 test("help and the skill show the node directory option for both service commands", () => {
   for (const doc of [renderSkillDoc(), renderHelpText()]) {
     expect(doc).toContain("cove node service install [--node-dir dir] [--no-start]");

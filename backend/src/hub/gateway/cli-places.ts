@@ -64,7 +64,7 @@ function worktreeIn(dir: Directory, ref: string): Outcome<string> {
   const byId = dir.workspace.worktrees.find((wt) => wt.id === ref);
   if (byId !== undefined) return ok(byId.id);
   const named = dir.workspace.worktrees.filter((wt) => wt.name === ref);
-  if (named.length > 1) return refuse("conflict");
+  if (named.length > 1) return refuse("conflict", { message: "Several worktrees in this repository share that name. Use the worktree ID." });
   return named[0] === undefined ? refuse("not_found") : ok(named[0].id);
 }
 

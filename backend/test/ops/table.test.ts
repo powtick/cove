@@ -10,7 +10,6 @@ import {
   CONNECTION_METHODS,
   ERRORS,
   exitCodeOf,
-  GENERAL_ERRORS,
   httpStatusOf,
   InteractionCancelReasonSchema,
   isErrorName,
@@ -24,6 +23,7 @@ import {
   TOPICS,
   type TopicSpec,
 } from "../../src/ops/index.js";
+import { explicitErrors, generalErrors } from "./explicit-errors.js";
 
 const table: Readonly<Record<string, OpSpec>> = OPS;
 const topics: Readonly<Record<string, TopicSpec>> = TOPICS;
@@ -39,11 +39,13 @@ describe("operations", () => {
     expect(name).toMatch(OP_NAME_RE);
   });
 
-  test.each(entries)("%s lists only its own known errors", (_, op) => {
+  test.each(entries)("%s lists only its own known errors", (name, op) => {
+    const required = explicitErrors.get(name) ?? [];
     for (const error of op.errors) {
       expect(isErrorName(error)).toBe(true);
-      expect(GENERAL_ERRORS as readonly string[]).not.toContain(error);
+      if (generalErrors.has(error)) expect(required).toContain(error);
     }
+    for (const error of required) expect(op.errors).toContain(error);
     expect(new Set(op.errors).size).toBe(op.errors.length);
   });
 

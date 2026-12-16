@@ -5,8 +5,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type * as z from "zod";
 import { CLI_ABP_METHODS } from "../../src/ops/abp-policy.js";
-import { ABP_POLICY, type Caller, CLIENT_ROUTES, GENERAL_ERRORS, isErrorName, NODE_ROUTES, NOTIFICATIONS, OPS, type OpSpec, type Scope, TOPICS } from "../../src/ops/index.js";
+import { ABP_POLICY, type Caller, CLIENT_ROUTES, isErrorName, NODE_ROUTES, NOTIFICATIONS, OPS, type OpSpec, type Scope, TOPICS } from "../../src/ops/index.js";
 import { HubToNodeSchema, NodeToHubSchema } from "../../src/ops/node-control.js";
+import { explicitErrors, generalErrors } from "./explicit-errors.js";
 
 const DOC = readFileSync(new URL("../../../docs/architecture/api.md", import.meta.url), "utf8");
 const SCOPES: readonly Scope[] = ["self"];
@@ -83,9 +84,10 @@ describe("api.md operations", () => {
 
   test.each(OP_ROWS)("%s: errors agree", (name, row) => {
     const op = table[name]!;
-    const listed = new Set(spans(row.cells["Errors (besides common)"] ?? row.cells.Errors ?? "").map((s) => s.split(" ")[0]!));
-    const doc = [...listed].filter((e) => isErrorName(e) && !(GENERAL_ERRORS as readonly string[]).includes(e));
-    const code = op.errors.filter((e) => e !== "host_unreachable");
+    const listed = new Set(spans(row.cells.Errors ?? "").map((s) => s.split(" ")[0]!));
+    const required = explicitErrors.get(name) ?? [];
+    const doc = [...listed].filter((e) => isErrorName(e) && (required.includes(e) || !generalErrors.has(e)));
+    const code = op.errors.filter((e) => required.includes(e) || e !== "host_unreachable");
     expect<string[]>([...code].sort()).toEqual(doc.sort());
   });
 

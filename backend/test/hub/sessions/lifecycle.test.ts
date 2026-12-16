@@ -224,7 +224,6 @@ describe("cliCreateParams", () => {
     },
     { label: "a worktree by id", params: { place: { cwd: "/work/project", worktree: "wt-topic" } }, expected: { ok: true, value: { ...base, device: "d1", place: { worktree: "wt-topic" } } } },
     { label: "no worktree of that name", params: { place: { cwd: "/work/project", worktree: "missing" } }, expected: { ok: false, error: "not_found" } },
-    { label: "two worktrees of that name", params: { place: { cwd: "/work/project", worktree: "twin" } }, expected: { ok: false, error: "conflict" } },
     { label: "a worktree and a new one", params: { place: { cwd: "/work/project", worktree: "topic", new_worktree: {} } }, expected: { ok: false, error: "invalid_params" } },
     { label: "an app place keeps its meaning", params: { place: { worktree: "wt-topic" } }, expected: { ok: true, value: { ...base, device: "d1", place: { worktree: "wt-topic" } } } },
     {
@@ -296,9 +295,15 @@ describe("CLI worktree removal", () => {
   test("chooses the current repository and passes force and the resolved ID to the operation", async () => {
     expect(await remove({ cwd: "/work/project/src", worktree: "topic", force: true })).toEqual({ ok: true, value: { worktree: "wt-topic", force: true } });
     expect(await remove({ cwd: "/alias", local_cwd: "/work/project", device: "d1", worktree: "topic" })).toEqual({ ok: true, value: { worktree: "wt-topic" } });
-    expect(await remove({ cwd: "/work/project", worktree: "twin" })).toEqual({ ok: false, error: "conflict" });
     expect(await remove({ cwd: "/elsewhere", worktree: "topic" })).toEqual({ ok: false, error: "not_found" });
     expect(await remove({ cwd: "/notes", local_cwd: "/work/project", device: "d2", worktree: "topic" })).toMatchObject({ ok: false, error: "not_a_repo" });
+  });
+  test("worktree rm and create --worktree return the same conflict and ask for the worktree ID", async () => {
+    const place = { cwd: "/work/project", worktree: "twin" };
+    const removal = await remove(place);
+    const creation = await cliParams({ db, nodes: new ScriptedNode() }, principal, "session/create", { request_id: "req-twin", agent: "echo", place });
+    expect(removal).toEqual({ ok: false, error: "conflict", data: { message: expect.stringContaining("Use the worktree ID") } });
+    expect(creation).toEqual(removal);
   });
   test("IDs work anywhere and respect an explicit device", async () => {
     const target = { worktree: "wt-twin-b" };
