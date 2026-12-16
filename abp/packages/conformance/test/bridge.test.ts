@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import { type AgentDefinition, defineAgent, type InputFactories, MAX_HISTORY_DEPTH, pasteAndSubmit, pathWithin, refuse, sentAsMessage, sequence, type TranscriptSource } from "@agent-bridge/adapter";
 import echo from "@agent-bridge/adapter-echo";
-import { Timeline } from "@agent-bridge/bridge";
+import { RESERVED_CURSOR, Timeline } from "@agent-bridge/bridge";
 import { type PendingInput, rawRecordText, type SessionSummary } from "@agent-bridge/protocol";
 import { screenFromText } from "@agent-bridge/term";
 
@@ -202,7 +202,8 @@ describe("watched directories", () => {
       [`${subagents}/a1.jsonl`, line("one").length],
       [`${later}/seg-2.jsonl`, 0],
     ]);
-    expect(Object.keys((await world.store.head(id)).cursors).sort()).toEqual([`${later}/seg-2.jsonl`, `${subagents}/a1.jsonl`].sort());
+    const files = Object.keys((await world.store.head(id)).cursors).filter((path) => !path.startsWith(RESERVED_CURSOR));
+    expect(files.sort()).toEqual([`${later}/seg-2.jsonl`, `${subagents}/a1.jsonl`].sort());
     // After a restart the files are followed again from their cursors, in the same role.
     const second = new World({ adapters: [agent] }, world.store);
     for (const [path, bytes] of world.files) second.files.set(path, bytes);

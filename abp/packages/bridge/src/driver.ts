@@ -74,11 +74,10 @@ export interface Store {
 }
 
 /**
- * What a store's read rejects with when the store cannot be reached for now
- * (it is kept elsewhere, as a {@link ShippedStore} is): the driver tells the
- * engine (`history_read_failed` with `unavailable`), and a session that was
- * loading goes on recording its sources without decoding them, and tries
- * reading again later. Any other failure is a failure.
+ * A store such as {@link ShippedStore} rejects reads with this error when
+ * temporarily unreachable. The driver marks `history_read_failed` or
+ * `summaries_list_failed` as `unavailable` so a loading session records
+ * its sources without decoding them and tries the read again later.
  */
 export class StoreUnavailableError extends Error {
   readonly unavailable = true;
@@ -531,26 +530,26 @@ export class Bridge {
         try {
           return answer(this.#feed({ type: "raw_read", session: o.session, request: o.request, records: await io.store.readRaw(o.session, { from: o.from, to: o.to }) }));
         } catch (error) {
-          return answer(this.#feed(readFailed(o.session, o.request, error)));
+          return answer(this.#feed(readFailed(o, error)));
         }
       case "read_events":
         try {
           return answer(this.#feed({ type: "events_read", session: o.session, request: o.request, events: await io.store.readEvents(o.session, o.epoch, { from: o.from, to: o.to }) }));
         } catch (error) {
-          return answer(this.#feed(readFailed(o.session, o.request, error)));
+          return answer(this.#feed(readFailed(o, error)));
         }
       case "read_turns":
         try {
           const page = await io.store.readTurns(o.session, o.epoch, { ...(o.before_pos === undefined ? {} : { before_pos: o.before_pos }), limit: o.limit });
           return answer(this.#feed({ type: "turns_read", session: o.session, request: o.request, page }));
         } catch (error) {
-          return answer(this.#feed(readFailed(o.session, o.request, error)));
+          return answer(this.#feed(readFailed(o, error)));
         }
       case "list_summaries":
         try {
           return answer(this.#feed({ type: "summaries_listed", request: o.request, page: await io.store.listSummaries(o.query) }));
         } catch (error) {
-          return answer(this.#feed({ type: "summaries_list_failed", request: o.request, reason: reason(error) }));
+          return answer(this.#feed(readFailed(o, error)));
         }
       case "store_raw":
       case "store_event":
@@ -670,9 +669,10 @@ export class Bridge {
   }
 }
 
-/** The engine's input for a failed history read: `unavailable` when the store cannot be reached for now. */
-function readFailed(session: string, request: string, error: unknown): Extract<BridgeInput, { type: "history_read_failed" }> {
-  return { type: "history_read_failed", session, request, reason: messageOf(error), ...(isStoreUnavailable(error) ? { unavailable: true } : {}) };
+/** Both history and summary reads report whether the store is temporarily unreachable. */
+function readFailed(read: Extract<BridgeOutput, { type: "read_raw" | "read_events" | "read_turns" | "list_summaries" }>, error: unknown): BridgeInput {
+  const failure = { request: read.request, reason: messageOf(error), ...(isStoreUnavailable(error) ? { unavailable: true } : {}) };
+  return read.type === "list_summaries" ? { type: "summaries_list_failed", ...failure } : { type: "history_read_failed", session: read.session, ...failure };
 }
 
 function required<T>(value: T | undefined, name: string): T {

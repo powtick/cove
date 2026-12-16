@@ -22,6 +22,7 @@ export const DIAGNOSTIC_CODES = [
   "session_refused",
   "store_failed",
   "events_unreadable",
+  "summary_unreadable",
   "base_unavailable",
 ] as const;
 

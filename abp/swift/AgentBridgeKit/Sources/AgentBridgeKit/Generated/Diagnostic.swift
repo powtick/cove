@@ -10,7 +10,8 @@ public struct Diagnostic: Codable, Hashable, Sendable {
     /// `capability_withheld`, `hook_missing`, `hook_rejected`, `transcript_path_rejected`,
     /// `transcript_reset`, `decode_failed`, `screen_rule_miss`, `step_aborted`, `delivery_unknown`,
     /// `hook_hold_expired`, `foreign_native_id`, `record_dropped`, `adapter_failed`,
-    /// `session_refused`, `store_failed`, `events_unreadable`, `base_unavailable`.
+    /// `session_refused`, `store_failed`, `events_unreadable`, `summary_unreadable`,
+    /// `base_unavailable`.
     public var code: String
     public var severity: Diagnostic.Severity
     public var session: String?
