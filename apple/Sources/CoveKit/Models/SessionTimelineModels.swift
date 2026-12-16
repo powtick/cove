@@ -288,7 +288,7 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
     case toolCall(TimelineToolCall)
     case planDocument(id: String, title: String, markdown: String, revised: Bool)
     case slashBanner(id: String, kind: String, text: String, timestampISO: String)
-    case error(id: String, message: String)
+    case error(id: String, name: String, message: String)
     case receipt(TimelineReceipt)
 
     public var id: String {
@@ -299,7 +299,7 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
             .reasoning(let id, _, _),
             .planDocument(let id, _, _, _),
             .slashBanner(let id, _, _, _),
-            .error(let id, _):
+            .error(let id, _, _):
             return id
         case .created(let creation): return "created-\(creation.peer.id)"
         case .toolCall(let call):
@@ -369,21 +369,11 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         return last.id
     }
 
-    /// Whether this turn contains any inline timeline error item.
-    var hasErrorItem: Bool {
+    /// Whether this turn already renders an inline timeline error item matching the given session error.
+    func showsError(name: String, message: String) -> Bool {
         items.contains { item in
-            if case .error = item { return true }
-            return false
-        }
-    }
-
-    /// Whether this turn already renders an inline timeline error item with the given message.
-    func showsError(_ message: String) -> Bool {
-        items.contains { item in
-            if case .error(_, let itemMessage) = item {
-                return itemMessage == message
-            }
-            return false
+            guard case .error(_, let itemName, let itemMessage) = item else { return false }
+            return message.isEmpty ? (itemMessage.isEmpty && itemName == name) : itemMessage == message
         }
     }
 }

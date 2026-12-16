@@ -25,8 +25,8 @@ export interface Plan {
   markdown: string;
   revised?: boolean;
 }
-/** A piece of the agent's reply: its Markdown as written (drawn by md/Markdown.tsx), or a plan. */
-export type Block = { md: string } | { plan: Plan };
+/** A piece of the agent's reply: its Markdown as written (drawn by md/Markdown.tsx), a plan, or an error card. */
+export type Block = { md: string } | { plan: Plan } | { error: SessionError };
 export type { Change };
 /** A file sent with a message: images show as thumbnails, other files as a block with the size. `url` only for ones picked in this window. */
 export interface Attachment {

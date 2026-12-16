@@ -100,11 +100,11 @@ struct ChatTurnView: View {
                         }
                     }
 
-                case .error(_, let message):
+                case .error(_, let name, let message):
                     // states.md §1: the agent's own words only go to the details.
                     ErrorCardView(
                         sentence: SessionFailure(action: .continueSession, reason: nil).sentence,
-                        details: message
+                        details: SessionProjector.errorDetails(name: name, message: message)
                     )
                 }
             }

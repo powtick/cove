@@ -120,10 +120,10 @@ struct ChatTimelineView: View {
             }
         }
 
-        if let message = model.tailErrorMessage {
+        if let details = model.tailErrorDetails {
             ErrorCardView(
                 sentence: SessionFailure(action: .continueSession, reason: nil).sentence,
-                details: message
+                details: details
             )
         }
 

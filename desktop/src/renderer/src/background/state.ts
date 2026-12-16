@@ -1,4 +1,4 @@
-import type { Interaction, Item, Turn } from "@agent-bridge/protocol";
+import type { Interaction, Item, SessionState, Turn } from "@agent-bridge/protocol";
 import type { BackgroundIndex, SessionWork } from "@design/fixtures/background.js";
 import { createContext } from "react";
 import { create } from "zustand";
@@ -66,7 +66,7 @@ interface Index {
   epoch?: number;
   created?: Map<string, string[]>;
   streams?: Readonly<Record<string, string>>;
-  state: { activity: string; since: string };
+  state: { activity: SessionState["activity"]; since: string; startup_blocked?: boolean; error?: SessionState["error"] };
   items: Item[];
   pending: Interaction | undefined;
   byId: Map<string, Entry>;

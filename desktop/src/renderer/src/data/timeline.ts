@@ -33,6 +33,7 @@ import { awaitingInteraction, currentStep } from "./process";
 import { receiptOf } from "./receipts";
 import { type Body, lines, stepOf } from "./steps";
 import { switchLines } from "./switches";
+import { sessionErrorOf, tailError } from "./timeline-error";
 import { scoped } from "./view";
 
 export interface TimelineContext {
@@ -266,6 +267,9 @@ function addItem(
     case "notice":
       d.reply.push({ md: body.text });
       return;
+    case "error":
+      d.reply.push({ error: sessionErrorOf(body) });
+      return;
     default:
       return;
   }
@@ -411,13 +415,20 @@ export function timelineOf(snapshot: SessionSnapshot, ctx: TimelineContext, stat
   const step = blocked ? undefined : working?.item ? working : (deliveredWork ?? working);
   const rewound = [...snapshot.items].reverse().find((i) => i.body.type === "boundary" && "kind" in i.body && i.body.kind === "rewind");
   const goal = session.extras?.find(({ key, status, text }) => key === "goal" && status !== "completed" && status !== "done" && status !== "cleared" && text.trim() !== "");
+  const error = tailError({
+    state: session.state,
+    archived: session.archived_at !== undefined,
+    waiting: snapshot.interactions.some((i) => interactionOpen(i.state)),
+    turns: snapshot.turns,
+    items: snapshot.items,
+  });
   const transcript: Transcript = {
     turns,
     ...(switchFailures.length && { switchFailures }),
     ...(pending ? { pending } : {}),
     ...(session.state.startup_blocked ? { startupBlocked: true } : {}),
     ...(step ? { working: step } : {}),
-    ...(session.state.error ? { error: { code: session.state.error.name, detail: [session.state.error.name, session.state.error.message] } } : {}),
+    ...(error ? { error } : {}),
     ...(goal ? { goal: { text: goal.text } } : {}),
     ...(session.origin?.kind === "fork" && session.origin.from_session ? { forked: scoped(ctx.hubId, session.origin.from_session) } : {}),
     ...(rewound ? { rewound: rewound.created_at } : {}),

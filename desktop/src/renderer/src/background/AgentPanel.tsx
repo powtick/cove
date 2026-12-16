@@ -7,6 +7,7 @@ import type { Timeline } from "../data/timeline";
 import { PendingCard } from "../detail/Cards";
 import { ComposerBox, SendButton } from "../detail/ComposerBox";
 import { agentDraftKey } from "../detail/drafts";
+import { ErrorCard } from "../detail/ErrorCard";
 import { FoldedSteps, StepList } from "../detail/ToolSteps";
 import { FirstMessage } from "../detail/YourMessage";
 import { useT } from "../i18n";
@@ -201,10 +202,14 @@ export function AgentPanel({
                 </div>
               )}
               {turn.took === undefined ? <StepList id={key} index={index} turn={turn} /> : <FoldedSteps id={key} index={index} turn={turn} took={turn.took} />}
-              {turn.reply?.map(
-                (b, i) =>
+              {turn.reply?.map((b, i) =>
+                "error" in b ? (
                   // biome-ignore lint/suspicious/noArrayIndexKey: ordered reply blocks.
-                  "md" in b && <Markdown key={i} text={b.md} />,
+                  <ErrorCard key={i} session={session} error={b.error} />
+                ) : (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: ordered reply blocks.
+                  "md" in b && <Markdown key={i} text={b.md} />
+                ),
               )}
             </div>
           ))}

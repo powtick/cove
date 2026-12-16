@@ -177,6 +177,13 @@ function useBackTo(session: Session, transcript: Transcript, scroll: Conversatio
   }, [backTo, transcript, hasOlder, failed, scroll, arrived]);
 }
 
+function isTurnStopped(transcript: Transcript, session: Session, problem: Problem | null): boolean {
+  const lastTurn = transcript.turns.at(-1);
+  if (lastTurn?.stopped || transcript.error) return true;
+  const lastBlock = lastTurn?.reply?.at(-1);
+  return !problem && attentionOf(session) === "error" && lastBlock !== undefined && "error" in lastBlock;
+}
+
 function SessionBottom({
   toEnd,
   found,
@@ -233,7 +240,7 @@ function SessionBottom({
         {(transcript.goal || (entry && work.count > 0)) && <div className="mx-2 border-t border-hair" />}
         <Composer
           timeline={timeline}
-          stopped={!!transcript.turns.at(-1)?.stopped || !!transcript.error}
+          stopped={isTurnStopped(transcript, session, problem)}
           failed={transcript.turns.some((turn) => turn.unsent && turn.unsent.canRetry !== false)}
           toEnd={toEnd}
           key={session.id}
@@ -275,7 +282,7 @@ function chatState(phase: ReturnType<typeof useSessionFeed>["phase"], timeline: 
 }
 
 function needsNotice(phase: ReturnType<typeof useSessionFeed>["phase"], transcript: Transcript) {
-  return phase === "failed" || (phase !== "idle" && phase !== "live" && !transcript.working && transcript.turns.length === 0);
+  return phase === "failed" || (phase !== "idle" && phase !== "live" && !transcript.working && !transcript.error && transcript.turns.length === 0);
 }
 
 /**

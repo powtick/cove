@@ -7,6 +7,7 @@ import { useLayoutEffect, useMemo } from "react";
 import { useStore as useZustand } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { runDetached } from "../../../shared/detached";
+import type { SessionError } from "../conversation";
 import type { Session } from "../shared";
 import { attentionOf, hasChat } from "../shared";
 import { useStore } from "../store";
@@ -22,6 +23,7 @@ import { useInputActions, useInputSwitches, useOutgoing } from "./outbox";
 import { type Creation, creationsOf, loadCreated, madeBy, usePeers } from "./peers";
 import { lookingAt, usePresence } from "./presence";
 import { type Timeline, timelineOf } from "./timeline";
+import { summaryTailError } from "./timeline-error";
 import { scoped, unscoped } from "./view";
 
 const NO_PENDING = createStore<ReadonlyMap<string, never>>()(() => new Map<string, never>());
@@ -36,6 +38,13 @@ function deviceName(hubId: string, id: string): string {
 export function useSessionLaunch(id: string) {
   const key = unscoped(id);
   return useZustand((key && live?.link(key.hub)?.launches.store) || NO_LAUNCH, (s) => (key ? s.sessions.get(key.id) : undefined));
+}
+
+/** Fallback tail error from the hub session list before a subscribed snapshot arrives. */
+export function useSummaryError(id: string): SessionError | undefined {
+  const key = unscoped(id);
+  const session = useZustand(live?.store ?? NO_HUB, (hub) => (key ? hub.domains[key.hub]?.data.sessions[key.id] : undefined));
+  return useMemo(() => summaryTailError(session), [session]);
 }
 
 /** The conversation of `session` from the hub, while it is the one on screen; undefined otherwise (and in a browser tab). */

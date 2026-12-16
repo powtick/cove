@@ -33,7 +33,8 @@ export function closeDetail() {
 function publish(state: State) {
   const { work } = state;
   useSource.setState(state);
-  const phase: Phase = work.pending ? "asking" : work.state.activity === "working" ? "running" : "stopped";
+  const phase: Phase =
+    work.pending || work.state.startup_blocked || work.state.activity === "waiting" ? "asking" : work.state.error ? "failed" : work.state.activity === "working" ? "running" : "stopped";
   useStore.setState(({ snap }) => ({
     snap: { ...snap, sessions: snap.sessions.map((s) => (s.id === work.session ? { ...s, phase, title: work.sample.title, backgroundCount: work.count, since: work.state.since } : s)) },
   }));
@@ -109,7 +110,8 @@ export function initBackground(query: URLSearchParams) {
   useStore.getState().openSession(work.session);
   return {
     log: () => log,
-    snapshot: () => structuredClone({ type: "snapshot", state: work.state, interactions: work.interactions, items: work.items, tails: work.sample.tails, events: work.sample.events }),
+    snapshot: () =>
+      structuredClone({ type: "snapshot", state: work.state, turns: work.sample.turns, interactions: work.interactions, items: work.items, tails: work.sample.tails, events: work.sample.events }),
     receive,
     notices: () => useSource.getState()?.notices,
     notify: (item: string) => useSource.setState((s) => ({ banner: s?.notices.find((n) => n.item === item && allowed(n)) ?? null })),

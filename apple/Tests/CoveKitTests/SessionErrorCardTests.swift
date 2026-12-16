@@ -4,10 +4,11 @@ import Testing
 
 @testable import CoveKit
 
-/// Regression checks for iOS session error card deduplication (`design/states.md` §1).
+/// Regression checks for iOS session error card placement and deduplication (`design/states.md` §1).
 @Suite("Session error cards", .timeLimit(.minutes(1)))
 struct SessionErrorCardTests {
     private static let quotaMessage = "You've hit your limit · resets 5pm (UTC)"
+    private static let quotaDetails = "usage_limit\n\(quotaMessage)"
 
     @Test func failedTurnWithSameStateErrorHidesTailCard() throws {
         var snapshot = try baseSnapshot()
@@ -28,12 +29,13 @@ struct SessionErrorCardTests {
 
         let view = project(snapshot)
         #expect(view.header.dotState == .error)
+        #expect(view.header.errorName == "usage_limit")
         #expect(view.header.errorMessage == Self.quotaMessage)
-        #expect(inlineErrorMessages(in: view.turns) == [Self.quotaMessage])
-        #expect(view.tailErrorMessage == nil)
+        #expect(inlineErrorDetails(in: view.turns) == [Self.quotaDetails])
+        #expect(view.tailErrorDetails == nil)
     }
 
-    @Test func runningTurnWithStateErrorShowsTailCard() throws {
+    @Test func runningTurnWithStateErrorShowsTailCardWhenNoInlineMatch() throws {
         var snapshot = try baseSnapshot()
         let ts = snapshot.session.createdAt
         snapshot.session.state.activity = .working
@@ -47,8 +49,63 @@ struct SessionErrorCardTests {
 
         let view = project(snapshot)
         #expect(view.header.dotState == .error)
-        #expect(inlineErrorMessages(in: view.turns).isEmpty)
-        #expect(view.tailErrorMessage == Self.quotaMessage)
+        #expect(inlineErrorDetails(in: view.turns).isEmpty)
+        #expect(view.tailErrorDetails == "api_error\n\(Self.quotaMessage)")
+    }
+
+    @Test func runningTurnWithSameInlineErrorHidesTailCard() throws {
+        var snapshot = try baseSnapshot()
+        let ts = snapshot.session.createdAt
+        snapshot.session.state.activity = .working
+        snapshot.session.state.error = SessionState.ErrorInfo(name: "usage_limit", message: Self.quotaMessage)
+        snapshot.turns = [
+            Turn(id: "t-1", pos: 1, initiator: Actor(kind: .user), status: .running, startedAt: ts)
+        ]
+        snapshot.items = [
+            userItem(id: "u-1", turn: "t-1", pos: 1, text: "check status", at: ts),
+            errorItem(id: "error-t-1", turn: "t-1", pos: 2, name: "usage_limit", message: Self.quotaMessage, at: ts),
+        ]
+
+        let single = project(snapshot)
+        #expect(inlineErrorDetails(in: single.turns) == [Self.quotaDetails])
+        #expect(single.tailErrorDetails == nil)
+
+        // Running retry turn that already renders the same error item also hides the tail card.
+        snapshot.turns = [
+            Turn(
+                id: "t-1", pos: 1, initiator: Actor(kind: .user), status: .failed,
+                startedAt: ts, endedAt: ts,
+                error: Turn.ErrorInfo(name: "api_error", message: "earlier error")
+            ),
+            Turn(id: "t-2", pos: 2, initiator: Actor(kind: .user), status: .running, startedAt: ts),
+        ]
+        snapshot.items = [
+            userItem(id: "u-1", turn: "t-1", pos: 1, text: "first", at: ts),
+            errorItem(id: "error-t-1", turn: "t-1", pos: 2, name: "api_error", message: "earlier error", at: ts),
+            userItem(id: "u-2", turn: "t-2", pos: 3, text: "retry", at: ts),
+            errorItem(id: "error-t-2", turn: "t-2", pos: 4, name: "usage_limit", message: Self.quotaMessage, at: ts),
+        ]
+        let retry = project(snapshot)
+        #expect(inlineErrorDetails(in: [retry.turns[1]]) == [Self.quotaDetails])
+        #expect(retry.tailErrorDetails == nil)
+    }
+
+    @Test func completedTurnWithSameInlineErrorHidesTailCard() throws {
+        var snapshot = try baseSnapshot()
+        let ts = snapshot.session.createdAt
+        snapshot.session.state.activity = .idle
+        snapshot.session.state.error = SessionState.ErrorInfo(name: "usage_limit", message: Self.quotaMessage)
+        snapshot.turns = [
+            Turn(id: "t-1", pos: 1, initiator: Actor(kind: .user), status: .completed, startedAt: ts, endedAt: ts)
+        ]
+        snapshot.items = [
+            userItem(id: "u-1", turn: "t-1", pos: 1, text: "check status", at: ts),
+            errorItem(id: "error-t-1", turn: "t-1", pos: 2, name: "usage_limit", message: Self.quotaMessage, at: ts),
+        ]
+
+        let view = project(snapshot)
+        #expect(inlineErrorDetails(in: view.turns) == [Self.quotaDetails])
+        #expect(view.tailErrorDetails == nil)
     }
 
     @Test func failedTurnFollowedByRunningRetryKeepsHistoryCardAndClearsTailCard() throws {
@@ -72,11 +129,12 @@ struct SessionErrorCardTests {
 
         let view = project(snapshot)
         #expect(view.header.dotState == .running)
+        #expect(view.header.errorName == nil)
         #expect(view.header.errorMessage == nil)
-        #expect(view.tailErrorMessage == nil)
+        #expect(view.tailErrorDetails == nil)
         #expect(view.turns.count == 2)
-        #expect(inlineErrorMessages(in: [view.turns[0]]) == [Self.quotaMessage])
-        #expect(inlineErrorMessages(in: [view.turns[1]]).isEmpty)
+        #expect(inlineErrorDetails(in: [view.turns[0]]) == [Self.quotaDetails])
+        #expect(inlineErrorDetails(in: [view.turns[1]]).isEmpty)
     }
 
     @Test func stateErrorWithoutLoadedTurnsShowsTailCard() throws {
@@ -101,7 +159,7 @@ struct SessionErrorCardTests {
         )
         #expect(preSubscribe.turns.isEmpty)
         #expect(preSubscribe.header.dotState == .error)
-        #expect(preSubscribe.tailErrorMessage == Self.quotaMessage)
+        #expect(preSubscribe.tailErrorDetails == Self.quotaDetails)
 
         // Subscribed snapshot with state.error and no loaded turns.
         var snapshot = try baseSnapshot()
@@ -113,13 +171,14 @@ struct SessionErrorCardTests {
         let emptySnapshot = project(snapshot)
         #expect(emptySnapshot.turns.isEmpty)
         #expect(emptySnapshot.header.dotState == .error)
-        #expect(emptySnapshot.tailErrorMessage == Self.quotaMessage)
+        #expect(emptySnapshot.tailErrorDetails == Self.quotaDetails)
     }
 
     @Test func failedTurnWithoutMatchingInlineErrorKeepsTailCard() throws {
         var snapshot = try baseSnapshot()
         let ts = snapshot.session.createdAt
         let exitMessage = "the agent exited"
+        let exitDetails = "agent_exited\n\(exitMessage)"
         snapshot.session.state.activity = .idle
         snapshot.session.state.error = SessionState.ErrorInfo(name: "agent_exited", message: exitMessage)
         snapshot.turns = [
@@ -135,16 +194,16 @@ struct SessionErrorCardTests {
 
         // Failed turn with no inline error item falls back to tail card.
         let noInline = project(snapshot)
-        #expect(inlineErrorMessages(in: noInline.turns).isEmpty)
-        #expect(noInline.tailErrorMessage == exitMessage)
+        #expect(inlineErrorDetails(in: noInline.turns).isEmpty)
+        #expect(noInline.tailErrorDetails == exitDetails)
 
         // Failed turn with a different inline error still shows the current session error in tail.
         snapshot.items.append(
             errorItem(id: "error-t-1", turn: "t-1", pos: 2, name: "api_error", message: "transient 502", at: ts)
         )
         let differentInline = project(snapshot)
-        #expect(inlineErrorMessages(in: differentInline.turns) == ["transient 502"])
-        #expect(differentInline.tailErrorMessage == exitMessage)
+        #expect(inlineErrorDetails(in: differentInline.turns) == ["api_error\ntransient 502"])
+        #expect(differentInline.tailErrorDetails == exitDetails)
     }
 
     @Test func failedTurnFollowedByRunningTurnBeforeStateErrorClearsHidesTailCard() throws {
@@ -168,25 +227,25 @@ struct SessionErrorCardTests {
 
         let intermediate = project(snapshot)
         #expect(intermediate.header.dotState == .error)
-        #expect(inlineErrorMessages(in: intermediate.turns) == [Self.quotaMessage])
-        #expect(intermediate.tailErrorMessage == nil)
+        #expect(inlineErrorDetails(in: intermediate.turns) == [Self.quotaDetails])
+        #expect(intermediate.tailErrorDetails == nil)
 
-        // If the running retry turn has its own error item, do not hide the current session error.
+        // Even if the running retry turn has a different error item, the earlier loaded turn still shows state.error.
         var withRunningError = snapshot
         withRunningError.items.append(
             errorItem(id: "error-t-2", turn: "t-2", pos: 4, name: "api_error", message: "transient 502", at: ts)
         )
-        #expect(project(withRunningError).tailErrorMessage == Self.quotaMessage)
+        #expect(project(withRunningError).tailErrorDetails == nil)
 
-        // If the preceding failed turn showed a different error, keep the tail card.
+        // If no loaded turn shows state.error, keep the tail card.
         var withDifferentPrevious = snapshot
         withDifferentPrevious.items[1] = errorItem(
             id: "error-t-1", turn: "t-1", pos: 2, name: "api_error", message: "earlier error", at: ts
         )
-        #expect(project(withDifferentPrevious).tailErrorMessage == Self.quotaMessage)
+        #expect(project(withDifferentPrevious).tailErrorDetails == Self.quotaDetails)
     }
 
-    @Test func earlierFailedTurnDoesNotHideTailCardAfterLaterTurn() throws {
+    @Test func earlierFailedTurnHidesTailCardEvenAfterLaterCompletedTurn() throws {
         var snapshot = try baseSnapshot()
         let ts = snapshot.session.createdAt
         let repeatedMessage = "The API request failed."
@@ -207,7 +266,8 @@ struct SessionErrorCardTests {
         ]
 
         let view = project(snapshot)
-        #expect(view.tailErrorMessage == repeatedMessage)
+        #expect(inlineErrorDetails(in: [view.turns[0]]) == ["api_error\n\(repeatedMessage)"])
+        #expect(view.tailErrorDetails == nil)
     }
 
     @Test func pendingLocalPromptWhileLastFailedTurnShowsSameErrorStillHidesTailCard() throws {
@@ -233,7 +293,7 @@ struct SessionErrorCardTests {
         )
         #expect(view.sendingMessages.count == 1)
         #expect(view.header.dotState == .error)
-        #expect(view.tailErrorMessage == nil)
+        #expect(view.tailErrorDetails == nil)
     }
 
     @Test func waitingOrArchivedSessionHidesTailCard() throws {
@@ -243,11 +303,73 @@ struct SessionErrorCardTests {
         snapshot.session.state.error = SessionState.ErrorInfo(name: "usage_limit", message: Self.quotaMessage)
         snapshot.turns = []
         snapshot.items = []
-        #expect(project(snapshot).tailErrorMessage == nil)
+        #expect(project(snapshot).tailErrorDetails == nil)
 
         snapshot.session.state.activity = .idle
         snapshot.session.archivedAt = ts
-        #expect(project(snapshot).tailErrorMessage == nil)
+        #expect(project(snapshot).tailErrorDetails == nil)
+    }
+
+    @Test func hiddenAndSubagentErrorItemsAreDroppedAndDoNotSuppressTailCard() throws {
+        var snapshot = try baseSnapshot()
+        let ts = snapshot.session.createdAt
+        snapshot.session.state.activity = .idle
+        snapshot.session.state.error = SessionState.ErrorInfo(name: "usage_limit", message: Self.quotaMessage)
+        snapshot.turns = [
+            Turn(id: "t-1", pos: 1, initiator: Actor(kind: .user), status: .failed, startedAt: ts, endedAt: ts)
+        ]
+
+        // Hidden error item is neither rendered nor counted toward deduplication.
+        snapshot.items = [
+            userItem(id: "u-1", turn: "t-1", pos: 1, text: "first", at: ts),
+            errorItem(
+                id: "error-hidden", turn: "t-1", pos: 2, name: "usage_limit", message: Self.quotaMessage, at: ts,
+                hidden: true),
+        ]
+        let hiddenView = project(snapshot)
+        #expect(inlineErrorDetails(in: hiddenView.turns).isEmpty)
+        #expect(hiddenView.tailErrorDetails == Self.quotaDetails)
+
+        // Subagent error item (even with parent == nil) is dropped from the main timeline and does not suppress tail.
+        snapshot.items = [
+            userItem(id: "u-1", turn: "t-1", pos: 1, text: "first", at: ts),
+            errorItem(
+                id: "error-subagent", turn: "t-1", pos: 2, name: "usage_limit", message: Self.quotaMessage, at: ts,
+                actor: Actor(kind: .subagent, id: "sub-1")),
+        ]
+        let subagentView = project(snapshot)
+        #expect(inlineErrorDetails(in: subagentView.turns).isEmpty)
+        #expect(subagentView.tailErrorDetails == Self.quotaDetails)
+    }
+
+    @Test func emptyMessageWithErrorNameShowsTailCardAndMatchesByName() throws {
+        var snapshot = try baseSnapshot()
+        let ts = snapshot.session.createdAt
+        snapshot.session.state.activity = .idle
+        snapshot.session.state.error = SessionState.ErrorInfo(name: "launch_failed", message: "")
+        snapshot.turns = []
+        snapshot.items = []
+
+        // Summary / empty turns with empty message still renders code in tail card Details.
+        #expect(project(snapshot).tailErrorDetails == "launch_failed")
+
+        // Inline error item with empty message and matching name carries the code and suppresses the tail card.
+        snapshot.turns = [
+            Turn(id: "t-1", pos: 1, initiator: Actor(kind: .user), status: .failed, startedAt: ts, endedAt: ts)
+        ]
+        snapshot.items = [
+            userItem(id: "u-1", turn: "t-1", pos: 1, text: "start", at: ts),
+            errorItem(id: "error-t-1", turn: "t-1", pos: 2, name: "launch_failed", message: "", at: ts),
+        ]
+        let matched = project(snapshot)
+        #expect(inlineErrorDetails(in: matched.turns) == ["launch_failed"])
+        #expect(matched.tailErrorDetails == nil)
+
+        // Different error name with empty message does not suppress the tail card.
+        snapshot.items[1] = errorItem(id: "error-t-1", turn: "t-1", pos: 2, name: "api_error", message: "", at: ts)
+        let mismatched = project(snapshot)
+        #expect(inlineErrorDetails(in: mismatched.turns) == ["api_error"])
+        #expect(mismatched.tailErrorDetails == "launch_failed")
     }
 
     @Test @MainActor func sessionDetailModelDeduplicatesTailCardAcrossSubscribeAndRetry() async throws {
@@ -283,15 +405,15 @@ struct SessionErrorCardTests {
         h.domain.replaceSessions([summaryRow], cursor: nil)
         await h.detail.refreshFromClient()
         #expect(h.detail.turns.isEmpty)
-        #expect(h.detail.tailErrorMessage == Self.quotaMessage)
+        #expect(h.detail.tailErrorDetails == Self.quotaDetails)
 
         // After subscribing to the failed turn with the matching inline error item, tail card hides.
         try await h.server.reply("session/subscribe", with: SubscribeResult.snapshot(.init(snapshot: snapshot)))
         try await h.server.reply(CoveOps.sessionSwitchHistory.name, with: SessionSwitchHistoryResult(items: []))
         await h.detail.subscribe()
         #expect(h.detail.header.dotState == .error)
-        #expect(inlineErrorMessages(in: h.detail.turns) == [Self.quotaMessage])
-        #expect(h.detail.tailErrorMessage == nil)
+        #expect(inlineErrorDetails(in: h.detail.turns) == [Self.quotaDetails])
+        #expect(h.detail.tailErrorDetails == nil)
 
         // Intermediate state: turn_started arrives for the retry turn before session_updated clears state.error.
         let retryTurn = Turn(id: "t-2", pos: 2, initiator: Actor(kind: .user), status: .running, startedAt: ts)
@@ -314,8 +436,8 @@ struct SessionErrorCardTests {
         #expect(h.detail.turns.last?.status == .running)
         #expect(h.detail.header.dotState == .error)
         #expect(h.detail.header.errorMessage == Self.quotaMessage)
-        #expect(inlineErrorMessages(in: h.detail.turns) == [Self.quotaMessage])
-        #expect(h.detail.tailErrorMessage == nil)
+        #expect(inlineErrorDetails(in: h.detail.turns) == [Self.quotaDetails])
+        #expect(h.detail.tailErrorDetails == nil)
 
         // Final state: session_updated clears state.error; the history turn keeps its card.
         var nextState = snapshot.session.state
@@ -334,8 +456,8 @@ struct SessionErrorCardTests {
             await Task.yield()
         }
         #expect(h.detail.header.dotState == .running)
-        #expect(h.detail.tailErrorMessage == nil)
-        #expect(inlineErrorMessages(in: h.detail.turns) == [Self.quotaMessage])
+        #expect(h.detail.tailErrorDetails == nil)
+        #expect(inlineErrorDetails(in: h.detail.turns) == [Self.quotaDetails])
     }
 
     // MARK: - Helpers
@@ -392,25 +514,30 @@ struct SessionErrorCardTests {
         pos: Int,
         name: String,
         message: String,
-        at ts: Timestamp
+        at ts: Timestamp,
+        actor: Actor = Actor(kind: .system),
+        hidden: Bool? = nil
     ) -> Item {
         Item(
             id: id,
             turn: turn,
             pos: pos,
             rev: 1,
-            actor: Actor(kind: .system),
+            actor: actor,
             createdAt: ts,
             final: true,
+            hidden: hidden,
             fallback: message,
             body: .error(ItemBody.ErrorBody(name: name, message: message)),
             source: ItemSource(decoder: "claude-code", decoderVersion: "1.3.9", channel: "transcript")
         )
     }
 
-    private func inlineErrorMessages(in turns: [TimelineTurn]) -> [String] {
+    private func inlineErrorDetails(in turns: [TimelineTurn]) -> [String] {
         turns.flatMap(\.items).compactMap { item in
-            if case .error(_, let message) = item { return message }
+            if case .error(_, let name, let message) = item {
+                return SessionProjector.errorDetails(name: name, message: message)
+            }
             return nil
         }
     }

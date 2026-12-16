@@ -44,8 +44,8 @@ public final class SessionDetailModel: AttachmentComposer {
     public internal(set) var canResumeFirstQueuedInput = false
     public internal(set) var latestSentInputID: String?
     public var displayDotState: SessionDotState { visibleComposerBlock == nil ? header.dotState : .offline }
-    /// Session-level error for the timeline tail, hidden when the last failed turn already renders the same error.
-    public var tailErrorMessage: String? { SessionProjector.tailErrorMessage(header: header, turns: turns) }
+    /// Session-level error details for the timeline tail, hidden when any loaded turn renders the same error.
+    public var tailErrorDetails: String? { SessionProjector.tailErrorDetails(header: header, turns: turns) }
     public var awaitingResend: Bool {
         header.queuePause == .awaitsResend || unsent.values.contains { $0.retry != nil }
     }

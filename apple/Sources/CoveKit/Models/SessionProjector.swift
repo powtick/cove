@@ -131,18 +131,6 @@ public enum SessionProjector {
         )
     }
 
-    /// components §6: a forked session opens with “Forked from ‘original title’”. ABP's `origin` names the session it came
-    /// from; its title comes from the domain's sessions, and an untitled one goes by its agent, as in the list.
-    internal static func forkOrigin(
-        _ origin: SessionOrigin?,
-        sessionTitles: [String: String],
-        fallback: String
-    ) -> SessionForkOrigin? {
-        guard let origin, origin.kind == .fork, let from = origin.fromSession, !from.isEmpty else { return nil }
-        let title = sessionTitles[from].flatMap { $0.isEmpty ? nil : $0 } ?? fallback
-        return SessionForkOrigin(sessionID: from, title: title)
-    }
-
     private static func projectHeader(
         domainID: String,
         sessionID: String,
@@ -251,6 +239,7 @@ public enum SessionProjector {
                 && (sessionState?.activity == .working || sessionState?.presence == .starting),
             activityDetail: activityDetail,
             workingSinceISO: sessionState?.since.rawValue,
+            errorName: sessionState?.error?.name,
             errorMessage: sessionState?.error?.message,
             goalText: abpSession?.activeGoalText,
             queuePause: queuePause(abpSession?.queuePaused),
@@ -309,7 +298,10 @@ public enum SessionProjector {
     ) -> [TimelineTurn] {
         guard let snapshot else { return [] }
         let waiting = Set(snapshot.interactions.filter(\.state.isOpen).compactMap(\.toolCall))
-        let itemsByTurn = Dictionary(grouping: snapshot.items.filter { $0.parent == nil }, by: \.turn)
+        let itemsByTurn = Dictionary(
+            grouping: mainTimelineItems(snapshot.items, creationsByItem: creationsByItem),
+            by: \.turn
+        )
         let resolvedByTurn = Dictionary(
             grouping: snapshot.interactions.filter { !$0.state.isOpen && $0.resolution != nil },
             by: \.turn
@@ -323,19 +315,24 @@ public enum SessionProjector {
             var hasUserMessage = false
 
             for item in rawItems {
-                if inputID == nil, case .userMessage(let message) = item.body { inputID = message.inputID }
-                let projected = projectItem(
-                    item,
-                    streamed: streamedTexts[item.id],
-                    waiting: waiting.contains(item.id),
-                    interactionsByID: interactionsByID,
-                    sessionTitles: sessionTitles,
-                    taskNames: taskNames,
-                    deviceNames: deviceNames,
-                    agentName: agentName,
-                    localDeviceID: localDeviceID,
-                    emittedInteractionIDs: &emittedInteractionIDs
-                )
+                if inputID == nil, item.hidden != true, case .userMessage(let message) = item.body {
+                    inputID = message.inputID
+                }
+                let projected =
+                    item.hidden == true
+                    ? nil
+                    : projectItem(
+                        item,
+                        streamed: streamedTexts[item.id],
+                        waiting: waiting.contains(item.id),
+                        interactionsByID: interactionsByID,
+                        sessionTitles: sessionTitles,
+                        taskNames: taskNames,
+                        deviceNames: deviceNames,
+                        agentName: agentName,
+                        localDeviceID: localDeviceID,
+                        emittedInteractionIDs: &emittedInteractionIDs
+                    )
                 if case .userMessage = projected {
                     hasUserMessage = true
                 }
@@ -375,7 +372,8 @@ public enum SessionProjector {
                 interruptionRequested: turn.interrupt != nil,
                 interruptedBy: operatorPeer(turn.interrupt, titles: sessionTitles),
                 activity: turn.endedAt == nil
-                    ? currentActivity(rawItems, waiting: waiting, interactions: interactionsByID) : nil
+                    ? currentActivity(
+                        rawItems.filter { $0.hidden != true }, waiting: waiting, interactions: interactionsByID) : nil
             )
         }
     }
@@ -478,7 +476,7 @@ public enum SessionProjector {
             )
 
         case .error(let body):
-            return .error(id: item.id, message: body.message)
+            return .error(id: item.id, name: body.name, message: body.message)
 
         case .interaction(let interactionID):
             emittedInteractionIDs.insert(interactionID)

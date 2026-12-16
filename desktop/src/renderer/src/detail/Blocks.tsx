@@ -3,20 +3,22 @@ import { type ReactNode, useState } from "react";
 import { useT } from "../i18n";
 import { tableOfContents } from "../md/dialect";
 import { Markdown } from "../md/Markdown";
-import { type DiffRow, diffRows } from "../shared";
+import { type DiffRow, diffRows, type Session } from "../shared";
 import { useStore } from "../store";
 import type { Block, Change, Plan } from "../transcript";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
+import { ErrorCard } from "./ErrorCard";
 import { fadeWhileMore } from "./scroll";
 
 /*
- * What an agent's reply is made of (components §6): its Markdown and a plan's document block; and a
- * file's diff as an edit's tool line draws it (the file panel's View Diff too).
+ * What an agent's reply is made of (components §6): its Markdown, a plan's document block, or an error
+ * card where the turn failed; and a file's diff as an edit's tool line draws it (the file panel's View Diff too).
  */
 
-export function BlockView({ id, block }: { id: string; block: Block }) {
-  if ("plan" in block) return <PlanBlock id={id} plan={block.plan} />;
+export function BlockView({ session, block, onRetry }: { session: Session; block: Block; onRetry?: (() => void) | undefined }) {
+  if ("error" in block) return <ErrorCard session={session} error={block.error} onRetry={onRetry} />;
+  if ("plan" in block) return <PlanBlock id={session.id} plan={block.plan} />;
   return <Markdown text={block.md} />;
 }
 

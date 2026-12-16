@@ -2,6 +2,7 @@ import { type Item, knownItemBody, supports } from "@agent-bridge/protocol";
 import type { Transcript, Turn } from "../conversation";
 import { cardOf } from "../data/interaction-card";
 import { field, stepOf } from "../data/steps";
+import { sessionErrorOf, tailError } from "../data/timeline-error";
 import { addCreations, backgroundStep, ownerOf, wakeLine } from "./projection";
 import type { Entry, SampleWork, Work } from "./state";
 
@@ -19,6 +20,10 @@ function append(turn: Turn, work: Work, item: Item) {
     else turn.reply?.push({ md: text });
   }
   if (b.type === "reasoning") turn.steps?.push({ tool: "think", label: item.fallback, thinking: b.text ?? item.fallback });
+  if (b.type === "error") {
+    turn.reply?.push({ error: sessionErrorOf(b) });
+    return;
+  }
   if (b.type !== "tool_call") return;
   const source = work.epoch !== undefined && supports(work.capabilities, "item.full_content", 1) ? { session: work.session, epoch: work.epoch, item: item.id, rev: item.rev } : undefined;
   turn.steps?.push(backgroundStep(work, stepOf(b, source), item, b));
@@ -30,7 +35,7 @@ export function backgroundTranscript(work: SampleWork): Transcript {
     const turn = message(source.started_at, "", source.id);
     turn.auto = true;
     for (const item of work.items) {
-      if (item.parent || item.turn !== source.id || item.hidden) continue;
+      if (item.parent || item.actor.kind === "subagent" || item.turn !== source.id || item.hidden) continue;
       const b = knownItemBody(item.body);
       if (b?.type === "user_message") {
         turn.text = b.text;
@@ -45,7 +50,8 @@ export function backgroundTranscript(work: SampleWork): Transcript {
   const r = work.pending;
   const pending = r && cardOf(r, { items: work.items }, field(r.subject?.input, "cwd"));
   if (pending?.kind === "plan" && r) pending.markdown = r.subject?.plan ?? r.prompt;
-  return { turns, ...(pending && { pending }), ...(goal && { goal: { text: goal } }) };
+  const error = tailError({ state: work.state, waiting: !!r, turns: work.sample.turns, items: work.items });
+  return { turns, ...(pending && { pending }), ...(error && { error }), ...(goal && { goal: { text: goal } }) };
 }
 
 export function thread(work: Work, agent: Entry) {

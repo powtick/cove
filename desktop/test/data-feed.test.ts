@@ -99,8 +99,9 @@ describe("the session on screen", () => {
     expect(w?.transcript.turns.at(-1)?.live).toBe(true);
     expect(w?.transcript.turns.at(-1)?.steps?.[0]?.tool).toBe("run");
     const e = await h.open(S.error);
-    // The error's name picks the sentence on screen; the name and the hub's message stay in the details.
-    expect(e?.transcript.error).toEqual({ code: "auth", detail: ["auth", "Sign-in expired on Mac mini"] });
+    // The failed turn holds its inline error card; the tail fallback hides while that turn already shows it.
+    expect(e?.transcript.turns.at(-1)?.reply).toEqual([{ error: { code: "auth", detail: ["Sign-in expired on Mac mini"] } }]);
+    expect(e?.transcript.error).toBeUndefined();
   });
 
   test("what happens next arrives as it happens: a message and the agent's reply", async () => {
