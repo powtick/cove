@@ -5,6 +5,7 @@ import { sha256Hex } from "../../platform/crypto.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { GIT_INSPECT_TIMEOUT_MS } from "../../shared/constants.js";
 import type { Worktree } from "../../shared/schemas/workspace.js";
+import { resolveCanonicalPath } from "../fs/policy.js";
 import { countGitStatusChanges, parseGitRemote, parseGitWorktreePorcelain } from "./git-parse.js";
 import type { RepoEntry, RepoRegistry } from "./repos.js";
 
@@ -14,6 +15,7 @@ export interface WorktreeScannerOptions {
   readonly runner: CommandRunner;
   /** The device's worktree root: new worktrees go in `<root>/<the repository's directory>/<name>`. */
   readonly worktreesDir: string;
+  readonly physicalPath?: (path: string) => Promise<string>;
   readonly liveSessionsForPath: (absPath: string) => number;
   readonly onChanged?: (workspaces: ReportedWorkspace[]) => void;
 }
@@ -24,6 +26,8 @@ export function worktreeIdOf(workspaceId: string, absPath: string): string {
 }
 
 export class WorktreeScanner {
+  /** Bring paths supplied by the node or terminal into the same form as Git's checkout paths. */
+  readonly physicalPath: (path: string) => Promise<string>;
   readonly #deviceId: string;
   readonly #repos: RepoRegistry;
   readonly #runner: CommandRunner;
@@ -41,13 +45,14 @@ export class WorktreeScanner {
     this.#repos = options.repos;
     this.#runner = options.runner;
     this.#worktreesDir = resolve(options.worktreesDir);
+    this.physicalPath = options.physicalPath ?? resolveCanonicalPath;
     this.#liveSessionsForPath = options.liveSessionsForPath;
     this.#onChanged = options.onChanged;
   }
 
-  /** Where a repository's new worktrees go, absolute; reported as its `worktrees_dir`. */
-  worktreesDirOf(repoPath: string): string {
-    return join(this.#worktreesDir, basename(resolve(repoPath)));
+  /** Git lists physical paths. Resolve the parent even before the first checkout creates it. */
+  worktreesDirOf(repoPath: string): Promise<string> {
+    return this.physicalPath(join(this.#worktreesDir, basename(repoPath)));
   }
 
   /** Main checkout for an unregistered cwd, including a subdirectory of a linked worktree. */
@@ -151,7 +156,7 @@ export class WorktreeScanner {
       name: repoMeta.name ?? (basename(rootPath) || rootPath),
       path: rootPath,
       ...(repoField === undefined ? {} : { repo: repoField }),
-      worktrees_dir: this.worktreesDirOf(rootPath),
+      worktrees_dir: await this.worktreesDirOf(rootPath),
       ...(refs.exitCode === 0 ? { local_branches: refs.stdout.split("\n").filter(Boolean) } : {}),
       worktrees,
     });

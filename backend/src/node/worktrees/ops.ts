@@ -1,10 +1,10 @@
 // Node-side repository and worktree operations forwarded by the hub.
 import { stat } from "node:fs/promises";
-import { resolve } from "node:path";
 import { type JsonValue, JsonValueSchema } from "@agent-bridge/protocol";
 
 import { CoveWorkspaceSchema, OPS } from "../../ops/index.js";
 import type { CommandRunner } from "../../platform/process.js";
+import { GIT_WORKTREE_TIMEOUT_MS } from "../../shared/constants.js";
 import { RepoDiscoverParamsSchema } from "../../shared/schemas/node.js";
 import type { PathPolicy } from "../fs/policy.js";
 import { paginateSortedItems } from "../fs/policy-rules.js";
@@ -92,7 +92,7 @@ export class WorktreeOps {
     if (force) rmArgs.push("--force");
     rmArgs.push(found.worktree.path);
 
-    const rmRun = await this.#runner.exec("git", rmArgs, { timeoutMs: 15_000 });
+    const rmRun = await this.#runner.exec("git", rmArgs, { timeoutMs: GIT_WORKTREE_TIMEOUT_MS });
     if (rmRun.exitCode !== 0) {
       return fail("git_failed", rmRun.stderr.trim() || "git worktree remove failed");
     }
@@ -176,7 +176,7 @@ export class WorktreeOps {
       }
     }
 
-    const targetPath = resolve(rawPath);
+    const targetPath = await this.#scanner.physicalPath(rawPath);
     let info: Awaited<ReturnType<typeof stat>>;
     try {
       info = await stat(targetPath);

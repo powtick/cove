@@ -1,6 +1,6 @@
 // Exercise a shell launched through Cove, including the hook's inherited session ID.
 import { expect, test } from "bun:test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import claude, { TESTED_VERSIONS } from "@agent-bridge/adapter-claude-code";
 import echo from "@agent-bridge/adapter-echo";
@@ -8,6 +8,7 @@ import shell from "@agent-bridge/adapter-shell";
 import { isJsonObject, METHODS, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 import { CliSocketClient } from "../../src/cli/client.js";
 import { AGENT_CATALOG } from "../../src/node/agents/catalog.js";
+import { TerminalRecords } from "../../src/node/terminal/records.js";
 import { HerdrCoreTerminalHost } from "../../src/node/terminal-hosts/herdr-core/adapter.js";
 import { ChangedParamsSchema, CoveSessionSchema, OPS, opMethod } from "../../src/ops/index.js";
 import { COVE_EXT } from "../../src/ops/types/session.js";
@@ -185,7 +186,7 @@ withShell("subagent hooks reach only the bound foreground session and cannot cha
   }
 });
 
-withShell("the client can pair both sessions and only the agent receives input, including after node restart", async ({ f, node, start, session, terminal, adopt, list, hook }) => {
+withShell("the client can pair both sessions and only the agent receives input, including after node restart", async ({ f, node, start, workspace, session, terminal, adopt, list, hook }) => {
   const agent = await adopt();
   const live = await list();
   expect(live.find((item) => item.summary.id === session)?.summary.state.presence).toBe("live");
@@ -195,10 +196,18 @@ withShell("the client can pair both sessions and only the agent receives input, 
     ext: { [COVE_EXT]: { origin: "adopted", shell_session: session } },
   });
   await node.stop();
+  // Both the shell and foreground agent can have a symlink in their persisted cwd.
+  const records = new TerminalRecords(f.paths.terminalsFile);
+  const alias = join(f.homeDir, "project-link");
+  await symlink(workspace.path, alias);
+  for (const record of await records.load()) await records.upsert({ ...record, cwd: alias });
   const next = await start();
   await f.waitForLinks(next);
   await next.bridge.idle();
   expect(next.terminals.recordAt(terminal.address)?.session).toBe(agent);
+  expect(next.launcher.cwdOf(agent)).toBe(workspace.path);
+  expect(next.launcher.cwdOf(session)).toBe(workspace.path);
+  expect(next.launcher.liveSessionsAt(workspace.path)).toBe(2);
   expect(next.bridge.engine.session(agent)?.run?.writable).toBe(true);
   expect(await hook({ event: "Stop" })).toMatchObject({ status: 200 });
   await next.terminals.write(session, utf8Encode("hidden"));
@@ -327,13 +336,17 @@ withShell("a new plain directory stays registered and late agent input never rea
   expect(node.repos.getByPath(scratch)?.id).toBe(project.id);
 });
 
-withShell("an unregistered worktree discovers its main checkout and uses the foreground branch", async ({ node, repo, tree, adopt, list, backToShell }) => {
+withShell("an unregistered worktree reached through a symlink discovers its main checkout and uses the foreground branch", async ({ node, repo, tree, adopt, list, backToShell }) => {
   await mkdir(repo);
   await mkdir(tree);
-  const agent = await adopt(tree);
+  const alias = `${tree}-link`;
+  await symlink(tree, alias);
+  const agent = await adopt(alias);
   const project = node.repos.getByPath(repo)!;
   expect(project.source).toBe("discovered");
   expect(node.repos.getByPath(tree)).toBeUndefined();
+  expect(node.terminals.record(agent)?.cwd).toBe(tree);
+  expect(node.launcher.liveSessionsAt(tree)).toBe(1);
   expect((await list()).find((item) => item.summary.id === agent)?.summary.workspace).toMatchObject({
     id: project.id,
     branch: "feat/topic",

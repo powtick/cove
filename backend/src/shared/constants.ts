@@ -208,6 +208,8 @@ export const CHILD_COLORTERM = "truecolor";
 export const TERMINAL_HOST_TIMEOUT_MS = 5 * SECOND_MS;
 /** Deadline for reading local Git worktree metadata. */
 export const GIT_INSPECT_TIMEOUT_MS = 5 * SECOND_MS;
+/** Deadline for adding, removing or restoring a Git worktree. */
+export const GIT_WORKTREE_TIMEOUT_MS = 15 * SECOND_MS;
 /** Allow a hand-started foreground agent to exit before escalating its signal. */
 export const TERMINAL_FOREGROUND_GRACE_MS = 5 * SECOND_MS;
 /** Reconnect backoff for a terminal host's connections. */

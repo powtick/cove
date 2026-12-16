@@ -442,10 +442,11 @@ export class NodeRuntime {
     const agent = terminal.record.agent ?? "shell";
     const run = terminal.record.run ?? `${terminal.session}.1`;
     const trackedCwd = terminal.record.cwd ?? (terminal.record.workspace_id !== undefined ? this.repos.getById(terminal.record.workspace_id)?.path : undefined);
-    if (trackedCwd !== undefined) {
-      this.launcher.trackSessionCwd(terminal.session, trackedCwd, terminal.record.workspace_id, terminal.record.subdir, run);
-    }
     try {
+      if (trackedCwd !== undefined) {
+        const cwd = await this.worktrees.physicalPath(trackedCwd);
+        this.launcher.trackSessionCwd(terminal.session, cwd, terminal.record.workspace_id, terminal.record.subdir, run);
+      }
       if (terminal.record.foreground_pid !== undefined && terminal.alive) {
         await this.#takeover.open(terminal, true);
         return;

@@ -1,6 +1,6 @@
 // The node's worktree operations against real git in temporary directories (docs/architecture/api.md §3.3).
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "bun:test";
-import { cp, lstat, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
@@ -67,10 +67,21 @@ const exists = (path: string) =>
 
 /** A home with a repository (`main`, one commit), the node's registry, scanner and operations on it. */
 async function fixture(
-  options: { readonly branches?: boolean; readonly runner?: typeof runner; readonly onChanged?: (workspaces: CoveWorkspace[]) => void; readonly liveSessionsForPath?: (path: string) => number } = {},
+  options: {
+    readonly branches?: boolean;
+    readonly symlinkHome?: boolean;
+    readonly runner?: typeof runner;
+    readonly onChanged?: (workspaces: CoveWorkspace[]) => void;
+    readonly liveSessionsForPath?: (path: string) => number;
+  } = {},
 ) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "cove-worktrees-")));
-  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "cove-worktrees-")));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const root = options.symlinkHome ? join(dir, "home") : dir;
+  if (options.symlinkHome) {
+    await mkdir(join(dir, "physical"));
+    await symlink(join(dir, "physical"), root);
+  }
   const repo = join(root, "repo");
   await cp(join(templates, options.branches ? "branches" : "main"), repo, { recursive: true });
   let next = 0;
@@ -262,6 +273,125 @@ describe("worktree/create", () => {
     const made = await make(f, { name: "fix-a" });
     expect(made).toMatchObject({ name: "fix-a", path: join(f.workspace.worktrees_dir ?? "", "fix-a"), branch: "fix-a", main: false });
     expect(await git(f.repo, "rev-parse", "fix-a")).toBe(await git(f.repo, "rev-parse", "main"));
+  });
+
+  test("a symlinked home uses the same checkout for create, discovery, session counts and removal", async () => {
+    let active: string | undefined;
+    const f = await fixture({ symlinkHome: true, liveSessionsForPath: (path) => Number(path === active) });
+    const workspace = await f.add(f.repo);
+    const out = await f.ops.create({ request_id: "r1", workspace: workspace.id, name: "topic" });
+    if (!out.ok) throw new Error(out.error.message);
+    const tree = OPS["worktree/create"].result.parse(out.result).worktree;
+    const directory = join(await realpath(f.root), "worktrees", "repo");
+    expect(workspace.worktrees_dir).toBe(directory);
+    expect(tree.path).toBe(join(directory, "topic"));
+    expect(f.scanner.findWorktree(tree.id)?.worktree).toEqual(tree);
+    expect(await git(f.repo, "worktree", "list", "--porcelain")).toContain(`worktree ${tree.path}\n`);
+
+    const cwd = join(f.root, "worktrees", "repo", "topic", "src");
+    await mkdir(cwd);
+    expect(await f.ops.discoverRepo({ cwd })).toMatchObject({
+      ok: true,
+      result: { cwd: join(tree.path, "src"), workspace: { id: workspace.id, path: await realpath(f.repo) } },
+    });
+    expect(f.repos.list()).toHaveLength(1);
+    expect(await f.ops.branches({ workspace: workspace.id, query: "topic" })).toMatchObject({ ok: true, result: { items: [{ name: "topic", worktree: tree.id }] } });
+    active = tree.path;
+    const remove = () => f.ops.remove({ worktree: tree.id });
+    expect(errorName(await remove())).toBe("worktree_has_sessions");
+    expect(f.scanner.findWorktree(tree.id)?.worktree.live_sessions).toBe(1);
+    active = undefined;
+    expect(await remove()).toEqual({ ok: true, result: {} });
+    expect(f.scanner.findWorktree(tree.id)).toBeUndefined();
+    expect(await exists(tree.path)).toBe(false);
+    expect(await git(f.repo, "branch", "--list", "topic")).toBe("topic");
+  });
+
+  test.each([{ new: "feat/new" }, { existing: "origin/remote-only" }, { existing: "zeta" }])("a missing checkout after add rolls back only what this request created (%j)", async (branch) => {
+    let added = false;
+    const f = await fixture({
+      branches: true,
+      runner: {
+        async exec(program, args, options) {
+          if (added && args[2] === "worktree" && args[3] === "list") {
+            added = false;
+            return { exitCode: 1, stdout: "", stderr: "forced scan failure" };
+          }
+          const result = await runner.exec(program, args, options);
+          if (args[2] === "worktree" && args[3] === "add" && result.exitCode === 0) added = true;
+          return result;
+        },
+      },
+    });
+    const workspace = await f.add(f.repo);
+    const trees = () => git(f.repo, "worktree", "list", "--porcelain");
+    const refs = () => git(f.repo, "show-ref");
+    const beforeTrees = await trees();
+    const beforeRefs = await refs();
+    const out = await f.ops.create({ request_id: "r1", workspace: workspace.id, name: "topic", branch });
+    expect(out).toMatchObject({ ok: false, error: { name: "git_failed", message: "the new worktree is not in git worktree list" } });
+    expect(await exists(join(f.root, "worktrees", "repo", "topic"))).toBe(false);
+    expect(await trees()).toBe(beforeTrees);
+    expect(await refs()).toBe(beforeRefs);
+    expect(f.scanner.latest[0]?.worktrees).toEqual(workspace.worktrees);
+  });
+
+  test("a thrown error after publishing the checkout survives rollback and a second reporting error", async () => {
+    const original = new Error("cannot publish new checkout");
+    let publishing = false;
+    const f = await fixture({
+      onChanged: (workspaces) => {
+        if (publishing) throw workspaces[0]?.worktrees.length === 2 ? original : new Error("cannot publish rollback");
+      },
+    });
+    const workspace = await f.add(f.repo);
+    publishing = true;
+    await expect(f.ops.create({ request_id: "r1", workspace: workspace.id, name: "topic" })).rejects.toBe(original);
+    expect(await git(f.repo, "branch", "--list", "topic")).toBe("");
+    expect(await exists(join(f.root, "worktrees", "repo", "topic"))).toBe(false);
+    expect(f.scanner.latest[0]?.worktrees).toEqual(workspace.worktrees);
+  });
+
+  test("failure reading the starting commit rolls back the add and returns Git's error", async () => {
+    const f = await fixture({
+      runner: {
+        async exec(program, args, options) {
+          if (args[2] === "rev-parse" && args[3] === "HEAD") return { exitCode: 1, stdout: "", stderr: "cannot read HEAD\n" };
+          return runner.exec(program, args, options);
+        },
+      },
+    });
+    const workspace = await f.add(f.repo);
+    const out = await f.ops.create({ request_id: "r1", workspace: workspace.id, name: "topic" });
+    expect(out).toMatchObject({ ok: false, error: { name: "git_failed", message: "cannot read HEAD" } });
+    expect(await git(f.repo, "branch", "--list", "topic")).toBe("");
+    expect(await exists(join(f.root, "worktrees", "repo", "topic"))).toBe(false);
+    expect(f.scanner.latest[0]?.worktrees).toEqual(workspace.worktrees);
+  });
+
+  test("a refused rollback keeps the worktree, its branch and the original creation error", async () => {
+    let removeExit: number | undefined;
+    const f = await fixture({
+      runner: {
+        async exec(program, args, options) {
+          if (args[2] === "rev-parse" && args[3] === "HEAD") {
+            await writeFile(join(args[1]!, "notes.txt"), "keep me");
+            return { exitCode: 1, stdout: "", stderr: "cannot read HEAD\n" };
+          }
+          const result = await runner.exec(program, args, options);
+          if (args[2] === "worktree" && args[3] === "remove") removeExit = result.exitCode;
+          return result;
+        },
+      },
+    });
+    const workspace = await f.add(f.repo);
+    const path = join(f.root, "worktrees", "repo", "topic");
+    const out = await f.ops.create({ request_id: "r1", workspace: workspace.id, name: "topic" });
+    expect(out).toMatchObject({ ok: false, error: { name: "git_failed", message: "cannot read HEAD" } });
+    expect(removeExit).toBeGreaterThan(0);
+    expect(await git(path, "status", "--porcelain")).toBe("?? notes.txt");
+    expect(await git(f.repo, "rev-parse", "--verify", "refs/heads/topic")).toBe(await git(f.repo, "rev-parse", "main"));
+    expect(f.scanner.latest[0]?.worktrees.find((tree) => tree.path === path)).toMatchObject({ branch: "topic", uncommitted: 1 });
   });
 
   test("a new branch of another name, from a named base", async () => {

@@ -92,6 +92,8 @@ function singleMachineSuite(name: string, makeHost: (clock: FakeClock, scheduler
     let phone: LoopbackClient | undefined;
     try {
       await mkdir(home);
+      const linkedHome = join(root, "home-link");
+      await symlink(home, linkedHome);
       const repo = join(home, "repo");
       await initRepo(repo);
       hub = await startHub(
@@ -179,6 +181,7 @@ function singleMachineSuite(name: string, makeHost: (clock: FakeClock, scheduler
         nodeDir,
         hubDataDir: data,
         homeDir: home,
+        worktreesDir: join(linkedHome, ".cove", "worktrees"),
         log,
         nodeVersion: version,
         clock,
@@ -286,6 +289,12 @@ function singleMachineSuite(name: string, makeHost: (clock: FakeClock, scheduler
       const session = created.session.id;
       const occupied = await phone.call(opMethod("worktree/list"), { device }, OPS["worktree/list"].result);
       expect(occupied.items.flatMap((ws) => ws.worktrees).find((wt) => wt.id === created.worktree?.id)?.live_sessions).toBe(1);
+      const listedTrees = await sessionCli(["worktree", "ls", "--json"]);
+      expect(listedTrees.code, listedTrees.stderr).toBe(0);
+      expect(OPS["worktree/list"].result.parse(JSON.parse(listedTrees.stdout)).items).toEqual(occupied.items);
+      const linkedCheckout = join(linkedHome, ".cove", "worktrees", "repo", branch);
+      const removeLive = await sessionCli(["worktree", "rm", branch, "--on", localName], undefined, linkedCheckout);
+      expect(JSON.parse(removeLive.stderr).error).toMatchObject({ name: "worktree_has_sessions", sessions: 1 });
       const branches = await sessionCli(["repo", "branches"], undefined, repoLink);
       expect(branches.code, branches.stderr).toBe(0);
       expect(OPS["repo/branches"].result.parse(JSON.parse(branches.stdout))).toEqual({
