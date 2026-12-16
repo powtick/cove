@@ -5,6 +5,7 @@ import { operationError, sendFailure } from "../src/renderer/src/data/messages";
 import { promptBlockOf, timelineOf } from "../src/renderer/src/data/timeline";
 import { phaseOf } from "../src/renderer/src/data/view";
 import { readPreferences, resolveLanguage, resolveTheme, savePreferences } from "../src/renderer/src/settings/preferences";
+import { makeT, STRINGS } from "../src/renderer/src/shared";
 
 const AT = "2026-12-07T00:00:00.000Z";
 const base = SessionSchema.parse({
@@ -19,8 +20,14 @@ const base = SessionSchema.parse({
 
 describe("desktop real-session feedback", () => {
   test("a read-only reason does not masquerade as a missing transcript; a permitted untested agent may still send", () => {
-    expect(promptBlockOf({ ...base, withheld: [{ capability: "session.prompt@1", reasons: ["untested_version"] }] })).toBe("untested_version");
-    expect(promptBlockOf({ ...base, withheld: [{ capability: "session.prompt@1", reasons: ["unsupported_version"] }] })).toBe("unsupported_version");
+    const note = (...reasons: string[]) => {
+      const block = promptBlockOf({ ...base, withheld: [{ capability: "session.prompt@1", reasons }] });
+      return block && [operationError(makeT(STRINGS.en), block), operationError(makeT(STRINGS.zh), block)];
+    };
+    expect(note("external_session", "version_unknown")).toEqual(["Read-only. The agent version could not be identified.", "此对话为只读，无法识别 agent 版本"]);
+    expect(note("untested_version")).toEqual(["Read-only. This agent version has not been tested.", "此对话为只读，当前 agent 版本尚未测试"]);
+    expect(note("unsupported_version")).toEqual(["Read-only. This agent version is not supported.", "此对话为只读，当前 agent 版本不受支持"]);
+    expect(note("future_reason")).toEqual(["Read-only conversation", "此对话为只读"]);
     expect(promptBlockOf({ ...base, capabilities: { "session.prompt@1": {} } })).toBeUndefined();
     expect(promptBlockOf(base)).toBe("read_only");
   });

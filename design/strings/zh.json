@@ -139,6 +139,7 @@
     "startupBlockedMobile": "{agent} 停在一个画面上，在电脑端的终端里处理",
     "terminalDesktopOnly": "终端会话仅支持在电脑端查看",
     "readOnly": "此对话为只读",
+    "readVersionUnknown": "此对话为只读，无法识别 agent 版本",
     "readUntested": "此对话为只读，当前 agent 版本尚未测试",
     "readUnsupported": "此对话为只读，当前 agent 版本不受支持",
     "readingSession": "正在加载对话",

@@ -2,6 +2,7 @@ import Foundation
 
 /// Why the transcript exists but the user cannot send another prompt.
 public enum SessionPromptRestriction: Hashable, Sendable {
+    case versionUnknown
     case untestedVersion
     case readOnly
 }

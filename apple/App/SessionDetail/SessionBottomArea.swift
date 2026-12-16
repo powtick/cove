@@ -392,12 +392,7 @@ struct SessionBottomArea: View {
                 ComposerTopRows(model: model)
             }
         } else if let restriction = model.header.capabilities.promptRestriction {
-            ComposerStrip(
-                text: restriction == .untestedVersion
-                    ? String(localized: "Read-only: this agent version has not been tested")
-                    : String(localized: "This session is read-only"),
-                onRetry: nil
-            ) {
+            ComposerStrip(text: restriction.sentence, onRetry: nil) {
                 ComposerTopRows(model: model)
             }
         } else {

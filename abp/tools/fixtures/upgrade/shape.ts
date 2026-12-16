@@ -96,9 +96,9 @@ function itemShape(item: Item, turnIndex: Map<string, number>, interactions: Map
 
 /**
  * The final state as shape: the session's capabilities and withheld ones,
- * turns, items, interactions and pending inputs, and every field path. The
- * version's support status and the `untested_version` reason are left out:
- * they say which list the version is on, not how the agent behaves.
+ * turns, items, interactions and pending inputs, and every field path.
+ * Omit the version's support status and the `version_unknown` and
+ * `untested_version` reasons. They describe what the bridge knows about the version.
  */
 export function stateShape(state: SessionSnapshot | undefined): unknown {
   if (state === undefined) return null;
@@ -108,7 +108,7 @@ export function stateShape(state: SessionSnapshot | undefined): unknown {
     .map(
       (w) =>
         `${w.capability}:${[...w.reasons]
-          .filter((r) => r !== "untested_version")
+          .filter((r) => r !== "version_unknown" && r !== "untested_version")
           .sort()
           .join("+")}`,
     )

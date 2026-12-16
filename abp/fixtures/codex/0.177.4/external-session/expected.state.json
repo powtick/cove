@@ -39,7 +39,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -47,7 +47,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -56,7 +56,7 @@
           "external_session",
           "no_screen",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -77,7 +77,7 @@
           "external_session",
           "no_screen",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -86,7 +86,7 @@
           "external_session",
           "no_screen",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -95,7 +95,7 @@
           "external_session",
           "no_screen",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -113,7 +113,7 @@
       {
         "capability": "item.subagent@1",
         "reasons": [
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -121,7 +121,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -136,7 +136,7 @@
           "external_session",
           "no_screen",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -150,7 +150,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -159,14 +159,14 @@
           "external_session",
           "no_screen",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
         "capability": "session.fork@1",
         "reasons": [
           "external_session",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -174,7 +174,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -182,7 +182,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -190,7 +190,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -198,7 +198,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -207,7 +207,7 @@
           "external_session",
           "no_screen",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -215,7 +215,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -227,7 +227,7 @@
       {
         "capability": "status.background@1",
         "reasons": [
-          "untested_version"
+          "version_unknown"
         ]
       },
       {
@@ -241,7 +241,7 @@
         "reasons": [
           "external_session",
           "read_only_terminal",
-          "untested_version"
+          "version_unknown"
         ]
       },
       {

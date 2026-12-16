@@ -27,7 +27,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Reason names (open): `not_supported_by_agent`, `untested_version`, `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …"
+            "description": "Reason names (open): `not_supported_by_agent`, `version_unknown`, `untested_version`, `unsupported_version`, `hook_missing`, `no_screen`, `read_only_terminal`, `external_session`, `condition_failed`, …"
           },
           "message": {
             "description": "For people (\"available once the hook is installed\").",

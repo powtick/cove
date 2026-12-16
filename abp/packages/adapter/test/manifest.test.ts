@@ -55,6 +55,7 @@ test("resolveProfile allowUntestedWrites enables writes only for known versions 
   const defaultUntested = resolveProfile(agent, { ...baseFacts, agent_version: "1.5.0" });
   expect(defaultUntested.status).toBe("untested");
   expect(defaultUntested.capabilities["session.prompt@1"]).toBeUndefined();
+  expect(defaultUntested.withheld.find((w) => w.capability === "session.prompt@1")?.reasons).toEqual(["untested_version"]);
   expect(defaultUntested.capabilities["terminal.input@1"]).toBeUndefined();
 
   // Opt-in allowUntestedWrites: known version in supported range keeps writes while reporting untested.
@@ -64,10 +65,16 @@ test("resolveProfile allowUntestedWrites enables writes only for known versions 
   expect(allowed.capabilities["terminal.input@1"]).toEqual({});
   expect(allowed.diagnostics.some((d) => d.code === "untested_version")).toBe(true);
 
-  // Unknown version and out-of-range unsupported version remain read-only even with allowUntestedWrites.
-  const unknown = resolveProfile(agent, { ...baseFacts }, { allowUntestedWrites: true });
-  expect(unknown.capabilities["session.prompt@1"]).toBeUndefined();
+  // An unknown version stays read-only under either policy.
+  for (const allowUntestedWrites of [false, true]) {
+    const unknown = resolveProfile(agent, baseFacts, { allowUntestedWrites });
+    expect(unknown.status).toBe("untested");
+    expect(unknown.capabilities["session.prompt@1"]).toBeUndefined();
+    expect(unknown.withheld.find((w) => w.capability === "session.prompt@1")?.reasons).toEqual(["version_unknown"]);
+    expect(unknown.diagnostics.some((d) => d.code === "version_unknown")).toBe(true);
+  }
   const unsupported = resolveProfile(agent, { ...baseFacts, agent_version: "2.0.0" }, { allowUntestedWrites: true });
   expect(unsupported.status).toBe("unsupported");
   expect(unsupported.capabilities["session.prompt@1"]).toBeUndefined();
+  expect(unsupported.withheld.find((w) => w.capability === "session.prompt@1")?.reasons).toEqual(["unsupported_version"]);
 });

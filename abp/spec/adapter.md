@@ -50,18 +50,18 @@ A facet says where the version comes from with a `VersionSource`:
 | `screen` | the screen (a status line); the screen parser reports it |
 | `none` | nowhere: the program has no version that matters (a plain shell). The session is always treated as tested. |
 
-Resolving a version gives a `SupportStatus` and a policy:
+Resolving a version gives a `SupportStatus` and the following default policy.
 
 | Version | Status | Result |
 | --- | --- | --- |
 | in `tested` (and in `supported`) | `supported` | capabilities as declared |
 | in `supported` but not tested | `untested` | bridged; every capability that writes to the agent is withheld with reason `untested_version`; diagnostic `untested_version` |
-| unknown | `untested` | as above; diagnostic `version_unknown` |
+| unknown | `untested` | the bridge withholds write capabilities with reason and diagnostic `version_unknown` |
 | outside `supported`, or no `supported` range | `unsupported` | bridged; every capability that writes to the agent is withheld with reason `unsupported_version`; diagnostic `unsupported_version` |
 | not `supported`, and `strict_tested_only` is on | | the session is refused (error notice and diagnostic `session_refused`) |
 
 - A capability writes to the agent when the requirement group used for it contains `terminal.write`, `agent.link`, an `input:*` requirement or `agent.launch` (it starts the agent again on the session's conversation, as `session.fork@1` does). So a session of an untested version (or one started elsewhere) is read-only (`SessionSummary.read_only`). Read-only capabilities (showing the timeline, viewing the terminal, the session list) are not affected.
-- The status is shown to clients as `Session.agent.support`.
+- The status is shown to clients as `Session.agent.support`. With `allow_untested_writes` (`allowUntestedWrites` in `resolveProfile`), a known untested version in the supported range keeps its write capabilities, status and diagnostic. An unknown version stays read-only.
 - When the version becomes known during the session (from `session_facts`, the decoder's `agent_version` fact, or the screen), the bridge resolves the capabilities again.
 
 ## Capability declarations
@@ -108,7 +108,7 @@ capabilities: {
 The bridge resolves a definition for each session with `resolveProfile` ([`resolve.ts`](../packages/adapter/src/resolve.ts)) whenever the session's facts change (a terminal opens or closes, screen snapshots start, an OSC report arrives, a record file is followed, a version or fact becomes known). Adapters never write narrowing logic. The result is a `Profile`: the status, the offered capabilities, the withheld ones and diagnostics.
 
 - Among the groups of an `any`, the closest one (the fewest unmet requirements) explains why a capability is withheld.
-- A withheld capability is listed in `Session.withheld` with reason names. Unmet requirements give `no_terminal`, `read_only_terminal`, `no_screen`, `no_osc`, `no_transcript`, `no_agent_link`, `hook_missing`, `hold_disabled` (the hook is installed but cannot be held) and `not_supported_by_agent` (the step machine does not exist). A version outside the adapter's supported range gives `unsupported_version`. Otherwise, a version withheld by the write policy or outside a declaration's own `versions` range gives `untested_version`. A failed condition gives `condition_failed`.
+- A withheld capability is listed in `Session.withheld` with reason names. Unmet requirements give `no_terminal`, `read_only_terminal`, `no_screen`, `no_osc`, `no_transcript`, `no_agent_link`, `hook_missing`, `hold_disabled` (the hook is installed but cannot be held) and `not_supported_by_agent` (the step machine does not exist). A version outside the adapter's supported range gives `unsupported_version`. Otherwise, when the write policy or a declaration's own `versions` range withholds a capability, the reason is `version_unknown` if the version has yet to be reported and `untested_version` for a known version. A failed condition gives `condition_failed`.
 - A session started outside the product (`external`) has every writing capability withheld with `external_session`: someone else is typing into it.
 - A facet's `resolve(env)` returns `ResolveHints`: notes for people, and declared capabilities to withhold in this environment (reason `not_supported_by_agent`).
 - Session capabilities the adapter does not declare at all are listed as `not_supported_by_agent`.
@@ -469,9 +469,9 @@ A `Diagnostic` ([`diagnostics.ts`](../packages/adapter/src/diagnostics.ts)) has 
 
 | Code | When |
 | --- | --- |
-| `untested_version` | the version is in the supported range but not tested; writing capabilities are withheld |
+| `untested_version` | the version is in the supported range but not tested. The default policy withholds write capabilities |
 | `unsupported_version` | the version is outside the supported range |
-| `version_unknown` | the version is not known (yet); treated as untested |
+| `version_unknown` | the version is unknown. The bridge withholds write capabilities even with `allow_untested_writes` |
 | `capability_withheld` | a declared capability is withheld (`data.missing`: the unmet requirements of the closest group) |
 | `hook_missing` | a hook a capability needs is not installed |
 | `hook_rejected` | a hook request with a wrong token, an unknown agent or an unreadable payload |

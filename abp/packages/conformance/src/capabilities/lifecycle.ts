@@ -270,6 +270,8 @@ export const lifecycleCases: CapabilityCase[] = [
       equal(observed.session.origin?.kind, "external", "origin");
       check(!Object.hasOwn(observed.session.capabilities, "session.prompt@1"), "read-only while observed");
       equal([observed.session.agent.version, observed.session.agent.support], [undefined, "untested"], "a version nobody told the bridge");
+      const reasons = observed.session.withheld?.find((w) => w.capability === "session.prompt@1")?.reasons;
+      check(reasons?.includes("version_unknown") && !reasons.includes("untested_version"), `unknown version while observed: ${JSON.stringify(reasons)}`);
       equal(await phone.fails("session/adopt", { session, idempotency_key: "a0" }), "already_live", "its process may still run");
       equal(world.launches.length, 0, "nothing launched");
       const own = await script.start(world);

@@ -1,5 +1,5 @@
 id: session.adopt
-version: 1.0.0
+version: 1.0.1
 status: preview
 level: session
 summary: Take over a session the user started outside the bridge, once its process has exited, and make it writable.
@@ -30,7 +30,7 @@ behavior:
   - "`session/adopt` answers `already_live` while the native session's process is alive: there is never a second writer."
   - Adopting an exited external session resumes it with the same session id and a new `run`. From then on the session is writable.
   - The bridge passes the permission mode from `Session.config` to the launcher when known and omits it otherwise.
-  - While observed, the session's agent version is unknown to the bridge (`agent.support = untested`); the adopted run is the version installed here, as listed in `bridge.lifecycle@1`'s `agents`.
+  - While observed, the session's agent version is unknown to the bridge (`agent.support = untested`). Withheld writes include the reason `version_unknown`. The adopted run uses the installed version listed in `bridge.lifecycle@1`'s `agents`.
   - The `ext` of `session/adopt` goes to the product with `launch`; a retry with the same `idempotency_key` returns the same session and launches once.
 
 conformance:

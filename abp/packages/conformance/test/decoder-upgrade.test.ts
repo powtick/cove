@@ -189,6 +189,7 @@ describe("a decoder upgrade", () => {
       expect(session.agent.version).toBeUndefined();
       expect(session.config).toBeUndefined();
       expect(session.capabilities["session.prompt@1"]).toBeUndefined();
+      expect(session.withheld?.find((w) => w.capability === "session.prompt@1")?.reasons).toContain("version_unknown");
     }
   });
 

@@ -443,7 +443,17 @@
         }
       }
     },
-    "Read-only: this agent version has not been tested": {
+    "Read-only. The agent version could not be identified.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此对话为只读，无法识别 agent 版本"
+          }
+        }
+      }
+    },
+    "Read-only. This agent version has not been tested.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {

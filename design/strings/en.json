@@ -139,6 +139,7 @@
     "startupBlockedMobile": "{agent} is waiting at a screen. Continue in the terminal on your computer",
     "terminalDesktopOnly": "Terminal sessions are only available on Desktop",
     "readOnly": "Read-only conversation",
+    "readVersionUnknown": "Read-only. The agent version could not be identified.",
     "readUntested": "Read-only. This agent version has not been tested.",
     "readUnsupported": "Read-only. This agent version is not supported.",
     "readingSession": "Loading conversation",

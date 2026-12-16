@@ -183,8 +183,16 @@ public enum SessionProjector {
         let promptReasons = abpSession?.withheld?.first { $0.capability == prompt }?.reasons ?? []
         let hasPromptCap = abpSession == nil || caps[prompt] != nil
         let hasChat = hasPromptCap || !promptReasons.contains("not_supported_by_agent")
-        let promptRestriction: SessionPromptRestriction? =
-            hasPromptCap || !hasChat ? nil : promptReasons.contains("untested_version") ? .untestedVersion : .readOnly
+        let promptRestriction: SessionPromptRestriction?
+        if hasPromptCap || !hasChat {
+            promptRestriction = nil
+        } else if promptReasons.contains("version_unknown") {
+            promptRestriction = .versionUnknown
+        } else if promptReasons.contains("untested_version") {
+            promptRestriction = .untestedVersion
+        } else {
+            promptRestriction = .readOnly
+        }
         let capabilities = SessionCapabilitiesSummary(
             hasChat: hasChat,
             promptRestriction: promptRestriction,

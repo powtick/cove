@@ -31,6 +31,7 @@ const REFUSAL_KEYS: Readonly<Record<string, string>> = {
   queue_paused: "errors.queuePaused",
   unsupported_version: "detail.readUnsupported",
   untested_version: "detail.readUntested",
+  version_unknown: "detail.readVersionUnknown",
 };
 
 const ERROR_KEYS: Readonly<Record<string, string>> = {

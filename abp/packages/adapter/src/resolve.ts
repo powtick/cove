@@ -140,10 +140,9 @@ function conditionHolds(condition: FactCondition, facts: SessionFacts): boolean 
  * Resolves an agent definition for one session, with the version policy:
  *
  * - a tested version gets what it declares and the session meets;
- * - an untested or unknown version inside the supported range, and a
- *   version outside it, are bridged with every capability that writes to
- *   or starts the agent withheld (`untested_version` / `unsupported_version`);
- *   the read-only ones stay;
+ * - by default, unknown, untested and unsupported versions lose capabilities
+ *   that write to or start the agent. Their reasons match the diagnostics.
+ *   Only known untested versions in range can opt into writes;
  * - a declaration's `versions` and `when` conditions, the facet's vetoes and
  *   unmet requirements withhold it too (the closest `any` group explains why);
  * - session capabilities the agent does not declare are listed as
@@ -167,11 +166,11 @@ export function resolveProfile(agent: AgentDefinition, facts: SessionFacts, opti
     return { ...base, capabilities: {}, withheld: [], notes: [`${agent.name} has no ${facts.form} form`], diagnostics };
   }
   const allowWrite = status === "supported" || (status === "untested" && facts.agent_version !== undefined && options?.allowUntestedWrites === true);
+  const versionReason = status === "unsupported" ? "unsupported_version" : status === "untested" && facts.agent_version === undefined ? "version_unknown" : "untested_version";
   if (status !== "supported") {
-    const code = status === "unsupported" ? "unsupported_version" : facts.agent_version === undefined ? "version_unknown" : "untested_version";
     const effect = allowWrite ? "bridged with writes enabled" : "bridged read-only";
     diagnostics.push({
-      code,
+      code: versionReason,
       severity: "warning",
       message:
         facts.agent_version === undefined
@@ -180,7 +179,6 @@ export function resolveProfile(agent: AgentDefinition, facts: SessionFacts, opti
       data: { status, ...(facts.agent_version === undefined ? {} : { version: facts.agent_version }) },
     });
   }
-  const versionReason = status === "unsupported" ? "unsupported_version" : "untested_version";
   const hints: ResolveHints = facet.resolve?.(facts) ?? {};
   const version = facts.agent_version === undefined ? undefined : parseAgentVersion(facts.agent_version);
   const capabilities: Capabilities = {};

@@ -135,6 +135,28 @@ struct LiveRegressionModelTests {
         #expect(failed.queuedInputs.isEmpty)
     }
 
+    @Test func distinguishesMissingAndUntestedAgentVersionsWhenPromptIsWithheld() throws {
+        var snapshot = try firstSnapshot(MockHubFixture.loadDefault())
+        let prompt = "session.prompt@1"
+        snapshot.session.agent.support = .untested
+        snapshot.session.capabilities = [:]
+        snapshot.session.withheld = [.init(capability: prompt, reasons: ["external_session", "version_unknown"])]
+        let unknown = project(snapshot).header
+        #expect(unknown.capabilities.hasChat)
+        #expect(!unknown.canSendPrompt)
+        #expect(unknown.capabilities.promptRestriction == .versionUnknown)
+
+        snapshot.session.withheld = [.init(capability: prompt, reasons: ["untested_version"])]
+        #expect(project(snapshot).header.capabilities.promptRestriction == .untestedVersion)
+        snapshot.session.withheld = [.init(capability: prompt, reasons: ["unsupported_version"])]
+        #expect(project(snapshot).header.capabilities.promptRestriction == .readOnly)
+        snapshot.session.withheld = [.init(capability: prompt, reasons: ["future_reason"])]
+        #expect(project(snapshot).header.capabilities.promptRestriction == .readOnly)
+        snapshot.session.capabilities = [prompt: [:]]
+        snapshot.session.withheld = nil
+        #expect(project(snapshot).header.capabilities.promptRestriction == nil)
+    }
+
     @Test func keepsReadOnlyChatAndExposesPausedInputsWithoutSteeringUnknownDelivery() throws {
         let fixture = try MockHubFixture.loadDefault()
         var snapshot = try firstSnapshot(fixture)
