@@ -181,9 +181,9 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       if (starts.length !== 2 || typeof child !== "string" || !/^[a-f0-9-]{36}$/.test(child) || child === starts[0]?.payload.conversationId) throw new Error("missing completed child");
       await r.waitScreenGone(/subagent\(s\)/);
       await r.snap("before-resume");
+      const { argv, cwd, env } = r.probe(["--conversation", child, ...r.agent.model(r.options.launch).args, "--print", "Reply only ARCHIVE-RESUMED."]);
       const file = join(r.lab.home, ".gemini/antigravity-cli/brain", child, ".system_generated/logs/transcript_full.jsonl");
       const before = readFileSync(file, "utf8").length;
-      const { argv, cwd, env } = r.probe(["--conversation", child, "--print", "Reply only ARCHIVE-RESUMED."]);
       const exit = await Bun.spawn([...argv], { cwd, env, stdout: "ignore", stderr: "ignore", timeout: 75_000 }).exited;
       const appended = readFileSync(file, "utf8").slice(before);
       const result = { exit, restart: /server restart/i.test(appended), settings: /USER_SETTINGS_CHANGE/.test(appended), prompt: /ARCHIVE-RESUMED/.test(appended) };

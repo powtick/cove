@@ -74,6 +74,8 @@ An individual stop uses the native id recorded at launch. Duplicate and clipped 
 
 For child permissions Claude Code and Codex use hook identity. The Claude Code recorder waits for the permission prompt to settle, selects the refusal by label and checks that the prompt closes. agy requires agreement between the approval banner and the blocked agent row. If the match is ambiguous the permission has no child attribution.
 
+The agy recorder probes a completed child in isolation. It passes the recording profile’s model and effort to the separate `--conversation --print` process as well.
+
 ## Adding an agent
 
 1. **Take notes.** Write `adapters/<agent>/NOTES.md` while you explore the agent: where it keeps its sessions and how a session is identified; the record file format; which hooks it has, their payloads, where they are configured, what their replies mean, whether it runs HTTP hooks or only commands; what its terminal UI shows for dialogs, the input box and a busy agent, and which keys answer them; which terminal queries it sends; how it reports its version; the versions you looked at.
