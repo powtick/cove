@@ -11,6 +11,8 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
     public var device: String
     /// A name unique among active sessions in the domain.
     public var name: String?
+    /// Display title set at creation. Agent titles cannot replace it.
+    public var title: String?
     /// ABP agent id.
     public var agent: String
     public var form: SessionCreateParams.Form?
@@ -26,6 +28,7 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         requestID: String,
         device: String,
         name: String? = nil,
+        title: String? = nil,
         agent: String,
         form: SessionCreateParams.Form? = nil,
         place: Place,
@@ -37,6 +40,7 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         self.requestID = requestID
         self.device = device
         self.name = name
+        self.title = title
         self.agent = agent
         self.form = form
         self.place = place
@@ -50,6 +54,7 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         case requestID = "request_id"
         case device
         case name
+        case title
         case agent
         case form
         case place
@@ -64,6 +69,7 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         self.requestID = try c.decode(String.self, forKey: .requestID)
         self.device = try c.decode(String.self, forKey: .device)
         self.name = try c.decodeIfPresent(String.self, forKey: .name)
+        self.title = try c.decodeIfPresent(String.self, forKey: .title)
         self.agent = try c.decode(String.self, forKey: .agent)
         self.form = try c.decodeIfPresent(SessionCreateParams.Form.self, forKey: .form)
         self.place = try c.decode(Place.self, forKey: .place)
@@ -73,6 +79,9 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         self.firstInput = try c.decodeIfPresent(FirstInput.self, forKey: .firstInput)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
         if self.device.utf16.count < 1 { throw schemaViolation("device must have at least 1 characters", at: c.codingPath + [CodingKeys.device]) }
+        if let v = self.title {
+            if v.utf16.count < 1 { throw schemaViolation("title must have at least 1 characters", at: c.codingPath + [CodingKeys.title]) }
+        }
         if let v = self.service {
             if v.utf16.count < 1 { throw schemaViolation("service must have at least 1 characters", at: c.codingPath + [CodingKeys.service]) }
         }
@@ -83,6 +92,7 @@ public struct SessionCreateParams: Codable, Hashable, Sendable {
         try c.encode(self.requestID, forKey: .requestID)
         try c.encode(self.device, forKey: .device)
         try c.encodeIfPresent(self.name, forKey: .name)
+        try c.encodeIfPresent(self.title, forKey: .title)
         try c.encode(self.agent, forKey: .agent)
         try c.encodeIfPresent(self.form, forKey: .form)
         try c.encode(self.place, forKey: .place)

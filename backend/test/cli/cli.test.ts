@@ -67,8 +67,8 @@ describe("CLI catalog and agent aliases", () => {
     const block = reference.slice(reference.indexOf("```sh\n"), reference.indexOf("\n```\n"));
     const commands = block
       .split("\n")
-      .filter((line) => /^cove (?:create|ls|read|send --cancel|wait|interrupt|close|resume|worktree ls|worktree create|worktree rm|repo move|repo remove|repo branches)\b/.test(line));
-    expect(commands).toHaveLength(14);
+      .filter((line) => /^cove (?:create|rename|ls|read|send --cancel|wait|interrupt|close|resume|worktree ls|worktree create|worktree rm|repo move|repo remove|repo branches)\b/.test(line));
+    expect(commands).toHaveLength(15);
     const help = renderHelpText().split("\n");
     const skill = renderSkillDoc();
     for (const usage of commands) {

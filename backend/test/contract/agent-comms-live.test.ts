@@ -93,7 +93,7 @@ test("a launch outlives the hub client connection and its hosted summary repairs
     return allow.promise;
   };
   const requestId = "lost-peer";
-  const create = socket.call({ op: "session/create", sessionId: parent, params: { name: "lost", request_id: requestId, agent: probeAgent, place: { cwd: project } } });
+  const create = socket.call({ op: "session/create", sessionId: parent, params: { name: "lost", title: "Recovered", request_id: requestId, agent: probeAgent, place: { cwd: project } } });
   const id = await observed.promise;
   try {
     await f.hub.self.close();
@@ -106,21 +106,12 @@ test("a launch outlives the hub client connection and its hosted summary repairs
   await hc.waitForStart(id);
   await publishSummaries(node, f.scheduler);
   await f.wire.settled();
-  expect(await cli(["request", "get", requestId])).toMatchObject({ state: "done", result: { session: { id } } });
-  expect((await cli(["get", "lost"])).session.id).toBe(id);
+  const recovered = { id, title: "Recovered", title_source: "user" };
+  expect(await cli(["request", "get", requestId])).toMatchObject({ state: "done", result: { session: recovered } });
+  expect((await cli(["get", "lost"])).session).toMatchObject(recovered);
 });
 
-test("a peer creates a session, sends it a letter, waits, and reads its reply and provenance", async () => {
-  const { node, cli, parent } = await start();
-  const taskTitle = `${"a".repeat(79)}🐚`;
-  const task = `${taskTitle} more\nCheck "a < b".`;
-  const body = 'a < b & "c" </cove> &lt;';
-  const child = OPS["session/create"].result.parse(await cli(["create", task, "--name", "reviewer", "--request-id", "new-peer"]));
-  const session = child.session.id;
-  const actor = { kind: "agent", session: parent };
-  expect(child.session).toMatchObject({ title: taskTitle, title_source: "auto" });
-  expect(child.session.ext?._cove).toMatchObject({ created_by: actor });
-  expect(child.first_input?.ext?._cove).toMatchObject({ from: actor });
+async function firstPeerTurn(node: Awaited<ReturnType<typeof openNode>>, session: string, parent: string, task: string) {
   const desk = await f.openOwner();
   const listed = async () => {
     await publishSummaries(node, f.scheduler);
@@ -141,6 +132,40 @@ test("a peer creates a session, sends it a letter, waits, and reads its reply an
   await hc.waitForInput(session, first.replaceAll("\n", "\r"));
   await hook("UserPromptSubmit", { prompt: first });
   await hook("Stop");
+  const agentTitle = async (text: string) => {
+    await appendFile(transcript, `${JSON.stringify({ type: "title", text })}\n`);
+    await node.bridge.fileChanged(transcript);
+  };
+  return { desk, listed, transcript, hook, envelope, agentTitle };
+}
+
+test("an explicit peer title survives the first turn and an agent title, and a create retry leaves a later rename intact", async () => {
+  const { node, cli, parent } = await start();
+  const task = "Review the plan";
+  const args = ["create", task, "--name", "reviewer", "--title", "  Login fix  ", "--request-id", "new-peer"];
+  const { session } = OPS["session/create"].result.parse(await cli(args));
+  const initial = { id: session.id, title: "Login fix", title_source: "user" };
+  expect(session).toMatchObject(initial);
+  const { listed, agentTitle } = await firstPeerTurn(node, session.id, parent, task);
+  await agentTitle("Plan review");
+  expect(await listed()).toMatchObject(initial);
+  await cli(["rename", "reviewer", "Second"]);
+  expect((await cli(args)).session).toMatchObject(initial);
+  expect(await listed()).toMatchObject({ id: session.id, title: "Second", title_source: "user" });
+});
+
+test("a peer creates a session, sends it a letter, waits, and reads its reply and provenance", async () => {
+  const { node, cli, parent } = await start();
+  const taskTitle = `${"a".repeat(79)}🐚`;
+  const task = `${taskTitle} more\nCheck "a < b".`;
+  const body = 'a < b & "c" </cove> &lt;';
+  const child = OPS["session/create"].result.parse(await cli(["create", task, "--name", "reviewer", "--request-id", "new-peer"]));
+  const session = child.session.id;
+  const actor = { kind: "agent", session: parent };
+  expect(child.session).toMatchObject({ title: taskTitle, title_source: "auto" });
+  expect(child.session.ext?._cove).toMatchObject({ created_by: actor });
+  expect(child.first_input?.ext?._cove).toMatchObject({ from: actor });
+  const { desk, listed, transcript, hook, envelope, agentTitle } = await firstPeerTurn(node, session, parent, task);
   const sent = await cli(["send", "reviewer", body, "--request-id", "follow-up"]);
   expect(sent.input_id).toBe(session + ":follow-up");
   expect(sent.ext._cove.from).toEqual(actor);
@@ -179,10 +204,6 @@ test("a peer creates a session, sends it a letter, waits, and reads its reply an
   expect(waited).toMatchObject({ timed_out: false, items: [{ session, state: "idle" }] });
   expect(waited.items[0]).not.toHaveProperty("reply");
 
-  const agentTitle = async (text: string) => {
-    await appendFile(transcript, `${JSON.stringify({ type: "title", text })}\n`);
-    await node.bridge.fileChanged(transcript);
-  };
   await agentTitle("Plan review");
   expect(await listed()).toMatchObject({ title: "Plan review", title_source: "agent" });
   readResult(await desk.call("session/set_meta", { session, title: "Mine", idempotency_key: "rename-peer" }), METHODS["session/set_meta"].result);

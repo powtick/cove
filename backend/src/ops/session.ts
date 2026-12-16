@@ -122,6 +122,7 @@ export const SESSION_OPS = {
       request_id: RequestId,
       device: Id,
       name: SessionNameSchema.optional(),
+      title: SessionTitleSchema.optional().describe("Display title set at creation. Agent titles cannot replace it."),
       agent: z.string().describe("ABP agent id."),
       form: z.literal("terminal").optional(),
       place: PlaceSchema,

@@ -21,7 +21,8 @@ test.each(["create", "resume"])("retrying %s with the emitted request id preserv
   const { parseCliArgs } = await import("../../src/cli/parse.js");
   let count = 0;
   const opts = { resolveCwd: () => "/project", generateRequestId: () => "generated-" + ++count };
-  const args = command === "create" ? [command, "task", "--agent", "codex"] : [command, "peer", "task"];
+  const args = command === "create" ? [command, "task", "--agent", "codex", "--title", "Review"] : [command, "peer", "task"];
   const first = parseCliArgs(args, opts);
+  if (command === "create") expect(first).toMatchObject({ params: { title: "Review" } });
   expect(parseCliArgs([...args, "--request-id", "generated-1"], opts)).toEqual(first);
 });

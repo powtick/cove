@@ -21,7 +21,7 @@ export interface FlagSpec {
   readonly textPositionals?: boolean;
 }
 
-const TEXT_FLAGS = new Set(["--env", "--toml", "--api-key", "--efforts", "--default-effort", "--other", "--reason", "--query", "--text"]);
+const TEXT_FLAGS = new Set(["--env", "--toml", "--api-key", "--efforts", "--default-effort", "--other", "--reason", "--query", "--text", "--title"]);
 
 function splitFlag(token: string): { readonly name: string; readonly inlineVal?: string } {
   const eq = token.indexOf("=");

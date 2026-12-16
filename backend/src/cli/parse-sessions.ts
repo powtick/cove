@@ -45,7 +45,7 @@ function buildLaunchConfig(values: Readonly<Record<string, string>>): Record<str
 
 export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
   const f = parseFlags(args, {
-    valueFlags: ["--on", "--agent", "--name", "--cwd", "--worktree", ...BRANCH_FLAGS, "--mode", "--effort", "--model", "--service", "--request-id"],
+    valueFlags: ["--on", "--agent", "--name", "--title", "--cwd", "--worktree", ...BRANCH_FLAGS, "--mode", "--effort", "--model", "--service", "--request-id"],
     boolFlags: ["--new-worktree", "--terminal", "--wait"],
     textPositionals: true,
   });
@@ -62,6 +62,7 @@ export function parseCreate(args: readonly string[], meta: CliGlobalMeta, opts: 
   const params: Record<string, unknown> = {
     request_id: requestId,
     ...(f.values["--name"] === undefined ? {} : { name: f.values["--name"] }),
+    ...(f.values["--title"] === undefined ? {} : { title: f.values["--title"] }),
     ...(device === undefined ? {} : { device }),
     ...(rawAgent === undefined ? {} : { agent: resolveAgentAlias(rawAgent) }),
     place: place.place,

@@ -346,6 +346,18 @@ describe("session/create", () => {
     });
   });
 
+  test("a device supplies a user title in the create call and receives it in the saved result", async () => {
+    const abp = new ScriptedAbp();
+    const title = "Login fix";
+    const initial = { title, title_source: "user" };
+    abp.answers.push(() => ({ kind: "ok", result: jsonObject({ session: { ...session("s-titled"), ...initial } }) }));
+    const params = createParams({ title });
+    const out = await sessionCreate(deps(new ScriptedNode(), abp), caller, params, await claimed(params.request_id));
+    expect(abp.calls).toMatchObject([{ method: "session/create", params: { ...initial, idempotency_key: params.request_id } }]);
+    expect(out).toMatchObject({ ok: true, value: { result: { session: initial } } });
+    expect(await getRequest(db, scope, params.request_id)).toMatchObject({ state: "done", result: { session: initial } });
+  });
+
   test("a new session respects an explicit permission choice and omits implicit model settings", async () => {
     const abp = new ScriptedAbp();
     abp.answers.push(started("s-mode"));
