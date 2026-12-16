@@ -3,6 +3,8 @@
 import { openEnum } from "@agent-bridge/protocol";
 import * as z from "zod";
 
+import { RELEASE_MAX_BYTES } from "../shared/constants.js";
+import { DESKTOP_SIGNATURE, DESKTOP_TARGET, DESKTOP_ZIP, isNumericVersion } from "../shared/release-path.js";
 import { PlatformSchema } from "../shared/schemas/device.js";
 import { NodeFactsSchema } from "../shared/schemas/node.js";
 import type { Milestone } from "./define.js";
@@ -25,12 +27,26 @@ export const CoveClientInfoSchema = z
   })
   .describe("The client pairing (`ClientInfo` in the docs).");
 
+export const LatestClientSchema = z.object({
+  desktop: z
+    .object({
+      version: z.string().refine(isNumericVersion),
+      target: z.literal(DESKTOP_TARGET),
+      size: z.int().positive().max(RELEASE_MAX_BYTES),
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    })
+    .optional(),
+  ios: z.object({ version: z.string() }).optional(),
+});
+export type LatestClient = z.infer<typeof LatestClientSchema>;
+
 export const AuthInfoSchema = z.object({
   hub_id: Id,
   domain_name: z.string(),
   hub_version: z.string(),
   api: z.object({ min: z.int().min(1), max: z.int().min(1) }),
   min_client: z.object({ desktop: z.string(), ios: z.string() }),
+  latest_client: LatestClientSchema.optional(),
   setup_done: z.boolean(),
 });
 
@@ -50,9 +66,15 @@ export interface HttpRoute {
   readonly provisional?: boolean;
 }
 
+const DESKTOP_RELEASE = `/releases/{version}/${DESKTOP_TARGET}` as const;
+const DESKTOP_UPDATE_PATH = `${DESKTOP_RELEASE}/${DESKTOP_ZIP}` as const;
+const DESKTOP_SIGNATURE_PATH = `${DESKTOP_RELEASE}/${DESKTOP_SIGNATURE}` as const;
+
 /** Routes for clients (§5.1), by `METHOD path`. */
 export const CLIENT_ROUTES = {
   "GET /auth/info": { method: "GET", path: "/auth/info", auth: "none", response: AuthInfoSchema, errors: ["rate_limited"], milestone: "M1" },
+  [`GET ${DESKTOP_UPDATE_PATH}`]: { method: "GET", path: DESKTOP_UPDATE_PATH, auth: "none", errors: ["not_found"], milestone: "M1" },
+  [`GET ${DESKTOP_SIGNATURE_PATH}`]: { method: "GET", path: DESKTOP_SIGNATURE_PATH, auth: "none", errors: ["not_found"], milestone: "M1" },
   "POST /auth/pair": {
     method: "POST",
     path: "/auth/pair",

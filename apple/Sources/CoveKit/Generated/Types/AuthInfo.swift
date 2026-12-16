@@ -10,6 +10,7 @@ public struct AuthInfo: Codable, Hashable, Sendable {
     public var hubVersion: String
     public var api: AuthInfo.Api
     public var minClient: AuthInfo.MinClient
+    public var latestClient: LatestClient?
     public var setupDone: Bool
 
     public init(
@@ -18,6 +19,7 @@ public struct AuthInfo: Codable, Hashable, Sendable {
         hubVersion: String,
         api: AuthInfo.Api,
         minClient: AuthInfo.MinClient,
+        latestClient: LatestClient? = nil,
         setupDone: Bool
     ) {
         self.hubID = hubID
@@ -25,6 +27,7 @@ public struct AuthInfo: Codable, Hashable, Sendable {
         self.hubVersion = hubVersion
         self.api = api
         self.minClient = minClient
+        self.latestClient = latestClient
         self.setupDone = setupDone
     }
 
@@ -34,6 +37,7 @@ public struct AuthInfo: Codable, Hashable, Sendable {
         case hubVersion = "hub_version"
         case api
         case minClient = "min_client"
+        case latestClient = "latest_client"
         case setupDone = "setup_done"
     }
 
@@ -44,6 +48,7 @@ public struct AuthInfo: Codable, Hashable, Sendable {
         self.hubVersion = try c.decode(String.self, forKey: .hubVersion)
         self.api = try c.decode(AuthInfo.Api.self, forKey: .api)
         self.minClient = try c.decode(AuthInfo.MinClient.self, forKey: .minClient)
+        self.latestClient = try c.decodeIfPresent(LatestClient.self, forKey: .latestClient)
         self.setupDone = try c.decode(Bool.self, forKey: .setupDone)
         if self.hubID.utf16.count < 1 { throw schemaViolation("hub_id must have at least 1 characters", at: c.codingPath + [CodingKeys.hubID]) }
     }
@@ -55,6 +60,7 @@ public struct AuthInfo: Codable, Hashable, Sendable {
         try c.encode(self.hubVersion, forKey: .hubVersion)
         try c.encode(self.api, forKey: .api)
         try c.encode(self.minClient, forKey: .minClient)
+        try c.encodeIfPresent(self.latestClient, forKey: .latestClient)
         try c.encode(self.setupDone, forKey: .setupDone)
     }
 

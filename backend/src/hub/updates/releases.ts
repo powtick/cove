@@ -5,12 +5,14 @@ import { chmod, copyFile, mkdir, open, readFile, rename, rm, stat } from "node:f
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 
+import type { LatestClient } from "../../ops/index.js";
 import { sha256Hex, verifyEd25519Signature } from "../../platform/crypto.js";
 import { isMissingError } from "../../platform/fs.js";
-import { parseReleaseUrlPath, RELEASE_BINARY, RELEASE_SIGNATURE, RELEASE_SSH_SIGNATURE, type ReleaseFile, type ReleaseTarget, releaseStorePath } from "../../shared/release.js";
+import { isDesktopFile, parseReleaseUrlPath, RELEASE_BINARY, RELEASE_SIGNATURE, RELEASE_SSH_SIGNATURE, type ReleaseFile, type ReleaseTarget, releaseStorePath } from "../../shared/release.js";
 
 /** Read-only release store interface backed by `<dataDir>/releases/` or an in-memory map in tests. */
 export interface ReleaseStore {
+  readonly clientRelease?: ((version: string) => LatestClient | undefined) | undefined;
   openDownload?(file: ReleaseFile): Promise<ReadableStream<Uint8Array> | undefined>;
   readFile(file: ReleaseFile): Promise<Uint8Array | undefined>;
 }
@@ -19,7 +21,10 @@ export interface ReleaseStore {
 export class FileReleaseStore implements ReleaseStore {
   readonly #root: string;
 
-  constructor(root: string) {
+  constructor(
+    root: string,
+    readonly clientRelease?: (version: string) => LatestClient | undefined,
+  ) {
     this.#root = root;
   }
 
@@ -65,7 +70,7 @@ export async function verifyStoredRelease(store: ReleaseStore, version: string, 
 /** Streams the verified store's public release files without buffering a copy per downloading node. */
 export async function serveRelease(store: ReleaseStore, pathname: string): Promise<Response> {
   const file = parseReleaseUrlPath(pathname);
-  if (file) {
+  if (file && (!isDesktopFile(file.file) || store.clientRelease?.(file.version)?.desktop)) {
     const body = store.openDownload ? await store.openDownload(file) : await store.readFile(file);
     if (body) return new Response(body instanceof Uint8Array ? Uint8Array.from(body) : body, { headers: { "content-type": "application/octet-stream" } });
   }

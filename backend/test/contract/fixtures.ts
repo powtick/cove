@@ -1,6 +1,11 @@
 // Stable identifiers and inputs shared by the contract suites and their in-process fixtures.
 import { type OpName, SETTING_DEFAULTS, type ServiceSwitchReceipt, type Topic } from "../../src/ops/index.js";
 
+export const clientRelease = (version: string) => ({
+  ios: { version },
+  desktop: { version, target: "macos-arm64" as const, size: 1234, sha256: "e".repeat(64) },
+});
+
 const id = (n: number) => `0190a8f0-0000-7000-8000-${n.toString(16).padStart(12, "0")}`;
 
 export const ids = {

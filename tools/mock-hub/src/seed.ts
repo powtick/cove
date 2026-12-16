@@ -51,6 +51,7 @@ export interface SeedOptions {
   readonly fingerprint?: string;
   readonly minDesktop?: string;
   readonly minIos?: string;
+  readonly latestClient?: MockState["latestClient"];
   readonly apiMin?: number;
   readonly apiMax?: number;
   readonly persistDir?: string;
@@ -1051,6 +1052,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     hubUnreachable: false,
     apiRange: { min: apiMin, max: apiMax },
     modules: [...DEFAULT_MODULES],
+    latestClient: options.latestClient,
     minClient: { desktop: options.minDesktop ?? "0.1.0", ios: options.minIos ?? "0.1.0" },
     setupDone: true,
     ...(options.persistDir === undefined ? {} : { persistDir: options.persistDir }),

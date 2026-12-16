@@ -190,7 +190,7 @@ TaskRun = { id, task, planned_at, trigger: "schedule" | "manual", state: "runnin
 ```
 client                                   hub
   │── GET /auth/info ───────────────────►│  (no auth; onboarding page, every launch)
-  │◄── { hub_id, api, min_client, … } ───│  client too old → go straight to "App update required"
+  │◄── { min_client, latest_client?, … } ┤  client too old → go straight to "App update required"
   │── POST /auth/pair（only without a credential）──►│  pairing code exchanged for a long-lived client credential
   │── GET /abp  Upgrade + Authorization ─►│  authorize before upgrade: 401 → { error: { name } }（§5.1）
   │── initialize（ABP version and capabilities）───────►│  the gateway answers for the aggregator
@@ -202,7 +202,7 @@ client                                   hub
   - there may be multiple `addr`s. Clients try the last successful address first, attempt other candidates in parallel, use the first connection passing fingerprint and connection checks, and cancel the rest. The fingerprint is the SHA-256 of the hub certificate public key (DER-encoded SPKI), standard base64, the same string as `curl --pinnedpubkey 'sha256//<fingerprint>'` uses. Parameter values are URL-encoded.
   - `code` is a one-time pairing code: valid for 10 minutes, usable once, stored on the hub only as a hash; after verifying the fingerprint, clients exchange it via `POST /auth/pair` for a long-lived credential. The link contains no long-lived credential.
   - unrecognized parameters are ignored, and later parameters do not bump `v`; only bump it when an old app would misread, and reading a `v` newer than the app → hint to update the app; failing to read → "not a Cove pairing link".
-- **`GET /auth/info`** → `{ hub_id, domain_name, hub_version, api: { min, max }, min_client: { desktop, ios }, setup_done }`. If the QR code's `hub_id` differs → the client reports "not this domain".
+- **`GET /auth/info`** → `{ hub_id, domain_name, hub_version, api: { min, max }, min_client: { desktop, ios }, latest_client?, setup_done }`. If the QR code's `hub_id` differs → the client reports "not this domain". Signed hubs include `latest_client: { ios: { version }, desktop?: { version, target: "macos-arm64", size, sha256 } }`. Both versions equal `hub_version`. Desktop requires a cached, verified ZIP. Its size is in bytes and its SHA-256 is 64 lowercase hex digits. Discovery reads memory even before pairing and never triggers a release check.
 - **ABP `initialize`**: negotiate the protocol version and capabilities per ABP (`protocol_versions`, currently `draft`). The gateway answers with the aggregator's capabilities, dropping ones not open to client connections (`bridge.import@1`); `client.version` below `min_client` returns `client_outdated`.
 - **`_cove/hello`**: parameters `{ api: int[], client: { kind: "desktop" | "ios", version } }` → `{ api: int, hub: { id, name, version }, client: { id, device }, modules: ("push" | "schedules" | "im" | "backup")[], server_time, constants: SharedConstants }`.
   - `api` is filled with the `_cove` API version this client build speaks: from `COVE_API_VERSION` exported by `ops/` (the desktop imports it from `@cove/backend/ops`, iOS uses the generated `CoveAPI.version`), not written separately.
@@ -481,7 +481,9 @@ All HTTPS (self-signed certificate, pinned by public key fingerprint on clients 
 
 | Method path | Auth | Request → response | Errors | M |
 |---|---|---|---|---|
-| `GET /auth/info` | None | → `{ hub_id, domain_name, hub_version, api: { min, max }, min_client: { desktop, ios }, setup_done }` | `rate_limited` | M1 |
+| `GET /auth/info` | None | → `{ hub_id, domain_name, hub_version, api: { min, max }, min_client: { desktop, ios }, latest_client?, setup_done }` | `rate_limited` | M1 |
+| `GET /releases/{version}/macos-arm64/Cove.zip` | None | → verified Mac update ZIP from the cache. Requests never start or wait for an upstream pull. | 404 `not_found` on a cache miss | M1 |
+| `GET /releases/{version}/macos-arm64/Cove.zip.sshsig` | None | → cached OpenSSH Ed25519 signature of that ZIP, subject to the same verification and cache rules | 404 `not_found` on a cache miss | M1 |
 | `POST /auth/pair` | None (pairing code in the body) | `{ code, client: ClientInfo }` → `{ credential, client_id, device_id }` (the code is marked used; a duplicate device name gets a suffix from the hub) | `code_invalid` (no such code or already used), `code_expired`, `setup_not_done` (`cove hub setup` has not run), `rate_limited { retry_after_s }` (by source address), `client_outdated { min_version }` | M1 |
 | `POST /auth/logout` | Bearer | → `204` (revokes this credential, clears push registration) | — | M1 |
 | `GET /abp` | Bearer | WebSocket upgrade | `401 { error: { name: "invalid_credentials" \| "credential_revoked" } }` | M1 |
@@ -497,11 +499,7 @@ All HTTPS (self-signed certificate, pinned by public key fingerprint on clients 
 
 - **`/abp` authorizes first, then looks at `Upgrade`**: when the credential is wrong, a request with or without `Upgrade` returns `401` and the error body `{ error: { name, retryable } }`; a correct credential without `Upgrade` returns `426`. Clients that cannot read the response body of a WebSocket handshake (such as iOS's `URLSessionWebSocketTask`), after a rejected handshake, send one `GET /abp` without `Upgrade` using the same credential and the same pinning, and read the error name from the 401 body; a `426` means the credential is valid, and they reconnect with backoff as usual. `/notify` is an ordinary `GET` anyway, and its error body is directly readable.
 
-```ts
-ClientInfo = { kind: "desktop" | "ios", app_version, device_name, platform, os_version, model?,
-               hardware_id?,    // included when the desktop can read it; not on iOS
-               client_id? }     // included when the same client re-pairs, reusing the original client row instead of creating another device
-```
+`ClientInfo` is `{ kind: "desktop" | "ios", app_version, device_name, platform, os_version, model?, hardware_id?, client_id? }`. The desktop includes `hardware_id` when readable. A client re-pairing supplies `client_id` to reuse the existing client and device.
 
 ### 5.2 For node
 

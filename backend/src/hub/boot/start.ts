@@ -23,7 +23,7 @@ import { BackupService } from "../backup/service.js";
 import { DataDirSources } from "../backup/sources.js";
 import { loadSchemaFiles } from "../db/migrations/load.js";
 import { readSettings } from "../db/repos/settings.js";
-import { listActiveNodesWithDevice } from "../db/repos/updates.js";
+import { hasMacDesktop, listActiveNodesWithDevice } from "../db/repos/updates.js";
 import { ensureSchema, recordedFingerprint, type SchemaRefusal } from "../db/schema.js";
 import { LocalFsBlobStore } from "../files/fs-blob-store.js";
 import { LocalAttachmentStore } from "../files/store.js";
@@ -182,7 +182,7 @@ async function prepareDomain(on: Parameters<typeof makeBackups>[0]) {
 
 async function bootUpdates({ options, paths, hub, machine, db }: BootContext, key: Uint8Array, publish: () => Promise<void>) {
   const target = releaseTarget(releasePlatform(process.platform), process.arch);
-  const catalog = new ReleaseCatalog(paths.releases, RELEASE_PUBLIC_KEY, target, hub.version);
+  const catalog = new ReleaseCatalog(paths.releases, RELEASE_PUBLIC_KEY, target, hub.version, (version) => options.log.warn("desktop_cache_invalid", { version }));
   await catalog.load();
   const pull =
     target && RELEASE_PUBLIC_KEY && machine.releaseHttp
@@ -192,6 +192,7 @@ async function bootUpdates({ options, paths, hub, machine, db }: BootContext, ke
           hub: target,
           source: releaseSource(options.config.release ?? ReleaseSourceSchema.parse({}), paths.releaseToken, new SecretBox(key, machine.randomBytes), machine.releaseHttp),
           nodes: () => listActiveNodesWithDevice(db),
+          hasMacDesktop: () => hasMacDesktop(db),
           now: () => machine.clock.now().getTime(),
           log: options.log,
           changed: async () => {

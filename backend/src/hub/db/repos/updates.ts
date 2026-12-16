@@ -77,6 +77,15 @@ export async function latestNodeProgress(db: SqlRunner, ids: readonly string[]):
   return new Map(rows.map((r) => [text(r, "device_id"), parseTargetState(text(r, "state"))]));
 }
 
+/** Only active desktop clients on Macs need the extra release download. */
+export async function hasMacDesktop(db: SqlRunner): Promise<boolean> {
+  const { rows } = await db.query(
+    `select 1 from clients c join devices d on d.id = c.device_id
+     where c.kind = 'desktop' and c.revoked_at is null and d.removed_at is null and d.platform = 'macos' limit 1`,
+  );
+  return rows.length > 0;
+}
+
 /** Active (non-removed) nodes together with their device platform & arch, for planning update rounds. */
 export async function listActiveNodesWithDevice(db: SqlRunner): Promise<OnlineNodeTarget[]> {
   const { rows } = await db.query(

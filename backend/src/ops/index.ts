@@ -45,6 +45,7 @@ export {
   PUSH_ESCALATE_MS,
   READ_TURNS_DEFAULT,
 } from "../shared/constants.js";
+export { DESKTOP_TARGET, DESKTOP_ZIP, releaseUrlPath } from "../shared/release-path.js";
 export { agentUnavailableReasons } from "../shared/schemas/device.js";
 export { AppleBundleIdSchema, AppleTeamIdSchema, PushBodySchema, PushKindSchema, PushLocationSchema, PushMessageSchema } from "../shared/schemas/push.js";
 export { ABP_POLICY, type AbpMethod, type AbpPolicy, isCliAbpMethod, type Stamp } from "./abp-policy.js";
@@ -53,7 +54,7 @@ export { AGENT_ALIASES, type AgentAliasEntry, agentsInPickerOrder, modelProfile,
 export { CONNECTION_METHODS, HelloParamsSchema, HelloResultSchema } from "./connection.js";
 export { type Caller, COVE_PREFIX, defineOp, type Milestone, OP_NAME_RE, type OpSpec, opMethod, type Scope, SNAKE_NAME_RE, TOPIC_NAMES, type Topic } from "./define.js";
 export * from "./errors.js";
-export { AuthInfoSchema, CLIENT_ROUTES, CoveClientInfoSchema, HttpErrorBodySchema, type HttpRoute, NODE_ROUTES, UploadDoneSchema } from "./http.js";
+export { AuthInfoSchema, CLIENT_ROUTES, CoveClientInfoSchema, HttpErrorBodySchema, type HttpRoute, type LatestClient, LatestClientSchema, NODE_ROUTES, UploadDoneSchema } from "./http.js";
 export { letterText } from "./letter.js";
 export { CONNECT_LINK_PREFIX, CONNECT_LINK_SCHEME, CONNECT_LINK_VERSION, type ConnectTarget, ConnectTargetSchema, connectLink, type ParsedConnectLink, parseConnectLink } from "./link.js";
 export { configureProvider, includesSecret, keyHint, nativeOptions, providerTable } from "./model-config.js";

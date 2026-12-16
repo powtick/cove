@@ -247,6 +247,7 @@ export async function handleHttpRequest(state: MockState, listeners: HubListener
         hub_version: state.domain.hub_version,
         api: state.apiRange,
         min_client: state.minClient,
+        latest_client: state.latestClient,
         setup_done: state.setupDone,
       });
       return jsonResponse(200, body);

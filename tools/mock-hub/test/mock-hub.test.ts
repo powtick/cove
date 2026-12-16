@@ -432,6 +432,18 @@ describe("mock hub core _cove ops and watches", () => {
     }
   });
 
+  test("runtime client offers can be set and cleared on the public discovery route", async () => {
+    const hub = new MockHub({ now: () => NOW });
+    const client = await initClient(hub);
+    const info = async () => AuthInfoSchema.parse(await (await hub.handleHttp(new Request("https://127.0.0.1/auth/info"))).json());
+    expect((await info()).latest_client).toBeUndefined();
+    const latest_client = { ios: { version: "1.0.2" } };
+    expect((await client.request("_cove/_mock/set", { latest_client })).ok).toBe(true);
+    expect((await info()).latest_client).toEqual(latest_client);
+    expect((await client.request("_cove/_mock/set", { latest_client: null })).ok).toBe(true);
+    expect((await info()).latest_client).toBeUndefined();
+  });
+
   test("runtime _cove/_mock/set switches scenarios and replay-reset triggers watch reset", async () => {
     const hub = new MockHub({ now: () => NOW });
     const client = await initClient(hub);
