@@ -1,7 +1,7 @@
 // The running hub on its listener: each HTTP request goes to the routes, and each socket they let through goes to
 // the part of the hub it belongs to: a client's `/abp` to the gateway, a node's `/node` to its control connection,
 // a node's `/node/link/{link}` to the links behind the aggregator.
-import { type HubListener, type HubListenOptions, NORMAL_CLOSURE, type Served, type ServedSocket, type SocketEvents } from "../platform/hub-server.js";
+import { type HubListener, type HubListenOptions, NORMAL_CLOSURE, type ServedSocket, type SocketEvents } from "../platform/hub-server.js";
 import { runDetached } from "../shared/detached.js";
 import type { Logger } from "../shared/log.js";
 import type { HubApp } from "./app.js";
@@ -40,9 +40,9 @@ export function serveHub(app: HubApp, listen: Listen, options: ServeOptions): Hu
   const failed = (task: string, error: unknown) => log.error(task, { error: error instanceof Error ? error.message : String(error) });
   const detached = (task: string, promise: Promise<unknown>) => runDetached(task, promise, failed);
 
-  const route = async (request: Request, address: string): Promise<Served<Socket>> => {
+  const route: HubListenOptions<Socket>["route"] = async (request, address, suspendIdleTimeout) => {
     try {
-      const routed = await app.http.handle(request, address);
+      const routed = await app.http.handle(request, address, suspendIdleTimeout);
       return routed.kind === "response" ? routed.response : { upgrade: socketOf(routed.upgrade, options.newId) };
     } catch (error) {
       failed("http_failed", error);

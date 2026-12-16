@@ -18,6 +18,8 @@ const MIB = 1024 * 1024;
 
 /** Port of the client WebSocket (`/abp`). */
 export const DEFAULT_PORT = 47600;
+/** Normal HTTP idle timeout, restored after waiting for a release. */
+export const HUB_IDLE_TIMEOUT_S = 10;
 export const RELEASE_REPOSITORY = "powtick/cove";
 export const RELEASE_API = "https://api.github.com";
 export const RELEASE_INTERVAL_MS = 6 * HOUR_MS;
@@ -25,6 +27,11 @@ export const RELEASE_THROTTLE_MS = MINUTE_MS;
 export const RELEASE_CACHE_KEEP = 3;
 export const RELEASE_DOWNLOAD_MS = 5 * MINUTE_MS;
 export const RELEASE_MAX_BYTES = 256 * MIB;
+/** Each pinned release fetch in the node installer gets this many attempts per address. */
+export const INSTALL_DOWNLOAD_ATTEMPTS = 3;
+export const INSTALL_CONNECT_TIMEOUT_S = 5;
+export const INSTALL_LOW_SPEED_BYTES_PER_SECOND = 1024;
+export const INSTALL_LOW_SPEED_TIME_S = 30;
 /** Bound the local command's wait, independently of the background downloads. */
 export const RELEASE_CHECK_WAIT_MS = 10 * MINUTE_MS;
 export const RELEASE_TOKEN_MAX_BYTES = 4096;

@@ -24,6 +24,7 @@ import { authenticateNode, type NodeIdentity } from "../nodes/authenticate.js";
 import { type EnrollDeps, enrollNode } from "../nodes/enroll.js";
 import { installScript } from "../nodes/install.js";
 import { type ReleaseStore, serveRelease } from "../updates/releases.js";
+import { ReleaseFailure } from "../updates/source.js";
 import { bodyChunks, fileResponse } from "./file-response.js";
 import { handleClientFsDownloadGet, handleNodeBlobPut } from "./fs-downloads.js";
 
@@ -71,7 +72,7 @@ export class HubHttp {
   }
 
   /** One request from `address` (the peer's IP, for rate limits). */
-  async handle(request: Request, address: string): Promise<Routed> {
+  async handle(request: Request, address: string, suspendIdleTimeout?: () => void): Promise<Routed> {
     const url = new URL(request.url);
     const route = `${request.method} ${url.pathname}`;
     const response = (r: Response): Routed => ({ kind: "response", response: r });
@@ -101,6 +102,11 @@ export class HubHttp {
       case "GET /node":
         return this.#node(request);
       default:
+        if (request.method === "GET" && url.pathname.startsWith("/releases/") && this.#deps.releases) {
+          // A cold download waits for a bounded upstream pull and signature verification before sending any bytes.
+          suspendIdleTimeout?.();
+          return response(await this.#release(this.#deps.releases, url.pathname));
+        }
         return this.#resource(request, url.pathname);
     }
   }
@@ -123,11 +129,17 @@ export class HubHttp {
     return { kind: "response", response: failure("not_found") };
   }
 
-  async #readResource(request: Request, path: string): Promise<Response> {
-    if (path.startsWith("/releases/") && this.#deps.releases) {
-      const result = await serveRelease(this.#deps.releases, path);
-      return result.status === 200 ? result : failure("not_found");
+  async #release(store: ReleaseStore, path: string): Promise<Response> {
+    try {
+      const result = await serveRelease(store, path);
+      return result.status === 404 ? failure("not_found") : result;
+    } catch (error) {
+      if (!(error instanceof ReleaseFailure)) throw error;
+      return failure("release_check_failed", { reason: error.reason, message: "The hub could not download or verify this release. Check the release source and try again." });
     }
+  }
+
+  async #readResource(request: Request, path: string): Promise<Response> {
     const download = FS_DOWNLOAD_PATH.exec(path)?.[1];
     if (download !== undefined) return this.#clientBlob(request, download);
     const ref = FILE_PATH.exec(path)?.[1];

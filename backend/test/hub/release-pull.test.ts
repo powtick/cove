@@ -4,12 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FrameDecoder, parsePacket } from "@agent-bridge/wire";
 import { ReleaseSourceSchema } from "../../src/hub/boot/config.js";
+import { serveHub } from "../../src/hub/server.js";
 import { ReleaseCatalog } from "../../src/hub/updates/catalog.js";
 import { ReleasePull } from "../../src/hub/updates/pull.js";
 import { type ReleaseHttp, releaseSource } from "../../src/hub/updates/source.js";
 import { ED25519_SIG_BYTES, generateEd25519KeyPair, SecretBox, sha256Hex, signEd25519 } from "../../src/platform/crypto.js";
-import { RELEASE_API, RELEASE_CACHE_KEEP, RELEASE_INTERVAL_MS, RELEASE_REPOSITORY, RELEASE_THROTTLE_MS } from "../../src/shared/constants.js";
-import { createLogger } from "../../src/shared/log.js";
+import type { HubListenOptions } from "../../src/platform/hub-server.js";
+import { HUB_IDLE_TIMEOUT_S, RELEASE_API, RELEASE_CACHE_KEEP, RELEASE_DOWNLOAD_MS, RELEASE_INTERVAL_MS, RELEASE_REPOSITORY, RELEASE_THROTTLE_MS, SECOND_MS } from "../../src/shared/constants.js";
+import { createLogger, noopLogger } from "../../src/shared/log.js";
 import { RELEASE_TARGETS, releaseAsset, sshReleaseMessage, sshReleaseSignature } from "../../src/shared/release.js";
 import { ids } from "../contract/fixtures.js";
 import { openSchemaDatabase } from "../db/database.js";
@@ -33,7 +35,7 @@ async function fixture(publish?: () => Promise<void>) {
   const scheduler = new FakeScheduler(clock);
   const requests: { url: string; accept: string | null; auth: string | null; redirect: RequestInit["redirect"] }[] = [];
   const log: string[] = [];
-  const remote = { version: "1.0.1", status: 200, broken: "", changes: 0 };
+  const remote = { version: "1.0.1", status: 200, broken: "", changes: 0, downloadMs: 0 };
   const binaries = RELEASE_TARGETS.flatMap((target) => {
     const bytes = Buffer.from("executable-" + target);
     const message = sshReleaseMessage(Buffer.from(sha256Hex(bytes), "hex"));
@@ -55,6 +57,7 @@ async function fixture(publish?: () => Promise<void>) {
     if (url.includes("/assets/")) return new Response(null, { status: 302, headers: { location: "https://download.example/" + id } });
     const entry = binaries[id - 1];
     if (!entry) throw new Error("unknown asset");
+    if (remote.downloadMs && entry.name === releaseAsset("macos-arm64", "cove")) await scheduler.advanceBy(remote.downloadMs);
     if (remote.broken === "ssh" && entry.name === releaseAsset(node, "cove.sshsig")) return new Response(new Uint8Array(entry.bytes.length));
     if (remote.broken === "signature" && entry.name === releaseAsset(node, "cove.sig")) return new Response(new Uint8Array(ED25519_SIG_BYTES));
     if (remote.broken === "interrupted" && entry.name === releaseAsset(node, "cove")) return new Response(new Uint8Array(2));
@@ -80,6 +83,83 @@ async function fixture(publish?: () => Promise<void>) {
   });
   return { catalog, clock, scheduler, pull, source, remote, requests, log, root, path, box, http, [Symbol.asyncDispose]: () => rm(dir, { recursive: true, force: true }) };
 }
+
+/** This fake clock checks suspension. Restoring the idle timeout before sending the response is checked manually on a real Bun listener. */
+async function downloadHub(cleanup: AsyncDisposableStack, f: Awaited<ReturnType<typeof fixture>>) {
+  const db = cleanup.use(await openSchemaDatabase());
+  const app = await startTestApp(db.db, { update: { releases: f.pull.downloads(f.scheduler) } });
+  let route: HubListenOptions<unknown>["route"];
+  const server = serveHub(
+    app,
+    (options) => {
+      route = options.route;
+      return { port: 0, stop: async () => undefined };
+    },
+    { hostname: "hub.test", port: 0, tls: { cert: "", key: "" }, maxMessageBytes: 1, maxBodyBytes: 1, newId: () => "unused", log: noopLogger },
+  );
+  cleanup.defer(() => server.stop());
+  return async (version = current, target = "macos-arm64") => {
+    const request = new Request(`https://hub.test/releases/${version}/${target}/cove`);
+    let disconnected = false;
+    const idle = f.scheduler.scheduleOnce(() => {
+      disconnected = true;
+    }, HUB_IDLE_TIMEOUT_S * SECOND_MS);
+    const response = await route(request, "local", idle.cancel);
+    idle.cancel();
+    expect(disconnected).toBe(false);
+    if (!(response instanceof Response)) throw new Error("expected HTTP");
+    return response;
+  };
+}
+
+test("a first release download outlasts the listener's idle timeout and then serves the verified cache", async () => {
+  await using f = await fixture();
+  await using cleanup = new AsyncDisposableStack();
+  const get = await downloadHub(cleanup, f);
+  f.remote.version = current;
+  f.remote.downloadMs = (HUB_IDLE_TIMEOUT_S + 1) * SECOND_MS;
+  const first = await get();
+  expect(first.status).toBe(200);
+  expect(await first.text()).toBe("executable-macos-arm64");
+  expect(await f.catalog.has(current, "macos-arm64", true)).toBe(true);
+  const count = f.requests.length;
+  f.remote.status = 503;
+  expect(await (await get()).text()).toBe("executable-macos-arm64");
+  expect(f.requests).toHaveLength(count);
+  expect(f.scheduler.pendingCount()).toBe(0);
+});
+
+test("a failed release download returns a safe reason even during throttling, while unknown versions stay 404", async () => {
+  await using f = await fixture();
+  await using cleanup = new AsyncDisposableStack();
+  const get = await downloadHub(cleanup, f);
+  f.remote.broken = "network";
+  for (const reply of [await get(), await get()]) {
+    expect(reply.status).toBe(503);
+    const body = await reply.text();
+    expect(JSON.parse(body)).toMatchObject({ error: { name: "release_check_failed", reason: "network", retryable: true, message: expect.stringContaining("download") } });
+    expect(body).not.toContain(token);
+  }
+  expect((await get("5.0.0")).status).toBe(404);
+  expect(f.requests).toHaveLength(1);
+  f.remote.broken = "";
+  expect(await (await get(current, "linux-x64")).text()).toBe("executable-linux-x64");
+  expect((await get()).status).toBe(503);
+  expect(f.scheduler.pendingCount()).toBe(0);
+});
+
+test("a release download exceeding the upstream limit gets an HTTP error without cancelling the shared check", async () => {
+  await using f = await fixture();
+  await using cleanup = new AsyncDisposableStack();
+  const get = await downloadHub(cleanup, f);
+  // Both the latest and running versions need the new platform. Each asset fits the limit individually.
+  f.remote.downloadMs = RELEASE_DOWNLOAD_MS / 2 + 1;
+  const reply = await get();
+  await f.pull.check();
+  expect(reply.status).toBe(503);
+  expect(await reply.json()).toMatchObject({ error: { name: "release_check_failed", reason: "network" } });
+  expect(await f.catalog.has(current, "macos-arm64")).toBe(true);
+});
 
 test("one signed release, only required platforms, one request per asset and no credentials on redirects", async () => {
   await using f = await fixture();
@@ -124,7 +204,7 @@ test("start, six-hour tick, no downgrade, bootstrap and lazy installation of ano
   expect(f.catalog.available(current)).toBeUndefined();
   expect(f.requests.every(({ auth }) => auth === null)).toBe(true);
   expect(await f.catalog.has(current, hub)).toBe(true);
-  const store = f.pull.downloads();
+  const store = f.pull.downloads(f.scheduler);
   const file = { version: current, target: "linux-x64", file: "cove" } as const;
   expect(await store.openDownload?.({ ...file, version: "5.0.0" })).toBeUndefined();
   f.remote.version = "1.0.2";
@@ -144,7 +224,7 @@ test("an upgraded hub fills in the verified OpenSSH signature without replacing 
   const inode = (await stat(join(dir, "cove"))).ino;
   const signature = await readFile(join(dir, "cove.sshsig"), "utf8");
   await rm(join(dir, "cove.sshsig"));
-  const response = await f.pull.downloads().openDownload?.({ version: current, target: node, file: "cove.sshsig" });
+  const response = await f.pull.downloads(f.scheduler).openDownload?.({ version: current, target: node, file: "cove.sshsig" });
   expect(await new Response(response).text()).toBe(signature);
   expect((await stat(join(dir, "cove"))).ino).toBe(inode);
 });
@@ -161,7 +241,7 @@ test("a bad newer bundle never blocks a first installation of the current versio
   await using f = await fixture();
   f.remote.broken = "signature";
   const file = { version: current, target: "linux-x64", file: "cove" } as const;
-  const response = await f.pull.downloads().openDownload?.(file);
+  const response = await f.pull.downloads(f.scheduler).openDownload?.(file);
   expect(await new Response(response).text()).toBe("executable-linux-x64");
   expect(f.pull.status.check_error?.name).toBe("release_check_failed");
   expect(f.catalog.available(current)).toBeUndefined();

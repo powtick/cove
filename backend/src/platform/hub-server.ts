@@ -1,6 +1,7 @@
 // The hub's one listener: HTTPS for its routes and WSS for its sockets, on the hub's own self-signed certificate
 // (docs/architecture/deployment.md “Networking and TLS”). Nothing here knows the routes: `route` says whether a
 // request gets a response or becomes a socket, and `sockets` hears what then happens on each socket.
+import { HUB_IDLE_TIMEOUT_S } from "../shared/constants.js";
 
 /** A socket the listener accepted, as the hub sees it. */
 export interface ServedSocket {
@@ -31,8 +32,8 @@ export interface HubListenOptions<T> {
   readonly maxMessageBytes: number;
   /** The largest request body taken (attachment uploads). */
   readonly maxBodyBytes: number;
-  /** `address` is the peer's IP. */
-  route(request: Request, address: string): Promise<Served<T>>;
+  /** `address` is the peer's IP. A route with its own deadline may suspend the idle timeout until it responds. */
+  route(request: Request, address: string, suspendIdleTimeout: () => void): Promise<Served<T>>;
   readonly sockets: SocketEvents<T>;
 }
 
@@ -57,13 +58,19 @@ export function listenHub<T>(options: HubListenOptions<T>): HubListener {
     hostname: options.hostname,
     port: options.port,
     development: false,
+    idleTimeout: HUB_IDLE_TIMEOUT_S,
     tls: { cert: options.tls.cert, key: options.tls.key },
     maxRequestBodySize: options.maxBodyBytes,
     async fetch(request, srv) {
       const address = srv.requestIP(request)?.address ?? "";
-      const served = await options.route(request, address);
+      let suspended = false;
+      const served = await options.route(request, address, () => {
+        srv.timeout(request, 0);
+        suspended = true;
+      });
       if (served instanceof Response) {
         if (served.headers.get("content-type") === "text/event-stream") srv.timeout(request, 0);
+        else if (suspended) srv.timeout(request, HUB_IDLE_TIMEOUT_S);
         return served;
       }
       if (srv.upgrade(request, { data: { data: served.upgrade, drained: [] } })) return undefined;

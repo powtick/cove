@@ -79,6 +79,45 @@ test("an absent CLI, disabled or stale MagicDNS and malformed output never remov
   }
 });
 
+test("discovery skips container and VM networks by name while preserving LAN bridges, VPNs and explicit addresses", async () => {
+  const hosts = await networkHosts(
+    noCommands,
+    {
+      eth0: [address("10.37.120.35")],
+      "br-1a2b3c4d5e6f": [address("172.19.0.1"), address("fd00::1")],
+      docker0: [address("172.17.0.1")],
+      "br-abc001234567": [address("172.18.0.1")],
+      "br-1234567890ab": [address("172.20.0.1")],
+      docker_gwbridge: [address("172.21.0.1")],
+      veth801abc2: [address("10.0.0.5")],
+      VETHabc: [address("10.0.0.6")],
+      virbr0: [address("192.168.122.1")],
+      "virbr0-nic": [address("192.168.122.2")],
+      cni0: [address("10.42.0.1")],
+      "cni-podman0": [address("10.89.0.1")],
+      podman0: [address("10.88.0.1")],
+      lxcbr0: [address("10.0.3.1")],
+      lxdbr0: [address("10.0.4.1")],
+      vboxnet0: [address("192.168.56.1")],
+      vmnet8: [address("192.168.64.1")],
+      vmenet0: [address("192.168.64.2")],
+      "br-lan": [address("172.19.0.35")],
+      br0: [address(lan)],
+      bridge101: [address("192.168.101.1")],
+      wg0: [address("172.17.1.1")],
+      tun0: [address("10.8.0.1")],
+      tailscale0: [address(vpn), address(v6)],
+    },
+    "linux",
+  );
+  expect(hosts).toEqual(["10.37.120.35", "172.19.0.35", lan, "192.168.101.1", "172.17.1.1", "10.8.0.1", vpn, v6]);
+  const explicit = "172.17.0.1:47600";
+  const env = readProcessEnv({ COVE_HUB_ADDRS: explicit });
+  const parsed = resolveHubConfig([{ addrs: env.hub.addrs, database_url: "postgres://db.invalid/cove" }]);
+  if (!parsed.ok) throw new Error(parsed.error);
+  expect(addressesOf(parsed.config, hosts)).toEqual([explicit]);
+});
+
 test("auto appends the discovered hosts after explicit addresses and respects a specific bind", () => {
   const env = readProcessEnv({ COVE_HUB_ADDRS: "auto, hub.example:443,192.168.1.20:47600" });
   const parsed = resolveHubConfig([{ addrs: env.hub.addrs, database_url: "postgres://db.invalid/cove" }]);

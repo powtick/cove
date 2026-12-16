@@ -507,8 +507,8 @@ ClientInfo = { kind: "desktop" | "ios", app_version, device_name, platform, os_v
 
 | Method path | Auth | Request → response | M |
 |---|---|---|---|
-| `GET /install.sh` | None | → script (downloads `cove` and its signature for the matching platform, verifies the signature, installs into `~/.cove/bin`, runs `cove node join`; the join token is read by the script from `COVE_JOIN_TOKEN` or the terminal and passed to `cove node join --token-stdin` on standard input, never in the URL or command-line arguments) | M1 |
-| `GET /releases/{version}/{os}-{arch}/cove`, `.sig`, `.sshsig` | None | → binary, raw Ed25519 signature or OpenSSH Ed25519 signature | M1 |
+| `GET /install.sh` | None | → script that downloads and verifies the platform release and installs it in `~/.cove/bin`. A five-second connection timeout advances to the next address immediately. Empty replies, stalls after connecting and HTTP 408, 429 or 5xx trigger [up to two retries at the same address](deployment.md#install-upgrade-and-uninstall). The script reads the join token from `COVE_JOIN_TOKEN` or the terminal and passes it to `cove node join --token-stdin` on standard input, never in the URL or arguments. The hub does not consume it until the join succeeds and its transaction commits | M1 |
+| `GET /releases/{version}/{os}-{arch}/cove`, `.sig`, `.sshsig` | None | → verified binary, raw Ed25519 signature or OpenSSH Ed25519 signature. A failed on-demand pull or a wait over five minutes returns HTTP 503 with `{ error: { name: "release_check_failed", retryable: true, reason, message } }`. An unknown path or missing file without a pull failure returns 404 `not_found` | M1 |
 | `POST /node/join` | Join token (body) | `{ token, node_version, hostname, platform, arch, os_version, model?, hardware_id?, install }` → `{ credential, device_id, host_id, hub: { id, addrs, fingerprint } }` (a device re-joining after removal keeps its original `device_id` and `host_id`; duplicate device names get a suffix); errors `token_expired`, `token_used`, `rate_limited` | M1 |
 | `GET /node` | Node credential | WebSocket upgrade, control connection (§6); when the device has been removed, a credential revoked at removal still upgrades, and the hub sends one `node_removed` then closes | M1 |
 | `GET /node/link/{link}` | Node credential | WebSocket upgrade, the raw bytes of one ABP link | M1 |
@@ -611,7 +611,7 @@ Names ABP already has are used as is (`forbidden`, `not_initialized`, `unsupport
 | `device_not_usable` | -32004 | No | — | Scheduled tasks (the device has no node or was removed) |
 | `invalid_settings`, `dir_unwritable` | -32004 | No | `field` | Domain settings |
 | `backup_in_progress`, `update_in_progress` | -32010 | No | — | Backup, updates |
-| `release_check_failed` | -32009 | Yes | `reason` (`unauthorized`, `not_found`, `network`) | Local `cove hub release-token` after saving the token, when the immediate check fails or the wait times out; exit code 5 |
+| `release_check_failed` | -32009 | Yes | `reason` (`unauthorized`, `not_found`, `network`) | A release download (HTTP 503) or the check after local `cove hub release-token` saves the token (exit code 5). A timeout counts as `network` |
 | `no_update_available`, `version_changed` | -32004 | No | `available` | Updates |
 | `attachment_too_large` | -32004 | No | `max_bytes` | Uploads |
 | `offset_mismatch` | -32010 | No | `offset` | Uploads |
