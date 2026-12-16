@@ -69,13 +69,20 @@ extension SessionProjector {
         return SessionForkOrigin(sessionID: from, title: title)
     }
 
-    /// Main-timeline items only: drops subagent items (`parent != nil` or `actor.kind == .subagent`) and
-    /// `hidden` items unless a peer creation is anchored to them (in which case only the creation renders).
+    /// Main-timeline items only: drops subagent items (`parent != nil` or `actor.kind == .subagent`).
+    static func isMainTimelineItem(_ item: Item) -> Bool {
+        item.parent == nil && item.actor.kind != .subagent
+    }
+
+    /// Visible main-timeline items (`isMainTimelineItem` and not `hidden`).
+    static func isVisibleMainTimelineItem(_ item: Item) -> Bool {
+        isMainTimelineItem(item) && item.hidden != true
+    }
+
+    /// Main-timeline items only: drops subagent items and `hidden` items unless a peer creation is anchored to them
+    /// (in which case only the creation renders).
     static func mainTimelineItems(_ items: [Item], creationsByItem: [String: [SessionCreation]]) -> [Item] {
-        items.filter {
-            $0.parent == nil && $0.actor.kind != .subagent
-                && ($0.hidden != true || creationsByItem[$0.id] != nil)
-        }
+        items.filter { isMainTimelineItem($0) && ($0.hidden != true || creationsByItem[$0.id] != nil) }
     }
 
     /// Place each creation after the last item preceding it. Earlier pages may not yet be loaded.

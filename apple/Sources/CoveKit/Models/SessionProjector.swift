@@ -361,7 +361,7 @@ public enum SessionProjector {
 
             return TimelineTurn(
                 id: turn.id,
-                inputID: inputID,
+                inputID: hasUserMessage ? inputID : nil,
                 position: turn.pos,
                 status: projectTurnStatus(turn.status, ended: turn.endedAt != nil),
                 startedAtISO: turn.startedAt.rawValue,
