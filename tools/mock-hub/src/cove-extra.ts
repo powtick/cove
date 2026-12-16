@@ -498,17 +498,16 @@ export function dispatchExtendedOp(
     }
 
     case "doctor/run": {
+      const device = state.devices.get(String(params.device ?? ctx.deviceId));
+      if (!device) throw new MockError("not_found", "Unknown device");
       const backupOk = state.domain.backup.last?.ok !== false;
+      const online = Boolean(device.node?.online);
       const checks = [
         { scope: "hub", name: "database", ok: true },
         { scope: "hub", name: "tls_cert", ok: true },
         { scope: "hub", name: "backup", ok: backupOk, ...(backupOk ? {} : { reason: state.domain.backup.last?.error ?? "backup_failed" }) },
-        ...[...state.devices.values()]
-          .filter((d) => d.node && (!params.device || d.id === params.device))
-          .flatMap((d) => [
-            { scope: `node:${d.name}`, name: "connection", ok: Boolean(d.node?.online), ...(d.node?.online ? {} : { reason: "host_unreachable" }) },
-            ...(d.node?.agent_files ?? []).map(agentFileCheck),
-          ]),
+        { scope: device.id, name: "connection", ok: online, ...(online ? {} : { reason: "host_unreachable" }) },
+        ...(online ? (device.node?.agent_files ?? []).map(agentFileCheck) : []),
       ];
       return { handled: true, result: { checks } };
     }

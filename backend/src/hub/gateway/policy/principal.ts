@@ -38,11 +38,6 @@ export function deviceOf(principal: Principal): string | undefined {
   return principal.kind === "client" || principal.kind === "agent" || principal.kind === "person" ? principal.device : undefined;
 }
 
-/** True when a person is on the other end: an agent (A) and a task (T) are refused the `human_only` operations. */
-export function isPerson(principal: Principal): boolean {
-  return principal.kind === "client" || principal.kind === "person";
-}
-
 /** Who did it, as the gateway stamps it into `ext._cove` and writes it to the audit log. */
 export function actorOf(principal: Principal): CoveActor {
   switch (principal.kind) {

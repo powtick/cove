@@ -20,8 +20,35 @@ test("help and the skill show the node directory option for both service command
   }
 });
 
+test("model add lists not_found for an unknown provider", () => {
+  const command = CLI_SUBCOMMANDS.find((cmd) => cmd.usage.startsWith("cove model add "));
+  expect(command?.errors).toContain("not_found");
+});
+
+test.each([
+  ["rename", /display title.*--name stay the same/],
+  ["audit", /--session filters by the affected session.*cove audit --json.*actor.*session.*device.*client.*task/],
+  ["provider add", /credentials encrypted on the hub/],
+  ["provider edit", /future launches.*Omit credentials to keep them/],
+  ["provider rm", /immediately .*credentials.*service_removed/],
+  ["model add", /provider's menu.*launches across the domain/],
+  ["model edit", /model settings used by future launches/],
+  ["model rm", /saved launch.*service_removed/],
+  ["domain rename", /every device.*App/],
+  ["backup run", /only backup slot/],
+  ["hub upgrade <version>", /restart.*hub.*online nodes/],
+  ["update retry", /restart.*hub.*online nodes/],
+  ["doctor", /--fix .*hooks and skills.*restart idle hc/],
+] as const)("%s explains its effects in the shared command reference", (name, impact) => {
+  const cmd = CLI_SUBCOMMANDS.find((entry) => entry.usage.startsWith(`cove ${name} `));
+  expect(cmd).toBeDefined();
+  expect(cmd?.errors).not.toContain("forbidden");
+  expect(`${cmd?.summary} ${cmd?.output}`).toMatch(impact);
+});
+
 test("help and the skill explain each command, operation, fixed error and its recovery", () => {
   for (const doc of [renderSkillDoc(), renderHelpText()]) {
+    expect(doc).not.toMatch(/humans?[ -]only|human in app|owner CLI|ask(?:ing)? (?:the (?:user|owner)|a person)|outside (?:an? )?(?:agent )?sessions?\b|run manually from a session/i);
     for (const cmd of CLI_SUBCOMMANDS) {
       expect(doc).toContain(cmd.usage);
       expect(cmd.summary.length).toBeGreaterThan(12);
@@ -36,7 +63,7 @@ test("help and the skill explain each command, operation, fixed error and its re
       expect(row).toContain(spec.description.replaceAll("|", "\\|"));
       expect(row).toContain(OP_USAGE[name as keyof typeof OPS]);
       expect(row).toMatch(/\| \{[^|]*\} \| \{/);
-      if (spec.human_only) expect(row).toMatch(/Human in App|Owner CLI/);
+      expect(row).toStartWith("| `" + name + "` | " + (spec.callers.includes("cli") ? "CLI" : "App") + " |");
     }
     expect(doc).toContain('{key="backup", value, version} or {key="connection", value, version}');
     expect(doc).toContain("Without it, Cove uses the agent's own login on the target device and never inherits the caller's service.");

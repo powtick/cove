@@ -18,16 +18,16 @@ function forOperation(op: OpName) {
 
 /** Whether any caller kind is refused this operation, so a denial case exists to write. */
 export function hasDeniedCaller(op: OpName): boolean {
-  const { callers, human_only } = OPS[op];
-  return !(callers.includes("client") && callers.includes("cli") && callers.includes("task") && !human_only);
+  const { callers } = OPS[op];
+  return !(callers.includes("client") && callers.includes("cli") && callers.includes("task"));
 }
 
 function withCallerDenied(op: OpName): ContractCase | undefined {
   const base = forOperation(op);
-  const { callers, human_only } = OPS[op];
+  const { callers } = OPS[op];
   let actor: Actor;
   if (!callers.includes("client")) actor = "owner";
-  else if (human_only || !callers.includes("cli")) actor = "owner_agent";
+  else if (!callers.includes("cli")) actor = "owner_agent";
   else if (!callers.includes("task")) actor = "owner_task";
   else return undefined;
   return { ...base, title: "rejects the wrong caller", actor, expect: { error: "forbidden" } };

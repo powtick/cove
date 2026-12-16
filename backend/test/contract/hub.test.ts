@@ -13,6 +13,17 @@ import { workspace } from "./topic-fixtures.js";
 const hub = hubTarget(useDatabaseTemplate(hubDatabaseTemplate));
 registerContract(hub);
 
+test("an agent can start a backup and read the audit entry attributed to its session", async () => {
+  await withTarget(hub, standard, async (target) => {
+    const call = rpc(await target.open("owner_agent"));
+    const op = opMethod("backup/run");
+    const backup = readResult(await call(op, { request_id: ids.request }), OPS["backup/run"].result);
+    expect(backup.domain.hub_id).toBe(ids.hub);
+    const audit = readResult(await call(opMethod("audit/list"), {}), OPS["audit/list"].result);
+    expect(audit.items).toContainEqual(expect.objectContaining({ op, request_id: ids.request, actor: { kind: "agent", session: ids.session }, outcome: "ok" }));
+  });
+});
+
 test("worktree/remove and session/create report the same CLI conflict for duplicate worktree names", async () => {
   await withTarget(hub, standard, async (target) => {
     const twins = ["a", "b"].map((id) => ({ id, name: "twin", path: `${workspace.path}.${id}/twin`, main: false, live_sessions: 0 }));

@@ -386,7 +386,8 @@ describe("mock-hub complete OPS coverage", () => {
     callErr("audit/list", {}, "forbidden");
     callErr("doctor/run", {}, "forbidden");
     callOk("audit/list", {}, MOCK_DEFAULTS.defaultToken, { caller: "cli" });
-    callOk("doctor/run", {}, MOCK_DEFAULTS.defaultToken, { caller: "cli" });
+    const doctor = OPS["doctor/run"].result.parse(callOk("doctor/run", {}, MOCK_DEFAULTS.defaultToken, cli));
+    expect(doctor.checks.filter((check) => check.name === "connection")).toEqual([{ scope: MOCK_DEFAULTS.deviceMbpId, name: "connection", ok: true }]);
 
     // Scheduled tasks (list, preview, create, get, update, pause, resume, run, runs, mark_seen, duplicate, delete)
     callOk("task/list", {});
@@ -761,24 +762,33 @@ describe("mock-hub desktop D0/D4 scenarios (credential persistence, setup-pendin
     });
   });
 
-  test("provider reads are public, writes require a person and hello requires initialize", async () => {
+  test("a CLI agent can manage providers and models without reading back credentials", () => {
     const hub = new MockHub({ now: () => FIXED_NOW });
-    const created = hub.callOp("provider/create", {
+    const call = (op: OpName, params: unknown) => {
+      const response = hub.callOp(op, params, MOCK_DEFAULTS.defaultToken, { agentSession: "fixture" });
+      if (!response.ok) throw new Error(`${op} failed with ${response.error.name}`);
+      return response.result;
+    };
+    const created = call("provider/create", {
       request_id: "0190a8ff-0000-7000-8000-000000000801",
       name: "Custom Proxy",
       agent: "claude-code",
       config_text: "ANTHROPIC_BASE_URL=https://proxy.example\nANTHROPIC_AUTH_TOKEN=sk-secret-9a8b",
     });
-    expect(created.ok).toBe(true);
-    if (created.ok) {
-      expect(JSON.stringify(created.result)).not.toContain("sk-secret-9a8b");
-      expect((created.result as { provider: { key_last4?: string } }).provider.key_last4).toBe("9a8b");
-    }
+    const { provider } = OPS["provider/create"].result.parse(created);
+    expect(JSON.stringify(created)).not.toContain("sk-secret-9a8b");
+    expect(provider.key_last4).toBe("9a8b");
+    call("provider/update", { provider: provider.id, version: provider.version, name: "Updated Proxy" });
+    expect(JSON.stringify(call("provider/list", {}))).not.toContain("sk-secret-9a8b");
+    const fields = { provider: provider.id, request_id: "model", name: "test-model", context_window: 4096, efforts: [], default_effort: null, image_input: false };
+    const { model } = OPS["model/create"].result.parse(call("model/create", fields));
+    call("model/update", { model: model.id, version: model.version, image_input: true });
+    call("model/remove", { model: model.id });
+    call("provider/remove", { provider: provider.id });
+  });
 
-    for (const op of ["provider/create", "provider/update", "provider/remove", "model/create", "model/update", "model/remove"] as const) {
-      expect(hub.callOp(op, {}, MOCK_DEFAULTS.defaultToken, { agentSession: "fixture" })).toMatchObject({ ok: false, error: { name: "forbidden" } });
-    }
-    expect(hub.callOp("provider/list", {}, MOCK_DEFAULTS.defaultToken, { agentSession: "fixture" }).ok).toBe(true);
+  test("hello requires initialize", async () => {
+    const hub = new MockHub({ now: () => FIXED_NOW });
     const rawClient = connectEngine(hub);
     const earlyHello = await rawClient.call((e) => e.request("_cove/hello", { api: [COVE_API_VERSION], client: { kind: "desktop", version: "0.2.0" } }));
     expect(earlyHello.ok).toBe(false);

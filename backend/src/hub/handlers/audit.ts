@@ -5,7 +5,7 @@ import { listAudit } from "../db/repos/audit.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import type { Handled, HandlerDeps } from "./context.js";
 
-/** The CLI reads the full log. A session sees only successful operations from other agents. */
+/** `audit/list` reads the full log. `session/ops` shows successful operations from other agents. */
 export async function auditList(deps: HandlerDeps, params: OpParams<"audit/list">, peersOnly = false): Promise<Outcome<Handled<OpResult<"audit/list">>>> {
   const limit = params.limit ?? PAGE_DEFAULT_LIMIT;
   const after = params.after === undefined ? [] : readPageToken(params.after, 1);

@@ -137,12 +137,12 @@ async function runAgentSetup(
   }
 }
 
-/** `_cove/agent/install` (`human_only: true`, `audit: true`). */
+/** Start an installation terminal for the app. */
 export function agentInstall(deps: AgentSetupDeps, caller: AgentSetupCaller, params: OpParams<"agent/install">, request?: CallRequest): Promise<Outcome<Handled<OpResult<"agent/install">>>> {
   return runAgentSetup(deps, caller, "install", params, request);
 }
 
-/** `_cove/agent/login` (`human_only: true`, `audit: true`). */
+/** Start a login terminal for the app. */
 export function agentLogin(deps: AgentSetupDeps, caller: AgentSetupCaller, params: OpParams<"agent/login">, request?: CallRequest): Promise<Outcome<Handled<OpResult<"agent/login">>>> {
   return runAgentSetup(deps, caller, "login", params, request);
 }

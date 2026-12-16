@@ -43,16 +43,8 @@ function tableRow(cells: readonly string[]): string {
 const scenarios: Readonly<Record<string, string>> = OP_USAGE;
 
 function opRow(name: string, spec: OpSpec): string {
-  const access = spec.human_only
-    ? spec.callers.includes("client")
-      ? spec.callers.includes("cli")
-        ? "Human in App / Owner CLI"
-        : "Human in App"
-      : "Owner CLI"
-    : spec.callers.includes("cli")
-      ? "CLI"
-      : "App";
-  const errors = [...new Set<GuideError>([...(spec.human_only ? ["forbidden" as const] : []), ...spec.errors, "invalid_params"])];
+  const access = spec.callers.includes("cli") ? "CLI" : "App";
+  const errors = [...new Set<GuideError>([...spec.errors, "invalid_params"])];
   return tableRow(["`" + name + "`", access, spec.description + " " + scenarios[name], fields(spec.params), fields(spec.result), errors.join(", ")]);
 }
 
@@ -72,7 +64,7 @@ function commandExamples(skill: boolean): string[] {
   return [
     "## Register DeepSeek",
     "",
-    "The user runs the example for their agent and sets provider to the returned provider.id. The hub encrypts credential values and returns only a four-character hint. The commented gateway switches are optional. With env_key in Codex TOML, use --api-key - and read the key from stdin.",
+    "Run the example for your agent and set provider to the returned provider.id. The hub encrypts credentials and returns only a four-character hint. The commented gateway switches are optional. With env_key in Codex TOML, use --api-key - to read the key from stdin.",
     "",
     ...example(PROVIDER_FLOW),
     "",
@@ -108,10 +100,10 @@ function reference(format: "help" | "skill", executable: string): string {
     "## Troubleshooting",
     "",
     "If cli.sock is missing or refuses the connection, check the local node with cove node status. Check the user service and its logs. --node-dir <dir> selects another socket directory.",
-    "Cove reads ABP_SESSION_ID to attribute commands to a running session on this node. An unknown or ended session returns invalid_credentials. With no session ID, commands run as the device owner. Supply --agent when creating a session from that context.",
-    "Ask the owner to run cove doctor outside agent sessions to check the hub, device, hooks, skills and macOS hc registration and login session. --fix repairs managed files and can restart idle hc through launchd.",
+    "Agents and the device owner can run the same commands. The operations table marks App-only operations as App.",
+    "The node uses ABP_SESSION_ID for attribution, audit and session defaults. An unknown or ended session returns invalid_credentials. Without a session ID, the device is the caller and cove create requires --agent.",
+    "Run cove doctor to check the hub and this device's node, hooks, skills and macOS hc setup. Use --device to inspect another device.",
     "If cove is missing from PATH, replace the first word of a command with " + executable + ".",
-    "Human-only operations return forbidden for an agent. Provider and model mutations can be run by the device owner or in the App. Doctor and audit are owner CLI operations. The table also identifies App-only operations.",
     "",
     "## Commands",
     "",

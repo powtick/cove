@@ -112,7 +112,7 @@ export interface TerminalHost {
   readonly online: boolean;
   /** Registration can be missing even when a manually started host answers the socket. */
   registrationError?(): Promise<{ name: string; action: string } | undefined>;
-  /** Optional host-specific health check for the device view and owner CLI. */
+  /** Optional host-specific health check for the device view and CLI. */
   diagnose?(fix: boolean): Promise<TerminalHostCheck | undefined>;
   /** Starts the program in a new terminal; resolves once it runs. */
   start(command: StartTerminalCommand): Promise<TerminalRecord>;

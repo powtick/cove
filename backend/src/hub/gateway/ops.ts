@@ -72,6 +72,8 @@ export interface OpContext {
   readonly connection?: OpConnection | undefined;
   /** Who it is, as a session's `created_by` records it. */
   readonly actor: CoveActor;
+  /** The calling device, including for an actor identified by session. */
+  readonly device?: string | undefined;
   /** The session the request is about, as the gateway looked it up. */
   readonly session?: SessionFactsRow | undefined;
   /** The request id it carries, when it carries one. */
@@ -186,7 +188,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   ),
   entry("client/notify_prefs", OPS["client/notify_prefs"].params, (c) => clientNotifyPrefs(c.deps, c.caller)),
   entry("client/set_notify_prefs", OPS["client/set_notify_prefs"].params, (c, p) => onPushClient(c, (push, client) => push.prefs(client, p.prefs))),
-  entry("doctor/run", OPS["doctor/run"].params, (c, p) => doctorRun(c.deps, c.caller, p.device ?? (c.actor.kind === "device" ? c.actor.device : c.deps.hub.id), p.fix ?? false)),
+  entry("doctor/run", OPS["doctor/run"].params, (c, p) => doctorRun(c.deps, c.caller, p.device ?? c.device ?? c.deps.hub.id, p.fix ?? false)),
   entry("audit/list", OPS["audit/list"].params, (c, p) => auditList(c.deps, p)),
   entry("update/start", OPS["update/start"].params, (c, p) => updateStart(c.deps, p)),
   entry("update/retry", OPS["update/retry"].params, (c, p) => updateRetry(c.deps, p)),

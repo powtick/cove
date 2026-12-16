@@ -20,7 +20,7 @@ import {
   Version,
 } from "./types/index.js";
 
-const all = { callers: ["client", "cli"], human_only: true } as const;
+const all = { callers: ["client", "cli"] } as const;
 
 export const DOMAIN_OPS = {
   "profile/get": defineOp({
@@ -44,7 +44,7 @@ export const DOMAIN_OPS = {
     description: "The domain, and where to subscribe to its changes.",
     params: Empty,
     result: z.object({ domain: DomainSchema, cursor: CursorSchema }),
-    callers: ["client", "cli"],
+    ...all,
     topic: "domain",
     milestone: "M1",
     audit: false,
@@ -102,7 +102,6 @@ export const DOMAIN_OPS = {
     params: z.object({ session: Id.optional(), target: Id.optional(), ...pageParams }),
     result: page(AuditEntrySchema),
     callers: ["cli"],
-    human_only: true,
     paged: true,
     milestone: "M7",
     audit: false,
@@ -112,7 +111,6 @@ export const DOMAIN_OPS = {
     params: z.object({ device: Id.optional(), fix: z.boolean().optional() }),
     result: z.object({ checks: z.array(z.object({ scope: z.string(), name: z.string(), ok: z.boolean(), reason: z.string().optional() })) }),
     callers: ["cli"],
-    human_only: true,
     milestone: "M7",
     audit: false,
   }),

@@ -7,7 +7,7 @@ import { METHOD_CATEGORIES } from "@agent-bridge/protocol";
 
 import { admits, decideAbp, decideOp, decideTerminalInput, type Principal } from "../../../src/hub/gateway/policy/index.js";
 import { COVE_EXT, stampExt } from "../../../src/hub/stamp.js";
-import { ABP_POLICY, type AbpMethod, opMethod } from "../../../src/ops/index.js";
+import { ABP_POLICY, type AbpMethod, OPS, type OpName, opMethod } from "../../../src/ops/index.js";
 
 const OWNER = "client-owner";
 const SESSION = "session-1";
@@ -65,17 +65,26 @@ test("terminal input frames go through the same step as terminal.write", () => {
   expect(decideTerminalInput("initialized")).toMatchObject({ kind: "refuse", error: "not_initialized" });
 });
 
-test("_cove operations: humans-only ones are forbidden for agents and scheduled tasks", () => {
-  // `backup/run` is marked for people only and may be called from a client or the command line.
-  expect(decideOp({ op: "backup/run", stage: "ready", principal: client }).kind).toBe("hub");
-  expect(decideOp({ op: "backup/run", stage: "ready", principal: person }).kind).toBe("hub");
-  expect(decideOp({ op: "backup/run", stage: "ready", principal: agent })).toMatchObject({ kind: "refuse", error: "forbidden" });
-  expect(decideOp({ op: "backup/run", stage: "ready", principal: task })).toMatchObject({ kind: "refuse", error: "forbidden" });
+test("a CLI agent and the device owner are authorized alike for every CLI operation", () => {
+  for (const op of Object.keys(OPS) as OpName[]) {
+    if (!OPS[op].callers.includes("cli")) continue;
+    const owner = decideOp({ op, stage: "ready", principal: person });
+    expect(decideOp({ op, stage: "ready", principal: agent }), op).toEqual(owner);
+    expect(owner.kind, op).toBe("hub");
+  }
 });
 
-test("_cove operations: a caller not on the operation's list is also forbidden", () => {
+test.each(["backup/run", "provider/create"] as const)("%s admits the app and CLI but excludes scheduled tasks", (op) => {
+  for (const principal of [client, person, agent]) expect(decideOp({ op, stage: "ready", principal }).kind).toBe("hub");
+  expect(decideOp({ op, stage: "ready", principal: task })).toMatchObject({ kind: "refuse", error: "forbidden" });
+});
+
+test("_cove operations reject callers outside the operation's list", () => {
   expect(decideOp({ op: "audit/list", stage: "ready", principal: person }).kind).toBe("hub");
   expect(decideOp({ op: "audit/list", stage: "ready", principal: client })).toMatchObject({ kind: "refuse", error: "forbidden" });
+  for (const principal of [person, agent]) {
+    expect(decideOp({ op: "node/create_join", stage: "ready", principal })).toMatchObject({ kind: "refuse", error: "forbidden" });
+  }
 });
 
 test("the hub itself (system) skips the caller and permission steps", () => {

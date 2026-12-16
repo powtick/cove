@@ -29,9 +29,8 @@ export interface OpSpec<P extends z.ZodType = z.ZodType, R extends z.ZodType = z
   /** Include a shared name from `GENERAL_ERRORS` when this operation has its own reason to return it. */
   readonly errors: readonly ErrorName[];
   readonly scope: readonly Scope[];
+  /** The only caller check. Every CLI command is available with or without a session ID. */
   readonly callers: readonly Caller[];
-  /** Agents (A) and scheduled tasks (T) get `forbidden`. */
-  readonly human_only: boolean;
   /** Takes `{ after?, limit? }` and returns `{ items, next? }`. */
   readonly paged: boolean;
   /** The topic a client subscribes to after reading this list: the result carries `cursor`. */
@@ -49,12 +48,12 @@ export interface OpSpec<P extends z.ZodType = z.ZodType, R extends z.ZodType = z
 export const TOPIC_NAMES = ["sessions", "devices", "device_resources", "domain", "worktrees", "services", "tasks", "task_runs"] as const;
 export type Topic = (typeof TOPIC_NAMES)[number];
 
-type Defaulted = "module" | "errors" | "scope" | "human_only" | "paged" | "secret_result" | "provisional";
+type Defaulted = "module" | "errors" | "scope" | "paged" | "secret_result" | "provisional";
 export type OpInput<P extends z.ZodType, R extends z.ZodType> = Omit<OpSpec<P, R>, Defaulted> & Partial<Pick<OpSpec<P, R>, Defaulted>>;
 
 /** Declares one operation; the type keeps the exact zod types so callers infer params and results. */
 export function defineOp<const P extends z.ZodType, const R extends z.ZodType>(spec: OpInput<P, R>): OpSpec<P, R> {
-  return { module: null, errors: [], scope: [], human_only: false, paged: false, secret_result: false, provisional: false, ...spec };
+  return { module: null, errors: [], scope: [], paged: false, secret_result: false, provisional: false, ...spec };
 }
 
 /** The wire method of an operation. */

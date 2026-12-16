@@ -1,5 +1,5 @@
 // docs/architecture/api.md and the table say the same: every operation listed there is in the table and the other
-// way round, with the same callers, human-only mark, paging, milestone, errors and scope; likewise the ABP methods,
+// way round, with the same callers, paging, milestone, errors and scope. This also covers the ABP methods,
 // topics, notifications, HTTP routes and node messages.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -73,11 +73,10 @@ describe("api.md operations", () => {
     ).toEqual(Object.keys(OPS).sort());
   });
 
-  test.each(OP_ROWS)("%s: callers, human-only, paging and milestone agree", (name, row) => {
+  test.each(OP_ROWS)("%s: callers, paging and milestone agree", (name, row) => {
     const op = table[name]!;
     const who = row.cells["Who / permission"] ?? row.cells.Who!;
     expect([...op.callers].sort()).toEqual(callersOf(who).sort());
-    expect(op.human_only).toBe(who.includes("humans only"));
     expect(op.paged).toBe((row.cells.Page ?? "") === "Paginated");
     expect<string>(op.milestone).toBe(milestoneOf(row));
   });
