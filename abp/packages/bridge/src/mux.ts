@@ -79,7 +79,15 @@ interface Attachment {
   paused: boolean;
 }
 
-interface Terminal {
+/** Output can start before the launcher reports the terminal's size and permissions. */
+export class TerminalOutput {
+  readonly modes = new ModeTracker();
+  readonly recent: Uint8Array[] = [];
+  recentBytes = 0;
+  trimmed = false;
+}
+
+interface Terminal extends TerminalOutput {
   writable: boolean;
   open: boolean;
   cols: number;
@@ -87,10 +95,6 @@ interface Terminal {
   /** The local window's size, when the product has one. */
   view?: { cols: number; rows: number };
   controller: Controller;
-  readonly modes: ModeTracker;
-  readonly recent: Uint8Array[];
-  recentBytes: number;
-  trimmed: boolean;
   screen?: ScreenSnapshot;
   localInputMs?: number;
   /** By connection. */
@@ -126,27 +130,20 @@ export class TerminalMux {
     this.#draw = options.draw;
   }
 
-  /** Starts carrying a session's terminal (again, after a new launch: attachments stay). */
-  open(session: string, spec: { writable: boolean; cols: number; rows: number; localView?: boolean }): void {
+  /** A new launch brings its own output state. Taking over the same terminal keeps its picture and modes. */
+  open(session: string, spec: { writable: boolean; cols: number; rows: number; localView?: boolean }, starting?: TerminalOutput): void {
     const known = this.#terminals.get(session);
     const controller: Controller = spec.localView && this.#policy === "local_first" ? { kind: "local" } : { kind: "none" };
     const view = spec.localView ? { cols: spec.cols, rows: spec.rows } : undefined;
-    if (known) {
-      Object.assign(known, { writable: spec.writable, open: true, cols: spec.cols, rows: spec.rows, controller, ...(view ? { view } : {}) });
-      return;
-    }
     this.#terminals.set(session, {
+      ...(starting ?? known ?? new TerminalOutput()),
       writable: spec.writable,
       open: true,
       cols: spec.cols,
       rows: spec.rows,
       ...(view ? { view } : {}),
       controller,
-      modes: new ModeTracker(),
-      recent: [],
-      recentBytes: 0,
-      trimmed: false,
-      attached: new Map(),
+      attached: known?.attached ?? new Map(),
     });
   }
 
@@ -196,11 +193,13 @@ export class TerminalMux {
   }
 
   /** Output from the program: tracked for modes, kept for pictures, sent to every attached client that keeps up. */
-  output(session: string, bytes: Uint8Array): MuxOutput[] {
+  output(session: string, bytes: Uint8Array, starting?: TerminalOutput): MuxOutput[] {
     const t = this.#terminals.get(session);
-    if (!t || bytes.length === 0) return [];
-    t.modes.feed(bytes);
-    this.#remember(t, bytes);
+    const output = starting ?? t;
+    if (!output || bytes.length === 0) return [];
+    output.modes.feed(bytes);
+    this.#remember(output, bytes);
+    if (!t) return [];
     const out: MuxOutput[] = [];
     for (const [conn, a] of t.attached) {
       if (a.paused || a.inflight + bytes.length > this.#highWater) {
@@ -386,7 +385,7 @@ export class TerminalMux {
     return [...t.attached].map(([conn, a]) => ({ type: "state", session, conn, channel: a.channel, cols: t.cols, rows: t.rows, controller: t.controller }));
   }
 
-  #remember(t: Terminal, bytes: Uint8Array): void {
+  #remember(t: TerminalOutput, bytes: Uint8Array): void {
     t.recent.push(bytes);
     t.recentBytes += bytes.length;
     while (t.recent.length > 1 && t.recentBytes - t.recent[0]!.length >= this.#replayBytes) {

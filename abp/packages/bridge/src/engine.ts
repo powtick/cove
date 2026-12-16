@@ -138,7 +138,7 @@ import { CatchUp, type CatchUpIo } from "./catchup.js";
 import { decodeItemFromRaw, itemField, itemFieldText, sliceItemContent } from "./content.js";
 import { type ForkHistory, readForkHistory } from "./fork-history.js";
 import { abpError, ClientFront, type FrontClient, frontClient, invalidParams, RpcError } from "./front.js";
-import { type MuxOutput, TerminalMux } from "./mux.js";
+import { type MuxOutput, TerminalMux, TerminalOutput } from "./mux.js";
 import { filterEvent, historyFromPage, parsePageToken, resetReasonFor, snapshotFromPage, turnFromPage } from "./pages.js";
 import { previewToken } from "./preview.js";
 import { Timeline } from "./timeline.js";
@@ -365,6 +365,15 @@ interface NewSessionOptions {
 type LaunchDone = (outcome: NonNullable<IdempotencyEntry["outcome"]>, retry?: "retry") => void;
 type LaunchOutput = Extract<BridgeOutput, { type: "launch" }>;
 
+interface PendingLaunch {
+  onSuccess?: () => void;
+  reply: () => JsonValue;
+  onFail: (reason: string) => void;
+  readonly output: TerminalOutput;
+  screen?: { snapshot: ScreenSnapshot; atMs: number; termSeq: number };
+  probe?: Uint8Array;
+}
+
 const permissionMode = (config?: readonly ConfigOption[]) => config?.find((option) => option.id === "mode");
 
 /** Continue with the session's permissions unless the caller chose a different mode. */
@@ -419,6 +428,8 @@ interface S {
   startupDeadline?: number | undefined;
   osc?: OscScanner;
   oscStatus?: StatusReport;
+  /** An early working report is the only activity evidence for this process. */
+  launchBusy?: true;
   rawSeq: number;
   termSeq: number;
   readonly files: Map<string, FileState>;
@@ -459,7 +470,7 @@ interface S {
   /** Why the last epoch started (for reset reasons). */
   epochReason?: ResetReason;
   /** A pending launch (create, resume, fork, restart). */
-  launching?: { onSuccess?: () => void; reply: () => JsonValue; onFail: (reason: string) => void } | undefined;
+  launching?: PendingLaunch | undefined;
   /** A restart to apply a setting, waiting for the turn to end. */
   restart?: { config: Record<string, string>; conn: string; id: RequestId; phase: "waiting" | "exiting" | "launching"; deadlineMs?: number } | undefined;
   /** Closing with `terminate`: when to tell the product to stop the process. */
@@ -1119,8 +1130,11 @@ export class BridgeEngine {
   }
 
   #openTerminal(s: S, terminal: TerminalSpec): void {
-    s.osc ??= new OscScanner();
-    this.#mux.open(s.id, { writable: terminal.writable && s.spec.external !== true, cols: terminal.cols, rows: terminal.rows, ...(terminal.local_view ? { localView: true } : {}) });
+    this.#mux.open(
+      s.id,
+      { writable: terminal.writable && s.spec.external !== true, cols: terminal.cols, rows: terminal.rows, ...(terminal.local_view ? { localView: true } : {}) },
+      s.launching?.output,
+    );
   }
 
   #makeDecoder(agent: AgentDefinition, facet: TerminalFacet | StructuredFacet, profile: Profile, name: string): Decoder {
@@ -1894,14 +1908,15 @@ export class BridgeEngine {
 
   // ------------------------------------------------------------------ raw records and decoding
 
-  #appendRaw(s: S, channel: RawChannel, data: RawData, extra: { label?: string; file?: { path: string; offset: number }; atMs?: number } = {}): RawRecord {
+  #appendRaw(s: S, channel: RawChannel, data: RawData, extra: { label?: string; file?: { path: string; offset: number }; atMs?: number; termSeq?: number } = {}): RawRecord {
+    const termSeq = extra.termSeq ?? s.termSeq;
     const record: RawRecord = {
       seq: ++s.rawSeq,
       channel,
       observed_at: timestampFromMillis(extra.atMs ?? this.#eventMs),
       ...(extra.label === undefined ? {} : { label: extra.label }),
       data,
-      ...(s.termSeq > 0 ? { term_seq: s.termSeq } : {}),
+      ...(termSeq > 0 ? { term_seq: termSeq } : {}),
       ...(extra.file ? { file: extra.file } : {}),
     };
     this.#out.push({ type: "store_raw", session: s.id, record });
@@ -2012,6 +2027,7 @@ export class BridgeEngine {
         const patch: SessionPatch = { ...e.patch };
         if (patch.state) {
           // Presence belongs to the bridge; the decoder reports activity.
+          delete s.launchBusy;
           const current = s.tl.session.state;
           const startup_blocked = patch.state.activity === "working" ? undefined : current.startup_blocked;
           patch.state = this.#normalizeState({ ...patch.state, presence: current.presence, startup_blocked, fresh: true }, current, at);
@@ -2966,7 +2982,7 @@ export class BridgeEngine {
   /** Free except for a step machine still finishing (a prompt may follow right after). */
   #canSendIgnoringRuns(s: S): boolean {
     const state = s.tl.session.state;
-    if (state.presence !== "live" || s.startupDeadline !== undefined) return false;
+    if (s.launching || state.presence !== "live" || s.startupDeadline !== undefined) return false;
     if (s.screenState?.dialog || s.screenState?.blocker || s.tl.openInteractions().length > 0) return false;
     if ([...s.tl.inputs.values()].some((i) => i.state === "sending")) return false;
     return state.activity === "idle" || (state.activity === "unknown" && s.screenState?.input?.ready === true);
@@ -3419,31 +3435,52 @@ export class BridgeEngine {
   // ------------------------------------------------------------------ terminal
 
   #terminalOutput(s: S, bytes: Uint8Array): void {
-    if (!this.#mux.has(s.id)) return this.#error("no_terminal", "the session has no terminal", s.id);
+    if (!s.launching && !this.#mux.has(s.id)) return this.#error("no_terminal", "the session has no terminal", s.id);
     this.#storeTerm(s, { kind: "output", bytes });
     // Data plane first: clients see the bytes whatever the control plane makes of them.
-    this.#muxOut(this.#mux.output(s.id, bytes));
-    if (!s.osc) return;
+    this.#muxOut(this.#mux.output(s.id, bytes, s.launching?.output));
+    s.osc ??= new OscScanner();
     for (const found of s.osc.push(bytes)) {
       if (!found.message.ok) continue;
       const message = found.message.value;
       if (message.type === "probe") {
         // Only the bridge answers OSC 7501 probes; the product's emulator never does (8.5).
         const osc = this.#terminal(s)?.sources.osc;
-        if (osc?.answerProbe && this.#mux.terminal(s.id)?.writable) this.#out.push({ type: "terminal_write", session: s.id, bytes: oscProbeReply(found.terminator) });
+        if (!osc?.answerProbe) continue;
+        if (s.launching) s.launching.probe = oscProbeReply(found.terminator);
+        else if (this.#mux.terminal(s.id)?.writable) this.#out.push({ type: "terminal_write", session: s.id, bytes: oscProbeReply(found.terminator) });
         continue;
       }
       s.oscStatus = message.report;
-      if (!s.facts.osc) {
+      if (!s.launching && !s.facts.osc) {
         s.facts = { ...s.facts, osc: true };
         this.#syncCapabilities(s);
       }
       this.#appendRaw(s, "osc", rawDataFromBytes(found.body), { label: message.report.state });
+      if (s.launching || s.launchBusy) this.#launchActivity(s, message.report.state);
     }
     this.#poke(s);
   }
 
-  #screen(s: S, snapshot: ScreenSnapshot): void {
+  /** A session decoder can suppress a repeated working report across processes, or stay silent through the matching idle. */
+  #launchActivity(s: S, report: StatusReport["state"]): void {
+    const state = s.tl.session.state;
+    if (state.turn !== undefined || s.tl.openInteractions().length > 0) return;
+    if (s.launching && report === "working" && state.activity === "unknown") {
+      s.launchBusy = true;
+      this.#setState(s, { activity: "working", evidence: "osc", fresh: true });
+    } else if (s.launchBusy && (report === "idle" || report === "done")) {
+      delete s.launchBusy;
+      this.#setState(s, { activity: "idle", evidence: "osc", fresh: true });
+    }
+  }
+
+  #screen(s: S, snapshot: ScreenSnapshot, atMs = this.#eventMs, termSeq = s.termSeq): void {
+    // Only the current screen can authorize input when the launcher hands over the terminal.
+    if (s.launching) {
+      s.launching.screen = { snapshot, atMs, termSeq };
+      return;
+    }
     if (!this.#mux.has(s.id)) return this.#error("no_terminal", "the session has no terminal", s.id);
     s.screen = snapshot;
     this.#mux.screen(s.id, snapshot);
@@ -3464,7 +3501,7 @@ export class BridgeEngine {
         const record = s.spec.reattach && !s.screenState && state.dialog ? { ...state, reattached: true } : state;
         s.screenState = state;
         const rules = this.#terminal(s)?.sources.screen?.rules ?? "0";
-        this.#appendRaw(s, "screen", { text: JSON.stringify(record) }, { label: state.dialog?.rule ?? `screen@${rules}` });
+        this.#appendRaw(s, "screen", { text: JSON.stringify(record) }, { label: state.dialog?.rule ?? `screen@${rules}`, atMs, termSeq });
         const draft = state.input?.empty === undefined ? undefined : !state.input.empty;
         if (draft !== undefined && draft !== s.status.input_draft) this.#updateStatus(s, { session: s.id, input_draft: draft });
       } else if (state) {
@@ -5701,7 +5738,9 @@ export class BridgeEngine {
       if (options.first_input) first = this.#queueFirstInput(s, options.first_input, false);
       this.#forkRewind(s, options.rewind.removed, options.history ? undefined : options.rewind.kept, options.first_input);
     } else if (options.first_input) first = this.#queueFirstInput(s, options.first_input);
+    this.#resetLaunchState(s);
     s.launching = {
+      output: new TerminalOutput(),
       reply: () => ({
         session: s.tl.session as unknown as JsonValue,
         ...(first ? { first_input: this.#receipt(s.tl.inputs.get(first.input_id) ?? (first as unknown as PendingInput), false) as unknown as JsonValue } : {}),
@@ -5904,9 +5943,9 @@ export class BridgeEngine {
     }
     let first: InputReceipt | undefined;
     if (options.first_input) first = this.#queueFirstInput(s, options.first_input);
-    delete s.screenState;
-    this.#setState(s, { presence: "starting" });
+    this.#resetLaunchState(s);
     s.launching = {
+      output: new TerminalOutput(),
       onSuccess: () => this.#confirmRelaunch(s, options.config, previous),
       reply: () => ({ session: s.tl.session as unknown as JsonValue, ...(first ? { first_input: first as unknown as JsonValue } : {}) }),
       onFail: (reason) => done({ ok: false, error: abpError("launch_failed", reason, { retryable: true }) }),
@@ -5915,18 +5954,34 @@ export class BridgeEngine {
     this.#out.push({ type: "launch", session: s.id, request, spec, ...(options.ext ? { ext: options.ext } : {}) });
   }
 
+  /** Activity belongs to the new process. The decoder keeps the session's history and input ledger. */
+  #resetLaunchState(s: S): void {
+    delete s.screen;
+    delete s.screenState;
+    delete s.osc;
+    delete s.oscStatus;
+    delete s.launchBusy;
+    if (s.status.input_draft !== undefined) this.#updateStatus(s, { session: s.id, input_draft: null });
+    this.#setState(s, { presence: "starting", activity: "unknown", evidence: undefined, turn: undefined });
+  }
+
   #ownTerminal(s: S, terminal: TerminalSpec): void {
     s.spec = { ...s.spec, terminal, external: false };
     this.#openTerminal(s, terminal);
-    s.facts = { ...s.facts, terminal_readable: true, terminal_writable: terminal.writable, screen: terminal.screen ?? false, external: false };
+    s.facts = { ...s.facts, terminal_readable: true, terminal_writable: terminal.writable, screen: terminal.screen ?? false, osc: s.oscStatus !== undefined, external: false };
   }
 
   #launchResult(s: S, ok: boolean, run: string | undefined, terminal: TerminalSpec | undefined, reason: string | undefined): void {
     const launching = s.launching;
-    s.launching = undefined;
     const done = s.launchDone;
     s.launchDone = undefined;
+    if (!ok || !terminal) {
+      delete s.osc;
+      delete s.oscStatus;
+      delete s.launchBusy;
+    }
     if (!ok) {
+      s.launching = undefined;
       this.#setState(s, { presence: "exited" });
       for (const id of s.queue.splice(0)) this.#setInput(s, id, { state: "failed", error: { name: "launch_failed", message: reason ?? "the agent did not start" } });
       launching?.onFail(reason ?? "the agent did not start");
@@ -5935,13 +5990,23 @@ export class BridgeEngine {
     launching?.onSuccess?.();
     if (s.tl.session.close) this.#closeRequest(s, null);
     if (terminal) this.#ownTerminal(s, terminal);
+    else {
+      this.#mux.close(s.id);
+      delete s.spec.terminal;
+      s.facts = { ...s.facts, terminal_readable: false, terminal_writable: false, screen: false, osc: false };
+    }
     this.#waitForPrompt(s);
     const at = this.#at();
     this.#patch(s, { run: { id: run ?? `${s.id}.${s.tl.seq}`, started_at: at, writable: terminal?.writable ?? false }, resumable: null });
     this.#syncCapabilities(s);
-    this.#setState(s, { presence: "live", activity: "unknown" });
+    // Keep activity decoded since launch, including hooks and transcript records that arrived without OSC.
+    this.#setState(s, { presence: "live", activity: terminal ? s.tl.session.state.activity : "unknown" });
+    s.launching = undefined;
     if (s.phase !== "ready") this.#ready(s);
     if (done && launching) done({ ok: true, value: launching.reply() });
+    if (terminal?.writable && launching?.probe) this.#out.push({ type: "terminal_write", session: s.id, bytes: launching.probe });
+    const screen = launching?.screen;
+    if (terminal && screen) this.#screen(s, screen.snapshot, screen.atMs, screen.termSeq);
     this.#advanceQueue(s);
   }
 
