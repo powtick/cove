@@ -30,8 +30,18 @@ import { YourMessage } from "./YourMessage";
  * agent's reply is plain text. A finished turn's tool calls fold into one line “Worked for 2m 14s ›”,
  * and a turn that changed files ends with a change card. While working, the last line says what is
  * happening and for how long, a highlight sweeping across its words; the dot does not spin. A failure
- * ends the conversation with an error card (states.md §1).
+ * renders an error card where it happened inside its turn, or at the end as a fallback (states.md §1).
  */
+
+function failuresByTurn(list: Transcript["switchFailures"]): Map<number, NonNullable<Transcript["switchFailures"]>> {
+  const failures = new Map<number, NonNullable<Transcript["switchFailures"]>>();
+  for (const f of list ?? []) {
+    const group = failures.get(f.before);
+    if (group) group.push(f);
+    else failures.set(f.before, [f]);
+  }
+  return failures;
+}
 
 export function Conversation({
   session,
@@ -65,17 +75,13 @@ export function Conversation({
   const work = hubLive || session.backgroundCount !== undefined ? transcript.working : attention === "working" ? (transcript.working ?? sampleStep(transcript.turns.at(-1), session.since)) : undefined;
   const preview = useExtras((s) => (s.preview?.id === session.id ? s.preview : null));
   const last = transcript.turns.length - 1;
-  const failures = new Map<number, NonNullable<Transcript["switchFailures"]>>();
-  for (const f of transcript.switchFailures ?? []) {
-    const group = failures.get(f.before);
-    if (group) group.push(f);
-    else failures.set(f.before, [f]);
-  }
+  const failures = failuresByTurn(transcript.switchFailures);
   const errorsAt = (i: number) => failures.get(i)?.map((f) => <SwitchError key={f.id} session={session} failure={f} />);
   // Retry here is the preview's: it plays the turn again in the sample. Connected to a hub there is no such
   // request yet, so the card offers none rather than one that only pretends.
   const retry = useStore((s) => s.simulate);
   const canRetry = live && online && !preview && hubLive === null;
+  const canRetryInline = canRetry && attention === "error" && !transcript.rewound && !receipts?.length && !transcript.error;
   const history = useHistory(session, transcript.turns, keepPlace);
   const { canRewind, canFork } = historyActions(turnIds, last, caps, attention === "working");
   return (
@@ -98,6 +104,7 @@ export function Conversation({
                 canRewind={canRewind(i)}
                 canFork={canFork(i)}
                 turnIds={turnIds}
+                onRetry={canRetryInline && i === last ? () => retry(session.id, "running") : undefined}
               />
             </div>
             {preview && i === preview.turn && i < last && <PreviewMark kind={preview.kind} />}
@@ -182,6 +189,7 @@ function TurnView({
   canRewind,
   canFork,
   turnIds,
+  onRetry,
 }: {
   session: Session;
   index: number;
@@ -191,9 +199,13 @@ function TurnView({
   canRewind: boolean;
   canFork: boolean;
   turnIds: readonly string[] | undefined;
+  onRetry?: (() => void) | undefined;
 }) {
   if (turn.command) return <CommandLine turn={turn} />;
   const id = session.id;
+  const reply = turn.reply ?? [];
+  const hasCopyableReply = reply.some((b) => "md" in b || "plan" in b);
+  const hasTail = Boolean((turn.stream && live) || turn.ops?.length || turn.stopped);
   const tail = (
     <>
       {turn.stream && live && <Markdown text={turn.stream} live />}
@@ -219,14 +231,14 @@ function TurnView({
       {turn.receipts?.map((r) => (
         <ReceiptLine key={r.id} session={session} receipt={r} />
       ))}
-      {turn.reply && turn.reply.length > 0 ? (
+      {reply.length > 0 ? (
         <div className="group/reply flex flex-col gap-2">
-          {turn.reply.map((block, i) => (
+          {reply.map((block, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed content.
-            <BlockView key={i} id={id} block={block} />
+            <BlockView key={i} session={session} block={block} onRetry={!hasTail && i === reply.length - 1 ? onRetry : undefined} />
           ))}
           {tail}
-          {!live && <CopyReply turn={turn} />}
+          {!live && hasCopyableReply && <CopyReply turn={turn} />}
         </div>
       ) : (
         tail
@@ -329,7 +341,7 @@ function ReceiptLine({ session, receipt }: { session: Session; receipt: Receipt 
 function CopyReply({ turn }: { turn: Turn }) {
   const t = useT();
   const [copied, copy] = useCopied("copy_reply");
-  const text = (turn.reply ?? []).map((b) => ("md" in b ? b.md : b.plan.markdown)).join("\n\n");
+  const text = (turn.reply ?? []).flatMap((b) => ("md" in b ? [b.md] : "plan" in b ? [b.plan.markdown] : [])).join("\n\n");
   return (
     <div className="absolute top-full left-0 flex pt-tight opacity-0 group-hover/reply:opacity-100 group-focus-within/reply:opacity-100" data-copy-reply="">
       <IconButton icon={copied ? Check : Copy} label={t("detail.copyReply")} small onClick={() => copy(text)} />

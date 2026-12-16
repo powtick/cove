@@ -3,7 +3,7 @@ import { runDetached } from "../../../shared/detached";
 import { confirmForkOnHub, confirmRewindOnHub, previewForkOnHub, previewRewindOnHub } from "../data/actions";
 import { live } from "../data/live";
 import { outgoingTranscript, useOutgoing } from "../data/outbox";
-import { useSessionLaunch, type useTimeline } from "../data/page";
+import { useSessionLaunch, useSummaryError, type useTimeline } from "../data/page";
 import { unscoped } from "../data/view";
 import {
   asSent,
@@ -394,11 +394,12 @@ export function useTranscript(session: Session, lang: Lang, timeline: ReturnType
   // In the App, the session on screen is the hub's.
   const launch = useSessionLaunch(session.id);
   const outgoing = useOutgoing(session.id);
+  const summaryError = useSummaryError(session.id);
   if (timeline) return timeline.transcript;
   if (live && unscoped(session.id)) {
     const pending = outgoingTranscript(outgoing);
-    if (!pending.working && (launch?.pending || launch?.starting)) return { ...pending, working: launch.step };
-    return pending;
+    const withWork = !pending.working && (launch?.pending || launch?.starting) ? { ...pending, working: launch.step } : pending;
+    return summaryError ? { ...withWork, error: summaryError } : withWork;
   }
   return transcriptView(session, lang, x);
 }

@@ -12,16 +12,17 @@ import { useCopied } from "../ui/useCopied";
 const RESUMES = new Set(["agent_exited"]);
 
 /**
- * The agent or the session failed (states.md §1): one card at the end of the conversation, `raised` on
- * `surface` with the `card` radius. A red icon and one sentence in `chat`, then “Details ›”, which opens
- * the code and the agent's own words in a selectable mono block with a copy button. Only the last thing
- * in the conversation, and only when it can be tried again, offers Retry (Resume session when the agent quit).
+ * The agent or the session failed (states.md §1): one card inside the failed turn in timeline order (or
+ * at the end of the conversation as a fallback when no loaded turn shows it), `raised` on `surface` with
+ * the `card` radius. A red icon and one sentence in `chat`, then “Details ›”, which opens the code and the
+ * agent's own words in a selectable mono block with a copy button. Only the last thing in the conversation,
+ * and only when it can be tried again, offers Retry (Resume session when the agent quit).
  */
 export function ErrorCard({ session, error, message, onRetry }: { session: Session; error: SessionError; message?: string; onRetry?: (() => void) | undefined }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [copied, copy] = useCopied("copy_error");
-  const details = [error.code, ...error.detail].join("\n");
+  const details = [...(error.code ? [error.code] : []), ...error.detail].join("\n");
   return (
     <div data-error-card="" className="flex flex-col gap-tight rounded-card bg-surface px-2 py-1 shadow-raised select-text">
       <div className="flex items-start gap-1">

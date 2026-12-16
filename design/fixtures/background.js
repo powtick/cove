@@ -277,6 +277,7 @@ export class SessionWork extends BackgroundIndex {
       }
       this.sample.tails = event.tails ?? this.sample.tails;
       this.sample.events = event.events ?? this.sample.events;
+      if (event.turns) this.sample.turns = event.turns;
       if (event.items) {
         const prior = new Set(this.items.map((/** @type {any} */ i) => i.id));
         this.items = event.items;
