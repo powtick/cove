@@ -199,9 +199,9 @@ DESK_PLACEHOLDERS = "() => [...document.querySelectorAll('[placeholder]')].filte
 DESK_SAID = """(s) => { const text = document.body.innerText + '\\n' + [...document.querySelectorAll('[placeholder]')].map((e) => e.getAttribute('placeholder')).join('\\n');
   return text.split(s).length - 1; }"""
 
-# The running animations on the working line and on a running mark in the session list, as durations.
+# The running animations on the working line (shimmer only, no leading dot) and on a running mark in the session list, as durations.
 DESK_MOTION = """(() => { const run = (sel) => { const e = document.querySelector(sel); return e ? e.getAnimations().map((a) => Math.round(a.effect.getComputedTiming().duration)) : null; };
-  return { shimmer: run('main [data-working] .shimmer'), spin: run('.tree-scroll .dot[data-attention=working]') }; })()"""
+  return { shimmer: run('main [data-working] .shimmer'), workingDot: document.querySelectorAll('main [data-working] .dot').length, spin: run('.tree-scroll .dot[data-attention=working]') }; })()"""
 
 # The open menu: its max height against min(menu-max, 50vh), whether it scrolls inside, and its distance from the window's edges.
 DESK_MENU = """(() => { const m = document.querySelector('.menu-popup'); if (!m) return null; const s = getComputedStyle(m); const r = m.getBoundingClientRect();
@@ -413,7 +413,7 @@ async def desktop_screens(browser, base: str, ok) -> None:
         (hub, line, machine),
     )
 
-    # Q10 working (motion): the working row's shimmer cycles every 2 seconds, the running mark in the session list turns once every 0.9; the system's Reduce Motion stops both
+    # Q10 working (motion): the working row shimmers every 2 seconds with no leading spinner, the running mark in the session list turns once every 0.9; the system's Reduce Motion stops both
     runs = {}
     pg = await open_desktop(browser, base, "theme=dark")
     for reduce in (False, True):
@@ -423,8 +423,8 @@ async def desktop_screens(browser, base: str, ok) -> None:
         runs[reduce] = await pg.evaluate(DESK_MOTION)
     await pg.close()
     ok(
-        "Q10 the desktop working row's shimmer cycles every 2 seconds and the running mark in the session list turns every 0.9; Reduce Motion stops both",
-        runs == {False: {"shimmer": [tokens["duration"]["shimmer"]], "spin": [tokens["duration"]["spin"]]}, True: {"shimmer": [], "spin": []}},
+        "Q10 the desktop working row shimmers every 2 seconds with no leading spinner and the running mark in the session list turns every 0.9; Reduce Motion stops both",
+        runs == {False: {"shimmer": [tokens["duration"]["shimmer"]], "workingDot": 0, "spin": [tokens["duration"]["spin"]]}, True: {"shimmer": [], "workingDot": 0, "spin": []}},
         runs,
     )
 

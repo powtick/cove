@@ -15,15 +15,15 @@ The desktop switches capabilities and sessions in the browser by `?background=cl
 
 - **Group names** are written Agent, Task, Monitor, Schedule in both Chinese and English interfaces (like agent names, untranslated; foundations §Languages). Order is fixed; a group with no items doesn't appear. A sub-agent running in the background appears only in the Agent group, not again in Task. Icons see foundations §Icons and marks; same set and size as tool rows.
 - **Names come from the agent** (ABP `name`: Claude Code's description, Antigravity's Role, Codex's task_name); duplicate names are listed as they are, with no time or short code added and no renaming; when `name` is empty write `type` (e.g. `general-purpose`); when there's not even a type write “Agent”. Task and Monitor titles take `label`, then `description`, then the command; a Schedule with no title writes the first line of `prompt`. Commands are always monospaced.
-- **Status dot** is drawn at the bottom-right of the group icon (`dot`, cut out of the icon by `dot-ring`): running the `run` spinner at dot size (motion "Running spinner"), needs you `wait`, failed `err`; completed, stopped, and unknown (`unknown`) draw no dot. The row writes no status word; use little small text (foundations §Copy).
+- **Status dot** is drawn at the bottom-right of the group icon (`dot`, cut out of the icon by `dot-ring`) only when the item needs you (`wait`) or failed (`err`); running, completed, stopped, and unknown (`unknown`) draw no dot and no cutout. The row writes no status word; use little small text (foundations §Copy).
 - **Order within a group**: needs you first, then running (later start on top).
-- **Nesting counts only the outermost**: cards in the conversation, the list, and “Background N” include only Agents with `depth` 1 and background items with no `parent`. Inner Agents and background items they start appear only in their Agent's details (§3), where they are still Agent cards and tool rows; when a sub-agent starts another session with `cove create`, the “Created X · agent · device” row also appears only in its details. The dot on the outer card and list row takes the most urgent of itself and all inner items (needs you > failed > running), and writes no “+1” count. Inner items that need permission or fail are still pushed (§8), not hidden by the outer one.
+- **Nesting counts only the outermost**: cards in the conversation, the list, and “Background N” include only Agents with `depth` 1 and background items with no `parent`. Inner Agents and background items they start appear only in their Agent's details (§3), where they are still Agent cards and tool rows; when a sub-agent starts another session with `cove create`, the “Created X · agent · device” row also appears only in its details. The dot on the outer card and list row takes the most urgent of itself and all inner items (needs you > failed; running draws no dot), and writes no “+1” count. Inner items that need permission or fail are still pushed (§8), not hidden by the outer one.
 - **Only living items are listed**: the list and “Background N” include only what's still running and what needs you; when an item ends (completed, failed, stopped), a sub-Agent ending included, it is removed from the list and no longer counted. Ended Agents are seen on their Agent card in the conversation; ended Tasks, Monitors, Schedules open from the tool row that started them (§5), and failures are still pushed (§8). When ABP marks `incomplete`, items that disappear from the list are not treated as ended: keep listing them until ABP puts them in `ended` or changes their state.
 
 ## 2. Agent card in the conversation
 
 - **Position**: at the position of the tool call that started it (`tool_call`, `kind: task`) on the timeline, replacing the original tool row; several started at once give several cards, stacked (`tight` gap). When a turn finishes it is not folded into “Worked for”; like failed and waiting steps, it remains in its original order below “Worked for” (components §6).
-- **Look**: the whole card is one row, `card` corner radius, `hair` thin border, no fill; the one whose details are open gets `sel`. From left to right: robot icon (`icon`, with status dot), name (600), `type` (`text3`, omitted when same as the name), the right cell, ›. Desktop type `base`, hover fills `fill`, padding one cell above and below and two at the sides; iPhone name `body` semibold, the rest `subheadline`, card at least 44 high, tap the whole card.
+- **Look**: the whole card is one row, `card` corner radius, `hair` thin border, no fill; the one whose details are open gets `sel`. From left to right: robot icon (`icon`, with waiting/failed status dot per §1), name (600), `type` (`text3`, omitted when same as the name), the right cell, ›. Desktop type `base`, hover fills `fill`, padding one cell above and below and two at the sides; iPhone name `body` semibold, the rest `subheadline`, card at least 44 high, tap the whole card.
 - **The right cell** (one line; when it doesn't fit, truncate this first, the name last, numbers and times never, foundations §Truncation):
 
 | Status | What is written |
@@ -57,13 +57,13 @@ The desktop switches capabilities and sessions in the browser by `?background=cl
 
 **Desktop**: right panel ([files.md §1](files.md#1-right-panel-desktop), one thing at a time, replacing the plan or the file panel).
 
-- Top bar (height `bar`, `small`): robot icon (with dot) + name (600, truncated at the end) + a lock when read-only; on the right the time and ×.
+- Top bar (height `bar`, `small`): robot icon (with waiting/failed dot, §1) + name (600, truncated at the end) + a lock when read-only; on the right the time and ×.
 - On open the focus goes into its composer, or into its conversation when read-only; keys in the composer as in the main session (flows key handling). ⌘. still interrupts the main session (a session-level key targets the session on screen); stop this Agent with its own stop button.
 - When the window is too narrow for the main area to keep `content-min`, the panel fills the details area, with ‹ back to the conversation at the top-left (files §1).
 
 **iPhone**: pushes a page, like a normal session page.
 
-- Navigation bar title: robot icon (with dot) + name, with a lock after the name when read-only; the time on the right (stop is at the bottom, see above). Back returns to the main conversation's previous reading position.
+- Navigation bar title: robot icon (with waiting/failed dot, §1) + name, with a lock after the name when read-only; the time on the right (stop is at the bottom, see above). Back returns to the main conversation's previous reading position.
 - Bottom area, keyboard, and tapping elsewhere to dismiss the keyboard as on the session page (components §7).
 
 ## 4. “Background N” and the background list
@@ -79,7 +79,7 @@ The desktop switches capabilities and sessions in the browser by `?background=cl
 
 - The **popover** grows upward from this row, left edge aligned, looking like the desktop menu ([states.md §7](states.md#7-menus): frosted glass, `pop`, `menu` corner radius), width `reader`, height following content up to half the window, scrolling inside when taller.
 - Grouped per §1: the group header is the group icon + group name (`small` 600), with a `hair` line between groups. When the Task group can “Stop All” (§6), a secondary “Stop All” button sits at the right of the group header.
-- Row height `row`: status dot + icon + name + the right cell + a stop icon button when it can be stopped on its own (`icon-sm`, hit `hit`, always shown) + ›. Hover `fill`. Context menu: “Stop” (when stoppable), “Copy Command” (when there is a command).
+- Row height `row`: icon (with waiting/failed status dot, §1) + name + the right cell + a stop icon button when it can be stopped on its own (`icon-sm`, hit `hit`, always shown) + ›. Hover `fill`. Context menu: “Stop” (when stoppable), “Copy Command” (when there is a command).
 - Tap an Agent row: the popover closes and the right panel opens it (§3). Tap the rest: the popover switches to that item's details (§5), with ‹ back to the list at the top-left.
 - Keyboard: on open the focus is on the first row, ↑↓ move between rows, Return opens, Tab goes to the running item's stop button; Esc in details returns to the list and puts the focus back on the previous row, in the list closes the popover and returns the focus to “Background N”.
 - While open, the list follows live changes (new items appear, ended ones disappear), while the item being viewed stays put: when the focused row ends, the focus drops to the row below (or above when there is none); when the item whose details are open ends, the details stay and show the ended state, and it's gone when going back to the list (flows “Updates that arrive asynchronously don't move focus”).
@@ -88,7 +88,7 @@ The desktop switches capabilities and sessions in the browser by `?background=cl
 
 - System `.sheet`: `.medium` first, can be pulled to `.large`, with a drag indicator and pull-down to close, navigation bar title “Background”, a close button at the top-right (`xmark`, hit 44).
 - An inset-grouped list, one section per group, the section header is the group icon + group name; when the Task group can “Stop All”, a “Stop All” at the right of the section header.
-- Row ≥ 44: status dot + icon + name + the right cell + ›. When stoppable, swipe left to reveal “Stop” (not red, no full swipe), long press for the system menu “Stop”, “Copy Command”. No permanent stop button on the row.
+- Row ≥ 44: icon (with waiting/failed status dot, §1) + name + the right cell + ›. When stoppable, swipe left to reveal “Stop” (not red, no full swipe), long press for the system menu “Stop”, “Copy Command”. No permanent stop button on the row.
 - Tap an Agent row: the panel closes and the session page pushes its page (§3), back returns to the conversation. Tap the rest: push the details inside the panel (§5), back returns to the list, panel height unchanged.
 
 ## 5. Task, Monitor, and Schedule details

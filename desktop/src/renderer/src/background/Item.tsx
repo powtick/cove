@@ -16,10 +16,11 @@ const attention = { run: "working", wait: "needs_you", err: "error" };
 export const mono = (item: Entry) => (item.command && item.command === item.displayName ? "font-mono" : "");
 
 export function Glyph({ group, dot }: { group?: Group; dot?: Entry["dot"] }) {
+  const mark = dot && dot !== "run" ? dot : undefined;
   return (
-    <span className="work-glyph relative flex shrink-0 text-text2" data-state={dot || undefined}>
+    <span className="work-glyph relative flex shrink-0 text-text2" data-state={mark}>
       <Icon icon={group ? symbols[group] : Layers} />
-      {dot && <span className="dot absolute" data-bg-dot={dot} data-attention={attention[dot]} aria-hidden="true" />}
+      {mark && <span className="dot absolute" data-bg-dot={mark} data-attention={attention[mark]} aria-hidden="true" />}
     </span>
   );
 }

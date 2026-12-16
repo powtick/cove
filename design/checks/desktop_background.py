@@ -53,13 +53,21 @@ async def cards(browser, base):
         assert await p.get_by_role("button", name="Agent，审查改动").count() == 2
         assert "正在编辑" in await p.locator('[data-agent-card="index"]').inner_text()
         assert "rm -rf" in await p.locator('[data-agent-card="review"]').inner_text()
-        assert await p.locator('[data-agent-card="review"] [data-bg-dot="wait"]').count()
+        assert await p.locator('[data-agent-card="review"] .work-glyph[data-state="wait"] [data-bg-dot="wait"]').count() == 1
+        for plain in ("index", "done"):
+            assert not await p.locator(f'[data-agent-card="{plain}"] :is([data-bg-dot], .work-glyph[data-state])').count()
+        assert "运行中" in (await p.locator('[data-agent-card="index"]').get_attribute("aria-label") or "")
         assert not await p.locator("[data-agent-card] [data-bg-stop]").count()
         assert "验证增量索引" in await p.locator("[data-bg-head]").inner_text()
         assert await p.get_by_role("button", name="后台，4 项").count()
         await click(p, "[data-took]")
         assert await ids(p, "data-agent-card") == ["done", "index", "review"]
         assert await ids(p, "data-bg-tool") == ["serve", "ci", "failed"]
+        for running in ("serve", "ci"):
+            assert not await p.locator(f'[data-bg-tool="{running}"] :is([data-bg-dot], .work-glyph[data-state])').count()
+            assert await p.locator(f'[data-bg-tool="{running}"] .work-glyph > svg').evaluate("s => getComputedStyle(s).maskImage") == "none"
+        assert await p.locator('[data-bg-tool="failed"] .work-glyph[data-state="err"] [data-bg-dot="err"]').count() == 1
+        assert await p.locator('[data-bg-tool="failed"] .work-glyph > svg').evaluate("s => getComputedStyle(s).maskImage") != "none"
         await snapshot(p, "bg.count=19;e.state.subagents[0].name='';e.state.subagents[1].name='';e.state.subagents[1].type=''")
         assert await p.get_by_role("button", name="后台，4 项").count()
         assert (await p.locator('[data-agent-card="done"]').inner_text()).count("Explore") == 1
@@ -123,6 +131,9 @@ async def popup(browser, base):
         anchor = await p.locator(ENTRY).bounding_box()
         assert box["width"] == 440 and box["height"] <= 450 and box["y"] + box["height"] <= anchor["y"] + 1
         assert await ids(p, "data-bg-row") == ["review", "index", "serve", "ci"]
+        assert await p.locator('[data-bg-row="review"] .work-glyph[data-state="wait"] [data-bg-dot="wait"]').count() == 1
+        for running in ("index", "serve", "ci"):
+            assert not await p.locator(f'[data-bg-row="{running}"] :is([data-bg-dot], .work-glyph[data-state])').count()
         assert await p.locator(ROWS + ":focus").get_attribute("data-bg-row") == "review"
         for _ in range(2):
             await key(p, "ArrowDown")

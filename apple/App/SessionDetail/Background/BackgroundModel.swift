@@ -240,17 +240,11 @@ struct BackgroundSymbol: View {
             .frame(width: size, height: size)
             .foregroundStyle(CoveTheme.Colors.text2)
             .overlay(alignment: .bottomTrailing) {
-                if let dot {
-                    Group {
-                        if dot == .running {
-                            RunningSpinner(size: dotSize)
-                        } else {
-                            Circle().fill(dot == .waiting ? CoveTheme.Colors.wait : CoveTheme.Colors.err)
-                                .frame(width: dotSize, height: dotSize)
-                        }
-                    }
-                    .background(Circle().fill(ring).padding(-CoveTheme.Size.dotRing))
-                    .offset(x: CoveTheme.Size.hairline, y: CoveTheme.Size.hairline)
+                if let dot, dot != .running {
+                    Circle().fill(dot == .waiting ? CoveTheme.Colors.wait : CoveTheme.Colors.err)
+                        .frame(width: dotSize, height: dotSize)
+                        .background(Circle().fill(ring).padding(-CoveTheme.Size.dotRing))
+                        .offset(x: CoveTheme.Size.hairline, y: CoveTheme.Size.hairline)
                 }
             }
             .accessibilityHidden(true)
