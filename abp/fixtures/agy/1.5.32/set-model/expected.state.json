@@ -12,8 +12,7 @@
       "presence": "exited",
       "activity": "idle",
       "since": "2026-12-16T16:17:14.852Z",
-      "fresh": true,
-      "evidence": "osc"
+      "fresh": true
     },
     "capabilities": {
       "history.fold@1": {},
@@ -510,7 +509,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 32
+    "seq": 33
   },
   "turns": [
     {
