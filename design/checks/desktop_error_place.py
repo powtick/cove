@@ -55,8 +55,8 @@ LIVE_INIT = """window.cove = {
 };"""
 
 
-async def summary_only_fallback(browser, base):
-    """Real summary-only hub path (no subscription snapshot yet) -> tail card via useSummaryError, then inline on snapshot."""
+async def connected_feed_errors(browser, base):
+    """Real connected-feed hub path: summary-only tail card, then inline errors in normal and slash command turns."""
     ctx = await browser.new_context(viewport={"width": 1280, "height": 840}, locale="zh-CN")
     pg = await ctx.new_page()
     pg.errors = []
@@ -130,45 +130,124 @@ async def summary_only_fallback(browser, base):
         summary_detail = await pg.locator("main .conversation-error [data-error-detail]").inner_text()
         assert summary_detail.splitlines() == ["usage_limit", QUOTA], summary_detail
 
-        # Once the subscribed snapshot arrives with the matching inline error turn, the tail card hides and the turn renders it.
-        await pg.evaluate(
-            f"""async () => {{
-              const {{ feed }} = await import('/src/data/live.ts');
-              const ts = '2026-12-05T10:25:00Z';
-              const src = {{ decoder: 'claude-code', decoder_version: '1.3.9', channel: 'transcript' }};
-              feed.store.setState({{
-                phase: 'live',
-                snapshot: {{
-                  cursor: {{ epoch: 1, seq: 2 }},
-                  has_more_before: false,
-                  interactions: [],
-                  inputs: [],
-                  turns: [{{ id: 't1', pos: 1, initiator: {{ kind: 'user' }}, status: 'failed', started_at: ts, ended_at: ts }}],
-                  items: [
-                    {{ id: 'u1', turn: 't1', pos: 1, rev: 1, actor: {{ kind: 'user' }}, created_at: ts, final: true, fallback: 'check', body: {{ type: 'user_message', text: 'check', origin: 'client' }}, source: src }},
-                    {{ id: 'e1', turn: 't1', pos: 2, rev: 1, actor: {{ kind: 'system' }}, created_at: ts, final: true, fallback: {QUOTA!r}, body: {{ type: 'error', name: 'usage_limit', message: {QUOTA!r} }}, source: src }},
-                  ],
-                  session: {{
-                    id: 's-err',
-                    agent: {{ id: 'claude-code', name: 'Claude Code', support: 'supported' }},
-                    source: 'terminal',
-                    title: 'Summary only error',
-                    title_source: 'auto',
-                    origin: {{ kind: 'new' }},
-                    state: {{ presence: 'live', activity: 'idle', since: ts, fresh: true, error: {{ name: 'usage_limit', message: {QUOTA!r} }} }},
-                    capabilities: {{ 'session.prompt@1': {{}} }},
-                    created_at: ts,
-                    updated_at: ts,
-                    last_activity_at: ts,
-                  }},
-                }},
-              }});
-            }}"""
-        )
-        await still(pg)
-        assert await pg.locator("main [data-error-card]").count() == 1
-        assert await pg.locator('main [data-turn="0"] [data-error-card]').count() == 1
-        assert await pg.locator("main .conversation-error [data-error-card]").count() == 0
+        async def push_live_turn(case_id: str, prompt: str, follow_up: bool = False):
+            await pg.evaluate(
+                """async ([caseId, prompt, quota, followUp]) => {
+                  const { live, feed } = await import('/src/data/live.ts');
+                  const ts = '2026-12-05T10:25:00Z';
+                  const ts2 = '2026-12-05T10:26:00Z';
+                  const src = { decoder: 'claude-code', decoder_version: '1.3.9', channel: 'transcript' };
+                  const state = followUp
+                    ? { presence: 'live', activity: 'working', since: ts2, fresh: true }
+                    : { presence: 'live', activity: 'idle', since: ts, fresh: true, error: { name: 'usage_limit', message: quota } };
+                  const domain = live.store.getState().domains['h-err'];
+                  const sess = domain.data.sessions['s-err'];
+                  live.store.setState({
+                    domains: {
+                      ...live.store.getState().domains,
+                      'h-err': {
+                        ...domain,
+                        data: {
+                          ...domain.data,
+                          sessions: {
+                            ...domain.data.sessions,
+                            's-err': { ...sess, summary: { ...sess.summary, state } },
+                          },
+                        },
+                      },
+                    },
+                  });
+                  const turns = [{ id: `t-${caseId}`, pos: 1, initiator: { kind: 'user' }, status: 'failed', started_at: ts, ended_at: ts }];
+                  const items = [
+                    { id: `u-${caseId}`, turn: `t-${caseId}`, pos: 1, rev: 1, actor: { kind: 'user' }, created_at: ts, final: true, fallback: prompt, body: { type: 'user_message', text: prompt, origin: 'client' }, source: src },
+                    { id: `e-${caseId}`, turn: `t-${caseId}`, pos: 2, rev: 1, actor: { kind: 'system' }, created_at: ts, final: true, fallback: quota, body: { type: 'error', name: 'usage_limit', message: quota }, source: src },
+                  ];
+                  if (followUp) {
+                    turns.push({ id: `t-${caseId}-next`, pos: 2, initiator: { kind: 'user' }, status: 'running', started_at: ts2 });
+                    items.push({ id: `u-${caseId}-next`, turn: `t-${caseId}-next`, pos: 3, rev: 1, actor: { kind: 'user' }, created_at: ts2, final: true, fallback: 'follow up', body: { type: 'user_message', text: 'follow up', origin: 'client' }, source: src });
+                  }
+                  feed.store.setState({
+                    phase: 'live',
+                    snapshot: {
+                      cursor: { epoch: 1, seq: followUp ? 3 : 2 },
+                      has_more_before: false,
+                      interactions: [],
+                      inputs: [],
+                      turns,
+                      items,
+                      session: {
+                        id: 's-err',
+                        agent: { id: 'claude-code', name: 'Claude Code', support: 'supported' },
+                        source: 'terminal',
+                        title: 'Summary only error',
+                        title_source: 'auto',
+                        origin: { kind: 'new' },
+                        state,
+                        capabilities: { 'session.prompt@1': {} },
+                        created_at: ts,
+                        updated_at: followUp ? ts2 : ts,
+                        last_activity_at: followUp ? ts2 : ts,
+                      },
+                    },
+                  });
+                }""",
+                [case_id, prompt, QUOTA, follow_up],
+            )
+            await still(pg)
+
+        # Once the subscribed snapshot arrives, normal messages and slash commands render one inline error card
+        # below the prompt or command line, hide the tail card, and keep it in history after the next message clears state.error.
+        for case_id, prompt, command in (
+            ("normal", "check", None),
+            ("compact", "/compact", "compact"),
+            ("clear", "/clear", "clear"),
+            ("goal", "/goal test", "goal"),
+        ):
+            await push_live_turn(case_id, prompt)
+            assert await pg.locator("main [data-error-card]").count() == 1, prompt
+            assert await pg.locator('main [data-turn="0"] [data-error-card]').count() == 1, prompt
+            assert await pg.locator("main .conversation-error [data-error-card]").count() == 0, prompt
+            assert await pg.locator('main [data-turn="0"] [data-copy-reply]').count() == 0, prompt
+            assert await pg.locator('main [data-turn="0"] [data-error-card] button').count() == 1, prompt
+            body_text = await pg.evaluate("document.body.innerText")
+            assert "usage_limit" not in body_text and QUOTA not in body_text, prompt
+            if command:
+                assert await pg.locator(f'main [data-turn="0"] [data-command="{command}"]').count() == 1, prompt
+                assert await pg.locator('main [data-turn="0"] [data-prompt]').count() == 0, prompt
+                header_sel = f'main [data-turn="0"] [data-command="{command}"]'
+            else:
+                assert await pg.locator('main [data-turn="0"] [data-prompt]').count() == 1, prompt
+                assert await pg.locator('main [data-turn="0"] [data-command]').count() == 0, prompt
+                header_sel = 'main [data-turn="0"] [data-prompt]'
+            below = await pg.evaluate(
+                """(sel) => {
+                  const head = document.querySelector(sel).getBoundingClientRect();
+                  const card = document.querySelector('main [data-turn="0"] [data-error-card]').getBoundingClientRect();
+                  return { below: head.bottom < card.top, headBottom: head.bottom, cardTop: card.top };
+                }""",
+                header_sel,
+            )
+            assert below["below"], (prompt, below)
+            await click(pg, 'main [data-turn="0"] [data-error-card] button[aria-expanded]')
+            detail = await pg.locator('main [data-turn="0"] [data-error-detail]').inner_text()
+            assert detail.splitlines() == ["usage_limit", QUOTA], (prompt, detail)
+
+            await push_live_turn(case_id, prompt, follow_up=True)
+            assert await pg.locator("main [data-error-card]").count() == 1, (prompt, "history")
+            assert await pg.locator('main [data-turn="0"] [data-error-card]').count() == 1, (prompt, "history")
+            assert await pg.locator('main [data-turn="1"] [data-error-card]').count() == 0, (prompt, "history")
+            assert await pg.locator("main .conversation-error [data-error-card]").count() == 0, (prompt, "history")
+            order = await pg.evaluate(
+                """(sel) => {
+                  const head = document.querySelector(sel).getBoundingClientRect();
+                  const card = document.querySelector('main [data-turn="0"] [data-error-card]').getBoundingClientRect();
+                  const next = document.querySelector('main [data-turn="1"] [data-prompt]').getBoundingClientRect();
+                  return { inOrder: head.bottom < card.top && card.bottom < next.top, headBottom: head.bottom, cardTop: card.top, cardBottom: card.bottom, nextTop: next.top };
+                }""",
+                header_sel,
+            )
+            assert order["inOrder"], (prompt, order)
+
         assert not pg.errors, pg.errors
     finally:
         await ctx.close()
@@ -254,8 +333,8 @@ async def error_placement(browser, base):
         tail_detail = await p.locator("main .conversation-error [data-error-detail]").inner_text()
         assert tail_detail.splitlines() == ["agent_exited", EXIT_MSG], tail_detail
 
-    # 5. Summary-only (no subscription snapshot yet) shows the tail card via useSummaryError, then hands off to inline.
-    await summary_only_fallback(browser, base)
+    # 5. Connected-feed hub path: summary-only tail card, then inline errors in normal and slash command turns.
+    await connected_feed_errors(browser, base)
 
     # 6. Background subagent panel also renders inline error items in place (light theme).
     async with sample(browser, base, extra="&theme=light") as p:
@@ -292,7 +371,7 @@ async def error_placement(browser, base):
 
 CASES = {
     "D197": (
-        "failed turns show their error card inside the turn and keep it after retry without a tail duplicate; summary-only state.error falls back to a tail card; subagent panels render inline errors too",
+        "failed turns (including slash command turns) show their error card inside the turn and keep it after retry without a tail duplicate; summary-only state.error falls back to a tail card; subagent panels render inline errors too",
         error_placement,
     ),
 }

@@ -201,7 +201,6 @@ function TurnView({
   turnIds: readonly string[] | undefined;
   onRetry?: (() => void) | undefined;
 }) {
-  if (turn.command) return <CommandLine turn={turn} />;
   const id = session.id;
   const reply = turn.reply ?? [];
   const hasCopyableReply = reply.some((b) => "md" in b || "plan" in b);
@@ -218,14 +217,18 @@ function TurnView({
   return (
     <div className="turn-blocks relative flex flex-col gap-2">
       {turn.wake && <WakeLine wake={turn.wake} />}
-      {(turn.from.kind === "letter" || !turn.auto) && (
-        <div data-prompt="">
-          {turn.from.kind === "letter" ? (
-            <Letter turn={turn} anchor={`letter:${turn.key ?? index}`} />
-          ) : (
-            <YourMessage session={session} index={index} turn={turn} actions={actions} canRewind={canRewind} canFork={canFork} turnIds={turnIds} />
-          )}
-        </div>
+      {turn.command ? (
+        <CommandLine turn={turn} />
+      ) : (
+        (turn.from.kind === "letter" || !turn.auto) && (
+          <div data-prompt="">
+            {turn.from.kind === "letter" ? (
+              <Letter turn={turn} anchor={`letter:${turn.key ?? index}`} />
+            ) : (
+              <YourMessage session={session} index={index} turn={turn} actions={actions} canRewind={canRewind} canFork={canFork} turnIds={turnIds} />
+            )}
+          </div>
+        )
       )}
       {turn.steps && turn.steps.length > 0 && (live || turn.took === undefined ? <StepList id={id} index={index} turn={turn} /> : <FoldedSteps id={id} index={index} turn={turn} took={turn.took} />)}
       {turn.receipts?.map((r) => (
@@ -355,7 +358,7 @@ function CommandLine({ turn }: { turn: Turn }) {
   const zone = useStore((s) => s.snap.time_zone);
   const text = turn.command === "goal" ? (turn.text ? t("slash.goal", { text: turn.text }) : t("slash.goalCleared")) : t(turn.command === "compact" ? "slash.compact" : "slash.clear");
   return (
-    <div className="flex items-center gap-1 text-caption text-text3">
+    <div data-command={turn.command} className="flex items-center gap-1 text-caption text-text3">
       <span className="h-px flex-1 bg-hair" />
       <Icon icon={turn.command === "goal" ? Goal : turn.command === "clear" ? Eraser : Minimize2} className="size-icon-sm" />
       <span className="max-w-4/5 truncate">{text}</span>
