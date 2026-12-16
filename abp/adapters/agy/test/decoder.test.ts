@@ -425,8 +425,8 @@ test("an explicit system cancellation ends the child after denial, without an ex
 });
 
 test.each([
-  ["schedule-timer", "once", "2026-12-12T22:48:37.000Z"],
-  ["schedule-cron", "cron", "2026-12-12T22:55:00.000Z"],
+  ["schedule-timer", "once", "2026-12-16T01:35:11.000Z"],
+  ["schedule-cron", "cron", "2026-12-16T01:40:00.000Z"],
 ])("the native %s has its own tool kind and next fire time", (sc, mode, next) => {
   const records = raw(sc);
   const snap = decode(records.slice(0, records.findIndex((r) => r.label === "Stop") + 1));

@@ -1,0 +1,954 @@
+{
+  "session": {
+    "id": "01a27c2a-c6e7-7a3f-af7d-c928ec4363f9",
+    "agent": {
+      "id": "codex",
+      "name": "Codex",
+      "version": "0.177.4",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "01a27c2a-f7dc-7622-bcc5-a3fd8cf2c516",
+            "kind": "subagent",
+            "status": "completed",
+            "label": "echo_task",
+            "started_at": "2026-12-16T00:05:24.765Z",
+            "ended_at": "2026-12-16T00:05:33.531Z",
+            "tool_call": "call_794db37abae74667bc6d5144c9c2fc1f",
+            "stoppable": false
+          }
+        ],
+        "incomplete": true
+      },
+      "subagents": [
+        {
+          "id": "01a27c2a-f7dc-7622-bcc5-a3fd8cf2c516",
+          "name": "echo_task",
+          "type": "default",
+          "status": "completed",
+          "started_at": "2026-12-16T00:05:24.765Z",
+          "ended_at": "2026-12-16T00:05:33.531Z",
+          "duration_ms": 8759,
+          "last_activity_at": "2026-12-16T00:05:33.531Z",
+          "current_step": "Run echo from-subagent",
+          "result": "from-subagent",
+          "depth": 1
+        }
+      ],
+      "since": "2026-12-16T00:05:35.226Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-16T00:05:53.408Z",
+    "last_activity_at": "2026-12-16T00:05:35.226Z",
+    "title": "Run sub-agent echo",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal",
+          "untested_version"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_wake@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "agents",
+        "description": "Open the agent command center",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "approve",
+        "description": "Approve one retry of a recent auto-review denial",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "archive",
+        "description": "Archive this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "cd",
+        "description": "Change the current working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear the terminal and start a new chat",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to prevent hitting the context limit",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Configure Codex preferences",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last response or part of it",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "daemon",
+        "description": "Manage the local background server",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "delete",
+        "description": "Permanently delete this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "Show the git diff (including untracked files)",
+        "source": "builtin"
+      },
+      {
+        "name": "exit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "experimental",
+        "description": "Toggle experimental features",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation as Markdown",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fast",
+        "description": "Toggle the faster service tier",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "feedback",
+        "description": "Send logs to the maintainers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Fork the current chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set or view the goal for a long-running task",
+        "source": "builtin"
+      },
+      {
+        "name": "hooks",
+        "description": "View and manage lifecycle hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ide",
+        "description": "Include context from the IDE",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "import",
+        "description": "Import setup and chats from another agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "init",
+        "description": "Create an AGENTS.md file with instructions for Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "keymap",
+        "description": "Remap TUI shortcuts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out of Codex",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "List MCP tools",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memories",
+        "description": "Configure memory use and generation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mention",
+        "description": "Mention a file",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model and reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "new",
+        "description": "Start a new chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Choose what Codex is allowed to do",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pets",
+        "description": "Choose or hide the terminal pet",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Switch to plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plugins",
+        "description": "Browse plugins",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "presets",
+        "description": "Run or save reusable prompts and slash commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ps",
+        "description": "List background terminals",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pwd",
+        "description": "Show the current working directory",
+        "source": "builtin"
+      },
+      {
+        "name": "quit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "raw",
+        "description": "Toggle raw scrollback mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "recap",
+        "description": "Summarize the current conversation now",
+        "source": "builtin"
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current thread",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume a saved chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the current changes and find issues",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "side",
+        "description": "Start a side conversation in an ephemeral fork",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "skills",
+        "description": "Use skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the session configuration and token usage",
+        "source": "builtin"
+      },
+      {
+        "name": "statusline",
+        "description": "Configure the status line",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "stop",
+        "description": "Stop all background terminals",
+        "source": "builtin"
+      },
+      {
+        "name": "subagents",
+        "description": "Switch between this session's sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "theme",
+        "description": "Choose a syntax highlighting theme",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "title",
+        "description": "Configure the terminal title",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tui",
+        "description": "Choose the TUI mode for the next launch",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "View account usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "vim",
+        "description": "Toggle Vim mode for the input box",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Start or stop voice input",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "warnings",
+        "description": "View retained warnings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "worktree",
+        "description": "Start or continue a conversation in a new worktree",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards an objective until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Objective",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new thread with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the uncommitted changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permissions",
+        "value": "full-access",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "read-only",
+            "label": "Read Only"
+          },
+          {
+            "value": "ask",
+            "label": "Ask for approval"
+          },
+          {
+            "value": "approve-for-me",
+            "label": "Approve for me"
+          },
+          {
+            "value": "full-access",
+            "label": "Full Access",
+            "full_access": true
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "collaboration",
+        "category": "mode",
+        "label": "Collaboration mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default"
+          },
+          {
+            "value": "plan",
+            "label": "Plan mode"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gpt-6-luna",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a27c2a-cd7f-71e1-8511-95a46714cc86",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 12644,
+      "window_tokens": 258400,
+      "source": "agent",
+      "updated_at": "2026-12-16T00:05:34.960Z"
+    },
+    "limits": [
+      {
+        "name": "7d",
+        "used_percent": 100,
+        "resets_at": "2026-12-19T09:00:30.000Z",
+        "state": "exceeded"
+      }
+    ],
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 49
+  },
+  "turns": [
+    {
+      "id": "01a27c2a-de70-74d0-8ad4-c1a367d8e46b",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-16T00:05:18.551Z",
+      "ended_at": "2026-12-16T00:05:34.987Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 611,
+        "output_tokens": 75,
+        "cache_read_tokens": 37061,
+        "cache_write_tokens": 0,
+        "completeness": "partial"
+      },
+      "duration_ms": 21014
+    }
+  ],
+  "items": [
+    {
+      "id": "01a27c2a-f08c-7963-868b-8bcaa5c7ed35",
+      "turn": "01a27c2a-de70-74d0-8ad4-c1a367d8e46b",
+      "pos": 16,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-16T00:05:18.604Z",
+      "final": true,
+      "fallback": "Spawn one sub-agent with your spawn_agent tool; it should run the shell command `echo from-subagent` and report the output. Wait for it, then reply with that output only.",
+      "body": {
+        "type": "user_message",
+        "text": "Spawn one sub-agent with your spawn_agent tool; it should run the shell command `echo from-subagent` and report the output. Wait for it, then reply with that output only.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          25
+        ]
+      }
+    },
+    {
+      "id": "call_794db37abae74667bc6d5144c9c2fc1f",
+      "turn": "01a27c2a-de70-74d0-8ad4-c1a367d8e46b",
+      "pos": 18,
+      "rev": 7,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-16T00:05:20.455Z",
+      "updated_at": "2026-12-16T00:05:24.806Z",
+      "final": true,
+      "fallback": "Sub-agent: echo_task",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_794db37abae74667bc6d5144c9c2fc1f",
+        "name": "spawn_agent",
+        "kind": "task",
+        "title": "Sub-agent: echo_task",
+        "status": "completed",
+        "input": {
+          "task_name": "echo_task",
+          "fork_turns": "none",
+          "message": "gAAAAABrIdXAxhozOEPA7hudqOv7t6Tv2LderGh1dQ65ev_Wj1zDomswZdCm1pMe58pZVgbceMvarKnuOVd9y0Qj6dXEw6YbopX0dcuMScrSHRK-FYO8CMJH1CfX1HzJHXLGQeBvOLbpUXluALcqdUeXT0ZrqI9TP96X6IOLguFraEwkSLvdw9Z8Mq4hmlZAKVTqy78QEE-zonYh3pYL2pnuvrsPPFbxfg=="
+        },
+        "output": {
+          "text": "{\"task_name\":\"/root/echo_task\"}",
+          "bytes": 31
+        },
+        "subagent": {
+          "id": "01a27c2a-f7dc-7622-bcc5-a3fd8cf2c516",
+          "name": "echo_task",
+          "type": "default",
+          "status": "completed",
+          "started_at": "2026-12-16T00:05:24.765Z",
+          "ended_at": "2026-12-16T00:05:33.531Z",
+          "duration_ms": 8759,
+          "result": "from-subagent"
+        },
+        "background": true,
+        "started_at": "2026-12-16T00:05:20.455Z",
+        "ended_at": "2026-12-16T00:05:24.806Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          28,
+          32,
+          35
+        ]
+      }
+    },
+    {
+      "id": "call_d3fc7f47e52d4c27ae7fd2ecbac7ad20",
+      "turn": "01a27c2a-de70-74d0-8ad4-c1a367d8e46b",
+      "pos": 26,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-16T00:05:25.904Z",
+      "updated_at": "2026-12-16T00:05:33.554Z",
+      "final": true,
+      "fallback": "Wait for sub-agents",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_d3fc7f47e52d4c27ae7fd2ecbac7ad20",
+        "name": "wait_agent",
+        "kind": "task",
+        "title": "Wait for sub-agents",
+        "status": "completed",
+        "input": {
+          "timeout_ms": 30000
+        },
+        "output": {
+          "text": "{\"message\":\"Wait completed.\",\"timed_out\":false}",
+          "bytes": 47
+        },
+        "started_at": "2026-12-16T00:05:25.904Z",
+        "ended_at": "2026-12-16T00:05:33.554Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          39,
+          68,
+          72
+        ]
+      }
+    },
+    {
+      "id": "call_261e26f55c614b19b881bac9ed30f942",
+      "turn": "01a27c2a-de70-74d0-8ad4-c1a367d8e46b",
+      "pos": 29,
+      "rev": 3,
+      "parent": "call_794db37abae74667bc6d5144c9c2fc1f",
+      "actor": {
+        "kind": "subagent",
+        "id": "01a27c2a-f7dc-7622-bcc5-a3fd8cf2c516",
+        "name": "echo_task"
+      },
+      "created_at": "2026-12-16T00:05:32.393Z",
+      "updated_at": "2026-12-16T00:05:32.539Z",
+      "final": true,
+      "fallback": "Run echo from-subagent",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_261e26f55c614b19b881bac9ed30f942",
+        "name": "exec",
+        "kind": "execute",
+        "title": "Run echo from-subagent",
+        "status": "completed",
+        "input": "const r = await tools.exec_command({cmd:\"echo from-subagent\",workdir:\"/path/to/repo\",max_output_tokens:1000});\ntext(r.output);\n",
+        "content": [
+          {
+            "type": "command",
+            "command": "echo from-subagent",
+            "exit_code": 0,
+            "output": {
+              "text": "from-subagent",
+              "bytes": 13
+            },
+            "cwd": {
+              "path": "."
+            }
+          }
+        ],
+        "output": {
+          "text": "from-subagent",
+          "bytes": 13
+        },
+        "started_at": "2026-12-16T00:05:32.393Z",
+        "ended_at": "2026-12-16T00:05:32.539Z",
+        "duration_ms": 0
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          61,
+          63,
+          64
+        ]
+      }
+    },
+    {
+      "id": "msg_08fe3cf7348243ca016b21d5cd3bf887d1ab2c6935b6759bcf",
+      "turn": "01a27c2a-de70-74d0-8ad4-c1a367d8e46b",
+      "pos": 39,
+      "rev": 1,
+      "parent": "call_794db37abae74667bc6d5144c9c2fc1f",
+      "actor": {
+        "kind": "subagent",
+        "id": "01a27c2a-f7dc-7622-bcc5-a3fd8cf2c516",
+        "name": "echo_task"
+      },
+      "created_at": "2026-12-16T00:05:33.458Z",
+      "final": true,
+      "fallback": "from-subagent",
+      "body": {
+        "type": "agent_message",
+        "text": "from-subagent",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          76
+        ]
+      }
+    },
+    {
+      "id": "msg_00623c63b4c8cb7d016b21d5ce99f487d18a5546e8aff5b27b",
+      "turn": "01a27c2a-de70-74d0-8ad4-c1a367d8e46b",
+      "pos": 42,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-16T00:05:34.908Z",
+      "final": true,
+      "fallback": "from-subagent",
+      "body": {
+        "type": "agent_message",
+        "text": "from-subagent",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          82
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

@@ -10,6 +10,7 @@ import { DEFAULT_ENV_FILE, loadAgentEnv } from "../env-file.js";
 import { doctor, printDoctor } from "./doctor.js";
 import { agentLab, baseEnv, hostZone, LAB_ROOT, removeSecrets, sandboxPrefix } from "./lab.js";
 import { leftovers } from "./leftovers.js";
+import { formatManifest, previousManifest, type ScenarioResult } from "./manifest.js";
 import type { LaunchOptions, RecordProfile } from "./profile.js";
 import { findProfile, recordProfiles } from "./profiles.js";
 import { HOOK_TOKEN } from "./recorder.js";
@@ -106,7 +107,6 @@ function launchOptions(scenario: Scenario): LaunchOptions {
     permissions: agent.dialect.permissions?.[scenario.name] ?? scenario.permissions ?? "allow",
     trusted: scenario.trusted ?? true,
     motion: scenario.motion ?? "reduced",
-    ...(agent.dialect.upgrade?.includes(scenario.name) ? { upgraded: true } : {}),
   };
 }
 
@@ -129,7 +129,7 @@ function version(): string {
 }
 
 let secrets: string[] = [];
-const results: { scenario: string; ok: boolean; detail?: string }[] = [];
+const results: ScenarioResult[] = [];
 let lastRun: Run | undefined;
 /** Problems with the version-level files (they may be committed, so they get the fixtures' checks). */
 let versionProblems: string[] = [];
@@ -138,6 +138,9 @@ try {
   secrets = agent.setup(lab, { url: "http://127.0.0.1:1/hooks", token: HOOK_TOKEN }, secretEnv);
   if (secrets.length === 0) console.log(`no credential file copied for ${agent.adapter.id}: its sign-in must come from ${opts.envFile}`);
   const v = version();
+  const versionDir = join(opts.out, agent.adapter.id, v);
+  const recording = { agent: agent.adapter.id, version: v, platform: `${process.platform}-${process.arch}`, model: agent.model({ permissions: "allow" }).label };
+  const previous = previousManifest(join(versionDir, "record.json"), names.length > 0, recording);
   console.log(`${agent.adapter.id} ${v}: ${scenarios.length} scenario(s)`);
   const warm = join(lab.home, ".abp-record-warm");
   if (agent.warmup && !existsSync(warm)) {
@@ -219,7 +222,6 @@ try {
   }
   // What the recording as a whole says: the version it took, the platform, and every scenario's outcome (failed ones included,
   // so `upgrade-check` can tell why a scenario is missing).
-  const versionDir = join(opts.out, agent.adapter.id, v);
   mkdirSync(versionDir, { recursive: true });
   const versionFiles: { name: string; text: string }[] = [];
   try {
@@ -230,19 +232,7 @@ try {
   }
   versionFiles.push({
     name: "record.json",
-    text: `${JSON.stringify(
-      {
-        agent: agent.adapter.id,
-        version: v,
-        platform: `${process.platform}-${process.arch}`,
-        date: new Date().toISOString(),
-        model: agent.model({ permissions: "allow" }).label,
-        scenarios: results,
-        skipped: agent.dialect.skip ?? {},
-      },
-      null,
-      2,
-    )}\n`,
+    text: formatManifest({ ...recording, date: new Date().toISOString(), scenarios: results, skipped: agent.dialect.skip ?? {} }, previous),
   });
   // A version directory may be committed with a new baseline: its files go through the same checks as the scenarios.
   versionProblems = [];

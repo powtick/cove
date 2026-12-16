@@ -1,0 +1,29 @@
+{
+  "actions": [
+    {
+      "at_ms": 5832,
+      "session": "01a27c2f-e364-7462-8d69-dcb4c9c5234f",
+      "action": "paste",
+      "text": "Reply with exactly one word: history",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5IG9uZSB3b3JkOiBoaXN0b3J5G1syMDF+"
+    },
+    {
+      "at_ms": 5842,
+      "session": "01a27c2f-e364-7462-8d69-dcb4c9c5234f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 13310,
+      "session": "01a27c2f-e364-7462-8d69-dcb4c9c5234f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

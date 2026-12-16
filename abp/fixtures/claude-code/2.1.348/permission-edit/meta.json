@@ -1,0 +1,23 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.348",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "At the permission dialog, the answer that allows is changed the agent's way (edited arguments, or an instruction added to it); the agent then goes on with the change (and may ask again).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "ask",
+  "session": "01a27bd0-fa78-7540-9fa7-7996fe7edda5",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "interaction/approve_edited: ok",
+    "a client answered through the bridge: allowed with the command changed to touch amended.txt",
+    "files in the workspace: amended.txt"
+  ]
+}

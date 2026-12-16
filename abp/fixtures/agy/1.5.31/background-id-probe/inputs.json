@@ -1,0 +1,88 @@
+{
+  "actions": [
+    {
+      "at_ms": 2325,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "paste",
+      "text": "Use run_command tool with WaitMsBeforeAsync=1 for each asynchronously to run 'cat west', then schedule a */5 * * * * cron with Prompt 'Reply only APPLE', then start 'cat east' the same way as the first command. The named pipes are controlled externally. No other tools. Do not poll or wait. Reply STARTED with all the ids.",
+      "bytes": "G1syMDB+VXNlIHJ1bl9jb21tYW5kIHRvb2wgd2l0aCBXYWl0TXNCZWZvcmVBc3luYz0xIGZvciBlYWNoIGFzeW5jaHJvbm91c2x5IHRvIHJ1biAnY2F0IHdlc3QnLCB0aGVuIHNjaGVkdWxlIGEgKi81ICogKiAqICogY3JvbiB3aXRoIFByb21wdCAnUmVwbHkgb25seSBBUFBMRScsIHRoZW4gc3RhcnQgJ2NhdCBlYXN0JyB0aGUgc2FtZSB3YXkgYXMgdGhlIGZpcnN0IGNvbW1hbmQuIFRoZSBuYW1lZCBwaXBlcyBhcmUgY29udHJvbGxlZCBleHRlcm5hbGx5LiBObyBvdGhlciB0b29scy4gRG8gbm90IHBvbGwgb3Igd2FpdC4gUmVwbHkgU1RBUlRFRCB3aXRoIGFsbCB0aGUgaWRzLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 2346,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 22420,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "type",
+      "text": "/tasks 9f9e343d-b7fa-4417-a200-598b62a8b733/task-2",
+      "bytes": "L3Rhc2tzIDlmOWUzNDNkLWI3ZmEtNDQxNy1hMjAwLTU5OGI2MmE4YjczMy90YXNrLTI="
+    },
+    {
+      "at_ms": 22463,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 24164,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 24238,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "type",
+      "text": "/tasks",
+      "bytes": "L3Rhc2tz"
+    },
+    {
+      "at_ms": 24248,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 24283,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 24349,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 24364,
+      "session": "01a27c79-8149-77de-a9ba-1c4b3464988d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

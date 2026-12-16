@@ -1,0 +1,13 @@
+{
+  "actions": [
+    {
+      "at_ms": 13848,
+      "session": "01a27c32-8320-71d8-bd6c-c92e58757e38",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.348",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client sends a queued text and image immediately during a foreground tool call.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a27bd3-9382-7e4b-a621-725cd2f61ad7",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "session/prompt: ok",
+    "input/send_now: ok"
+  ]
+}

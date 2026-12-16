@@ -1,0 +1,61 @@
+{
+  "actions": [
+    {
+      "at_ms": 5962,
+      "session": "01a27c32-136e-7629-b3f3-3b3d535aa8e6",
+      "action": "paste",
+      "text": "Use exec_command with yield_time_ms=100 to run this exact command: cat release; echo FINISHED-OUTPUT. This named pipe will be released externally. Do not poll or wait. Reply RUNNING and include terminal id.",
+      "bytes": "G1syMDB+VXNlIGV4ZWNfY29tbWFuZCB3aXRoIHlpZWxkX3RpbWVfbXM9MTAwIHRvIHJ1biB0aGlzIGV4YWN0IGNvbW1hbmQ6IGNhdCByZWxlYXNlOyBlY2hvIEZJTklTSEVELU9VVFBVVC4gVGhpcyBuYW1lZCBwaXBlIHdpbGwgYmUgcmVsZWFzZWQgZXh0ZXJuYWxseS4gRG8gbm90IHBvbGwgb3Igd2FpdC4gUmVwbHkgUlVOTklORyBhbmQgaW5jbHVkZSB0ZXJtaW5hbCBpZC4bWzIwMX4="
+    },
+    {
+      "at_ms": 5970,
+      "session": "01a27c32-136e-7629-b3f3-3b3d535aa8e6",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 13873,
+      "session": "01a27c32-136e-7629-b3f3-3b3d535aa8e6",
+      "action": "type",
+      "text": "/",
+      "bytes": "Lw=="
+    },
+    {
+      "at_ms": 15621,
+      "session": "01a27c32-136e-7629-b3f3-3b3d535aa8e6",
+      "action": "keys",
+      "keys": [
+        "backspace"
+      ],
+      "bytes": "fw=="
+    },
+    {
+      "at_ms": 15631,
+      "session": "01a27c32-136e-7629-b3f3-3b3d535aa8e6",
+      "action": "type",
+      "text": "/ps",
+      "bytes": "L3Bz"
+    },
+    {
+      "at_ms": 15655,
+      "session": "01a27c32-136e-7629-b3f3-3b3d535aa8e6",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 17734,
+      "session": "01a27c32-136e-7629-b3f3-3b3d535aa8e6",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

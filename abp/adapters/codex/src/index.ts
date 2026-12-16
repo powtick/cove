@@ -55,7 +55,7 @@ export { parseScreen, pickerOf, rewindSelection, SCREEN_RULES, screen } from "./
 const APP_SERVER_DECODER_VERSION = "0.0.0";
 
 /** The versions whose recorded scenarios pass (`fixtures/codex/<version>/`). */
-export const TESTED_VERSIONS = ["0.167.0", "0.177.3"];
+export const TESTED_VERSIONS = ["0.167.0", "0.177.3", "0.177.4"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -120,7 +120,7 @@ export const codex = defineAgent({
     },
     // On screen only: the permission hook runs before the dialog, so it is not held; Esc says no and ends the turn.
     "interaction.permission@1": { requires: ["screen", "terminal.write", "input:respond"], params: { accepts_reason: false, subagent_source: "hook" } },
-    // 0.177.3 uses request_user_input_async and accepts a new prompt. There is no numbered dialog to answer.
+    // Asynchronous questions take ordinary prompts. The nested picker on 0.177.4 is verified at the terminal only.
     "interaction.question@1": { versions: { below: "0.177.3" }, requires: ["screen", "terminal.write", "input:respond"], params: { multi_select: false, multi_question: true, free_text: true } },
     // The plan menu; telling Codex what to change (`PLAN_FEEDBACK`, `requires_text`) is its row that says no, then the feedback as the next message.
     "interaction.plan_approval@1": { requires: ["screen", "terminal.write", "input:respond"] },

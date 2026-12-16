@@ -27,8 +27,6 @@ export interface LaunchOptions {
   readonly permissions: Permissions;
   /** Whether the workspace is trusted ahead of time (default true). */
   readonly trusted?: boolean;
-  /** A stronger model for a scenario the cheap one cannot trigger. */
-  readonly upgraded?: boolean;
   /**
    * Animations: `reduced` (the default) turns them off where the agent has a
    * setting for it, so a recording holds what changes on the screen rather
@@ -130,8 +128,8 @@ export interface Dialect {
     readonly planMode?: boolean;
     readonly multi?: boolean;
     readonly several?: boolean;
-    /** How to answer if this version asks without a client interaction or a terminal picker. */
-    readonly withoutPicker?: (r: Run) => Promise<void>;
+    /** How to answer when the agent has multiple ways to ask and the client cannot answer. */
+    readonly atTerminal?: (r: Run) => Promise<void>;
   };
   /** Sends a multi-select question's answers (the agent's own way: a submit tab, a key). Default: Enter. */
   submitMulti?(r: Run): Promise<void>;
@@ -188,8 +186,6 @@ export interface Dialect {
   readonly suggestions?: LaunchFeature;
   /** Scenarios this agent cannot record, and why (✅⚠️❌ as in spec/conformance.md). */
   readonly skip?: Readonly<Record<string, string>>;
-  /** Scenarios run with the stronger model. */
-  readonly upgrade?: readonly string[];
   /** Permissions other than the scenario's. */
   readonly permissions?: Readonly<Record<string, Permissions>>;
 }
@@ -215,8 +211,10 @@ export interface RecordProfile {
   facts(lab: AgentLab): Record<string, string>;
   /** How `motion: reduced` turns the agent's animations off (for the fixture's notes); absent when the agent has no setting for it. */
   readonly motion?: string;
+  /** On macOS, deny reads of the real home and restrict file writes to a temporary lab. */
+  readonly macosLabOnly?: boolean;
   /** Launch arguments beyond the adapter's: permissions, trust, motion. */
-  args(ws: Workspace, options: LaunchOptions): string[];
+  args(ws: Workspace, options: LaunchOptions, sandbox?: { readonly labOnly?: true }): string[];
   /** Identifies a flag of `args` and `model`, so a launch the bridge asked for keeps its own (`-c name=…` → `-c name`). Default: the flag. */
   flagKey?(flag: string, value: string | undefined): string;
   /** Hook events the session has. */

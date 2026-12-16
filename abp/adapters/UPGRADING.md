@@ -55,6 +55,7 @@ bun run record <agent> --out /tmp/abp-upgrade/<agent> --keep-going
 
 - **Never record straight into `fixtures/`.** Keep the new recording in the temporary directory until the comparison and the review below are done; only a recording that becomes the new baseline is copied into `fixtures/<agent>/<version>/` (or committed there directly, in the same commit as everything else).
 - The recorder writes `record.json` (platform, date, model, every scenario's outcome, the skips) and `help.txt` (the agent's `--help` output) at the version level; both are scrubbed and leak-checked like the scenarios. Do not edit them by hand, and do not edit any other file in the recording.
+- To retry named scenarios, use the same version, platform, recording model and `--out` directory. The recorder updates their outcomes in `record.json` and keeps the other results. Running the full set starts a fresh manifest.
 - Scenarios the profile skips (`bun run record <agent> --list`) are not recorded again; their reason stays in the profile.
 - A recording of a version inside `supported` runs with `allow_untested_writes`, so the write path is recorded before the version is listed as tested. The `untested-version` scenario keeps the default and records the read-only policy.
 
@@ -129,9 +130,9 @@ Normalized away: ids, timestamps, durations, token counts, model free text and s
 3. Prove the old baseline still works with the changed adapter *before* replacing it: `bun test` replays every fixture and runs every capability case. Fix what fails, or decide the old behavior cannot be kept and raise `supported.min` past it (say so in the commit, which then also deletes the old recording set).
 4. Record the affected scenarios again. If the version is to become the new baseline, record the full set again into `fixtures/<agent>/<version>/`; once step 3 passes, delete the old version's directory in the same commit.
 
-   When replacing the Claude Code baseline, also capture these decoder excerpts. Recheck the paste thresholds and id format on the new release. The four-line and 801-character ASCII samples and four lowercase hexadecimal digits were observed on 2.1.336 at 100×30.
+   When replacing the Claude Code baseline, also capture these decoder excerpts. Recheck the paste thresholds and id format on the new release. At 100×30, 2.1.336 wrapped four-line and 801-character ASCII pastes with matching four-digit lowercase hexadecimal ids. On 2.1.348 even the 20-line and 4,001-character samples stayed plain.
 
-   - `pasted-input` — a multiline bracketed paste reported by both `UserPromptSubmit` and the transcript. Compare the message and fallback with the typed text and check that the raw records keep the delimiters.
+   - `pasted-input` — a multiline bracketed paste reported by both `UserPromptSubmit` and the transcript. Compare the message and fallback with the typed text and check that the raw records keep any delimiters the agent supplied.
    - `pasted-image` — two pasted blocks around a staged image. Check the ids, whitespace, image marker and attachment reference.
    - `prompt-and-steer` — a prompt and a steer written before either user line, with the steer queued for the next turn. Check both input ids and delivery routes.
 

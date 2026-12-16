@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync,
 import { join } from "node:path";
 import { forwardCommand } from "@agent-bridge/adapter";
 import type { AgentLab, RecordKit, RecordProfile, Run } from "../../../tools/dev/src/record/profile.js";
-import codex from "../src/index.js";
+import codex, { parseScreen } from "../src/index.js";
 import { backgroundScenarios } from "./background-record.js";
 
 /** Every Codex hook event, forwarded: the adapter's own four and the rest. */
@@ -73,8 +73,13 @@ function scrubLimits(limits: unknown): unknown {
   return out;
 }
 
-/** Plan mode in the status line (model and effort, then "Plan mode", with "(shift+tab to cycle)" when it fits). */
-const PLAN_MODE = /^\s*\S+ (minimal|low|medium|high|xhigh) · .*\bPlan mode\b/m;
+/** Only the current status and its footer count. The transcript can mention Plan mode too. */
+function planSettings(r: Run) {
+  const { observed } = parseScreen(r.p().emulator.snapshot());
+  return observed?.settings?.collaboration === "plan" ? observed : undefined;
+}
+
+const MODEL = "gpt-6-luna";
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
@@ -89,6 +94,11 @@ export default function record(kit: RecordKit): RecordProfile {
       return { ...r, payload: p };
     }
     if (r.type === "response_item" && (payload.type === "additional_tools" || (payload.type === "message" && payload.role === "developer"))) return { ...r, payload: kit.omitLong(payload, 200, 1500) };
+    // Looking up a tool in ALL_TOOLS can copy its full definition into an exec result, even a truncated one.
+    if (r.type === "response_item" && payload.type === "custom_tool_call_output" && Array.isArray(payload.output)) {
+      const output = payload.output.map((part) => (typeof part?.text === "string" && /\{"name":"[\w-]+","description":"/.test(part.text) ? { ...part, text: kit.omitLong(part.text, 200) } : part));
+      return { ...r, payload: { ...payload, output } };
+    }
     // Codex's own instructions (collaboration modes), tool definitions and skills; tool descriptions are short but its own words too.
     if (r.type === "world_state") {
       const p = kit.omitLong(payload, 300) as { state?: { tools?: Record<string, unknown> } };
@@ -110,7 +120,7 @@ export default function record(kit: RecordKit): RecordProfile {
   const planPickers = async (r: Run) => {
     for (let i = 0; i < 3; i++) {
       // The status line says "Plan mode"; the command menu's "Plan mode" is not it.
-      await r.rec.until("plan mode or a picker", () => PLAN_MODE.test(r.screen()) || /Select Reasoning Level|Select Model and Effort/i.test(r.screen()), 15_000).catch(() => undefined);
+      await r.rec.until("plan mode or a picker", () => !!planSettings(r) || /Select Reasoning Level|Select Model and Effort/i.test(r.screen()), 15_000).catch(() => undefined);
       if (/Select Model and Effort/i.test(r.screen())) {
         await r.snap("plan-model-picker");
         r.note("codex: /plan asked for the model of plan mode; Enter kept the current one");
@@ -148,9 +158,6 @@ export default function record(kit: RecordKit): RecordProfile {
           writeFileSync(sample("old name.txt"), "old\n");
           writeFileSync(sample("remove.txt"), "obsolete\n");
           writeFileSync(sample("opaque.bin"), new Uint8Array([0xff, 0, 0x80]));
-          // The outer recorder sandbox hides the host's /tmp. Only the workspace needs to be writable.
-          // For the 0.177.3 macOS fixture, nested workspace-write blocked edits, so Codex ran with -s danger-full-access
-          // only after we verified that the outer system sandbox confined file writes to the lab and restricted reads of the real home.
           await r.launch({ mode: "new" }, {}, { ...r.options.launch, extra: ["-c", "sandbox_workspace_write.exclude_slash_tmp=true"] });
           await r.ready();
           await r.agent.dialect.afterStart?.(r);
@@ -189,10 +196,7 @@ export default function record(kit: RecordKit): RecordProfile {
     adapter: codex,
     short: "codex",
     program: () => join(vendor(), "bin/codex"),
-    model: (o) =>
-      o.upgraded
-        ? { args: ["-m", "gpt-6.1-sol", "-c", "model_reasoning_effort=low"], label: "gpt-6.1-sol low (upgraded)" }
-        : { args: ["-m", "gpt-6-luna", "-c", "model_reasoning_effort=low"], label: "gpt-6-luna low" },
+    model: () => ({ args: ["-m", MODEL, "-c", "model_reasoning_effort=low", "-c", "plan_mode_reasoning_effort=low"], label: `${MODEL} low` }),
     setup(lab, endpoint) {
       const home = join(lab.home, ".codex");
       const auth = join(home, "auth.json");
@@ -230,8 +234,10 @@ export default function record(kit: RecordKit): RecordProfile {
     motion: "tui.animations=false",
     facts: (lab) => ({ codex_home: join(lab.home, ".codex") }),
     // With `on-request` the model decides when to ask (0.167 no longer accepts `untrusted`); in a read-only sandbox a write needs escalation, which permission prompts ask for.
-    args: (_ws, o) => [
-      ...(o.permissions === "ask" ? ["-a", "on-request", "-s", "read-only"] : ["-a", "never", "-s", "workspace-write"]),
+    // macOS rejects a second sandbox-exec. Only delegate confinement when the recorder supplies the strict lab sandbox.
+    macosLabOnly: true,
+    args: (_ws, o, sandbox) => [
+      ...(o.permissions === "ask" ? ["-a", "on-request", "-s", "read-only"] : ["-a", "never", "-s", sandbox?.labOnly ? "danger-full-access" : "workspace-write"]),
       ...(o.motion === "default" ? [] : ["-c", "tui.animations=false"]),
       ...(o.extra ?? []),
     ],
@@ -261,6 +267,8 @@ export default function record(kit: RecordKit): RecordProfile {
     async exit(r, s) {
       // Codex shuts down for a few seconds after Ctrl-C (it runs its SessionEnd hooks); a second Ctrl-C only if it did not start to.
       const p = r.p(s);
+      // A Stop hook may arrive just before the terminal goes idle. Ctrl-C still interrupts in that interval.
+      if (p.state === "working") await r.ready(5000, s).catch(() => undefined);
       r.keysTo(s, "ctrl+c");
       await r.exited(15_000, s).catch(() => {
         if (p.alive) r.keysTo(s, "ctrl+c");
@@ -332,11 +340,27 @@ export default function record(kit: RecordKit): RecordProfile {
       question: {
         planMode: true,
         several: true,
-        async withoutPicker(r) {
-          await r.ask("Use your request_user_input tool to ask me one question: which color do I prefer, with the options Red and Blue. Then reply with my answer only.", "asked");
+        async atTerminal(r) {
+          const end = await r.turn("Use request_user_input_async directly to ask me which color I prefer, Red or Blue. No other tools. End your turn after asking.", { blocked: true });
+          if (end === "blocked") throw new Error("expected an asynchronous question");
           await kit.background.observed(r, /"name":"request_user_input_async"/);
+          await r.quiet();
+          await r.snap("asked");
           await r.ask("Blue", "answered");
-          r.note("request_user_input_async was accepted without a numbered terminal dialog. The answer was typed as an ordinary prompt.");
+          r.note("request_user_input_async accepted the question. The answer was typed as an ordinary prompt.");
+
+          const picker = await r.turn("Use exec to call tools.message_user__request_user_input to ask me which pet I prefer, Cat or Dog. Wait for the answer and reply with it only.", {
+            blocked: true,
+          });
+          if (picker !== "blocked") throw new Error("expected a numbered question");
+          await r.waitScreen(/Question 1\/1.*unanswered/i);
+          await r.quiet();
+          await r.snap("question");
+          const mark = r.oscMark();
+          await r.choose(/^Dog\b/);
+          await r.waitScreenGone(/Question 1\/1.*unanswered/i);
+          await r.afterAnswer(mark, "picked");
+          r.note("message_user showed a numbered question. Pressing the number next to Dog submitted the answer.");
         },
       },
       dialogShown: (screen) => /^\s*[❯›>]?\s*\d+\.\s+\S/m.test(screen) || /\(y\)|Press enter|enter Confirm|Enter to/i.test(screen),
@@ -346,7 +370,11 @@ export default function record(kit: RecordKit): RecordProfile {
         await r.ready();
         // Plan mode holds once the screen has settled with it.
         await r.quiet(1000, 10_000).catch(() => undefined);
-        if (!PLAN_MODE.test(r.screen())) r.note("codex: plan mode is not shown on the screen");
+        const settings = planSettings(r);
+        if (settings?.model !== MODEL || settings.effort !== "low") {
+          await r.snap("unexpected-plan-mode");
+          throw new Error(`expected ${MODEL} low in Plan mode before prompting`);
+        }
       },
       async planApproval(r, ask) {
         if (!(await planTurn(r, ask))) return r.note("codex: no approval menu appeared at the end of the plan");
@@ -443,7 +471,6 @@ export default function record(kit: RecordKit): RecordProfile {
         "permission-release": "— does not apply",
         "prompt-suggestion": "❌ no prompt suggestions",
       },
-      upgrade: ["subagent"],
       // Codex refuses an MCP tool call under `never` ("requires approval"): it asks, and the call is allowed at the terminal.
       permissions: { "mcp-form": "ask" },
     },

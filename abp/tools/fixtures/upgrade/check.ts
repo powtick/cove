@@ -8,22 +8,15 @@ import { join } from "node:path";
 import { type AgentDefinition, compareAgentVersions, defineAgent, manifestOf, parseAgentVersion, resolveProfile } from "@agent-bridge/adapter";
 import { type CaseExpectations, capabilityCases, caseKey, type Fixture, loadFixture, runBridgeReplay, runDecoderGolden, scriptKit } from "@agent-bridge/conformance";
 
+import type { RecordManifest as Recording } from "../../dev/src/record/manifest.js";
 import { recordProfiles } from "../../dev/src/record/profiles.js";
 import { nodeFs, ROOT } from "../node-fs.js";
 import { compareScenario } from "./compare.js";
 import { helpFlags, show } from "./shape.js";
 import type { Difference, UpgradeCheck, UpgradeReport } from "./types.js";
 
-/** What a recording's `record.json` says. */
-export interface RecordManifest {
-  readonly agent: string;
-  readonly version: string;
-  readonly platform?: string;
-  readonly date?: string;
-  readonly model?: string;
-  readonly scenarios?: readonly { readonly scenario: string; readonly ok: boolean; readonly detail?: string }[];
-  readonly skipped?: Readonly<Record<string, string>>;
-}
+/** The comparison can also read a manifest with only the agent and version. */
+export type RecordManifest = Pick<Recording, "agent" | "version"> & Partial<Recording>;
 
 export interface UpgradeOptions {
   readonly agent: string;

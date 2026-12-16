@@ -44,12 +44,16 @@ export interface SandboxPaths {
   readonly hiddenFiles: readonly string[];
   /** `~/.local`, made read-only on Linux and not writable on macOS. */
   readonly local: boolean;
+  /** An agent that cannot nest its own sandbox needs a lab-only write policy on macOS. */
+  readonly macosLabOnly?: boolean;
 }
 
 /** What to run a sandboxed program with. */
 export interface SandboxPlan {
   /** The command prefix; the program and its arguments follow it. */
   readonly argv: readonly string[];
+  /** The program and its children can write regular files only in the lab. */
+  readonly labOnly?: true;
   /** The macOS profile to write at `paths.profile`; Linux has none. */
   readonly profile?: string;
   /** Environment for the sandboxed program (its home and temporary directory already say the lab). */
@@ -78,6 +82,11 @@ export function macosProfile(paths: SandboxPaths): string {
   const rules: string[] = ["(version 1)", "(allow default)"];
   const hide = (path: string) => rules.push(`(deny file-read* file-write* (subpath ${sbplString(path)}))`);
   const hideFile = (path: string) => rules.push(`(deny file-read* file-write* (literal ${sbplString(path)}))`);
+  if (paths.macosLabOnly) {
+    if (!MACOS_TEMP_ROOTS.some((root) => paths.labReal.startsWith(`${root}/`))) throw new Error("lab-only recording needs a dedicated temporary directory");
+    hide(paths.home);
+    rules.push('(deny file-write* (subpath "/"))', '(allow file-write* (literal "/dev/null") (literal "/dev/tty") (regex #"^/dev/ttys[0-9]+$"))');
+  }
   for (const dir of paths.hiddenDirs) hide(dir);
   for (const file of paths.hiddenFiles) hideFile(file);
   // The user's local binaries stay readable; nothing under `~/.local` changes.
@@ -88,7 +97,7 @@ export function macosProfile(paths: SandboxPaths): string {
   for (const ancestor of ancestors(paths.labReal))
     if (MACOS_TEMP_ROOTS.some((root) => ancestor === root || ancestor.startsWith(`${root}/`))) rules.push(`(allow file-read-metadata (literal ${sbplString(ancestor)}))`);
   rules.push(`(allow file-read* file-write* (subpath ${sbplString(paths.labReal)}))`);
-  if (paths.lab !== paths.labReal) rules.push(`(allow file-read* file-write* (subpath ${sbplString(paths.lab)}))`);
+  if (!paths.macosLabOnly && paths.lab !== paths.labReal) rules.push(`(allow file-read* file-write* (subpath ${sbplString(paths.lab)}))`);
   // Only credentials copied into the lab: the user's keychain stays out of reach.
   for (const service of KEYCHAIN_SERVICES) rules.push(`(deny mach-lookup (global-name ${sbplString(service)}))`);
   return `${rules.join("\n")}\n`;
@@ -98,6 +107,8 @@ export function macosProfile(paths: SandboxPaths): string {
 export function sandboxPlan(paths: SandboxPaths): SandboxPlan {
   const env = { TMPDIR: paths.tmp };
   if (paths.platform === "darwin") {
+    // Pass the policy directly so nothing in the writable lab can change it for a later launch.
+    if (paths.macosLabOnly) return { argv: [SANDBOX_PROGRAM.darwin, "-p", macosProfile(paths)], labOnly: true, env };
     return {
       argv: [SANDBOX_PROGRAM.darwin, "-f", paths.profile],
       profile: macosProfile(paths),

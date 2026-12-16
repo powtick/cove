@@ -1,0 +1,26 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.31",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client terminates the session with background work still running.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "agy",
+          "version": "1.5.31"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27c79-e43e-7f38-af67-204999e71c6a"
+}

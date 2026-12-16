@@ -63,11 +63,14 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           "running",
         );
         if (name === "commands-list") {
+          // The running-terminal footer already mentions /ps and /stop before the menu opens.
+          await r.ready();
           r.type("/");
-          await r.waitScreen(/\/ps|\/stop|\/model/);
+          await r.waitScreen(/^› \/ *$/m);
+          await r.quiet();
           await r.snap("commands");
-          r.keys("escape");
-          r.keys("ctrl+u");
+          r.keys("backspace");
+          await r.waitScreenGone(/^› \//m);
           await r.ready();
           await ps(r);
         }
@@ -79,6 +82,8 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await count(r, "SubagentStart");
       await r.snap("grandchild");
       await count(r, "SubagentStop");
+      // Both children can be done while the parent is still reporting their result.
+      await r.ready();
     }),
     ...["parallel", "interrupt"].map((mode) =>
       capture(`subagent-${mode}`, "Two children, one finishes while the other remains active.", async (r) => {
@@ -94,6 +99,7 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         await r.snap("running");
         await r.submit("Use your subagent tools on this subagent. Stop the alpha subagent now using interrupt_agent. Use list_agents to confirm the result and report.");
         await observed(r, /SubAgentActivity.*interrupted/);
+        await r.ready();
       }),
     ),
     capture("subagent-message", "Relay a follow-up through the parent to a completed child.", async (r) => {
@@ -133,8 +139,10 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
           await r.snap(allow ? "allow-once" : "child");
           r.keys(allow ? "y" : "escape");
           await r.waitScreenGone(/Press enter to confirm/i);
-          if (allow) await r.rec.until("marker written", () => existsSync(join(r.ws.cwd, "proof.txt")));
-          else await r.waitScreen(/Conversation interrupted/i);
+          if (allow) {
+            await r.rec.until("marker written", () => existsSync(join(r.ws.cwd, "proof.txt")));
+            await r.ready();
+          } else await r.waitScreen(/Conversation interrupted/i);
           await r.snap(allow ? "allowed" : "denied");
         },
         "ask",

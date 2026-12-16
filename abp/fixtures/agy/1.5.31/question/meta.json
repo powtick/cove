@@ -1,0 +1,25 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.31",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent asks a single-choice question and the answer is picked at the terminal; then a question with several choices allowed (where the agent offers it).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27c6a-59e0-7ad4-b940-f0856b8fb4d1",
+  "notes": [
+    "interaction/respond: ok",
+    "a client answered through the bridge: Blue",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Apple and Plum",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Red, and a parrot as free text"
+  ]
+}

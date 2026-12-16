@@ -1,0 +1,6 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.348",
+  "source": "terminal",
+  "description": "Decoder excerpt. A four-line bracketed paste submitted by a client and echoed by the hook and transcript."
+}

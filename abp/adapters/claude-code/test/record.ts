@@ -6,10 +6,11 @@
  *
  * Only types come from the recorder; its helpers arrive in the kit.
  */
-import { existsSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { HOOK_AGENT_HEADER, HOOK_TOKEN_HEADER, type HookEndpoint } from "@agent-bridge/adapter";
+import { base64Decode, knownItemBody } from "@agent-bridge/protocol";
 import type { RecordKit, RecordProfile } from "../../../tools/dev/src/record/profile.js";
 import claudeCode, { hooks } from "../src/index.js";
 import { backgroundScenarios } from "./background-record.js";
@@ -28,6 +29,46 @@ const projectName = (path: string) => path.replace(/[^A-Za-z0-9]/g, "-");
 function extraHooks(endpoint: HookEndpoint): Record<string, unknown[]> {
   const headers = { [HOOK_TOKEN_HEADER]: endpoint.token, [HOOK_AGENT_HEADER]: "claude-code" };
   return Object.fromEntries(EXTRA_HOOKS.map((event) => [event, [{ hooks: [{ type: "http", url: endpoint.url, headers, timeout: 5 }] }]]));
+}
+
+/** Hold the foreground command until Claude Code has queued the uploaded image. */
+function steerWithImage({ capture, pipe, observed }: RecordKit["background"]) {
+  return capture("steer-with-image", "A client sends a queued text and image immediately during a foreground tool call.", async (r) => {
+    const release = pipe(r, "gate");
+    const mark = r.oscMark();
+    const hooks = r.hookMark();
+    await r.submit("Run 'cat gate' once in the foreground with Bash. This named pipe is controlled by the test. Reply only with its output.");
+    await r.toolRunning(mark, hooks);
+    await r.snap("working");
+
+    const upload = join(r.ws.parent, "pixel.png");
+    writeFileSync(upload, base64Decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAAMIM/4EAAB/uBfsL2WiLAAAAAElFTkSuQmCC")!);
+    const ref = "pixel-1";
+    r.uploads.set(ref, upload);
+    const input = { session: r.main, input_id: "steer-image" };
+    const text = "Also add the word PIXEL after the output.";
+    const parts = [
+      { type: "text", text },
+      { type: "image", ref, mime: "image/png", name: "pixel.png" },
+    ];
+    const queued = (await r.client("session/prompt", { ...input, parts, when_busy: "queue" })) as { state: string };
+    if (queued.state !== "queued") throw new Error(`expected a queued image, got ${queued.state}`);
+    await r.client("input/send_now", input);
+    await observed(r, /"operation":"enqueue".*PIXEL/);
+    await r.snap("steered");
+    await release("DONE");
+    await r.turnDone(mark, hooks);
+    const phone = await r.phone();
+    await r.rec.until("the image delivered as a steer", () => {
+      const snapshot = phone.engine.session(r.main);
+      if (!snapshot || snapshot.inputs.some((i) => i.id === input.input_id)) return false;
+      return snapshot.items.some(({ body }) => {
+        const message = knownItemBody(body);
+        if (message?.type !== "user_message" || message.input_id !== input.input_id || message.delivery !== "steer") return false;
+        return message.text.startsWith(text) && message.attachments?.some((a) => a.kind === "image" && a.ref === ref && a.mime === "image/png");
+      });
+    });
+  });
 }
 
 export default function record(kit: RecordKit): RecordProfile {
@@ -49,11 +90,11 @@ export default function record(kit: RecordKit): RecordProfile {
   });
 
   const profile: RecordProfile = {
-    scenarios: backgroundScenarios(kit.background),
+    scenarios: [steerWithImage(kit.background), ...backgroundScenarios(kit.background)],
     adapter: claudeCode,
     short: "claude",
     program: () => realpathSync(join(kit.realHome(), ".local/bin/claude")),
-    model: (o) => ({ args: [], label: `deepseek-v4.1-flash-1m${o.upgraded ? " (no stronger model configured)" : ""}` }),
+    model: () => ({ args: ["--effort", "low"], label: "deepseek-flash[1m] low (the gateway's current Flash alias)" }),
     setup(lab, endpoint) {
       const config = join(lab.home, ".claude");
       if (!existsSync(join(config, ".claude.json"))) {
@@ -111,10 +152,14 @@ export default function record(kit: RecordKit): RecordProfile {
         { from: projectName(lab.home), to: projectName("/path/to/user") },
       ];
     },
+    patterns: [
+      // A goal can prompt the model to guess a workspace under a different home.
+      { pattern: /\/(?:Users\/|home\/(?!\.))[A-Za-z0-9._-]+/g, to: "/path/to/other-home" },
+    ],
     configFiles: (lab) => [settingsPath(lab.home)],
     configNoise: /numStartups|lastSessionId|tipsHistory|"last/,
     commandFile: (_lab, ws, name) => join(ws.cwd, ".claude", "commands", `${name}.md`),
-    ready: (screen) => /^❯/m.test(screen) && !/Do you want to|Enter to select|Esc to cancel/.test(screen),
+    ready: (screen) => /^❯/m.test(screen) && !/Do you want to|Enter to select|Esc to cancel/i.test(screen),
     nativeId: (payload) => (typeof payload.session_id === "string" ? payload.session_id : undefined),
     beforeCreate(r) {
       // Claude Code takes the bridge's session id as its own and refuses one an earlier recording in this home used.
@@ -126,6 +171,8 @@ export default function record(kit: RecordKit): RecordProfile {
     },
     mcp: (_r, server) => ["--mcp-config", JSON.stringify({ mcpServers: { form: { command: server.command, args: server.args } } }), "--allowedTools", "mcp__form__ask_details"],
     async exit(r, s) {
+      // The Stop hook precedes the idle report. Until then Ctrl-C interrupts the turn.
+      if (r.p(s).state === "working") await r.ready(5000, s).catch(() => undefined);
       await kit.quitWithCtrlC(r, s, /again to exit/i);
       // With work in the background Claude Code asks first: stop it and exit.
       await r.waitScreen(/Background work is running/, 3_000, s).then(
@@ -160,7 +207,7 @@ export default function record(kit: RecordKit): RecordProfile {
       // Tab opens the amend field of the "Yes" option, where the instruction is typed.
       async amend(r, instruction) {
         r.keys("tab");
-        await r.rec.until("the amend field", () => /Yes, ?$|Yes,\s*$/m.test(r.screen()) || !/Tab to amend/.test(r.screen()), 5000).catch(() => undefined);
+        await r.rec.until("the amend field", () => /Yes, ?$|Yes,\s*$/m.test(r.screen()) || !/tab to amend/i.test(r.screen()), 5000).catch(() => undefined);
         await r.p().emulator.drained();
         await r.snap("amend");
         r.type(instruction);

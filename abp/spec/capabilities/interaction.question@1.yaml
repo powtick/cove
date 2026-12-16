@@ -70,7 +70,7 @@ agents:
     note: "Only through the held hook: several choices, several questions and free text recorded."
   codex:
     mark: ⚠️
-    note: "0.167.0 has a numbered plan-mode dialog with one choice per question and free text. On 0.177.3 an asynchronous question takes a normal prompt."
+    note: "0.167.0 has a numbered plan-mode dialog with one choice per question and free text. On 0.177.3 and 0.177.4 an asynchronous question takes a normal prompt. A nested question on 0.177.4 takes a number at the terminal."
   agy:
     mark: ✅
     note: "Keys, one question at a time: a choice's number, several choices toggled then → or Enter, free text as `Write-in...`."

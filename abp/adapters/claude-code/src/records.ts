@@ -39,6 +39,7 @@ export const LINE_TYPES: Readonly<Record<string, Handling>> = {
   "file-history-delta": "ignored",
   "cost-state": "ignored",
   "api-request": "ignored",
+  "api-request-route": "ignored",
   "api-request-shape": "ignored",
   "api-request-blob": "ignored",
   summary: "ignored",
@@ -46,6 +47,7 @@ export const LINE_TYPES: Readonly<Record<string, Handling>> = {
 
 /** Subtypes of `system` lines. */
 export const SYSTEM_SUBTYPES: Readonly<Record<string, Handling>> = {
+  agents_killed: "ignored",
   turn_duration: "state",
   compact_boundary: "timeline",
   local_command: "timeline",
@@ -60,6 +62,8 @@ export const ATTACHMENT_TYPES: Readonly<Record<string, Handling>> = {
   goal_status: "session",
   skill_listing: "session",
   hook_non_blocking_error: "timeline",
+  auto_mode: "ignored",
+  read_truncation_notice: "ignored",
   environment: "ignored",
   model: "ignored",
   date: "ignored",
@@ -234,7 +238,7 @@ export function sameText(text: string): string {
 }
 
 /**
- * Claude Code frames each expanded paste with a pair of tagged lines.
+ * Claude Code can frame an expanded paste with a pair of tagged lines.
  * A submission reuses the same id. Split at its openings so a missing
  * close cannot consume the next paste or strip a quoted, nested example.
  * A closing line has one final LF at the end or before the next opening,

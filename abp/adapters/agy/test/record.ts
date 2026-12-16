@@ -8,8 +8,8 @@
  * Only types come from the recorder; its helpers arrive in the kit.
  */
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import type { RecordKit, RecordProfile, Run } from "../../../tools/dev/src/record/profile.js";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import type { AgentLab, RecordKit, RecordProfile, Run, ScrubRule } from "../../../tools/dev/src/record/profile.js";
 import agy from "../src/index.js";
 import { backgroundScenarios } from "./background-record.js";
 
@@ -17,6 +17,25 @@ import { backgroundScenarios } from "./background-record.js";
 function workspacesOf(ws: { readonly cwd: string }): string[] {
   const resolved = realpathSync(ws.cwd);
   return resolved === ws.cwd ? [ws.cwd] : [ws.cwd, resolved];
+}
+
+/** Animated links may draw the temporary directory, the lab name and the workspace in separate frames. */
+function linkRules({ lab, short }: AgentLab): ScrubRule[] {
+  const paths = new Set([resolve(lab)]);
+  if (existsSync(lab)) paths.add(realpathSync(lab));
+  const rules: ScrubRule[] = [];
+  for (const path of paths) {
+    const parent = dirname(path);
+    for (const prefix of [parent, dirname(parent)]) {
+      if (prefix === "/") continue;
+      rules.push({ from: `://${prefix}/`, to: ":///path/to/" }, { from: `${relative(prefix, path)}/${short}/`, to: `lab/${short}/` });
+      // A split at the last slash resumes after a cursor-forward sequence (CSI n C) and wraps at the right margin.
+      if (dirname(prefix) !== "/") {
+        rules.push({ from: `://${dirname(prefix)}\n`, to: ":///path\n" }, { from: `C/${basename(prefix)}/\r\n`, to: "C/to/\r\n" });
+      }
+    }
+  }
+  return rules;
 }
 
 /** The macOS login keychain item agy's sign-in is kept in: go-keyring's service and account names. */
@@ -198,10 +217,7 @@ export default function record(kit: RecordKit): RecordProfile {
     hookEvents: hooks.required.map((h) => h.event),
     transform: (line) => line,
     // The account's plan is shown next to its address in the header.
-    scrub: () => [
-      { from: "Google AI Ultra", to: "<plan>" },
-      { from: "Google AI Pro", to: "<plan>" },
-    ],
+    scrub: (lab) => [{ from: "Google AI Ultra", to: "<plan>" }, { from: "Google AI Pro", to: "<plan>" }, ...linkRules(lab)],
     configFiles: (lab) => [settingsPath(lab.home)],
     commandFile: (_lab, ws, name) => join(ws.cwd, ".agents", "workflows", `${name}.md`),
     // The input box, and the status line naming the model: agy loads its hooks once it signed in, and a message sent before runs without them.

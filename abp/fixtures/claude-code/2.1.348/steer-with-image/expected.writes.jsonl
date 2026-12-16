@@ -1,0 +1,12 @@
+{"type":"terminal_write","session":"01a27bd3-9382-7e4b-a621-725cd2f61ad7","bytes":"G103NTAxOz8H"}
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
+{"type":"terminal_write","session":"01a27bd3-9382-7e4b-a621-725cd2f61ad7","bytes":"G1syMDB+QWxzbyBhZGQgdGhlIHdvcmQgUElYRUwgYWZ0ZXIgdGhlIG91dHB1dC4bWzIwMX4=","durable":true}
+{"type":"terminal_write","session":"01a27bd3-9382-7e4b-a621-725cd2f61ad7","bytes":"IA=="}
+{"type":"terminal_write","session":"01a27bd3-9382-7e4b-a621-725cd2f61ad7","bytes":"G1syMDB+L3BhdGgvdG8vcmVwby8udXBsb2Fkcy9waXhlbC0xLXBpeGVsLnBuZxtbMjAxfg=="}
+{"type":"terminal_write","session":"01a27bd3-9382-7e4b-a621-725cd2f61ad7","bytes":"DQ=="}
+{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h5","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h6","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h7","status":200,"headers":{},"body":""}

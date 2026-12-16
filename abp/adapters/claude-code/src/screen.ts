@@ -26,8 +26,8 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { EFFORT_ALTERNATION } from "./records.js";
 
-/** Version of the screen rules (Claude Code 2.1.x). 3: session-scoped additional directory trust. */
-export const SCREEN_RULES = "3";
+/** Version of the screen rules (Claude Code 2.1.x). 4: lowercase permissions and Ask tabs. */
+export const SCREEN_RULES = "4";
 
 /** The marks the line above the input box puts before the effort (`◐ medium · /effort`). */
 const EFFORT_MARK = "[○◐●◉◈]";
@@ -154,6 +154,24 @@ function trustDialog(texts: string[]): { dialog: Dialog; blocker: NonNullable<Sc
   };
 }
 
+/** A single heading or the inverse-video tab of the question on screen. */
+function questionHeader(line: ScreenLine): string {
+  if (/^\s*Ask\s{2,}/.test(line.text)) {
+    const tab = line.styles.find((style) => style.inverse);
+    return tab
+      ? [...line.text]
+          .slice(tab.start, tab.start + tab.length)
+          .join("")
+          .trim()
+      : "";
+  }
+  return line.text
+    .replace(/^\s*(?:☐|☒|←|Ask ·)\s*/, "")
+    .replace(/\s+✔\s+Submit.*$/, "")
+    .replace(/\s*→\s*$/, "")
+    .trim();
+}
+
 /** Finds the dialog on a screen, if one is there. */
 function findDialog(lines: readonly ScreenLine[]): { dialog: Dialog; blocker?: ScreenState["blocker"] } | undefined {
   const texts = lines.map((l) => l.text);
@@ -187,48 +205,20 @@ function findDialog(lines: readonly ScreenLine[]): { dialog: Dialog; blocker?: S
     }
   }
 
-  // Permission: "Do you want to …?" with numbered options and "Esc to cancel".
-  const ask = find(/^\s*Do you want to .+\?\s*$/);
-  if (ask >= 0 && texts.slice(ask).some((t) => /Esc to cancel/.test(t))) {
-    const options = numberedOptions(lines, ask + 1, Math.min(lines.length, ask + 14), true);
-    if (options.length > 0) {
-      const dialogOptions: DialogOption[] = options.map((o) => ({ id: optionId(o.label), label: o.label, keys: [o.number], ...permissionKind(o.label) }));
-      const selected = options.find((o) => o.selected);
-      const title = texts
-        .slice(Math.max(0, ask - 8), ask)
-        .map((t) => t.trim())
-        .find((t) => /^(Bash command|Edit file|Create file|Write|Read file|Fetch|Web search|Tool use|MCP tool)/.test(t));
-      return {
-        dialog: {
-          id: fingerprint(`permission|${texts[ask]!.trim()}|${dialogOptions.map((o) => o.id).join("|")}|${selected?.label ?? ""}`),
-          rule: `permission@${SCREEN_RULES}`,
-          kind: "permission",
-          ...(title ? { title } : {}),
-          prompt: texts[ask]!.trim(),
-          options: dialogOptions,
-          ...(selected ? { selected: optionId(selected.label) } : {}),
-        },
-      };
-    }
-  }
-
-  // A question of AskUserQuestion: a header (☐ or a tab bar), the question in bold, numbered options.
-  const footer = find(/Enter to select · ↑\/↓ to navigate/);
+  // Check the question controls first. A question may itself start with "Do you want to".
+  const footer = find(/Enter to select · (?:↑\/↓|Tab\/Arrow keys) to navigate|↑\/↓ to navigate · (?:←\/→ to switch · )?(?:enter to select|space to toggle) · esc to cancel/i);
   if (footer >= 0) {
-    const headerAt = texts.findIndex((t, i) => i < footer && /^\s*(☐|☒|←)\s/.test(t));
+    const headerAt = texts.findIndex((t, i) => i < footer && /^\s*(?:[☐☒←]\s|Ask · |Ask\s{2,}.+\s+Submit\s*$)/.test(t));
     if (headerAt >= 0) {
       const options = numberedOptions(lines, headerAt + 1, footer);
-      const choices = options.filter((o) => !/^(Type something\.?|Chat about this|Submit)$/.test(o.label));
+      const choices = options.filter((o) => !/^(Type something(?: else)?\.?|Chat about this|Submit)$/.test(o.label));
       const multi = options.some((o) => o.checked !== undefined);
       const text =
         texts
           .slice(headerAt + 1, options[0]?.row ?? footer)
           .map((t) => t.trim())
           .find((t) => t !== "") ?? "";
-      const header = texts[headerAt]!.replace(/^\s*(☐|☒|←)\s*/, "")
-        .replace(/\s+✔\s+Submit.*$/, "")
-        .replace(/\s*→\s*$/, "")
-        .trim();
+      const header = questionHeader(lines[headerAt]!);
       const question: Question = {
         id: "q1",
         ...(header ? { header } : {}),
@@ -248,6 +238,31 @@ function findDialog(lines: readonly ScreenLine[]): { dialog: Dialog; blocker?: S
           prompt: text,
           options: dialogOptions,
           questions: [question],
+          ...(selected ? { selected: optionId(selected.label) } : {}),
+        },
+      };
+    }
+  }
+
+  // Permission: "Do you want to …?" with numbered options and "Esc to cancel".
+  const ask = find(/^\s*Do you want to .+\?\s*$/);
+  if (ask >= 0 && texts.slice(ask).some((t) => /esc to cancel/i.test(t))) {
+    const options = numberedOptions(lines, ask + 1, Math.min(lines.length, ask + 14), true);
+    if (options.length > 0) {
+      const dialogOptions: DialogOption[] = options.map((o) => ({ id: optionId(o.label), label: o.label, keys: [o.number], ...permissionKind(o.label) }));
+      const selected = options.find((o) => o.selected);
+      const title = texts
+        .slice(Math.max(0, ask - 8), ask)
+        .map((t) => t.trim())
+        .find((t) => /^(Bash command|Edit file|Create file|Write|Read file|Fetch|Web search|Tool use|MCP tool)/.test(t));
+      return {
+        dialog: {
+          id: fingerprint(`permission|${texts[ask]!.trim()}|${dialogOptions.map((o) => o.id).join("|")}|${selected?.label ?? ""}`),
+          rule: `permission@${SCREEN_RULES}`,
+          kind: "permission",
+          ...(title ? { title } : {}),
+          prompt: texts[ask]!.trim(),
+          options: dialogOptions,
           ...(selected ? { selected: optionId(selected.label) } : {}),
         },
       };

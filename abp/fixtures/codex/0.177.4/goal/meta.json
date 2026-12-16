@@ -1,0 +1,25 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.4",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A goal set with /goal <condition>, the turns it drives, and the goal view (/goal) and cleared, where the agent has goals.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a27c37-a7e4-76a6-bd99-f7e1b89410a3",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/action: ok",
+    "after the set_goal action: a turn ended with done",
+    "clear_goal available: true",
+    "session/action: ok",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

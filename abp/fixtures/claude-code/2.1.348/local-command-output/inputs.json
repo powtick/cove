@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 2170,
+      "session": "01a27bd2-f32a-783a-ae4b-8f82186b27ab",
+      "action": "paste",
+      "text": "Reply with exactly one word: cost",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5IG9uZSB3b3JkOiBjb3N0G1syMDF+"
+    },
+    {
+      "at_ms": 2182,
+      "session": "01a27bd2-f32a-783a-ae4b-8f82186b27ab",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10845,
+      "session": "01a27bd2-f32a-783a-ae4b-8f82186b27ab",
+      "action": "type",
+      "text": "/context",
+      "bytes": "L2NvbnRleHQ="
+    },
+    {
+      "at_ms": 10868,
+      "session": "01a27bd2-f32a-783a-ae4b-8f82186b27ab",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 13871,
+      "session": "01a27bd2-f32a-783a-ae4b-8f82186b27ab",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 13880,
+      "session": "01a27bd2-f32a-783a-ae4b-8f82186b27ab",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

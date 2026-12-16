@@ -1,0 +1,7 @@
+{"type":"terminal_write","session":"00000000-0000-7000-8000-000000000001","bytes":"G103NTAxOz8H"}
+{"type":"terminal_write","session":"00000000-0000-7000-8000-000000000001","bytes":"G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5IG9uZSB3b3JkOiBjcmVhdGVkG1syMDF+","durable":true}
+{"type":"terminal_write","session":"00000000-0000-7000-8000-000000000001","bytes":"DQ=="}
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}

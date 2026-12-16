@@ -1,0 +1,21 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.4",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The output of a local command (cost, status or usage).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a27c39-05a9-71e4-b980-a811b1aef257",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

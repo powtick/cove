@@ -3,13 +3,35 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { recordObject } from "@agent-bridge/adapter";
-import { loadFixture, scriptKit, World } from "@agent-bridge/conformance";
+import { loadFixture, replayBridge, replaySettingsOf, scriptKit, World } from "@agent-bridge/conformance";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { nodeFs, ROOT } from "../../../tools/fixtures/node-fs.js";
 import { claudeCode } from "../src/index.js";
 
 const ready: ScreenSnapshot = JSON.parse(readFileSync(join(import.meta.dir, "screens", "ready.json"), "utf8"));
+
+test("the recorded client image steer stays in the running turn and leaves the queue", () => {
+  const root = join(ROOT, "fixtures", claudeCode.id);
+  const loaded = loadFixture(nodeFs, join(root, readdirSync(root).sort().at(-1)!, "steer-with-image"));
+  if (!loaded.ok) throw new Error(loaded.error);
+  const state = replayBridge(claudeCode, loaded.value.bridge!, replaySettingsOf(loaded.value)).state!;
+  expect(state.turns).toHaveLength(1);
+  expect(state.inputs).toEqual([]);
+  expect(state.items.filter((i) => i.body.type === "user_message")).toMatchObject([
+    { turn: state.turns[0]!.id, body: { delivery: "prompt" } },
+    {
+      turn: state.turns[0]!.id,
+      body: {
+        origin: "client",
+        input_id: "steer-image",
+        delivery: "steer",
+        text: "Also add the word PIXEL after the output. [Image #1]",
+        attachments: [{ kind: "image", ref: "pixel-1", mime: "image/png" }],
+      },
+    },
+  ]);
+});
 
 test("send_now delivers an image steer absorbed at a tool boundary and releases the queue", async () => {
   const session = "00000000-0000-4000-8000-000000000001";

@@ -1,0 +1,898 @@
+{
+  "session": {
+    "id": "01a27bd4-767b-7ca1-a0b0-f765b2c7868c",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.348",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "bxudxfojv",
+            "kind": "shell",
+            "status": "completed",
+            "label": "Read signal-a FIFO and echo OUTPUT_ALPHA",
+            "command": "cat signal-a; echo OUTPUT_ALPHA",
+            "description": "Read signal-a FIFO and echo OUTPUT_ALPHA",
+            "started_at": "2026-12-15T22:30:59.459Z",
+            "ended_at": "2026-12-15T22:31:00.080Z",
+            "exit_code": 0,
+            "tool_call": "call_00_AxVq3GCD2sGlX6d1ecj57540",
+            "stoppable": false
+          },
+          {
+            "id": "bts7z0z0x",
+            "kind": "shell",
+            "status": "cancelled",
+            "label": "Read signal-b FIFO and echo OUTPUT_BETA",
+            "command": "cat signal-b; echo OUTPUT_BETA",
+            "description": "Read signal-b FIFO and echo OUTPUT_BETA",
+            "started_at": "2026-12-15T22:30:59.586Z",
+            "ended_at": "2026-12-15T22:31:00.006Z",
+            "tool_call": "call_01_R4OHDlDOBmeUzimbigwi1583",
+            "stoppable": false
+          }
+        ]
+      },
+      "since": "2026-12-15T22:31:00.583Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-15T22:31:28.881Z",
+    "last_activity_at": "2026-12-15T22:31:00.583Z",
+    "title": "signal-a and signal-b background commands",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a27bd4-767b-7ca1-a0b0-f765b2c7868c",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 14920,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-15T22:31:00.562Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 53
+  },
+  "turns": [
+    {
+      "id": "7d8d2d09-1f88-4be0-8884-007b22fe026c",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-15T22:30:53.473Z",
+      "ended_at": "2026-12-15T22:30:59.980Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 14245,
+        "output_tokens": 239,
+        "cache_read_tokens": 13696,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 50,
+        "completeness": "complete"
+      },
+      "duration_ms": 6516
+    },
+    {
+      "id": "10b783fe-b4e2-4214-a18e-1b385e5d0be9",
+      "pos": 39,
+      "initiator": {
+        "kind": "system"
+      },
+      "wake": {
+        "kind": "background",
+        "task": "bxudxfojv",
+        "event": "d5bfdb2a-b066-41f8-8e97-0b10a8614c2f"
+      },
+      "status": "completed",
+      "started_at": "2026-12-15T22:31:00.080Z",
+      "ended_at": "2026-12-15T22:31:00.583Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 613,
+        "output_tokens": 99,
+        "cache_read_tokens": 14208,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 57,
+        "completeness": "complete"
+      },
+      "duration_ms": 508
+    }
+  ],
+  "items": [
+    {
+      "id": "07e3a5bf-b529-4cee-819a-b6f986a5b9f1",
+      "turn": "7d8d2d09-1f88-4be0-8884-007b22fe026c",
+      "pos": 15,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-15T22:30:53.473Z",
+      "final": true,
+      "fallback": "Use Bash tool with run_in_background=true to launch two independent background shell commands in this workspace: 'cat signal-a; echo OUTPUT_ALPHA' and 'cat signal-b; echo OUTPUT_BETA'. Both wait for external input via named pipes. Do not run other commands, do not wait for results and do not poll. Reply STARTED with their ids immediately.",
+      "body": {
+        "type": "user_message",
+        "text": "Use Bash tool with run_in_background=true to launch two independent background shell commands in this workspace: 'cat signal-a; echo OUTPUT_ALPHA' and 'cat signal-b; echo OUTPUT_BETA'. Both wait for external input via named pipes. Do not run other commands, do not wait for results and do not poll. Reply STARTED with their ids immediately.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "2589b72d-8777-4d9d-ad8e-3cf0b4a9ba4f",
+      "turn": "7d8d2d09-1f88-4be0-8884-007b22fe026c",
+      "pos": 23,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-15T22:30:59.268Z",
+      "final": true,
+      "fallback": "The user asks to launch two background shell commands with run_in_background=true. Both wait via named pipes. Just launch them in one message, reply STARTED with ids.\n\nI should not run other commands. Just the two Bash calls in parallel.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user asks to launch two background shell commands with run_in_background=true. Both wait via named pipes. Just launch them in one message, reply STARTED with ids.\n\nI should not run other commands. Just the two Bash calls in parallel.",
+        "summary": false,
+        "tokens": 50
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          42
+        ]
+      }
+    },
+    {
+      "id": "call_00_AxVq3GCD2sGlX6d1ecj57540",
+      "turn": "7d8d2d09-1f88-4be0-8884-007b22fe026c",
+      "pos": 25,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-15T22:30:59.440Z",
+      "updated_at": "2026-12-15T22:30:59.495Z",
+      "final": true,
+      "fallback": "Run cat signal-a; echo OUTPUT_ALPHA",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_AxVq3GCD2sGlX6d1ecj57540",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run cat signal-a; echo OUTPUT_ALPHA",
+        "status": "completed",
+        "input": {
+          "command": "cat signal-a; echo OUTPUT_ALPHA",
+          "description": "Read signal-a FIFO and echo OUTPUT_ALPHA",
+          "run_in_background": true
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "cat signal-a; echo OUTPUT_ALPHA",
+            "output": {
+              "text": "",
+              "bytes": 0
+            }
+          }
+        ],
+        "output": {
+          "text": "Command running in background with ID: bxudxfojv. Output is being written to: /path/to/lab/tmp/claude-501/-path-to-repo/01a27bd4-767b-7ca1-a0b0-f765b2c7868c/tasks/bxudxfojv.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.",
+          "bytes": 412
+        },
+        "background": true,
+        "started_at": "2026-12-15T22:30:59.459Z",
+        "ended_at": "2026-12-15T22:30:59.495Z",
+        "duration_ms": 14
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          35,
+          37,
+          43,
+          44
+        ]
+      }
+    },
+    {
+      "id": "call_01_R4OHDlDOBmeUzimbigwi1583",
+      "turn": "7d8d2d09-1f88-4be0-8884-007b22fe026c",
+      "pos": 28,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-15T22:30:59.567Z",
+      "updated_at": "2026-12-15T22:30:59.611Z",
+      "final": true,
+      "fallback": "Run cat signal-b; echo OUTPUT_BETA",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_01_R4OHDlDOBmeUzimbigwi1583",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run cat signal-b; echo OUTPUT_BETA",
+        "status": "completed",
+        "input": {
+          "command": "cat signal-b; echo OUTPUT_BETA",
+          "description": "Read signal-b FIFO and echo OUTPUT_BETA",
+          "run_in_background": true
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "cat signal-b; echo OUTPUT_BETA",
+            "output": {
+              "text": "",
+              "bytes": 0
+            }
+          }
+        ],
+        "output": {
+          "text": "Command running in background with ID: bts7z0z0x. Output is being written to: /path/to/lab/tmp/claude-501/-path-to-repo/01a27bd4-767b-7ca1-a0b0-f765b2c7868c/tasks/bts7z0z0x.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.",
+          "bytes": 412
+        },
+        "background": true,
+        "started_at": "2026-12-15T22:30:59.586Z",
+        "ended_at": "2026-12-15T22:30:59.611Z",
+        "duration_ms": 4
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          38,
+          40,
+          45,
+          46
+        ]
+      }
+    },
+    {
+      "id": "52f7027c-8eca-41b5-b666-cd73f166a31b",
+      "turn": "7d8d2d09-1f88-4be0-8884-007b22fe026c",
+      "pos": 34,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-15T22:30:59.897Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          69
+        ]
+      }
+    },
+    {
+      "id": "5f9662ee-0c18-4e68-85f1-5030cbdfe367",
+      "turn": "7d8d2d09-1f88-4be0-8884-007b22fe026c",
+      "pos": 36,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-15T22:30:59.961Z",
+      "final": true,
+      "fallback": "STARTED bxudxfojv bts7z0z0x",
+      "body": {
+        "type": "agent_message",
+        "text": "STARTED bxudxfojv bts7z0z0x",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          70
+        ]
+      }
+    },
+    {
+      "id": "d5bfdb2a-b066-41f8-8e97-0b10a8614c2f",
+      "turn": "10b783fe-b4e2-4214-a18e-1b385e5d0be9",
+      "pos": 42,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-15T22:31:00.080Z",
+      "final": true,
+      "fallback": "Background command \"Read signal-a FIFO and echo OUTPUT_ALPHA\" completed (exit code 0)",
+      "body": {
+        "kind": "background",
+        "task": "bxudxfojv",
+        "type": "background_event",
+        "text": "Background command \"Read signal-a FIFO and echo OUTPUT_ALPHA\" completed (exit code 0)"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          78
+        ]
+      }
+    },
+    {
+      "id": "234a10e5-4057-417c-b0cd-1e371a57c051",
+      "turn": "10b783fe-b4e2-4214-a18e-1b385e5d0be9",
+      "pos": 44,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-15T22:31:00.006Z",
+      "final": true,
+      "fallback": "Task \"Read signal-b FIFO and echo OUTPUT_BETA\" was stopped by the user",
+      "body": {
+        "kind": "background",
+        "task": "bts7z0z0x",
+        "type": "background_event",
+        "text": "Task \"Read signal-b FIFO and echo OUTPUT_BETA\" was stopped by the user"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          79
+        ]
+      }
+    },
+    {
+      "id": "e9fca257-9f42-47c6-a26e-9d514e8c0c9d",
+      "turn": "10b783fe-b4e2-4214-a18e-1b385e5d0be9",
+      "pos": 48,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-15T22:31:00.476Z",
+      "final": true,
+      "fallback": "Both tasks have terminated. Task bxudxfojv completed (exit 0), bts7z0z0x was killed/stopped. The user hasn't asked anything new. I should probably just briefly report the status. No further commands needed. Keep concise.",
+      "body": {
+        "type": "reasoning",
+        "text": "Both tasks have terminated. Task bxudxfojv completed (exit 0), bts7z0z0x was killed/stopped. The user hasn't asked anything new. I should probably just briefly report the status. No further commands needed. Keep concise.",
+        "summary": false,
+        "tokens": 57
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          84
+        ]
+      }
+    },
+    {
+      "id": "74f85969-1116-4435-aa9b-f32a10c4bc1e",
+      "turn": "10b783fe-b4e2-4214-a18e-1b385e5d0be9",
+      "pos": 50,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-15T22:31:00.562Z",
+      "final": true,
+      "fallback": "Both background tasks have ended:\n\n- `bxudxfojv` — completed (exit 0)\n- `bts7z0z0x` — stopped by user (killed)",
+      "body": {
+        "type": "agent_message",
+        "text": "Both background tasks have ended:\n\n- `bxudxfojv` — completed (exit 0)\n- `bts7z0z0x` — stopped by user (killed)",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.6",
+        "channel": "transcript",
+        "records": [
+          85
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

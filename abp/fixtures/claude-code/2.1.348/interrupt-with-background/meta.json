@@ -1,0 +1,21 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.348",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent starts a command in the background and the turn is interrupted while it runs.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a27bc8-d931-71bf-8f0d-618680a61835",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "session/interrupt: ok"
+  ]
+}

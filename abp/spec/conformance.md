@@ -57,7 +57,7 @@ A bridge replay builds its engine from the fixture: `home` and `hook_token`, the
 
 ### Decoder excerpts
 
-An excerpt contains just `meta.json`, `raw.jsonl` and `expected.items.jsonl`. The Claude Code 2.1.336 excerpts cover a multiline bracketed paste (`pasted-input`), two pastes surrounding an image (`pasted-image`), and two overlapping writes with the second delivered on the next turn (`prompt-and-steer`). The last also drives the bridge retry and `input/send_now` test in [delivery.test.ts](../adapters/claude-code/test/delivery.test.ts).
+An excerpt contains just `meta.json`, `raw.jsonl` and `expected.items.jsonl`. The Claude Code 2.1.348 excerpts cover a multiline bracketed paste (`pasted-input`), two pastes surrounding an image (`pasted-image`), and two overlapping writes with the second delivered on the next turn (`prompt-and-steer`). The last also drives the bridge retry and `input/send_now` test in [delivery.test.ts](../adapters/claude-code/test/delivery.test.ts).
 
 ## Standard scenarios
 
@@ -68,20 +68,20 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 - ★ marks the scenarios needed by features that are new in phase 1 with this contract.
 - Permission scenarios are recorded with launch arguments that override the user's global allow rules, and only in a scratch directory.
 
-| Scenario | New | What it records | Claude Code 2.1.336 | Codex 0.177.3 | agy 1.5.30 |
+| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.177.4 | agy 1.5.31 |
 | --- | --- | --- | --- | --- | --- |
 | `prompt-and-answer` |  | One ordinary turn: a prompt and an answer | ✅ | ✅ | ✅ |
 | `tool-call` |  | The agent runs a command | ✅ | ✅ | ✅ |
 | `file-edit` |  | The agent creates a file and changes it | ✅ new text and a structured patch | ✅ shell commands | ✅ new text and replacement fragments |
 | `apply-patch` |  | One call modifying, moving, adding and deleting files, then an attempt to delete a binary file | — | ✅ four changes and a separate failed edit without text | — |
 | `permission-allow` |  | A permission request a client allows (one recording answered by hook, one by keys) | ✅ a client: allow once through the held hook; then an option that does more (switch to auto mode) by keys | ✅ keys (`y`); only with `-a on-request -s read-only` and a prompt that asks to escalate (0.167 has no `untrusted`) | ✅ keys on the dialog (`1` once, `2` for this conversation); only in the default mode, reached with Shift+Tab after agy turned auto mode on |
-| `permission-deny` |  | A permission request a client denies | ✅ a client denies with a reason through the held hook (the turn goes on) | ✅ Esc, which also interrupts (`Interrupt` hook) | ✅ `4` (No) interrupts the turn, no record of the call, no `Stop`; the client's reason is dropped (no way to give one) |
+| `permission-deny` |  | A permission request a client denies | ✅ a client denies with a reason through the held hook (the turn goes on) | ✅ Esc, which also interrupts (`Interrupt` hook) | ✅ `4` (No) interrupts the turn. A tool step records the denial without a `Stop` hook. The dialog cannot accept the client’s reason. |
 | `permission-terminal-first` |  | Answered at the terminal first; the client's answer arrives late | ✅ the client's late answer: `already_resolved` | ✅ | ✅ |
 | `permission-hold-expire` |  | The hook is held until its budget runs out, then the terminal dialog takes over | ✅ held 570 s, released with no decision; the client then answers by keys | ❌ | ❌ no permission hook |
-| `question` |  | A question (single choice; where possible also multiple choice, several questions, free text) | ✅ a client through the held hook: single choice, several choices, two questions with free text | ⚠️ asynchronous in plan mode, answered by a new prompt | ✅ one choice, several choices (toggled), two questions with free text (`Write-in...`) |
+| `question` |  | A question (single choice; where possible also multiple choice, several questions, free text) | ✅ a client through the held hook: single choice, several choices, two questions with free text | ⚠️ asynchronous questions take a new prompt, nested questions take a number at the terminal | ✅ one choice, several choices (toggled), two questions with free text (`Write-in...`) |
 | `plan-approval` |  | Plan mode writes a plan and a client approves it (options 1 and 2 once each; check that the next mode is chosen at the same time) | ✅ a client by keys (options 2, then 1) | ✅ `Implement this plan?` menu at the end of a plan; `/plan` may first ask for a model and effort | ✅ the review panel (`/artifact`), `y`; agy then asks to review its walkthrough the same way |
 | `steer-while-working` |  | Input added while the agent works | ✅ a client's `session/steer`, taken at the next tool boundary | ✅ Enter | ✅ Alt+M |
-| `steer-long-tool` |  | Input added during a tool call longer than 15 seconds (check that acceptance allows a longer wait and that the item appears only when the input is merged) | ✅ a client's `session/steer` | ✅ | ✅ a command over 5 s goes to the background; the input joins the turn, which ends while the command runs and wakes when it finishes |
+| `steer-long-tool` |  | Input added during a tool call longer than 15 seconds (check that acceptance allows a longer wait and that the item appears only when the input is merged) | ✅ a client's `session/steer` | ✅ | ✅ the input joins the running turn. The recorded command continues in the background after its 10 s wait and wakes a new turn when it finishes |
 | `todo-update` |  | The agent updates its to-do list (confirm the record shape before settling `Session.todos`) | ⚠️ only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (`TaskCreate`, `TaskUpdate`); `session.todos@1` only when the records show the tool, ABP does not set the variable (D49) | ⚠️ no `update_plan` tool offered to the model | ❌ no to-do tool |
 | `queue` |  | Another input sent while the agent works, delivered after the turn ends | ✅ a client's prompt held by the bridge during a turn without a tool call, sent after it | ✅ Tab | ✅ |
 | `interrupt` |  | A running turn interrupted | ✅ a client's `session/interrupt` | ✅ | ✅ Esc; OSC `idle`, no `Stop`, no record of the step |
@@ -90,7 +90,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `compaction` |  | Manual compaction | ✅ | ✅ | ✅ |
 | `clear` |  | The context cleared (the native id changes) | ✅ | ⚠️ no hook runs for the new thread | ✅ |
 | `rewind` |  | One turn rewound in the TUI (the decoder reports the rewind, the bridge starts a new epoch) | ✅ the record shows nothing until the next message (see `edit-resend`) | ✅ hooks move to the new segment file | ✅ |
-| `subagent` |  | The agent starts a sub-agent | ✅ | ✅ with the stronger model | ✅ its own conversation and file, followed from the call |
+| `subagent` |  | The agent starts a sub-agent | ✅ | ✅ with gpt-6-luna low | ✅ its own conversation and file, followed from the call |
 | `background-wake` |  | A background task ends and wakes a new turn | ✅ | ⚠️ a finished background terminal does not wake the agent | ✅ the task's message wakes a turn of the system |
 | `usage-limit` |  | The usage limit is reached | ❌ not exposed | ⚠️ not reached on demand | ⚠️ not reached on demand |
 | `error` |  | A tool fails; an API error too, where one can be triggered | ⚠️ a failing tool only | ⚠️ a failing tool only | ⚠️ a failing tool only |
@@ -98,17 +98,17 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `external-session` |  | A session the user started is discovered, read-only | ✅ global hooks in its (isolated) settings | ✅ global hooks | ✅ global hooks |
 | `local-typing` |  | Remote input is held back while someone types locally; also the screen with leftover text in the input box (`input_draft`) | ✅ | ✅ | ✅ |
 | `session-end` |  | The agent exits | ✅ `/exit` | ✅ `/quit` | ✅ `/quit`, no hook |
-| `untested-version` |  | A version outside the tested list; write capabilities are narrowed | ✅ the product reports `2.1.336-untested` | ✅ | ✅ |
+| `untested-version` |  | A version outside the tested list; write capabilities are narrowed | ✅ the product reports `2.1.348-untested` | ✅ | ✅ |
 | `create-session` | ★ | A client creates a session with a first input | ✅ the first input typed by the bridge once the agent is ready | ✅ as Claude Code | ✅ |
 | `close-session` | ★ | Closing: `detach` and `terminate` once each (the keys for a normal exit) | ✅ `terminate` types `/exit` | ✅ | ✅ |
 | `adopt-external` | ★ | A client takes over a session the user started, after it exits | ✅ adopted after its process exited, resumed under the bridge | ⚠️ as Claude Code | ✅ |
 | `bridge-restart` | ★ | The product restarts: live terminals are reattached, exited sessions resumed | ✅ | ✅ | ✅ |
-| `import-history` | ★ | Sessions already on the machine are imported, and one is decoded into a timeline when opened | ✅ one directory per project, classified as a directory and listed | ⚠️ one session skipped, none newly imported in this run | ✅ every conversation of the isolated home (the lab keeps the earlier scenarios'); the id is the directory's name |
+| `import-history` | ★ | Sessions already on the machine are imported, and one is decoded into a timeline when opened | ✅ one directory per project, classified as a directory and listed | ⚠️ one session skipped, none newly imported in this run | ✅ five conversations imported from the isolated home, with the directory name as the id |
 | `set-mode` | ★ | The permission mode switched (once in place, once by restart and resume) | ✅ a client's `session/set_config` (Shift+Tab, confirmed by the status line); resume with `--permission-mode` | ✅ `/permissions` and resume with `-a` and `-s` | ✅ Shift+Tab; resume with `--mode` |
-| `set-model` | ★ | The model switched; **check that the user's global configuration is unchanged** | ✅ a client's `session/set_config` restarts with `--model` (in place it would save the default); configuration unchanged | ✅ the `/model` picker shown; resume with `-m`; configuration unchanged | ✅ restart with `--model`; configuration unchanged |
+| `set-model` | ★ | The model switched; **check that the user's global configuration is unchanged** | ✅ a client's `session/set_config` restarts with `--model` (in place it would save the default); configuration unchanged | ✅ the client switched models in place with the picker, configuration unchanged | ✅ restart with `--model`; configuration unchanged |
 | `set-effort` | ★ | The reasoning effort switched; check the global configuration the same way | ✅ a client's `session/set_config` through the `/model` picker's `s` (this session only); configuration unchanged | ✅ picker; configuration unchanged | ✅ restart with the model id of another effort; configuration unchanged |
 | `slash-command` | ★ | A client runs `/compact` and other commands | ✅ a client's `session/command compact` | ✅ as Claude Code | ✅ |
-| `commands-list` | ★ | The command list: built-in commands, skills, custom command files | ✅ `/` menu with a project command file | ✅ `/` menu with a live terminal and the `/ps` listing | ✅ `/` menu (43 commands); a workflow file does not show |
+| `commands-list` | ★ | The command list: built-in commands, skills, custom command files | ✅ `/` menu with a project command file | ✅ `/` menu with a live terminal and the `/ps` listing | ✅ the `/` menu shows five entries and 39 more. Filtering with `/hel` omits the workflow file |
 | `attach-file` | ★ | An ordinary file with a space in its name | ✅ one `Attachment:` line, no file contents, client upload reference retained | ✅ as Claude Code | ✅ as Claude Code |
 | `attach-image` | ★ | An input with one image | ✅ a client's prompt with an image the product stages; its path pasted alone becomes `[Image #1]` | ✅ as Claude Code | ✅ the pasted path is attached |
 | `mention-file` | ★ | An input that refers to a file with `@` (check whether a completion menu opens) | ✅ a client's prompt with a file part (`@notes.txt`) | ✅ | ✅ |
@@ -143,7 +143,7 @@ The seven cards have nine cases. The terminal scripts run the cases covered by t
 | Recording profile | Additional observations |
 | --- | --- |
 | All three | `background-multiple` has two live shell commands at the first foreground stop. Each has its own completion. `subagent-parallel` and `subagent-nested` capture concurrent work and a grandchild. |
-| Claude Code | `subagent-message` includes the task view, a queued message and a follow-up after completion. The monitor series, shell failure, mid-turn delivery, recent results and separate stop scenarios include the terminal inputs and outcomes. |
+| Claude Code | `permission-subagent` records a refusal. The replay also closes the session before that refusal to check cancellation of the child request. `steer-with-image` sends a queued message with text and a PNG through `input/send_now` while a foreground tool runs. It checks the steer, its image reference and the empty queue. `subagent-message` includes the task view, a queued message and a follow-up after completion. The monitor series, shell failure, mid-turn delivery, recent results and separate stop scenarios include the terminal inputs and outcomes. |
 | Codex | `subagent-message` records the parent's relay and the direct queue refusal. `permission-subagent` follows the request into the child and cancels it. `permission-subagent-allow` grants it once from the parent. Background terminals provide output and bulk stop, with no wake on completion. |
 | agy | `subagent-resume` uses a second process only on a completed child in the isolated lab. The restart and settings change rule it out for directing live work. `permission-subagent-allow` checks the parent's shortcut. The schedule series captures timed delivery and both cancellation paths. |
 

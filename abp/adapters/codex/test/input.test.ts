@@ -141,6 +141,17 @@ describe("the screen", () => {
     ]);
   });
 
+  test("Plan mode can appear in the shortcut footer after a wrapped title", () => {
+    const ready = screen("ready");
+    const status = "  GPT-6-Luna low · /path/to/repo · A long title";
+    const footer = "  ← for agents · ? for shortcuts        Plan mode · ⚠ 3 warnings · f2 to view";
+    const snapshot = { ...ready, lines: [...ready.lines.slice(0, -2), status, "  wraps here", footer] };
+    expect(parseScreen(snapshot).observed?.settings).toEqual({ collaboration: "plan" });
+    expect(parseScreen({ ...snapshot, lines: [...ready.lines.slice(0, -2), footer, status] }).observed?.settings).toEqual({ collaboration: "default" });
+    const s = input.set_config!(ctx([{ id: "collaboration", value: "default" }]), { id: "collaboration", value: "plan" });
+    expect(run(s, [ready, ready, ready, snapshot, snapshot, snapshot]).done).toEqual(["keys:shift+tab"]);
+  });
+
   test("the input box, the status line and what they show", () => {
     expect(parseScreen(screen("ready"))).toEqual({ input: { ready: true, empty: true }, observed: { model: "gpt-6-luna", effort: "low", settings: { collaboration: "default" } }, busy: false });
     expect(parseScreen(screen("draft")).input).toEqual({ ready: true, empty: false, text: "draft text that stays" });
