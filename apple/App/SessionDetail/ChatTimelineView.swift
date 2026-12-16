@@ -120,7 +120,7 @@ struct ChatTimelineView: View {
             }
         }
 
-        if model.header.dotState == .error, let message = model.header.errorMessage, !message.isEmpty {
+        if let message = model.tailErrorMessage {
             ErrorCardView(
                 sentence: SessionFailure(action: .continueSession, reason: nil).sentence,
                 details: message
