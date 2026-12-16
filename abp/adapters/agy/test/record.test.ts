@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parseCast } from "@agent-bridge/raw";
 import { agentLab, scrubRules } from "../../../tools/dev/src/record/lab.js";
 import type { Run } from "../../../tools/dev/src/record/profile.js";
 import { KIT } from "../../../tools/dev/src/record/profiles.js";
 import { Scrubber } from "../../../tools/dev/src/record/scrub.js";
+import { TESTED_VERSIONS } from "../src/index.js";
 import record from "./record.js";
 
 function linkScrubber(path: string) {
@@ -22,6 +24,29 @@ test("animated file links use the configured lab and leave full workspace replac
   expect(scrubber.text("file:///private/tmp/other")).toBe("file:///private/tmp/other");
   expect(scrubber.text("unrelated /scratch/\r\n")).toBe("unrelated /scratch/\r\n");
   expect(scrubber.text(`file://${lab}/agy/ws/rewind-remote/repo/hello.txt`)).toBe("file:///path/to/repo/hello.txt");
+});
+
+test("rewind-remote redraws the lab link in separate terminal updates", () => {
+  const path = join(import.meta.dir, "../../../fixtures/agy", TESTED_VERSIONS.at(-1)!, "rewind-remote/term.cast");
+  const cast = parseCast(readFileSync(path, "utf8"));
+  if (!cast.ok) throw new Error(`Cannot read ${path}: ${cast.error.kind}`);
+  const { events } = cast.value;
+  const index = events.findIndex((event) => event.data.includes("abp-lab/step3-agy/agy/ws"));
+  expect(index).toBeGreaterThan(0);
+  // One cast event can contain several synchronized updates. Keep their cursor moves and feed each redraw separately.
+  const chunks = events.slice(index - 1, index + 2).flatMap((event) => event.data.split(/(?=\x1b\[\?2026h)/));
+  expect(chunks.filter((chunk) => /\/private|\/tmp\/|abp-lab/.test(chunk))).toHaveLength(3);
+  const stream = linkScrubber("/private/tmp/abp-lab/step3-agy").stream();
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  const scrubbed = chunks.map((chunk) => decoder.decode(stream.push(encoder.encode(chunk)))).join("") + decoder.decode(stream.flush());
+  expect(scrubbed).not.toContain("/private");
+  expect(scrubbed).not.toContain("/tmp/");
+  expect(scrubbed).not.toContain("abp-lab");
+  expect(scrubbed).not.toContain("step3-agy");
+  expect(scrubbed).toContain("C/to/\r\n");
+  expect(scrubbed).toContain("lab/agy/ws");
+  expect(scrubbed).toContain("file:///path/to/repo/keep.txt");
 });
 
 test("the separate child resume process uses the recording model and effort", async () => {

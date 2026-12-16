@@ -46,10 +46,10 @@ function open(context: InputContext, task: BackgroundTask) {
 }
 
 test("the cancellation hook identifies the middle of three rows with identical times and summaries", () => {
-  const { task, context } = identical.before(0);
+  const { task, context } = parallel.before(0);
   expect(task.prompt).toBe("Reply only BERRY");
   const stop = open(context, task);
-  const screens = ["picker", "picker", "second", "cancelled", "final"].map(identical.frame);
+  const screens = ["picker", "picker", "second", "cancelled", "final"].map(parallel.frame);
   expect(screens.map((s) => key(stop.step(view(s))))).toEqual([["down"], "wait", ["k"], ["escape"], "done"]);
 });
 
@@ -61,16 +61,21 @@ test("the newest id is first, including after the middle row completed", () => {
   expect(screens.map((s) => key(stop.step(view(s))))).toEqual([["up"], ["k"], ["escape"], "done"]);
 });
 
-test("the last identical row needs two distinct cursor moves, even across a numeric id boundary", () => {
-  const { context } = identical.before(0);
+test.each([
+  ["sequential", identical],
+  ["parallel", parallel],
+] as const)("%s schedules need two distinct cursor moves to reach the last row across a numeric id boundary", (_order, sample) => {
+  const { context } = sample.before(0);
   const tasks = context.session.state.background!.tasks!.map((t, i) => ({ ...t, id: `conversation/task-${8 + i}` }));
   context.session.state.background!.tasks = [tasks[1]!, tasks[0]!, tasks[2]!];
   const stop = open(context, tasks[0]!);
-  const second = identical.frame("second");
+  const second = sample.frame("second");
   const lines = [...second.lines];
   const i = lines.findIndex((line) => line.startsWith("> ●"));
-  [lines[i], lines[i + 1]] = [lines[i + 1]!, lines[i]!];
-  expect([identical.frame("picker"), second, second, { ...second, lines }].map((s) => key(stop.step(view(s))))).toEqual([["down"], ["down"], "wait", ["k"]]);
+  // Only the selection moves. Swapping whole rows also changes the order of their timestamps.
+  lines[i] = lines[i]!.replace(/^>/, " ");
+  lines[i + 1] = lines[i + 1]!.replace(/^ /, ">");
+  expect([sample.frame("picker"), second, second, { ...second, lines }].map((s) => key(stop.step(view(s))))).toEqual([["down"], ["down"], "wait", ["k"]]);
 });
 
 test("a missing row, a changed list or an expired lookup closes without killing a neighbour", () => {

@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2489,
+      "session": "01a27c6d-c013-7375-9d2a-1bde73a9786f",
+      "action": "paste",
+      "text": "Run the shell command `python3 -c 'import time; time.sleep(30)' && echo slept-30`, then reply with the word DONE.",
+      "bytes": "G1syMDB+UnVuIHRoZSBzaGVsbCBjb21tYW5kIGBweXRob24zIC1jICdpbXBvcnQgdGltZTsgdGltZS5zbGVlcCgzMCknICYmIGVjaG8gc2xlcHQtMzBgLCB0aGVuIHJlcGx5IHdpdGggdGhlIHdvcmQgRE9ORS4bWzIwMX4="
+    },
+    {
+      "at_ms": 2502,
+      "session": "01a27c6d-c013-7375-9d2a-1bde73a9786f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 12086,
+      "session": "01a27c6d-c013-7375-9d2a-1bde73a9786f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 12092,
+      "session": "01a27c6d-c013-7375-9d2a-1bde73a9786f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

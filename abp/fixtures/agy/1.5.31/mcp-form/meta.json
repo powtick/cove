@@ -1,0 +1,21 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.31",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A form request (elicitation) from an MCP server: a test server (tools/dev/src/record/mcp-form-server.ts) with one tool that asks for a name and a count; the form is filled in at the terminal where the agent shows one.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27c78-528a-7ae9-8f61-08295b7999fa",
+  "notes": [
+    "no form dialog: the turn ended (done) without one",
+    "hooks: SessionStart, PreInvocation, PreToolUse, PostToolUse, PostInvocation, PreInvocation, PreToolUse, PostToolUse, PostInvocation, PreInvocation, PostInvocation, Stop"
+  ]
+}

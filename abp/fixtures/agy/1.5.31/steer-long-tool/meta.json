@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.31",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Input added early in a tool call that runs longer than 15 seconds; it is taken only when the tool call ends.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27c6c-aa86-7f45-b3c5-e14f97709c05",
+  "notes": [
+    "session/steer: ok"
+  ]
+}

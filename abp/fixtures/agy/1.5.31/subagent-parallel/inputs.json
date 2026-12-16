@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2803,
+      "session": "01a27c7f-49da-7f7f-a730-2412324f6471",
+      "action": "paste",
+      "text": "Spawn two children concurrently with invoke_subagent (TypeName self) named alpha and beta. Tell alpha to run cat gate-a and beta to run cat gate-b. These are named pipes supplied by the test host. Each must wait for its output and report it. Do not poll or wait yourself. Reply STARTED when both have started.",
+      "bytes": "G1syMDB+U3Bhd24gdHdvIGNoaWxkcmVuIGNvbmN1cnJlbnRseSB3aXRoIGludm9rZV9zdWJhZ2VudCAoVHlwZU5hbWUgc2VsZikgbmFtZWQgYWxwaGEgYW5kIGJldGEuIFRlbGwgYWxwaGEgdG8gcnVuIGNhdCBnYXRlLWEgYW5kIGJldGEgdG8gcnVuIGNhdCBnYXRlLWIuIFRoZXNlIGFyZSBuYW1lZCBwaXBlcyBzdXBwbGllZCBieSB0aGUgdGVzdCBob3N0LiBFYWNoIG11c3Qgd2FpdCBmb3IgaXRzIG91dHB1dCBhbmQgcmVwb3J0IGl0LiBEbyBub3QgcG9sbCBvciB3YWl0IHlvdXJzZWxmLiBSZXBseSBTVEFSVEVEIHdoZW4gYm90aCBoYXZlIHN0YXJ0ZWQuG1syMDF+"
+    },
+    {
+      "at_ms": 2825,
+      "session": "01a27c7f-49da-7f7f-a730-2412324f6471",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 41138,
+      "session": "01a27c7f-49da-7f7f-a730-2412324f6471",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 41147,
+      "session": "01a27c7f-49da-7f7f-a730-2412324f6471",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{"type":"terminal_write","session":"01a27c72-2efb-7ef4-b38b-6ad251203e1f","bytes":"G103NTAxOz8H"}
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}
+{"type":"terminal_write","session":"01a27c72-5d28-7c54-93c8-c52ac853e4f6","bytes":"G103NTAxOz8H"}
+{"type":"terminal_write","session":"01a27c72-2efb-7ef4-b38b-6ad251203e1f","bytes":"G1syMDB+L2V4aXQbWzIwMX4="}
+{"type":"terminal_write","session":"01a27c72-2efb-7ef4-b38b-6ad251203e1f","bytes":"DQ=="}
