@@ -191,6 +191,51 @@ test("a peer creates a session, sends it a letter, waits, and reads its reply an
   expect((await cli(["get", "reviewer"])).session.id).toBe(session);
 });
 
+test("a peer and the device owner can rename the same session, with each change attributed in the audit log", async () => {
+  const { node, cli, parent } = await start();
+  const owner = peerCli(f, project);
+  const session = OPS["session/create"].result.parse(await owner(["create", "--agent", probeAgent, "--name", "reviewer", "--request-id", "owner-create"])).session.id;
+  await hc.waitForStart(session);
+  const getByName = async () => {
+    await publishSummaries(node, f.scheduler);
+    await f.wire.settled();
+    return (await cli(["get", "reviewer"])).session;
+  };
+  expect(await cli(["rename", "reviewer", "Peer review", "--request-id", "peer-rename"])).toEqual({});
+  expect(await getByName()).toMatchObject({ id: session, title: "Peer review", title_source: "user" });
+  expect(await owner(["rename", session, "Final review", "--request-id", "owner-rename"])).toEqual({});
+  expect(await getByName()).toMatchObject({ id: session, title: "Final review", title_source: "user" });
+
+  const actor = { kind: "agent", session: parent };
+  const audit = OPS["audit/list"].result.parse(await owner(["audit", "--session", session]));
+  expect(audit.items.filter((row) => row.op === "session/set_meta")).toMatchObject([
+    { actor: { kind: "device", device: ids.personalDevice }, category: "configure", request_id: "owner-rename", outcome: "ok" },
+    { actor, category: "configure", request_id: "peer-rename", outcome: "ok" },
+  ]);
+  const desk = await f.openOwner();
+  const ops = readResult(await desk.call(opMethod("session/ops"), { session }), OPS["session/ops"].result);
+  expect(ops.items).toContainEqual(expect.objectContaining({ actor, method: "session/set_meta" }));
+});
+
+test("CLI metadata calls can clear a user title and patch extensions while the gateway protects archived and _cove", async () => {
+  const { cli, parent } = await start();
+  const socket = new CliSocketClient({ socketPath: f.paths.cliSocketFile, transport: f.unix, scheduler: f.scheduler });
+  for (const patch of [{ archived: false }, { ext: { [COVE_EXT]: null } }]) {
+    const result = await socket.call({ op: "session/set_meta", sessionId: parent, params: { session: "lead", ...patch } });
+    expect(result).toMatchObject({ ok: false, error: { name: "forbidden" } });
+  }
+  const namespace = "_fixture";
+  const params = { session: "lead", title: "Review", ext: { [namespace]: { kept: true } }, idempotency_key: "patch" };
+  expect(await cli(["call", "session/set_meta", JSON.stringify(params)])).toEqual({});
+  expect((await cli(["get"])).session).toMatchObject({ title: params.title, title_source: "user" });
+  const clear = { session: "lead", title: null, idempotency_key: "clear" };
+  expect(await cli(["call", "session/set_meta", JSON.stringify(clear)])).toEqual({});
+  const { session } = await cli(["get"]);
+  expect(session.title).toBeUndefined();
+  expect(session.title_source).toBeUndefined();
+  expect(session.ext).toMatchObject({ ...params.ext, [COVE_EXT]: { name: "lead" } });
+});
+
 test("peers see who requested an interrupt and who closed the archived session", async () => {
   const { node, cli, parent } = await start();
   const session = OPS["session/create"].result.parse(await cli(["create", "--name", "reviewer"])).session.id;
@@ -222,8 +267,13 @@ test("peers see who requested an interrupt and who closed the archived session",
   await publishSummaries(node, f.scheduler);
   await f.wire.settled();
   await f.hub.idle();
+  await cli(["rename", session, "Closed review"]);
+  await publishSummaries(node, f.scheduler);
+  await f.wire.settled();
   const archived = readResult(await reader.call(opMethod("session/list"), { archived: true }), OPS["session/list"].result);
   expect(archived.items.find((s) => s.summary.id === session)?.summary).toMatchObject({
+    title: "Closed review",
+    title_source: "user",
     close: { ext: { [COVE_EXT]: { by } } },
     ext: { [COVE_EXT]: { created_by: { kind: "agent", session: parent } } },
   });

@@ -1,10 +1,13 @@
-// Session subcommands: create, resume, send, read, answer, interrupt, close and wait.
+// Session subcommands.
+
+import { prettifyError } from "zod";
 
 import { CliAnswerParamsSchema, parseCardRef } from "../ops/cli-answer.js";
-import { RESUME_USAGE } from "../ops/cli-commands.js";
+import { RENAME_USAGE, RESUME_USAGE } from "../ops/cli-commands.js";
 import { CliCreateParamsSchema } from "../ops/cli-create.js";
 import { sessionOfLetter } from "../ops/cli-session.js";
 import { resolveAgentAlias } from "../ops/index.js";
+import { SessionTitleSchema } from "../ops/session.js";
 import { CLI_WAIT_DEFAULT_TIMEOUT_S } from "../shared/constants.js";
 import type { CliAction, CliWaitPlan, ParseCliOptions } from "./actions.js";
 import { errorAction } from "./actions.js";
@@ -167,6 +170,17 @@ export function parseAnswer(args: readonly string[], meta: CliGlobalMeta, opts: 
     },
     meta,
   );
+}
+
+export function parseRename(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {
+  const f = parseFlags(args, { valueFlags: ["--request-id"], textPositionals: true });
+  if (!f.ok) return errorAction(f.message);
+  const [session, ...parts] = f.positionals;
+  if (!session || !parts.length) return errorAction(`usage: ${RENAME_USAGE}`);
+  const method = "session/set_meta";
+  const title = SessionTitleSchema.safeParse(parts.join(" "));
+  if (!title.success) return errorAction(`${method}: ${prettifyError(title.error)}`);
+  return validatedAbpCall(method, { session, title: title.data, idempotency_key: f.values["--request-id"] ?? opts.generateRequestId() }, meta);
 }
 
 export function parseInterrupt(args: readonly string[], meta: CliGlobalMeta, opts: ParseCliOptions): CliAction {

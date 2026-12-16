@@ -29,6 +29,8 @@ export const SessionNameSchema = z
   .regex(/^[a-z0-9_-]{1,32}$/)
   .describe("A name unique among active sessions in the domain.");
 
+export const SessionTitleSchema = z.string().trim().min(1, "A session title cannot be blank.");
+
 export function sessionName(ext: JsonValue | undefined): string | undefined {
   const cove = isJsonObject(ext) ? ext._cove : undefined;
   return isJsonObject(cove) && typeof cove.name === "string" ? cove.name : undefined;

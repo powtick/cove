@@ -6,7 +6,7 @@ import { type CliAction, errorAction, type ParseCliOptions } from "./actions.js"
 import { getCliAbpParamsSchema, getOperationSpec } from "./catalog.js";
 import { type CliGlobalMeta, parseFlags, parsePositiveInt, stripGlobalFlags } from "./flags.js";
 import { parseRegistration } from "./parse-registration.js";
-import { parseAgent, parseAnswer, parseBackground, parseClose, parseCreate, parseInterrupt, parseRead, parseResume, parseSend, parseWait } from "./parse-sessions.js";
+import { parseAgent, parseAnswer, parseBackground, parseClose, parseCreate, parseInterrupt, parseRead, parseRename, parseResume, parseSend, parseWait } from "./parse-sessions.js";
 import { parseRepo, parseWorktree } from "./parse-worktrees.js";
 import { parsePagedList, validatedAbpCall, validatedCall, validatedOpCall } from "./validate.js";
 
@@ -147,6 +147,8 @@ function parseCommand(command: string, rest: readonly string[], meta: CliGlobalM
       return parseRead(rest, meta);
     case "answer":
       return parseAnswer(rest, meta, opts);
+    case "rename":
+      return parseRename(rest, meta, opts);
     case "interrupt":
       return parseInterrupt(rest, meta, opts);
     case "close":

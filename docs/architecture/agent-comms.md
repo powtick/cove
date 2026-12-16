@@ -8,12 +8,13 @@ UI presentation rules: see [design/components.md](../../design/components.md#6-m
 
 The `cove` command-line tool is forwarded by the local node to the hub for execution, and can operate across devices within the domain. It outputs JSON when piped and tables on an interactive terminal; `--on <device>` selects the device in the domain that runs the session (the value is a device name, and that device must carry the node role).
 
-Sending letters, answering cards, interrupting and closing go through `cli_call` into the same gateway as the app; the method whitelist is in [API §3.1](api.md#31-abp-native-methods-gateway-authenticates-then-hands-to-the-aggregator).
+Sending letters, answering cards, renaming, interrupting and closing go through `cli_call` into the same gateway as the app; the method whitelist is in [API §3.1](api.md#31-abp-native-methods-gateway-authenticates-then-hands-to-the-aggregator).
 
 ```sh
 cove create "task" [--agent claude|codex|agy] [--on device] [--cwd dir] [--worktree name] [--new-worktree [--branch existing | --new-branch new] [--base ref]] [--name name] [--mode mode] [--service provider] [--model model] [--effort level] [--wait]
 cove ls [--all] [--by <session>|me]
 cove get [session]
+cove rename <session> <title> [--request-id <id>]
 cove read <session> [--turns N] [--screen]
 cove send <session> "…" [--file path]... [--now] [--wait]
 cove send --cancel <letter>
@@ -51,6 +52,12 @@ cove --skill
 - **Session addressing**: accepts a session id (such as `s7`) or a name given by `--name` (unique among active sessions in the domain, 1–32 of `a-z 0-9 - _`). A malformed value returns `invalid_params`; a duplicate name returns `name_taken`. Archiving releases the name. On resume, if the original name is free it is kept; if taken, the session continues under its original id, the old session's name is removed, and the response's `dropped_name` returns the original name. Lookup goes by id first, then active sessions; when only archived matches exist, a single match can be operated by name, multiple matches return `conflict`, and an id can be used to specify one. `get` without a session refers to itself; `ls --all` includes archived sessions.
 
 ## Core subcommand semantics
+
+### Changing a session title (`rename`)
+
+People and agents can use `cove rename` on any session in the domain, including archived sessions. The CLI joins words with spaces and trims the ends. A blank title returns `invalid_params`. Use `--` before a title that looks like an option.
+
+The command sends only the new display title, session ID and idempotency key to `session/set_meta`. The [user title](sessions.md#session-titles) takes precedence over agent titles. The address set by `--name` and the agent's native session name stay unchanged. The hub audits the actor, session and request ID.
 
 ### Creation and peer relationships (`create`)
 

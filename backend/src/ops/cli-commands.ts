@@ -41,6 +41,7 @@ export const AGENT_FLOW: readonly string[] = [
 export const AGENT_FLOW_ONE_STEP = 'cove create "Fix the redirect after login" --new-worktree --worktree login-review --new-branch login-review --name review-login';
 
 export const RESUME_USAGE = "cove resume <session> [prompt] [--location main|new_branch] [--service provider|none] [--model model] [--effort level] [--mode mode]";
+export const RENAME_USAGE = "cove rename <session> <title> [--request-id <id>]";
 
 export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
@@ -68,6 +69,12 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     summary: "Inspect a session. Omit its ID or name inside the current session.",
     output: "Session, pending letters and current cards with occurrence IDs.",
     errors: ["not_found"],
+  },
+  {
+    usage: RENAME_USAGE,
+    summary: "Set the display title of any session, including an archived one. The session ID and --name stay the same. Agent titles cannot replace this title.",
+    output: "Empty object on success.",
+    errors: ["not_found", "conflict", "invalid_params", "forbidden", "capability_missing", "result_unknown"],
   },
   {
     usage: "cove keys <session> <key>... [--request-id <id>]",
