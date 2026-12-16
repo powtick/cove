@@ -1,6 +1,8 @@
+import { createPreviewUpdate } from "./preview-update";
 import type { Os, Platform } from "./types";
 
 const noop = () => undefined;
+export const previewUpdate = createPreviewUpdate(typeof location === "undefined" ? "" : location.search);
 
 function browserOs(): Os {
   return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "mac" : "other";
@@ -10,6 +12,7 @@ function browserOs(): Os {
 export function browserPlatform(): Platform {
   return {
     host: "browser",
+    update: previewUpdate,
     os: browserOs(),
     preview: false,
     capabilities: { menuBar: false, deepLinks: false, launchAtLogin: false, insetWindowControls: false },

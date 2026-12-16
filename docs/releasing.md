@@ -14,7 +14,9 @@ By default it ships the hub, node, Mac app and iOS app together.
   It also includes `install-hub.sh`, `Dockerfile.hub` and `THIRD_PARTY_NOTICES.md`. The backend's `manifest.json`
   records the version and the size and SHA-256 of each of these files.
 - When included, the Mac app ships on the same GitHub Release as a notarized `Cove-X.Y.Z-arm64.dmg` with
-  its own `.dmg.sha256` checksum.
+  its own `.dmg.sha256` checksum and a `Cove-X.Y.Z-arm64.zip` update with `.zip.sshsig`. The Mac job uses
+  `ditto` on the stapled app, extracts a fresh copy and checks its code signature, ticket and Gatekeeper assessment.
+  The separate update signing step signs the ZIP digest in the same OpenSSH namespace as the binaries.
 - GHCR hosts the multi-architecture hub image `ghcr.io/<owner>/cove-hub:X.Y.Z` for `linux/amd64` and `linux/arm64`.
   The image tag has no `v`.
 - App Store Connect distributes the iOS app and its notification extension to the existing internal
@@ -43,8 +45,9 @@ The workflow signs with an Ed25519 private key in PKCS#8 PEM, stored as the `rel
 root: it creates `~/.config/cove/release-ed25519.pem` (or `$XDG_CONFIG_HOME/cove/release-ed25519.pem` when
 that is an absolute path; mode 0600) if it does not exist, and prints the public key (DER SPKI, one line of
 base64). Keep the key outside the repository, safe and backed up: losing it means existing hubs can no
-longer verify new releases. Only the backend signing step reads the secret, from a 0600 file under
-`RUNNER_TEMP` that it deletes afterwards; the key never appears in arguments, the repository or logs.
+longer verify new releases. Only the backend signing and Mac update signing steps receive the secret.
+Each creates its own 0600 file under `RUNNER_TEMP`, clears the environment variable before invoking Bun
+and deletes the file on exit. The key never appears in arguments, the repository or logs.
 
 ## Apps in CI
 
@@ -54,7 +57,7 @@ Only the repository owner can start [release.yml](../.github/workflows/release.y
 
 In GitHub, create the `release` environment, restrict deployments to `main` and require the maintainer’s approval. The owner is the only reviewer, so leave "Prevent self-review" off. Keep the existing backend signing key. New binaries must verify with the public key installed on existing hubs.
 
-Use an Apple Developer team with a **Developer ID Application** certificate, the iOS App ID `<prefix>.cove` with Push Notifications enabled and the notification extension ID `<prefix>.cove.NotificationService`. The Mac bundle ID is `<prefix>.cove.desktop`. In App Store Connect, create or select the iOS app and an internal TestFlight group; the scripts never create either. Give the team API key access to the app, provisioning, [cloud signing](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/), uploads, TestFlight group assignment and Mac notarization (cloud-managed signing through an API key usually needs the Admin role; confirm on the first run).
+Use an Apple Developer team with a **Developer ID Application** certificate, the iOS App ID `<prefix>.cove` with Push Notifications enabled and the notification extension ID `<prefix>.cove.NotificationService`. Keep the Mac bundle ID `<prefix>.cove.desktop` and Developer ID team fixed across releases. Squirrel verifies each replacement against the installed app’s designated requirement. In App Store Connect, create or select the iOS app and an internal TestFlight group; the scripts never create either. Give the team API key access to the app, provisioning, [cloud signing](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/), uploads, TestFlight group assignment and Mac notarization (cloud-managed signing through an API key usually needs the Admin role; confirm on the first run).
 
 1. On a Mac that holds the Developer ID private key, open Keychain Access → My Certificates. Expand **Developer ID Application** for your team and check that the private key appears underneath. Select the identity with its private key, choose File → Export Items, and save a password-protected Personal Information Exchange (`.p12`) file outside the checkout. Export exactly one identity, from the team in `DEVELOPMENT_TEAM`: in Actions several identities are an error. Use a strong, single-line password. The example below uses `~/.config/cove/Developer-ID.p12`.
 2. Fill in [release.xcconfig.example](../scripts/release/release.xcconfig.example) as `~/.config/cove/release.xcconfig`. Set `DEVELOPMENT_TEAM`, `COVE_BUNDLE_ID_PREFIX` and the App Store Connect **team** key’s `COVE_ASC_ISSUER_ID`. Keep `AuthKey_<KeyID>.p8` in `~/.appstoreconnect/private_keys/`. For multiple keys, specify `COVE_ASC_KEY_ID` or `COVE_ASC_KEY_PATH`. A custom filename also needs `COVE_ASC_KEY_ID`. Set `COVE_ASC_GROUP_ID` when more than one internal group is available. Restrict the configuration and both key files to your account (mode `0600`). The helper honors `XDG_CONFIG_HOME` and `COVE_RELEASE_CONFIG`, and reads the values from the file only, not from environment variables.
@@ -110,7 +113,7 @@ gh workflow run release.yml --ref main -f version=1.2.3
 gh workflow run release.yml --ref main -f mac=false
 ```
 
-This skips the `mac` job and omits the DMG and its checksum. The macOS hub and node binaries still ship. The notes link to the [source build instructions](../README.md#build-from-source) for Mac users. The next dispatch defaults to `mac=true` and includes the notarized DMG again. A selected Mac build that fails stops the release.
+This skips the `mac` job and omits the DMG, checksum, update ZIP and signature. The macOS hub and node binaries still ship. The notes link to the [source build instructions](../README.md#build-from-source) for Mac users. The next dispatch defaults to `mac=true` and includes the notarized DMG again. A selected Mac build that fails stops the release.
 
 The workflow injects `X.Y.Z` into every build. For Actions run number `r` and attempt `a`, the app build number is `(1000 + floor(r / 100)).(r % 100).a`. For example, the second attempt of run 42 uses `1000.42.2`. A new attempt gets a distinct iOS build number. Reserve this range for this workflow. Keep its run counter intact. The scripts never commit versions or build numbers.
 
@@ -120,11 +123,11 @@ The `ios` job archives and checks the iOS app and its notification extension. Wh
 
 | Destination | What to expect |
 | --- | --- |
-| [GitHub Releases](https://github.com/powtick/cove/releases) | `vX.Y.Z` at the checked commit, `cove-<platform>` for macOS and Linux on arm64 and x64, their `.sig` and `.sshsig` files, `manifest.json`, `install-hub.sh`, `Dockerfile.hub` and `THIRD_PARTY_NOTICES.md`. With `mac=true`, check for both `Cove-X.Y.Z-arm64.dmg` and `Cove-X.Y.Z-arm64.dmg.sha256`. The notes identify the iOS build. |
+| [GitHub Releases](https://github.com/powtick/cove/releases) | `vX.Y.Z` at the checked commit, `cove-<platform>` for macOS and Linux on arm64 and x64, their `.sig` and `.sshsig` files, `manifest.json`, `install-hub.sh`, `Dockerfile.hub` and `THIRD_PARTY_NOTICES.md`. With `mac=true`, check for `Cove-X.Y.Z-arm64.dmg`, `.dmg.sha256`, `.zip` and `.zip.sshsig` with that version. The notes identify the iOS build. |
 | GHCR | `ghcr.io/powtick/cove-hub:X.Y.Z` for `linux/amd64` and `linux/arm64`. After the first push, set the `cove-hub` package visibility to Public and verify an anonymous pull. |
 | TestFlight | The iOS app and its embedded notification service, distributed to the internal group. The archive and IPA stay out of the public release. |
 
-To check the Mac download, put both files in one folder and run `shasum -a 256 -c Cove-X.Y.Z-arm64.dmg.sha256` with the actual version. For downloaded `cove` executables, both installers verify the binary against the embedded release key. OpenSSL checks the raw Ed25519 `.sig`. Where OpenSSL cannot load the Ed25519 key, as with the system LibreSSL on macOS, the installers use `ssh-keygen -Y verify` to verify the OpenSSH `.sshsig` against the same key in the `cove-release` namespace. Installation stops if verification fails or a required verifier or signature is missing. The node updater keeps checking the raw Ed25519 signature; the hub checks the raw signature and every OpenSSH signature before caching a release.
+To check the Mac download, put the DMG and its checksum in one folder and run `shasum -a 256 -c Cove-X.Y.Z-arm64.dmg.sha256` with the actual version. For downloaded `cove` executables, both installers verify the binary against the embedded release key. OpenSSL checks the raw Ed25519 `.sig`. Where OpenSSL cannot load the Ed25519 key, as with the system LibreSSL on macOS, the installers use `ssh-keygen -Y verify` to verify the OpenSSH `.sshsig` against the same key in the `cove-release` namespace. Installation stops if verification fails or a required verifier or signature is missing. The node updater keeps checking the raw Ed25519 signature; the hub checks the raw signature and every OpenSSH signature before caching a release.
 
 The third-party notices travel with every product: each `cove` executable embeds them (`cove notices`), the hub image has `/app/THIRD_PARTY_NOTICES.md`, the Mac app has `Contents/Resources/THIRD_PARTY_NOTICES.md` and the iOS app `THIRD_PARTY_NOTICES.md` at the root of its bundle. The packaging scripts compare the bundled copies byte for byte with the repository's file and stop before upload when one is missing, empty or different.
 
@@ -200,8 +203,8 @@ into the file, arguments or logs.
   `xcrun --find notarytool` and `xcrun --find stapler` both resolve.
   `bun run desktop:dist` packages the app for Apple silicon into
   `desktop/dist/Cove-<version>-arm64<suffix>/` (the DMG and `mac-arm64/Cove.app`) and publishes nothing.
-  `--release` builds, signs with Developer ID, notarizes and staples the DMG and checks the app with `spctl`;
-  missing credentials are an error. `--sign-only` signs with Developer ID without notarizing (suffix
+  `--release` builds, signs with Developer ID, notarizes and staples the DMG and app, and produces the verified update ZIP. Only CI signs the ZIP with the release key. Every release-mode build sets `COVE_UPDATES=true` in the bundled main process, including automatic selection when notarization credentials are configured.
+  Missing credentials are an error. `--sign-only` signs with Developer ID without notarizing (suffix
   `-unnotarized`), and `--local` makes an ad hoc signed build for your own Mac (suffix `-local`). Without a
   flag the script releases when notarization credentials are configured and builds locally otherwise. Do not
   distribute test builds. Packaging generates the Mac icon from the iPhone AppIcon. If notarization is
@@ -209,7 +212,8 @@ into the file, arguments or logs.
 - **iOS.** `bun run ios:testflight --check` archives with an ad hoc signature and checks it with no account
   and no upload: display name, AppIcon, version, encryption declaration, local-network settings, the embedded
   `PlugIns/NotificationService.appex`, the shared keychain group, `aps-environment=production` and the
-  bundled notices. The workflow runs the same checks with `--archive` and uploads with `--upload`.
+  bundled notices. The check build leaves `CoveDistribution` empty. TestFlight release and `--archive` builds
+  set it to `testflight`. The workflow's `--upload` step verifies the marker in the existing archive before export.
 - **APNs.** To send push notifications, give the hub the APNs key with `cove hub apns import` and the app's
   bundle ID in `config.json`, as described in [deployment.md](architecture/deployment.md#hub-configuration).
   The bundle ID is the APNs topic, so it must be the iOS app's bundle ID.
@@ -227,7 +231,7 @@ ones never accept yours. A modified build you distribute to others needs its own
 
 | Item | Where | What it controls | Example |
 |---|---|---|---|
-| Release signing key | `~/.config/cove/release-ed25519.pem` locally; secret `COVE_RELEASE_SIGNING_KEY` of the `release` environment | Signs every binary. Its public key is derived at build time and compiled into `cove` and `install-hub.sh` (`scripts/release/backend.ts`); the hub hands it to the node installer | A new key from `bun run backend:dist --public-key` |
+| Release signing key | `~/.config/cove/release-ed25519.pem` locally; secret `COVE_RELEASE_SIGNING_KEY` of the `release` environment | Signs every binary and the Mac update ZIP. Its public key is derived at build time and compiled into `cove` and `install-hub.sh` (`scripts/release/backend.ts`); the hub hands it to the node installer | A new key from `bun run backend:dist --public-key` |
 | `RELEASE_REPOSITORY` | `backend/src/shared/constants.ts`, `"powtick/cove"` | The repository whose latest release hubs check and `install-hub.sh` downloads; its owner names the image the installer pulls (`deploy/install-hub.sh`); the repository the secrets helper writes to | `your-account/cove` |
 | `RELEASE_API` | `backend/src/shared/constants.ts` | The API that repository is read from. Keep it for github.com | `https://api.github.com` |
 | Repository owner | Your GitHub repository (`github.repository_owner` in `release.yml`) | Who may run the release workflow, and the image `ghcr.io/<owner>/cove-hub` (lowercased). Must be the owner of `RELEASE_REPOSITORY` | `your-account` |

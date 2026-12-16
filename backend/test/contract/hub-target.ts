@@ -18,7 +18,7 @@ import { runDetached } from "../../src/shared/detached.js";
 import { openSchemaDatabase, type TestDatabase } from "../db/database.js";
 import { backupSources, FakeScheduler, fixtureRandom, MemoryTarget, testMasterKey, unusedAttachmentStore, unusedFsBlobStore } from "../hub/support/fakes.js";
 import { type ContractPeer, type ContractTarget, type RpcParams, readResult, rpc } from "./case.js";
-import { type Actor, type Block, ids, now, type Seed } from "./fixtures.js";
+import { type Actor, type Block, clientRelease, ids, now, type Seed } from "./fixtures.js";
 import { hello, initialize } from "./gateway.js";
 import { clientSecret, fixtureNodes, HUB_VERSION, seedHub, seedModelService, seedVariant, wireActors } from "./hub-fixture.js";
 import { cliAnswer, clientPeer, FakeNode, taskPeer } from "./hub-peers.js";
@@ -96,6 +96,7 @@ async function startTarget(seed: Seed, block: Block | undefined, resources: Asyn
     hub: { id: ids.hub, version: HUB_VERSION, install: "direct", addrs: ["127.0.0.1:47600"], fingerprint: `${"A".repeat(43)}=` },
     epoch: epoch++,
     minClient: { desktop: "1.0.0", ios: "1.0.0" },
+    update: { releases: { clientRelease, readFile: async () => undefined } },
     backups,
     attachmentStore,
     fsBlobStore: unusedFsBlobStore,

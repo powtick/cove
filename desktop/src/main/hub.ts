@@ -13,6 +13,7 @@ import type { NoticeBoard } from "./notices";
 import { type NotifyDial, NotifyStream } from "./notify";
 import { PinError, parseAddr } from "./pin";
 import { firstRoute, RejectedHub, type RouteOptions } from "./routes";
+import type { AppUpdater } from "./update";
 
 /** The network as the hub service uses it; http.ts and files.ts in the app, a stand-in in tests. */
 export interface HubNet extends Dial, NotifyDial {
@@ -28,6 +29,7 @@ export interface HubOptions {
   readonly clock: Clock;
   readonly random: () => number;
   readonly appVersion: string;
+  readonly updates?: Pick<AppUpdater, "observe" | "forget" | "beginPairing" | "dismissPairing">;
   /** This client as /auth/pair wants it described. */
   readonly client: () => CoveClientInfo;
   /** The system notifications every domain's /notify keeps. */
@@ -75,9 +77,9 @@ export class Hub {
 
   /** Race read-only probes. Only the selected address receives a pairing code or a file operation. */
   async #probe(domain: Pick<DomainInfo, "hub_id" | "addrs" | "fingerprint">, pairing = false) {
-    const result = await firstRoute(this.#o.store.routes(domain), this.#o.net, (_target, info) => {
+    const result = await firstRoute(this.#o.store.routes(domain), this.#o.net, (target, info) => {
       if (pairing) {
-        checkVersion(info, this.#o.appVersion);
+        checkVersion(info, this.#o.appVersion, target);
         if (!info.setup_done) throw new RejectedHub("setup_not_done", info);
       }
       return undefined;
@@ -96,6 +98,7 @@ export class Hub {
 
   /** A connect link's target, checked against the hub it names (pinned TLS, GET /auth/info). */
   async #verifyLink(link: string): Promise<HubResult<{ hubId: string; addrs: string[]; target: HubTarget; info: AuthInfo; code: string }>> {
+    const outdated = this.#o.updates?.beginPairing();
     const parsed = parseConnectLink(link.trim());
     if (!parsed.ok) return fail(parsed.reason === "newer" ? "link_newer" : "link_invalid");
     const { hub_id: hubId, fingerprint, code } = parsed.target;
@@ -107,6 +110,7 @@ export class Hub {
       const { target, info } = await this.#probe({ hub_id: hubId, addrs, fingerprint }, true);
       return { ok: true, value: { hubId, addrs, target, info, code } };
     } catch (error) {
+      if (error instanceof RejectedHub && error.reason === "client_outdated" && error.target) outdated?.(error.target, error.info);
       return { ok: false, error: failureOf(error) };
     }
   }
@@ -126,6 +130,8 @@ export class Hub {
       // Already paired here: the link's name and addresses are the freshest.
       const domain = this.#o.store.add({ hub_id: hubId, name: info.domain_name, addrs, fingerprint });
       this.#o.store.remember(hubId, target);
+      this.#o.updates?.dismissPairing();
+      this.#o.updates?.observe(target, info);
       this.open(hubId);
       return { ok: true, value: { domain } };
     }
@@ -141,6 +147,8 @@ export class Hub {
     this.#o.store.remember(hubId, target);
     await this.#o.store.saveCredential(hubId, paired.credential, { client_id: paired.client_id });
     this.#connections.get(hubId)?.close();
+    this.#o.updates?.dismissPairing();
+    this.#o.updates?.observe(target, info);
     // The new credential's hello says again whether to keep /notify (setPush).
     this.#streams.get(hubId)?.close();
     this.open(hubId);
@@ -210,7 +218,14 @@ export class Hub {
 
   /** Every connection closes: the window that read them is gone or reloading. */
   closeAll(): void {
+    this.#o.updates?.dismissPairing();
     for (const c of this.#connections.values()) c.close();
+  }
+
+  /** Window closes keep notifications running. Quitting for an update must also close the streams. */
+  stop(): void {
+    this.closeAll();
+    for (const stream of this.#streams.values()) stream.close();
   }
 
   /** Every waiting connection tries now, and live ones check they still are: the machine woke or the network changed. */
@@ -264,7 +279,11 @@ export class Hub {
       random: this.#o.random,
       appVersion: this.#o.appVersion,
       ...this.#routes(hubId),
-      state: (state) => emit.state(hubId, state),
+      discovered: (target, info) => this.#o.updates?.observe(target, info),
+      state: (state) => {
+        if (state.kind === "closed" || state.kind === "waiting" || state.kind === "signed_out") this.#o.updates?.forget(hubId);
+        emit.state(hubId, state);
+      },
       frame: (link, bytes) => emit.frame(hubId, link, bytes),
       // A refused credential cannot be repaired by reconnecting: the domain leaves this App, as “Leave” does
       // without the request, and pairing is the way back (design/modules.md §5).
@@ -319,6 +338,7 @@ export class Hub {
 
   /** The domain left this App: its /notify stops and what it showed goes. */
   #gone(hubId: string): void {
+    this.#o.updates?.forget(hubId);
     this.#streams.get(hubId)?.close();
     this.#streams.delete(hubId);
     this.#o.notices.forget(hubId);

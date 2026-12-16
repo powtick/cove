@@ -155,6 +155,7 @@ export class HubHttp {
       hub_id: hub.id,
       domain_name: settings?.name.value.name ?? "",
       hub_version: hub.version,
+      latest_client: this.#deps.releases?.clientRelease?.(hub.version),
       api: { min: COVE_API_VERSION, max: COVE_API_VERSION },
       min_client: { desktop: minClient.desktop, ios: minClient.ios },
       setup_done: settings !== undefined,

@@ -1,5 +1,5 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer, webUtils } from "electron";
-import { type Bridge, CHANNEL, type HubBridge, type LinkState, type NoticeTarget } from "../shared/bridge";
+import { type Bridge, CHANNEL, type HubBridge, type LinkState, type NoticeTarget, type UpdateState } from "../shared/bridge";
 import { runDetached } from "../shared/detached";
 import type { IdleSample } from "../shared/presence";
 
@@ -47,6 +47,30 @@ const hub: HubBridge = {
 const bridge: Bridge = {
   os: process.platform,
   hub,
+  update: {
+    onState: (handler) => {
+      let initial = true;
+      const listener = (_event: IpcRendererEvent, state: UpdateState) => {
+        initial = false;
+        handler(state);
+      };
+      ipcRenderer.on(CHANNEL.updateState, listener);
+      runDetached(
+        "update_state",
+        ipcRenderer.invoke(CHANNEL.updateState).then((state: UpdateState) => {
+          if (initial) handler(state);
+        }),
+      );
+      return () => {
+        initial = false;
+        ipcRenderer.off(CHANNEL.updateState, listener);
+      };
+    },
+    check: () => ipcRenderer.invoke(CHANNEL.updateCheck),
+    dismissPairing: () => ipcRenderer.invoke(CHANNEL.updateDismissPairing),
+    start: (hubId) => (hubId === undefined ? ipcRenderer.invoke(CHANNEL.updateStart) : ipcRenderer.invoke(CHANNEL.updateStart, hubId)),
+    install: () => ipcRenderer.invoke(CHANNEL.updateInstall),
+  },
   windowAction: (action) => ipcRenderer.send(CHANNEL.window, action),
   moveZoom: (move) => ipcRenderer.send(CHANNEL.zoom, move),
   setNavigation: (back, forward) => ipcRenderer.send(CHANNEL.navigation, back, forward),

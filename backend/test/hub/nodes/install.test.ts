@@ -115,7 +115,15 @@ beforeEach(() => {
 });
 
 describe("release paths", () => {
-  test("a release file is exactly a binary or one of its two signature formats", () => {
+  test("only the Mac arm64 target serves the update zip and its OpenSSH signature", () => {
+    for (const file of ["Cove.zip", "Cove.zip.sshsig"] as const) {
+      expect(parseReleaseUrlPath(`/releases/1.2.3/macos-arm64/${file}`)).toEqual({ version: "1.2.3", target: "macos-arm64", file });
+      for (const path of ["1.2.3/macos-x64", "1.2.3/linux-arm64", "../macos-arm64", "1.2.3/macos-arm64/.."]) expect(parseReleaseUrlPath(`/releases/${path}/${file}`)).toBeUndefined();
+    }
+    expect(parseReleaseUrlPath("/releases/1.2.3/macos-arm64/Cove.zip.sig")).toBeUndefined();
+  });
+
+  test("a release binary accepts both signature formats", () => {
     expect(releaseTarget("macos", "arm64")).toBe("macos-arm64");
     expect(releaseTarget("windows", "x64")).toBeUndefined();
     const file = { version: "0.1.0", target: "linux-x64", file: "cove.sig" } as const;

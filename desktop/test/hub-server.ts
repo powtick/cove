@@ -45,6 +45,7 @@ export const CLIENT_ID = "0190a8f0-0000-7000-8000-000000000030";
 export const DEVICE_ID = "0190a8f0-0000-7000-8000-000000000031";
 
 export interface HubSettings {
+  update?: { path: string; bytes: Uint8Array };
   hubId: string;
   minDesktop: string;
   /** The credential GET /abp takes; anything else gets 401 with `refuse`. */
@@ -120,6 +121,12 @@ export class TestHub {
       req.on("end", () => {
         this.requests.push({ line: `${req.method} ${req.url}`, authorization: req.headers.authorization, body });
         this.changed.poke();
+        const { update } = this.settings;
+        if (update && req.method === "GET" && req.url === update.path) {
+          res.writeHead(200, { "content-type": "application/octet-stream" });
+          res.end(update.bytes);
+          return;
+        }
         const [status, json] = this.#answer(`${req.method} ${req.url}`, req.headers.authorization);
         res.writeHead(status, { "content-type": "application/json" });
         res.end(json === undefined ? undefined : JSON.stringify(json));

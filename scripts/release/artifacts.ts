@@ -43,9 +43,9 @@ function publish(work: string, output: string, products: string[], obsolete: str
   }
 }
 
-export function publishDesktop(work: string, output: string): string {
+export function publishDesktop(work: string, output: string, zip?: string): string {
   const dmg = `${basename(output)}.dmg`;
-  publish(work, output, [join("mac-arm64", `${APP_NAME}.app`), dmg]);
+  publish(work, output, [join("mac-arm64", `${APP_NAME}.app`), dmg, ...(zip ? [zip] : [])]);
   return join(output, dmg);
 }
 

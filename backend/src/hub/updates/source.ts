@@ -4,7 +4,7 @@ import type { ReleaseError } from "../../ops/index.js";
 import { ED25519_SIG_BYTES, type SecretBox } from "../../platform/crypto.js";
 import { HUB_TRANSPORT_TIMEOUT_MS, RELEASE_DOWNLOAD_MS, RELEASE_MAX_BYTES } from "../../shared/constants.js";
 import { readJsonFile, writeJsonAtomic } from "../../shared/json-file.js";
-import { isNumericVersion, RELEASE_SIGNATURE, RELEASE_SSH_SIGNATURE, type ReleaseFile, type ReleaseTarget, releaseAsset } from "../../shared/release.js";
+import { desktopAsset, isDesktopFile, isNumericVersion, RELEASE_SIGNATURE, RELEASE_SSH_SIGNATURE, type ReleaseFile, type ReleaseTarget, releaseAsset, SSH_SUFFIX } from "../../shared/release.js";
 import { SSH_SIGNATURE_LIMIT } from "../../shared/release-ssh.js";
 import type { ReleaseSource } from "../boot/config.js";
 
@@ -14,8 +14,10 @@ const Release = z.object({
     .string()
     .startsWith("v")
     .refine((tag) => isNumericVersion(tag.slice(1))),
-  assets: z.array(z.object({ id: z.int().positive(), name: z.string(), size: z.int().positive() })),
+  assets: z.array(z.object({ id: z.int().positive(), name: z.string(), size: z.int() })),
 });
+export type RemoteRelease = Awaited<ReturnType<ReleaseClient["release"]>>;
+type Asset = z.infer<typeof Release>["assets"][number];
 export type ReleaseHttp = (url: string, init: RequestInit) => Promise<Response>;
 
 export class ReleaseFailure extends Error {
@@ -81,32 +83,52 @@ class ReleaseClient {
     throw new ReleaseFailure("network");
   }
 
+  async #body(asset: Asset, limit: number) {
+    if (asset.size <= 0 || asset.size > limit) throw new ReleaseFailure("network");
+    const result = await this.#get(`assets/${asset.id}`, true);
+    if (!result.body) throw new ReleaseFailure("network");
+    return result.body;
+  }
+
+  async #bytes(asset: Asset, limit: number) {
+    const body = await this.#body(asset, limit);
+    const bytes = new Uint8Array(asset.size);
+    let offset = 0;
+    for await (const chunk of body) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    if (offset !== asset.size) throw new ReleaseFailure("network");
+    return bytes;
+  }
+
   async release(current?: string) {
     const response = await this.#get(current ? "tags/v" + current : "latest", false);
     const metadata = Release.parse(await response.json());
     const version = metadata.tag_name.slice(1);
     if (current && version !== current) throw new ReleaseFailure("not_found");
+    const find = (name: string) => metadata.assets.find((a) => a.name === name);
+    const zip = find(desktopAsset(version));
+    const ssh = find(desktopAsset(version) + SSH_SUFFIX);
     return {
       version,
+      desktop:
+        zip &&
+        ssh &&
+        (async () => ({
+          signature: await this.#bytes(ssh, SSH_SIGNATURE_LIMIT),
+          size: zip.size,
+          body: await this.#body(zip, RELEASE_MAX_BYTES),
+        })),
       hasSsh: (target: ReleaseTarget) => metadata.assets.some((asset) => asset.name === releaseAsset(target, RELEASE_SSH_SIGNATURE)),
       readFile: async (file: ReleaseFile) => {
-        const name = releaseAsset(file.target, file.file);
-        const asset = metadata.assets.find((a) => a.name === name);
+        if (isDesktopFile(file.file)) return undefined;
+        const asset = find(releaseAsset(file.target, file.file));
         if (!asset && file.file === RELEASE_SSH_SIGNATURE) return undefined;
         if (!asset) throw new ReleaseFailure("not_found");
-        if (asset.size > RELEASE_MAX_BYTES || (file.file === RELEASE_SSH_SIGNATURE && asset.size > SSH_SIGNATURE_LIMIT) || (file.file === RELEASE_SIGNATURE && asset.size !== ED25519_SIG_BYTES))
-          throw new ReleaseFailure("network");
-        const result = await this.#get("assets/" + asset.id, true);
-        // Ed25519 verifies the complete message. Buffer just one bounded target at a time.
-        if (!result.body) throw new ReleaseFailure("network");
-        const bytes = new Uint8Array(asset.size);
-        let offset = 0;
-        for await (const chunk of result.body) {
-          bytes.set(chunk, offset);
-          offset += chunk.length;
-        }
-        if (offset !== asset.size) throw new ReleaseFailure("network");
-        return bytes;
+        if (file.file === RELEASE_SIGNATURE && asset.size !== ED25519_SIG_BYTES) throw new ReleaseFailure("network");
+        // Raw Ed25519 needs the complete binary. The desktop ZIP only uses the streaming path above.
+        return this.#bytes(asset, file.file === RELEASE_SSH_SIGNATURE ? SSH_SIGNATURE_LIMIT : RELEASE_MAX_BYTES);
       },
     };
   }

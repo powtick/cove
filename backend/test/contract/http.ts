@@ -5,7 +5,7 @@ import * as z from "zod";
 import { AuthInfoSchema, CLIENT_ROUTES, ERRORS, type ErrorName, HttpErrorBodySchema, httpStatusOf, NOTIFY_EVENTS, OPS, opMethod, UploadDoneSchema } from "../../src/ops/index.js";
 import { CODE_BACKOFF_BASE_MS, CODE_FREE_FAILURES_PER_ADDRESS, COVE_API_VERSION } from "../../src/shared/constants.js";
 import { type ContractTarget, readResult, rpc } from "./case.js";
-import { type Actor, domainName, ids, now } from "./fixtures.js";
+import { type Actor, clientRelease, domainName, ids, now } from "./fixtures.js";
 
 /** The body of a pairing call: a code from `client/create_pairing` (or the setup QR) and the new client's facts. */
 export const pairing = {
@@ -49,7 +49,14 @@ export async function checkPublicHttp(target: ContractTarget) {
   expect(await health.json()).toEqual({ status: "ok" });
   const info = await request(target, "/auth/info");
   expect(info.status).toBe(200);
-  expect(AuthInfoSchema.parse(await info.json())).toMatchObject({ hub_id: ids.hub, domain_name: domainName, setup_done: true, api: { min: COVE_API_VERSION, max: COVE_API_VERSION } });
+  const body = AuthInfoSchema.parse(await info.json());
+  expect(body).toMatchObject({ hub_id: ids.hub, domain_name: domainName, setup_done: true, api: { min: COVE_API_VERSION, max: COVE_API_VERSION } });
+  expect(body.latest_client).toEqual(clientRelease(body.hub_version));
+  expect(AuthInfoSchema.safeParse({ ...body, latest_client: undefined }).success).toBe(true);
+  for (const invalid of [{ version: "../" }, { target: "linux-arm64" }, { size: 0 }, { sha256: "bad" }]) {
+    const desktop = { ...body.latest_client?.desktop, ...invalid };
+    expect(AuthInfoSchema.safeParse({ ...body, latest_client: { desktop } }).success).toBe(false);
+  }
 }
 
 /** Pairing codes are rate-limited per source address; a real code pairs the second client of the same user. */

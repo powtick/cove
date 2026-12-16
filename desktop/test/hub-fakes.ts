@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { COVE_API_VERSION } from "@cove/backend/ops";
 // Stand-ins for the main process's hub tests: a clock moved by hand, a network that answers as told, and
 // the store's file and vault in memory.
@@ -18,6 +19,25 @@ export const FP = Buffer.alloc(32, 0xc0).toString("base64");
 /** A fingerprint no test key has. */
 export const OTHER_FP = Buffer.alloc(32, 0xab).toString("base64");
 export const SECRET = "secret-credential-91d2";
+
+export class FakeAutoUpdater extends EventEmitter {
+  url = "";
+  installs = 0;
+  checks = 0;
+  getFeedURL() {
+    return this.url;
+  }
+  setFeedURL({ url }: { url: string }) {
+    this.url = url;
+  }
+  checkForUpdates() {
+    this.checks++;
+    this.emit("checking");
+  }
+  quitAndInstall() {
+    this.installs++;
+  }
+}
 
 export class FakeClock implements Clock {
   t = 1_000_000;

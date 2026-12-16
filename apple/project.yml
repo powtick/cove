@@ -23,6 +23,7 @@ settings:
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1,2"
     CODE_SIGN_STYLE: Automatic
+    COVE_DISTRIBUTION: ""
     COVE_PUSH_GROUP: "$(COVE_IOS_BUNDLE_ID:default=local.cove).push"
 targets:
   Cove:

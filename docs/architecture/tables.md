@@ -126,6 +126,7 @@ One per domain. The domain-creation transaction writes initial values from the c
 | `revoke_reason` | `text` | Nullable; check `in ('logout', 'revoked', 'restored')`; check `(revoked_at is null) = (revoke_reason is null)` |
 
 - Index: `(device_id)`.
+- The hub fetches desktop updates when an unrevoked desktop client joins to a non-removed `devices` row with `platform = macos`.
 - The four notification switches are read and written together, so they stay here without splitting the table. Push goes to every unrevoked client, each per its own switches.
 
 #### `credentials`: credentials (hashes only)

@@ -82,7 +82,7 @@ test("simulator cleanup drops only the build's derived data", async () => {
   expect(readdirSync(output)).toHaveLength(1);
 });
 
-test("desktop promotion keeps only the app and DMG and restores the previous pair on failure", async () => {
+test("desktop promotion restores all three Mac products if the release zip is missing", async () => {
   const dest = join(output, "Cove-test");
   const app = "mac-arm64/Cove.app";
   await withBuildDirectory(prefix, (work) => {
@@ -91,19 +91,22 @@ test("desktop promotion keeps only the app and DMG and restores the previous pai
     writeFileSync(join(work, "Cove-test.dmg"), "signed");
     writeFileSync(join(work, "builder.json"), "settings");
     mkdirSync(join(work, "out"));
-    expect(publishDesktop(work, dest)).toBe(join(dest, "Cove-test.dmg"));
+    writeFileSync(join(work, "Cove-test.zip"), "verified");
+    expect(publishDesktop(work, dest, "Cove-test.zip")).toBe(join(dest, "Cove-test.dmg"));
   });
   expect(readdirSync(output)).toEqual(["Cove-test"]);
-  expect(readdirSync(dest).sort()).toEqual(["Cove-test.dmg", "mac-arm64"]);
+  expect(readdirSync(dest).sort()).toEqual(["Cove-test.dmg", "Cove-test.zip", "mac-arm64"]);
   let failed = "";
   await expect(
     withBuildDirectory(prefix, (work) => {
       failed = work;
       mkdirSync(join(work, app), { recursive: true });
-      publishDesktop(work, dest);
+      writeFileSync(join(work, "Cove-test.dmg"), "new");
+      publishDesktop(work, dest, "Cove-test.zip");
     }),
   ).rejects.toThrow();
   expect(existsSync(join(failed, app))).toBe(true);
+  expect(readFileSync(join(dest, "Cove-test.zip"), "utf8")).toBe("verified");
   expect(readFileSync(join(dest, app, "version"), "utf8")).toBe("first");
   expect(readFileSync(join(dest, "Cove-test.dmg"), "utf8")).toBe("signed");
 });

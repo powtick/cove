@@ -14,9 +14,9 @@ published unless you prefer otherwise.
 
 Only the latest [GitHub Release](https://github.com/powtick/cove/releases/latest) receives security fixes.
 A signed hub checks for and downloads new releases automatically. Start an update with "Update all" in a
-client or `cove hub upgrade` to update the hub and every node in the domain together. Install app updates
-separately. On Mac, use the release's notarized DMG when available or [build from source](README.md#build-from-source).
-The iPhone app has no public download yet, so build it from source.
+client or `cove hub upgrade` to update the hub and every node in the domain together. Update each app
+from Settings → About after updating the hub. For the first install use the notarized DMG on Mac,
+internal TestFlight on iPhone, or [build from source](README.md#build-from-source).
 
 ## Security model
 
@@ -49,6 +49,12 @@ beyond your own network.
   attachments, `config.json` and the public certificate are stored unencrypted, next to the hub's data by
   default. The recovery key is not part of the backup; a random one is shown only once at setup, so store it
   elsewhere. Treat the backup directory like the data directory. Restoring from a backup is not available yet.
+- **Mac app updates.** The hub verifies the ZIP's OpenSSH signature with the embedded release key
+  before advertising the file. The app downloads over pinned HTTPS and checks the size and SHA-256
+  against the hub's offer. Those checks detect transfer errors. Squirrel.Mac separately checks the
+  replacement against the installed app's designated requirement, including bundle ID and Developer ID
+  team. The one-use feed and ZIP are served on a random loopback port under an unpredictable path.
+  As with the binaries, anyone who can reach the hub can download a cached ZIP and its signature.
 - **Signed releases, and what the first install checks.** Release binaries are signed with Ed25519, as a
   raw signature and as an OpenSSH signature from the same key. An installed hub verifies a release before
   offering it to the domain, and nodes verify every update before replacing themselves. On first install:

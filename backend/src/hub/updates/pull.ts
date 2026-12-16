@@ -4,10 +4,10 @@ import type { Scheduler } from "../../platform/clock.js";
 import { RELEASE_DOWNLOAD_MS, RELEASE_INTERVAL_MS, RELEASE_THROTTLE_MS } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
 import { errorCodeForLog, type Logger } from "../../shared/log.js";
-import { compareVersions, type ReleaseTarget, releaseTarget } from "../../shared/release.js";
+import { compareVersions, isDesktopFile, type ReleaseTarget, releaseTarget } from "../../shared/release.js";
 import type { ReleaseCatalog } from "./catalog.js";
 import type { ReleaseStore } from "./releases.js";
-import { ReleaseFailure, type releaseSource } from "./source.js";
+import { ReleaseFailure, type RemoteRelease, type releaseSource } from "./source.js";
 
 interface PullOptions {
   readonly source: ReturnType<typeof releaseSource>;
@@ -15,6 +15,7 @@ interface PullOptions {
   readonly hub: ReleaseTarget;
   readonly current: string;
   readonly nodes: () => Promise<readonly { platform: string; arch: string | null }[]>;
+  readonly hasMacDesktop: () => Promise<boolean>;
   readonly changed: () => Promise<void>;
   readonly now: () => number;
   readonly log: Logger;
@@ -24,6 +25,8 @@ export class ReleasePull {
   #last = 0;
   #force = true;
   #flight: Promise<void> | undefined;
+  #desktopFlight: Promise<void> | undefined;
+  #pendingDesktop: (() => Promise<void>) | undefined;
   #error: ReleaseError | undefined;
   #controller = new AbortController();
   #stopped = false;
@@ -44,8 +47,14 @@ export class ReleasePull {
       timer.cancel();
       this.#stopped = true;
       this.#controller.abort();
-      await this.#flight;
+      await this.settled();
     };
+  }
+
+  /** Shutdown waits for both workers, while check() waits only for hub and node binaries. */
+  async settled(): Promise<void> {
+    await this.#flight;
+    await this.#desktopFlight;
   }
 
   async replaceToken(token: string) {
@@ -67,10 +76,11 @@ export class ReleasePull {
   downloads(scheduler: Scheduler): ReleaseStore {
     const { catalog, current } = this.options;
     return {
+      clientRelease: (version) => catalog.clientRelease(version),
       readFile: (file) => catalog.store.readFile(file),
       openDownload: async (file) => {
         const cached = await catalog.store.openDownload(file);
-        if (cached || file.version !== current) return cached;
+        if (cached || isDesktopFile(file.file) || file.version !== current) return cached;
         if (!this.#checked.has(file.target) || this.options.now() - this.#last >= RELEASE_THROTTLE_MS) this.#requested.add(file.target);
         // Bound this HTTP wait even when the shared check fetches several assets. Other waiters still need the pull.
         const deadline = Promise.withResolvers<never>();
@@ -114,8 +124,9 @@ export class ReleasePull {
       this.#recordCheck(requested);
       this.#last = now();
       let error: ReleaseError | undefined;
+      let desktop: (() => Promise<void>) | undefined;
       try {
-        await this.#pull(signal, requested);
+        desktop = await this.#pull(signal, requested);
       } catch (cause) {
         error = { name: "release_check_failed", reason: cause instanceof ReleaseFailure ? cause.reason : "network" };
       }
@@ -127,7 +138,21 @@ export class ReleasePull {
       if (publish) {
         await changed().catch((cause) => log.error("release_publish_failed", { error: errorCodeForLog(cause, cause instanceof Error ? cause.message : undefined) }));
       }
+      if (desktop && !signal.aborted) {
+        // Publish binaries first. While a ZIP downloads, keep only the newest follow-up check.
+        this.#pendingDesktop = desktop;
+        this.#desktopFlight ??= this.#drainDesktop();
+      }
     } while (!this.#stopped && (this.#requested.size || this.#force));
+  }
+
+  async #drainDesktop() {
+    while (this.#pendingDesktop) {
+      const next = this.#pendingDesktop;
+      this.#pendingDesktop = undefined;
+      await next().catch(() => this.options.log.warn("desktop_check_failed", { version: this.options.current }));
+    }
+    this.#desktopFlight = undefined;
   }
 
   async #pull(signal: AbortSignal, requested: Set<ReleaseTarget>) {
@@ -141,18 +166,35 @@ export class ReleasePull {
     }
     // Installation precedes node registration. Include that platform if Update All is already available.
     for (const target of requested) targets.add(target);
-    if (latest.version === current) return this.#stage(latest, targets);
+    const same = latest.version === current;
+    const newer = compareVersions(latest.version, current) > 0 && compareVersions(latest.version, catalog.available(current)?.version ?? current) >= 0;
+    let running = same ? latest : undefined;
     try {
-      if (compareVersions(latest.version, current) > 0 && compareVersions(latest.version, catalog.available(current)?.version ?? current) >= 0) {
-        await this.#stage(latest, targets);
-      }
+      if (same || newer) await this.#stage(latest, targets);
     } finally {
       // A broken newer bundle must not prevent installation from a valid current tag.
-      if (requested.size && !signal.aborted) await this.#stage(await client.release(current), requested);
+      if (!same && requested.size && !signal.aborted) {
+        running = await client.release(current);
+        await this.#stage(running, requested);
+      }
+    }
+    return async () => {
+      if (signal.aborted || !(await this.options.hasMacDesktop())) return;
+      if (!catalog.clientRelease(current)?.desktop && !signal.aborted) await this.#desktop(current, () => running ?? client.release(current));
+      if (newer && !signal.aborted) await this.#desktop(latest.version, () => latest);
+    };
+  }
+
+  async #desktop(version: string, resolve: () => RemoteRelease | Promise<RemoteRelease>) {
+    try {
+      const { desktop } = await resolve();
+      if (desktop) await this.options.catalog.importDesktop(version, desktop);
+    } catch {
+      this.options.log.warn("desktop_release_failed", { version });
     }
   }
 
-  async #stage(release: ReleaseStore & { version: string; hasSsh(target: ReleaseTarget): boolean }, targets: Set<ReleaseTarget>) {
+  async #stage(release: RemoteRelease, targets: Set<ReleaseTarget>) {
     const { catalog } = this.options;
     const missing: ReleaseTarget[] = [];
     for (const target of targets) if (!(await catalog.has(release.version, target, release.hasSsh(target)))) missing.push(target);

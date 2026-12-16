@@ -42,6 +42,7 @@ const version = "1.2.3";
 const sha = "a".repeat(40);
 const repo = "owner/repository";
 const name = "Signed image";
+const update = `Cove-${version}-arm64.zip`;
 let dir: string;
 
 beforeEach(() => {
@@ -236,12 +237,39 @@ test("the hub image build verifies the notices before including them in the Dock
   expect(existsSync(bundled)).toBe(false);
 });
 
+test("only the two release signing steps read the Ed25519 key and the Mac step signs the packaged bytes", () => {
+  const readers = Object.entries(jobs).flatMap(([key, job]) => job.steps.filter((step) => step.env?.COVE_RELEASE_SIGNING_KEY).map((step) => [key, job.environment, step.run]));
+  expect(readers).toEqual([
+    ["backend", "release", 'bash scripts/release/with-key.sh bun run backend:dist --dry-run "$RUNNER_TEMP/backend/assets" --version "$COVE_APP_VERSION"'],
+    ["mac", "release", "bash scripts/release/with-key.sh bun --conditions=source scripts/release/sign-zip.ts"],
+  ]);
+  const sign = jobs.mac.steps.findIndex((step) => step.run?.includes("sign-zip.ts"));
+  expect(sign).toBeGreaterThan(jobs.mac.steps.findIndex((step) => step.id === "package"));
+  expect(sign).toBeLessThan(jobs.mac.steps.findIndex((step) => step.run?.includes("shasum")));
+  expect(jobs.mac.steps[sign]?.env?.ZIP_PATH).toBe(`\${{ steps.package.outputs.zip }}`);
+  for (const tool of ["mktemp", "rm"]) symlinkSync(Bun.which(tool)!, join(dir, tool));
+  rmSync(join(dir, "bun"));
+  symlinkSync(process.execPath, join(dir, "bun"));
+  const signer = releaseSigner({ HOME: dir });
+  const zip = join(dir, update);
+  writeFileSync(zip, "verified");
+  expect(run("mac", "sign-zip.ts", { ZIP_PATH: zip })).not.toBe(0);
+  const key = readFileSync(join(dir, ".config/cove/release-ed25519.pem"), "utf8");
+  const signed = runShell("mac", "sign-zip.ts", { ZIP_PATH: zip, COVE_RELEASE_SIGNING_KEY: key });
+  expect(signed.exitCode).toBe(0);
+  expect(readFileSync(`${zip}.sshsig`, "utf8")).toBe(signer.signSsh(createHash("sha256").update("verified").digest()));
+  expect(readdirSync(dir).filter((file) => file.startsWith("signing-"))).toEqual([]);
+});
+
 function macAssets() {
   const dest = join(dir, "custom build directory");
   mkdirSync(dest, { recursive: true });
   const path = join(dest, `${name}.dmg`);
   writeFileSync(path, "stapled");
-  expect(run("mac", "shasum", { DMG_PATH: path })).toBe(0);
+  const zip = join(dest, update);
+  writeFileSync(zip, "verified");
+  writeFileSync(`${zip}.sshsig`, "signature");
+  expect(run("mac", "shasum", { DMG_PATH: path, ZIP_PATH: zip })).toBe(0);
   return join(dir, "mac", `${name}.dmg`);
 }
 
@@ -277,7 +305,7 @@ test.each([true, false])("publishing uploads exactly the selected assets and mat
   writeFileSync(join(assets, "unlisted.dmg"), "outside the backend manifest");
   if (mac) {
     macAssets();
-    expected.push(`${name}.dmg`, `${name}.dmg.sha256`);
+    expected.push(`${name}.dmg`, `${name}.dmg.sha256`, update, `${update}.sshsig`);
   }
   const env = { INCLUDE_MAC: String(mac) };
   expect(run("publish", "matching-refs", env)).toBe(0);
@@ -289,7 +317,8 @@ test.each([true, false])("publishing uploads exactly the selected assets and mat
   expect(args.slice(-2)).toEqual(["--notes-file", join(dir, "notes.md")]);
   const notes = readFileSync(join(dir, "notes.md"), "utf8").trim();
   if (mac) {
-    expect(notes).toBe(`Cove ${version} · hub, node and Mac (Apple silicon) · iOS on internal TestFlight, build 1000.42.1`);
+    expect(notes).toContain(`Cove ${version} · hub, node and Mac (Apple silicon) · iOS on internal TestFlight, build 1000.42.1`);
+    expect(notes).toContain("0.1.3 or earlier");
   } else {
     expect(notes).toContain(`Cove ${version} · hub and node · iOS on internal TestFlight, build 1000.42.1`);
     expect(notes).toContain("This release has no Mac app.");
@@ -302,7 +331,13 @@ test("a release with the Mac app requires one intact DMG and its checksum", () =
   expect(run("publish", "matching-refs")).not.toBe(0);
   const dmg = macAssets();
   expect(run("publish", "matching-refs", { INCLUDE_MAC: "" })).not.toBe(0);
-  for (const extra of ["other.dmg", "other.dmg.sha256"]) {
+  for (const missing of [update, `${update}.sshsig`]) {
+    const file = join(dir, "mac", missing);
+    rmSync(file);
+    expect(run("publish", "matching-refs")).not.toBe(0);
+    writeFileSync(file, "restored");
+  }
+  for (const extra of ["other.dmg", "other.dmg.sha256", "other.zip", "other.zip.sshsig"]) {
     const file = join(dir, "mac", extra);
     writeFileSync(file, "unexpected");
     expect(run("publish", "matching-refs")).not.toBe(0);

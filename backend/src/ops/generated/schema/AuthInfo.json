@@ -48,6 +48,9 @@
         "ios"
       ]
     },
+    "latest_client": {
+      "$ref": "LatestClient.json"
+    },
     "setup_done": {
       "type": "boolean"
     }

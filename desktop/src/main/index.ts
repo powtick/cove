@@ -1,28 +1,31 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONNECT_LINK_SCHEME } from "@cove/backend/ops";
-import { app, BrowserWindow, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, powerMonitor, shell, systemPreferences } from "electron";
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, powerMonitor, shell, systemPreferences } from "electron";
 import tokens from "../../../design/tokens/tokens.json";
 import { CHANNEL, type NoticeTarget, type WindowAction } from "../shared/bridge";
 import { runDetached, setDetachedErrorSink } from "../shared/detached";
 import { accelerator, type Command } from "../shared/shortcuts";
 import strings from "../shared/strings.json";
+import { UPDATES_ENABLED } from "../shared/version";
 import { clampZoom, stepZoom, type ZoomMove } from "../shared/zoom";
 import { systemClock } from "./clock";
 import { RENDERER_DEV_URL } from "./config";
 import type { Hub } from "./hub";
 import { isAppPage, startHub } from "./hub-app";
 import { IdleWatch } from "./idle";
-import { handleHubIpc } from "./ipc";
+import { handleHubIpc, handleUpdateIpc } from "./ipc";
 import { logFailure } from "./log";
 import { PageInbox } from "./page-inbox";
 import { QuickLook } from "./preview";
+import { AppUpdater } from "./update";
 
 // The renderer starts in the dark theme; paint the window the same color before it loads so it never flashes white.
 const BACKGROUND = tokens.color.dark.win;
 
 let main: BrowserWindow | null = null;
 let hub: Hub | null = null;
+let updates: AppUpdater | undefined;
 /** cove:// links and clicked notifications, for the page in the window (kept while there is none, or it loads). */
 const inbox = new PageInbox();
 const preview = new QuickLook();
@@ -264,7 +267,17 @@ async function handleIpc(): Promise<void> {
     app.setLoginItemSettings({ openAtLogin: on });
   });
   ipcMain.handle(CHANNEL.accent, () => accentColor());
-  hub = await startHub(() => main, openNotice);
+  updates = new AppUpdater({
+    clock: systemClock,
+    enabled: UPDATES_ENABLED && app.isPackaged && process.platform === "darwin" && process.arch === "arm64",
+    installed: app.getVersion(),
+    executable: process.execPath,
+    userData: app.getPath("userData"),
+    native: autoUpdater,
+    emit: (state) => main?.webContents.send(CHANNEL.updateState, state),
+  });
+  handleUpdateIpc(ipcMain, updates, isAppPage);
+  hub = await startHub(() => main, openNotice, updates);
   handleHubIpc(
     ipcMain,
     hub,
@@ -303,10 +316,14 @@ runDetached(
   }),
 );
 
-app.on("before-quit", () => {
+function stopServices(): void {
   idle.stop();
-  hub?.closeAll();
-});
+  updates?.stop();
+  hub?.stop();
+}
+
+if (UPDATES_ENABLED) autoUpdater.on("before-quit-for-update", stopServices);
+app.on("before-quit", stopServices);
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

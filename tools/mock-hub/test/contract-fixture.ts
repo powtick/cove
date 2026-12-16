@@ -5,6 +5,7 @@ import {
   type Actor,
   agent,
   backup,
+  clientRelease,
   deviceName,
   domainName,
   ids,
@@ -221,6 +222,7 @@ export function seedMock(state: MockState, seed: Seed): void {
     backup: { ...state.domain.backup, running: isVariant(seed, "backup_running") },
     update: isVariant(seed, "no_update") ? {} : { available: { version: newerVersion } },
   };
+  state.latestClient = clientRelease(state.domain.hub_version);
   const clients = seedClients(state);
   seedDevices(state, seed, clients);
   seedSessions(state, seed);

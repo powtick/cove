@@ -6,8 +6,10 @@
     { "path": "backend/src/shared/constants.ts", "why": "values shared across the repository" },
     { "path": "backend/src/shared/launch-env.ts", "why": "filters an inherited environment using an agent's launch profile" },
     { "path": "backend/src/shared/schemas/", "why": "zod schemas of node and hub messages" },
+    { "path": "desktop/src/main/update-state.ts", "why": "client release selection and verified download state" },
     { "path": "backend/src/shared/version.ts", "why": "comparing release versions" },
-    { "path": "backend/src/shared/release.ts", "why": "release targets and the paths of release files" },
+    { "path": "backend/src/shared/release.ts", "why": "release platform names and exports" },
+    { "path": "backend/src/shared/release-path.ts", "why": "release targets and the paths of release files" },
     { "path": "backend/src/shared/release-ssh.ts", "why": "OpenSSH SSHSIG v1 encoding for signing and verifying release binaries" },
     { "path": "backend/src/hub/db/repos/notification-model.ts", "why": "notification and recipient data and occurrence receipt keys" },
     { "path": "backend/src/hub/modules/push/policy.ts", "why": "notification classification, revisions, presence and delivery routing with injected identity and time" },
@@ -51,5 +53,5 @@
     { "path": "backend/src/cli/validate.ts", "why": "validates parsed calls against the ops table and CLI ABP whitelist" },
     { "path": "backend/src/cli/wait.ts", "why": "wait state machine over the session list, with time and calls injected" }
   ],
-  "packages": ["zod", "@agent-bridge/*"]
+  "packages": ["zod", "@agent-bridge/*", "@cove/backend/release"]
 }

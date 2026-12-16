@@ -62,17 +62,21 @@ export function releaseSigner(env: NodeJS.ProcessEnv) {
   const key = privateKey(env);
   const publicKey = createPublicKey(key);
   const spki = publicKey.export({ format: "der", type: "spki" }).toString("base64");
+  function signSsh(sha256: Uint8Array) {
+    const message = sshReleaseMessage(sha256);
+    const signature = sign(null, message, key);
+    if (!verify(null, message, publicKey, signature)) throw new Error("OpenSSH signature verification failed.");
+    return sshReleaseSignature(spki, signature);
+  }
   return {
     spki,
+    signSsh,
     signBinary(directory: string) {
       const binary = readFileSync(join(directory, RELEASE_BINARY));
       const file = join(directory, RELEASE_SIGNATURE);
       writeFileSync(file, sign(null, binary, key), { flag: "wx" });
       if (!verify(null, binary, publicKey, readFileSync(file))) throw new Error(`Release verification failed for ${directory}.`);
-      const message = sshReleaseMessage(createHash("sha256").update(binary).digest());
-      const signature = sign(null, message, key);
-      if (!verify(null, message, publicKey, signature)) throw new Error(`OpenSSH signature failed for ${directory}.`);
-      writeFileSync(join(directory, RELEASE_SSH_SIGNATURE), sshReleaseSignature(spki, signature), { flag: "wx" });
+      writeFileSync(join(directory, RELEASE_SSH_SIGNATURE), signSsh(createHash("sha256").update(binary).digest()), { flag: "wx" });
     },
   };
 }

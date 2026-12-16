@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { generateKeyPairSync, verify } from "node:crypto";
 import { APP_NAME, NOTICES } from "./common.js";
 import { type ApiRequest, destination, distribute, token } from "./connect.js";
-import { checkEntitlements, checkInfo, checkService, exportOptions, iosMode, uploadArchive } from "./ios.js";
+import { archiveArgs, checkEntitlements, checkInfo, checkService, exportOptions, iosMode, uploadArchive } from "./ios.js";
 import { projectText, readProject, xcodeSettings } from "./xcode.js";
 
 const bundleId = "org.example.cove";
@@ -33,6 +33,15 @@ test("archives and simulator builds pass only the team and app ID as Xcode setti
   expect(Bun.YAML.parse(projectText())).not.toHaveProperty("configFiles");
 });
 
+test("TestFlight archives include the distribution setting and local checks leave it empty", () => {
+  const build = { bundleId, version, number: "6", xcodeArgs: [], team: "TEAM" };
+  for (const args of [[], ["--archive", "/tmp/ios"], ["--check"]]) {
+    const mode = iosMode(args).kind;
+    const flags = archiveArgs("Cove.xcarchive", { ...build, mode });
+    expect(flags.filter((arg) => arg.startsWith("COVE_DISTRIBUTION="))).toEqual(mode === "check" ? [] : ["COVE_DISTRIBUTION=testflight"]);
+  }
+});
+
 test("an automatic upload preserves the verified archive's version and build number", () => {
   const spec = projectText();
   expect(readProject(spec).deploymentTarget).toMatch(/^\d+\.\d+$/);
@@ -52,6 +61,7 @@ test("inspect the archived plist, including its compiled icon, encryption declar
   const info = {
     CFBundleIdentifier: bundleId,
     CFBundleDisplayName: "Cove",
+    CoveDistribution: "testflight",
     CFBundleShortVersionString: version,
     CFBundleVersion: "6",
     CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: "AppIcon", CFBundleIconFiles: ["AppIcon60x60"] } },
@@ -59,8 +69,11 @@ test("inspect the archived plist, including its compiled icon, encryption declar
     NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
     NSLocalNetworkUsageDescription: "LAN",
   };
-  const build = { bundleId, version, number: "6" };
+  const build = { bundleId, version, number: "6", mode: iosMode(["--upload", "/tmp/ios"]).kind };
   expect(() => checkInfo(info, build)).not.toThrow();
+  expect(() => checkInfo({ ...info, CoveDistribution: "" }, build)).toThrow("CoveDistribution");
+  expect(() => checkInfo({ ...info, CoveDistribution: "" }, { ...build, mode: "check" })).not.toThrow();
+  expect(() => checkInfo(info, { ...build, mode: "check" })).toThrow("CoveDistribution");
   for (const field of Object.keys(info)) expect(() => checkInfo({ ...info, [field]: undefined }, build)).toThrow();
   expect(() => checkInfo({ ...info, ITSAppUsesNonExemptEncryption: true }, build)).toThrow();
   expect(() => checkInfo(info, { ...build, number: "7" })).toThrow();

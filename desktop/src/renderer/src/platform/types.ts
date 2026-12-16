@@ -4,7 +4,7 @@
  * the PWA). A capability that is false hides its entry point instead of showing a dead control.
  */
 
-import type { NoticeTarget } from "../../../shared/bridge";
+import type { NoticeTarget, UpdateBridge } from "../../../shared/bridge";
 import type { Command, Host } from "../../../shared/shortcuts";
 import type { ZoomMove } from "../../../shared/zoom";
 
@@ -30,6 +30,7 @@ export interface Platform {
   /** A browser standing in for the Electron host (dev preview): draws placeholder window controls. */
   readonly preview: boolean;
   readonly capabilities: Capabilities;
+  readonly update: UpdateBridge;
   windowAction(action: "close" | "minimize" | "zoom"): void;
   moveZoom(move: ZoomMove): void;
   /** Whether the native View menu can return or go forward in this module. */

@@ -22,9 +22,18 @@ case "$INCLUDE_MAC" in
       echo "Expected one Mac DMG and one checksum" >&2
       exit 1
     fi
+    updates=(*.zip)
+    signatures=(*.sshsig)
+    zip="Cove-$COVE_APP_VERSION-arm64.zip"
+    if (( ${#updates[@]} != 1 || ${#signatures[@]} != 1 )) || [[ ! -s "$zip" || ! -s "$zip.sshsig" ]]; then
+      echo "Expected one Mac update zip and its OpenSSH signature for $COVE_APP_VERSION" >&2
+      exit 1
+    fi
     sha256sum --check "${images[0]}.sha256"
-    assets+=("$PWD/${images[0]}" "$PWD/${images[0]}.sha256")
-    notes="Cove $COVE_APP_VERSION · hub, node and Mac (Apple silicon) · $ios"
+    assets+=("$PWD/${images[0]}" "$PWD/${images[0]}.sha256" "$PWD/$zip" "$PWD/$zip.sshsig")
+    notes="Cove $COVE_APP_VERSION · hub, node and Mac (Apple silicon) · $ios
+
+If you run Cove 0.1.3 or earlier, install the Mac app from this DMG once and upgrade your hub to use in-app updates."
     ;;
   false)
     readme="https://github.com/$GITHUB_REPOSITORY/blob/v$COVE_APP_VERSION/README.md#build-from-source"

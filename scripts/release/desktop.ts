@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONNECT_LINK_SCHEME } from "@cove/backend/ops";
+import { desktopAsset } from "@cove/backend/release";
 import { z } from "zod";
 import { appBuild } from "./app-version.js";
 import { publishDesktop, verifyAppNotices, withBuildDirectory } from "./artifacts.js";
@@ -80,7 +81,7 @@ export function notaryAuth(settings: Settings, home?: string): string[] | undefi
   return key && ["--key", key.path, "--key-id", key.id, "--issuer", key.issuer];
 }
 
-export function notarize(dmg: string, app: string, auth: string[], execute = run): void {
+export function notarizeAndZip(dmg: string, app: string, auth: string[], zip: string, check: string, execute = run): void {
   // Apple issues a ticket for the outer image and for the app inside it in a single submission.
   console.log("Waiting for Apple notarization…");
   const output = execute("xcrun", ["notarytool", "submit", dmg, ...auth, "--wait", "--output-format", "json"], { capture: "tee" });
@@ -90,6 +91,13 @@ export function notarize(dmg: string, app: string, auth: string[], execute = run
     execute("xcrun", ["stapler", "validate", artifact]);
   }
   execute("spctl", ["--assess", "--type", "execute", "--verbose", app]);
+  // A builder zip would precede stapling. Check the actual bundle Squirrel will unpack.
+  execute("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", app, zip]);
+  execute("ditto", ["-x", "-k", zip, check]);
+  const copy = join(check, `${APP_NAME}.app`);
+  execute("codesign", ["--verify", "--deep", "--strict", copy]);
+  execute("xcrun", ["stapler", "validate", copy]);
+  execute("spctl", ["--assess", "--type", "execute", "--verbose", copy]);
 }
 
 type Mode = { kind: "local" } | { kind: "sign-only" } | { kind: "release"; auth: string[] };
@@ -110,9 +118,10 @@ export function parseMode(args: string[], settings: Settings): Mode {
 
 export function outputPlan(version: string, number: string, kind: Mode["kind"]) {
   const suffix = suffixes[kind];
-  const name = kind === "release" ? `${APP_NAME}-${version}-arm64` : `${APP_NAME}-${version}-${number}-arm64${suffix}`;
+  const release = kind === "release";
+  const name = release ? `${APP_NAME}-${version}-arm64` : `${APP_NAME}-${version}-${number}-arm64${suffix}`;
   const output = join(desktop, "dist", name);
-  return { name, output, pending: `${output}.pending` };
+  return { name, output, pending: `${output}.pending`, updates: release };
 }
 
 function build(mode: Mode, settings: Settings): Promise<void> {
@@ -125,7 +134,7 @@ function build(mode: Mode, settings: Settings): Promise<void> {
   const keychain = local ? undefined : Bun.env.CSC_KEYCHAIN;
   const identity = local ? "-" : signingIdentity(settings, keychain);
   if (local) console.warn(localWarning);
-  const { name, output, pending } = outputPlan(version, number, mode.kind);
+  const { name, output, pending, updates } = outputPlan(version, number, mode.kind);
   return withBuildDirectory(pending, (work) => {
     const staged = join(work, "out");
     const dir = join(work, "bundle");
@@ -134,7 +143,7 @@ function build(mode: Mode, settings: Settings): Promise<void> {
     const plist = join(dir, "entitlements.plist");
     writePlist(plist, entitlements(local));
 
-    run("bun", ["run", "build", "--outDir", staged], { cwd: desktop });
+    run("bun", ["run", "build", "--outDir", staged], { cwd: desktop, env: { ...Bun.env, COVE_UPDATES: String(updates) } });
     // Give the staged app its own entry point and name, independent of the workspace package.
     writeFileSync(join(staged, "package.json"), JSON.stringify({ name: "cove", productName: APP_NAME, author: APP_NAME, version, description, type, main: "main/index.js" }));
     writeFileSync(
@@ -175,9 +184,12 @@ function build(mode: Mode, settings: Settings): Promise<void> {
     run("codesign", ["--verify", "--deep", "--strict", app]);
     run("codesign", ["--sign", identity, ...(keychain ? ["--keychain", keychain] : []), "--identifier", `${appId}.dmg`, ...(local ? [] : ["--timestamp"]), dmg]);
     run("codesign", ["--verify", "--strict", dmg]);
-    if (mode.kind === "release") notarize(dmg, app, mode.auth);
-    const publishedDmg = publishDesktop(dir, output);
-    if (mode.kind === "release" && Bun.env.GITHUB_ACTIONS === "true" && Bun.env.GITHUB_OUTPUT) appendFileSync(Bun.env.GITHUB_OUTPUT, `dmg=${publishedDmg}\n`);
+    const zip = desktopAsset(version);
+    if (mode.kind === "release") notarizeAndZip(dmg, app, mode.auth, join(dir, zip), join(work, "verify"), run);
+    const publishedDmg = publishDesktop(dir, output, mode.kind === "release" ? zip : undefined);
+    if (mode.kind === "release" && Bun.env.GITHUB_ACTIONS === "true" && Bun.env.GITHUB_OUTPUT) {
+      appendFileSync(Bun.env.GITHUB_OUTPUT, `dmg=${publishedDmg}\nzip=${join(output, zip)}\n`);
+    }
     if (mode.kind === "sign-only") console.warn("Developer ID signed, not notarized. For local verification only.");
     console.log(`${output}/mac-arm64/${APP_NAME}.app\n${publishedDmg}`);
   });

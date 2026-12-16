@@ -12,6 +12,7 @@ import {
   connectLink,
   type Device,
   HubModuleSchema,
+  LatestClientSchema,
   type NewWorktree,
   OPS,
   type OpName,
@@ -57,6 +58,7 @@ export const MockSetParamsSchema = z.object({
   api_max: z.int().min(1).optional(),
   min_desktop: z.string().min(1).optional(),
   min_ios: z.string().min(1).optional(),
+  latest_client: LatestClientSchema.nullable().optional(),
   setup_done: z.boolean().optional(),
   modules: z.array(HubModuleSchema).optional(),
 });
@@ -72,6 +74,7 @@ export function applyMockOverrides(state: MockState, params: MockSetParams): voi
   }
   if (params.min_desktop !== undefined) state.minClient = { ...state.minClient, desktop: params.min_desktop };
   if (params.min_ios !== undefined) state.minClient = { ...state.minClient, ios: params.min_ios };
+  if (params.latest_client !== undefined) state.latestClient = params.latest_client ?? undefined;
   if (params.setup_done !== undefined) state.setupDone = params.setup_done;
   if (params.modules !== undefined) state.modules = [...params.modules];
 }

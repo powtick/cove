@@ -9,6 +9,7 @@ import type {
   CoveWorkspace,
   Device,
   Domain,
+  LatestClient,
   NotifyPrefsSchema,
   Posted,
   Provider,
@@ -171,6 +172,7 @@ export interface MockState {
   /** The modules `_cove/hello` lists; the operations and routes of the others answer `module_disabled`. */
   modules: string[];
   minClient: { desktop: string; ios: string };
+  latestClient: LatestClient | undefined;
   setupDone: boolean;
   persistDir?: string;
   persistAuth?: () => void;
