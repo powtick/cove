@@ -163,7 +163,9 @@ describe("the screen", () => {
     expect(rewindSelection(screen("rewind-view"))).toEqual({ selected: "Reply with exactly: two" });
     expect(pickerOf(screen("model-picker"))?.rows.find((r) => r.current)?.label).toBe("GPT-6-Luna");
     // While a thread to fork or resume loads, the input box is drawn but takes nothing yet.
-    expect(parseScreen(edited("ready", [/^• pong$/, "  Forking session…"]))).toMatchObject({ input: { ready: false }, busy: true });
+    for (const action of ["Forking", "Resuming"]) {
+      expect(parseScreen(edited("ready", [/^• pong$/, `  ${action} session…`]))).toMatchObject({ input: { ready: false }, busy: true });
+    }
   });
 });
 
@@ -371,6 +373,8 @@ describe("answers", () => {
     const send = command(card);
     expect(acts(send.step(obs(wrapped)))).toEqual(["keys:y"]);
     expect(send.step(obs({ ...wrapped, lines: ["", ""] })).type).toBe("wait");
+    const startup = { ...wrapped, lines: [`  >_ OpenAI Codex (v${TESTED_VERSIONS.at(-1)})`, "     loading", "›", "  ? for shortcuts"] };
+    expect(send.step(obs(startup)).type).toBe("wait");
     expect(send.step(obs(screen("working"))).type).toBe("done");
   });
 
