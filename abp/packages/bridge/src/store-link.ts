@@ -11,7 +11,8 @@
  * - `store/read`: what the bridge reads back (raw records to decode again,
  *   events, the projection, the terminal log, the summary table).
  *
- * The aggregator pings the bridge's side when the link is quiet (`ping`).
+ * The aggregator sends `ping` after one interval without sending bytes on
+ * this link. It uses the control link's interval for the same host.
  * The link itself is the product's transport; the aggregator asks for it
  * like its other links (`link_open` with `kind: "store"`).
  */

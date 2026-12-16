@@ -9,7 +9,7 @@ import { ControlRequestError } from "../../src/node/hub-link/control.js";
 import { buildWsUrl } from "../../src/node/hub-link/links.js";
 import { constantTimeEqual, normalizeFingerprint, randomToken, sha256Hex } from "../../src/platform/crypto.js";
 import { readJsonFile, removeIfExists, writeJsonAtomic } from "../../src/shared/json-file.js";
-import { createLogger, errorCodeForLog } from "../../src/shared/log.js";
+import { closeReasonCode, createLogger, errorCodeForLog } from "../../src/shared/log.js";
 import { CliSocketRequestSchema, CliSocketResponseSchema } from "../../src/shared/schemas/index.js";
 import { FakeClock } from "./helpers.js";
 
@@ -26,6 +26,11 @@ afterEach(() => {
 });
 
 describe("shared/log", () => {
+  test("keeps the aggregator's host_unreachable close reason and drops free-form details", () => {
+    expect(closeReasonCode("host_unreachable")).toBe("host_unreachable");
+    expect(closeReasonCode("host_unreachable private detail")).toBe("closed");
+  });
+
   test("keeps secrets out of free-form error messages and diagnostic reasons", () => {
     const clock = new FakeClock(Date.UTC(2026, 11, 7, 1, 2, 3));
     const lines: string[] = [];

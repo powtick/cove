@@ -92,6 +92,7 @@ const ALLOWED_DIAGNOSTIC_CODES = new Set([
   "file_too_large",
   "forbidden",
   "heartbeat_timeout",
+  "host_unreachable",
   "hub_offline",
   "hub_restarting",
   "hub_requested",

@@ -35,9 +35,9 @@ Write each business rule in one place: put what can go in the hub in the hub (se
 | hub management commands → hub | Unix socket (directory 0700, socket 0600) | File permissions of the local system user | Private zod requests and replies, not on the TLS entry point |
 | CLI → node | Unix socket (600) | The running local session number / the device itself | CLI calls, which the node forwards to the hub with its verified identity |
 
-The hub's own aggregator connections answer ABP `ping`. Other requests from the aggregator receive `method_not_found`.
+The hub's own aggregator connections answer ABP `ping`. Other requests from the aggregator receive `method_not_found`. The aggregator sends [ABP heartbeats](../../abp/spec/protocol/wire.md#ping) independently on the node's bridge control link, each client's link and the store link, including while the node streams updates.
 
-Both ends log control connections as they come up and go down. The hub records aggregator client and link closures by connection ID and a fixed reason code (`ping_timeout`, `silent`, `upstream_removed`, etc.). Frames and free-form close messages stay out of the logs.
+Both ends log control connections as they come up and go down. The hub records aggregator client and link closures by connection ID and a fixed reason code (`ping_timeout`, `silent`, `upstream_removed`, etc.). When the aggregator loses the bridge control link, it closes that node's per-client links and the hub logs `host_unreachable` for each. Frames and free-form close messages stay out of the logs.
 
 **What goes over ABP, what over `_cove/*`, what over HTTP**:
 
