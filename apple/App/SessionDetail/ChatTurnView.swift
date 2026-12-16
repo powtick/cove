@@ -350,8 +350,8 @@ struct ChatTurnView: View {
     }
 }
 
-/// The last line while a turn runs (components §6“Running”): the running spinner, what it is doing and the time, with a
-/// highlight sweeping over the words (still, in `text2`, with Reduce Motion).
+/// The last line while a turn runs (components §6“Working”): what it is doing and the time, with a highlight sweeping
+/// over the words (still, in `text2`, with Reduce Motion).
 struct WorkingStatusRow: View {
     let detail: String?
     let sinceISO: String?
@@ -359,20 +359,17 @@ struct WorkingStatusRow: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             HStack(spacing: CoveTheme.Space.s1) {
-                StatusDotView(state: .running, size: CoveTheme.Size.dotSmall)
-                HStack(spacing: CoveTheme.Space.s1) {
-                    Text(detail.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Working"))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let sinceISO, !sinceISO.isEmpty {
-                        Text(TimeFormatter.runTimer(sinceISO: sinceISO, now: context.date))
-                            .monospacedDigit()
-                            .fixedSize()
-                    }
+                Text(detail.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Working"))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let sinceISO, !sinceISO.isEmpty {
+                    Text(TimeFormatter.runTimer(sinceISO: sinceISO, now: context.date))
+                        .monospacedDigit()
+                        .fixedSize()
                 }
-                .font(CoveTheme.Typography.body)
-                .coveShimmer()
             }
+            .font(CoveTheme.Typography.body)
+            .coveShimmer()
             .frame(minHeight: CoveTheme.Size.hit, alignment: .leading)
         }
     }

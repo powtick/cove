@@ -33,6 +33,7 @@ async def process(browser, base):
         await still(pg)
         line = pg.locator("[data-working]")
         assert await line.count() == 1
+        assert not await line.locator(".dot").count()
         assert await line.locator(".shimmer").inner_text() == doing
         assert await line.evaluate("e => e.lastElementChild.textContent.length > 0 && e.querySelector('.shimmer').clientHeight <= 25")
     await pg.evaluate(f"{ST}.openSession('s01')")

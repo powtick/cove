@@ -50,7 +50,7 @@ Classify first, then act:
 | Type | How to tell | What to do |
 |---|---|---|
 | Project rule | Clearly meant to apply everywhere, or the maintainer confirmed, when asked, that it applies generally | Change the matching spec clause. If it settles an open question, move the result to `docs/decisions.md`, remove the candidates from `docs/roadmap.md` and update the values in foundations, components or motion. Add what can be checked to `lint.py`, samples first |
-| Single screen | An adjustment to one screen or one state only | Change only that screen; leave the general clauses alone |
+| Single screen | An adjustment to one screen or one state only | Change only that screen; leave the general clauses alone unless the maintainer explicitly narrows a rule that was written globally |
 | Defect | The build disagrees with the spec, or is plainly wrong | Fix it and add a check that reproduces it; don't change the spec |
 
 Whatever the type, add a line at the top of "2. Correction log" in `design/README.md`, in the format that section gives: type, what is now true, which file and section changed, scope. End it with **Pending** if it isn't settled yet or its reason is inferred.
