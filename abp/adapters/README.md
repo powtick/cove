@@ -13,7 +13,7 @@ One package per agent. Each declares everything about its agent in a single `def
 
 For file edits, use the [diff blocks](../spec/protocol/timeline.md#tool-calls) of a tool call. Claude Code can supply a structured patch, agy supplies text fragments, and Codex can report several files in a single `exec` call. Each adapter uses the same path, change and bounded text fields.
 
-Claude Code uses task notifications with a task id to identify stopped tasks. A group stop marker has no task id. The decoder treats it, API routing metadata and model-only context attachments as bookkeeping.
+The Claude Code decoder identifies stopped tasks from task notifications with an id or successful `TaskStop` results. A group stop marker has no task id. The decoder treats it, API routing metadata and model-only context attachments as bookkeeping.
 
 Claude Code reports `Session.context.window_tokens` when the main prompt’s hook gives its context window size and its recorded reply gives token usage. Either one can arrive first.
 

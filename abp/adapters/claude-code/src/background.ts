@@ -25,6 +25,12 @@ export function launched(work: BackgroundWork, tool: { id: string; name: string;
   return true;
 }
 
+/** TaskStop can take a teammate name and return the resolved task id. */
+export function stoppedTaskId(input: JsonValue, result: JsonObject): string | undefined {
+  const request = obj(input);
+  return str(result.task_id) ?? str(request?.task_id) ?? str(request?.shell_id);
+}
+
 export function taskSnapshot(work: BackgroundWork, t: JsonObject, at: string): void {
   const id = str(t.id);
   if (!id) return;

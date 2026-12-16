@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { decoderName, recordObject, resolveProfile } from "@agent-bridge/adapter";
 import { blankSession, decodeSnapshot, World } from "@agent-bridge/conformance";
-import { base64Encode, type RawRecord, RawRecordSchema, rawRecordText, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
+import { base64Encode, type JsonObject, type RawRecord, RawRecordSchema, rawRecordText, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { ATTACHMENT_TYPES, claudeCode, commands, HOOK_EVENTS, history, LINE_TYPES, parseScreen, RECORD_WAIT_MS, SYSTEM_SUBTYPES } from "../src/index.js";
@@ -668,6 +668,135 @@ test("a synchronous Agent completed by PostToolUse alone keeps the hook's end ti
   const payload = { tool_name: "Agent", tool_use_id: "launch", tool_response: { agentId: "child", status: "completed" } };
   const snapshot = decode([{ seq: 1, channel: "hook", label: "PostToolUse", observed_at: at, data: { text: JSON.stringify(payload) } }]);
   expect(snapshot.session.state.subagents).toMatchObject([{ id: "child", status: "completed", ended_at: at }]);
+});
+
+describe("TaskStop", () => {
+  const at = "2026-12-16T05:43:37.000Z";
+
+  function running(scenario: string) {
+    const records = raw(scenario);
+    const prefix = records.slice(
+      0,
+      records.findIndex((r) => r.label === "Stop"),
+    );
+    const background = decode(prefix).session.state.background!;
+    return { prefix, background, task: background.tasks![0]! };
+  }
+
+  function transcript(prefix: RawRecord[], input: JsonObject, result: JsonObject | string, error?: string): RawRecord[] {
+    const seq = prefix.at(-1)!.seq;
+    const call = { type: "tool_use", id: "stop", name: "TaskStop", input };
+    const content = error ? `<tool_use_error>${error}</tool_use_error>` : JSON.stringify(result);
+    const block = { type: "tool_result", tool_use_id: call.id, content, ...(error && { is_error: true }) };
+    const assistant = { type: "assistant", message: { role: "assistant", content: [call] } };
+    const user = { type: "user", timestamp: at, message: { role: "user", content: [block] }, toolUseResult: result };
+    return [
+      ...prefix,
+      { seq: seq + 1, channel: "transcript", observed_at: at, data: { text: JSON.stringify(assistant) } },
+      { seq: seq + 2, channel: "transcript", observed_at: at, data: { text: JSON.stringify(user) } },
+    ];
+  }
+
+  function postToolUse(prefix: RawRecord[], input: JsonObject, result: JsonObject): RawRecord {
+    const payload = { tool_name: "TaskStop", tool_use_id: "stop", tool_input: input, tool_response: result };
+    return { seq: prefix.at(-1)!.seq + 1, channel: "hook", label: "PostToolUse", observed_at: "2026-12-16T05:43:36.900Z", data: { text: JSON.stringify(payload) } };
+  }
+
+  test("the transcript cancels only the named shell without a notification", () => {
+    const { prefix, background, task } = running("background-stop");
+    const result = { message: `Successfully stopped task: ${task.id} (${task.command})`, task_id: task.id, task_type: "local_bash", command: task.command! };
+    const snap = decode(transcript(prefix, { task_id: task.id }, result));
+    expect(snap.session.state.background).toEqual({
+      count: 1,
+      tasks: [background.tasks![1]!],
+      ended: [{ ...task, status: "cancelled", ended_at: at, stoppable: false }],
+    });
+    expect(snap.items.some((i) => i.body.type === "background_event")).toBe(false);
+  });
+
+  test("the result id takes precedence over the input when stopping a monitor", () => {
+    const { prefix, task } = running("monitor-start");
+    const snap = decode(transcript(prefix, { task_id: "alias" }, { task_id: task.id, task_type: "local_bash", command: task.command! }));
+    expect(snap.session.state.background).toMatchObject({ count: 0, tasks: [], ended: [{ id: task.id, kind: "monitor", status: "cancelled", ended_at: at, events: 0 }] });
+  });
+
+  test.each(["task_id", "shell_id"])("falls back to the input %s when the result omits the id", (key) => {
+    const { prefix, task } = running("background-stop");
+    const snap = decode(transcript(prefix, { [key]: task.id }, { message: `Task ${task.id} is stopped.` }));
+    expect(snap.session.state.background?.ended).toMatchObject([{ id: task.id, status: "cancelled" }]);
+  });
+
+  test("PostToolUse alone cancels the task and the later transcript preserves its end time", () => {
+    const { prefix, task } = running("background-stop");
+    const input = { task_id: task.id };
+    const result = { task_id: task.id, task_type: "local_bash" };
+    const hook = postToolUse(prefix, input, result);
+    const records = [...prefix, hook];
+    const stopped = decode(records).session.state.background;
+    expect(stopped).toMatchObject({ count: 1, ended: [{ id: task.id, status: "cancelled", ended_at: hook.observed_at }] });
+    expect(decode(transcript(records, input, result)).session.state.background).toEqual(stopped);
+  });
+
+  test("a later PostToolUse preserves the cancellation recorded by the transcript", () => {
+    const { prefix, task } = running("background-stop");
+    const input = { task_id: task.id };
+    const result = { task_id: task.id, task_type: "local_bash" };
+    const records = transcript(prefix, input, result);
+    const stopped = decode(records).session.state.background;
+    expect(stopped).toMatchObject({ count: 1, ended: [{ id: task.id, status: "cancelled", ended_at: at }] });
+    const hook = { ...postToolUse(records, input, result), observed_at: "2026-12-16T05:43:37.100Z" };
+    expect(decode([...records, hook]).session.state.background).toEqual(stopped);
+  });
+
+  test("failed calls and unstructured results leave the task running", () => {
+    const { prefix, background, task } = running("background-stop");
+    const input = { task_id: task.id };
+    const error = `No task found with ID: ${task.id}`;
+    expect(decode(transcript(prefix, input, `Error: ${error}`, error)).session.state.background).toEqual(background);
+    expect(decode(transcript(prefix, input, { task_id: task.id }, error)).session.state.background).toEqual(background);
+    expect(decode(transcript(prefix, input, `Successfully stopped task: ${task.id}`)).session.state.background).toEqual(background);
+    const failure = { ...postToolUse(prefix, input, { task_id: task.id }), label: "PostToolUseFailure" };
+    expect(decode([...prefix, failure]).session.state.background).toEqual(background);
+  });
+
+  test("unknown and already ended ids leave the other shell and history alone", () => {
+    const records = raw("background-stop");
+    const prefix = records.slice(0, records.findIndex((r) => rawRecordText(r)?.includes("<status>killed</status>")) + 1);
+    const before = decode(prefix).session.state.background!;
+    for (const task_id of ["unknown", before.ended![0]!.id]) {
+      expect(decode(transcript(prefix, { task_id }, { task_id })).session.state.background).toEqual(before);
+    }
+  });
+
+  test("cancelling a child updates its launch and the session index", () => {
+    const { prefix, task } = running("subagent-stop");
+    const snap = decode(transcript(prefix, { task_id: task.id }, { task_id: task.id, task_type: "local_agent" }));
+    const child = { id: task.id, status: "cancelled", ended_at: at };
+    expect(snap.session.state.background).toMatchObject({ count: 0, tasks: [], ended: [child] });
+    expect(snap.session.state.subagents).toMatchObject([child]);
+    expect(snap.items.find((i) => i.id === task.tool_call)?.body).toMatchObject({ subagent: child });
+  });
+
+  test("a late result cannot change a completed child's status", () => {
+    const records = raw("subagent-message");
+    const before = decode(records).session.state;
+    const task_id = before.subagents![0]!.id;
+    const after = decode(transcript(records, { task_id }, { task_id, task_type: "local_agent" })).session.state;
+    expect(after.subagents).toEqual(before.subagents);
+    expect(after.background).toEqual(before.background);
+  });
+
+  test("the transcript for a stop already seen by hook cannot cancel a resumed child", () => {
+    const { prefix, task } = running("subagent-stop");
+    const input = { task_id: task.id };
+    const result = { task_id: task.id, task_type: "local_agent" };
+    const hook = postToolUse(prefix, input, result);
+    const start = prefix.find((r) => r.label === "SubagentStart")!;
+    const resume = { ...start, seq: hook.seq + 1, observed_at: "2026-12-16T05:43:36.950Z" };
+    const snap = decode(transcript([...prefix, hook, resume], input, result));
+    expect(snap.session.state.subagents).toMatchObject([{ id: task.id, status: "running", started_at: resume.observed_at }]);
+    expect(snap.session.state.background?.tasks).toMatchObject([{ id: task.id, status: "running" }]);
+  });
 });
 
 describe("background recordings", () => {
