@@ -207,7 +207,7 @@ async function bootUpdates({ options, paths, hub, machine, db }: BootContext, ke
       releaseKey: RELEASE_SPKI,
       update: {
         releasePull: pull,
-        releases: pull?.downloads() ?? catalog.store,
+        releases: pull?.downloads(machine.scheduler) ?? catalog.store,
         releasePublicKeyPem: RELEASE_PUBLIC_KEY,
         availableUpdate: () => catalog.available(hub.version),
         upgradeHub: (version: string) => prepareTrial({ bin: paths.bin, store: catalog.store, publicKeyPem: RELEASE_PUBLIC_KEY, version, target, runner: machine.runner }),

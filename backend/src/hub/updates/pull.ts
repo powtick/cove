@@ -1,7 +1,7 @@
 // A single background check per hub. Device reads never wait for HTTP or a signature check.
 import type { ReleaseError } from "../../ops/index.js";
 import type { Scheduler } from "../../platform/clock.js";
-import { RELEASE_INTERVAL_MS, RELEASE_THROTTLE_MS } from "../../shared/constants.js";
+import { RELEASE_DOWNLOAD_MS, RELEASE_INTERVAL_MS, RELEASE_THROTTLE_MS } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
 import { errorCodeForLog, type Logger } from "../../shared/log.js";
 import { compareVersions, type ReleaseTarget, releaseTarget } from "../../shared/release.js";
@@ -28,7 +28,8 @@ export class ReleasePull {
   #controller = new AbortController();
   #stopped = false;
   #requested = new Set<ReleaseTarget>();
-  #checked = new Set<ReleaseTarget>();
+  // A shared check may drain several batches. Keep each platform's failure through the throttle window.
+  #checked = new Map<ReleaseTarget, ReleaseError["reason"] | undefined>();
 
   constructor(private readonly options: PullOptions) {}
 
@@ -63,7 +64,7 @@ export class ReleasePull {
   }
 
   // Only an install of the running version may request a new platform.
-  downloads(): ReleaseStore {
+  downloads(scheduler: Scheduler): ReleaseStore {
     const { catalog, current } = this.options;
     return {
       readFile: (file) => catalog.store.readFile(file),
@@ -71,8 +72,18 @@ export class ReleasePull {
         const cached = await catalog.store.openDownload(file);
         if (cached || file.version !== current) return cached;
         if (!this.#checked.has(file.target) || this.options.now() - this.#last >= RELEASE_THROTTLE_MS) this.#requested.add(file.target);
-        await this.check();
-        return catalog.store.openDownload(file);
+        // Bound this HTTP wait even when the shared check fetches several assets. Other waiters still need the pull.
+        const deadline = Promise.withResolvers<never>();
+        const timer = scheduler.scheduleOnce(() => deadline.reject(new ReleaseFailure("network")), RELEASE_DOWNLOAD_MS);
+        try {
+          await Promise.race([this.check(), deadline.promise]);
+        } finally {
+          timer.cancel();
+        }
+        const downloaded = await catalog.store.openDownload(file);
+        const reason = this.#checked.get(file.target);
+        if (!downloaded && reason) throw new ReleaseFailure(reason);
+        return downloaded;
       },
     };
   }
@@ -87,6 +98,10 @@ export class ReleasePull {
     return this.#flight;
   }
 
+  #recordCheck(targets: Set<ReleaseTarget>, reason?: ReleaseError["reason"]) {
+    for (const target of targets) this.#checked.set(target, reason);
+  }
+
   async #drain() {
     do {
       const { log, now, changed, catalog, current } = this.options;
@@ -96,7 +111,7 @@ export class ReleasePull {
       const requested = this.#requested;
       this.#requested = new Set();
       if (now() - this.#last >= RELEASE_THROTTLE_MS) this.#checked.clear();
-      for (const target of requested) this.#checked.add(target);
+      this.#recordCheck(requested);
       this.#last = now();
       let error: ReleaseError | undefined;
       try {
@@ -105,6 +120,7 @@ export class ReleasePull {
         error = { name: "release_check_failed", reason: cause instanceof ReleaseFailure ? cause.reason : "network" };
       }
       if (signal.aborted) continue;
+      this.#recordCheck(requested, error?.reason);
       const publish = this.#error?.reason !== error?.reason || previous !== catalog.available(current)?.version;
       this.#error = error;
       if (error) log.warn(error.name, { reason: error.reason });

@@ -18,6 +18,8 @@ const MIB = 1024 * 1024;
 
 /** Port of the client WebSocket (`/abp`). */
 export const DEFAULT_PORT = 47600;
+/** Normal HTTP idle timeout, restored after waiting for a release. */
+export const HUB_IDLE_TIMEOUT_S = 10;
 export const RELEASE_REPOSITORY = "powtick/cove";
 export const RELEASE_API = "https://api.github.com";
 export const RELEASE_INTERVAL_MS = 6 * HOUR_MS;
