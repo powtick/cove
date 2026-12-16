@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.32",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A tool fails (a command that exits non-zero); the agent reports it.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27fa1-9812-7fe2-b20b-ab87e686dca4",
+  "notes": [
+    "API errors cannot be triggered on demand here: only a failing tool is recorded"
+  ]
+}

@@ -357,6 +357,37 @@ describe("background command results", () => {
   const logFile = "Log: file:///path/to/user/.system_generated/tasks/task-2.log";
   const finished = (body: string) => `Task id "${id}" finished with result:\n${body}\n\n${logFile}`;
 
+  test("a recorded large background failure settles from the preview without its tool hook", () => {
+    const records = raw("background-large-output");
+    const delivery = records.find((r) => r.channel === "transcript" && rawRecordText(r)?.includes("finished with result:"))!;
+    const message = JSON.parse(rawRecordText(delivery)!).content;
+    expect(message).toContain("The tool's output was truncated due to being too long.");
+    expect(message).toContain("Here is a preview with the middle of the output truncated:\nDuration:");
+    expect(message).toContain("Command exited with code 1.");
+
+    const active = records.slice(0, records.findIndex((r) => r.label === "Stop") + 1);
+    const task = decode(active).session.state.background!.tasks![0]!;
+    expect(task).toMatchObject({ kind: "shell", status: "running", command: "cat ready; seq 1 6000; false" });
+    // Deliver the actual system message in isolation so an earlier PostToolUse cannot hide a missed completion.
+    for (const sample of [[...active, delivery], records]) {
+      const { session, items } = decode(sample);
+      expect(session.state.background).toMatchObject({
+        count: 0,
+        tasks: [],
+        ended: [{ id: task.id, status: "failed", exit_code: 1, last_line: "6000", stoppable: false }],
+      });
+      expect(items.find((i) => i.id === task.tool_call)).toMatchObject({
+        final: true,
+        body: {
+          name: "run_command",
+          status: "failed",
+          content: [{ type: "command", exit_code: 1 }],
+          output: { text: expect.stringMatching(/^BEGIN\n1\n[\s\S]*<truncated [^>]+>[\s\S]*\n6000$/) },
+        },
+      });
+    }
+  });
+
   test("a truncated result keeps the preview and its last line", () => {
     expect(taskResult(finished(truncatedResult(1)))).toEqual({
       result: { exit_code: 1, output: preview },
@@ -488,13 +519,18 @@ test("an explicit system cancellation ends the child after denial, without an ex
 });
 
 test.each([
-  ["schedule-timer", "once", "2026-12-16T01:35:11.000Z"],
-  ["schedule-cron", "cron", "2026-12-16T01:40:00.000Z"],
-])("the native %s has its own tool kind and next fire time", (sc, mode, next) => {
+  ["schedule-timer", "once"],
+  ["schedule-cron", "cron"],
+])("the native %s has its own tool kind and next fire time", (sc, mode) => {
   const records = raw(sc);
   const snap = decode(records.slice(0, records.findIndex((r) => r.label === "Stop") + 1));
   const task = snap.session.state.background!.tasks![0]!;
-  expect(task).toMatchObject({ kind: "schedule", mode, next_fire_at: next });
+  const launch = records.find((r) => r.channel === "transcript" && rawRecordText(r)?.includes("Tool is running as a background task"))!;
+  const created = JSON.parse(rawRecordText(launch)!).created_at;
+  const start = Date.parse(created);
+  // The timer is relative to launch. The cron fires on the next five-minute boundary.
+  const next = mode === "once" ? start + 60_000 : (Math.floor(start / 300_000) + 1) * 300_000;
+  expect(task).toMatchObject({ kind: "schedule", mode, started_at: created, next_fire_at: new Date(next).toISOString() });
   expect(snap.items.find((i) => i.id === task.tool_call)?.body).toMatchObject({ kind: "schedule" });
   expect(task.events).toBeUndefined();
 });

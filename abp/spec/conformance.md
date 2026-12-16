@@ -74,7 +74,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 - ★ marks the scenarios needed by features that are new in phase 1 with this contract.
 - Permission scenarios are recorded with launch arguments that override the user's global allow rules, and only in a scratch directory.
 
-| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.177.4 | agy 1.5.31 |
+| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.177.4 | agy 1.5.32 |
 | --- | --- | --- | --- | --- | --- |
 | `prompt-and-answer` |  | One ordinary turn: a prompt and an answer | ✅ | ✅ | ✅ |
 | `tool-call` |  | The agent runs a command | ✅ | ✅ | ✅ |
@@ -90,7 +90,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `steer-long-tool` |  | Input added during a tool call longer than 15 seconds (check that acceptance allows a longer wait and that the item appears only when the input is merged) | ✅ a client's `session/steer` | ✅ | ✅ the input joins the running turn. The recorded command continues in the background after its 10 s wait and wakes a new turn when it finishes |
 | `todo-update` |  | The agent updates its to-do list (confirm the record shape before settling `Session.todos`) | ⚠️ only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (`TaskCreate`, `TaskUpdate`); `session.todos@1` only when the records show the tool, ABP does not set the variable (D49) | ⚠️ no `update_plan` tool offered to the model | ❌ no to-do tool |
 | `queue` |  | Another input sent while the agent works, delivered after the turn ends | ✅ a client's prompt held by the bridge during a turn without a tool call, sent after it | ✅ Tab | ✅ |
-| `interrupt` |  | A running turn interrupted | ✅ a client's `session/interrupt` | ✅ | ✅ Esc; OSC `idle`, no `Stop`, no record of the step |
+| `interrupt` |  | A running turn interrupted | ✅ a client's `session/interrupt` | ✅ | ✅ Esc, OSC `idle` and a `CANCELED` step without `Stop` |
 | `interrupt-with-background` |  | Interrupted while a background task runs | ✅ a client's `session/interrupt` | ✅ | ✅ |
 | `resume` |  | The same session continued after the agent exited | ✅ | ✅ | ✅ the first message waits until agy signed in (its hooks load then) |
 | `compaction` |  | Manual compaction | ✅ | ✅ | ✅ |
@@ -121,7 +121,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `rewind-remote` | ★ | A client rewinds one turn (preview, confirm; for Claude Code, once more with "restore code") | ✅ a client rewinds twice: the conversation only, then with the files (keep.txt back to the first turn's) | ✅ a client rewinds with files kept | ✅ `/rewind`; files stay (chat only) |
 | `edit-resend` | ★ | Rewind, then send an edited input | ✅ a client's rewind with `resend` | ✅ a client's rewind with `resend` | ✅ |
 | `fork` | ★ | Fork at the latest point; then try from an earlier turn | ✅ a client forks at the latest point, then from the first turn (the new process rewinds) | ✅ a client forks at the latest point (`codex fork`), then from the first turn (the new process rewinds); the fork shows the turns before the fork point, read from the original's files (D66) | ✅ `/fork` in a process resumed on the original; from the latest turn and the first |
-| `plan-feedback` | ★ | At plan approval, the option that tells the agent what to change, with feedback | ✅ a client: the option that takes feedback, with the text | ✅ a client: `Tell Codex what to change` (`No, stay in Plan mode`, then the feedback as a message, the client's) | ✅ a client: `Tell agy what to change` (`n` in the review panel, then the feedback as a message, the client's) |
+| `plan-feedback` | ★ | At plan approval, the option that tells the agent what to change, with feedback | ✅ a client: the option that takes feedback, with the text | ✅ a client: `Tell Codex what to change` (`No, stay in Plan mode`, then the feedback as a message, the client's) | ✅ a client: `Tell agy what to change` (`n` in the review panel, Escape if it remains open while idle, then the client's feedback as a message) |
 | `mcp-form` | ★ | A form request from an MCP server | ✅ a client's values typed into the form (its hook runs before the form, so it is not held) | ⚠️ one-time tool approval, then editable fields cancelled at the terminal | ⚠️ agy cancels the request without a form |
 | `trust-dialog-remote` | ★ | The trust dialog of a new directory answered by a client (with `allow_persist`); also a directory trusted in advance | ✅ a client trusts it (`allow_persist`; refused without it) | ✅ a client trusts it with `allow_persist` | ✅ |
 | `permission-edit` | ★ | Approval with changed arguments (the hook returns the changed arguments; Tab edits them in the dialog) | ✅ a client's `interaction/approve_edited` through the held hook (`updatedInput`); Tab only adds an instruction | ❌ | ❌ |
@@ -160,10 +160,11 @@ Use the following evidence to verify each declaration.
 | `subagent`, `subagent-parallel`, `subagent-nested` | Parallel children, repeated names, stable ids and a grandchild linked to its direct parent. Check depth when provided. A child still running after its parent turn stays in the session index with no history loaded. |
 | `subagent-message` | Direct delivery to the chosen child, a message queued while running and a subsequent delivery under the same id. A parent-model relay cannot qualify. |
 | `permission-subagent` | The same interaction and occurrence in parent and child views. A hook supplies the child id or the screen is unambiguous. Ambiguity leaves ownership absent. |
-| `question-subagent` | Keep the child's request open across the parent's normal turn completion. Check the event sequence through the answer, since the final snapshot alone can hide an earlier cancellation. |
+| `question-subagent` | Replay the child's question both before and after the parent turn completes. In both orders the question must stay pending until the recorded answer. Check the events because the final snapshot alone can hide an earlier cancellation. |
 | `subagent-cancelled` | Distinguish permission denial from the later explicit cancellation naming that child. The child ends without creating a second wake for the same notification. |
 | `subagent-background` | A child returns while its shell and monitor are still running. Match each queued completion to its own launch before the agent removes it for delivery to the child. Keep the outer command running. |
 | `background-multiple`, `background-output`, `background-failure`, `background-settled` | Match task and tool item ids without requiring command text, observe activity by list membership and check terminal states, handle unavailable output, preserve exit codes and bound recent results. |
+| `background-large-output` | agy wraps the command result in a truncation notice. Verify that the preview alone supplies the exit code and last line, the task leaves the running list and its tool call ends with the same failure. |
 | `background-wake`, `background-wake-mid-turn` | An idle delivery starts a system turn with a visible event. Match the wake kind and compare task ids when both are present. A mid-turn delivery produces just the event. Where completion cannot wake a turn, verify that no new turn was created. |
 | `subagent-interrupt`, `subagent-kill` | A parent model can interrupt a child. This alone does not establish direct stop. |
 | `background-id-probe` | Give `/tasks` the oldest native id. Check the selected first row against launch order. The argument does not select that id. |

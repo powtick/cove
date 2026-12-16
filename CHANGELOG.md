@@ -15,6 +15,11 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - In-app client updates on Apple silicon Mac releases: Settings → About shows the update control when a hub caches a newer verified desktop package, with amber update dots (on About when available, and also on the Settings avatar when required), "Update App" actions on app-outdated notices, and direct updates from the pairing version gate. Existing 0.1.3 Mac installs need one manual DMG upgrade to a build containing the updater before in-app updates take over.
 - TestFlight update prompts on iPhone and iPad builds: Settings → About and the pairing version gate open TestFlight (falling back to the TestFlight App Store page) when a hub announces a newer iOS version or requires an update, with matching amber dots and "Update App" actions on app-outdated notices.
 
+### Changed
+
+- The bridge is verified against agy 1.5.32. Finished background commands leave the running list and show
+  their exit code even when agy truncates long output.
+
 ## [0.1.3] - 2026-12-16
 
 ### Added

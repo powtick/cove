@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.32",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A child starts its own child that reports a command result.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27faf-9a07-7139-a57b-04f3e55d4cc5"
+}

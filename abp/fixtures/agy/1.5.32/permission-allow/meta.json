@@ -1,0 +1,24 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.32",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A permission request for a shell command that writes, allowed by a client: once through the held hook (allow once), once by the keys of an option that does more than this call; at the terminal for an agent without the step machine.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "ask",
+  "session": "01a27f99-8366-72b9-bdef-234547cfc1a8",
+  "notes": [
+    "agy: switched to its default mode with Shift+Tab (it turns auto mode on a few seconds after start)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: allow once (the held hook)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Yes, and always allow in this conversation for commands that start with 'touch' (keys on the dialog)"
+  ]
+}

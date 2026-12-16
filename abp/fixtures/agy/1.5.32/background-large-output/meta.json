@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.32",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A background command fails after printing 6000 lines. The parent receives a truncated preview with the exit code.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27fad-0117-794c-9a15-4542555ede54"
+}

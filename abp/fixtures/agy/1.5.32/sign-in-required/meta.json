@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.32",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent stops at the login selector in an isolated home without credentials. No prompt is sent.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "ask",
+  "session": "01a27fb7-839f-7430-90f9-9721650754f0"
+}

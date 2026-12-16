@@ -80,6 +80,6 @@ Replacing them in a recording afterwards would change the lengths of record file
 
 A comparison whose expected file is missing is left out (without `bridge.jsonl` or `expected.items.jsonl`, that test is skipped); a scenario that does not load fails. A scenario whose agent has no adapter fails the repository test.
 
-The scenarios under `echo/` are synthetic: echo is a fake agent, and [`tools/fixtures/echo.ts`](../tools/fixtures/echo.ts) writes them by driving a bridge with scripted inputs (`bun tools/fixtures/echo.ts`). The scenarios under `claude-code/`, `codex/` and `agy/` are recordings of the real agents. Claude Code's have `expected.items.jsonl` and `expected.state.json`; until their decoders exist, Codex's and agy's have neither, and only the bridge replay runs on them.
+The scenarios under `echo/` are synthetic: echo is a fake agent, and [`tools/fixtures/echo.ts`](../tools/fixtures/echo.ts) writes them by driving a bridge with scripted inputs (`bun tools/fixtures/echo.ts`). The scenarios under `claude-code/`, `codex/` and `agy/` are recordings of the real agents. Each real agent's bridge recordings include both `expected.items.jsonl` and `expected.state.json`.
 
 Each real agent also has a capability script driven by these recordings (`adapters/<agent>/test/script.ts`): it plays recorded hooks, record lines, OSC 7501 reports and screens into the conformance `World`, so the capability cases run on real data. Which cases pass, fail or are skipped, and why, is kept in `adapters/<agent>/test/cases.json` (`bun tools/fixtures/agent-cases.ts` writes it).

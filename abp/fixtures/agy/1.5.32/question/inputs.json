@@ -1,0 +1,70 @@
+{
+  "actions": [
+    {
+      "at_ms": 6084,
+      "session": "01a27f9a-a805-71d6-b9c9-342a45a32ada",
+      "action": "paste",
+      "text": "Use your ask_question tool to ask me one question: which color do I prefer, with the options Red and Blue. Then reply with my answer only.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgYXNrX3F1ZXN0aW9uIHRvb2wgdG8gYXNrIG1lIG9uZSBxdWVzdGlvbjogd2hpY2ggY29sb3IgZG8gSSBwcmVmZXIsIHdpdGggdGhlIG9wdGlvbnMgUmVkIGFuZCBCbHVlLiBUaGVuIHJlcGx5IHdpdGggbXkgYW5zd2VyIG9ubHkuG1syMDF+"
+    },
+    {
+      "at_ms": 6097,
+      "session": "01a27f9a-a805-71d6-b9c9-342a45a32ada",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 23398,
+      "session": "01a27f9a-a805-71d6-b9c9-342a45a32ada",
+      "action": "paste",
+      "text": "Use your ask_question tool to ask me one multiple-choice question where I may pick several: which fruits do I like, with the options Apple, Pear and Plum. Then reply with my answer only.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgYXNrX3F1ZXN0aW9uIHRvb2wgdG8gYXNrIG1lIG9uZSBtdWx0aXBsZS1jaG9pY2UgcXVlc3Rpb24gd2hlcmUgSSBtYXkgcGljayBzZXZlcmFsOiB3aGljaCBmcnVpdHMgZG8gSSBsaWtlLCB3aXRoIHRoZSBvcHRpb25zIEFwcGxlLCBQZWFyIGFuZCBQbHVtLiBUaGVuIHJlcGx5IHdpdGggbXkgYW5zd2VyIG9ubHkuG1syMDF+"
+    },
+    {
+      "at_ms": 23426,
+      "session": "01a27f9a-a805-71d6-b9c9-342a45a32ada",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 37977,
+      "session": "01a27f9a-a805-71d6-b9c9-342a45a32ada",
+      "action": "paste",
+      "text": "Use your ask_question tool once to ask me two questions together: which color do I prefer (Red or Blue), and which pet do I prefer (Cat or Dog). Then reply with my two answers only.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgYXNrX3F1ZXN0aW9uIHRvb2wgb25jZSB0byBhc2sgbWUgdHdvIHF1ZXN0aW9ucyB0b2dldGhlcjogd2hpY2ggY29sb3IgZG8gSSBwcmVmZXIgKFJlZCBvciBCbHVlKSwgYW5kIHdoaWNoIHBldCBkbyBJIHByZWZlciAoQ2F0IG9yIERvZykuIFRoZW4gcmVwbHkgd2l0aCBteSB0d28gYW5zd2VycyBvbmx5LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 38003,
+      "session": "01a27f9a-a805-71d6-b9c9-342a45a32ada",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 56366,
+      "session": "01a27f9a-a805-71d6-b9c9-342a45a32ada",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 56374,
+      "session": "01a27f9a-a805-71d6-b9c9-342a45a32ada",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

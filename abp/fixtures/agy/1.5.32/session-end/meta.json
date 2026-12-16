@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.32",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent exits its normal way (its exit command).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27fa2-5ea3-76f1-95b0-5f97ed2f90e7",
+  "notes": [
+    "hooks at exit: none"
+  ]
+}

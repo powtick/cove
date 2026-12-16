@@ -1,0 +1,30 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.32",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client closes the session with `terminate` (the adapter's exit steps; the product stops the process when there are none or they take too long); before that, a second session is closed with `detach` (its agent keeps running) and exits its normal way.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "agy",
+          "version": "1.5.32"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a27fa3-1aab-7cb1-9d35-4f1eb11ab8df",
+  "notes": [
+    "session/close detach: ok; the agent still runs: true",
+    "session/close terminate: ok"
+  ]
+}

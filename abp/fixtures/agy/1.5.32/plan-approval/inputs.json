@@ -1,0 +1,47 @@
+{
+  "actions": [
+    {
+      "at_ms": 4467,
+      "session": "01a27fb8-a98d-7343-8181-b72e37e9d420",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 5300,
+      "session": "01a27fb8-a98d-7343-8181-b72e37e9d420",
+      "action": "paste",
+      "text": "Plan how to create a file named plan.txt containing the word planned. One step is enough; do not ask me questions.",
+      "bytes": "G1syMDB+UGxhbiBob3cgdG8gY3JlYXRlIGEgZmlsZSBuYW1lZCBwbGFuLnR4dCBjb250YWluaW5nIHRoZSB3b3JkIHBsYW5uZWQuIE9uZSBzdGVwIGlzIGVub3VnaDsgZG8gbm90IGFzayBtZSBxdWVzdGlvbnMuG1syMDF+"
+    },
+    {
+      "at_ms": 5318,
+      "session": "01a27fb8-a98d-7343-8181-b72e37e9d420",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 63606,
+      "session": "01a27fb8-a98d-7343-8181-b72e37e9d420",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 63615,
+      "session": "01a27fb8-a98d-7343-8181-b72e37e9d420",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}
