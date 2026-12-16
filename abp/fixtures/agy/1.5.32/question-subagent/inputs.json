@@ -1,0 +1,73 @@
+{
+  "actions": [
+    {
+      "at_ms": 2548,
+      "session": "01a27fb3-5635-756a-b4f4-155678c87823",
+      "action": "paste",
+      "text": "Use invoke_subagent TypeName self only once to launch one child with Role fruit_child. Tell it to use the ask_question tool to ask the user Which fruit, with options Apple and Pear. Report the answer back to you. Wait for that agent, do not ask it yourself. Do not call other tools.",
+      "bytes": "G1syMDB+VXNlIGludm9rZV9zdWJhZ2VudCBUeXBlTmFtZSBzZWxmIG9ubHkgb25jZSB0byBsYXVuY2ggb25lIGNoaWxkIHdpdGggUm9sZSBmcnVpdF9jaGlsZC4gVGVsbCBpdCB0byB1c2UgdGhlIGFza19xdWVzdGlvbiB0b29sIHRvIGFzayB0aGUgdXNlciBXaGljaCBmcnVpdCwgd2l0aCBvcHRpb25zIEFwcGxlIGFuZCBQZWFyLiBSZXBvcnQgdGhlIGFuc3dlciBiYWNrIHRvIHlvdS4gV2FpdCBmb3IgdGhhdCBhZ2VudCwgZG8gbm90IGFzayBpdCB5b3Vyc2VsZi4gRG8gbm90IGNhbGwgb3RoZXIgdG9vbHMuG1syMDF+"
+    },
+    {
+      "at_ms": 2564,
+      "session": "01a27fb3-5635-756a-b4f4-155678c87823",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 17143,
+      "session": "01a27fb3-5635-756a-b4f4-155678c87823",
+      "action": "keys",
+      "keys": [
+        "alt+j"
+      ],
+      "bytes": "G2o="
+    },
+    {
+      "at_ms": 17223,
+      "session": "01a27fb3-5635-756a-b4f4-155678c87823",
+      "action": "keys",
+      "keys": [
+        "1"
+      ],
+      "bytes": "MQ=="
+    },
+    {
+      "at_ms": 28977,
+      "session": "01a27fb3-5635-756a-b4f4-155678c87823",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 33978,
+      "session": "01a27fb3-5635-756a-b4f4-155678c87823",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 38981,
+      "session": "01a27fb3-5635-756a-b4f4-155678c87823",
+      "action": "type",
+      "text": "/quit",
+      "note": "exit command",
+      "bytes": "L3F1aXQ="
+    },
+    {
+      "at_ms": 38982,
+      "session": "01a27fb3-5635-756a-b4f4-155678c87823",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    }
+  ]
+}

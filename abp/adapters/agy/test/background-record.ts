@@ -151,6 +151,16 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await release("ORCHARD");
       await parentReport(r, /SYSTEM_MESSAGE.*finished with result/);
     }),
+    capture("background-large-output", "A background command fails after printing 6000 lines. The parent receives a truncated preview with the exit code.", async (r) => {
+      const release = pipe(r, "ready");
+      await prompt(
+        r,
+        "Use run_command once with WaitMsBeforeAsync=1 on this exact command: `cat ready; seq 1 6000; false`. A test host controls the named pipe. Reply STARTED immediately. Do not wait, poll or retry. The failure is intentional. When notified, report only the exit code.",
+        "active",
+      );
+      await release("BEGIN");
+      await parentReport(r, /SYSTEM_MESSAGE.*finished with result:.*The tool's output was truncated.*Here is a preview.*Command exited with code 1\./);
+    }),
     ...["timer", "cron", "cancel"].map((name) =>
       capture(`schedule-${name}`, "Observe delivery, cancellation by the parent or cancellation in the native task list.", async (r) => {
         const timer = name === "timer";

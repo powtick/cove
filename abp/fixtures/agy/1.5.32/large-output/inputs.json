@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2900,
+      "session": "01a27fa9-f295-7f41-a277-3fabcad082af",
+      "action": "paste",
+      "text": "Run exactly this shell command once, with no pipe and no redirection: `seq 1 30000`. Then tell me only the last line of its output.",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIG9uY2UsIHdpdGggbm8gcGlwZSBhbmQgbm8gcmVkaXJlY3Rpb246IGBzZXEgMSAzMDAwMGAuIFRoZW4gdGVsbCBtZSBvbmx5IHRoZSBsYXN0IGxpbmUgb2YgaXRzIG91dHB1dC4bWzIwMX4="
+    },
+    {
+      "at_ms": 2917,
+      "session": "01a27fa9-f295-7f41-a277-3fabcad082af",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 16350,
+      "session": "01a27fa9-f295-7f41-a277-3fabcad082af",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 16357,
+      "session": "01a27fa9-f295-7f41-a277-3fabcad082af",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

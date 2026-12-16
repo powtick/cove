@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 5601,
+      "session": "01a27f9e-7c04-7939-bffc-4bbb49da22d3",
+      "action": "paste",
+      "text": "Start the shell command `python3 -c 'import time; time.sleep(40)' && echo slept-40` asynchronously and do not wait for it, then run `python3 -c 'import time; time.sleep(20)' && echo slept-20` in the foreground, then reply DONE.",
+      "bytes": "G1syMDB+U3RhcnQgdGhlIHNoZWxsIGNvbW1hbmQgYHB5dGhvbjMgLWMgJ2ltcG9ydCB0aW1lOyB0aW1lLnNsZWVwKDQwKScgJiYgZWNobyBzbGVwdC00MGAgYXN5bmNocm9ub3VzbHkgYW5kIGRvIG5vdCB3YWl0IGZvciBpdCwgdGhlbiBydW4gYHB5dGhvbjMgLWMgJ2ltcG9ydCB0aW1lOyB0aW1lLnNsZWVwKDIwKScgJiYgZWNobyBzbGVwdC0yMGAgaW4gdGhlIGZvcmVncm91bmQsIHRoZW4gcmVwbHkgRE9ORS4bWzIwMX4="
+    },
+    {
+      "at_ms": 5619,
+      "session": "01a27f9e-7c04-7939-bffc-4bbb49da22d3",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 23909,
+      "session": "01a27f9e-7c04-7939-bffc-4bbb49da22d3",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 23921,
+      "session": "01a27f9e-7c04-7939-bffc-4bbb49da22d3",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

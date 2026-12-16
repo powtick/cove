@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 1947,
+      "session": "external-1",
+      "action": "paste",
+      "text": "Reply with exactly one word: observed",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5IG9uZSB3b3JkOiBvYnNlcnZlZBtbMjAxfg=="
+    },
+    {
+      "at_ms": 1964,
+      "session": "external-1",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10334,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 10339,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

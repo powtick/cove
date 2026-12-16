@@ -32,7 +32,7 @@ Cove is a personal workbench for coding agents. Claude Code, Codex and Antigravi
 |---|---|---|
 | Claude Code | 2.1.336 | Messages to a single subagent; monitors; stops background tasks one at a time; subscription or third-party providers |
 | Codex | 0.177.3 | Its asynchronous questions are answered with a normal message, not a question card; background tasks stop only all at once; subscription or providers configured in `config.toml`; adopting a hand-started session needs `codex --no-daemon` |
-| Antigravity (`agy`) | 1.5.30 | Schedules; stops background tasks one at a time; Google sign-in only, no third-party providers; adopting a signed-in, hand-started session is not yet verified |
+| Antigravity (`agy`) | 1.5.32 | Schedules; stops background tasks one at a time; Google sign-in only, no third-party providers; adopting a signed-in, hand-started session is not yet verified |
 
 Each version passed its adapter's recorded scenarios with some skipped and is still marked for review (`abp/adapters/*/verified.jsonl`). Plain shell sessions work too. Agents connect through [Agent Bridge Protocol](abp/README.md) adapters, so support depends on capabilities, never on agent names.
 

@@ -24,16 +24,58 @@ function linkRules({ lab, short }: AgentLab): ScrubRule[] {
   const paths = new Set([resolve(lab)]);
   if (existsSync(lab)) paths.add(realpathSync(lab));
   const rules: ScrubRule[] = [];
+  const tails = new Set<string>();
   for (const path of paths) {
     const parent = dirname(path);
+    tails.add(join(basename(dirname(parent)), basename(parent), basename(path)));
     for (const prefix of [parent, dirname(parent)]) {
       if (prefix === "/") continue;
-      rules.push({ from: `://${prefix}/`, to: ":///path/to/" }, { from: `${relative(prefix, path)}/${short}/`, to: `lab/${short}/` });
-      // A split at the last slash resumes after a cursor-forward sequence (CSI n C) and wraps at the right margin.
-      if (dirname(prefix) !== "/") {
-        rules.push({ from: `://${dirname(prefix)}\n`, to: ":///path\n" }, { from: `C/${basename(prefix)}/\r\n`, to: "C/to/\r\n" });
+      const dir = dirname(prefix);
+      const name = basename(prefix);
+      const rest = relative(prefix, path);
+      rules.push({ from: `://${prefix}/`, to: ":///path/to/" }, { from: `${rest}/${short}/`, to: `lab/${short}/` });
+      // A redraw ends at a line break and resumes after cursor forward/back or a wrapped line.
+      for (const end of ["\n", "\r\n"]) {
+        if (dir !== "/") {
+          rules.push({ from: `://${dir}${end}`, to: `:///path${end}` }, { from: `://${dir}/${end}`, to: `:///path/${end}` });
+        }
+        rules.push({ from: `C/${name}/${end}`, to: `C/to/${end}` });
+      }
+      // Match each half at its directory and redraw boundaries. Child views add a color and reset per update.
+      for (let i = 0; i < rest.length; i++) {
+        for (const end of ["\n", "\r\n", "\x1b[m"]) {
+          const left = `${rest.slice(0, i)}${end}`;
+          rules.push({ from: `C${name}/${left}`, to: `Cto/${end}` }, { from: `://${prefix}/${left}`, to: `:///path/to/${end}` });
+          if (i > 0) rules.push({ from: `/${name}/${left}`, to: `/to/${end}` });
+        }
+        for (const move of ["C", "D", "\r\n  ", "\x1b[94m"]) rules.push({ from: `${move}${rest.slice(i)}/${short}`, to: `${move}lab/${short}` });
       }
     }
+  }
+  for (const tail of tails) rules.push(...linkRedraws(tail, short));
+  return rules;
+}
+
+/** One agy link update can contain just the middle of a long directory, with a two-space indent if it wraps. */
+function linkRedraws(lab: string, short: string): ScrubRule[] {
+  const rules: ScrubRule[] = [];
+  // The file-edit, plan and rewind recordings stream Markdown in twelve-column updates.
+  // A cursor move or erase-to-end can clip a redraw. Avoid matching short pieces of ordinary text.
+  const width = 12;
+  const minFragment = 4;
+  const link = join(lab, short);
+  for (let i = 0; i + minFragment <= link.length; i++) {
+    const chunk = link.slice(i, i + width);
+    for (let n = minFragment; n <= chunk.length; n++) {
+      const part = chunk.slice(0, n);
+      for (const end of ["\n", "\r\n"]) rules.push({ from: `C${part}${end}`, to: `Clab${end}` });
+      rules.push({ from: `\r\n  ${part}\x1b[K`, to: "\r\n  lab\x1b[K" });
+    }
+    if (chunk.length < width) continue;
+    for (let j = 1; j < width; j++) rules.push({ from: `${chunk.slice(0, j)}\r\n  ${chunk.slice(j)}`, to: "lab\r\n  dir" });
+  }
+  for (const name of [basename(dirname(lab)), basename(lab)]) {
+    for (let i = 0; i <= name.length - minFragment; i++) rules.push({ from: `C${name.slice(i)}/`, to: "Clab/" });
   }
   return rules;
 }

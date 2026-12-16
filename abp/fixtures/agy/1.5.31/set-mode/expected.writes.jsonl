@@ -1,7 +1,0 @@
-{"type":"terminal_write","session":"01a27c73-4f40-7bd7-8016-b40d283c77a4","bytes":"G103NTAxOz8H"}
-{"type":"terminal_write","session":"01a27c73-4f40-7bd7-8016-b40d283c77a4","bytes":"G1s5OzJ1"}
-{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
-{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
-{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
-{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}
-{"type":"terminal_write","session":"01a27c73-4f40-7bd7-8016-b40d283c77a4","bytes":"G103NTAxOz8H"}

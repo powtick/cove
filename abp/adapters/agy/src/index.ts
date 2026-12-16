@@ -36,7 +36,7 @@ export { EFFORT_LEVELS, HOOK_EVENTS, LAUNCH_MODES, MODES, modelOfLabel, STEP_TYP
 export { forkedFrom, parseScreen, rewindView, screen } from "./screen.js";
 
 /** The versions whose recorded scenarios pass (`fixtures/agy/<version>/`). */
-export const TESTED_VERSIONS = ["1.5.21", "1.5.30", "1.5.31"];
+export const TESTED_VERSIONS = ["1.5.21", "1.5.30", "1.5.31", "1.5.32"];
 
 export const agy = defineAgent({
   id: AGENT_ID,

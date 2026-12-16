@@ -1,13 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseCast } from "@agent-bridge/raw";
 import { agentLab, scrubRules } from "../../../tools/dev/src/record/lab.js";
 import type { Run } from "../../../tools/dev/src/record/profile.js";
 import { KIT } from "../../../tools/dev/src/record/profiles.js";
 import { Scrubber } from "../../../tools/dev/src/record/scrub.js";
-import { TESTED_VERSIONS } from "../src/index.js";
 import record from "./record.js";
 
 function linkScrubber(path: string) {
@@ -20,33 +18,101 @@ function linkScrubber(path: string) {
 test("animated file links use the configured lab and leave full workspace replacements first", () => {
   const lab = "/mnt/scratch/recordings/custom";
   const scrubber = linkScrubber(lab);
-  expect(scrubber.text("file:///mnt/scratch/re\n")).toBe("file:///path/to/re\n");
+  expect(scrubber.text("file:///mnt/scratch/re\n")).toBe("file:///path/to/\n");
+  expect(scrubber.text("file:///mnt/scratch/readme.txt\n")).toBe("file:///path/to/readme.txt\n");
   expect(scrubber.text("file:///private/tmp/other")).toBe("file:///private/tmp/other");
   expect(scrubber.text("unrelated /scratch/\r\n")).toBe("unrelated /scratch/\r\n");
   expect(scrubber.text(`file://${lab}/agy/ws/rewind-remote/repo/hello.txt`)).toBe("file:///path/to/repo/hello.txt");
 });
 
-test("rewind-remote redraws the lab link in separate terminal updates", () => {
-  const path = join(import.meta.dir, "../../../fixtures/agy", TESTED_VERSIONS.at(-1)!, "rewind-remote/term.cast");
-  const cast = parseCast(readFileSync(path, "utf8"));
-  if (!cast.ok) throw new Error(`Cannot read ${path}: ${cast.error.kind}`);
-  const { events } = cast.value;
-  const index = events.findIndex((event) => event.data.includes("abp-lab/step3-agy/agy/ws"));
-  expect(index).toBeGreaterThan(0);
-  // One cast event can contain several synchronized updates. Keep their cursor moves and feed each redraw separately.
-  const chunks = events.slice(index - 1, index + 2).flatMap((event) => event.data.split(/(?=\x1b\[\?2026h)/));
-  expect(chunks.filter((chunk) => /\/private|\/tmp\/|abp-lab/.test(chunk))).toHaveLength(3);
-  const stream = linkScrubber("/private/tmp/abp-lab/step3-agy").stream();
+// Keep the synchronized updates that exposed parts of a link. New recordings already have them scrubbed.
+function redraws(lab: string, ...frames: string[]) {
+  const stream = linkScrubber(lab).stream();
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const scrubbed = chunks.map((chunk) => decoder.decode(stream.push(encoder.encode(chunk)))).join("") + decoder.decode(stream.flush());
-  expect(scrubbed).not.toContain("/private");
-  expect(scrubbed).not.toContain("/tmp/");
-  expect(scrubbed).not.toContain("abp-lab");
-  expect(scrubbed).not.toContain("step3-agy");
+  const chunks = frames.map((frame) => `\x1b[?2026h\x1b[4A${frame}\x1b[?2026l`);
+  return chunks.map((chunk) => decoder.decode(stream.push(encoder.encode(chunk)))).join("") + decoder.decode(stream.flush());
+}
+
+test("rewind-remote redraws the lab link in separate terminal updates", () => {
+  const lab = "/private/tmp/recordings/sample";
+  const scrubbed = redraws(
+    lab,
+    "\x1b[24Ce:///private\n\n\n\n\x1b[36D",
+    "\x1b[36C/tmp/\r\n⢿  \x1b[94mEditi\x1b[m\n\n\n\x1b[6D",
+    "\x1b[41Crecordings/sample/agy/ws\n\n\n\n\x1b[65D",
+    `\x1b[10C\x1b]8;;file://${lab}/agy/ws/rewind-remote/repo/keep.txt\x07keep.txt\x1b]8;;\x07`,
+  );
+  expect(scrubbed).not.toMatch(/private|\/tmp\/|recordings|sample/);
   expect(scrubbed).toContain("C/to/\r\n");
   expect(scrubbed).toContain("lab/agy/ws");
   expect(scrubbed).toContain("file:///path/to/repo/keep.txt");
+});
+
+test("file-edit can redraw the middle of the lab directory name after a cursor move", () => {
+  const lab = "/private/tmp/recordings-123456/lab";
+  const scrubbed = redraws(
+    lab,
+    "\x1b[12Clo.txt](file:///private/\n\n\n\n\x1b[36D",
+    "\x1b[36Ctmp/recordings-\n\x1b[43D",
+    "\x1b[48C123456/lab/agy/ws\n\n\n\n\x1b[72D",
+    "\x1b[24C:///private/\r\n",
+    "\x1b[36Ctmp/recordings-12345\n\n\n\x1b[60D",
+    "\x1b[60C6/lab/agy/ws/file-\r\n",
+  );
+  expect(scrubbed).not.toMatch(/private|tmp\/|recordings|12345|C6\//);
+  expect(scrubbed).toContain("lab/agy/ws/file-");
+  expect(linkScrubber(lab).text("\x1b[36Ctmp/unrelated\n")).toBe("\x1b[36Ctmp/unrelated\n");
+});
+
+test("plan links wrap the directory across a redraw or continue after cursor back", () => {
+  const lab = "/private/tmp/sample123/lab";
+  const scrubbed = redraws(lab, "\x1b[72C///tmp/sampl\n\n\n\x1b[84D", "\x1b[9Ce123/lab/agy\n", "file:///tmp/sampl\r\n  e123/lab/agy/ws", "\x1b[13De123/lab/agy\r\n");
+  expect(scrubbed).not.toMatch(/tmp\/|sampl|e123/);
+  expect(scrubbed).toContain("lab/agy/ws");
+});
+
+test("a long directory can fill an entire redraw between the file URI and the workspace", () => {
+  const lab = "/private/tmp/recording-abcdefghijkl/lab";
+  const scrubbed = redraws(
+    lab,
+    "\x1b[41Ccording-abcd\n\n\n\n\x1b[53D",
+    "\x1b[53Cefghijkl/\n\n\n\n\x1b[62D",
+    "\x1b[84Cing-\r\n  abcdefgh\x1b[K\r\n",
+    "\x1b[44Cding-abcdefghijkl/lab/a\n",
+    "file:///private/tmp/recording-\r\n  abcdefgh\x1b[K\r\n",
+    "\x1b[85C\x1b[K\r\n  abcdefghijkl\x1b[K\r\n",
+    "\x1b[34Cmp/recording\n",
+  );
+  expect(scrubbed).not.toMatch(/cording|abcd|efgh|ijkl|mp\/record/);
+  expect(linkScrubber(lab).text("cording-abcd\n")).toBe("cording-abcd\n");
+});
+
+test("redraws can include the middle of either the given or resolved lab name", () => {
+  const parent = mkdtempSync(join(tmpdir(), "agy-links-"));
+  try {
+    const lab = join(parent, "recording-abcdefghijkl");
+    const target = join(parent, "recording-mnopqrstuvwx");
+    mkdirSync(target);
+    symlinkSync(target, lab, "dir");
+    const scrubbed = redraws(lab, "\x1b[41Ccording-abcd\n", "\x1b[41Ccording-mnop\n");
+    expect(scrubbed).not.toMatch(/cording|abcd|mnop/);
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("a plan link redraw can straddle the lab and the start of the agent directory", () => {
+  const lab = "/private/tmp/abcdefgh";
+  const scrubbed = redraws(lab, "\x1b[77Cp/abcdefgh/a\n\x1b[77D", "\x1b[48Cp/abcd\n\x1b[51D", "\x1b[48Cp/abcdefgh/\n\n\n\x1b[59D");
+  expect(scrubbed).not.toContain("abcd");
+});
+
+test("the child approval view can style each half of the path separately", () => {
+  const lab = "/private/tmp/abcdefgh";
+  const scrubbed = redraws(lab, "\x1b[70C\x1b[94mvate/tmp/abc\x1b[m\n", "\x1b[82C\x1b[94mdefgh/agy/ws\x1b[m\n");
+  expect(scrubbed).not.toMatch(/tmp\/|abc|defgh/);
+  expect(scrubbed).toContain("\x1b[94mlab/agy/ws\x1b[m");
 });
 
 test("the separate child resume process uses the recording model and effort", async () => {

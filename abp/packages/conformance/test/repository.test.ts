@@ -60,8 +60,20 @@ function recorded(agent: string, scenario: string) {
   return { agent: agents.find((a) => a.id === agent)!, inputs: [...fixture.bridge!], settings: replaySettingsOf(fixture) };
 }
 
-test("a child's question stays open through parent completion until the recorded answer", () => {
+test.each(["before", "after"])("a child's question opened %s parent completion stays pending until the recorded answer", (order) => {
   const { agent, inputs, settings } = recorded("agy", "question-subagent");
+  // The child transcript and parent Stop can arrive in either order. Move the hook with its empty transcript read.
+  const stop = inputs.findIndex((i) => i.type === "hook_http" && utf8Decode(i.request.body).includes('"hookEventName":"Stop"'));
+  const question = inputs.find((i) => i.type === "file_read" && utf8Decode(i.bytes).includes('"name":"ask_question"'));
+  if (stop < 0 || question?.type !== "file_read") throw new Error("missing parent Stop or child question");
+  const recordedOrder = inputs.indexOf(question) < stop ? "before" : "after";
+  if (recordedOrder !== order) {
+    const next = inputs[stop + 1];
+    if (next?.type !== "file_read" || next.bytes.length !== 0) throw new Error("expected an empty transcript read immediately after parent Stop");
+    const block = inputs.splice(stop, 2);
+    const at = inputs.indexOf(question) + (order === "before" ? 1 : 0);
+    inputs.splice(at, 0, ...block.map((input) => ({ ...input, now_ms: question.now_ms })));
+  }
   const { events } = replayBridge(agent, inputs, settings);
   const changes = events.flatMap(({ event }) => {
     const e = knownEvent(event);
@@ -72,7 +84,12 @@ test("a child's question stays open through parent completion until the recorded
     const e = knownEvent(event);
     return e?.type === "turn_updated" && e.turn.id === first.turn && e.turn.status === "completed";
   });
-  const snapshot = stateFromEvents(events.slice(0, end + 1))!;
+  const opened = events.findIndex(({ event }) => event.type === "interaction_opened");
+  expect(opened).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThanOrEqual(0);
+  expect(opened < end).toBe(order === "before");
+  const snapshot = stateFromEvents(events.slice(0, Math.max(opened, end) + 1))!;
+  expect(snapshot.turns).toMatchObject([{ id: first.turn, status: "completed" }]);
   expect(snapshot.interactions).toMatchObject([{ kind: "question", state: "pending", subagent: { id: snapshot.session.state.subagents![0]!.id } }]);
   expect(changes.filter((card) => card.state !== "pending")).toMatchObject([{ id: first.id, occurrence: first.occurrence, state: "resolved", resolution: { outcome: "answered" } }]);
 });

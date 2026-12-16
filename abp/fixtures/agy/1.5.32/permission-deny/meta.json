@@ -1,0 +1,22 @@
+{
+  "agent": "agy",
+  "agent_version": "1.5.32",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A permission request for a shell command, denied by a client with a reason (at the terminal with the agent's keys for an agent without the step machine; for some agents that also interrupts the turn).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "ask",
+  "session": "01a27f9a-1bfd-7de5-a36c-955f7906dfcc",
+  "notes": [
+    "agy: switched to its default mode with Shift+Tab (it turns auto mode on a few seconds after start)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: deny, with a reason"
+  ]
+}
