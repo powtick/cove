@@ -9,10 +9,11 @@ import { DomainStore } from "../src/main/domains";
 import { saveDownload } from "../src/main/files";
 import { HubHttpError } from "../src/main/http";
 import { Hub } from "../src/main/hub";
-import { HUB_CHANNELS, handleHubIpc, type IpcEvent, type IpcHost } from "../src/main/ipc";
+import { HUB_CHANNELS, handleHubIpc, handleUpdateIpc, type IpcEvent, type IpcHost, UPDATE_CHANNELS } from "../src/main/ipc";
 import { PinError } from "../src/main/pin";
+import { AppUpdater } from "../src/main/update";
 import { CHANNEL } from "../src/shared/bridge";
-import { FakeClock, FakeNet, FP, fakeNotices, fakeVault, HUB, info, memoryFile, recorder, SECRET } from "./hub-fakes";
+import { FakeAutoUpdater, FakeClock, FakeNet, FP, fakeNotices, fakeVault, HUB, info, memoryFile, recorder, SECRET } from "./hub-fakes";
 
 const APP = "file:///app/renderer/index.html";
 const LINK = connectLink({ hub_id: HUB, addrs: ["a:1"], fingerprint: FP, code: "cvt_code_1" });
@@ -20,7 +21,7 @@ const app: IpcEvent = { senderFrame: { url: APP } };
 const stranger: IpcEvent = { senderFrame: { url: "https://example.invalid/" } };
 
 /** ipcMain as the window would drive it, and everything that comes back out of the main process. */
-function setup(chooseFile: (name: string) => Promise<string | undefined> = async () => undefined) {
+function setup(chooseFile: (name: string) => Promise<string | undefined> = async () => undefined, updates?: AppUpdater) {
   const handlers = new Map<string, (event: IpcEvent, ...args: unknown[]) => unknown>();
   const ipc: IpcHost = {
     handle: (channel, listener) => handlers.set(channel, listener),
@@ -31,6 +32,7 @@ function setup(chooseFile: (name: string) => Promise<string | undefined> = async
   const outward: unknown[] = [];
   const store = new DomainStore(memoryFile(), fakeVault());
   const hub = new Hub({
+    ...(updates && { updates }),
     store,
     net,
     clock: new FakeClock(),
@@ -49,6 +51,7 @@ function setup(chooseFile: (name: string) => Promise<string | undefined> = async
       },
     },
   });
+  if (updates) handleUpdateIpc(ipc, updates, (url) => url === APP);
   const previews: [string, number[]][] = [];
   handleHubIpc(
     ipc,
@@ -84,6 +87,7 @@ describe("hub IPC", () => {
     const { call, net } = setup();
     await expect(call(CHANNEL.hubList, stranger)).rejects.toThrow("refused");
     await expect(call(CHANNEL.hubPair, { senderFrame: null }, LINK)).rejects.toThrow("refused");
+    await expect(call(CHANNEL.hubList, { senderFrame: { url: APP, detached: true } })).rejects.toThrow("refused");
     await call(CHANNEL.hubOpen, stranger, HUB);
     expect(net.calls).toEqual([]);
   });
@@ -285,4 +289,108 @@ describe("hub IPC", () => {
     expect(await call(CHANNEL.hubPair, app, LINK)).toEqual({ ok: false, error: { name: "rate_limited", status: 429, data: { retry_after_s: 30 } } });
     expect(store.list()).toEqual([]);
   });
+});
+
+test("update IPC only accepts its own page and typed commands, never a renderer-supplied URL or path", () => {
+  const handlers = new Map<string, (event: IpcEvent, ...args: unknown[]) => unknown>();
+  const actions: string[] = [];
+  const state = { kind: "none", required: false } as const;
+  handleUpdateIpc(
+    {
+      handle: (name, handler) => handlers.set(name, handler),
+      on: () => {
+        throw new Error("unexpected channel");
+      },
+    },
+    {
+      state,
+      check: async () => state,
+      start: async (id) => {
+        actions.push(id ?? "start");
+      },
+      install: () => actions.push("install"),
+      dismissPairing: () => actions.push("dismiss"),
+    },
+    (url) => url === APP,
+  );
+  expect([...handlers.keys()].sort()).toEqual([...UPDATE_CHANNELS].sort());
+  const preload = readFileSync(join(import.meta.dirname, "../src/preload/index.ts"), "utf8");
+  const used = new Set([...preload.matchAll(/CHANNEL\.(update\w+)/g)].map((m) => CHANNEL[m[1] as keyof typeof CHANNEL]));
+  expect([...used].sort()).toEqual([...UPDATE_CHANNELS].sort());
+  const bad = { ok: false, error: { name: "bad_input" } };
+  for (const [channel, invoke] of handlers) {
+    expect(() => invoke(stranger)).toThrow("refused");
+    expect(() => invoke({ senderFrame: { url: APP, detached: true } })).toThrow("refused");
+    expect(invoke(app, { url: "https://other", path: "/tmp/untrusted" })).toEqual(bad);
+    expect(invoke(app, HUB, "extra")).toEqual(bad);
+    if (channel !== CHANNEL.updateStart) expect(invoke(app, HUB)).toEqual(bad);
+  }
+  expect(actions).toEqual([]);
+  expect(handlers.get(CHANNEL.updateState)?.(app)).toEqual(state);
+  handlers.get(CHANNEL.updateStart)?.(app, HUB);
+  handlers.get(CHANNEL.updateInstall)?.(app);
+  handlers.get(CHANNEL.updateDismissPairing)?.(app);
+  expect(actions).toEqual([HUB, "install", "dismiss"]);
+});
+
+function pairingFixture() {
+  const updates = new AppUpdater({
+    clock: new FakeClock(),
+    enabled: true,
+    installed: "0.1.0",
+    userData: "unused",
+    executable: "unused",
+    native: new FakeAutoUpdater(),
+    emit: () => undefined,
+  });
+  const desktop = { version: "0.2.0", size: 8, target: "macos-arm64", sha256: "0".repeat(64) } as const;
+  const outdated = info({ min_client: { desktop: "0.2.0", ios: "0.1.0" }, latest_client: { desktop } });
+  return { ...setup(undefined, updates), updates, outdated };
+}
+
+test("an outdated pairing probe offers a verified update until dismissal, without exchanging the code", async () => {
+  const { call, net, store, outdated } = pairingFixture();
+  const none = { kind: "none", required: false };
+  net.infoAnswer = () => outdated;
+  expect(await call(CHANNEL.hubPair, app, LINK)).toMatchObject({ ok: false, error: { name: "client_outdated" } });
+  expect(await call(CHANNEL.updateState, app)).toEqual({ kind: "available", version: "0.2.0", required: true });
+  expect(net.calls).toEqual(["info a:1"]);
+  expect(store.get(HUB)).toBeUndefined();
+  await call(CHANNEL.updateDismissPairing, app);
+  expect(await call(CHANNEL.updateState, app)).toEqual(none);
+  net.infoAnswer = () => info({ ...outdated, hub_id: "somewhere-else" });
+  expect(await call(CHANNEL.hubPair, app, LINK)).toMatchObject({ ok: false, error: { name: "wrong_hub" } });
+  expect(await call(CHANNEL.updateState, app)).toEqual(none);
+});
+
+test("a late pairing probe cannot restore a dismissed version page", async () => {
+  const { call, net, outdated, updates } = pairingFixture();
+  const pending = Promise.withResolvers<typeof outdated>();
+  net.infoAnswer = () => pending.promise;
+  const pair = call(CHANNEL.hubPair, app, LINK);
+  await net.changed.until(() => net.calls.length === 1);
+  await call(CHANNEL.updateDismissPairing, app);
+  pending.resolve(outdated);
+  expect(await pair).toMatchObject({ ok: false, error: { name: "client_outdated" } });
+  expect(updates.state).toEqual({ kind: "none", required: false });
+});
+
+test("a successful pair clears any remaining probe and preserves the joined domain's offer", async () => {
+  const { call, net, outdated, updates } = pairingFixture();
+  net.infoAnswer = () => info({ ...outdated, min_client: info().min_client });
+  const paired = net.pairAnswer;
+  net.pairAnswer = (addr, body) => {
+    updates.beginPairing()({ addr, fingerprint: FP }, info({ ...outdated, hub_id: "other" }));
+    return paired(addr, body);
+  };
+  expect(await call(CHANNEL.hubPair, app, LINK)).toMatchObject({ ok: true });
+  expect(updates.state).toEqual({ kind: "available", version: "0.2.0", required: false });
+});
+
+test("a rejected pairing code does not retain the unjoined hub as an update source", async () => {
+  const { call, net, outdated, updates } = pairingFixture();
+  net.infoAnswer = () => info({ ...outdated, min_client: info().min_client });
+  net.pairAnswer = () => new HubHttpError(401, "code_invalid");
+  expect(await call(CHANNEL.hubPair, app, LINK)).toMatchObject({ ok: false, error: { name: "code_invalid" } });
+  expect(updates.state).toEqual({ kind: "none", required: false });
 });

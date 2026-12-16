@@ -10,6 +10,7 @@ function setup(options: { addrs?: string[]; preferred?: string; credential?: str
   const net = new FakeNet();
   const rec = recorder();
   const refused: string[] = [];
+  const discovered: unknown[] = [];
   const target = {
     hub_id: HUB,
     preferred: options.preferred,
@@ -26,12 +27,13 @@ function setup(options: { addrs?: string[]; preferred?: string; credential?: str
     random: () => 0,
     appVersion: options.appVersion ?? "0.1.0",
     target: () => target,
+    discovered: (target, info) => discovered.push({ target, info }),
     state: rec.state,
     frame: rec.frame,
     refused: (reason) => refused.push(reason),
   });
   const until = (kind: string) => rec.changed.until(() => rec.last() === kind);
-  return { clock, net, rec, refused, target, connection, until };
+  return { clock, net, rec, refused, discovered, target, connection, until };
 }
 
 describe("backoff and versions", () => {
@@ -66,12 +68,13 @@ describe("backoff and versions", () => {
 
 describe("connecting", () => {
   test("dials every address and stays on the first that connects", async () => {
-    const { net, rec, connection, until } = setup();
+    const { net, rec, connection, until, discovered } = setup();
     net.infoAnswer = (addr) => (addr === "a:1" ? new Error("ECONNREFUSED") : info());
     connection.open();
     await until("connected");
     expect(net.calls).toEqual(["info a:1", "info b:1", `open b:1 ${SECRET}`]);
     expect(rec.states).toEqual([{ kind: "connecting" }, { kind: "connected", link: 1, addr: "b:1" }]);
+    expect(discovered).toEqual([{ target: { addr: "b:1", fingerprint: FP }, info: info() }]);
     expect(net.links[0]?.started).toBe(true);
   });
 
@@ -125,27 +128,31 @@ describe("connecting", () => {
   });
 
   test("a key that is not the domain's is what gets reported, over an address that did not answer", async () => {
-    const { net, rec, connection, until } = setup();
+    const { net, rec, connection, until, discovered } = setup();
     net.infoAnswer = (addr) => (addr === "a:1" ? new PinError("mismatch") : new Error("ETIMEDOUT"));
     connection.open();
     await until("waiting");
+    expect(discovered).toEqual([]);
     expect(rec.states.at(-1)).toMatchObject({ kind: "waiting", error: "pin_mismatch" });
   });
 
   test("another hub at the address is not this domain", async () => {
-    const { net, rec, connection, until } = setup({ addrs: ["a:1"] });
+    const { net, rec, connection, until, discovered } = setup({ addrs: ["a:1"] });
     net.infoAnswer = () => info({ hub_id: "someone-else" });
     connection.open();
     await until("waiting");
+    expect(discovered).toEqual([]);
     expect(rec.states.at(-1)).toMatchObject({ kind: "waiting", error: "wrong_hub" });
     expect(net.calls).toEqual(["info a:1"]);
   });
 
   test("an App older than the hub takes waits for an update and does not retry", async () => {
-    const { clock, net, rec, connection, until } = setup({ appVersion: "0.1.0" });
-    net.infoAnswer = () => info({ min_client: { desktop: "0.3.0", ios: "0.1.0" } });
+    const { clock, net, rec, connection, until, discovered } = setup({ appVersion: "0.1.0" });
+    const outdated = info({ min_client: { desktop: "0.3.0", ios: "0.1.0" } });
+    net.infoAnswer = () => outdated;
     connection.open();
     await until("outdated");
+    expect(discovered).toEqual([{ target: { addr: "a:1", fingerprint: FP }, info: outdated }]);
     expect(rec.states.at(-1)).toEqual({ kind: "outdated", min_version: "0.3.0" });
     expect(clock.pending()).toEqual([]);
     expect(net.calls).toEqual(["info a:1", "info b:1"]);

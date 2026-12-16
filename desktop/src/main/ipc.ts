@@ -6,6 +6,7 @@ import { PushTimingSchema } from "../shared/presence";
 import * as z from "zod";
 import { CHANNEL, type HubResult } from "../shared/bridge";
 import type { Hub } from "./hub";
+import type { AppUpdater } from "./update";
 
 /** The part of Electron's ipcMain used here, so tests can stand in for it. */
 export interface IpcHost {
@@ -15,6 +16,11 @@ export interface IpcHost {
 
 export interface IpcEvent {
   readonly senderFrame?: { readonly url: string; readonly detached?: boolean; send?(channel: string, ...args: unknown[]): void } | null;
+}
+
+function fromApp(event: IpcEvent, trusted: (url: string) => boolean): boolean {
+  const frame = event.senderFrame;
+  return !!frame && !frame.detached && trusted(frame.url);
 }
 
 const HubId = z.string().min(1).max(200);
@@ -72,18 +78,14 @@ export function handleHubIpc(
   preview: (name: string, bytes: Uint8Array) => Promise<boolean>,
   chooseFile: (name: string) => Promise<string | undefined>,
 ): void {
-  const from = (event: IpcEvent) => {
-    const url = event.senderFrame?.url;
-    return url !== undefined && trusted(url);
-  };
   const invoke = <T>(channel: string, run: (args: unknown[], event: IpcEvent) => T) =>
     ipc.handle(channel, (event, ...args) => {
-      if (!from(event)) throw new Error("refused: not the app's page");
+      if (!fromApp(event, trusted)) throw new Error("refused: not the app's page");
       return run(args, event);
     });
   const post = (channel: string, run: (args: unknown[]) => void) =>
     ipc.on(channel, (event, ...args) => {
-      if (from(event)) run(args);
+      if (fromApp(event, trusted)) run(args);
     });
 
   invoke(CHANNEL.hubList, () => hub.list());
@@ -156,4 +158,30 @@ export function handleHubIpc(
     const p = DropSchema.safeParse(args);
     if (p.success) hub.drop(...p.data);
   });
+}
+
+export const UPDATE_CHANNELS = [CHANNEL.updateState, CHANNEL.updateCheck, CHANNEL.updateStart, CHANNEL.updateInstall, CHANNEL.updateDismissPairing] as const;
+
+export function handleUpdateIpc(ipc: IpcHost, updates: Pick<AppUpdater, "state" | "check" | "start" | "install" | "dismissPairing">, trusted: (url: string) => boolean): void {
+  const empty = z.tuple([]);
+  const start = z.union([empty, z.tuple([HubId])]);
+  for (const channel of UPDATE_CHANNELS) {
+    ipc.handle(channel, (event, ...args) => {
+      if (!fromApp(event, trusted)) throw new Error("refused: not the app's page");
+      const parsed = (channel === CHANNEL.updateStart ? start : empty).safeParse(args);
+      if (!parsed.success) return badInput;
+      switch (channel) {
+        case CHANNEL.updateState:
+          return updates.state;
+        case CHANNEL.updateCheck:
+          return updates.check();
+        case CHANNEL.updateStart:
+          return updates.start(parsed.data[0]);
+        case CHANNEL.updateInstall:
+          return updates.install();
+        case CHANNEL.updateDismissPairing:
+          return updates.dismissPairing();
+      }
+    });
+  }
 }

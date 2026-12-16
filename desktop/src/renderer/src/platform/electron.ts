@@ -15,6 +15,7 @@ export function electronPlatform(b: Bridge): Platform {
   const mac = b.os === "darwin";
   return {
     host: "electron",
+    update: b.update,
     os: mac ? "mac" : "other",
     preview: false,
     capabilities: { menuBar: true, deepLinks: true, launchAtLogin: mac || b.os === "win32", insetWindowControls: mac },

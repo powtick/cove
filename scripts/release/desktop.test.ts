@@ -142,6 +142,13 @@ test("the CLI selects a distinct mode without silently downgrading explicit rele
   expect(() => parseMode(["--unknown"], profile)).toThrow("Usage");
 });
 
+test("every notarized packaging mode enables updates, including automatic selection", () => {
+  const profile = { COVE_NOTARY_PROFILE: "profile" };
+  for (const args of [[], ["--release"]]) expect(outputPlan("1.2.3", "1", parseMode(args, profile).kind).updates).toBe(true);
+  for (const flag of ["--sign-only", "--local"]) expect(outputPlan("1.2.3", "1", parseMode([flag], profile).kind).updates).toBe(false);
+  expect(outputPlan("1.2.3", "1", parseMode([], {}).kind).updates).toBe(false);
+});
+
 test("local builds stay separate from the stable release asset name", () => {
   for (const [kind, name] of [
     ["local", "Cove-1.2.3-1000.7.2-arm64-local"],

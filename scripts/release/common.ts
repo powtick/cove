@@ -13,6 +13,7 @@ export const icon = join(root, "apple/App/Assets.xcassets/AppIcon.appiconset/App
 
 interface RunOptions {
   cwd?: string;
+  env?: NodeJS.ProcessEnv;
   // "tee" also prints the captured output, including when the tool fails.
   capture?: boolean | "tee";
 }
@@ -26,8 +27,8 @@ export async function entrypoint(fallback: string, body: (args: string[]) => voi
   }
 }
 
-export function run(command: string, args: string[], { cwd = root, capture = false }: RunOptions = {}): string {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", capture ? "pipe" : "inherit", "inherit"] });
+export function run(command: string, args: string[], { cwd = root, capture = false, env = Bun.env }: RunOptions = {}): string {
+  const result = spawnSync(command, args, { cwd, env, encoding: "utf8", stdio: ["ignore", capture ? "pipe" : "inherit", "inherit"] });
   if (capture === "tee" && result.stdout) process.stdout.write(result.stdout);
   if (result.error || result.status !== 0) {
     const error: NodeJS.ErrnoException | undefined = result.error;

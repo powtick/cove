@@ -203,7 +203,7 @@ into the file, arguments or logs.
   `xcrun --find notarytool` and `xcrun --find stapler` both resolve.
   `bun run desktop:dist` packages the app for Apple silicon into
   `desktop/dist/Cove-<version>-arm64<suffix>/` (the DMG and `mac-arm64/Cove.app`) and publishes nothing.
-  `--release` builds, signs with Developer ID, notarizes and staples the DMG and app, and produces the verified update ZIP. Only CI signs the ZIP with the release key.
+  `--release` builds, signs with Developer ID, notarizes and staples the DMG and app, and produces the verified update ZIP. Only CI signs the ZIP with the release key. Every release-mode build sets `COVE_UPDATES=true` in the bundled main process, including automatic selection when notarization credentials are configured.
   Missing credentials are an error. `--sign-only` signs with Developer ID without notarizing (suffix
   `-unnotarized`), and `--local` makes an ad hoc signed build for your own Mac (suffix `-local`). Without a
   flag the script releases when notarization credentials are configured and builds locally otherwise. Do not

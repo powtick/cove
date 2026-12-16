@@ -3,6 +3,7 @@
 // backoff, dead ones are found by ping. Time and the network come in from outside, so tests drive both.
 
 import { COVE_API_VERSION } from "@cove/backend/ops";
+import { compareVersions } from "@cove/backend/release";
 import type { LinkError, LinkState } from "../shared/bridge";
 import { runDetached } from "../shared/detached";
 import { type AuthInfo, HubHttpError, HubResponseError, type HubTarget } from "./http";
@@ -35,6 +36,7 @@ export interface ConnectionOptions extends RouteOptions {
   /** In [0, 1), for the jitter. */
   readonly random: () => number;
   readonly appVersion: string;
+  readonly discovered?: (target: HubTarget, info: AuthInfo) => void;
   readonly state: (state: LinkState) => void;
   readonly frame: (link: number, bytes: Uint8Array) => void;
   /** The hub refused the credential (401 and its error name): it is dead, forget it. */
@@ -54,28 +56,9 @@ export function retryDelay(attempt: number, random: () => number): number {
   return Math.round(ceiling / 2 + (random() * ceiling) / 2);
 }
 
-/** The numeric parts and the pre-release tag of a version; `+build` is dropped, malformed parts count as 0. */
-function parseVersion(version: string): [number[], string | undefined] {
-  const plus = version.indexOf("+");
-  const bare = plus === -1 ? version : version.slice(0, plus);
-  const dash = bare.indexOf("-");
-  const core = dash === -1 ? bare : bare.slice(0, dash);
-  return [core.split(".").map((n) => Number.parseInt(n, 10) || 0), dash === -1 ? undefined : bare.slice(dash + 1)];
-}
-
-/**
- * Whether `version` comes before `min`, by the hub's own rule (backend shared/version.ts), so the App turns
- * itself away exactly when the hub would: numeric parts in order, then a pre-release before its release.
- */
+/** The same numeric and pre-release ordering used by the hub and the desktop updater. */
 export function olderThan(version: string, min: string): boolean {
-  const [a, preA] = parseVersion(version);
-  const [b, preB] = parseVersion(min);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const diff = (a[i] ?? 0) - (b[i] ?? 0);
-    if (diff !== 0) return diff < 0;
-  }
-  if (preA === preB || preA === undefined) return false;
-  return preB === undefined || preA < preB;
+  return compareVersions(version, min) < 0;
 }
 
 /**
@@ -93,9 +76,9 @@ export function compatibility(info: AuthInfo, appVersion: string): "ok" | "clien
 /** Closing reasons (`_cove/connection/closing`) after which the credential is dead: unpair, do not reconnect. */
 const SIGN_OUT_REASONS: ReadonlySet<string> = new Set(["credential_revoked"]);
 
-export function checkVersion(info: AuthInfo, appVersion: string): void {
+export function checkVersion(info: AuthInfo, appVersion: string, target: HubTarget): void {
   const fit = compatibility(info, appVersion);
-  if (fit !== "ok") throw new RejectedHub(fit, info);
+  if (fit !== "ok") throw new RejectedHub(fit, info, { addr: target.addr, fingerprint: target.fingerprint });
 }
 
 /** Which failure to report when every address failed: the most telling one. */
@@ -224,7 +207,7 @@ export class Connection {
       target,
       this.#o.dial,
       (candidate, info) => {
-        checkVersion(info, this.#o.appVersion);
+        checkVersion(info, this.#o.appVersion, candidate);
         return this.#o.dial.open(candidate, credential, this.#handlers(linkId, candidate.signal));
       },
       cancel,
@@ -235,6 +218,7 @@ export class Connection {
     }
     this.#dial = undefined;
     if (!result.ok) return this.#failed(result.errors);
+    this.#o.discovered?.(result.target, result.info);
     this.#o.remember(result.target);
     this.#connected(linkId, result.link, result.target.addr);
   }
@@ -244,6 +228,7 @@ export class Connection {
     for (const error of errors) {
       if (error instanceof HubHttpError && error.status === 401) return this.signOut(error.error ?? "invalid_credentials");
       if (error instanceof RejectedHub) {
+        if (error.target) this.#o.discovered?.(error.target, error.info);
         if (error.reason === "client_outdated") return this.#set({ kind: "outdated", min_version: error.info.min_client.desktop });
         if (error.reason === "hub_outdated") return this.#retryLater((retryAt) => ({ kind: "hub_outdated", hub_version: error.info.hub_version, retry_at: retryAt }));
       }

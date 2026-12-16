@@ -22,6 +22,7 @@ export class RejectedHub extends Error {
   constructor(
     readonly reason: "wrong_hub" | "client_outdated" | "hub_outdated" | "setup_not_done",
     readonly info: AuthInfo,
+    readonly target?: HubTarget,
   ) {
     super(reason);
   }

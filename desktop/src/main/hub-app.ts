@@ -17,7 +17,7 @@ import { RENDERER_DEV_URL } from "./config";
 import { DomainStore, type ListFile, type Vault } from "./domains";
 import { downloadFile, uploadFile } from "./files";
 import { authInfo, type CoveClientInfo, logout, openAbp, openNotify, pair, presence } from "./http";
-import { Hub } from "./hub";
+import { Hub, type HubOptions } from "./hub";
 import { NoticeBoard } from "./notices";
 import { systemNotices } from "./system-notices";
 
@@ -68,7 +68,7 @@ function noticeStrings(): NoticeStrings {
 }
 
 /** The hub service, sending frames and states to whatever window `target` gives; a clicked notification goes to `openNotice`. */
-export async function startHub(target: () => BrowserWindow | null, openNotice: (target: NoticeTarget) => void): Promise<Hub> {
+export async function startHub(target: () => BrowserWindow | null, openNotice: (target: NoticeTarget) => void, updates: NonNullable<HubOptions["updates"]>): Promise<Hub> {
   const store = new DomainStore(listFile(join(app.getPath("userData"), "domains.json")), vault);
   const [hardwareId] = await Promise.all([readHardwareId(), store.ready]);
   const notices = new NoticeBoard({ os: await systemNotices(), file: listFile(join(app.getPath("userData"), "notices.json")), strings: noticeStrings, open: openNotice });
@@ -78,6 +78,7 @@ export async function startHub(target: () => BrowserWindow | null, openNotice: (
   };
   return new Hub({
     store,
+    updates,
     net: { info: authInfo, open: openAbp, notify: openNotify, presence, pair, logout, uploadFile, downloadFile },
     clock: systemClock,
     random: Math.random,

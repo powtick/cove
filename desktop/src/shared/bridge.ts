@@ -145,10 +145,33 @@ export interface HubBridge {
   onState(handler: (hubId: string, state: LinkState) => void): () => void;
 }
 
+export type UpdateFailure = "move_to_applications" | "download" | "integrity" | "prepare" | "install";
+export type UpdateState = { readonly required: boolean } & (
+  | { readonly kind: "none" }
+  | { readonly kind: "available"; readonly version: string }
+  | { readonly kind: "downloading"; readonly version: string; readonly received: number; readonly total: number }
+  | { readonly kind: "preparing" }
+  | { readonly kind: "ready"; readonly version: string }
+  | { readonly kind: "failed"; readonly reason: UpdateFailure }
+);
+
+export interface UpdateBridge {
+  /** Subscribe to the current snapshot and changes without triggering a network check. */
+  onState(handler: (state: UpdateState) => void): () => void;
+  /** Refresh public discovery on the known, pinned routes when About opens. */
+  check(): Promise<UpdateState>;
+  /** Leaving the pairing version page drops its probe, preserving all paired domains. */
+  dismissPairing(): Promise<void>;
+  /** The selected domain breaks ties only. The main process chooses the package and address. */
+  start(currentHubId?: string): Promise<void>;
+  install(): Promise<void>;
+}
+
 export interface Bridge {
   /** Node's process.platform: "darwin", "win32", "linux". */
   readonly os: string;
   readonly hub: HubBridge;
+  readonly update: UpdateBridge;
   windowAction(action: WindowAction): void;
   moveZoom(move: ZoomMove): void;
   /** Whether the native View menu can return or go forward in this module. */
@@ -184,6 +207,11 @@ export const CHANNEL = {
   idle: "cove:idle",
   accent: "cove:accent",
   accentChanged: "cove:accent-changed",
+  updateState: "update:state",
+  updateCheck: "update:check",
+  updateDismissPairing: "update:dismiss-pairing",
+  updateStart: "update:start",
+  updateInstall: "update:install",
   hubList: "cove:hub-list",
   hubPair: "cove:hub-pair",
   hubLeave: "cove:hub-leave",

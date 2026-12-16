@@ -89,11 +89,21 @@ export interface SaveTarget {
 
 /** Never truncate the selected destination on a partial response. The temporary
  * file stays on the same volume so replacing the destination is atomic. */
-export async function saveDownload(source: Readable, target: SaveTarget) {
+export async function saveDownload(source: Readable, target: SaveTarget, inspect?: (bytes: Uint8Array) => void) {
   const dir = await mkdtemp(join(dirname(target.path), ".cove-"));
   try {
     const path = join(dir, "download");
-    await pipeline(source, createWriteStream(path, { flags: "wx", mode: 0o600 }));
+    await pipeline(
+      source,
+      async function* (chunks) {
+        for await (const bytes of chunks) {
+          if (!(bytes instanceof Uint8Array)) throw new HubResponseError("expected file bytes");
+          inspect?.(bytes);
+          yield bytes;
+        }
+      },
+      createWriteStream(path, { flags: "wx", mode: 0o600 }),
+    );
     if ((await stat(path)).size !== target.size) throw new HubResponseError("unexpected download size");
     await rename(path, target.path);
   } finally {

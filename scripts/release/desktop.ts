@@ -118,9 +118,10 @@ export function parseMode(args: string[], settings: Settings): Mode {
 
 export function outputPlan(version: string, number: string, kind: Mode["kind"]) {
   const suffix = suffixes[kind];
-  const name = kind === "release" ? `${APP_NAME}-${version}-arm64` : `${APP_NAME}-${version}-${number}-arm64${suffix}`;
+  const release = kind === "release";
+  const name = release ? `${APP_NAME}-${version}-arm64` : `${APP_NAME}-${version}-${number}-arm64${suffix}`;
   const output = join(desktop, "dist", name);
-  return { name, output, pending: `${output}.pending` };
+  return { name, output, pending: `${output}.pending`, updates: release };
 }
 
 function build(mode: Mode, settings: Settings): Promise<void> {
@@ -133,7 +134,7 @@ function build(mode: Mode, settings: Settings): Promise<void> {
   const keychain = local ? undefined : Bun.env.CSC_KEYCHAIN;
   const identity = local ? "-" : signingIdentity(settings, keychain);
   if (local) console.warn(localWarning);
-  const { name, output, pending } = outputPlan(version, number, mode.kind);
+  const { name, output, pending, updates } = outputPlan(version, number, mode.kind);
   return withBuildDirectory(pending, (work) => {
     const staged = join(work, "out");
     const dir = join(work, "bundle");
@@ -142,7 +143,7 @@ function build(mode: Mode, settings: Settings): Promise<void> {
     const plist = join(dir, "entitlements.plist");
     writePlist(plist, entitlements(local));
 
-    run("bun", ["run", "build", "--outDir", staged], { cwd: desktop });
+    run("bun", ["run", "build", "--outDir", staged], { cwd: desktop, env: { ...Bun.env, COVE_UPDATES: String(updates) } });
     // Give the staged app its own entry point and name, independent of the workspace package.
     writeFileSync(join(staged, "package.json"), JSON.stringify({ name: "cove", productName: APP_NAME, author: APP_NAME, version, description, type, main: "main/index.js" }));
     writeFileSync(
