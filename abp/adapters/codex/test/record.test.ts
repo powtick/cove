@@ -17,7 +17,7 @@ function scripts() {
 
 test("the /ps footer alone cannot open the recorded command list or confirm the slash was cleared", async () => {
   const hint = "  1 background terminal running · /ps to view · /stop to close";
-  const open = hint + "\n› /   \n  /model  choose a model";
+  const open = `${hint}\n› /   \n  /model  choose a model`;
   const actions: string[] = [];
   const run = {
     type: (s: string) => actions.push(s),
@@ -36,7 +36,7 @@ test("the /ps footer alone cannot open the recorded command list or confirm the 
     keys: (s: string) => actions.push(s),
     waitScreenGone(re: RegExp) {
       expect(re.test(open)).toBe(true);
-      expect(re.test(hint + "\n› Ask Codex to do anything")).toBe(false);
+      expect(re.test(`${hint}\n› Ask Codex to do anything`)).toBe(false);
       actions.push("closed");
     },
     slash: (s: string) => actions.push(s),
@@ -92,7 +92,7 @@ test.each(["subagent-interrupt", "permission-subagent-allow"])("%s waits for the
 test("tool listings inside exec output are scrubbed independently of long command output", async () => {
   const codex = (await recordProfiles()).find((p) => p.adapter.id === "codex")!;
   const description = "private definition ".repeat(20);
-  const listing = "Warning: truncated output\n" + JSON.stringify([{ name: "message_user__request_user_input", description }]);
+  const listing = `Warning: truncated output\n${JSON.stringify([{ name: "message_user__request_user_input", description }])}`;
   const output = ["Script completed", listing, "a".repeat(500)].map((text) => ({ type: "input_text", text }));
   const line = JSON.stringify({ type: "response_item", payload: { type: "custom_tool_call_output", output } });
   const parts = JSON.parse(codex.transform(line)).payload.output;

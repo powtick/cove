@@ -1,0 +1,15 @@
+{"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h4","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h5","status":200,"headers":{},"body":""}
+{"type":"terminal_write","session":"01a27c25-ea0f-7195-9f8b-182dbbe15dff","bytes":"G1syMDB+QWxzbyBhZGQgdGhlIHdvcmQgS0lXSSBhZnRlciBET05FLhtbMjAxfg==","durable":true}
+{"type":"terminal_write","session":"01a27c25-ea0f-7195-9f8b-182dbbe15dff","bytes":"DQ=="}
+{"type":"hook_response","hook_id":"h6","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h7","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h8","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h9","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h10","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h11","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h12","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h13","status":200,"headers":{},"body":""}

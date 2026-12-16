@@ -1,0 +1,21 @@
+{
+  "agent": "codex",
+  "agent_version": "0.177.4",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The trust dialog on first entering a directory that is not trusted, answered at the terminal with the option that trusts it (writes the isolated home's configuration only).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a27c2c-5623-7f2a-9dcb-e7a140adfe81",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

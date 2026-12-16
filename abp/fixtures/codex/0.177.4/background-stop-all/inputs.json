@@ -1,0 +1,61 @@
+{
+  "actions": [
+    {
+      "at_ms": 6152,
+      "session": "01a27c3b-3b06-7ef5-aae9-4bce5d603826",
+      "action": "paste",
+      "text": "Use exec_command with yield_time_ms=100 for each, using separate calls (return two terminal ids) to launch two independent background shell commands in this workspace: 'cat signal-a; echo OUTPUT_ALPHA' and 'cat signal-b; echo OUTPUT_BETA'. Both wait for external input via named pipes. Do not run other commands, do not wait for results and do not poll. Reply STARTED with their ids immediately.",
+      "bytes": "G1syMDB+VXNlIGV4ZWNfY29tbWFuZCB3aXRoIHlpZWxkX3RpbWVfbXM9MTAwIGZvciBlYWNoLCB1c2luZyBzZXBhcmF0ZSBjYWxscyAocmV0dXJuIHR3byB0ZXJtaW5hbCBpZHMpIHRvIGxhdW5jaCB0d28gaW5kZXBlbmRlbnQgYmFja2dyb3VuZCBzaGVsbCBjb21tYW5kcyBpbiB0aGlzIHdvcmtzcGFjZTogJ2NhdCBzaWduYWwtYTsgZWNobyBPVVRQVVRfQUxQSEEnIGFuZCAnY2F0IHNpZ25hbC1iOyBlY2hvIE9VVFBVVF9CRVRBJy4gQm90aCB3YWl0IGZvciBleHRlcm5hbCBpbnB1dCB2aWEgbmFtZWQgcGlwZXMuIERvIG5vdCBydW4gb3RoZXIgY29tbWFuZHMsIGRvIG5vdCB3YWl0IGZvciByZXN1bHRzIGFuZCBkbyBub3QgcG9sbC4gUmVwbHkgU1RBUlRFRCB3aXRoIHRoZWlyIGlkcyBpbW1lZGlhdGVseS4bWzIwMX4="
+    },
+    {
+      "at_ms": 6156,
+      "session": "01a27c3b-3b06-7ef5-aae9-4bce5d603826",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 16122,
+      "session": "01a27c3b-3b06-7ef5-aae9-4bce5d603826",
+      "action": "type",
+      "text": "/ps",
+      "bytes": "L3Bz"
+    },
+    {
+      "at_ms": 16136,
+      "session": "01a27c3b-3b06-7ef5-aae9-4bce5d603826",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 18133,
+      "session": "01a27c3b-3b06-7ef5-aae9-4bce5d603826",
+      "action": "type",
+      "text": "/stop",
+      "bytes": "L3N0b3A="
+    },
+    {
+      "at_ms": 18165,
+      "session": "01a27c3b-3b06-7ef5-aae9-4bce5d603826",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 18497,
+      "session": "01a27c3b-3b06-7ef5-aae9-4bce5d603826",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

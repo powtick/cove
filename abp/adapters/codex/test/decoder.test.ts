@@ -843,8 +843,14 @@ test("a follow-up reopens the same child only once its new turn starts", () => {
   expect(done.subagents![0]!.started_at! > first.ended_at!).toBe(true);
 });
 
-test("identical terminals report separate failures until the matching /stop acknowledgement arrives", () => {
-  const records = raw("background-identical");
+test.each([1, -1, 143])("identical terminals exit with code %i before or after the /stop acknowledgement", (code) => {
+  const records = raw("background-identical").map((record) => {
+    const text = rawRecordText(record);
+    if (record.channel !== "transcript" || !text?.includes('"CommandExecution"')) return record;
+    const event = JSON.parse(text);
+    event.payload.item.exit_code = code;
+    return { ...record, data: { text: JSON.stringify(event) } };
+  });
   const ack = records.findIndex((r) => r.channel === "screen" && rawRecordText(r)?.includes("Stopping all background terminals."));
   const draft = records.findIndex((r) => r.channel === "screen" && rawRecordText(r)?.includes('"/stop"'));
   const before = decode(records.slice(0, draft)).session.state.background!.tasks!;
@@ -857,10 +863,11 @@ test("identical terminals report separate failures until the matching /stop ackn
   expect(statuses(records)).toEqual(["cancelled", "cancelled"]);
   const first = [...records.slice(0, draft + 1), records[ack]!, ...records.slice(draft + 1, ack), ...records.slice(ack + 1)].map((record, i) => ({ ...record, seq: i + 1 }));
   expect(statuses(first)).toEqual(["cancelled", "cancelled"]);
-  expect(statuses(first.filter((_, i) => i !== draft))).toEqual(["failed", "failed"]);
+  // After acknowledgement a signal alone confirms cancellation. A generic exit still needs the draft.
+  expect(statuses(first.filter((_, i) => i !== draft))).toEqual(code === 143 ? ["cancelled", "cancelled"] : ["failed", "failed"]);
   const error = records.find((r) => r.channel === "transcript" && rawRecordText(r)?.includes('"CommandExecution"'))!;
   const modified = { ...error, data: { text: rawRecordText(error)!.replace('"aggregated_output":""', '"aggregated_output":"bad input"') } };
-  expect(statuses(records.map((r) => (r === error ? modified : r))).sort()).toEqual(["cancelled", "failed"]);
+  expect(statuses(records.map((r) => (r === error ? modified : r))).sort()).toEqual(code === 143 ? ["cancelled", "cancelled"] : ["cancelled", "failed"]);
 });
 
 test("terminate leaves both terminals active until native command completions", () => {

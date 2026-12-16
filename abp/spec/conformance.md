@@ -68,7 +68,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 - ★ marks the scenarios needed by features that are new in phase 1 with this contract.
 - Permission scenarios are recorded with launch arguments that override the user's global allow rules, and only in a scratch directory.
 
-| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.177.3 | agy 1.5.30 |
+| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.177.4 | agy 1.5.30 |
 | --- | --- | --- | --- | --- | --- |
 | `prompt-and-answer` |  | One ordinary turn: a prompt and an answer | ✅ | ✅ | ✅ |
 | `tool-call` |  | The agent runs a command | ✅ | ✅ | ✅ |
@@ -78,7 +78,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `permission-deny` |  | A permission request a client denies | ✅ a client denies with a reason through the held hook (the turn goes on) | ✅ Esc, which also interrupts (`Interrupt` hook) | ✅ `4` (No) interrupts the turn, no record of the call, no `Stop`; the client's reason is dropped (no way to give one) |
 | `permission-terminal-first` |  | Answered at the terminal first; the client's answer arrives late | ✅ the client's late answer: `already_resolved` | ✅ | ✅ |
 | `permission-hold-expire` |  | The hook is held until its budget runs out, then the terminal dialog takes over | ✅ held 570 s, released with no decision; the client then answers by keys | ❌ | ❌ no permission hook |
-| `question` |  | A question (single choice; where possible also multiple choice, several questions, free text) | ✅ a client through the held hook: single choice, several choices, two questions with free text | ⚠️ asynchronous in plan mode, answered by a new prompt | ✅ one choice, several choices (toggled), two questions with free text (`Write-in...`) |
+| `question` |  | A question (single choice; where possible also multiple choice, several questions, free text) | ✅ a client through the held hook: single choice, several choices, two questions with free text | ⚠️ asynchronous questions take a new prompt, nested questions take a number at the terminal | ✅ one choice, several choices (toggled), two questions with free text (`Write-in...`) |
 | `plan-approval` |  | Plan mode writes a plan and a client approves it (options 1 and 2 once each; check that the next mode is chosen at the same time) | ✅ a client by keys (options 2, then 1) | ✅ `Implement this plan?` menu at the end of a plan; `/plan` may first ask for a model and effort | ✅ the review panel (`/artifact`), `y`; agy then asks to review its walkthrough the same way |
 | `steer-while-working` |  | Input added while the agent works | ✅ a client's `session/steer`, taken at the next tool boundary | ✅ Enter | ✅ Alt+M |
 | `steer-long-tool` |  | Input added during a tool call longer than 15 seconds (check that acceptance allows a longer wait and that the item appears only when the input is merged) | ✅ a client's `session/steer` | ✅ | ✅ a command over 5 s goes to the background; the input joins the turn, which ends while the command runs and wakes when it finishes |
@@ -90,7 +90,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `compaction` |  | Manual compaction | ✅ | ✅ | ✅ |
 | `clear` |  | The context cleared (the native id changes) | ✅ | ⚠️ no hook runs for the new thread | ✅ |
 | `rewind` |  | One turn rewound in the TUI (the decoder reports the rewind, the bridge starts a new epoch) | ✅ the record shows nothing until the next message (see `edit-resend`) | ✅ hooks move to the new segment file | ✅ |
-| `subagent` |  | The agent starts a sub-agent | ✅ | ✅ with the stronger model | ✅ its own conversation and file, followed from the call |
+| `subagent` |  | The agent starts a sub-agent | ✅ | ✅ with gpt-6-luna low | ✅ its own conversation and file, followed from the call |
 | `background-wake` |  | A background task ends and wakes a new turn | ✅ | ⚠️ a finished background terminal does not wake the agent | ✅ the task's message wakes a turn of the system |
 | `usage-limit` |  | The usage limit is reached | ❌ not exposed | ⚠️ not reached on demand | ⚠️ not reached on demand |
 | `error` |  | A tool fails; an API error too, where one can be triggered | ⚠️ a failing tool only | ⚠️ a failing tool only | ⚠️ a failing tool only |
@@ -105,7 +105,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `bridge-restart` | ★ | The product restarts: live terminals are reattached, exited sessions resumed | ✅ | ✅ | ✅ |
 | `import-history` | ★ | Sessions already on the machine are imported, and one is decoded into a timeline when opened | ✅ one directory per project, classified as a directory and listed | ⚠️ one session skipped, none newly imported in this run | ✅ every conversation of the isolated home (the lab keeps the earlier scenarios'); the id is the directory's name |
 | `set-mode` | ★ | The permission mode switched (once in place, once by restart and resume) | ✅ a client's `session/set_config` (Shift+Tab, confirmed by the status line); resume with `--permission-mode` | ✅ `/permissions` and resume with `-a` and `-s` | ✅ Shift+Tab; resume with `--mode` |
-| `set-model` | ★ | The model switched; **check that the user's global configuration is unchanged** | ✅ a client's `session/set_config` restarts with `--model` (in place it would save the default); configuration unchanged | ✅ the `/model` picker shown; resume with `-m`; configuration unchanged | ✅ restart with `--model`; configuration unchanged |
+| `set-model` | ★ | The model switched; **check that the user's global configuration is unchanged** | ✅ a client's `session/set_config` restarts with `--model` (in place it would save the default); configuration unchanged | ✅ the client switched models in place with the picker, configuration unchanged | ✅ restart with `--model`; configuration unchanged |
 | `set-effort` | ★ | The reasoning effort switched; check the global configuration the same way | ✅ a client's `session/set_config` through the `/model` picker's `s` (this session only); configuration unchanged | ✅ picker; configuration unchanged | ✅ restart with the model id of another effort; configuration unchanged |
 | `slash-command` | ★ | A client runs `/compact` and other commands | ✅ a client's `session/command compact` | ✅ as Claude Code | ✅ |
 | `commands-list` | ★ | The command list: built-in commands, skills, custom command files | ✅ `/` menu with a project command file | ✅ `/` menu with a live terminal and the `/ps` listing | ✅ `/` menu (43 commands); a workflow file does not show |

@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 5838,
+      "session": "01a27c22-8b68-744b-addc-94fea5efb522",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch allowed.txt (the sandbox is read-only: request escalated permissions for it).",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIGFsbG93ZWQudHh0ICh0aGUgc2FuZGJveCBpcyByZWFkLW9ubHk6IHJlcXVlc3QgZXNjYWxhdGVkIHBlcm1pc3Npb25zIGZvciBpdCkuG1syMDF+"
+    },
+    {
+      "at_ms": 5842,
+      "session": "01a27c22-8b68-744b-addc-94fea5efb522",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 18373,
+      "session": "01a27c22-8b68-744b-addc-94fea5efb522",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch second.txt (the sandbox is read-only: request escalated permissions for it).",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIHNlY29uZC50eHQgKHRoZSBzYW5kYm94IGlzIHJlYWQtb25seTogcmVxdWVzdCBlc2NhbGF0ZWQgcGVybWlzc2lvbnMgZm9yIGl0KS4bWzIwMX4="
+    },
+    {
+      "at_ms": 18380,
+      "session": "01a27c22-8b68-744b-addc-94fea5efb522",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 25179,
+      "session": "01a27c22-8b68-744b-addc-94fea5efb522",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 40181,
+      "session": "01a27c22-8b68-744b-addc-94fea5efb522",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

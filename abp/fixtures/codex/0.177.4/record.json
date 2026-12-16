@@ -1,0 +1,280 @@
+{
+  "agent": "codex",
+  "version": "0.177.4",
+  "platform": "darwin-arm64",
+  "date": "2026-12-16T00:34:42.914Z",
+  "model": "gpt-6-luna low",
+  "scenarios": [
+    {
+      "scenario": "prompt-and-answer",
+      "ok": true
+    },
+    {
+      "scenario": "tool-call",
+      "ok": true
+    },
+    {
+      "scenario": "file-edit",
+      "ok": true
+    },
+    {
+      "scenario": "permission-allow",
+      "ok": true
+    },
+    {
+      "scenario": "permission-deny",
+      "ok": true
+    },
+    {
+      "scenario": "permission-terminal-first",
+      "ok": true
+    },
+    {
+      "scenario": "permission-hold-expire",
+      "ok": true
+    },
+    {
+      "scenario": "question",
+      "ok": true
+    },
+    {
+      "scenario": "plan-approval",
+      "ok": true
+    },
+    {
+      "scenario": "steer-while-working",
+      "ok": true
+    },
+    {
+      "scenario": "steer-long-tool",
+      "ok": true
+    },
+    {
+      "scenario": "todo-update",
+      "ok": true
+    },
+    {
+      "scenario": "queue",
+      "ok": true
+    },
+    {
+      "scenario": "interrupt",
+      "ok": true
+    },
+    {
+      "scenario": "interrupt-with-background",
+      "ok": true
+    },
+    {
+      "scenario": "resume",
+      "ok": true
+    },
+    {
+      "scenario": "compaction",
+      "ok": true
+    },
+    {
+      "scenario": "clear",
+      "ok": true
+    },
+    {
+      "scenario": "rewind",
+      "ok": true
+    },
+    {
+      "scenario": "subagent",
+      "ok": true
+    },
+    {
+      "scenario": "background-wake",
+      "ok": true
+    },
+    {
+      "scenario": "usage-limit",
+      "ok": true
+    },
+    {
+      "scenario": "error",
+      "ok": true
+    },
+    {
+      "scenario": "startup-dialog",
+      "ok": true
+    },
+    {
+      "scenario": "external-session",
+      "ok": true
+    },
+    {
+      "scenario": "local-typing",
+      "ok": true
+    },
+    {
+      "scenario": "session-end",
+      "ok": true
+    },
+    {
+      "scenario": "untested-version",
+      "ok": true
+    },
+    {
+      "scenario": "create-session",
+      "ok": true
+    },
+    {
+      "scenario": "close-session",
+      "ok": true
+    },
+    {
+      "scenario": "adopt-external",
+      "ok": true
+    },
+    {
+      "scenario": "bridge-restart",
+      "ok": true
+    },
+    {
+      "scenario": "import-history",
+      "ok": true
+    },
+    {
+      "scenario": "set-mode",
+      "ok": true
+    },
+    {
+      "scenario": "set-model",
+      "ok": true
+    },
+    {
+      "scenario": "set-effort",
+      "ok": true
+    },
+    {
+      "scenario": "slash-command",
+      "ok": true
+    },
+    {
+      "scenario": "commands-list",
+      "ok": true
+    },
+    {
+      "scenario": "attach-file",
+      "ok": true
+    },
+    {
+      "scenario": "attach-image",
+      "ok": true
+    },
+    {
+      "scenario": "mention-file",
+      "ok": true
+    },
+    {
+      "scenario": "rewind-remote",
+      "ok": true
+    },
+    {
+      "scenario": "edit-resend",
+      "ok": true
+    },
+    {
+      "scenario": "fork",
+      "ok": true
+    },
+    {
+      "scenario": "plan-feedback",
+      "ok": true
+    },
+    {
+      "scenario": "mcp-form",
+      "ok": true
+    },
+    {
+      "scenario": "trust-dialog-remote",
+      "ok": true
+    },
+    {
+      "scenario": "permission-edit",
+      "ok": true
+    },
+    {
+      "scenario": "permission-release",
+      "ok": true
+    },
+    {
+      "scenario": "goal",
+      "ok": true
+    },
+    {
+      "scenario": "review",
+      "ok": true
+    },
+    {
+      "scenario": "prompt-suggestion",
+      "ok": true
+    },
+    {
+      "scenario": "local-command-output",
+      "ok": true
+    },
+    {
+      "scenario": "large-output",
+      "ok": true
+    },
+    {
+      "scenario": "background-terminate",
+      "ok": true
+    },
+    {
+      "scenario": "background-identical",
+      "ok": true
+    },
+    {
+      "scenario": "background-multiple",
+      "ok": true
+    },
+    {
+      "scenario": "background-stop-all",
+      "ok": true
+    },
+    {
+      "scenario": "background-output",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-nested",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-parallel",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-interrupt",
+      "ok": true
+    },
+    {
+      "scenario": "subagent-message",
+      "ok": true
+    },
+    {
+      "scenario": "permission-subagent",
+      "ok": true
+    },
+    {
+      "scenario": "permission-subagent-allow",
+      "ok": true
+    },
+    {
+      "scenario": "apply-patch",
+      "ok": true
+    }
+  ],
+  "skipped": {
+    "permission-hold-expire": "❌ its PermissionRequest hook runs before the dialog; holding it would hide the dialog",
+    "usage-limit": "⚠️ cannot be reached on demand without spending the account's quota",
+    "permission-edit": "❌ no way to change the arguments",
+    "permission-release": "— does not apply",
+    "prompt-suggestion": "❌ no prompt suggestions"
+  }
+}
