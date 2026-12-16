@@ -417,6 +417,11 @@ describe("node/cli", () => {
         expect(terminal.state).toBe("live");
         expect(terminal.streams.size).toBe(0);
       }
+      // The caller can reuse its host. A reconnect must not wake the stopped daemon's old subscription.
+      hc.dropConnections();
+      expect(await host.list()).toHaveLength(3);
+      await node.terminals.idle();
+      for (const terminal of hc.terminals.values()) expect(terminal.streams.size).toBe(0);
     } finally {
       host.close();
       hc.stop();

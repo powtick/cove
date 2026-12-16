@@ -1,14 +1,14 @@
 // herdr-core adapter specifics: version and generation checks, `terminal.run` arguments, automatic input
 // negotiation, passive attach and reconnect after the core drops the connections.
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 
 import { HerdrCoreTerminalHost } from "../../../src/node/terminal-hosts/herdr-core/adapter.js";
-import { TERMINAL_HOST_INCOMPATIBLE } from "../../../src/node/terminal-hosts/host.js";
+import { TERMINAL_HOST_INCOMPATIBLE, TERMINAL_HOST_UNAVAILABLE } from "../../../src/node/terminal-hosts/host.js";
 import type { ByteStream, ByteStreamDialer } from "../../../src/platform/socket.js";
 import { TERMINAL_HOST_RECONNECT_INITIAL_MS } from "../../../src/shared/constants.js";
 import { FakeClock, FakeScheduler, flushMicrotasks } from "../helpers.js";
-import { FakeByteTransport } from "./fake-bytes.js";
+import { createBytePair, FakeByteTransport } from "./fake-bytes.js";
 import { FakeHcServer, type FakeHcServerOptions } from "./fake-hc.js";
 
 class FlakyDialer implements ByteStreamDialer {
@@ -177,6 +177,57 @@ describe("herdr-core/adapter", () => {
       host.close();
       server.stop();
     }
+  });
+
+  test("closing during backoff cancels the retry", async () => {
+    const { host, server, scheduler, dialer } = setup();
+    await host.list();
+    server.dropConnections();
+    expect(scheduler.pendingCount()).toBe(1);
+    const before = dialer.dials;
+    host.close();
+    expect(scheduler.pendingCount()).toBe(0);
+    await scheduler.advanceBy(TERMINAL_HOST_RECONNECT_INITIAL_MS);
+    expect(dialer.dials).toBe(before);
+  });
+
+  test("a reconnect dial that finishes after close cannot reopen the host or report a restart", async () => {
+    const { host, server, scheduler, dialer, transport } = setup();
+    await host.list();
+    const events: string[] = [];
+    host.onEvent((event) => events.push(event.type));
+    server.dropConnections();
+    const late = Promise.withResolvers<ByteStream>();
+    const dial = spyOn(dialer, "dial").mockReturnValueOnce(late.promise);
+    await scheduler.advanceBy(TERMINAL_HOST_RECONNECT_INITIAL_MS);
+    expect(dial).toHaveBeenCalledTimes(1);
+    const pending = host.list();
+    host.close();
+    late.resolve(await transport.dial(server.path));
+    await expect(pending).rejects.toMatchObject({ code: TERMINAL_HOST_UNAVAILABLE });
+    expect(dial).toHaveBeenCalledTimes(1);
+    expect(host.online).toBe(false);
+    expect(server.connections.size).toBe(0);
+    expect(scheduler.pendingCount()).toBe(0);
+    expect(events).toEqual([]);
+  });
+
+  test("close releases partially connected sockets and cancels an unanswered hello", async () => {
+    const { host, server, scheduler, dialer, transport } = setup();
+    const [client, silent] = createBytePair();
+    const hello = Promise.withResolvers<void>();
+    silent.onData(() => hello.resolve());
+    spyOn(dialer, "dial")
+      .mockResolvedValueOnce(await transport.dial(server.path))
+      .mockResolvedValueOnce(client);
+    const pending = host.list();
+    await hello.promise;
+    expect(scheduler.pendingCount()).toBe(1);
+    host.close();
+    expect(scheduler.pendingCount()).toBe(0);
+    expect(server.connections.size).toBe(0);
+    await expect(pending).rejects.toMatchObject({ code: TERMINAL_HOST_UNAVAILABLE });
+    expect(scheduler.pendingCount()).toBe(0);
   });
 
   test("recognizes HC_TERMINAL_ID from a program's environment", async () => {

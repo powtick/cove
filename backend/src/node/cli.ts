@@ -375,7 +375,8 @@ async function runNodeDaemon(cmd: Extract<NodeCliCommand, { action: "run" }>, de
   const writeErr = deps.writeErr;
   const log = deps.log ?? createLogger({ now: () => clock.now(), ...(writeErr && { write: (line: string) => writeErr(`${line}\n`) }) });
   const runner = deps.runner ?? createBunCommandRunner();
-  const terminalHost = deps.runtimeOverrides?.terminalHost ?? createTerminalHost(cmd.homeDir, deps.baseEnv, scheduler, runner, log);
+  const injectedHost = deps.runtimeOverrides?.terminalHost;
+  const terminalHost = injectedHost ?? createTerminalHost(cmd.homeDir, deps.baseEnv, scheduler, runner, log);
 
   const sanitizedBaseEnv = deps.baseEnv === undefined ? undefined : sanitizeChildBaseEnv(deps.baseEnv);
 
@@ -407,27 +408,33 @@ async function runNodeDaemon(cmd: Extract<NodeCliCommand, { action: "run" }>, de
     });
 
     const markStopped = await recordNodeRun(runtime.paths.runFile, process.pid, clock, log);
-    await reconcileManagedHc(cmd, deps, runner, log);
-    // Keep the node available to doctor even when the terminal service needs installation.
-    const registration = await terminalHost.registrationError?.();
-    if (registration) log.error(registration.name, { action: registration.action });
-    await runtime.start();
-    deps.onRuntimeCreated?.(runtime);
-    log.info("node_started", {
-      pid: process.pid,
-      node_dir: cmd.nodeDir,
-      reattached_terminals: runtime.reattachedTerminals.length,
-    });
+    let code: number | "removed";
+    try {
+      await reconcileManagedHc(cmd, deps, runner, log);
+      // Keep the node available to doctor even when the terminal service needs installation.
+      const registration = await terminalHost.registrationError?.();
+      if (registration) log.error(registration.name, { action: registration.action });
+      await runtime.start();
+      deps.onRuntimeCreated?.(runtime);
+      log.info("node_started", {
+        pid: process.pid,
+        node_dir: cmd.nodeDir,
+        reattached_terminals: runtime.reattachedTerminals.length,
+      });
 
-    const code = await Promise.race([shutdown.promise, runtime.removed.then(() => "removed" as const)]);
-    log.info("node_stopping", { detach_terminals: true });
-    await runtime.stop();
+      code = await Promise.race([shutdown.promise, runtime.removed.then(() => "removed" as const)]);
+      log.info("node_stopping", { detach_terminals: true });
+    } finally {
+      // Startup can fail after reattachment. Detach and drop this daemon's subscription even on a shared host.
+      await runtime.stop().finally(() => runtime.terminals.close());
+    }
     await markStopped?.();
     if (code !== "removed") return code;
     await stopRegisteredService(cmd.nodeDir, deps);
     return 0;
   } finally {
     unregister();
+    if (!injectedHost) terminalHost.close();
   }
 }
 
