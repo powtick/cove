@@ -218,6 +218,8 @@ ABP does not authorize anyone. It does not know who is behind a connection, it n
 - Clients SHOULD do the same, to find half-open connections. A heartbeat of the product's transport does not replace it.
 - The bridge answers `ping` before `initialize` too.
 
+A bridge pushing notifications or terminal output continuously may never be idle, yet it still closes a silent client. An [aggregator](sessions.md#aggregators) therefore sends `ping` on each upstream link after one interval without sending bytes, even while it is receiving data. The control link and each client's upstream connection use the shorter of the aggregator's interval and the bridge's `ping_interval_ms` for that connection. The [store link](sessions.md#hosted-stores) uses the same host's control interval because `store/open` carries no limits.
+
 ## Errors
 
 Error codes are coarse; the stable detail is `data.name`, a snake_case name. Every ABP error carries `data`, an `ErrorData` ([`schema/ErrorData.json`](../../schema/ErrorData.json)):

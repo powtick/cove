@@ -52,7 +52,11 @@ export interface AggregatorOptions {
   readonly protocolVersions?: readonly string[];
   /** Extension methods (`_<ns>/<method>`) the product handles on the aggregator itself, for calls that name no `host` and no `session`. */
   readonly extensions?: readonly string[];
-  /** Idle time after which a client is pinged. Default 25 000. */
+  /**
+   * How long a client can be idle before the aggregator pings it. Default 25 000 ms.
+   * The aggregator pings each upstream link after this long without sending bytes,
+   * or sooner if the bridge advertises a shorter interval.
+   */
   readonly pingIntervalMs?: number;
   /** Silence after which a client or an upstream link is closed. Default 60 000. */
   readonly pingTimeoutMs?: number;

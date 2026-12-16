@@ -168,21 +168,40 @@ interface Chan {
   heldBytes?: number;
 }
 
+/** Request ids and liveness belong to each upstream connection separately. */
+interface LinkState {
+  nextId: number;
+  lastRxMs: number;
+  lastTxMs: number;
+  pingId: number | undefined;
+}
+
+/** Consume the answer to our own ping before dispatching any other RPC. */
+function linkMessage(link: LinkState, payload: Uint8Array): Message | undefined {
+  const packet = parsePacket(payload);
+  if (!packet.ok || packet.value.kind !== "single") return;
+  const message = packet.value.message;
+  if (message.kind === "response" && message.id === link.pingId) {
+    link.pingId = undefined;
+    return;
+  }
+  return message;
+}
+
 /** A connection to an upstream carrying one client's calls. */
-interface Leg {
+interface Leg extends LinkState {
   readonly link: string;
   readonly host: string;
   readonly conn: string;
   state: "opening" | "initializing" | "ready";
+  pingIntervalMs: number;
   readonly frames: FrameDecoder;
   /** The upstream's id of this connection, from its `initialize` result. */
   upConn: string | undefined;
   readonly queue: Uint8Array[];
   readonly pending: Map<number, LegPending>;
-  nextId: number;
   /** Client channel by upstream channel. */
   readonly upChannels: Map<number, number>;
-  lastRxMs: number;
 }
 
 type LegPending =
@@ -226,7 +245,7 @@ interface DownSub {
 type SnapshotRead = Extract<Read, { kind: "snapshot" }>;
 
 /** One upstream bridge. */
-interface Up {
+interface Up extends LinkState {
   host: Host;
   readonly id: string;
   readonly mirror: MirrorScope | undefined;
@@ -234,13 +253,13 @@ interface Up {
   link: string | undefined;
   frames: FrameDecoder;
   readonly pending: Map<number, CtlPending>;
-  nextId: number;
   protocolVersion: string | undefined;
   capabilities: Capabilities | undefined;
   /** The limits it reported on the aggregator's own connection. */
   limits: Limits | undefined;
+  /** The store link shares this interval because `store/open` carries no limits. */
+  pingIntervalMs: number;
   lastSeenMs: number | undefined;
-  lastRxMs: number;
   retryAtMs: number | undefined;
   backoffMs: number;
   /** Every session summary of the upstream, as it last told. */
@@ -281,15 +300,11 @@ interface Up {
 }
 
 /** The store link of a hosted upstream: its bridge's `ShippedStore` asks, the aggregator answers. */
-interface StoreLink {
+interface StoreLink extends LinkState {
   readonly link: string;
   readonly frames: FrameDecoder;
   /** `store/open` was answered. */
   open: boolean;
-  lastRxMs: number;
-  lastTxMs: number;
-  nextId: number;
-  pingSent: boolean;
 }
 
 interface Resync {
@@ -379,6 +394,8 @@ export class AggregatorEngine {
   readonly #options: AggregatorOptions;
   readonly #versions: readonly string[];
   readonly #maxPayload: number;
+  readonly #pingIntervalMs: number;
+  readonly #pingTimeoutMs: number;
   readonly #extensions: ReadonlySet<string>;
   readonly #ups = new Map<string, Up>();
   readonly #downs = new Map<string, Down>();
@@ -409,6 +426,8 @@ export class AggregatorEngine {
     this.#options = options;
     this.#versions = options.protocolVersions ?? [PROTOCOL_VERSION];
     this.#maxPayload = options.maxFramePayload ?? DEFAULT_MAX_PAYLOAD;
+    this.#pingIntervalMs = options.pingIntervalMs ?? 25_000;
+    this.#pingTimeoutMs = options.pingTimeoutMs ?? 60_000;
     this.#extensions = new Set(options.extensions ?? []);
     this.#front = new ClientFront<Down>(
       {
@@ -431,7 +450,7 @@ export class AggregatorEngine {
           };
         },
       },
-      { versions: this.#versions, pingIntervalMs: options.pingIntervalMs ?? 25_000, pingTimeoutMs: options.pingTimeoutMs ?? 60_000 },
+      { versions: this.#versions, pingIntervalMs: this.#pingIntervalMs, pingTimeoutMs: this.#pingTimeoutMs },
     );
   }
 
@@ -534,6 +553,15 @@ export class AggregatorEngine {
 
   // ------------------------------------------------------------------ upstreams
 
+  #linkState(): LinkState {
+    return { nextId: 1, lastRxMs: this.#nowMs, lastTxMs: this.#nowMs, pingId: undefined };
+  }
+
+  #upstreamInterval(limits: JsonValue | undefined): number {
+    const interval = isJsonObject(limits) ? limits.ping_interval_ms : undefined;
+    return typeof interval === "number" && interval > 0 ? Math.min(this.#pingIntervalMs, interval) : this.#pingIntervalMs;
+  }
+
   #addUpstream(config: UpstreamConfig): void {
     const id = config.host.id;
     if (this.#ups.has(id)) return this.#error("invalid_input", `upstream ${id} is already added`);
@@ -541,6 +569,7 @@ export class AggregatorEngine {
     // A hosted upstream's sessions are in the aggregator's store already: no mirror besides.
     const mirror = hosted || config.mirror === false || config.mirror === undefined ? undefined : config.mirror === true ? {} : config.mirror;
     const up: Up = {
+      ...this.#linkState(),
       host: config.host,
       id,
       mirror,
@@ -548,12 +577,11 @@ export class AggregatorEngine {
       link: undefined,
       frames: new FrameDecoder(this.#maxPayload),
       pending: new Map(),
-      nextId: 1,
       protocolVersion: undefined,
       capabilities: undefined,
       limits: undefined,
+      pingIntervalMs: this.#pingIntervalMs,
       lastSeenMs: undefined,
-      lastRxMs: this.#nowMs,
       retryAtMs: undefined,
       backoffMs: this.#options.reconnectMinMs ?? 1_000,
       copy: new Map(),
@@ -614,6 +642,8 @@ export class AggregatorEngine {
     up.frames = new FrameDecoder(this.#maxPayload);
     up.pending.clear();
     up.lastRxMs = this.#nowMs;
+    up.lastTxMs = this.#nowMs;
+    up.pingId = undefined;
     up.retryAtMs = undefined;
     this.#links.set(link, { kind: "ctl", up });
     this.#out.push({ type: "link_open", link, host: up.host });
@@ -627,15 +657,16 @@ export class AggregatorEngine {
     up.link = undefined;
   }
 
-  #ctlSend(up: Up, message: Message): void {
-    if (!up.link) return;
-    this.#out.push({ type: "link_send", link: up.link, bytes: encodeRpc(message) });
+  #linkSend(target: Up | Leg | StoreLink, data: Message | Uint8Array): void {
+    if (!target.link) return;
+    target.lastTxMs = this.#nowMs;
+    this.#out.push({ type: "link_send", link: target.link, bytes: data instanceof Uint8Array ? data : encodeRpc(data) });
   }
 
   #ctlRequest(up: Up, pending: CtlPending, method: string, params: JsonObject): void {
     const id = up.nextId++;
     up.pending.set(id, pending);
-    this.#ctlSend(up, rpcRequest(id, method, params));
+    this.#linkSend(up, rpcRequest(id, method, params));
   }
 
   #linkOpened(link: string): void {
@@ -663,11 +694,7 @@ export class AggregatorEngine {
     leg.lastRxMs = this.#nowMs;
     const id = leg.nextId++;
     leg.pending.set(id, { kind: "initialize" });
-    this.#out.push({
-      type: "link_send",
-      link,
-      bytes: encodeRpc(rpcRequest(id, "initialize", { protocol_versions: [d.version], client: d.client, ...(Object.keys(d.caps).length > 0 ? { capabilities: d.caps as JsonObject } : {}) })),
-    });
+    this.#linkSend(leg, rpcRequest(id, "initialize", { protocol_versions: [d.version], client: d.client, ...(Object.keys(d.caps).length > 0 ? { capabilities: d.caps as JsonObject } : {}) }));
   }
 
   /** The product says a link closed. */
@@ -696,11 +723,10 @@ export class AggregatorEngine {
     const { frames, error } = up.frames.push(bytes);
     for (const frame of frames) {
       if (frame.kind !== FrameKind.Rpc) continue;
-      const packet = parsePacket(frame.payload);
-      if (!packet.ok || packet.value.kind !== "single") continue;
-      const message = packet.value.message;
+      const message = linkMessage(up, frame.payload);
+      if (!message) continue;
       if (message.kind === "request") {
-        this.#ctlSend(
+        this.#linkSend(
           up,
           message.method === "ping"
             ? success(message.id, {})
@@ -754,6 +780,7 @@ export class AggregatorEngine {
     up.protocolVersion = typeof result.protocol_version === "string" ? result.protocol_version : undefined;
     up.capabilities = isJsonObject(result.capabilities) ? (result.capabilities as Capabilities) : {};
     up.limits = isJsonObject(result.limits) ? (result.limits as unknown as Limits) : undefined;
+    up.pingIntervalMs = this.#upstreamInterval(result.limits);
     if (host) up.host = host;
     up.status = "connected";
     up.backoffMs = this.#options.reconnectMinMs ?? 1_000;
@@ -1166,8 +1193,8 @@ export class AggregatorEngine {
     return {
       max_frame_payload: Math.min(this.#maxPayload, least("max_frame_payload", this.#maxPayload)),
       max_input_bytes: least("max_input_bytes", this.#options.maxInputBytes ?? 256 * 1024),
-      ping_interval_ms: this.#options.pingIntervalMs ?? 25_000,
-      ping_timeout_ms: this.#options.pingTimeoutMs ?? 60_000,
+      ping_interval_ms: this.#pingIntervalMs,
+      ping_timeout_ms: this.#pingTimeoutMs,
       max_ext_bytes: least("max_ext_bytes", this.#options.maxExtBytes ?? 16 * 1024),
     };
   }
@@ -1295,17 +1322,17 @@ export class AggregatorEngine {
     if (known) return known;
     const link = `L${this.#nextLink++}`;
     const leg: Leg = {
+      ...this.#linkState(),
       link,
       host: up.id,
       conn: d.conn,
       state: "opening",
+      pingIntervalMs: this.#pingIntervalMs,
       frames: new FrameDecoder(this.#maxPayload),
       upConn: undefined,
       queue: [],
       pending: new Map(),
-      nextId: 1,
       upChannels: new Map(),
-      lastRxMs: this.#nowMs,
     };
     d.legs.set(up.id, leg);
     this.#links.set(link, { kind: "leg", leg });
@@ -1321,7 +1348,7 @@ export class AggregatorEngine {
   }
 
   #legSendBytes(leg: Leg, bytes: Uint8Array): void {
-    if (leg.state === "ready") this.#out.push({ type: "link_send", link: leg.link, bytes });
+    if (leg.state === "ready") this.#linkSend(leg, bytes);
     else leg.queue.push(bytes);
   }
 
@@ -1382,9 +1409,8 @@ export class AggregatorEngine {
         continue;
       }
       if (frame.kind !== FrameKind.Rpc) continue;
-      const packet = parsePacket(frame.payload);
-      if (!packet.ok || packet.value.kind !== "single") continue;
-      const message = packet.value.message;
+      const message = linkMessage(leg, frame.payload);
+      if (!message) continue;
       if (message.kind === "request") {
         const reply =
           message.method === "ping"
@@ -1416,8 +1442,9 @@ export class AggregatorEngine {
           leg.upConn = connection;
           this.#legConns.set(`${leg.host}\0${connection}`, d.conn);
         }
+        leg.pingIntervalMs = this.#upstreamInterval(result.limits);
         leg.state = "ready";
-        for (const bytes of leg.queue.splice(0)) this.#out.push({ type: "link_send", link: leg.link, bytes });
+        for (const bytes of leg.queue.splice(0)) this.#linkSend(leg, bytes);
         return;
       }
       case "repicture": {
@@ -1798,7 +1825,7 @@ export class AggregatorEngine {
     up.pending.set(id, { kind: "subscribe", session: m.id });
     // After a store failure the mirror starts over from a snapshot.
     const after: JsonObject = m.tl && !m.restart ? { after: m.tl.cursor as unknown as JsonObject } : {};
-    this.#ctlSend(up, rpcRequest(id, "session/subscribe", { session: m.id, tail_turns: this.#options.tailTurns ?? 20, ...after }));
+    this.#linkSend(up, rpcRequest(id, "session/subscribe", { session: m.id, tail_turns: this.#options.tailTurns ?? 20, ...after }));
   }
 
   /** Before starting over after a store failure: where the stored streams really end (writes after the failure may have landed). */
@@ -2494,7 +2521,7 @@ export class AggregatorEngine {
   /** Asks the product for a hosted upstream's store link; its bridge's side opens it with `store/open`. */
   #connectStore(up: Up): void {
     const link = `L${this.#nextLink++}`;
-    up.store = { link, frames: new FrameDecoder(this.#maxPayload), open: false, lastRxMs: this.#nowMs, lastTxMs: this.#nowMs, nextId: 1, pingSent: false };
+    up.store = { ...this.#linkState(), link, frames: new FrameDecoder(this.#maxPayload), open: false };
     up.storeRetryAtMs = undefined;
     this.#links.set(link, { kind: "store", up });
     this.#out.push({ type: "link_open", link, host: up.host, kind: "store" });
@@ -2530,8 +2557,7 @@ export class AggregatorEngine {
 
   #storeSend(up: Up, sl: StoreLink, message: Message): void {
     if (up.store !== sl) return;
-    sl.lastTxMs = this.#nowMs;
-    this.#out.push({ type: "link_send", link: sl.link, bytes: encodeRpc(message) });
+    this.#linkSend(sl, message);
   }
 
   #storeBytes(up: Up, bytes: Uint8Array): void {
@@ -2541,14 +2567,8 @@ export class AggregatorEngine {
     const { frames, error } = sl.frames.push(bytes);
     for (const frame of frames) {
       if (frame.kind !== FrameKind.Rpc) continue;
-      const packet = parsePacket(frame.payload);
-      if (!packet.ok || packet.value.kind !== "single") continue;
-      const message = packet.value.message;
-      if (message.kind === "response") {
-        sl.pingSent = false;
-        continue;
-      }
-      if (message.kind !== "request") continue;
+      const message = linkMessage(sl, frame.payload);
+      if (message?.kind !== "request") continue;
       try {
         this.#storeRequest(up, sl, message.id, message.method, message.params as JsonValue | undefined);
       } catch (error) {
@@ -3402,12 +3422,18 @@ export class AggregatorEngine {
 
   // ------------------------------------------------------------------ time
 
+  /** A bridge pushing continuously still times out if it hears nothing from us. */
+  #ping(target: Up | Leg | StoreLink, intervalMs: number): void {
+    if (target.pingId !== undefined || this.#nowMs - target.lastTxMs < intervalMs) return;
+    target.pingId = target.nextId++;
+    this.#linkSend(target, rpcRequest(target.pingId, "ping", {}));
+  }
+
   #tick(): void {
     const now = this.#nowMs;
-    const timeout = this.#options.pingTimeoutMs ?? 60_000;
     for (const up of [...this.#ups.values()]) {
       if (up.hosted) this.#tickHosted(up);
-      if (up.link && now - up.lastRxMs >= timeout) this.#upstreamLost(up, "silent", false);
+      if (up.link && now - up.lastRxMs >= this.#pingTimeoutMs) this.#upstreamLost(up, "silent", false);
       if (!up.link && !up.removed && up.retryAtMs !== undefined && now >= up.retryAtMs) this.#connect(up);
       if (up.status === "connected" && !up.resync && up.resyncAtMs !== undefined && now >= up.resyncAtMs) this.#startResync(up);
       if (up.status === "connected") {
@@ -3417,10 +3443,14 @@ export class AggregatorEngine {
           up.queue.unshift(m.id);
         }
         this.#pumpMirror(up);
+        this.#ping(up, up.pingIntervalMs);
       }
     }
     for (const d of [...this.#downs.values()]) {
-      for (const leg of [...d.legs.values()]) if (now - leg.lastRxMs >= timeout) this.#legLost(d, leg, "silent", false);
+      for (const leg of [...d.legs.values()]) {
+        if (now - leg.lastRxMs >= this.#pingTimeoutMs) this.#legLost(d, leg, "silent", false);
+        else if (leg.state === "ready") this.#ping(leg, leg.pingIntervalMs);
+      }
       this.#front.keepAlive(d, now);
     }
   }
@@ -3430,11 +3460,8 @@ export class AggregatorEngine {
     const now = this.#nowMs;
     const sl = up.store;
     if (sl) {
-      if (now - sl.lastRxMs >= (this.#options.pingTimeoutMs ?? 60_000)) this.#storeLost(up, "silent", false);
-      else if (sl.open && !sl.pingSent && now - sl.lastTxMs >= (this.#options.pingIntervalMs ?? 25_000)) {
-        sl.pingSent = true;
-        this.#storeSend(up, sl, rpcRequest(sl.nextId++, "ping", {}));
-      }
+      if (now - sl.lastRxMs >= this.#pingTimeoutMs) this.#storeLost(up, "silent", false);
+      else if (sl.open) this.#ping(sl, up.pingIntervalMs);
     } else if (!up.removed && up.storeRetryAtMs !== undefined && now >= up.storeRetryAtMs) {
       this.#connectStore(up);
     }
