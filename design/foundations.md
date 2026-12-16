@@ -293,7 +293,7 @@ The interface carries no hints or explanations. Where text is needed to be under
 | Content | Rule |
 |---|---|
 | Session titles | One line, truncated at the end; hover / long press to see the full name |
-| Title bar secondary row “branch · device” | Fully shown when it fits. When it doesn't, the device name takes at most half, both parts truncated in the middle by actual width, keeping the tail segment (the branch's tail, the device's trailing number) |
+| Title bar secondary row “branch · device” | Fully shown when it fits. When it doesn't, the device name takes at most half (plus any room the branch leaves unused), both parts truncated in the middle by actual width, keeping the tail segment (the branch's tail, the device's trailing number) |
 | Status rows | One line, truncated at the end; command-type content can be read in full once in the session |
 | Repository names, branch names, paths | Truncated in the middle (`.truncationMode(.middle)`), keeping the tail segment that distinguishes them |
 | Device labels | Keep the original width, at most 40% of the row; when it doesn't fit, the repository name is what gets truncated |

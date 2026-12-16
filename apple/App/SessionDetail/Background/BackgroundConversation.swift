@@ -49,7 +49,9 @@ private struct BackgroundThread: View {
     @State private var pageHeights: SessionPageHeights?
     @State private var position = ScrollPosition(idType: String.self)
     @State private var followsLatest = true
+    @State private var pageWidth: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var chatLine = CoveTheme.Chat.lineHeight
+    @ScaledMetric(relativeTo: .subheadline) private var trailingControlWidth = NavigationTitleWidth.textButtonBase
 
     private var entry: BackgroundEntry? { agent.flatMap { model.work[$0] } }
     private var canCompose: Bool { model.interactive && (agent.map(model.work.canCompose) ?? true) }
@@ -139,6 +141,7 @@ private struct BackgroundThread: View {
             }
         }
         .background(CoveTheme.Colors.win.ignoresSafeArea())
+        .measurePageWidth($pageWidth)
         .measureSessionPage($pageHeights, chatLine: chatLine)
         .backgroundRoutes(model, parent: agent, onOpenSession: onOpenSession)
         .navigationDestination(item: $reader) { destination in
@@ -161,22 +164,31 @@ private struct BackgroundThread: View {
                 if !matches { readingPlan = nil }
             }
         }
+        .optionalNavigationTitle(entry?.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let entry {
-                ToolbarItem(placement: .principal) {
+                let showsStop = !canCompose && model.interactive && model.work.canStop(entry.id)
+                let trailingWidth = trailingControlWidth + (showsStop ? CoveTheme.Size.hit + CoveTheme.Space.s1 : 0)
+                ToolbarItem(placement: .title) {
                     HStack(spacing: CoveTheme.Space.s1) {
                         BackgroundSymbol(group: .agent, dot: entry.dot)
-                        Text(verbatim: entry.displayName).font(CoveTheme.Typography.headline).lineLimit(1)
+                            .fixedSize()
+                        Text(verbatim: entry.displayName)
+                            .font(CoveTheme.Typography.headline)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
                         if !canCompose {
                             Image(systemName: "lock").font(CoveTheme.Typography.footnote)
                                 .foregroundStyle(CoveTheme.Colors.text3)
+                                .fixedSize()
                                 .accessibilityLabel("Read only").accessibilityIdentifier("background.readOnly")
                         }
                     }
+                    .capped(.horizontal, at: NavigationTitleWidth.cap(pageWidth: pageWidth, trailing: trailingWidth))
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if !canCompose && model.interactive && model.work.canStop(entry.id) { AgentStop(entry: entry) }
+                    if showsStop { AgentStop(entry: entry) }
                     if model.work.isStopping(entry.id) {
                         Text("Stopping").font(CoveTheme.Typography.subheadline).foregroundStyle(CoveTheme.Colors.text2)
                     } else {

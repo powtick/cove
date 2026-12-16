@@ -9,6 +9,8 @@ struct SessionFilePage: View {
     @State private var file: SessionFileDocument
     @State private var confirmDiscard = false
     @State private var share: SharedFile?
+    @State private var pageWidth: CGFloat = 0
+    @ScaledMetric(relativeTo: .body) private var textButtonWidth = NavigationTitleWidth.textButtonBase
 
     init(model: SessionDetailModel, link: SessionFileLink) {
         _file = State(initialValue: SessionFileDocument(session: model, link: link))
@@ -16,6 +18,13 @@ struct SessionFilePage: View {
 
     private var online: Bool { file.session.filesOnline }
     private var busy: Bool { file.saving || file.loading }
+    private var titleWidthCap: CGFloat {
+        NavigationTitleWidth.cap(
+            pageWidth: pageWidth,
+            leading: file.editing ? textButtonWidth : CoveTheme.Size.hit,
+            trailing: (file.editing || file.editable) ? textButtonWidth : 0
+        )
+    }
     private var quickLook: Bool {
         guard let type = UTType(filenameExtension: (file.link.name as NSString).pathExtension) else { return false }
         return type.conforms(to: .image) || type.conforms(to: .pdf)
@@ -40,15 +49,17 @@ struct SessionFilePage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CoveTheme.Colors.win)
+        .measurePageWidth($pageWidth)
         .navigationTitle(file.link.name)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(file.editing)
         .toolbar {
-            ToolbarItem(placement: .principal) {
+            ToolbarItem(placement: .title) {
                 Text(verbatim: file.link.name)
                     .font(CoveTheme.Typography.headline)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                    .capped(.horizontal, at: titleWidthCap)
             }
             if file.editing {
                 ToolbarItem(placement: .cancellationAction) {

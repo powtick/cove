@@ -40,8 +40,11 @@ private struct CappedLayout: Layout {
     /// height it needs.
     private func offer(_ proposal: ProposedViewSize) -> ProposedViewSize {
         switch axis {
-        case .horizontal: ProposedViewSize(width: min(proposal.width ?? cap, cap), height: nil)
-        case .vertical: ProposedViewSize(width: proposal.width, height: min(proposal.height ?? cap, cap))
+        case .horizontal:
+            ProposedViewSize(width: cap.isFinite ? min(proposal.width ?? cap, cap) : proposal.width, height: nil)
+        case .vertical:
+            ProposedViewSize(
+                width: proposal.width, height: cap.isFinite ? min(proposal.height ?? cap, cap) : proposal.height)
         }
     }
 }

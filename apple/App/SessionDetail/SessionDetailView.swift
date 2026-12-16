@@ -22,8 +22,11 @@ struct SessionDetailView: View {
     @State private var isRenamingTitle = false
     @State private var copiedID = false
     @ScaledMetric(relativeTo: .headline) private var markSize = CoveTheme.Size.mark
+    @ScaledMetric(relativeTo: .headline) private var titleMenuChevron = NavigationTitleWidth.titleMenuChevronBase
+    @ScaledMetric(relativeTo: .body) private var scaledIcon = CoveTheme.Size.icon
     @ScaledMetric(relativeTo: .body) private var chatLine = CoveTheme.Chat.lineHeight
     @State private var pageHeights: SessionPageHeights?
+    @State private var pageWidth: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,6 +47,7 @@ struct SessionDetailView: View {
             }
         }
         .background(CoveTheme.Colors.win.ignoresSafeArea())
+        .measurePageWidth($pageWidth)
         .measureSessionPage($pageHeights, chatLine: chatLine)
         // motion rule 8: a message that did not go out.
         .sensoryFeedback(.error, trigger: model.sendFailures)
@@ -56,33 +60,32 @@ struct SessionDetailView: View {
         .navigationTitle(displayTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                Menu {
-                    sessionActions
-                } label: {
-                    VStack(spacing: 0) {
-                        HStack(spacing: CoveTheme.Space.tight) {
-                            AgentMarkView(
-                                agentID: model.header.agentID, state: model.displayDotState, size: markSize)
-                            Text(verbatim: displayTitle)
-                                .font(CoveTheme.Typography.headline)
-                            Image(systemName: "chevron.down")
-                                .font(CoveTheme.Typography.footnote)
-                                .foregroundStyle(CoveTheme.Colors.text3)
-                        }
-                        if !subtitle.isEmpty {
-                            Text(verbatim: subtitle)
-                                .font(CoveTheme.Typography.footnote)
-                                .foregroundStyle(CoveTheme.Colors.text2)
-                                .truncationMode(.middle)
-                        }
-                    }
-                    .lineLimit(1)
-                    .frame(minHeight: CoveTheme.Size.hit)
-                    .contentShape(Rectangle())
+            ToolbarItem(placement: .title) {
+                HStack(spacing: CoveTheme.Space.tight) {
+                    AgentMarkView(
+                        agentID: model.header.agentID, state: model.displayDotState, size: markSize
+                    )
+                    .fixedSize()
+                    Text(verbatim: displayTitle)
+                        .font(CoveTheme.Typography.headline)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
+                .capped(.horizontal, at: titleWidthCap)
+                .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text(verbatim: model.header.spokenTitle))
-                .accessibilityValue(Text(verbatim: subtitle))
+                .accessibilityIdentifier("session-title")
+            }
+            if SessionTitleSubtitle.hasContent(branch: model.header.branch, device: model.header.deviceName) {
+                ToolbarItem(placement: .subtitle) {
+                    SessionTitleSubtitle(branch: model.header.branch, device: model.header.deviceName)
+                        .capped(.horizontal, at: subtitleWidthCap)
+                }
+            }
+            if hasTitleMenu {
+                ToolbarTitleMenu {
+                    sessionActions
+                }
             }
             if !model.header.isArchived {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -199,11 +202,37 @@ struct SessionDetailView: View {
         .task(id: model.composerNotice) { await model.waitOutComposerNotice() }
     }
 
+    private var showsRestoreAction: Bool {
+        model.offersRestore && model.resumePreview?.needs != .location && model.resumePreview?.serviceRemoved != true
+    }
+
+    private var hasTitleMenu: Bool {
+        !model.header.isArchived || showsRestoreAction
+    }
+
+    private var filesButtonWidth: CGFloat {
+        model.header.isArchived ? 0 : NavigationTitleWidth.circleButton(scaledIcon: scaledIcon)
+    }
+
+    private var titleWidthCap: CGFloat {
+        NavigationTitleWidth.cap(
+            pageWidth: pageWidth,
+            trailing: filesButtonWidth,
+            titleMenuChevron: hasTitleMenu ? titleMenuChevron : 0
+        )
+    }
+
+    private var subtitleWidthCap: CGFloat {
+        NavigationTitleWidth.cap(
+            pageWidth: pageWidth,
+            trailing: filesButtonWidth
+        )
+    }
+
     @ViewBuilder
     private var sessionActions: some View {
         if model.header.isArchived {
-            if model.offersRestore, model.resumePreview?.needs != .location, model.resumePreview?.serviceRemoved != true
-            {
+            if showsRestoreAction {
                 Button {
                     Task { _ = await model.resumeSession() }
                 } label: {
@@ -243,11 +272,6 @@ struct SessionDetailView: View {
             }
             .disabled(model.isClosing)
         }
-    }
-
-    /// “Branch · Device” only (components §5): connection problems are said once, in the bottom area.
-    private var subtitle: String {
-        [model.header.branch, model.header.deviceName].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var displayTitle: String {

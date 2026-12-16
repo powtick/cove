@@ -52,13 +52,20 @@ extension ButtonStyle where Self == CovePressStyle<Circle> {
     static var coveCircle: Self { .init(shape: Circle(), minimumHit: CoveTheme.Size.hit) }
 }
 
+extension CoveTheme.Size {
+    /// Side length of a circular icon button face that grows with Dynamic Type without shrinking below `minimum`.
+    static func iconFace(minimum: CGFloat, scaledIcon: CGFloat) -> CGFloat {
+        max(minimum, scaledIcon + CoveTheme.Space.s1Half)
+    }
+}
+
 /// Let the circular face grow with its symbol without shrinking the default touch target.
 private struct IconFrame: ViewModifier {
     let minimum: CGFloat
     @ScaledMetric(relativeTo: .body) private var icon = CoveTheme.Size.icon
 
     func body(content: Content) -> some View {
-        let side = max(minimum, icon + CoveTheme.Space.s1Half)
+        let side = CoveTheme.Size.iconFace(minimum: minimum, scaledIcon: icon)
         content.frame(width: side, height: side)
     }
 }

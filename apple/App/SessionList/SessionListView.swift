@@ -23,6 +23,7 @@ struct SessionListView: View {
     @State private var visibleRows = Set<String>()
     @State private var renamingSessionID: ScopedSessionID?
     @State private var renameDraft = ""
+    @State private var pageWidth: CGFloat = 0
 
     var body: some View {
         ZStack {
@@ -75,6 +76,7 @@ struct SessionListView: View {
                 sessionTreeList
             }
         }
+        .measurePageWidth($pageWidth)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             // A restored list can start below its lazy header without ever creating that row.
@@ -379,6 +381,12 @@ struct SessionListView: View {
     }
 
     private func domainMenu(compact: Bool) -> some View {
-        DomainSwitcherMenu(coordinator: coordinator, compact: compact, onSwitch: onSwitchDomain, onJoin: onOpenConnect)
+        let cap: CGFloat =
+            compact
+            ? NavigationTitleWidth.cap(pageWidth: pageWidth, leading: sizeClass == .regular ? CoveTheme.Size.hit : 0)
+            : .infinity
+        return DomainSwitcherMenu(
+            coordinator: coordinator, compact: compact, maxWidth: cap,
+            onSwitch: onSwitchDomain, onJoin: onOpenConnect)
     }
 }
