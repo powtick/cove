@@ -343,8 +343,8 @@ exit "$RESULT"
   );
   const script = `
     import { entrypoint } from "./common.ts";
-    import { notarize } from "./desktop.ts";
-    await entrypoint("Packaging failed.", () => notarize("test.dmg", "test.app", []));
+    import { notarizeAndZip } from "./desktop.ts";
+    await entrypoint("Packaging failed.", () => notarizeAndZip("test.dmg", "test.app", [], "test.zip", "check"));
   `;
   for (const result of ["0", "26"]) {
     const { log, status } = run("-e", script, { GITHUB_ACTIONS: "true", RESULT: result });
