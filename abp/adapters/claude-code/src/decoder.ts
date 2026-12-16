@@ -69,7 +69,7 @@ import {
   utf8Decode,
 } from "@agent-bridge/protocol";
 
-import { launched, originOf, queuedTaskEnd, receive, taskSnapshot } from "./background.js";
+import { launched, originOf, queuedTaskEnd, receive, stoppedTaskId, taskSnapshot } from "./background.js";
 import { forkRecords, type NativeLine } from "./fork.js";
 import {
   ATTACHMENT_TYPES,
@@ -96,7 +96,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.9";
+export const DECODER_VERSION = "1.3.10";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -993,7 +993,7 @@ class ClaudeDecoder implements Decoder {
       if (tool.output === undefined && isJsonObject(response) && typeof response.stdout === "string") {
         tool.output = [response.stdout, str(response.stderr) ?? ""].filter((t) => t !== "").join("\n");
       }
-      this.#agentLaunched(tool, response);
+      this.#backgroundResult(tool, response, at);
     }
     if (num(payload.duration_ms) !== undefined) tool.duration_ms = num(payload.duration_ms)!;
     if (tool.heldUntil !== undefined && this.#main !== undefined) tool.heldUntil = Math.max(tool.heldUntil, millisFromTimestamp(at) + FINISHED_WAIT_MS);
@@ -1005,10 +1005,19 @@ class ClaudeDecoder implements Decoder {
     if (str(payload.agent_id) === undefined) this.#working("hook");
   }
 
-  /** An `Agent` call that launched a sub-agent: its id, and whether it runs in the background. */
-  #agentLaunched(tool: ToolState, result: JsonValue | undefined): void {
+  /** Hooks and transcript lines can report the same launch or stop in either order. */
+  #backgroundResult(tool: ToolState, result: JsonValue | undefined, at: string): void {
     if (!isJsonObject(result)) return;
-    if (launched(this.#core.work, tool, result)) tool.background = true;
+    const work = this.#core.work;
+    if (tool.name === "TaskStop") {
+      if (tool.status !== "completed") return;
+      const id = stoppedTaskId(tool.input, result);
+      if (!id || this.#precedesResume(id, tool.records[0]!)) return;
+      if (work.task(id)?.kind === "subagent" || work.child(id)?.status === "running") this.#subagentDone(id, "cancelled", at);
+      else work.end(id, "cancelled", at);
+      return;
+    }
+    if (launched(work, tool, result)) tool.background = true;
     if (toolKind(tool.name) !== "task") return;
     const agent = str(result.agentId);
     if (agent === undefined) return;
@@ -1083,6 +1092,12 @@ class ClaudeDecoder implements Decoder {
   #subagentStop(payload: JsonObject, at: string): void {
     const id = str(payload.agent_id);
     if (id) this.#subagentDone(id, "completed", at, str(payload.last_assistant_message));
+  }
+
+  /** A delayed result or notification can belong to the child's previous run. */
+  #precedesResume(agent: string, announced: number): boolean {
+    const resumed = this.#agents.get(agent)?.resumedAt;
+    return resumed !== undefined && announced < resumed;
   }
 
   #subagentDone(agent: string, status: "completed" | "failed" | "cancelled", at: string, result?: string): void {
@@ -1258,7 +1273,7 @@ class ClaudeDecoder implements Decoder {
       tool.error = typeof result === "string" ? result : text;
     } else tool.status = "completed";
     tool.ended_at = str(line.timestamp) ?? at;
-    this.#agentLaunched(tool, result);
+    this.#backgroundResult(tool, result, at);
     // The decision the record states settles the interaction (with what the hook knew that the line does not say).
     const hookSaid = tool.settle?.outcome;
     tool.settle = undefined;
@@ -2085,8 +2100,7 @@ class ClaudeDecoder implements Decoder {
   #notified(record: RawRecord, notification: ReturnType<typeof taskNotification> & object, turn: string, at: string, id: string, announced = record.seq): void {
     const source = originOf(this.#core.work, notification, id);
     // The old delivery is visible even if a newer segment already started.
-    const resumed = source.agent ? this.#agents.get(source.agent)?.resumedAt : undefined;
-    const stale = resumed !== undefined && announced < resumed;
+    const stale = source.agent !== undefined && this.#precedesResume(source.agent, announced);
     const { status, text, seq } = receive(this.#core.work, notification, at, stale);
     this.#core.put(this.#core.newItem(id, turn, { kind: "system" }, { type: "background_event", kind: source.kind, task: source.task, agent: source.agent, text, seq }, text, record, at));
     const agent = notification.task;
