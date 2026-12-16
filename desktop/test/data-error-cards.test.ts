@@ -480,4 +480,38 @@ describe("session error cards sit inside their turn and dedupe the tail fallback
     expect(inlineErrors(afterRetry.turns.slice(1))).toEqual([]);
     expect(afterRetry.error).toBeUndefined();
   });
+
+  test("slash command turns (/compact, /clear, /goal) keep their inline error card, hide the tail card, and preserve history after state.error clears", async () => {
+    const base = await baseSnapshot();
+    const ts = base.session.created_at;
+    for (const [prompt, command] of [
+      ["/compact", "compact"],
+      ["/clear", "clear"],
+      ["/goal test", "goal"],
+    ] as const) {
+      const failed: SessionSnapshot = {
+        ...base,
+        session: { ...base.session, state: { ...base.session.state, activity: "idle", error: { name: "usage_limit", message: QUOTA_MESSAGE } } },
+        turns: [turnOf("t-1", 1, "failed", ts, { name: "usage_limit", message: QUOTA_MESSAGE })],
+        items: [userItem("u-1", "t-1", 1, prompt, ts), errorItem("err-1", "t-1", 2, "usage_limit", QUOTA_MESSAGE, ts)],
+      };
+      const during = timelineOf(failed, ctx).transcript;
+      expect(during.turns[0]?.command).toBe(command);
+      expect(inlineErrors(during.turns)).toEqual([{ code: "usage_limit", detail: [QUOTA_MESSAGE] }]);
+      expect(during.error).toBeUndefined();
+
+      const afterNext: SessionSnapshot = {
+        ...failed,
+        session: { ...base.session, state: { ...base.session.state, activity: "working", error: undefined } },
+        turns: [...failed.turns, turnOf("t-2", 2, "running", ts)],
+        items: [...failed.items, userItem("u-2", "t-2", 3, "follow up", ts)],
+      };
+      const history = timelineOf(afterNext, ctx).transcript;
+      expect(history.turns).toHaveLength(2);
+      expect(history.turns[0]?.command).toBe(command);
+      expect(inlineErrors(history.turns.slice(0, 1))).toEqual([{ code: "usage_limit", detail: [QUOTA_MESSAGE] }]);
+      expect(inlineErrors(history.turns.slice(1))).toEqual([]);
+      expect(history.error).toBeUndefined();
+    }
+  });
 });
