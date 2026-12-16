@@ -57,6 +57,27 @@ struct SessionPeerIndex {
 }
 
 extension SessionProjector {
+    /// components §6: a forked session opens with “Forked from ‘original title’”. ABP's `origin` names the session it came
+    /// from; its title comes from the domain's sessions, and an untitled one goes by its agent, as in the list.
+    internal static func forkOrigin(
+        _ origin: SessionOrigin?,
+        sessionTitles: [String: String],
+        fallback: String
+    ) -> SessionForkOrigin? {
+        guard let origin, origin.kind == .fork, let from = origin.fromSession, !from.isEmpty else { return nil }
+        let title = sessionTitles[from].flatMap { $0.isEmpty ? nil : $0 } ?? fallback
+        return SessionForkOrigin(sessionID: from, title: title)
+    }
+
+    /// Main-timeline items only: drops subagent items (`parent != nil` or `actor.kind == .subagent`) and
+    /// `hidden` items unless a peer creation is anchored to them (in which case only the creation renders).
+    static func mainTimelineItems(_ items: [Item], creationsByItem: [String: [SessionCreation]]) -> [Item] {
+        items.filter {
+            $0.parent == nil && $0.actor.kind != .subagent
+                && ($0.hidden != true || creationsByItem[$0.id] != nil)
+        }
+    }
+
     /// Place each creation after the last item preceding it. Earlier pages may not yet be loaded.
     static func creationsAfterItems(_ creations: [SessionCreation], items: [Item]) -> [String: [SessionCreation]] {
         guard let latest = creations.last?.date else { return [:] }

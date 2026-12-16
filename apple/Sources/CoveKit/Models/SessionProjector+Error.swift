@@ -1,30 +1,26 @@
 extension ProjectedSessionDetail {
-    /// Session-level error for the timeline tail, hidden when the last failed turn already renders the same error.
-    public var tailErrorMessage: String? {
-        SessionProjector.tailErrorMessage(header: header, turns: turns)
+    /// Session-level error details for the timeline tail, hidden when any loaded turn renders the same error.
+    public var tailErrorDetails: String? {
+        SessionProjector.tailErrorDetails(header: header, turns: turns)
     }
 }
 
 extension SessionProjector {
-    /// Session-level error for the timeline tail (`design/states.md` §1): shown as a fallback unless the last
-    /// failed turn already displays the same current error inline (including while a newly started retry turn
-    /// is running with no error item before `session_updated` clears `state.error`).
-    public static func tailErrorMessage(header: SessionHeaderProjection, turns: [TimelineTurn]) -> String? {
-        guard header.dotState == .error, let message = header.errorMessage, !message.isEmpty else {
+    /// Formats an error code and message for the expandable Details block, matching desktop `ErrorCard`.
+    public static func errorDetails(name: String, message: String) -> String {
+        [name, message].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    /// Session-level error details for the timeline tail (`design/states.md` §1): shown as a fallback
+    /// only when `state.error` is set and no loaded, visible main-timeline turn already shows the same error.
+    public static func tailErrorDetails(header: SessionHeaderProjection, turns: [TimelineTurn]) -> String? {
+        guard header.dotState == .error else { return nil }
+        let name = header.errorName ?? ""
+        let message = header.errorMessage ?? ""
+        guard !name.isEmpty || !message.isEmpty else { return nil }
+        if turns.contains(where: { $0.showsError(name: name, message: message) }) {
             return nil
         }
-        guard let lastTurn = turns.last else {
-            return message
-        }
-        if lastTurn.status == .failed, lastTurn.showsError(message) {
-            return nil
-        }
-        if lastTurn.status == .running, !lastTurn.hasErrorItem,
-            let previousTurn = turns.dropLast().last,
-            previousTurn.status == .failed, previousTurn.showsError(message)
-        {
-            return nil
-        }
-        return message
+        return errorDetails(name: name, message: message)
     }
 }

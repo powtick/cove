@@ -44,7 +44,8 @@ extension SessionBackground {
         let waiting = Set(snapshot.interactions.filter(\.state.isOpen).compactMap(\.toolCall))
         let scoped = snapshot.items.filter {
             ($0.hidden != true || creationsByItem[$0.id] != nil)
-                && (agentID == nil ? $0.parent == nil : launch != nil && $0.parent == launch?.id)
+                && (agentID == nil
+                    ? ($0.parent == nil && $0.actor.kind != .subagent) : launch != nil && $0.parent == launch?.id)
         }.sorted { $0.pos < $1.pos }
         let items = Dictionary(grouping: scoped, by: \.turn)
         let lastTurn = scoped.last?.turn ?? launch?.turn

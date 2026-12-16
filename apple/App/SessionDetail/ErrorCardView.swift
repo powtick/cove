@@ -1,9 +1,9 @@
 import CoveKit
 import SwiftUI
 
-/// An error at the end of the conversation (states.md §1): a `raised` block with a red mark, one sentence in the
-/// chat tier and “Details ›”, which opens the error name, code and original words in small monospaced text with a
-/// copy button. The page around it keeps its colors; only the mark is red.
+/// An error inside the turn where it happened, or at the end of the conversation as a fallback (states.md §1):
+/// a `raised` block with a red mark, one sentence in the chat tier and “Details ›”, which opens the error name
+/// and original words in small monospaced text with a copy button. The page around it keeps its colors; only the mark is red.
 struct ErrorCardView: View {
     let sentence: String
     let details: String

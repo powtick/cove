@@ -161,6 +161,7 @@ public struct SessionHeaderProjection: Hashable, Sendable {
     public let isWorking: Bool
     public let activityDetail: String?
     public let workingSinceISO: String?
+    public let errorName: String?
     public let errorMessage: String?
     public let goalText: String?
     public let queuePause: SessionQueuePause?
@@ -193,6 +194,7 @@ public struct SessionHeaderProjection: Hashable, Sendable {
         isWorking: Bool? = nil,
         activityDetail: String? = nil,
         workingSinceISO: String? = nil,
+        errorName: String? = nil,
         errorMessage: String? = nil,
         goalText: String? = nil,
         queuePause: SessionQueuePause? = nil,
@@ -225,6 +227,7 @@ public struct SessionHeaderProjection: Hashable, Sendable {
         self.isWorking = isWorking ?? (dotState == .running)
         self.activityDetail = activityDetail
         self.workingSinceISO = workingSinceISO
+        self.errorName = errorName
         self.errorMessage = errorMessage
         self.goalText = goalText
         self.queuePause = queuePause
