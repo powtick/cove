@@ -1,8 +1,7 @@
 /**
- * Codex's screen (0.167), as far as the bridge cares: the dialog waiting
- * for an answer (found by its text, never by its position), the input box,
- * the status line under it, and the startup screens that would swallow
- * input (folder trust, hooks to review).
+ * The Codex screen parser locates dialogs by their text and reads the input
+ * box and status line. It marks the prompt unavailable during folder trust,
+ * hook review and the startup draft that takes image paths as plain text.
  *
  * The screen adds what records and hooks cannot give: the options a dialog
  * shows right now (approvals are not recorded at all), dialogs no hook
@@ -35,7 +34,7 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 import { effortOfLabel, hasAdvancedReasoning, modelOfLabel, presetOfLabel } from "./records.js";
 
 /** Version of the screen rules. */
-export const SCREEN_RULES = "3";
+export const SCREEN_RULES = "4";
 
 /**
  * Codex's dialogs: `›` marks the selected row, which a hot key (`(y)`) or
@@ -223,6 +222,7 @@ function findDialog(lines: readonly ScreenLine[]): Found | undefined {
   return undefined;
 }
 
+const BANNER = /^\s*│?\s*>_ OpenAI Codex \(v([^ )]+)\)\s*│?\s*$/;
 /** The status line under the input box: `GPT-6-Luna low · /path · <title>`, and `Plan mode` at its end. */
 const STATUS = /^\s{2}(\S.*?)\s+(minimal|low|medium|high|xhigh|max|ultra|default)(?:\s+(?:Fast|Flex|Priority))?\s+·\s+\S/;
 /** The footer lines under the status line. */
@@ -264,7 +264,7 @@ function observe(lines: readonly ScreenLine[], status: number | undefined): { ob
   // A reattached process was not launched by this bridge. Its banner can establish the live version before the first turn.
   if (observed.version === undefined) {
     for (const line of lines) {
-      const version = /^\s*│?\s*>_ OpenAI Codex \(v([^ )]+)\)\s*│?\s*$/.exec(line.text)?.[1];
+      const version = BANNER.exec(line.text)?.[1];
       if (version === undefined || !hasAdvancedReasoning(version)) continue;
       observed.version = version;
       break;
@@ -272,6 +272,13 @@ function observe(lines: readonly ScreenLine[], status: number | undefined): { ob
   }
   const busy = lines.some((l) => /\besc to interrupt\)/.test(l.text) && !/^›/.test(l.text));
   return { ...(Object.keys(observed).length > 0 ? { observed } : {}), busy };
+}
+
+/** Only the optional animated Braille logo can appear between the loading banner and the startup draft. */
+function hasLoadingBanner(lines: readonly ScreenLine[], top: number): boolean {
+  const first = lines.findIndex((line) => !!line.text.trim());
+  if (first < 0 || first + 1 >= top || !BANNER.test(lines[first]!.text) || lines[first + 1]!.text.trim() !== "loading") return false;
+  return lines.slice(first + 2, top).every((line) => /^[ \u2800-\u28ff]*$/u.test(line.text));
 }
 
 /** The indicator can move to the shortcut footer below a wrapped thread title. */
@@ -310,6 +317,8 @@ export function parseScreen(screen: ScreenSnapshot): ScreenState {
   // Loading a thread to resume or fork: the input box is drawn but not ready yet.
   if (lines.some((l) => /^\s*(Resuming|Forking) session…/.test(l.text))) return { input: { ...input.box, ready: false }, busy: true };
   const seen = observe(lines, input.status);
+  // The startup draft takes image paths literally. Keep the queue blocked even if OSC reports idle.
+  if (input.status === undefined && hasLoadingBanner(lines, input.top)) return { ...seen, input: { ...input.box, ready: false }, blocker: { kind: "loading", text: "loading" } };
   const title = threadTitle(screen.title);
   const plan = planModeShown(screen.lines);
   const mode = permissionsShown(screen.lines);
