@@ -67,6 +67,8 @@ The product may send `terminal_output` and `screen` between `launch` and `launch
 
 The bridge keeps the latest startup screen with its observation time and terminal log position. Once the launcher confirms the terminal, the bridge applies that screen before dispatching queued input. A failed launch or a result without a terminal discards the pending picture and modes. A writable terminal is required for any reply to an early OSC 7501 probe.
 
+Each launch starts with unknown activity. The session decoder keeps the transcript and input ledger. Activity decoded from hooks or transcript records during launch survives terminal confirmation. If the new process reports `working` over OSC 7501 and the decoder suppresses the repeated state, the bridge still holds queued input even when the prompt looks ready. A matching `idle` or `done` releases that hold. Decoded activity, running turns and open interactions take precedence.
+
 `SessionSpec` describes a session the product starts bridging. Its `id` is a UUIDv7 from the product's generator, the same id again after a restart. `agent` is the adapter id and `source` the access form. `terminal` (a `TerminalSpec`: whether the bridge may write, the size, whether the product feeds screen snapshots, whether a local window shows it) is present when the session runs in a terminal the product owns. `reattach` names the run of a terminal that outlived a restart; `external` marks a session started outside the product, which is bridged read-only; `installed_hooks`, `transcript_path`, `agent_version`, `facts` and `native_id` pass what the product already knows.
 
 ### Outputs

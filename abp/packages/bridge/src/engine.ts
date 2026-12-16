@@ -428,6 +428,8 @@ interface S {
   startupDeadline?: number | undefined;
   osc?: OscScanner;
   oscStatus?: StatusReport;
+  /** An early working report is the only activity evidence for this process. */
+  launchBusy?: true;
   rawSeq: number;
   termSeq: number;
   readonly files: Map<string, FileState>;
@@ -2025,6 +2027,7 @@ export class BridgeEngine {
         const patch: SessionPatch = { ...e.patch };
         if (patch.state) {
           // Presence belongs to the bridge; the decoder reports activity.
+          delete s.launchBusy;
           const current = s.tl.session.state;
           const startup_blocked = patch.state.activity === "working" ? undefined : current.startup_blocked;
           patch.state = this.#normalizeState({ ...patch.state, presence: current.presence, startup_blocked, fresh: true }, current, at);
@@ -3454,8 +3457,22 @@ export class BridgeEngine {
         this.#syncCapabilities(s);
       }
       this.#appendRaw(s, "osc", rawDataFromBytes(found.body), { label: message.report.state });
+      if (s.launching || s.launchBusy) this.#launchActivity(s, message.report.state);
     }
     this.#poke(s);
+  }
+
+  /** A session decoder can suppress a repeated working report across processes, or stay silent through the matching idle. */
+  #launchActivity(s: S, report: StatusReport["state"]): void {
+    const state = s.tl.session.state;
+    if (state.turn !== undefined || s.tl.openInteractions().length > 0) return;
+    if (s.launching && report === "working" && state.activity === "unknown") {
+      s.launchBusy = true;
+      this.#setState(s, { activity: "working", evidence: "osc", fresh: true });
+    } else if (s.launchBusy && (report === "idle" || report === "done")) {
+      delete s.launchBusy;
+      this.#setState(s, { activity: "idle", evidence: "osc", fresh: true });
+    }
   }
 
   #screen(s: S, snapshot: ScreenSnapshot, atMs = this.#eventMs, termSeq = s.termSeq): void {
@@ -5721,6 +5738,7 @@ export class BridgeEngine {
       if (options.first_input) first = this.#queueFirstInput(s, options.first_input, false);
       this.#forkRewind(s, options.rewind.removed, options.history ? undefined : options.rewind.kept, options.first_input);
     } else if (options.first_input) first = this.#queueFirstInput(s, options.first_input);
+    this.#resetLaunchState(s);
     s.launching = {
       output: new TerminalOutput(),
       reply: () => ({
@@ -5925,12 +5943,7 @@ export class BridgeEngine {
     }
     let first: InputReceipt | undefined;
     if (options.first_input) first = this.#queueFirstInput(s, options.first_input);
-    delete s.screen;
-    delete s.screenState;
-    delete s.osc;
-    delete s.oscStatus;
-    if (s.status.input_draft !== undefined) this.#updateStatus(s, { session: s.id, input_draft: null });
-    this.#setState(s, { presence: "starting", activity: "unknown" });
+    this.#resetLaunchState(s);
     s.launching = {
       output: new TerminalOutput(),
       onSuccess: () => this.#confirmRelaunch(s, options.config, previous),
@@ -5939,6 +5952,17 @@ export class BridgeEngine {
     };
     s.launchDone = done;
     this.#out.push({ type: "launch", session: s.id, request, spec, ...(options.ext ? { ext: options.ext } : {}) });
+  }
+
+  /** Activity belongs to the new process. The decoder keeps the session's history and input ledger. */
+  #resetLaunchState(s: S): void {
+    delete s.screen;
+    delete s.screenState;
+    delete s.osc;
+    delete s.oscStatus;
+    delete s.launchBusy;
+    if (s.status.input_draft !== undefined) this.#updateStatus(s, { session: s.id, input_draft: null });
+    this.#setState(s, { presence: "starting", activity: "unknown", evidence: undefined, turn: undefined });
   }
 
   #ownTerminal(s: S, terminal: TerminalSpec): void {
@@ -5954,6 +5978,7 @@ export class BridgeEngine {
     if (!ok || !terminal) {
       delete s.osc;
       delete s.oscStatus;
+      delete s.launchBusy;
     }
     if (!ok) {
       s.launching = undefined;
@@ -5974,8 +5999,8 @@ export class BridgeEngine {
     const at = this.#at();
     this.#patch(s, { run: { id: run ?? `${s.id}.${s.tl.seq}`, started_at: at, writable: terminal?.writable ?? false }, resumable: null });
     this.#syncCapabilities(s);
-    // Preserve activity decoded from this launch's output. Keep input gated through the transition to live.
-    this.#setState(s, { presence: "live", activity: s.oscStatus ? s.tl.session.state.activity : "unknown" });
+    // Keep activity decoded since launch, including hooks and transcript records that arrived without OSC.
+    this.#setState(s, { presence: "live", activity: terminal ? s.tl.session.state.activity : "unknown" });
     s.launching = undefined;
     if (s.phase !== "ready") this.#ready(s);
     if (done && launching) done({ ok: true, value: launching.reply() });

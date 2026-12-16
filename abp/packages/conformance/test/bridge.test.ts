@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { type AgentDefinition, defineAgent, type InputFactories, MAX_HISTORY_DEPTH, pasteAndSubmit, pathWithin, refuse, sentAsMessage, sequence, type TranscriptSource } from "@agent-bridge/adapter";
 import echo from "@agent-bridge/adapter-echo";
 import { RESERVED_CURSOR, type TerminalSpec, Timeline } from "@agent-bridge/bridge";
-import { type PendingInput, rawRecordText, type SessionSummary, utf8Encode } from "@agent-bridge/protocol";
+import { type PendingInput, rawRecordText, type SessionSummary, timestampFromMillis, utf8Encode } from "@agent-bridge/protocol";
 import { type ScreenSnapshot, screenFromText } from "@agent-bridge/term";
 
 import { echoScript, MemoryStore, World } from "../src/index.js";
@@ -238,6 +238,8 @@ describe("terminal output during launch", () => {
   const ready = screenFromText(80, 24, "> ");
   const paste = "\x1b[?2004h";
   const probe = "\x1b]7501;?\x07";
+  const working = "\x1b]7501;state=working\x07";
+  const idle = "\x1b]7501;state=idle\x07";
   const first = { input_id: "first", parts: [{ type: "text" as const, text: "hello" }] };
   const previous = { id: "00000000-0000-7000-8000-000000000015", agent: "echo", agent_version: "1.0.0", native_id: "native", terminal: term };
 
@@ -292,19 +294,24 @@ describe("terminal output during launch", () => {
   }
 
   test("the latest startup screen and modes govern the first write", async () => {
-    const world = duringLaunch((output, screen) => {
+    let advance: Promise<void> | undefined;
+    const world: World = duringLaunch((output, screen) => {
       screen(ready);
       output("first paint");
       screen(screenFromText(80, 24, "> draft"));
       output(paste);
+      advance = world.advance(50);
       return { ok: true, terminal: term };
     });
     const client = await world.connect("writer");
+    const observed = world.now;
     await client.call("session/create", { agent: "echo", idempotency_key: "create", first_input: first });
+    await advance;
+    expect(world.now).toBe(observed + 50);
     const session = world.launches[0]!.session;
     expect(world.bridge.engine.status(session)?.input_draft).toBe(true);
     const screens = (await world.store.readRaw(session)).filter((record) => record.channel === "screen");
-    expect(screens.at(-1)?.term_seq).toBe(1);
+    expect(screens.at(-1)).toMatchObject({ term_seq: 1, observed_at: timestampFromMillis(observed) });
     expect(world.typed(session)).toBe("");
     await world.screen(session, ready);
     expect(world.typed(session)).toBe("\x1b[200~hello\x1b[201~\r");
@@ -312,7 +319,6 @@ describe("terminal output during launch", () => {
   });
 
   test("resume keeps attached clients and honors early busy output beyond the replay window", async () => {
-    const working = "\x1b]7501;state=working\x07";
     const world = duringLaunch((output, screen) => {
       output(paste);
       output(probe + working);
@@ -327,8 +333,85 @@ describe("terminal output during launch", () => {
     await client.call("session/resume", { session, idempotency_key: "resume", first_input: first });
     expect(client.terminal.get(channel)).toBe(picture + paste + probe + working);
     expect(world.typed(session)).toBe(probe);
-    await world.output(session, "\x1b]7501;state=idle\x07");
+    await world.output(session, idle);
     expect(world.typed(session)).toBe(`${probe}\x1b[200~hello\x1b[201~\r`);
+    expect(world.errors()).toEqual([]);
+  });
+
+  for (const { name, busy, priorHook } of [
+    { name: "waits for idle when both processes report working", busy: true },
+    { name: "accepts a ready prompt after a busy exit without a new working report", busy: false },
+    { name: "honors working and idle when a previous hook silences the decoder's OSC updates", busy: true, priorHook: true },
+  ]) {
+    test(`resume ${name}`, async () => {
+      const world = duringLaunch((output, screen) => {
+        if (busy) output(working);
+        screen(ready);
+        return { ok: true, terminal: term };
+      });
+      const client = await world.connect("writer");
+      const session = await world.open(previous);
+      if (priorHook) await world.hook("echo", { event: "SessionStart", session_id: previous.native_id }, session);
+      else {
+        await world.output(session, working);
+        expect(world.bridge.engine.session(session)?.state.activity).toBe("working");
+      }
+      await world.bridge.closeSession(session);
+      await client.call("session/resume", { session, idempotency_key: "resume", first_input: first });
+      expect(world.typed(session)).toBe(busy ? "" : "hello\r");
+      expect(world.bridge.engine.session(session)?.state.activity).toBe(busy ? "working" : "unknown");
+      expect(world.bridge.engine.session(session)?.state.evidence).toBe(busy ? "osc" : undefined);
+      await world.output(session, idle);
+      expect(world.typed(session)).toBe("hello\r");
+      expect(world.errors()).toEqual([]);
+    });
+  }
+
+  test("a turn started by an early hook holds the first input without OSC", async () => {
+    const world: World = duringLaunch((_, screen) => {
+      void world.hookLater("echo", { event: "UserPromptSubmit", session_id: previous.native_id, prompt: "active" }, previous.id);
+      screen(ready);
+      return { ok: true, terminal: term };
+    });
+    const client = await world.connect("writer");
+    const session = await world.open(previous);
+    await world.bridge.closeSession(session);
+    await client.call("session/resume", { session, idempotency_key: "resume", first_input: first });
+    expect(world.typed(session)).toBe("");
+    expect(world.bridge.engine.session(session)?.state).toMatchObject({ activity: "working", evidence: "hook", turn: expect.any(String) });
+    await world.hook("echo", { event: "Stop", session_id: previous.native_id }, session);
+    expect(world.typed(session)).toBe("hello\r");
+    expect(world.errors()).toEqual([]);
+  });
+
+  test("an idle report after a repeated working report cannot end a hook's turn", async () => {
+    const world = duringLaunch((output, screen) => {
+      output(working);
+      screen(ready);
+      return { ok: true, terminal: term };
+    });
+    const client = await world.connect("writer");
+    const session = await world.open(previous);
+    await world.output(session, working);
+    await world.bridge.closeSession(session);
+    await client.call("session/resume", { session, idempotency_key: "resume", first_input: first });
+    await world.hook("echo", { event: "UserPromptSubmit", session_id: previous.native_id, prompt: "active" }, session);
+    await world.output(session, idle);
+    expect(world.typed(session)).toBe("");
+    expect(world.bridge.engine.session(session)?.state).toMatchObject({ activity: "working", evidence: "hook", turn: expect.any(String) });
+    await world.hook("echo", { event: "Stop", session_id: previous.native_id }, session);
+    expect(world.typed(session)).toBe("hello\r");
+    expect(world.errors()).toEqual([]);
+  });
+
+  test("a read-only terminal leaves an early probe unanswered", async () => {
+    const world = duringLaunch((output) => {
+      output(probe);
+      return { ok: true, terminal: { ...term, writable: false } };
+    });
+    const client = await world.connect("writer");
+    await client.call("session/create", { agent: "echo", idempotency_key: "create" });
+    expect(world.typed(world.launches[0]!.session)).toBe("");
     expect(world.errors()).toEqual([]);
   });
 
