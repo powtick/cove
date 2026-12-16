@@ -152,6 +152,7 @@ const ALLOWED_DIAGNOSTIC_CODES = new Set([
   "terminal_orphaned",
   "terminal_reattach_deferred",
   "terminal_reattach_failed",
+  "terminal_remove_failed",
   "terminal_repair_failed",
   "terminal_reopen_failed",
   "timeout",

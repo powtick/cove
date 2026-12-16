@@ -126,6 +126,8 @@ export interface TerminalHost {
   attach(terminal: string, options: AttachOptions, handlers: AttachHandlers): Promise<TerminalAttachment>;
   /** Hangs up, then terminates, then kills; resolves with what was observed. */
   end(terminal: string): Promise<EndTerminalResult>;
+  /** Discards a finished terminal. An absent terminal is already removed. A live one must be refused. */
+  removeFinished(terminal: string): Promise<void>;
   /** Exit, loss, restart and size changes of the terminals this host holds. Returns an unsubscribe function. */
   onEvent(listener: (event: TerminalHostEvent) => void): () => void;
   /** The terminal a program's environment says it runs in, when it is one of this host's; undefined otherwise. */

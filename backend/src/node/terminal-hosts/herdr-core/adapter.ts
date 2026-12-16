@@ -36,7 +36,7 @@ import {
 } from "../host.js";
 import { HcConnection, type HcHello, type HcJson, HcRpcError } from "./connection.js";
 import { diagnoseHc, hcLaunchTarget, hcRegistrationError } from "./doctor.js";
-import { HcAttachResultSchema, HcEndDataSchema, type HcEventData, HcEventParamsSchema, type HcTerminal, HcTerminalListSchema, HcTerminalSchema } from "./schema.js";
+import { HcAttachResultSchema, HcEndDataSchema, type HcEventData, HcEventParamsSchema, HcRemoveResultSchema, type HcTerminal, HcTerminalListSchema, HcTerminalSchema } from "./schema.js";
 
 export interface HerdrCoreHostOptions {
   readonly socketPath: string;
@@ -251,6 +251,17 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     } catch (error) {
       // Gone already is as ended as it gets.
       if (error instanceof HcRpcError && error.kind === "not_found") return {};
+      throw error;
+    }
+  }
+
+  async removeFinished(terminal: string): Promise<void> {
+    await this.#ensure();
+    try {
+      const result = HcRemoveResultSchema.safeParse(await this.#requireCalls().call("terminal.rm", { terminal }));
+      if (!result.success || result.data.removed !== terminal) throw new Error("herdr-core terminal.rm returned an unexpected result");
+    } catch (error) {
+      if (error instanceof HcRpcError && error.kind === "not_found") return;
       throw error;
     }
   }

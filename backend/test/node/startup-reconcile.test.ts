@@ -136,7 +136,8 @@ test("startup ends a labelled terminal left behind by an orphan close and the on
     });
     await f.waitForLinks(next);
     await publishSummaries(f, next);
-    expect((await host.list()).map((t) => t.labels[TERMINAL_SESSION_LABEL])).toEqual([]);
+    await next.terminals.idle();
+    expect(await host.list({ all: true })).toEqual([]);
     expect(await list(client)).toEqual([]);
   }));
 

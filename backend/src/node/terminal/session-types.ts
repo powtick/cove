@@ -1,10 +1,12 @@
 // Types and small helpers of the node's terminal layer, kept apart from the state machine in sessions.ts.
+
+import type { TerminalDisplay } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import type { Scheduler } from "../../platform/clock.js";
 import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS } from "../../shared/constants.js";
 import type { Logger } from "../../shared/log.js";
-import { TERMINAL_SESSION_LABEL, type TerminalHost, type TerminalRecord } from "../terminal-hosts/host.js";
+import { type StartTerminalCommand, TERMINAL_SESSION_LABEL, type TerminalHost, type TerminalRecord } from "../terminal-hosts/host.js";
 import { NodeTerminal } from "./emulator.js";
 import type { TerminalRecords, TerminalSessionRecord, TerminalSetupMeta } from "./records.js";
 
@@ -95,25 +97,36 @@ function sessionLabel(record: TerminalRecord): string | undefined {
 /** The host's records keyed by the Cove session they belong to. */
 export function terminalsBySession(records: readonly TerminalRecord[], local: readonly TerminalSessionRecord[]): Map<string, TerminalRecord> {
   const out = new Map<string, TerminalRecord>();
+  const addresses = new Map(local.map((r) => [r.session, r.terminal]));
   const external = new Map(local.filter((r) => r.foreground_pid !== undefined).map((r) => [r.terminal, r]));
   for (const record of records) {
     const session = sessionLabel(record);
-    if (session !== undefined) out.set(session, record);
+    if (session !== undefined) {
+      // A resume reuses the label. Prefer a live terminal, breaking ties with the saved address.
+      const previous = out.get(session);
+      if (!previous || (previous.state === record.state ? record.terminal === addresses.get(session) : record.state === "live")) out.set(session, record);
+    }
     const agent = external.get(record.terminal);
     if (agent && agent.shell_session === session) out.set(agent.session, record);
   }
   return out;
 }
 
-/**
- * Whether the live host terminal still runs the program this record started. A kept terminal (herdr-app
- * turns keep on when it adopts one) is replaced by a recovery shell in place after a loss, at the same
- * address but with a new pid; `signaled` means it is still waiting for that shell.
- */
+/** A running program normally has no reason. For a finished kept terminal only two reasons are final. */
+export function pendingKeepRecovery(terminal: TerminalRecord): boolean {
+  if (!terminal.keep || (terminal.state === "live" && terminal.reason === undefined)) return false;
+  return terminal.reason !== "exited" && terminal.reason !== "killed";
+}
+
+/** A replacement shell inherits the address and labels. Ending a kept program requires both PIDs. */
+export function missingKeepPid(terminal: TerminalRecord, savedPid: number | undefined): boolean {
+  return terminal.keep === true && (savedPid === undefined || terminal.pid === undefined);
+}
+
+/** Whether the live host terminal still runs the program this record started. */
 export function sameProgram(record: TerminalSessionRecord, match: TerminalRecord): boolean {
-  if (match.state !== "live") return false;
+  if (match.state !== "live" || record.terminal !== match.terminal || pendingKeepRecovery(match)) return false;
   if (record.foreground_pid !== undefined && (record.foreground_pid !== match.foreground?.pid || sessionLabel(match) !== record.shell_session)) return false;
-  if (match.keep === true && match.reason === "signaled") return false;
   return record.pid === undefined || match.pid === undefined || record.pid === match.pid;
 }
 
@@ -136,6 +149,19 @@ export function emptySnapshot(cols: number, rows: number): ScreenSnapshot {
   const snapshot = screen.snapshot();
   screen.dispose();
   return snapshot;
+}
+
+/** A fresh session terminal always carries its owner's label. */
+export function commandFor(params: StartTerminalParams, display: TerminalDisplay): StartTerminalCommand {
+  return {
+    command: [params.program, ...params.args],
+    ...(params.cwd === undefined ? {} : { cwd: params.cwd }),
+    env: params.env,
+    labels: { [TERMINAL_SESSION_LABEL]: params.session },
+    display,
+    cols: params.cols,
+    rows: params.rows,
+  };
 }
 
 /** The node's record of a terminal it started for a session. */

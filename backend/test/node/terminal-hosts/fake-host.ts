@@ -105,6 +105,7 @@ export class FakeTerminal {
       cols: this.cols,
       rows: this.rows,
       pid: this.pid,
+      ...(this.keep === undefined ? {} : { keep: this.keep }),
       ...(this.exitCode === undefined ? {} : { exitCode: this.exitCode }),
       ...(this.signal === undefined ? {} : { signal: this.signal }),
       ...(this.reason === undefined ? {} : { reason: this.reason }),
@@ -366,6 +367,12 @@ export class FakeTerminalHost implements TerminalHost {
     record.program?.kill("SIGKILL");
     this.daemon.finishWithSignal(terminal, "SIGKILL");
     return { signal: "SIGKILL", reason: "killed" };
+  }
+
+  async removeFinished(terminal: string): Promise<void> {
+    this.#assertOpen();
+    if (this.daemon.terminals.get(terminal)?.state === "live") throw new Error("terminal still live");
+    this.daemon.terminals.delete(terminal);
   }
 
   onEvent(listener: (event: TerminalHostEvent) => void): () => void {

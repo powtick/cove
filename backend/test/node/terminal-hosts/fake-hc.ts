@@ -120,16 +120,21 @@ export class FakeHcServer {
   }
 
   exit(address: string, exitCode = 0): void {
+    this.finish(address, "exited", exitCode);
+  }
+
+  finish(address: string, reason: string | undefined, exitCode?: number): void {
     const terminal = this.terminal(address);
     if (terminal.state === "finished") return;
     terminal.state = "finished";
     terminal.exitCode = exitCode;
-    terminal.reason = "exited";
+    terminal.reason = reason;
+    const info = { reason: reason ?? null, exit_code: exitCode ?? null, signal: null };
     for (const stream of [...terminal.streams]) {
-      this.#sendFrame(stream.connection, stream.channel, HC_FRAME_KIND.close, encoder.encode(JSON.stringify({ reason: "exited", exit_code: exitCode, signal: null })));
+      this.#sendFrame(stream.connection, stream.channel, HC_FRAME_KIND.close, encoder.encode(JSON.stringify(info)));
       this.#forgetStream(stream);
     }
-    this.#emit("finished", terminal, { reason: "exited", exit_code: exitCode, signal: null, finished_ms: this.#now() });
+    this.#emit("finished", terminal, { ...info, finished_ms: this.#now() });
   }
 
   /** The program ended: the event is sent first, then any last bytes, then the stream's CLOSE. */
@@ -303,7 +308,14 @@ export class FakeHcServer {
       case "terminal.run":
         return this.#run(params);
       case "terminal.get":
-        return this.#record(this.terminal(String(params.terminal)));
+      case "terminal.rm": {
+        const terminal = this.terminals.get(String(params.terminal));
+        if (!terminal) throw new FakeRpcError("not_found", "no such terminal");
+        if (method === "terminal.get") return this.#record(terminal);
+        if (terminal.state === "live") throw new FakeRpcError("live", "terminal still live");
+        this.terminals.delete(terminal.address);
+        return { removed: terminal.address };
+      }
       case "terminal.list":
         return this.terminalListResult ?? { terminals: this.#list(params), hidden_finished: 0, machines: [] };
       case "terminal.attach":
@@ -407,7 +419,7 @@ export class FakeHcServer {
       version: this.version,
       core: { id: "fake-core", name: "fake" },
       framed: params.framed === true,
-      methods: ["terminal.run", "terminal.list", "terminal.attach", "terminal.kill", "events.subscribe", "hello"],
+      methods: ["terminal.run", "terminal.list", "terminal.get", "terminal.attach", "terminal.kill", "terminal.rm", "events.subscribe", "hello"],
       features: [...this.features],
     };
   }

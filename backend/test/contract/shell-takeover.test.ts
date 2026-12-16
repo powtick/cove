@@ -229,7 +229,7 @@ withShell("foreground exit archives only the agent and restores the same writabl
   await node.terminals.write(session, utf8Encode("pwd"));
   expect(terminal.inputs.map((i) => utf8Decode(i.bytes))).toEqual(["pwd"]);
   expect(terminal.state).toBe("live");
-  expect(hc.calls.some((c) => c.method === "terminal.kill")).toBe(false);
+  expect(hc.calls.some((c) => c.method === "terminal.kill" || c.method === "terminal.rm")).toBe(false);
   const resumed = readResult(await phone.call(opMethod("session/resume"), { session: agent, request_id: "resume-agent" }), OPS["session/resume"].result);
   expect(resumed.session.ext?.[COVE_EXT]).toMatchObject({ origin: "adopted" });
   expect(resumed.session.ext?.[COVE_EXT]).not.toHaveProperty("shell_session");
@@ -249,6 +249,7 @@ withShell("closing the agent in Cove also ends the shell and its terminal on gra
   await archived();
   expect(hc.calls.filter((c) => c.method === "terminal.kill")).toHaveLength(1);
   expect(terminal.state).not.toBe("live");
+  expect(hc.terminals.has(terminal.address)).toBe(false);
   expect(node.terminals.recordedSessions()).toEqual([]);
 });
 
@@ -295,6 +296,7 @@ for (const rollback of [false, true]) {
       expect(terminal.state).toBe("finished");
       expect(node.terminals.recordedSessions()).toEqual([agent]);
       const next = hc.terminal(node.terminals.record(agent)!.terminal);
+      expect([...hc.terminals.keys()]).toEqual([next.address]);
       expect(next.address).not.toBe(terminal.address);
       expect(next.env.ABP_SESSION_ID).toBe(agent);
       expect(next.argv).toContain("--resume");
