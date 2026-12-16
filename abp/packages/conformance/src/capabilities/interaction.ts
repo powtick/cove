@@ -226,6 +226,46 @@ export const interactionCases: CapabilityCase[] = [
 
   define({
     card: "interaction.question@1",
+    title: "after the question hook expires a client can still answer the new occurrence on screen",
+    needs: ["deliver", "question", "takeAnswer"],
+    applies: (script) => (script.agent.forms.terminal?.sources.hooks?.holdBudgetMs === undefined ? `${script.agent.id} holds no hook for a remote answer` : undefined),
+    run: async ({ world, script }) => {
+      const session = await script.start(world);
+      const phone = await world.connect("phone");
+      await phone.subscribe(session);
+      await script.deliver!(world, session, "ask me");
+      const interaction = await script.question!(world, session, "q-1");
+      const before = find(world, "phone", session, interaction)!;
+      check(before.answerable.includes("client"), "answerable while held");
+      const replies = world.hookAnswers.length;
+      await world.advance(10 * 60_000);
+      equal(
+        world.hookAnswers.slice(replies).map((h) => [h.session, h.status, h.body]),
+        [[session, 200, undefined]],
+        "no decision",
+      );
+      check(world.diagnostics().includes("hook_hold_expired"), "the question hold expired");
+      const after = find(world, "phone", session, interaction)!;
+      check(after.occurrence !== before.occurrence && after.state === "pending", "a new occurrence, still pending");
+      equal(after.questions, before.questions, "the same questions and options");
+      check(after.answerable.includes("client"), "still answerable from a client");
+      const q = after.questions![0]!;
+      const answers = [{ question: q.id, options: [q.options![1]!.id] }];
+      const typed = world.typed(session);
+      equal(await phone.fails("interaction/respond", { session, interaction, occurrence: before.occurrence, answers }), "stale_request", "old occurrence");
+      equal(world.typed(session), typed, "no stale keys");
+      const id = phone.send({ method: "interaction/respond", params: { session, interaction, occurrence: after.occurrence, answers } });
+      await world.settle();
+      check(world.typed(session) !== typed && !phone.answers.has(id), "keys sent, waiting for the dialog");
+      await script.takeAnswer!(world, session, interaction);
+      check(phone.answers.get(id)?.ok, "the dialog took the answer");
+      const settled = find(world, "phone", session, interaction)!;
+      equal([settled.state, settled.resolution?.by.route, settled.resolution?.outcome, settled.resolution?.answers], ["resolved", "client", "answered", answers], "the chosen option");
+    },
+  }),
+
+  define({
+    card: "interaction.question@1",
     title: "a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only",
     needs: ["deliver", "question"],
     run: async (ctx) => {

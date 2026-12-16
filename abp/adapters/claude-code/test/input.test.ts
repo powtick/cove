@@ -9,10 +9,10 @@ import { join } from "node:path";
 
 import { type Action, composeInputText, type HeldHook, type HookReply, type InputContext, inputMatchText, type Observation, type Step, type TextInputRequest } from "@agent-bridge/adapter";
 import { World } from "@agent-bridge/conformance";
-import type { AttachmentParams, Interaction, Turn } from "@agent-bridge/protocol";
+import type { Answer, AttachmentParams, Interaction, Question, Turn } from "@agent-bridge/protocol";
 import type { ScreenSnapshot, StatusReport } from "@agent-bridge/term";
 
-import { claudeCode, HOLD_BUDGET_MS, holdBudgetMs, input, inputPieces, parseScreen, recordedMatchText, reply } from "../src/index.js";
+import { claudeCode, HOLD_BUDGET_MS, holdBudgetMs, input, inputPieces, parseScreen, recordedMatchText, reply, TESTED_VERSIONS } from "../src/index.js";
 
 const screen = (name: string): ScreenSnapshot => JSON.parse(readFileSync(join(import.meta.dir, "screens", `${name}.json`), "utf8")) as ScreenSnapshot;
 /** A recorded screen with one line changed. */
@@ -349,6 +349,236 @@ describe("rewind", () => {
     expect(acts(s.step(obs(screen("rewind-options"))))).toEqual(["keys:escape", "delay", "keys:escape"]);
     const end = s.step(obs(screen("ready")));
     expect(end.type === "abort" && end.abort.reason).toBe("unexpected");
+  });
+});
+
+describe("answering Ask on screen", () => {
+  const recorded = (name: string): ScreenSnapshot =>
+    JSON.parse(readFileSync(join(import.meta.dir, "../../../fixtures/claude-code", TESTED_VERSIONS.at(-1)!, "question/screens", `${name}.json`), "utf8"));
+  const single = recorded("002-question");
+  const multi = recorded("004-multi-question");
+  const tabs = recorded("006-two-questions");
+  const question = (s: ScreenSnapshot) => parseScreen(s).dialog!.questions![0]!;
+  const changed = (s: ScreenSnapshot, from: string, to: string): ScreenSnapshot => ({ ...s, lines: s.lines.map((line) => line.replace(from, to)) });
+  const focus = (s: ScreenSnapshot, number: string) => changed(changed(s, "❯ ", "  "), `    ${number}. `, `  ❯ ${number}. `);
+  const respond = (s: ScreenSnapshot, answers: Answer[], questions: Question[] = [question(s)]) =>
+    input.respond!(ctx({ screen_state: parseScreen(s) }), { interaction: interaction("question", [], { questions }), answers });
+  const blue = [{ question: "q1", options: ["blue"] }];
+  const other = [{ question: "q1", text: "海蓝色" }];
+  const held: HeldHook = { id: "h", identity: { event: "PermissionRequest", native_id: "n" }, payload: {}, interaction: "question-1" };
+
+  test("a held hook takes precedence over the live picker", () => {
+    expect(respond(single, blue).step(obs(single, { held_hooks: [held] }))).toEqual({ type: "do", actions: [{ type: "hook_reply", hook: "h", decision: { kind: "allow", answers: blue } }] });
+  });
+
+  test("a held hook accepts write-ins that the screen cannot safely enter", () => {
+    const cases: [ScreenSnapshot, Answer][] = [
+      [multi, { question: "q1", text: "Other fruit" }],
+      [multi, { question: "q1", options: ["apple"], text: "Mango" }],
+      [single, { question: "q1", text: "Light\nblue" }],
+    ];
+    for (const [shown, answer] of cases) {
+      const answers = [answer];
+      expect(respond(shown, answers).step(obs(shown))).toMatchObject({ type: "abort", abort: { reason: "unexpected" } });
+      expect(respond(shown, answers).step(obs(shown, { held_hooks: [held] }))).toEqual({ type: "do", actions: [{ type: "hook_reply", hook: "h", decision: { kind: "allow", answers } }] });
+    }
+  });
+
+  test("one digit from the live row, even if the card lists it first, and no trailing Enter", () => {
+    const q = question(single);
+    const reply = respond(single, blue, [{ ...q, options: [...q.options!].reverse() }]);
+    expect(acts(reply.step(obs(single)))).toEqual(["keys:2"]);
+    expect(reply.step(obs(single)).type).toBe("wait");
+    expect(reply.step(obs(focus(single, "2"))).type).toBe("wait");
+    expect(reply.step(obs(recorded("003-answered"))).type).toBe("done");
+  });
+
+  test("the hook has the full wrapped prompt and the option ids can be non-ASCII", () => {
+    const lines = [
+      "  Ask · 删哪个转圈",
+      "  截图里有两个转圈，",
+      "  要删哪个？",
+      "  ❯ 1. 图标角上的小转圈",
+      "       描述",
+      "    2. 「正在…」行的转圈",
+      "    3. 两个都删",
+      "    4. Type something else",
+      "  ↑/↓ to navigate · enter to select · esc to cancel",
+    ];
+    const shown = { ...single, lines, styles: [] };
+    const card = { ...question(shown), text: "截图里有两个转圈，要删哪个？" };
+    const answers = [{ question: "q1", options: ["正在_行的转圈"] }];
+    expect(acts(respond(shown, answers, [card]).step(obs(shown)))).toEqual(["keys:2"]);
+    const stale = changed(shown, "要删哪个", "要留哪个");
+    expect(respond(shown, answers, [card]).step(obs(stale))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+  });
+
+  test("multiple choices toggle only the differing boxes, then confirm the visible Submit row", () => {
+    const picked = changed(multi, "[ ] Apple", "[✔] Apple");
+    const reply = respond(picked, [{ question: "q1", options: ["apple", "plum"] }]);
+    const plum = focus(picked, "3");
+    const both = changed(plum, "[ ] Plum", "[✔] Plum");
+    const submit = changed(changed(both, "❯ ", "  "), "       Submit", "  ❯    Submit");
+    expect(acts(reply.step(obs(picked)))).toEqual(["keys:down"]);
+    expect(reply.step(obs(picked)).type).toBe("wait");
+    expect(acts(reply.step(obs(focus(picked, "2"))))).toEqual(["keys:down"]);
+    expect(acts(reply.step(obs(plum)))).toEqual(["keys: "]);
+    expect(reply.step(obs(plum)).type).toBe("wait");
+    expect(acts(reply.step(obs(both)))).toEqual(["keys:down"]);
+    expect(acts(reply.step(obs(focus(both, "4"))))).toEqual(["keys:down"]);
+    expect(acts(reply.step(obs(submit)))).toEqual(["keys:enter"]);
+    expect(reply.step(obs(recorded("005-multi-answered"))).type).toBe("done");
+  });
+
+  test("uncheck an extra choice and leave the requested one checked", () => {
+    const picked = changed(multi, "[ ] Pear", "[✔] Pear");
+    const extra = changed(picked, "[ ] Apple", "[✔] Apple");
+    const reply = respond(extra, [{ question: "q1", options: ["pear"] }]);
+    expect(acts(reply.step(obs(extra)))).toEqual(["keys: "]);
+    expect(reply.step(obs(extra)).type).toBe("wait");
+    expect(acts(reply.step(obs(picked)))).toEqual(["keys:down"]);
+    expect(acts(reply.step(obs(focus(picked, "2"))))).toEqual(["keys:down"]);
+  });
+
+  test("the checkbox tab with a separate review uses its numbered toggles and right arrow", () => {
+    const legacy = {
+      ...multi,
+      styles: [],
+      lines: [
+        "←  ☐ Fruits  ✔ Submit  →",
+        "Which fruits do you like?",
+        "❯ 1. [ ] Apple",
+        "  2. [ ] Pear",
+        "  3. [ ] Plum",
+        "  4. [ ] Type something",
+        "     Submit",
+        "  5. Chat about this",
+        "Enter to select · ↑/↓ to navigate · Esc to cancel",
+      ],
+    };
+    const reply = respond(legacy, [{ question: "q1", options: ["apple", "plum"] }], [question(multi)]);
+    const first = changed(changed(legacy, "☐", "☒"), "[ ] Apple", "[✔] Apple");
+    expect(acts(reply.step(obs(legacy)))).toEqual(["keys:1"]);
+    expect(acts(reply.step(obs(first)))).toEqual(["keys:3"]);
+    expect(acts(reply.step(obs(changed(first, "[ ] Plum", "[✔] Plum"))))).toEqual(["keys:right"]);
+    const confirm = {
+      ...legacy,
+      lines: ["←  ☒ Fruits  ✔ Submit  →", "Review your answers", " ● Which fruits do you like?", "   → Apple, Plum", "Ready to submit your answers?", "❯ 1. Submit answers", "  2. Cancel"],
+    };
+    expect(acts(reply.step(obs(confirm)))).toEqual(["keys:1"]);
+    expect(reply.step(obs(screen("ready"))).type).toBe("done");
+  });
+
+  test("a write-in needs the other row, focus and the echoed text before Enter", () => {
+    const reply = respond(single, other);
+    const field = focus(single, "3");
+    expect(acts(reply.step(obs(single)))).toEqual(["keys:3"]);
+    expect(reply.step(obs(single)).type).toBe("wait");
+    expect(acts(reply.step(obs(field)))).toEqual(["paste:海蓝色"]);
+    expect(reply.step(obs(field)).type).toBe("wait");
+    expect(acts(reply.step(obs(changed(field, "Type something else", "海蓝色"))))).toEqual(["keys:enter"]);
+    expect(reply.step(obs(recorded("003-answered"))).type).toBe("done");
+  });
+
+  const pet = {
+    ...question(single),
+    id: "q2",
+    header: "Pet",
+    text: "Which pet do you prefer?",
+    options: [
+      { id: "cat", label: "Cat" },
+      { id: "dog", label: "Dog" },
+    ],
+  };
+  const questions = [question(single), pet];
+  const answers = [{ question: "q2", options: ["dog"] }, ...blue];
+  const tab = (header: string, body: string[]): ScreenSnapshot => {
+    const title = "  Ask  Color   Pet   Submit";
+    return { ...tabs, lines: [title, "", ...body], styles: [[{ start: title.indexOf(header), length: header.length, inverse: true }]] };
+  };
+  const second = tab("Pet", [pet.text, "  ❯ 1. Cat", "    2. Dog", "    3. Type something else", "↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"]);
+  const review = tab("Submit", ["Which color do you prefer?", "→ Blue", "Which pet do you prefer?", "→ Dog", "❯ 1. Submit answers", "  2. Cancel"]);
+
+  test("refuse repeated prompts within one question set before pressing a key", () => {
+    const color = question(single);
+    const repeated = { ...color, id: pet.id, header: pet.header };
+    const reply = respond(tabs, [...blue, { question: pet.id, options: ["red"] }], [color, repeated]);
+    expect(reply.step(obs(tabs))).toMatchObject({ type: "abort", abort: { reason: "unexpected" } });
+  });
+
+  test("refuse legacy multi-question tabs even with distinct prompts because the active tab is unknown", () => {
+    const legacy = {
+      ...tabs,
+      styles: [],
+      lines: ["←  ☐ Color  ☐ Pet  ✔ Submit  →", "Which color do you prefer?", "❯ 1. Red", "  2. Blue", "  3. Type something", "Enter to select · ↑/↓ to navigate · Esc to cancel"],
+    };
+    expect(respond(legacy, answers, questions).step(obs(legacy))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+  });
+
+  test("answer each tab by question id, check the summary, then submit once", () => {
+    const reply = respond(tabs, answers, questions);
+    expect(acts(reply.step(obs(tabs)))).toEqual(["keys:2"]);
+    expect(reply.step(obs(tabs)).type).toBe("wait");
+    expect(acts(reply.step(obs(second)))).toEqual(["keys:2"]);
+    expect(acts(reply.step(obs(review)))).toEqual(["keys:1"]);
+    expect(reply.step(obs(review)).type).toBe("wait");
+    expect(reply.step(obs(recorded("007-two-answered"))).type).toBe("done");
+  });
+
+  test("return to the first tab, then fill the second using the write-in field", () => {
+    const reply = respond(second, [...blue, { question: "q2", text: "a parrot" }], questions);
+    expect(acts(reply.step(obs(second)))).toEqual(["keys:left"]);
+    expect(acts(reply.step(obs(tabs)))).toEqual(["keys:2"]);
+    expect(acts(reply.step(obs(second)))).toEqual(["keys:3"]);
+    const field = focus(second, "3");
+    expect(acts(reply.step(obs(changed(field, "Type something else", ""))))).toEqual(["paste:a parrot"]);
+    expect(acts(reply.step(obs(changed(field, "Type something else", "a parrot"))))).toEqual(["keys:enter"]);
+    const summary = changed(review, "Dog", "a parrot");
+    expect(acts(reply.step(obs({ ...summary, lines: [...summary.lines, second.lines.at(-1)!] })))).toEqual(["keys:1"]);
+  });
+
+  test("never submit a different set of answers or mistake a missing review for success", () => {
+    for (const wrong of [changed(review, "Dog", "Cat"), screen("ready")]) {
+      const reply = respond(tabs, answers, questions);
+      reply.step(obs(tabs));
+      reply.step(obs(second));
+      expect(reply.step(obs(wrong))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    }
+  });
+
+  test("refuse stale dialogs, ambiguous options and a screen-only card for just one of several tabs", () => {
+    for (const stale of [
+      screen("ready"),
+      screen("permission"),
+      tabs,
+      focus(single, "2"),
+      changed(single, "Ask · Color", "Ask · Other"),
+      changed(single, "Red", "Blue"),
+      changed(single, "2. Blue", "1. Blue"),
+    ]) {
+      expect(respond(single, blue).step(obs(stale))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    }
+    expect(respond(tabs, blue).step(obs(tabs)).type).toBe("abort");
+    expect(respond(single, blue).step(obs(single, { local_active: true }))).toMatchObject({ type: "abort", abort: { reason: "local_input" } });
+    expect(respond(single, [{ question: "q1", text: "a\rb" }]).step(obs(single)).type).toBe("abort");
+    expect(respond(single, [{ question: "q1", options: ["blue"], text: "instead" }]).step(obs(single)).type).toBe("abort");
+    expect(respond(multi, other).step(obs(multi))).toMatchObject({ type: "abort", abort: { reason: "unexpected" } });
+    const edited = respond(single, other);
+    edited.step(obs(single));
+    edited.step(obs(focus(single, "3")));
+    expect(edited.step(obs(changed(focus(single, "3"), "Type something else", "local draft"))).type).toBe("abort");
+  });
+
+  test("stop before pasting if a local key, a lost dialog or a timeout intervenes", () => {
+    for (const [next, reason] of [
+      [obs(focus(single, "3"), { local_active: true }), "local_input"],
+      [obs(screen("ready")), "dialog_gone"],
+      [obs(single, { timed_out: true }), "timed_out"],
+    ] as const) {
+      const reply = respond(single, other);
+      expect(acts(reply.step(obs(single)))).toEqual(["keys:3"]);
+      expect(reply.step(next)).toMatchObject({ type: "abort", abort: { reason } });
+    }
   });
 });
 

@@ -518,7 +518,7 @@ describe("screen rules", () => {
     if (kind === "question") {
       expect(card.questions).toHaveLength(1);
       expect(card.questions).toEqual(dialog.questions);
-      expect(card.answerable).toEqual(["terminal"]);
+      expect(card.answerable).toEqual(["client", "terminal"]);
     }
 
     // A second restart must keep the existing request and its identity.
@@ -548,6 +548,35 @@ describe("screen rules", () => {
       ["yes_and_switch_to_auto_mode", "allow_session", false, ["3"]],
       ["no", "deny", false, ["4"]],
     ]);
+  });
+
+  test("a screen-only question yields to local typing, then records the client's answer exactly once", async () => {
+    const frames = screens("question");
+    const index = frames.findIndex((frame) => parseScreen(frame).dialog?.prompt === "Which color do you prefer?");
+    const frame = frames[index]!;
+    const world = new World({ adapters: [claudeCode] });
+    const session = await world.open({ id: "screen-question", agent: claudeCode.id, agent_version: VERSION, terminal: { writable: true, cols: frame.cols, rows: frame.rows, screen: true } });
+    const phone = await world.connect("phone");
+    await phone.subscribe(session);
+    await world.screen(session, frame);
+    const card = () => phone.snapshot(session).interactions[0]!;
+    const answers = [{ question: "q1", options: ["blue"] }];
+    const params = () => ({ session, interaction: card().id, occurrence: card().occurrence, answers });
+    expect(card().source.channel).toBe("screen");
+    await world.bridge.onLocalInput(session);
+    expect(await phone.fails("interaction/respond", params())).toBe("local_input");
+    expect(world.typed(session)).toBe("");
+    await world.advance(2000);
+    const id = phone.send({ method: "interaction/respond", params: params() });
+    await world.settle();
+    expect(world.typed(session)).toBe("2");
+    expect(card().state).toBe("resolving");
+    await world.screen(session, frames.slice(index + 1).find((f) => !parseScreen(f).dialog)!);
+    expect(phone.answers.get(id)?.ok).toBe(true);
+    const resolution = { outcome: "answered", by: { route: "client" }, answers };
+    expect(card()).toMatchObject({ state: "resolved", resolution });
+    expect(decode(await world.store.readRaw(session)).interactions).toMatchObject([{ state: "resolved", resolution }]);
+    expect(world.typed(session)).toBe("2");
   });
 
   test("the trust screen is a dialog and a startup screen in the way", () => {

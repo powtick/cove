@@ -172,6 +172,47 @@ function questionHeader(line: ScreenLine): string {
     .trim();
 }
 
+/** The write path also needs the actual checkbox, write-in and tab rows, which stay out of the recorded dialog. */
+export function questionPicker(lines: readonly ScreenLine[], texts = lines.map((l) => l.text)) {
+  const footer = texts.findIndex((text) =>
+    /Enter to select · (?:↑\/↓|Tab\/Arrow keys) to navigate|↑\/↓ to navigate · (?:←\/→ to switch · )?(?:enter to select|space to toggle) · esc to cancel/i.test(text),
+  );
+  if (footer < 0) return;
+  const headerAt = texts.findIndex((t, i) => i < footer && /^\s*(?:[☐☒←]\s|Ask · |Ask\s{2,}.+\s+Submit\s*$)/.test(t));
+  if (headerAt < 0) return;
+  const options = numberedOptions(lines, headerAt + 1, footer);
+  const writeIns = options.filter((o) => /^Type something(?: else)?\.?$/.test(o.label));
+  const choices = options.filter((o) => !writeIns.includes(o) && o.label !== "Chat about this" && o.label !== "Submit");
+  const multi = options.some((o) => o.checked !== undefined);
+  const text =
+    texts
+      .slice(headerAt + 1, options[0]?.row ?? footer)
+      .map((t) => t.trim())
+      .find((t) => t !== "") ?? "";
+  const header = questionHeader(lines[headerAt]!);
+  const question: Question = {
+    id: "q1",
+    ...(header ? { header } : {}),
+    text,
+    mode: multi ? "multi" : "single",
+    options: choices.map((o) => ({ id: optionId(o.label), label: o.label })),
+    allow_other: options.some((o) => /^Type something/.test(o.label)),
+  };
+  const dialogOptions: DialogOption[] = choices.map((o) => ({ id: optionId(o.label), label: o.label, keys: [o.number], kind: "other" }));
+  const selected = options.find((o) => o.selected);
+  const dialog: Dialog = {
+    id: fingerprint(`question|${text}|${dialogOptions.map((o) => o.id).join("|")}|${options.map((o) => (o.checked ? "1" : "0")).join("")}|${selected?.label ?? ""}`),
+    rule: `question@${SCREEN_RULES}`,
+    kind: "question",
+    title: header || "Question",
+    prompt: text,
+    options: dialogOptions,
+    questions: [question],
+    ...(selected ? { selected: optionId(selected.label) } : {}),
+  };
+  return { dialog, headerAt, footer, options, writeIns };
+}
+
 /** Finds the dialog on a screen, if one is there. */
 function findDialog(lines: readonly ScreenLine[]): { dialog: Dialog; blocker?: ScreenState["blocker"] } | undefined {
   const texts = lines.map((l) => l.text);
@@ -206,43 +247,8 @@ function findDialog(lines: readonly ScreenLine[]): { dialog: Dialog; blocker?: S
   }
 
   // Check the question controls first. A question may itself start with "Do you want to".
-  const footer = find(/Enter to select · (?:↑\/↓|Tab\/Arrow keys) to navigate|↑\/↓ to navigate · (?:←\/→ to switch · )?(?:enter to select|space to toggle) · esc to cancel/i);
-  if (footer >= 0) {
-    const headerAt = texts.findIndex((t, i) => i < footer && /^\s*(?:[☐☒←]\s|Ask · |Ask\s{2,}.+\s+Submit\s*$)/.test(t));
-    if (headerAt >= 0) {
-      const options = numberedOptions(lines, headerAt + 1, footer);
-      const choices = options.filter((o) => !/^(Type something(?: else)?\.?|Chat about this|Submit)$/.test(o.label));
-      const multi = options.some((o) => o.checked !== undefined);
-      const text =
-        texts
-          .slice(headerAt + 1, options[0]?.row ?? footer)
-          .map((t) => t.trim())
-          .find((t) => t !== "") ?? "";
-      const header = questionHeader(lines[headerAt]!);
-      const question: Question = {
-        id: "q1",
-        ...(header ? { header } : {}),
-        text,
-        mode: multi ? "multi" : "single",
-        options: choices.map((o) => ({ id: optionId(o.label), label: o.label })),
-        allow_other: options.some((o) => /^Type something/.test(o.label)),
-      };
-      const dialogOptions: DialogOption[] = choices.map((o) => ({ id: optionId(o.label), label: o.label, keys: [o.number], kind: "other" }));
-      const selected = options.find((o) => o.selected);
-      return {
-        dialog: {
-          id: fingerprint(`question|${text}|${dialogOptions.map((o) => o.id).join("|")}|${options.map((o) => (o.checked ? "1" : "0")).join("")}|${selected?.label ?? ""}`),
-          rule: `question@${SCREEN_RULES}`,
-          kind: "question",
-          title: header || "Question",
-          prompt: text,
-          options: dialogOptions,
-          questions: [question],
-          ...(selected ? { selected: optionId(selected.label) } : {}),
-        },
-      };
-    }
-  }
+  const picker = questionPicker(lines, texts);
+  if (picker) return { dialog: picker.dialog };
 
   // Permission: "Do you want to …?" with numbered options and "Esc to cancel".
   const ask = find(/^\s*Do you want to .+\?\s*$/);

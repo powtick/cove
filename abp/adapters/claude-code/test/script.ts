@@ -233,6 +233,13 @@ export default function script(kit: ScriptKit): AgentScript {
       const s = player.state(world, session);
       const from = player.identity("question");
       const body = JSON.parse(kit.replace({ [from.path]: s.path, [from.native]: s.native })(JSON.stringify({ ...payload, tool_input: { ...payload.tool_input, questions } }))) as object;
+      if (count === 1 && !shape.mode) {
+        const call = lines("question", (j, t) => j.type === "assistant" && t.includes('"type":"tool_use"'));
+        await play(world, session, "question", [...hooks("question", "PreToolUse").slice(0, 1), ...call.slice(0, 1)]);
+        const picker = kit.fixtures.get("question")?.screens.find(({ name }) => name.endsWith("-question.json"));
+        if (!picker) throw new Error("Missing the recorded single-choice question");
+        await world.screen(session, picker.screen);
+      }
       // Held: the bridge answers it once a client did.
       void world.hookLater("claude-code", body, session);
       await world.settle();
