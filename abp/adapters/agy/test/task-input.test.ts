@@ -2,10 +2,11 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { decoderName, type InputContext, type Observation, resolveProfile, type Step } from "@agent-bridge/adapter";
 import { blankSession, decodeSnapshot, loadFixture } from "@agent-bridge/conformance";
-import { type BackgroundTask, rawRecordText } from "@agent-bridge/protocol";
+import { type BackgroundTask, type RawRecord, rawRecordText } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 import { nodeFs } from "../../../tools/fixtures/node-fs.js";
 import { agy, input, parseScreen, TESTED_VERSIONS } from "../src/index.js";
+import { truncatedResult } from "./truncated-result.js";
 
 function recording(name: string) {
   const version = TESTED_VERSIONS.at(-1)!;
@@ -14,14 +15,18 @@ function recording(name: string) {
   const { raw, screens } = loaded.value;
   const cancelled = raw.filter((r) => r.channel === "hook" && r.label === "PostToolUse" && rawRecordText(r)?.includes("Cron schedule cancelled"));
   const profile = resolveProfile(agy, { form: "terminal", agent_version: version });
-  const before = (index: number) => {
+  const decode = (records: readonly RawRecord[]): InputContext => {
     const decoder = agy.forms.terminal.decoder({ profile, name: decoderName(agy, "terminal") });
-    const { session } = decodeSnapshot(decoder, blankSession("s", "terminal", { id: "agy", support: "supported" }), raw.slice(0, raw.indexOf(cancelled[index]!)));
-    const hook = JSON.parse(rawRecordText(cancelled[index]!)!);
-    const task = session.state.background!.tasks!.find((t) => t.id === `${hook.conversationId}/task-${hook.stepIdx}`)!;
-    return { task, context: { session, profile } as InputContext };
+    const { session, interactions } = decodeSnapshot(decoder, blankSession("s", "terminal", { id: "agy", support: "supported" }), records);
+    return { session, profile, interactions };
   };
-  return { before, frame: (label: string) => screens.find((s) => s.name.includes(`-${label}.`))!.screen };
+  const before = (index: number) => {
+    const context = decode(raw.slice(0, raw.indexOf(cancelled[index]!)));
+    const hook = JSON.parse(rawRecordText(cancelled[index]!)!);
+    const task = context.session.state.background!.tasks!.find((t) => t.id === `${hook.conversationId}/task-${hook.stepIdx}`)!;
+    return { task, context };
+  };
+  return { raw, decode, before, frame: (label: string) => screens.find((s) => s.name.includes(`-${label}.`))!.screen };
 }
 
 const view = (screen: ScreenSnapshot, extra: Partial<Observation> = {}): Observation => ({
@@ -44,6 +49,28 @@ function open(context: InputContext, task: BackgroundTask) {
   expect(key(stop.step(view(command, { screen_state: { input: { ready: true, empty: false, text: "/tasks" } } })))).toEqual(["enter"]);
   return stop;
 }
+
+test("a truncated completion leaves only the other command running in /tasks", () => {
+  const { raw, decode, frame } = recording("background-stop");
+  // Deliver ALPHA's completion without its PostToolUse hook before stopping BETA.
+  const launched = raw.slice(0, raw.findIndex((r) => r.label === "Stop") + 1);
+  const finished = raw.find((r) => r.channel === "transcript" && rawRecordText(r)?.includes("finished with result:"))!;
+  const step = JSON.parse(rawRecordText(finished)!);
+  const result = truncatedResult(0);
+  step.content = step.content.replace(/Duration:[\s\S]*\nLog:/, `${result}\nLog:`);
+  expect(step.content).toContain(result);
+  const context = decode([...launched, { ...finished, data: { text: JSON.stringify(step) } }]);
+  const task = context.session.state.background!.tasks!.find((t) => t.command?.includes("OUTPUT_BETA"))!;
+  const stop = open(context, task);
+  const screens = ["picker", "stop-one"].map((name) => {
+    const screen = frame(name);
+    const lines = screen.lines.map((line) => line.replace(/(OUTPUT_ALPHA\s+)running$/, "$1completed"));
+    expect(lines.find((line, i) => line !== screen.lines[i])).toMatch(/OUTPUT_ALPHA\s+completed$/);
+    return { ...screen, lines };
+  });
+  expect([...screens, frame("stopped")].map((screen) => key(stop.step(view(screen))))).toEqual([["k"], ["escape"], "done"]);
+  expect(context.session.state.background).toMatchObject({ count: 1, tasks: [{ id: task.id, status: "running" }], ended: [{ status: "completed", duration_ms: 14000 }] });
+});
 
 test("the cancellation hook identifies the middle of three rows with identical times and summaries", () => {
   const { task, context } = parallel.before(0);

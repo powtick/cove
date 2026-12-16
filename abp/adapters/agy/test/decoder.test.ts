@@ -13,7 +13,9 @@ import { type RawRecord, RawRecordSchema, rawDataBytes, rawRecordText } from "@a
 import { parseOscBody } from "@agent-bridge/term";
 
 import { nodeFs } from "../../../tools/fixtures/node-fs.js";
+import { taskResult } from "../src/background.js";
 import { agy, agyMatchText, HOOK_EVENTS, parseScreen, STEP_TYPES, transcriptPath, userInput } from "../src/index.js";
+import { preview, truncatedResult } from "./truncated-result.js";
 
 const FIXTURES = join(import.meta.dir, "..", "..", "..", "fixtures", "agy");
 const VERSION = readdirSync(FIXTURES).sort().at(-1)!;
@@ -347,6 +349,67 @@ describe("tools", () => {
     const s = decode(log.records);
     expect(s.interactions.map((i) => [i.kind, i.state, i.resolution?.outcome, i.subject?.plan])).toEqual([["plan_approval", "resolved", "allowed", "# Plan"]]);
     expect((s.items.find((i) => i.body.type === "plan_document")!.body as { status: string }).status).toBe("approved");
+  });
+});
+
+describe("background command results", () => {
+  const id = `${CONVERSATION}/task-2`;
+  const logFile = "Log: file:///path/to/user/.system_generated/tasks/task-2.log";
+  const finished = (body: string) => `Task id "${id}" finished with result:\n${body}\n\n${logFile}`;
+
+  test("a truncated result keeps the preview and its last line", () => {
+    expect(taskResult(finished(truncatedResult(1)))).toEqual({
+      result: { exit_code: 1, output: preview },
+      cancelled: false,
+      detail: { duration_ms: 14000, exit_code: 1, last_line: "last line" },
+    });
+  });
+
+  test("a short result keeps its duration and output", () => {
+    expect(taskResult(finished("Duration: 5s\nCommand exited with code 0.\n\nCommand output:\nORCHARD\r\nAPPLE"))).toEqual({
+      result: { exit_code: 0, output: "ORCHARD\nAPPLE" },
+      cancelled: false,
+      detail: { duration_ms: 5000, exit_code: 0, last_line: "APPLE" },
+    });
+  });
+
+  test("a cancellation has no command result", () => {
+    expect(taskResult(`Task id "${id}" was canceled with result:\nTool execution was canceled\n${logFile}`)).toMatchObject({ result: undefined, cancelled: true });
+  });
+
+  test("only the exact preview notice at the start of the result is stripped", () => {
+    const body = truncatedResult(0);
+    expect(taskResult(`Background command is still running after 14s\n${body}`)).toMatchObject({ result: undefined, cancelled: false });
+    expect(taskResult(finished(body.replace("Here is a preview", "Here is a sample")))).toMatchObject({ result: undefined, cancelled: false });
+  });
+
+  test.each([
+    [1, "failed"],
+    [0, "completed"],
+  ] as const)("a truncated completion with exit code %i ends the task and tool as %s", (exit_code, status) => {
+    const args = { CommandLine: "seq 1 30000", WaitMsBeforeAsync: 1 };
+    const log = new Log()
+      .user("run it")
+      .step("PLANNER_RESPONSE", { tool_calls: [{ name: "run_command", args }] })
+      .hook("PreToolUse", { stepIdx: 2, toolCall: { id: "call_1", name: "run_command", args } })
+      .step("GENERIC", { status: "RUNNING", content: `Tool is running as a background task with task id: ${id}` })
+      .hook("Stop");
+    expect(decode(log.records).session.state.background).toMatchObject({ count: 1, tasks: [{ id, status: "running", stoppable: true }] });
+    log.step("SYSTEM_MESSAGE", {
+      source: "SYSTEM",
+      content: `\n<SYSTEM_MESSAGE>\n[Message] timestamp=2026-12-01T04:00:14Z sender=${id} priority=MESSAGE_PRIORITY_HIGH content=${finished(truncatedResult(exit_code))}\n</SYSTEM_MESSAGE>`,
+    });
+    const { session, items } = decode(log.records);
+    const ended_at = log.records.at(-1)!.observed_at;
+    expect(session.state.background).toMatchObject({
+      count: 0,
+      tasks: [],
+      ended: [{ id, status, exit_code, duration_ms: 14000, last_line: "last line", stoppable: false, ended_at }],
+    });
+    expect(items.find((item) => item.id === "call_1")).toMatchObject({
+      final: true,
+      body: { type: "tool_call", status, ended_at, output: { text: preview }, content: [{ type: "command", command: args.CommandLine, exit_code, output: { text: preview } }] },
+    });
   });
 });
 
