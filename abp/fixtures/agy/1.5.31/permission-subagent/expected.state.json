@@ -576,7 +576,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           12
@@ -622,7 +622,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           17,
@@ -652,7 +652,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           24
@@ -676,7 +676,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           27
@@ -716,7 +716,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "transcript",
         "records": [
           31,
@@ -742,7 +742,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "screen",
         "records": [
           33
@@ -789,7 +789,7 @@
       "created_at": "2026-12-16T01:41:15.318Z",
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.4",
+        "decoder_version": "1.1.5",
         "channel": "screen",
         "records": [
           33

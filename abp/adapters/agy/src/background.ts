@@ -26,6 +26,7 @@ export function schedule(args: JsonObject, created: string): Partial<BackgroundT
 export function taskResult(text: string) {
   const body = text
     .replace(/^Task id "[^"]+" (?:finished|was cancell?ed) with result:\s*\n/, "")
+    .replace(/^The tool's output was truncated due to being too long\.[^\n]*\n\nHere is a preview with the middle of the output truncated:\n/, "")
     .replace(/\n+Log: file:\/\/[^\n]+\s*$/, "")
     .trim();
   const elapsed = /^Duration: (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?\s*/.exec(body);
