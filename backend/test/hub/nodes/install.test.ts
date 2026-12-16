@@ -8,13 +8,23 @@ import { join } from "node:path";
 import { installScript } from "../../../src/hub/nodes/install.js";
 import { parseNodeArgs } from "../../../src/node/cli.js";
 import { generateEd25519KeyPair, sha256Hex, signEd25519 } from "../../../src/platform/crypto.js";
-import { MIN_HC_VERSION } from "../../../src/shared/constants.js";
+import {
+  INSTALL_CONNECT_TIMEOUT_S,
+  INSTALL_DOWNLOAD_ATTEMPTS,
+  INSTALL_LOW_SPEED_BYTES_PER_SECOND,
+  INSTALL_LOW_SPEED_TIME_S,
+  MIN_HC_VERSION,
+  RELEASE_DOWNLOAD_MS,
+  SECOND_MS,
+} from "../../../src/shared/constants.js";
 import { parseReleaseUrlPath, releaseStorePath, releaseTarget, releaseUrlPath, sshReleaseMessage, sshReleaseSignature } from "../../../src/shared/release.js";
 
 const FP = `${"A".repeat(43)}=`;
 const TOKEN = "tok-123";
 const input = { addrs: ["10.9.9.9:1", "192.168.1.5:47600"], fingerprint: FP, version: "0.1.0", releaseKey: undefined };
 const signedInput = { ...input, releaseKey: "MCowBQYDK2VwAyEA".padEnd(59, "A") + "=" };
+const first = "curl https://10.9.9.9:1/releases/0.1.0/macos-arm64/cove";
+const second = "curl https://192.168.1.5:47600/releases/0.1.0/macos-arm64/cove";
 let dir: string;
 
 /** Writes an executable stub into the fake `PATH`. */
@@ -29,12 +39,12 @@ function env(extra: Record<string, string> = {}): Record<string, string> {
 }
 
 /** As `curl … | sh` runs it, script on stdin; in a new session (`setsid`), so there is no terminal to ask on. */
-async function sh(script: string, vars: Record<string, string>, args: string[] = []): Promise<{ status: number; stderr: string }> {
-  const proc = Bun.spawn(["/bin/sh", "-s", "--", ...args], { stdin: new TextEncoder().encode(script), stdout: "ignore", stderr: "pipe", env: vars, detached: true });
+async function sh(script: string, vars: Record<string, string>, args: string[] = []) {
+  const proc = Bun.spawn(["/bin/sh", "-s", "--", ...args], { stdin: new TextEncoder().encode(script), stdout: "pipe", stderr: "pipe", env: vars, detached: true });
   try {
     // Let the runner service subprocess I/O instead of blocking a test on a detached spawnSync.
-    const [status, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
-    return { status, stderr };
+    const [status, stdout, stderr] = await Promise.all([proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    return { status, stdout, stderr };
   } finally {
     if (proc.exitCode === null) proc.kill();
   }
@@ -49,24 +59,37 @@ function logLines(): string[] {
   return readFileSync(join(dir, "log"), "utf8").trim().split("\n");
 }
 
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "cove-install-"));
-  const root = dir;
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(join(dir, "bin"));
-  mkdirSync(join(dir, "home"));
-  stub("uname", 'case "$1" in -s) echo Darwin ;; -m) echo arm64 ;; esac');
+function curlArgs(): string[] {
+  return readFileSync(join(dir, "curl-args"), "utf8").trim().split("\n");
+}
+
+/** Simulate curl's HTTP status and TLS timing. A stall may happen before headers or during the body. */
+function stubCurl(...replies: (number | "empty" | "waiting" | "stalled")[]) {
   // The "binary" is a script that logs how it was called, what came on its stdin with `--token-stdin`, and whether
   // the token was left in its environment.
-  // The first address does not answer; the second serves the binary and its signature.
   stub(
     "curl",
     [
+      'echo "$*" >> "$TMPDIR/curl-args"',
+      '[ -z "$COVE_JOIN_TOKEN" ] || exit 99',
       'out=""; url=""; while [ "$#" -gt 0 ]; do case "$1" in -o) out="$2"; shift 2 ;; https://*) url="$1"; shift ;; *) shift ;; esac; done',
       'echo "curl $url" >> "$LOG"',
-      'case "$url" in https://10.9.9.9:1/*) exit 7 ;; esac',
       // The hc installer is fetched to stdout (no -o); this stub has no file to serve it, so serve nothing.
       '[ -n "$out" ] || exit 0',
+      'count=0; while IFS= read -r line; do count=$((count + 1)); done < "$TMPDIR/curl-args"',
+      'case "$count" in',
+      ...replies.map((reply, i) => `  ${i + 1}) reply=${reply} ;;`),
+      "  *) reply=200 ;;",
+      "esac",
+      'case "$reply" in',
+      "  200) printf 200:0.002000 ;;",
+      "  empty) printf 200:0.002000; exit 0 ;;",
+      "  28) printf 000:0.000000; exit 28 ;;",
+      "  waiting) printf 000:0.002000; exit 28 ;;",
+      '  stalled) printf 200:0.002000; echo partial > "$out"; exit 28 ;;',
+      '  ???) printf "%s:0.002000" "$reply"; exit 22 ;;',
+      '  *) echo partial > "$out"; exit "$reply" ;;',
+      "esac",
       "{",
       "printf '%s\\n' '#!/bin/sh' 'echo \"cove $*\" >> \"$LOG\"'",
       // biome-ignore lint/suspicious/noTemplateCurlyInString: a shell parameter expansion, expanded when the fake runs
@@ -75,6 +98,17 @@ beforeEach(() => {
       '} > "$out"',
     ].join("\n"),
   );
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "cove-install-"));
+  const root = dir;
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(dir, "bin"));
+  mkdirSync(join(dir, "home"));
+  stub("uname", 'case "$1" in -s) echo Darwin ;; -m) echo arm64 ;; esac');
+  // The first address does not answer; the second serves the binary and its signature.
+  stubCurl(7, 7, 7);
   stub("openssl", 'echo "openssl $1" >> "$LOG"; case "$1" in pkey) exit 0 ;; pkeyutl) exit "$SIG_EXIT" ;; esac');
   // A current hc is already installed; the install script's terminal host check passes silently.
   stub("hc", `case "$1" in --version) echo "hc ${MIN_HC_VERSION}" ;; esac`);
@@ -109,13 +143,7 @@ describe("installScript", () => {
     writeFileSync(join(dir, "log"), "");
     const result = await run(script);
     expect(result.status, result.stderr).toBe(0);
-    expect(logLines()).toEqual([
-      "curl https://10.9.9.9:1/releases/0.1.0/macos-arm64/cove",
-      "curl https://192.168.1.5:47600/releases/0.1.0/macos-arm64/cove",
-      `cove node join --token-stdin --hub 192.168.1.5:47600 --fp ${FP}`,
-      `stdin ${TOKEN} env unset`,
-      "cove node service install",
-    ]);
+    expect(logLines()).toEqual([first, first, first, second, `cove node join --token-stdin --hub 192.168.1.5:47600 --fp ${FP}`, `stdin ${TOKEN} env unset`, "cove node service install"]);
     expect(parseNodeArgs(["service", "install"], { homeDir: join(dir, "home"), nodeDir: join(dir, "node") })).toMatchObject({ ok: true, command: { action: "service" } });
     const invoked = logLines().find((line) => line.startsWith("cove node join "));
     if (invoked === undefined) throw new Error("installer did not invoke node join");
@@ -124,6 +152,84 @@ describe("installScript", () => {
       command: { action: "join", tokenSource: { kind: "stdin" }, hubAddr: "192.168.1.5:47600", fingerprint: FP },
     });
     expect(readFileSync(join(dir, "home", ".cove", "bin", "cove"), "utf8")).toContain("# from https://192.168.1.5:47600/");
+  });
+
+  test("retries curl 52 and an empty 200 at the same pinned address without reusing a partial file", async () => {
+    stubCurl(52, "empty", 200);
+    const result = await run(installScript(signedInput));
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("empty reply");
+    expect(result.stderr).toContain(`10.9.9.9:1 (attempt ${INSTALL_DOWNLOAD_ATTEMPTS}/${INSTALL_DOWNLOAD_ATTEMPTS})`);
+    expect(logLines().filter((s) => s.startsWith("curl "))).toEqual([first, first, first, `${first}.sig`]);
+    for (const args of curlArgs()) {
+      expect(args).toContain(`--connect-timeout ${INSTALL_CONNECT_TIMEOUT_S} `);
+      expect(args).toContain(`--speed-limit ${INSTALL_LOW_SPEED_BYTES_PER_SECOND} `);
+      expect(args).toContain(`--speed-time ${INSTALL_LOW_SPEED_TIME_S} `);
+      expect(args).not.toContain("--max-time");
+      expect(args).toContain(`--pinnedpubkey sha256//${FP} `);
+      expect(args).toContain("-w %{http_code}:%{time_appconnect}");
+      expect(args).not.toContain(TOKEN);
+    }
+  });
+
+  test("skips retries on 404, prefers the working host for signatures and follows a successful fallback for join", async () => {
+    stubCurl(404, 200, 503, 429, 507, 200);
+    const result = await run(installScript(signedInput));
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("HTTP 404");
+    expect(result.stderr).toContain("HTTP 503");
+    const sig = `${second}.sig`;
+    expect(logLines().filter((s) => s.startsWith("curl "))).toEqual([first, second, sig, sig, sig, `${first}.sig`]);
+    expect(logLines()).toContain(`cove node join --token-stdin --hub 10.9.9.9:1 --fp ${FP}`);
+  });
+
+  test("a connect timeout advances immediately, while a stalled body and HTTP 408 retry at the connected address", async () => {
+    stubCurl(28, "stalled", 408, 200);
+    const result = await run(installScript(input));
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("10.9.9.9:1: connection timed out");
+    expect(result.stderr).toContain("192.168.1.5:47600: transfer stalled");
+    expect(logLines().filter((s) => s.startsWith("curl "))).toEqual([first, second, second, second]);
+    for (const args of curlArgs()) expect(args).toContain(`--speed-time ${INSTALL_LOW_SPEED_TIME_S} `);
+  });
+
+  test("a stall after TLS but before headers allows one full upstream wait on the same address", async () => {
+    stubCurl("waiting", "waiting", 200);
+    const result = await run(installScript(input));
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("waiting for the hub to send release headers");
+    expect(logLines().filter((s) => s.startsWith("curl "))).toEqual([first, first, first]);
+    const args = curlArgs();
+    expect(args[0]).toContain(`--speed-time ${INSTALL_LOW_SPEED_TIME_S} `);
+    expect(args[1]).toContain(`--speed-time ${RELEASE_DOWNLOAD_MS / SECOND_MS} `);
+    expect(args[2]).toContain(`--speed-time ${INSTALL_LOW_SPEED_TIME_S} `);
+  });
+
+  test("exhausted downloads give advice without installing or joining, so the code can be used on a later run", async () => {
+    stubCurl(28, 28);
+    const script = installScript(signedInput);
+    const failed = await run(script);
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain("connection timed out");
+    expect(failed.stderr).toContain("from any hub address");
+    expect(failed.stderr).toContain("Check the LAN or VPN");
+    expect(failed.stderr).not.toContain(TOKEN);
+    expect(logLines()).toEqual([first, second]);
+    expect(existsSync(join(dir, "home", ".cove", "bin", "cove"))).toBe(false);
+    const retried = await run(script);
+    expect(retried.status, retried.stderr).toBe(0);
+    expect(logLines().filter((s) => s.startsWith("stdin "))).toEqual([`stdin ${TOKEN} env unset`]);
+  });
+
+  test("a pin mismatch on every address while fetching a signature stops before join without retrying the wrong hub", async () => {
+    stubCurl(200, 90, 90);
+    const failed = await run(installScript(signedInput));
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toContain("public key check");
+    expect(failed.stderr).toContain("could not download cove.sig");
+    expect(logLines()).toEqual([first, `${first}.sig`, `${second}.sig`]);
+    expect(existsSync(join(dir, "home", ".cove", "bin", "cove"))).toBe(false);
   });
 
   test("without COVE_JOIN_TOKEN it asks on the terminal, and what is typed is not echoed", async () => {
@@ -152,6 +258,7 @@ describe("installScript", () => {
       proc.terminal?.write(`${TOKEN}\n`);
       expect(await proc.exited).toBe(0);
       expect(screen).not.toContain(TOKEN);
+      expect(curlArgs()[0]).toContain("--progress-bar");
       expect(logLines()).toContain(`stdin ${TOKEN} env unset`);
     } finally {
       proc.kill();
@@ -177,7 +284,7 @@ describe("installScript", () => {
     writeFileSync(join(dir, "cove.sig"), signEd25519(bytes, key.privateKeyPem));
     writeFileSync(join(dir, "cove.sshsig"), sshReleaseSignature(spki, signEd25519(message, key.privateKeyPem)));
     stub("openssl", "exit 1");
-    stub("curl", 'while [ "$1" != -o ]; do shift; done; cp "$TMPDIR/$(basename "$3")" "$2"');
+    stub("curl", 'while [ "$1" != -o ]; do shift; done; cp "$TMPDIR/$(basename "$3")" "$2" && printf 200:0.002000');
     const bin = join(dir, "home", ".cove", "bin", "cove");
     const ok = await run(script);
     expect(ok.status, ok.stderr).toBe(0);

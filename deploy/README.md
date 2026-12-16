@@ -35,6 +35,14 @@ With a fork, set `COVE_RELEASE_REPOSITORY=owner/repository-name` before the firs
 
 To change only the token, in the deployment directory run `docker compose exec hub cove hub release-token`, or for a direct install `./runtime/cove hub release-token --data "$PWD"`. The command reads the token from standard input, saves it encrypted, then checks immediately, waiting at most 10 minutes. A failed check exits with code 5 and reports `release_check_failed`. Add `--json` to read `data.reason` (`unauthorized`, `not_found` or `network`; timeouts count as `network`). The token is kept, and the hub checks again automatically. Use `cove hub status --json` to see `release`.
 
+## Troubleshooting a node download
+
+The first download for a platform can take a few minutes while the hub fetches and verifies the release. The installer prints each hub address, attempt and failure reason. If connecting takes five seconds, it moves on immediately. It retries empty replies, stalled transfers and other transient errors up to twice at the same address. A retry while waiting for the hub's first response can take up to five minutes before data starts flowing. Signature downloads try the last working address first.
+
+If all addresses fail, check that the device can reach the hub over its LAN or VPN. Check the addresses in `cove hub status` and [set `COVE_HUB_ADDRS`](../docs/architecture/deployment.md#hub-configuration) if necessary. Automatic discovery skips common container and VM interfaces. For HTTP 503, check `release.check_error` in `cove hub status --json` and the hub's access to the release source. The hub can reuse a failed check for up to a minute.
+
+After a download or signature failure, run the install command again with the same join code if it is still within its ten-minute lifetime. The code is not consumed until the join succeeds on the hub. For an expired code, run `cove hub setup` for the host node or use Add Node in the app for another computer.
+
 ## Node system service
 
 This directory holds the system user service templates and install/uninstall scripts for `cove node`. Agents' terminals are held by herdr-core (`hc`) on the computer, outside the node service's process group, so stopping, starting or upgrading `cove node` does not affect running sessions (see [terminals.md](../docs/architecture/terminals.md)).
