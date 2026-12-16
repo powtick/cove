@@ -75,18 +75,7 @@ jobs:
       - name: Compile, sign, verify and assemble release assets
         env:
           COVE_RELEASE_SIGNING_KEY: ${{ secrets.COVE_RELEASE_SIGNING_KEY }}
-        run: |
-          set +x
-          set -euo pipefail
-          : "${COVE_RELEASE_SIGNING_KEY:?Missing signing key}"
-          umask 077
-          XDG_CONFIG_HOME=$(mktemp -d "$RUNNER_TEMP/signing-XXXXXXXX")
-          export XDG_CONFIG_HOME
-          trap 'rm -rf "$XDG_CONFIG_HOME"' EXIT
-          mkdir "$XDG_CONFIG_HOME/cove"
-          printf '%s\n' "$COVE_RELEASE_SIGNING_KEY" > "$XDG_CONFIG_HOME/cove/release-ed25519.pem"
-          unset COVE_RELEASE_SIGNING_KEY
-          bun run backend:dist --dry-run "$RUNNER_TEMP/backend/assets" --version "$COVE_APP_VERSION"
+        run: bash scripts/release/with-key.sh bun run backend:dist --dry-run "$RUNNER_TEMP/backend/assets" --version "$COVE_APP_VERSION"
       - name: Build the multi-platform OCI image from the verified Linux binaries
         run: |
           set -euo pipefail
@@ -170,18 +159,24 @@ jobs:
       - name: Restore the keychain search list and delete temporary credentials
         if: always() && steps.signing.outcome != 'skipped'
         run: bun --conditions=source scripts/release/signing.ts cleanup
-      - name: Checksum the final stapled DMG
+      - name: Sign the verified Mac update zip
         env:
+          COVE_RELEASE_SIGNING_KEY: ${{ secrets.COVE_RELEASE_SIGNING_KEY }}
+          ZIP_PATH: ${{ steps.package.outputs.zip }}
+        run: bash scripts/release/with-key.sh bun --conditions=source scripts/release/sign-zip.ts
+      - name: Checksum the final stapled DMG and stage the signed update
+        env:
+          ZIP_PATH: ${{ steps.package.outputs.zip }}
           DMG_PATH: ${{ steps.package.outputs.dmg }}
         run: |
           set -euo pipefail
           : "${DMG_PATH:?Missing packaged DMG}"
           name="${DMG_PATH##*/}"
           mkdir "$RUNNER_TEMP/mac"
-          cp "$DMG_PATH" "$RUNNER_TEMP/mac/"
+          cp "$DMG_PATH" "$ZIP_PATH" "$ZIP_PATH.sshsig" "$RUNNER_TEMP/mac/"
           cd "$RUNNER_TEMP/mac"
           shasum -a 256 "$name" > "$name.sha256"
-      - name: Encrypt the DMG and checksum for transfer
+      - name: Encrypt the Mac release files for transfer
         env:
           COVE_RELEASE_ARTIFACT_KEY: ${{ secrets.COVE_RELEASE_ARTIFACT_KEY }}
         run: bun scripts/release/stage.ts seal mac

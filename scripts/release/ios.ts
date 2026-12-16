@@ -27,10 +27,14 @@ interface Build {
   number: string;
 }
 
-export function checkInfo(value: unknown, { bundleId, version, number }: Build): void {
+const TESTFLIGHT = "testflight";
+type ArchiveBuild = Build & { mode: ReturnType<typeof iosMode>["kind"] };
+
+export function checkInfo(value: unknown, { bundleId, version, number, mode }: ArchiveBuild): void {
   z.object({
     CFBundleIdentifier: z.literal(bundleId),
     CFBundleDisplayName: z.literal(APP_NAME),
+    CoveDistribution: z.literal(mode === "check" ? "" : TESTFLIGHT),
     CFBundleShortVersionString: z.literal(version),
     CFBundleVersion: z.literal(number),
     CFBundleIcons: z.object({ CFBundlePrimaryIcon: z.object({ CFBundleIconName: z.literal("AppIcon"), CFBundleIconFiles: z.array(z.string()).min(1) }) }),
@@ -90,31 +94,37 @@ export function uploadArchive(path: string, options: string, output: string, key
   execute("xcodebuild", ["-exportArchive", "-archivePath", path, "-exportOptionsPlist", options, "-exportPath", output, ...xcodeAuth(key)], { cwd: APPLE_DIR });
 }
 
-function archive(work: string, build: Build & ReturnType<typeof xcodeSettings>, check: boolean): string {
+export function archiveArgs(path: string, build: ArchiveBuild & ReturnType<typeof xcodeSettings>) {
   const { version, number } = build;
-  const properties = run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", icon], { capture: true });
-  if (!properties.includes("pixelWidth: 1024") || !properties.includes("pixelHeight: 1024") || !properties.includes("hasAlpha: no")) {
-    throw new Error("AppIcon.png must be an opaque 1024 × 1024 PNG.");
-  }
-  const path = join(work, `${APP_NAME}-${version}-${number}${check ? "-check" : ""}.xcarchive`);
-  // Xcode expands each target's entitlements into its ad-hoc signature. Export re-signs for distribution.
-  // A development profile would require a registered device.
-  buildProject(work, "archive", "Release", "generic/platform=iOS", [
+  return [
     "-archivePath",
     path,
     ...build.xcodeArgs,
     `MARKETING_VERSION=${version}`,
     `CURRENT_PROJECT_VERSION=${number}`,
+    ...(build.mode === "check" ? [] : [`COVE_DISTRIBUTION=${TESTFLIGHT}`]),
     "CODE_SIGN_IDENTITY=-",
     "AD_HOC_CODE_SIGNING_ALLOWED=YES",
     "PROVISIONING_PROFILE_REQUIRED=NO",
     "PROVISIONING_PROFILE_SUPPORTED=NO",
-  ]);
+  ];
+}
+
+function archive(work: string, build: ArchiveBuild & ReturnType<typeof xcodeSettings>): string {
+  const { version, number } = build;
+  const properties = run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", "-g", "hasAlpha", icon], { capture: true });
+  if (!properties.includes("pixelWidth: 1024") || !properties.includes("pixelHeight: 1024") || !properties.includes("hasAlpha: no")) {
+    throw new Error("AppIcon.png must be an opaque 1024 × 1024 PNG.");
+  }
+  const path = join(work, `${APP_NAME}-${version}-${number}${build.mode === "check" ? "-check" : ""}.xcarchive`);
+  // Xcode expands each target's entitlements into its ad-hoc signature. Export re-signs for distribution.
+  // A development profile would require a registered device.
+  buildProject(work, "archive", "Release", "generic/platform=iOS", archiveArgs(path, build));
   verifyArchive(work, path, build);
   return path;
 }
 
-function verifyArchive(work: string, path: string, build: Build & { team: string }) {
+function verifyArchive(work: string, path: string, build: ArchiveBuild & { team: string }) {
   const { bundleId, version, number } = build;
   const app = join(path, "Products/Applications", `${APP_NAME}.app`);
   const service = join(app, "PlugIns/NotificationService.appex");
@@ -137,10 +147,10 @@ async function release(args: string[]): Promise<void> {
   const { settings: project } = readProject();
   const settings = loadConfig();
   const local = check ? { version: project.MARKETING_VERSION, number: project.CURRENT_PROJECT_VERSION } : undefined;
-  const build = { ...xcodeSettings(settings, !check), ...appBuild(Bun.env, local, resume ? mode.number : undefined) };
+  const build = { mode: mode.kind, ...xcodeSettings(settings, !check), ...appBuild(Bun.env, local, resume ? mode.number : undefined) };
   const { bundleId, version, number } = build;
   if (check) {
-    await withBuildDirectory(IOS_PENDING, (work) => publishArchive(work, archive(work, build, true)));
+    await withBuildDirectory(IOS_PENDING, (work) => publishArchive(work, archive(work, build)));
     console.log("Ad-hoc signed archive only. No upload.");
     return;
   }
@@ -148,7 +158,7 @@ async function release(args: string[]): Promise<void> {
     // Split the same flow at the archive boundary so other builds can fail
     // without starting a TestFlight upload.
     await withBuildDirectory(IOS_PENDING, (work) => {
-      const path = archive(work, build, false);
+      const path = archive(work, build);
       mkdirSync(mode.dir, { mode: 0o700 });
       renameSync(path, join(mode.dir, `${APP_NAME}.xcarchive`));
     });
@@ -172,7 +182,7 @@ async function release(args: string[]): Promise<void> {
   await withBuildDirectory(IOS_PENDING, async (work) => {
     const options = join(work, "ExportOptions.plist");
     if (!key) console.log(`Using Xcode's Apple Account (Xcode → Settings → Apple Accounts). Enable automatic group distribution in TestFlight or assign manually. ${issuerHelp}`);
-    const path = mode.kind === "upload" ? join(mode.dir, `${APP_NAME}.xcarchive`) : archive(work, build, false);
+    const path = mode.kind === "upload" ? join(mode.dir, `${APP_NAME}.xcarchive`) : archive(work, build);
     if (mode.kind === "upload") verifyArchive(work, path, build);
     writePlist(options, exportOptions(build.team));
     console.log(`Uploading ${version} (${number}) to internal TestFlight…`);

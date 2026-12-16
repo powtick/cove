@@ -12,7 +12,11 @@ export type ReleaseTarget = (typeof RELEASE_TARGETS)[number];
 
 export const RELEASE_BINARY = "cove";
 const RAW_SUFFIX = ".sig";
-const SSH_SUFFIX = ".sshsig";
+export const SSH_SUFFIX = ".sshsig";
+
+export function desktopAsset(version: string): string {
+  return `Cove-${version}-arm64.zip`;
+}
 export const RELEASE_SIGNATURE = `${RELEASE_BINARY}${RAW_SUFFIX}` as const;
 export const RELEASE_SSH_SIGNATURE = `${RELEASE_BINARY}${SSH_SUFFIX}` as const;
 const assetSuffix = { [RELEASE_BINARY]: "", [RELEASE_SIGNATURE]: RAW_SUFFIX, [RELEASE_SSH_SIGNATURE]: SSH_SUFFIX };

@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmdirSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { apiKey, identifiers, issuerHelp, loadConfig, parseConfig, releaseConfigPath } from "./common.js";
-import { checkNotarization, developerId, entitlements, notarize, notaryAuth, outputPlan, parseMode, readDesktopPackage } from "./desktop.js";
+import { checkNotarization, developerId, entitlements, notarizeAndZip, notaryAuth, outputPlan, parseMode, readDesktopPackage } from "./desktop.js";
 
 const emptyHome = join(import.meta.dir, "missing-home");
 
@@ -163,16 +163,21 @@ test("only an accepted notarytool submission is stapled and verified", () => {
     calls.push([command, ...args]);
     return JSON.stringify({ id: "submission", status });
   };
-  expect(() => notarize("Cove.dmg", "Cove.app", auth, execute)).toThrow("Notarization Invalid");
+  expect(() => notarizeAndZip("Cove.dmg", "Cove.app", auth, "Cove-1.2.3-arm64.zip", "check", execute)).toThrow("Notarization Invalid");
   expect(calls).toEqual([["xcrun", "notarytool", "submit", "Cove.dmg", ...auth, "--wait", "--output-format", "json"]]);
   calls.length = 0;
   status = "Accepted";
-  notarize("Cove.dmg", "Cove.app", auth, execute);
+  notarizeAndZip("Cove.dmg", "Cove.app", auth, "Cove-1.2.3-arm64.zip", "check", execute);
   expect(calls.slice(1)).toEqual([
     ["xcrun", "stapler", "staple", "Cove.dmg"],
     ["xcrun", "stapler", "validate", "Cove.dmg"],
     ["xcrun", "stapler", "staple", "Cove.app"],
     ["xcrun", "stapler", "validate", "Cove.app"],
     ["spctl", "--assess", "--type", "execute", "--verbose", "Cove.app"],
+    ["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", "Cove.app", "Cove-1.2.3-arm64.zip"],
+    ["ditto", "-x", "-k", "Cove-1.2.3-arm64.zip", "check"],
+    ["codesign", "--verify", "--deep", "--strict", "check/Cove.app"],
+    ["xcrun", "stapler", "validate", "check/Cove.app"],
+    ["spctl", "--assess", "--type", "execute", "--verbose", "check/Cove.app"],
   ]);
 });
