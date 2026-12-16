@@ -146,6 +146,7 @@ import {
   type BridgeInput,
   type BridgeNotice,
   type BridgeOutput,
+  CREATED_AT_CURSOR,
   EMPTY_HEAD,
   type FileCursor,
   type HookRequest,
@@ -249,6 +250,10 @@ interface Recording {
 /** Tries to read a recording session's history again after this long at first, then twice as long each time, up to the longest. */
 const RECORDING_RETRY_MS = 1_000;
 const RECORDING_RETRY_MAX_MS = 10_000;
+
+/** Only replaceable fields. Metadata that merges by namespace comes from raw records. */
+const UPGRADE_FIELDS = ["origin", "agent", "run", "native", "workspace", "host", "title", "title_source", "config", "state"] as const;
+type UpgradeFacts = Pick<SessionPatch, (typeof UPGRADE_FIELDS)[number]>;
 
 interface FileState extends TranscriptFile {
   cursor: FileCursor;
@@ -509,12 +514,12 @@ interface S {
   recoverAfterRedecode?: boolean;
   /** The highest seq of this epoch known not to be in the store (a failed append, or a hole found while loading): replays from before it give a snapshot. */
   lostSeq?: number | undefined;
-  /** The session object as opened, before anything stored was read (hydrating again starts from it). */
-  readonly opened: Session;
+  /** The session object as opened, with the creation time from the head. Hydrating again starts from it. */
+  opened: Session;
   /** The first raw record the stored events do not cover (the `abp:undecoded` cursor; 0: none): decoded after the history is read back. */
   undecoded: number;
-  /** Decoding stored raw records that were stored without being decoded: hook records bind native ids as they would have. */
-  catchingUp: boolean;
+  /** From this record on, hooks arrived while recording and still need to bind their native ids. */
+  catchUpFrom?: number | undefined;
   /** The store cannot be read for now: the session records without decoding. */
   recording?: Recording | undefined;
   /** `store_connected` arrived while loading/hydrating before entering recording: retry at once if the in-flight read fails as unavailable. */
@@ -538,7 +543,8 @@ interface Client extends FrontClient {
 /** A store read or other request in flight, by request id. */
 type Pending =
   | { readonly kind: "hydrate_raw"; readonly session: string; readonly from: number; readonly to: number }
-  | { readonly kind: "upgrade_origin"; readonly session: string; readonly epoch: number }
+  | { readonly kind: "upgrade_events"; readonly session: string; readonly epoch: number; readonly from: number; readonly to: number; readonly saved: UpgradeFacts }
+  | { readonly kind: "upgrade_summary"; readonly session: string; readonly saved: UpgradeFacts }
   | { readonly kind: "hydrate_events"; readonly session: string; readonly epoch: number; readonly from: number; readonly to: number }
   | { readonly kind: "redecode_raw"; readonly session: string; readonly from: number; readonly to: number }
   | { readonly kind: "fork_attachment"; readonly session: string; readonly receive: (records: readonly RawRecord[]) => void; readonly fail: (reason: string) => void }
@@ -823,7 +829,7 @@ export class BridgeEngine {
       case "summaries_listed":
         return this.#summariesListed(input.request, input.page);
       case "summaries_list_failed":
-        return this.#summariesFailed(input.request, input.reason);
+        return this.#summariesFailed(input.request, input.reason, input.unavailable === true);
       case "hook_http":
         return this.#hookHttp(input.hook_id, input.request);
       case "session_hook": {
@@ -932,6 +938,18 @@ export class BridgeEngine {
 
   // ------------------------------------------------------------------ sessions
 
+  #resolveProfile(agent: AgentDefinition, facts: SessionFacts): Profile {
+    return resolveProfile(agent, facts, { allowUntestedWrites: this.#config.allow_untested_writes === true });
+  }
+
+  #profileFields(agent: AgentDefinition, profile: Profile): Pick<Session, "agent" | "capabilities" | "withheld"> {
+    return {
+      agent: { id: agent.id, name: agent.name, ...(profile.agent_version === undefined ? {} : { version: profile.agent_version }), support: profile.status },
+      capabilities: profile.capabilities,
+      ...(profile.withheld.length > 0 ? { withheld: profile.withheld.map(({ missing: _m, ...w }) => w) } : {}),
+    };
+  }
+
   /**
    * Starts bridging a session. Returns it, or `undefined` when it was
    * refused (bad spec, unknown agent, an untested version under
@@ -973,7 +991,7 @@ export class BridgeEngine {
       hold_hooks: (this.#config.permission_hold ?? "on") === "on",
       ...(spec.external ? { external: true } : {}),
     };
-    const profile = resolveProfile(agent, facts, { allowUntestedWrites: this.#config.allow_untested_writes === true });
+    const profile = this.#resolveProfile(agent, facts);
     if (this.#config.strict_tested_only && profile.status !== "supported") {
       this.#diagnostic({
         code: "session_refused",
@@ -991,12 +1009,7 @@ export class BridgeEngine {
     const session: Session = {
       id: spec.id,
       ...(this.#config.host ? { host: this.#config.host } : {}),
-      agent: {
-        id: agent.id,
-        name: agent.name,
-        ...(spec.agent_version === undefined ? {} : { version: spec.agent_version }),
-        support: profile.status,
-      },
+      ...this.#profileFields(agent, profile),
       source: spec.source,
       ...(spec.native_id === undefined ? {} : { native: { id: spec.native_id, confidence: "assigned" as const } }),
       ...(spec.workspace === undefined ? {} : { workspace: spec.workspace }),
@@ -1006,8 +1019,6 @@ export class BridgeEngine {
         ? { run: { id: spec.reattach?.run ?? spec.run ?? `${spec.id}.1`, started_at: at, writable: facts.terminal_writable === true || spec.agent_link === true } }
         : {}),
       state: this.#normalizeState({ presence, activity: "unknown", since: at, fresh: true }, undefined, at),
-      capabilities: profile.capabilities,
-      ...(profile.withheld.length > 0 ? { withheld: profile.withheld.map(({ missing: _m, ...w }) => w) } : {}),
       ...(extra.resumable === undefined ? {} : { resumable: extra.resumable }),
       created_at: spec.created_at ?? at,
       updated_at: at,
@@ -1071,7 +1082,6 @@ export class BridgeEngine {
       redecoding: false,
       opened: session,
       undecoded: 0,
-      catchingUp: false,
     };
     for (const d of profile.diagnostics) this.#diagnostic({ ...d, session: s.id });
     if (form === "terminal") {
@@ -1136,6 +1146,11 @@ export class BridgeEngine {
     // Keys of ABP's own are bookkeeping, not files to follow.
     s.cursors = Object.fromEntries(Object.entries(head.cursors).filter(([path]) => !path.startsWith(RESERVED_CURSOR)));
     s.undecoded = head.cursors[UNDECODED_CURSOR]?.offset ?? 0;
+    const created = head.cursors[CREATED_AT_CURSOR]?.ident;
+    if (created && s.spec.created_at === undefined) {
+      s.opened = { ...s.opened, created_at: created, last_activity_at: created };
+      s.tl.session = s.opened;
+    }
     if (head.epoch === 0) {
       // Nothing stored: the first epoch starts with the whole session object.
       this.#beginEpoch(s, 1, undefined);
@@ -1148,22 +1163,65 @@ export class BridgeEngine {
       return this.#ready(s);
     }
     s.head = head;
-    if (head.decoder !== undefined && head.decoder !== this.#decoderId(s)) {
-      // The first stored event also identifies forks whose native records carry no parent id.
-      if (head.event_seq === 0) return this.#upgradeDecoder(s, head.epoch);
-      const request = this.#request({ kind: "upgrade_origin", session: s.id, epoch: head.epoch });
-      this.#out.push({ type: "read_events", session: s.id, request, epoch: head.epoch, from: 1, to: 1 });
-      return;
-    }
     s.tl.epoch = head.epoch;
     const live = s.spec.terminal !== undefined || s.spec.agent_link === true || s.spec.reattach !== undefined || s.deferred.length > 0;
-    if (live) return this.#hydrate(s);
+    if (live || (head.decoder !== undefined && head.decoder !== this.#decoderId(s))) return this.#hydrate(s);
     s.phase = "cold";
     this.#announce(s);
   }
 
-  #upgradeDecoder(s: S, epoch: number, origin?: Session["origin"]): void {
-    if (origin) s.tl.session = { ...s.tl.session, origin };
+  /** A fork's origin is in event one. A live run can start or change version later in the epoch. */
+  #readUpgrade(s: S, head: SessionHead, saved: UpgradeFacts = {}, from = 1): void {
+    const last = s.spec.reattach ? head.event_seq : Math.min(1, head.event_seq);
+    if (from <= last) {
+      const to = Math.min(last, from + this.#historyPage() - 1);
+      const request = this.#request({ kind: "upgrade_events", session: s.id, epoch: head.epoch, from, to, saved });
+      this.#out.push({ type: "read_events", session: s.id, request, epoch: head.epoch, from, to });
+      return;
+    }
+    this.#upgradeSummary(s, head, saved);
+  }
+
+  /** A store without the creation cursor still has the original timestamp in its summary. */
+  #upgradeSummary(s: S, head: SessionHead, saved: UpgradeFacts, before?: string): void {
+    if (!s.spec.reattach || s.spec.created_at !== undefined || head.cursors[CREATED_AT_CURSOR]?.ident) return this.#upgradeDecoder(s, head.epoch, saved);
+    const request = this.#request({ kind: "upgrade_summary", session: s.id, saved });
+    this.#out.push({ type: "list_summaries", request, query: { limit: this.#historyPage(), ...(before === undefined ? {} : { before }) } });
+  }
+
+  /** A surviving process keeps its version even if the installed version changed. */
+  #restoreRun(s: S, { agent, run }: Pick<SessionPatch, "agent" | "run">): Session["run"] {
+    if (!s.spec.reattach || run?.id !== s.spec.reattach.run || agent?.id !== s.agent.id) return;
+    if (s.facts.agent_version === undefined && agent.version !== undefined) s.facts = { ...s.facts, agent_version: agent.version };
+    return run;
+  }
+
+  #upgradeDecoder(s: S, epoch: number, saved: UpgradeFacts, created = s.opened.created_at): void {
+    const { withheld: _withheld, ...opened } = s.opened;
+    const session = { ...opened, created_at: created, last_activity_at: created };
+    if (saved.origin) session.origin = saved.origin;
+    const run = this.#restoreRun(s, saved);
+    if (run) {
+      if (session.run) session.run = { ...session.run, started_at: run.started_at };
+      if (!session.host && saved.host) session.host = saved.host;
+      if (!session.workspace && saved.workspace) session.workspace = saved.workspace;
+      if (saved.native && (!session.native || saved.native.id === session.native.id)) {
+        session.native = saved.native;
+        this.#byNative.set(`${s.agent.id}\0${saved.native.id}`, s.id);
+      }
+      if (session.title === undefined && saved.title_source === "auto" && typeof saved.title === "string") {
+        session.title = saved.title;
+        session.title_source = saved.title_source;
+      }
+      const launch = saved.config?.filter((option) => option.value_source === "launch");
+      if (launch?.length) session.config = launch;
+      if (saved.state?.startup_blocked) session.state = { ...session.state, startup_blocked: true };
+    }
+    // The decoder and the very first event must both see the current terminal and write policy.
+    s.profile = this.#resolveProfile(s.agent, s.facts);
+    s.tl.session = { ...session, ...this.#profileFields(s.agent, s.profile) };
+    if (s.recording) s.recording.emitting = true;
+    if (s.undecoded > 0) s.catchUpFrom = s.undecoded;
     this.#beginEpoch(s, epoch + 1, "epoch_changed");
     this.#emitFullSession(s);
     s.recoverAfterRedecode = true;
@@ -1217,6 +1275,7 @@ export class BridgeEngine {
     if (!s.head) return this.#ready(s);
     if (s.phase !== "recording") s.phase = "hydrating";
     const head = s.head;
+    if (head.decoder !== undefined && head.decoder !== this.#decoderId(s)) return this.#readUpgrade(s, head);
     const page = this.#historyPage();
     // The decoder is primed with what the stored events cover.
     const primed = s.undecoded > 0 ? Math.min(s.undecoded - 1, head.raw_seq) : head.raw_seq;
@@ -1247,7 +1306,7 @@ export class BridgeEngine {
     this.#eventMs = eventMs;
     // Raw records stored without decoding: decoded now, in order.
     if (s.undecoded > 0) {
-      s.catchingUp = true;
+      s.catchUpFrom = s.undecoded;
       return this.#decodeStored(s, s.undecoded);
     }
     this.#ready(s);
@@ -1257,11 +1316,7 @@ export class BridgeEngine {
   #recovered(s: S): void {
     const at = this.#at();
     const patch: SessionPatch = { ...s.tl.pendingTitle };
-    // A surviving terminal is still running the saved version, not necessarily today's installed version.
-    const savedAgent = s.tl.session.agent;
-    if (s.spec.reattach !== undefined && s.spec.reattach.run === s.tl.session.run?.id && savedAgent.id === s.agent.id && savedAgent.version !== undefined && s.facts.agent_version === undefined) {
-      s.facts = { ...s.facts, agent_version: savedAgent.version };
-    }
+    const savedRun = this.#restoreRun(s, s.tl.session);
     // The current facts win over stored ones: capabilities, run, presence.
     const live = s.spec.terminal !== undefined || s.spec.agent_link === true;
     const stored = s.tl.session.state.presence;
@@ -1278,7 +1333,7 @@ export class BridgeEngine {
     if (live) {
       const run = {
         id: s.spec.reattach?.run ?? s.spec.run ?? `${s.id}.${s.tl.seq}`,
-        started_at: s.spec.reattach ? (s.tl.session.run?.started_at ?? at) : at,
+        started_at: savedRun?.started_at ?? at,
         writable: s.facts.terminal_writable === true,
       };
       patch.run = run;
@@ -1678,7 +1733,7 @@ export class BridgeEngine {
 
   /** Resolves capabilities again (facts changed) and publishes changes. */
   #syncCapabilities(s: S): void {
-    const profile = resolveProfile(s.agent, s.facts, { allowUntestedWrites: this.#config.allow_untested_writes === true });
+    const profile = this.#resolveProfile(s.agent, s.facts);
     const before = s.profile;
     s.profile = profile;
     if (
@@ -1701,6 +1756,9 @@ export class BridgeEngine {
     s.lostSeq = undefined;
     if (reason !== undefined) s.epochReason = reason;
     this.#out.push({ type: "begin_epoch", session: s.id, epoch, decoder: this.#decoderId(s) });
+    if (epoch === 1 || (s.head && s.head.cursors[CREATED_AT_CURSOR]?.ident !== s.tl.session.created_at)) {
+      this.#out.push({ type: "store_cursor", session: s.id, path: CREATED_AT_CURSOR, cursor: { offset: 0, ident: s.tl.session.created_at } });
+    }
   }
 
   /** The whole session object as the first event of an epoch, so the store alone can rebuild it. */
@@ -2193,7 +2251,7 @@ export class BridgeEngine {
         const eventMs = this.#eventMs;
         this.#eventMs = record.observed_at === undefined ? eventMs : Date.parse(record.observed_at);
         this.#remember(s, record);
-        if (s.catchingUp && record.channel === "hook") this.#hookIdentityOf(s, record);
+        if (s.catchUpFrom !== undefined && record.seq >= s.catchUpFrom && record.channel === "hook") this.#hookIdentityOf(s, record);
         this.#decode(s, record);
         this.#eventMs = eventMs;
       }
@@ -2283,10 +2341,18 @@ export class BridgeEngine {
         return pending.fail("the child fork history is missing from the store");
       return pending.launch();
     }
-    if (pending.kind === "upgrade_origin") {
-      const first = events.find((e) => e.epoch === pending.epoch && e.seq === 1);
-      const update = first && knownEvent(first.event);
-      return this.#upgradeDecoder(s, pending.epoch, update?.type === "session_updated" ? (update.patch.origin ?? undefined) : undefined);
+    if (pending.kind === "upgrade_events" && s.head) {
+      const { saved } = pending;
+      for (const e of events) {
+        if (e.session !== session || e.epoch !== pending.epoch || e.seq < pending.from || e.seq > pending.to || e.event.type !== "session_updated") continue;
+        const update = knownEvent(e.event);
+        if (update?.type !== "session_updated") continue;
+        for (const key of UPGRADE_FIELDS) {
+          const value = update.patch[key];
+          if (value !== undefined) Object.assign(saved, { [key]: value });
+        }
+      }
+      return this.#readUpgrade(s, s.head, saved, pending.to + 1);
     }
     if (pending.kind !== "hydrate_events") return;
     for (const envelope of events) {
@@ -2330,19 +2396,25 @@ export class BridgeEngine {
     }
   }
 
+  #waitForHistory(s: S, reason: string): void {
+    this.#startRecording(s, "hydrate", s.undecoded > 0 ? s.undecoded : (s.head?.raw_seq ?? s.rawSeq) + 1, reason);
+  }
+
   #readFailed(session: string, request: string, reason: string, unavailable: boolean): void {
     const read = this.#takeRead(session, request);
     if (!read) return;
     const { pending, s } = read;
     if (pending.kind === "fork_history" || pending.kind === "fork_attachment" || pending.kind === "fork_seed") return pending.fail(reason);
-    if (pending.kind === "upgrade_origin") return this.#upgradeDecoder(s, pending.epoch);
     if (unavailable) {
       // The store cannot be reached for now: a session that loads records without decoding and tries again; a rebuild waits.
-      if (pending.kind === "hydrate_raw" || pending.kind === "hydrate_events") return this.#startRecording(s, "hydrate", s.undecoded > 0 ? s.undecoded : (s.head?.raw_seq ?? s.rawSeq) + 1, reason);
+      if (pending.kind === "hydrate_raw" || pending.kind === "hydrate_events" || (pending.kind === "upgrade_events" && s.spec.reattach)) return this.#waitForHistory(s, reason);
       if (pending.kind === "redecode_raw") return this.#startRecording(s, "decode", pending.from, reason);
       if (pending.kind === "rebuild" && s.rebuilding) return this.#rebuildLater(s);
     }
     switch (pending.kind) {
+      case "upgrade_events":
+        if (s.head) this.#upgradeSummary(s, s.head, pending.saved);
+        return;
       case "hydrate_raw":
         return this.#sessionLoadFailed(session, reason);
       case "hydrate_events": {
@@ -2495,7 +2567,7 @@ export class BridgeEngine {
       return;
     }
     s.redecoding = false;
-    s.catchingUp = false;
+    s.catchUpFrom = undefined;
     s.head = undefined;
     if (s.recoverAfterRedecode) {
       s.recoverAfterRedecode = false;
@@ -4812,6 +4884,13 @@ export class BridgeEngine {
 
   #summariesListed(request: string, page: SummaryPage): void {
     const pending = this.#takePending(request);
+    if (pending?.kind === "upgrade_summary") {
+      const s = this.#sessions.get(pending.session);
+      if (!s?.head) return;
+      const summary = page.summaries.find((entry) => entry.id === s.id);
+      if (!summary && page.next !== undefined) return this.#upgradeSummary(s, s.head, pending.saved, page.next);
+      return this.#upgradeDecoder(s, s.head.epoch, pending.saved, summary?.created_at);
+    }
     if (pending?.kind !== "list") return;
     // Live sessions: the bridge's own summary is newer than the table's.
     const sessions = page.summaries.map((summary) => {
@@ -4821,8 +4900,20 @@ export class BridgeEngine {
     this.#reply(pending.conn, pending.id, { sessions, ...(page.next === undefined ? {} : { next: page.next }), cursor: this.#listCursor() } as unknown as JsonValue);
   }
 
-  #summariesFailed(request: string, reason: string): void {
+  #summariesFailed(request: string, reason: string, unavailable: boolean): void {
     const pending = this.#takePending(request);
+    if (pending?.kind === "upgrade_summary") {
+      const s = this.#sessions.get(pending.session);
+      if (!s?.head) return;
+      if (unavailable) return this.#waitForHistory(s, reason);
+      this.#diagnostic({
+        code: "summary_unreadable",
+        severity: "warning",
+        session: s.id,
+        message: `The stored summary could not be read (${reason}). Using the session's open time as its creation time.`,
+      });
+      return this.#upgradeDecoder(s, s.head.epoch, pending.saved);
+    }
     if (pending?.kind === "list") this.#replyError(pending.conn, pending.id, abpError("store_failed", reason, { retryable: true }));
   }
 

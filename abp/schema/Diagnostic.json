@@ -5,7 +5,7 @@
   "properties": {
     "code": {
       "type": "string",
-      "description": "Stable name (open): `untested_version`, `unsupported_version`, `version_unknown`, `capability_withheld`, `hook_missing`, `hook_rejected`, `transcript_path_rejected`, `transcript_reset`, `decode_failed`, `screen_rule_miss`, `step_aborted`, `delivery_unknown`, `hook_hold_expired`, `foreign_native_id`, `record_dropped`, `adapter_failed`, `session_refused`, `store_failed`, `events_unreadable`, `base_unavailable`."
+      "description": "Stable name (open): `untested_version`, `unsupported_version`, `version_unknown`, `capability_withheld`, `hook_missing`, `hook_rejected`, `transcript_path_rejected`, `transcript_reset`, `decode_failed`, `screen_rule_miss`, `step_aborted`, `delivery_unknown`, `hook_hold_expired`, `foreign_native_id`, `record_dropped`, `adapter_failed`, `session_refused`, `store_failed`, `events_unreadable`, `summary_unreadable`, `base_unavailable`."
     },
     "severity": {
       "type": "string",

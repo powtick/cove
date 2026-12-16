@@ -763,8 +763,8 @@ public enum BridgeInput: Codable, Hashable, Sendable {
         /// Engine-chosen id pairing an output with its answer.
         public var request: String
         public var reason: String
-        /// The store cannot be read for now (a store kept elsewhere that cannot be reached): a
-        /// session that was loading records without decoding and tries again later.
+        /// The store is temporarily unreachable. A session loading history records without decoding
+        /// and retries later.
         public var unavailable: Bool?
 
         public init(session: String, request: String, reason: String, unavailable: Bool? = nil) {
@@ -1088,15 +1088,20 @@ public enum BridgeInput: Codable, Hashable, Sendable {
         /// Engine-chosen id pairing an output with its answer.
         public var request: String
         public var reason: String
+        /// The store is temporarily unreachable. A session loading history records without decoding
+        /// and retries later.
+        public var unavailable: Bool?
 
-        public init(request: String, reason: String) {
+        public init(request: String, reason: String, unavailable: Bool? = nil) {
             self.request = request
             self.reason = reason
+            self.unavailable = unavailable
         }
 
         private enum CodingKeys: String, CodingKey {
             case request
             case reason
+            case unavailable
             case _tag = "type"
         }
 
@@ -1104,6 +1109,7 @@ public enum BridgeInput: Codable, Hashable, Sendable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.request = try c.decode(String.self, forKey: .request)
             self.reason = try c.decode(String.self, forKey: .reason)
+            self.unavailable = try c.decodeIfPresent(Bool.self, forKey: .unavailable)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -1111,6 +1117,7 @@ public enum BridgeInput: Codable, Hashable, Sendable {
             try c.encode("summaries_list_failed", forKey: ._tag)
             try c.encode(self.request, forKey: .request)
             try c.encode(self.reason, forKey: .reason)
+            try c.encodeIfPresent(self.unavailable, forKey: .unavailable)
         }
     }
 

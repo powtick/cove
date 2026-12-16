@@ -314,7 +314,7 @@
           "type": "string"
         },
         "unavailable": {
-          "description": "The store cannot be read for now (a store kept elsewhere that cannot be reached): a session that was loading records without decoding and tries again later.",
+          "description": "The store is temporarily unreachable. A session loading history records without decoding and retries later.",
           "type": "boolean"
         }
       },
@@ -498,6 +498,10 @@
         },
         "reason": {
           "type": "string"
+        },
+        "unavailable": {
+          "description": "The store is temporarily unreachable. A session loading history records without decoding and retries later.",
+          "type": "boolean"
         }
       },
       "required": [

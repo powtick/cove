@@ -169,6 +169,9 @@ export const RESERVED_CURSOR = "abp:";
  */
 export const UNDECODED_CURSOR = "abp:undecoded";
 
+/** The cursor whose `ident` keeps the immutable creation time, which SessionPatch omits. */
+export const CREATED_AT_CURSOR = "abp:created_at";
+
 export const TurnPageSchema = z
   .object({
     turns: z.array(TurnSchema).describe("The latest `limit` turns with `pos` below `before_pos`, oldest first."),
@@ -208,6 +211,7 @@ const session = z.string().describe("Session id.");
 const conn = z.string().describe("Client connection id chosen by the product.");
 const request = z.string().describe("Engine-chosen id pairing an output with its answer.");
 const reason = z.string();
+const unavailable = z.boolean().optional().describe("The store is temporarily unreachable. A session loading history records without decoding and retries later.");
 
 const StoreRawSchema = z.object({ type: z.literal("store_raw"), session, record: RawRecordSchema }).describe("Append a raw record.");
 const StoreEventSchema = z.object({ type: z.literal("store_event"), session, envelope: EventEnvelopeSchema }).describe("Append an event.");
@@ -265,18 +269,7 @@ export const BridgeInputSchema = z
     z.object({ type: z.literal("raw_read"), session, request, records: z.array(RawRecordSchema) }).describe("Answer to `read_raw`."),
     z.object({ type: z.literal("events_read"), session, request, events: z.array(EventEnvelopeSchema) }).describe("Answer to `read_events`."),
     z.object({ type: z.literal("turns_read"), session, request, page: TurnPageSchema }).describe("Answer to `read_turns`."),
-    z
-      .object({
-        type: z.literal("history_read_failed"),
-        session,
-        request,
-        reason,
-        unavailable: z
-          .boolean()
-          .optional()
-          .describe("The store cannot be read for now (a store kept elsewhere that cannot be reached): a session that was loading records without decoding and tries again later."),
-      })
-      .describe("A store read for a session failed."),
+    z.object({ type: z.literal("history_read_failed"), session, request, reason, unavailable }).describe("A store read for a session failed."),
     z
       .object({
         type: z.literal("store_failed"),
@@ -295,7 +288,7 @@ export const BridgeInputSchema = z
         "A store append or write for a session failed: what depends on it was not sent, the bridge tells subscribers it lost events, and it writes again the projection rows that were not stored.",
       ),
     z.object({ type: z.literal("summaries_listed"), request, page: SummaryPageSchema }).describe("Answer to `list_summaries`."),
-    z.object({ type: z.literal("summaries_list_failed"), request, reason }).describe("`list_summaries` failed."),
+    z.object({ type: z.literal("summaries_list_failed"), request, reason, unavailable }).describe("`list_summaries` failed."),
     z.object({ type: z.literal("close_session"), session, reason: z.string().optional(), now_ms }).describe("The agent process (its terminal) ended."),
     z.object({ type: z.literal("terminal_output"), session, bytes: BytesSchema, now_ms }).describe("Bytes the terminal program wrote."),
     z.object({ type: z.literal("terminal_resized"), session, cols: z.int().min(1), rows: z.int().min(1), now_ms }).describe("The terminal (PTY) has this size now."),

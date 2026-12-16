@@ -488,6 +488,7 @@ A `Diagnostic` ([`diagnostics.ts`](../packages/adapter/src/diagnostics.ts)) has 
 | `session_refused` | `strict_tested_only` refused a session |
 | `store_failed` | a store append or write failed; the bridge tells subscribers it lost events ([bridge.md](bridge.md#store-failures)) |
 | `events_unreadable` | a session's stored events could not be read; its raw records are decoded again into a new epoch |
+| `summary_unreadable` | a decoder upgrade could not read the session summary and used the open time for the missing creation time |
 
 Diagnostics go to the product as `notify` outputs with a `diagnostic` notice. Those about capabilities are summarized for clients in `Session.withheld`.
 
