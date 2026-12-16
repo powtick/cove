@@ -100,3 +100,22 @@ test("tool listings inside exec output are scrubbed independently of long comman
   expect(parts[1].text).toBe(`<omitted: ${listing.length} characters>`);
   expect(parts[2]).toEqual(output[2]);
 });
+
+test("exiting a created Codex session waits for idle after the first reply’s Stop hook", async () => {
+  const profile = (await recordProfiles()).find((p) => p.adapter.id === "codex")!;
+  const process = { alive: true, state: "working" };
+  const writes: string[] = [];
+  const run = {
+    p: () => process,
+    async ready(_ms: number, session: string) {
+      expect(session).toBe("created");
+      process.state = "idle";
+    },
+    keysTo(_session: string, key: string) {
+      writes.push(`${key} while ${process.state}`);
+    },
+    async exited() {},
+  } as unknown as Run;
+  await profile.exit(run, "created");
+  expect(writes).toEqual(["ctrl+c while idle"]);
+});

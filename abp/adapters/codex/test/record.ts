@@ -267,6 +267,8 @@ export default function record(kit: RecordKit): RecordProfile {
     async exit(r, s) {
       // Codex shuts down for a few seconds after Ctrl-C (it runs its SessionEnd hooks); a second Ctrl-C only if it did not start to.
       const p = r.p(s);
+      // A Stop hook may arrive just before the terminal goes idle. Ctrl-C still interrupts in that interval.
+      if (p.state === "working") await r.ready(5000, s).catch(() => undefined);
       r.keysTo(s, "ctrl+c");
       await r.exited(15_000, s).catch(() => {
         if (p.alive) r.keysTo(s, "ctrl+c");
