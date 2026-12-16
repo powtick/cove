@@ -87,6 +87,22 @@ export class TerminalBindings {
     return { session: record.session, record, cols: screen.cols, rows: screen.rows, alive: true, firstScreen: screen.picture(), snapshot: screen.snapshot() };
   }
 
+  async finish(live: LiveTerminal): Promise<void> {
+    await live.screen.settled();
+    this.untrack(live);
+    const closed = this.#callbacks.onExited?.(live.session, { ...(live.record.run === undefined ? {} : { run: live.record.run }), ...live.exit });
+    live.exited.resolve(Promise.all([closed, this.releaseForeground(live)]).then(() => undefined));
+    await this.#records.remove(live.session);
+    live.screen.dispose();
+  }
+
+  /** A failed attach can leave both an owner and a foreground record without a stream. */
+  async finishUnattached(terminal: string): Promise<void> {
+    for (const record of this.#records.list()) {
+      if (record.terminal === terminal) await this.#records.remove(record.session);
+    }
+  }
+
   async releaseForeground(live: LiveTerminal): Promise<void> {
     const agent = live.foreground;
     if (!agent) return;

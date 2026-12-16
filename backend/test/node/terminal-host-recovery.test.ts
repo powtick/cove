@@ -1,6 +1,6 @@
 // The terminal layer with the real herdr-core adapter over a fake hc: what happens when hc is unreachable,
 // restarts quickly or slowly, is too old, replaces a lost program with a keep shell, or ends a program.
-import { expect, onTestFinished, test } from "bun:test";
+import { expect, onTestFinished, spyOn, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -149,6 +149,214 @@ async function adoptShell(t: Harness) {
   expect((await t.terminals.takeOver(record, current))?.alive).toBe(true);
   return { terminal, record };
 }
+
+test("closing a claimed session removes its finished hc terminal after the local record", async () => {
+  const t = await openLayer(makePaths());
+  await t.terminals.start(startParams());
+  const address = t.address("s-1");
+  t.server.keepTerminal(address);
+  const remove = t.host.removeFinished.bind(t.host);
+  const recordsAtRemoval: string[][] = [];
+  spyOn(t.host, "removeFinished").mockImplementation(async (terminal) => {
+    recordsAtRemoval.push((await new TerminalRecords(t.paths.terminalsFile).load()).map((r) => r.session));
+    await remove(terminal);
+  });
+  await t.terminals.end("s-1");
+  await t.terminals.idle();
+  expect(t.exited).toMatchObject([{ session: "s-1" }]);
+  expect(recordsAtRemoval).toEqual([[]]);
+  expect(t.server.calls.filter((c) => c.method === "terminal.rm")).toEqual([{ method: "terminal.rm", params: { terminal: address } }]);
+  expect(t.server.terminals.size).toBe(0);
+});
+
+test("releasing an adopted agent leaves its external shell alone", async () => {
+  const t = await openLayer(makePaths());
+  const { terminal } = await adoptShell(t);
+  delete terminal.foreground;
+  await t.terminals.checkForegrounds();
+  await t.terminals.idle();
+  expect(t.exited).toEqual([{ session: "external" }]);
+  expect(t.server.terminal(terminal.address).state).toBe("live");
+  expect(t.server.calls.some((c) => c.method === "terminal.rm")).toBe(false);
+});
+
+test("an immediate exit removes the terminal and preserves the launch result", async () => {
+  const t = await openLayer(makePaths());
+  t.server.onRun(({ address }) => t.server.exit(address, 3));
+  expect(await t.terminals.start({ ...startParams(), allowImmediateExit: true })).toMatchObject({ alive: false, exitCode: 3 });
+  expect(t.server.terminals.size).toBe(0);
+});
+
+test("a close during recovery cannot kill or remove the replacement shell", async () => {
+  const t = await openLayer(makePaths());
+  await t.terminals.start(startParams());
+  const address = t.address("s-1");
+  t.server.replaceWithRecoveryShell(address);
+  await t.terminals.end("s-1");
+  await t.terminals.idle();
+  expect(t.server.calls.some((c) => c.method === "terminal.kill" || c.method === "terminal.rm")).toBe(false);
+  expect(t.server.terminal(address).state).toBe("live");
+});
+
+for (const reason of ["signaled", "holder_lost", "stopped_by_restart", "server_stop", "host_shutdown", "spawn_pending", "unknown_reason", undefined]) {
+  test(`exit leaves a kept terminal available for recovery with reason ${reason ?? "missing"}`, async () => {
+    const t = await openLayer(makePaths());
+    await t.terminals.start(startParams());
+    const address = t.address("s-1");
+    t.server.keepTerminal(address);
+    t.server.finish(address, reason);
+    await t.terminals.idle();
+    expect(t.exited).toMatchObject([{ session: "s-1" }]);
+    expect(t.server.calls.some((c) => c.method === "terminal.rm")).toBe(false);
+    expect(t.server.terminal(address).state).toBe("finished");
+  });
+
+  test(`the startup sweep spares only the kept terminal with reason ${reason ?? "missing"}`, async () => {
+    const t = await openLayer(makePaths());
+    const start = (session: string) => t.host.start({ command: ["sh"], env: {}, labels: { "cove.session": session }, cols: 80, rows: 24 });
+    const kept = await start("kept");
+    const ordinary = await start("ordinary");
+    t.server.keepTerminal(kept.terminal);
+    t.server.finish(kept.terminal, reason);
+    t.server.finish(ordinary.terminal, reason);
+    await t.terminals.reattachAll();
+    expect(t.server.calls.filter((c) => c.method === "terminal.rm").map((c) => c.params.terminal)).toEqual([ordinary.terminal]);
+    expect([...t.server.terminals.keys()]).toEqual([kept.terminal]);
+  });
+}
+
+test("reattachment skips a kept terminal in recovery even before its PID changes", async () => {
+  const t = await openLayer(makePaths());
+  await t.terminals.start(startParams());
+  const address = t.address("s-1");
+  t.terminals.detachAll();
+  t.server.keepTerminal(address);
+  t.server.terminal(address).reason = "holder_lost";
+  expect(await t.terminals.reattachAll()).toMatchObject([{ session: "s-1", alive: false }]);
+  expect(t.server.terminal(address).state).toBe("live");
+  expect(t.server.calls.some((c) => c.method === "terminal.kill" || c.method === "terminal.rm")).toBe(false);
+});
+
+test("ending detached programs keeps the record while hc may still recover the terminal", async () => {
+  const t = await openLayer(makePaths());
+  await t.terminals.start(startParams());
+  const address = t.address("s-1");
+  t.terminals.detachAll();
+  t.server.keepTerminal(address);
+  t.server.finish(address, "stopped_by_restart");
+  await t.terminals.endAll();
+  expect(t.terminals.recordedSessions()).toEqual(["s-1"]);
+  expect(t.server.calls.some((c) => c.method === "terminal.kill" || c.method === "terminal.rm")).toBe(false);
+});
+
+test("a close before the old stream sends CLOSE spares the replacement and waits for the stream", async () => {
+  const t = await openLayer(makePaths());
+  await t.terminals.start(startParams());
+  const address = t.address("s-1");
+  t.server.keepTerminal(address);
+  t.server.terminal(address).pid++;
+  await t.terminals.end("s-1");
+  expect(t.exited).toEqual([]);
+  t.server.replaceWithRecoveryShell(address);
+  await t.terminals.idle();
+  expect(t.exited).toMatchObject([{ session: "s-1" }]);
+  expect(t.server.calls.some((c) => c.method === "terminal.kill" || c.method === "terminal.rm")).toBe(false);
+});
+
+test("a kept program entering recovery during archive lookup cannot be killed", async () => {
+  const t = await openLayer(makePaths());
+  await t.terminals.start(startParams());
+  const address = t.address("s-1");
+  t.server.keepTerminal(address);
+  t.terminals.detachAll();
+  expect(await t.terminals.reattachAll()).toMatchObject([{ alive: true }]);
+  await t.terminals.startupInventory!.endArchived(async (sessions) => {
+    t.server.terminal(address).reason = "holder_lost";
+    return sessions;
+  });
+  await t.terminals.idle();
+  expect(t.server.calls.some((c) => c.method === "terminal.kill" || c.method === "terminal.rm")).toBe(false);
+  expect(t.server.terminal(address)).toMatchObject({ state: "live", reason: "holder_lost" });
+});
+
+test("the startup sweep retries a failed removal after reattachment clears the record", async () => {
+  const warnings: unknown[] = [];
+  const t = await openLayer(makePaths(), { log: createLogger({ minLevel: "warn", now: () => 0, write: (line) => warnings.push(JSON.parse(line)) }) });
+  await t.terminals.start(startParams());
+  const address = t.address("s-1");
+  t.terminals.detachAll();
+  t.server.exit(address);
+  const remove = spyOn(t.host, "removeFinished").mockRejectedValueOnce(new Error("fixture"));
+  await t.terminals.reattachAll();
+  expect(warnings).toMatchObject([{ event: "terminal_remove_failed", session: "s-1", terminal: address, code: "terminal_remove_failed" }]);
+  expect(remove).toHaveBeenCalledTimes(2);
+  expect(t.server.terminals.size).toBe(0);
+});
+
+test("an archive confirmed after a failed reattach still cleans up the saved terminal", async () => {
+  const t = await openLayer(makePaths());
+  await t.terminals.start(startParams());
+  t.terminals.detachAll();
+  spyOn(t.host, "attach").mockRejectedValueOnce(new Error("fixture attach failed"));
+  expect(await t.terminals.reattachAll()).toEqual([]);
+  expect(t.terminals.recordedSessions()).toEqual(["s-1"]);
+  await t.terminals.startupInventory!.endArchived(async () => ["s-1"]);
+  await t.terminals.idle();
+  expect(t.terminals.recordedSessions()).toEqual([]);
+  expect(t.server.terminals.size).toBe(0);
+});
+
+test("reconnect discovers a missed exit and drains its cleanup", async () => {
+  const t = await openLayer(makePaths());
+  await t.terminals.reattachAll();
+  await t.terminals.start(startParams());
+  t.server.dropConnections();
+  t.server.exit(t.address("s-1"), 9);
+  await recover(t, TERMINAL_HOST_RECONNECT_INITIAL_MS);
+  expect(t.exited).toMatchObject([{ session: "s-1", exitCode: 9 }]);
+  expect(t.server.terminals.size).toBe(0);
+});
+
+test("the first successful inventory sweeps every untracked finished Cove terminal, preserving live sessions and unrelated tabs", async () => {
+  const t = await openLayer(makePaths());
+  const start = async (session?: string) => (await t.host.start({ command: ["sh"], env: {}, labels: session === undefined ? {} : { "cove.session": session }, cols: 80, rows: 24 })).terminal;
+  await t.terminals.start(startParams("active"));
+  const active = t.address("active");
+  t.terminals.detachAll();
+  const old = await start("active");
+  const orphan = await start("orphan");
+  const unlabelled = await start();
+  const empty = await start("");
+  const closed = [await start("closed"), await start("closed")];
+  t.server.keepTerminal(closed[0]!);
+  for (const address of [old, unlabelled, empty, ...closed]) t.server.exit(address);
+
+  t.server.terminalListResult = { invalid: true };
+  await t.terminals.reattachAll();
+  expect(t.server.calls.some((c) => c.method === "terminal.rm")).toBe(false);
+  t.server.terminalListResult = undefined;
+  await t.terminals.retryStartupInventory();
+  expect(t.reattached).toMatchObject([{ session: "active", alive: true, record: { terminal: active } }]);
+  expect(t.server.calls.filter((c) => c.method === "terminal.rm").map((c) => c.params.terminal)).toEqual(closed);
+  expect([...t.server.terminals.keys()]).toEqual([active, old, orphan, unlabelled, empty]);
+});
+
+test("hc removal failures are logged without undoing exit or blocking cleanup of other sessions", async () => {
+  const warnings: unknown[] = [];
+  const t = await openLayer(makePaths(), { log: createLogger({ minLevel: "warn", now: () => 0, write: (line) => warnings.push(JSON.parse(line)) }) });
+  await t.terminals.start(startParams());
+  const address = t.address("s-1");
+  spyOn(t.host, "removeFinished").mockRejectedValueOnce(Object.assign(new Error("fixture"), { code: "EIO" }));
+  t.server.exit(address);
+  await t.terminals.idle();
+  expect(t.terminals.recordedSessions()).toEqual([]);
+  expect(t.exited).toMatchObject([{ session: "s-1", exitCode: 0 }]);
+  expect(warnings).toMatchObject([{ event: "terminal_remove_failed", session: "s-1", terminal: address, code: "EIO" }]);
+  await t.terminals.start(startParams("second"));
+  await t.terminals.end("second");
+  await t.terminals.idle();
+  expect([...t.server.terminals.keys()]).toEqual([address]);
+});
 
 test("a passive foreground poll neither logs failed listings nor dials during host backoff", async () => {
   const warnings: string[] = [];
@@ -356,7 +564,7 @@ test("ending every terminal ends those not attached yet too; one hc cannot end k
   const back = await restart(false);
   await back.terminals.endAll();
   expect(back.terminals.recordedSessions()).toEqual([]);
-  expect([...server.terminals.values()].map((terminal) => terminal.state)).toEqual(["finished"]);
+  expect(server.terminals.size).toBe(0);
   expect(back.exited).toEqual([]);
   await back.close();
 });
@@ -444,6 +652,7 @@ test("a keep recovery shell is not reattached as the agent after a node restart"
     // The recovery shell stays in hc; Cove only stops treating it as the session.
     await next.terminals.startupInventory!.endArchived(async () => ["s-1"]);
     expect(t.server.terminal(address).state).toBe("live");
+    expect(t.server.calls.some((c) => c.method === "terminal.rm")).toBe(false);
     next.terminals.close();
     next.host.close();
   } finally {
@@ -462,6 +671,7 @@ test("a keep recovery shell that replaces a live session also closes it", async 
     expect(t.exited.map((entry) => entry.session)).toEqual(["s-1"]);
     expect(t.terminals.snapshot("s-1")).toBeUndefined();
     expect(t.server.terminals.size).toBe(1);
+    expect(t.server.calls.some((c) => c.method === "terminal.rm")).toBe(false);
   } finally {
     await t.close();
   }
@@ -476,6 +686,7 @@ test("the last output before exit is delivered even when the exit event arrives 
     await t.terminals.idle();
     expect(t.outputs.join("")).toContain("last-bytes");
     expect(t.exited).toEqual([{ session: "s-1", run: "s-1.1", exitCode: 7 }]);
+    expect(t.server.terminals.size).toBe(0);
   } finally {
     await t.close();
   }

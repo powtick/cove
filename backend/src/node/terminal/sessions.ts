@@ -8,14 +8,16 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import type { Scheduler } from "../../platform/clock.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
-import { TERMINAL_SESSION_LABEL, type TerminalHost, type TerminalHostEvent, type TerminalRecord } from "../terminal-hosts/host.js";
+import type { TerminalHost, TerminalHostEvent, TerminalRecord } from "../terminal-hosts/host.js";
 import { activeRecord, attachAndPaint, type LiveTerminal, liveTerminal, writeInput } from "./attachment.js";
 import { TerminalBindings } from "./bindings.js";
+import { TerminalCleanup } from "./cleanup.js";
 import { NodeTerminal } from "./emulator.js";
 import { endForeground } from "./foreground.js";
 import type { TerminalRecords, TerminalSessionRecord } from "./records.js";
 import {
   beforeAttachExit,
+  commandFor,
   deadTerminal,
   type ExitFacts,
   emptySnapshot,
@@ -45,6 +47,7 @@ export class SessionTerminals implements Terminals {
   readonly #callbacks: TerminalSessionCallbacks;
   readonly #log: Logger;
   readonly #bindings: TerminalBindings;
+  readonly #cleanup: TerminalCleanup;
   readonly #orphans = new Set<string>();
   readonly #unsubscribe: () => void;
   #startupInventory: StartupInventory | undefined;
@@ -59,6 +62,7 @@ export class SessionTerminals implements Terminals {
     this.#callbacks = options.callbacks ?? {};
     this.#bindings = new TerminalBindings(options.records, this.#callbacks);
     this.#log = options.log ?? noopLogger;
+    this.#cleanup = new TerminalCleanup(this.#host, this.#bindings, this.#log);
     this.#unsubscribe = options.host.onEvent((event) => this.#onHostEvent(event));
   }
 
@@ -93,20 +97,14 @@ export class SessionTerminals implements Terminals {
 
   /** Starts a program in a new host terminal and attaches to it. */
   async start(params: StartTerminalParams): Promise<StartedTerminal> {
-    const hostRecord = await this.#host.start({
-      command: [params.program, ...params.args],
-      ...(params.cwd === undefined ? {} : { cwd: params.cwd }),
-      env: params.env,
-      labels: { [TERMINAL_SESSION_LABEL]: params.session },
-      display: this.#records.lastDisplay,
-      cols: params.cols,
-      rows: params.rows,
-    });
+    const hostRecord = await this.#host.start(commandFor(params, this.#records.lastDisplay));
+    const record = recordFor(params, hostRecord);
     if (hostRecord.state !== "live") {
+      await this.#cleanup.removeFinished(record, hostRecord);
       const snapshot = emptySnapshot(hostRecord.cols, hostRecord.rows);
       return beforeAttachExit(params, hostRecord, snapshot);
     }
-    const live = liveTerminal(recordFor(params, hostRecord), hostRecord, this.#records.lastDisplay);
+    const live = liveTerminal(record, hostRecord, this.#records.lastDisplay);
     const { screen } = live;
     this.#bindings.track(live);
     try {
@@ -120,9 +118,10 @@ export class SessionTerminals implements Terminals {
       screen.dispose();
       if (!isGone(error)) {
         // The program may already be running in the host; do not leave it without an owner.
-        await this.#endQuietly(hostRecord.terminal);
+        if (await this.#cleanup.end(record)) await this.#cleanup.removeFinished(record);
         throw error;
       }
+      await this.#cleanup.removeFinished(record);
       return beforeAttachExit(params, hostRecord, snapshot);
     }
   }
@@ -133,7 +132,7 @@ export class SessionTerminals implements Terminals {
     if (!inventory) return [];
     const { records, found } = inventory;
     const reattached = await this.#reattachRecords(records, found);
-    this.#noteStartupInventory(records, found);
+    await this.#noteStartupInventory(records, found, inventory.listed);
     return reattached;
   }
 
@@ -143,10 +142,11 @@ export class SessionTerminals implements Terminals {
     return this.#pending;
   }
 
-  #noteStartupInventory(records: readonly TerminalSessionRecord[], found: ReadonlyMap<string, TerminalRecord>): void {
+  async #noteStartupInventory(records: readonly TerminalSessionRecord[], found: ReadonlyMap<string, TerminalRecord>, listed: readonly TerminalRecord[]): Promise<void> {
     if (this.#startupInventory !== undefined) return;
-    this.#startupInventory = new StartupInventory(this.#host, records, found);
+    this.#startupInventory = new StartupInventory(this.#host, records, found, this.#cleanup);
     this.#callbacks.onStartupInventory?.();
+    await this.#cleanup.sweep(listed, this.#startupInventory.live, records, this.#records.list());
   }
 
   async #reattachRecords(records: readonly TerminalSessionRecord[], found: ReadonlyMap<string, TerminalRecord>): Promise<ReattachedTerminal[]> {
@@ -160,6 +160,7 @@ export class SessionTerminals implements Terminals {
       if (match === undefined || !sameProgram(record, match)) {
         out.push(deadTerminal(record, match));
         await this.#records.remove(record.session);
+        if (match?.state === "finished") await this.#cleanup.removeFinished(record, match);
         continue;
       }
       if (record.shell_session) {
@@ -182,6 +183,7 @@ export class SessionTerminals implements Terminals {
         }
         out.push(deadTerminal(record, match));
         await this.#records.remove(record.session);
+        await this.#cleanup.removeFinished(record);
       }
     }
     return out;
@@ -189,22 +191,23 @@ export class SessionTerminals implements Terminals {
 
   /** Report changes in host availability once across initial attachment and subsequent repairs. */
   async #inventory(failure: "terminal_reattach_deferred" | "terminal_repair_failed") {
-    const found = await this.#listTerminals(this.#records.list()).catch((error: unknown) => {
+    const listed = await this.#host.list({ all: true }).catch((error: unknown) => {
       const code = errorCodeForLog(error);
       if (this.#inventoryFailure !== code) this.#log.warn(failure, { code });
       this.#inventoryFailure = code;
     });
-    if (!found) return undefined;
+    if (!listed) return undefined;
     if (this.#inventoryFailure) this.#log.info("terminal_inventory_recovered");
     this.#inventoryFailure = undefined;
     const records = this.#records.list();
+    const found = terminalsBySession(listed, records);
     const recorded = new Set(records.map((record) => record.session));
     for (const [session, terminal] of found) {
       if (terminal.state !== "live" || recorded.has(session) || this.#orphans.has(session)) continue;
       this.#orphans.add(session);
       this.#log.warn("terminal_orphaned", { session, terminal: terminal.terminal });
     }
-    return { records, found };
+    return { records, found, listed };
   }
 
   recordAt(terminal: string): TerminalSessionRecord | undefined {
@@ -242,8 +245,9 @@ export class SessionTerminals implements Terminals {
   async checkForegrounds(): Promise<void> {
     if (!this.#bindings.agents.size || !this.#host.online) return;
     const attached = [...this.#bindings.agents.values()].map(activeRecord);
-    const found = await this.#listTerminals(attached).catch(() => undefined);
-    if (!found) return;
+    const listed = await this.#host.list({ all: true }).catch(() => undefined);
+    if (!listed) return;
+    const found = terminalsBySession(listed, attached);
     for (const record of attached) {
       if (this.record(record.session) !== record) continue;
       const current = found.get(record.session);
@@ -317,6 +321,7 @@ export class SessionTerminals implements Terminals {
           const agent = agents.get(record.session);
           if (agent) await this.#records.remove(agent);
           await this.#records.remove(record.session);
+          await this.#cleanup.removeFinished(record);
         }
       });
     await Promise.all([...attached, ...unattached]);
@@ -324,10 +329,15 @@ export class SessionTerminals implements Terminals {
   }
 
   async #endRecord(record: TerminalSessionRecord): Promise<boolean> {
-    if (record.foreground_pid === undefined) return this.#endQuietly(record.terminal);
+    const live = this.#bindings.sessions.get(record.session);
+    if (record.foreground_pid === undefined) {
+      const ended = await this.#cleanup.end(record);
+      if (ended && live?.alive && !live.attachment) this.#exitLive(live, {}, false);
+      return ended;
+    }
     const pending = this.#ending.get(record.session);
     if (pending !== undefined) return pending;
-    const ending = endForeground(this.#host, this.#scheduler, record, record.foreground_pid, this.#bindings.sessions.get(record.session)?.exited.promise)
+    const ending = endForeground(this.#host, this.#scheduler, record, record.foreground_pid, live?.exited.promise)
       .then(async (ended) => {
         if (ended) await this.release(record.session);
         return ended;
@@ -341,19 +351,14 @@ export class SessionTerminals implements Terminals {
     return ending;
   }
 
-  async #endQuietly(terminal: string): Promise<boolean> {
-    try {
-      await this.#host.end(terminal);
-      return true;
-    } catch (error) {
-      this.#log.warn("terminal_end_failed", { terminal, code: errorCodeForLog(error, "terminal_end_failed") });
-      return false;
-    }
-  }
-
   /** Resolves once in-flight record writes and exit cleanups are done. */
   async idle(): Promise<void> {
-    await this.#pending;
+    // A repair can enqueue an exit when it discovers that the program ended while disconnected.
+    let pending: Promise<void>;
+    do {
+      pending = this.#pending;
+      await pending;
+    } while (pending !== this.#pending);
     await this.#records.idle();
   }
 
@@ -424,14 +429,9 @@ export class SessionTerminals implements Terminals {
     live.finished = true;
     live.attachment?.close();
     live.attachment = undefined;
-    const ended = live.exit ?? {};
     this.#enqueue("terminal_exit", async () => {
-      await live.screen.settled();
-      this.#bindings.untrack(live);
-      const closed = this.#callbacks.onExited?.(live.session, { ...(live.record.run === undefined ? {} : { run: live.record.run }), ...ended });
-      live.exited.resolve(Promise.all([closed, this.#bindings.releaseForeground(live)]).then(() => undefined));
-      await this.#records.remove(live.session);
-      live.screen.dispose();
+      await this.#bindings.finish(live);
+      await this.#cleanup.removeFinished(live.record);
     });
   }
 
@@ -453,11 +453,7 @@ export class SessionTerminals implements Terminals {
       if (terminal !== undefined && live.record.terminal !== terminal) continue;
       await this.#repairLive(live, found, terminal);
     }
-    this.#noteStartupInventory(records, found);
-  }
-
-  async #listTerminals(local: readonly TerminalSessionRecord[]): Promise<Map<string, TerminalRecord>> {
-    return terminalsBySession(await this.#host.list({ all: true }), local);
+    await this.#noteStartupInventory(records, found, inventory.listed);
   }
 
   async #reattachMissing(records: readonly TerminalSessionRecord[], found: ReadonlyMap<string, TerminalRecord>, terminal?: string): Promise<void> {

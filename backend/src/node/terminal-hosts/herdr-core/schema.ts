@@ -24,6 +24,7 @@ export const HcWaitedExitSchema = z.object({
 });
 
 export const HcTerminalListSchema = z.looseObject({ terminals: z.array(HcTerminalSchema) });
+export const HcRemoveResultSchema = z.object({ removed: z.string() });
 
 /** The exit facts a terminal record, a `finished`/`lost` event, or a stream CLOSE carries. */
 export const HcEndDataSchema = z.looseObject({

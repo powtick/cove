@@ -136,13 +136,75 @@ test("closes a session that ended while the node was down", async () => {
   first.terminals.close();
 
   const second = await openTerminals(paths, daemon);
+  const remove = spyOn(second.host, "removeFinished");
   try {
     const reattached = await second.terminals.reattachAll();
     expect(reattached).toHaveLength(1);
     expect(reattached[0]).toMatchObject({ session: "s-gone", alive: false, exitCode: 3 });
     expect(await new TerminalRecords(paths.terminalsFile).load()).toEqual([]);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(daemon.terminals.size).toBe(0);
   } finally {
     second.terminals.close();
+  }
+});
+
+test.each(["exit", "startup"])("a different PID at a finished address is protected during %s cleanup", async (path) => {
+  const daemon = new FakeTerminalDaemon();
+  const { terminals, host } = await openTerminals(makePaths(), daemon);
+  const remove = spyOn(host, "removeFinished");
+  try {
+    await terminals.start(startParams());
+    const address = daemon.addressOf("s-1");
+    if (path === "startup") terminals.detachAll();
+    const current = daemon.terminal(address);
+    current.keep = true;
+    current.pid++;
+    daemon.exit(address);
+    if (path === "startup") await terminals.reattachAll();
+    await terminals.idle();
+    expect(terminals.recordedSessions()).toEqual([]);
+    expect(remove).not.toHaveBeenCalled();
+    expect(daemon.terminal(address).state).toBe("finished");
+  } finally {
+    terminals.close();
+  }
+});
+
+test("closing with no stream left detects a changed PID without waiting for a restart event", async () => {
+  const daemon = new FakeTerminalDaemon();
+  const exits: string[] = [];
+  const { terminals } = await openTerminals(makePaths(), daemon, { onExited: (session: string) => exits.push(session) });
+  try {
+    await terminals.start(startParams());
+    const current = daemon.terminal(daemon.addressOf("s-1"));
+    daemon.dropStreams();
+    current.keep = true;
+    current.pid++;
+    await terminals.end("s-1");
+    await terminals.idle();
+    expect(exits).toEqual(["s-1"]);
+    expect(current.signals).toEqual([]);
+    expect(daemon.terminal(current.address).state).toBe("live");
+  } finally {
+    terminals.close();
+  }
+});
+
+test("a host without inspect distinguishes a live terminal with a changed label from a missing terminal", async () => {
+  const daemon = new FakeTerminalDaemon();
+  const { terminals } = await openTerminals(makePaths(), daemon);
+  try {
+    await terminals.start(startParams());
+    terminals.detachAll();
+    const current = daemon.terminal(daemon.addressOf("s-1"));
+    Object.assign(current.labels, { "cove.session": "other" });
+    await terminals.endAll();
+    expect(terminals.recordedSessions()).toEqual(["s-1"]);
+    expect(current.signals).toEqual([]);
+    expect(daemon.terminal(current.address).state).toBe("live");
+  } finally {
+    terminals.close();
   }
 });
 

@@ -631,6 +631,7 @@ function brokenTerminalHost(code: string): TerminalHost {
     list: async () => fail(),
     attach: async () => fail(),
     end: async () => fail(),
+    removeFinished: async () => fail(),
     onEvent: () => () => undefined,
     recognize: () => undefined,
     close: () => undefined,

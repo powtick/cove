@@ -183,6 +183,21 @@ export function terminalHostContract(name: string, create: () => Promise<Termina
       }
     });
 
+    test("removes only finished terminals and tolerates a terminal already removed", async () => {
+      const driver = await create();
+      try {
+        const { terminal } = await driver.host.start({ command: ["echo-agent"], labels: SESSION_LABELS, env: {}, cols: 80, rows: 24 });
+        await expect(driver.host.removeFinished(terminal)).rejects.toThrow();
+        expect(await driver.host.list()).toMatchObject([{ terminal, state: "live" }]);
+        driver.finish(terminal);
+        await driver.host.removeFinished(terminal);
+        expect(await driver.host.list({ all: true })).toEqual([]);
+        await driver.host.removeFinished(terminal);
+      } finally {
+        await driver.dispose();
+      }
+    });
+
     test("reports exits and losses as events", async () => {
       const driver = await create();
       try {
