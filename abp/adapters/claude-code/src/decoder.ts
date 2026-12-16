@@ -95,7 +95,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.7";
+export const DECODER_VERSION = "1.3.8";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;

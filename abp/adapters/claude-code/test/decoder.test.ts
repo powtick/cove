@@ -79,10 +79,13 @@ test("a paired paste is unwrapped in both the hook and the transcript", () => {
   }
 });
 
-test("a 2.1.348 steer framed without surrounding newlines is taken on enqueue and confirmed by the queued command", () => {
+test.each(["steer-while-working", "steer-with-image"])("%s framed without surrounding newlines is taken on enqueue and confirmed by the queued command", (scenario) => {
   const decoder = terminalDecoder();
-  const records = raw("steer-while-working");
-  const { text, input_id } = recordObject(records.find((r) => r.label === "steer")!);
+  const records = raw(scenario);
+  const { input_id } = recordObject(records.find((r) => r.label === "steer")!);
+  const enqueue = records.findIndex((r) => recordObject(r).operation === "enqueue");
+  // The recorded image marker replaces the staged path in the write.
+  const text = recordObject(records[enqueue]!).content;
   if (typeof text !== "string" || typeof input_id !== "string") throw new Error("Missing steer text or input id");
   const plain = JSON.stringify(text);
   const pasted = JSON.stringify(`<pasted_content id="6fde">\n${text}\n</pasted_content id="6fde">`);
@@ -91,7 +94,6 @@ test("a 2.1.348 steer framed without surrounding newlines is taken on enqueue an
     if (r.channel !== "hook" && r.channel !== "transcript") return decoder.decode(r);
     return decoder.decode({ ...r, data: { text: rawRecordText(r)!.replace(plain, pasted) } });
   });
-  const enqueue = records.findIndex((r) => recordObject(r).operation === "enqueue");
   expect(outputs[enqueue]!.taken).toEqual([input_id]);
   const attachment = records.findIndex((r) => r.channel === "transcript" && rawRecordText(r)?.includes('"type":"queued_command"'));
   expect(outputs[attachment]!.events).toMatchObject([{ type: "item_added", item: { body: { type: "user_message", origin: "client", input_id, delivery: "steer", text }, fallback: text } }]);

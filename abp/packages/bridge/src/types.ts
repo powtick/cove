@@ -77,7 +77,9 @@ export const BridgeConfigSchema = z
     status_min_interval_ms: nonnegative("Shortest interval between `session/status` notifications. Default 250."),
     idempotency_ttl_ms: positive("How long idempotency keys are remembered. Default 10 minutes."),
     startup_timeout_ms: positive("Report an unrecognized startup screen this long after launch. Omit to disable the prompt check."),
-    delivery_timeout_ms: positive("Time to confirm or accept an input after typing. Default 15 000. After acceptance the bridge waits up to 10 minutes or this interval if longer for a match."),
+    delivery_timeout_ms: positive(
+      "Time to confirm or accept an input after typing. Default 15 000. Both the wait after acceptance and late matching from the unknown record last up to 10 minutes or this interval if longer.",
+    ),
     queue_max: positive("Inputs the bridge holds per session. Default 10."),
     permission_hold: z.enum(["off", "on"]).optional().describe("Hold permission hooks for remote answers. Default `on`."),
     resize_policy: z.enum(["local_first", "controller"]).optional().describe("Who decides the terminal size: the local window first (default), or the last client that acted."),

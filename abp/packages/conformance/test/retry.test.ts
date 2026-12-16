@@ -81,6 +81,26 @@ test("late confirmation unblocks the queue, including after a retry request was 
   expect(world.typed(session)).toContain("later");
 });
 
+test("a user message four minutes after the write clears the timeout and releases the next prompt", async () => {
+  const { world, session, phone, desk, prompt, input } = await connected();
+  await phone.call("session/prompt", prompt("first"));
+  await world.advance(16_000);
+  expect(input("first")).toMatchObject({ state: "unknown", error: { name: "timed_out" } });
+  expect(phone.snapshot(session).session.queue_paused).toEqual({ reason: "delivery_unknown", input_id: "first" });
+  expect(await desk.call("session/prompt", prompt("second"))).toMatchObject({ state: "queued" });
+
+  await world.advance(4 * 60_000 - 16_000);
+  expect(world.typed(session)).toBe("first\r");
+  await echoScript.deliver!(world, session, "first");
+  expect(phone.snapshot(session).items[0]?.body).toMatchObject({ origin: "client", input_id: "first" });
+  expect(phone.snapshot(session).session.queue_paused).toBeUndefined();
+  expect(input("second").state).toBe("queued");
+  await echoScript.endTurn!(world, session);
+  expect(input("second").state).toBe("sending");
+  expect(world.typed(session)).toBe("first\rsecond\r");
+  expect(await desk.call("session/prompt", prompt("first"))).toMatchObject({ replayed: true, state: "delivered" });
+});
+
 test.each(["resume", "cancel"])("after %s an uncertain input cannot claim its follower's identical text", async (action) => {
   const { world, session, phone, prompt, input } = await connected();
   await phone.call("session/prompt", prompt("first"));
@@ -177,10 +197,29 @@ test.each(["local typing", "a mismatch"])("%s immediately invalidates a taken in
 test("a late identical message after the match window cannot clear an uncertain input", async () => {
   const { world, session, phone, prompt, input } = await connected();
   await phone.call("session/prompt", prompt("old"));
-  await world.advance(120_000);
+  await world.advance(15_000);
+  expect(input("old")).toMatchObject({ state: "unknown", error: { name: "timed_out" } });
+  await phone.call("session/prompt", prompt("next"));
+  await world.advance(TAKEN_TIMEOUT_MS);
   await echoScript.deliver!(world, session, "old");
+  await echoScript.endTurn!(world, session);
   expect(input("old").state).toBe("unknown");
   expect(phone.snapshot(session).items[0]?.body).toMatchObject({ origin: "terminal" });
+  expect(phone.snapshot(session).session.queue_paused).toEqual({ reason: "delivery_unknown", input_id: "old" });
+  expect(input("next").state).toBe("queued");
+  expect(world.typed(session)).toBe("old\r");
+});
+
+test("late confirmation gets the full configured timeout from the unknown record when longer than the taken wait", async () => {
+  const timeout = TAKEN_TIMEOUT_MS + 60_000;
+  const { world, session, phone, prompt, input } = await connected({ delivery_timeout_ms: timeout });
+  await phone.call("session/prompt", prompt("slow"));
+  await world.advance(timeout);
+  expect(input("slow")).toMatchObject({ state: "unknown", error: { name: "timed_out" } });
+  await world.advance(timeout - 1);
+  await echoScript.deliver!(world, session, "slow");
+  expect(phone.snapshot(session).items[0]?.body).toMatchObject({ origin: "client", input_id: "slow" });
+  expect(phone.snapshot(session).session.queue_paused).toBeUndefined();
 });
 
 test("the match window covers a longer delivery timeout configured by the product", async () => {

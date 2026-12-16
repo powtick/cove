@@ -157,7 +157,7 @@ The enum is open; the fallback is `unknown`. A user sees four outcomes: in progr
 
 - Each user message consumes exactly the oldest candidate. Equal texts after adapter normalization confirm it. A mismatch leaves that message unattributed to a client and consumes only that candidate. The decoder never searches later writes for a better match. Identical texts therefore confirm separate writes in order.
 - An overlapping write keeps earlier candidates that are still being sent. A local keystroke (`local_input`) clears all candidates. Cancelling an uncertain input removes it. The first new write after an input became `unknown` ends its chance of late confirmation.
-- A candidate without evidence of acceptance expires 60 000 ms after its first text record, or after the recorded `delivery_timeout_ms` if longer. Compare the raw records' `observed_at` times, including on replay. Without a time on the write, only the ordering and invalidation rules apply.
+- A new candidate initially expires 60 000 ms after its first text record, or after the recorded `delivery_timeout_ms` if longer. Acceptance suspends this limit. A delivery record marking the input `unknown` starts a separate window for late confirmation. The decoder uses raw `observed_at` times even on replay. A write without a timestamp has no initial age limit.
 
 **Actions.** An action has the same place in the queue and the same lifetime. At the head it accepts the next user message regardless of text. The adapter chooses its keys or command, so the bridge knows only its label.
 
@@ -165,11 +165,13 @@ The enum is open; the fallback is `unknown`. A user sees four outcomes: in progr
 
 **Delivery deadlines.** The bridge uses its own clock for both waits.
 
-- Without a match or evidence of acceptance by `delivery_timeout_ms` (default 15 000) after typing, the input becomes `unknown` with error name `timed_out` and pauses the queue. A late match while the candidate is still eligible changes it to `delivered`.
+- Without a match or evidence of acceptance by `delivery_timeout_ms` (default 15 000) after typing, the input becomes `unknown` with error name `timed_out` and pauses the queue.
 - The first `taken` from the decoder suspends the candidate's age limit and replaces the ordinary deadline. The input stays `sending` for up to 10 minutes from that acknowledgement, or `delivery_timeout_ms` if longer. Repeated acknowledgements do not extend the wait.
 - If the decoder reports `unmatched` (local typing or a different user message consumed the candidate), the bridge immediately marks the taken input `unknown` with error name `taken_unmatched`. It does the same at the first tick at or past the deadline if the input is still `sending`. This outcome leaves the queue free to advance when the agent is ready and preserves any other hold.
 
-The bridge records uncertainty and cancellation in the raw journal so the decoder can apply the same rules on replay. Becoming `unknown` ends the suspension of the age limit. It never restores an invalidated candidate.
+**Late confirmation.** For a candidate still in the ledger, the first `delivery` record with `action: "unknown"` starts a fresh window of 10 minutes or the write's recorded `delivery_timeout_ms` if longer. The ledger applies this transition before checking expiry on that record. A matching user message observed before the new deadline changes the input to `delivered`, clears its own queue hold and lets the next prompt go when the agent is free. At or after the deadline the message cannot confirm that input. Expiry alone leaves the hold in place.
+
+The bridge journals uncertainty and cancellation for replay. A delivery record cannot restore a candidate lost to a mismatch, local typing, cancellation, a new write or prior expiry. Queueing a follower in the bridge consumes no candidate.
 
 **Uncertain inputs are not resent.** A retry keeps the original id. A second terminal write could start another turn. An `unknown` input stays unconfirmed until the agent supplies evidence of delivery.
 

@@ -46,14 +46,18 @@ export interface ClientMessage {
   readonly answer?: string;
 }
 
-/** Allow late records after a delivery timeout without claiming unrelated text minutes later. */
+/** Initial age limit for writes without acceptance or a delivery record. */
 const MATCH_WINDOW_MS = 60_000;
+
+/** The bridge's taken wait and the ledger's late match both cover a long tool call. */
+export const TAKEN_TIMEOUT_MS = 10 * 60_000;
 
 interface Candidate {
   readonly message: ClientMessage;
   /** Actions type adapter-specific keys and have no text to compare. */
   readonly text: string | undefined;
-  readonly expiresAt: number;
+  readonly lateWindowMs: number;
+  expiresAt: number;
   state: "written" | "taken" | "unknown";
 }
 
@@ -72,34 +76,37 @@ export class InputLedger {
   /** Feed every raw record before decoding it. Only observed times participate in replay. */
   note(record: RawRecord): void {
     if (record.channel !== "input" && this.#pending.length === 0) return;
+    if (record.channel === "input" && record.label === "local_input") {
+      for (const pending of this.#pending) this.#recordUnmatched(pending);
+      this.#pending.length = 0;
+      return;
+    }
     const now = record.observed_at === undefined ? undefined : Date.parse(record.observed_at);
+    const data = record.channel === "input" ? (recordObject(record) as unknown as InputRecordData) : undefined;
+    // A long delivery timeout can put this transition exactly at the initial expiry.
+    // Apply it before aging candidates, without reopening a spent match.
+    if (data?.kind === "delivery" && typeof data.input_id === "string") {
+      const index = this.#pending.findIndex((p) => p.message.input?.input_id === data.input_id);
+      const pending = this.#pending[index];
+      if (pending && data.action === "cancelled") this.#pending.splice(index, 1);
+      else if (pending && data.action === "unknown" && pending.state !== "unknown") {
+        pending.state = "unknown";
+        if (now !== undefined) pending.expiresAt = now + pending.lateWindowMs;
+      }
+    }
     if (now !== undefined) {
       for (let i = this.#pending.length - 1; i >= 0; i--) {
         const pending = this.#pending[i]!;
         if (pending.state !== "taken" && now >= pending.expiresAt) this.#pending.splice(i, 1);
       }
     }
-    if (record.channel !== "input") return;
-    if (record.label === "local_input") {
-      for (const pending of this.#pending) this.#recordUnmatched(pending);
-      this.#pending.length = 0;
-      return;
-    }
-    const data = recordObject(record) as unknown as InputRecordData;
-    if (data.kind === "delivery" && typeof data.input_id === "string") {
-      const index = this.#pending.findIndex((p) => p.message.input?.input_id === data.input_id);
-      if (index < 0) return;
-      if (data.action === "cancelled") this.#pending.splice(index, 1);
-      else if (data.action === "unknown") this.#pending[index]!.state = "unknown";
-      return;
-    }
+    if (!data || data.kind === "delivery") return;
     const ext = data.ext && isJsonObject(data.ext) ? (data.ext as Ext) : undefined;
-    const windowMs = typeof data.delivery_timeout_ms === "number" ? Math.max(MATCH_WINDOW_MS, data.delivery_timeout_ms) : MATCH_WINDOW_MS;
-    const expiresAt = now === undefined ? Infinity : now + windowMs;
+    const timeoutMs = typeof data.delivery_timeout_ms === "number" ? data.delivery_timeout_ms : 0;
     if (typeof data.interaction === "string" && data.input_id === undefined) {
       if (ext) this.#answers.set(data.interaction, ext);
       if (data.action === "answered" && typeof data.text === "string") {
-        this.#add({ answer: data.interaction }, this.normalize(data.text), expiresAt);
+        this.#add({ answer: data.interaction }, this.normalize(data.text), now, timeoutMs);
       }
       return;
     }
@@ -107,15 +114,16 @@ export class InputLedger {
     if (typeof data.input_id !== "string" || typeof data.text !== "string") return;
     if (this.#pending.some((p) => p.message.input?.input_id === data.input_id)) return;
     const input = { input_id: data.input_id, ...(ext ? { ext } : {}) };
-    this.#add({ input }, data.kind === "action" ? undefined : this.normalize(data.text), expiresAt);
+    this.#add({ input }, data.kind === "action" ? undefined : this.normalize(data.text), now, timeoutMs);
   }
 
-  #add(message: ClientMessage, text: string | undefined, expiresAt: number): void {
+  #add(message: ClientMessage, text: string | undefined, now: number | undefined, timeoutMs: number): void {
     // A new write ends late matching for uncertain writes.
     for (let i = this.#pending.length - 1; i >= 0; i--) {
       if (this.#pending[i]!.state === "unknown") this.#pending.splice(i, 1);
     }
-    this.#pending.push({ message, text, expiresAt, state: "written" });
+    const expiresAt = now === undefined ? Infinity : now + Math.max(MATCH_WINDOW_MS, timeoutMs);
+    this.#pending.push({ message, text, expiresAt, lateWindowMs: Math.max(TAKEN_TIMEOUT_MS, timeoutMs), state: "written" });
   }
 
   /** Queue evidence can precede earlier user lines. Reserve one input per enqueue without consuming its user message. */

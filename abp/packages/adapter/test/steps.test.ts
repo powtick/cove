@@ -271,6 +271,37 @@ describe("decoder helpers", () => {
     expect(ledger.userMessage("words")).toBeUndefined();
   });
 
+  test("an uncertain write can match until ten minutes after the delivery record", () => {
+    const ledger = new InputLedger();
+    ledger.note({ ...input(1, { input_id: "slow", text: "go" }), observed_at: "2026-01-01T00:00:00Z" });
+    ledger.note({ ...input(2, { input_id: "slow", action: "unknown" }, "delivery"), observed_at: "2026-01-01T00:00:15Z" });
+    ledger.note({ seq: 3, channel: "transcript", observed_at: "2026-01-01T00:10:14.999Z", data: { text: "" } });
+    expect(ledger.userMessage("go")).toEqual({ input_id: "slow" });
+  });
+
+  test("a repeated unknown delivery record does not extend the late match window", () => {
+    const ledger = new InputLedger();
+    const unknown = { input_id: "slow", action: "unknown" };
+    ledger.note({ ...input(1, { input_id: "slow", text: "go" }), observed_at: "2026-01-01T00:00:00Z" });
+    ledger.note({ ...input(2, unknown, "delivery"), observed_at: "2026-01-01T00:00:15Z" });
+    ledger.note({ ...input(3, unknown, "delivery"), observed_at: "2026-01-01T00:05:00Z" });
+    ledger.note({ seq: 4, channel: "transcript", observed_at: "2026-01-01T00:10:15Z", data: { text: "" } });
+    expect(ledger.userMessage("go")).toBeUndefined();
+  });
+
+  test.each(["a new write", "local typing", "cancellation", "a mismatch"])("%s ends late matching even if uncertainty is reported again", (cause) => {
+    const ledger = new InputLedger();
+    ledger.note({ ...input(1, { input_id: "old", text: "go" }), observed_at: "2026-01-01T00:00:00Z" });
+    ledger.note({ ...input(2, { input_id: "old", action: "unknown" }, "delivery"), observed_at: "2026-01-01T00:00:15Z" });
+    ledger.note({ seq: 3, channel: "transcript", observed_at: "2026-01-01T00:04:00Z", data: { text: "" } });
+    if (cause === "a new write") ledger.note(input(4, { input_id: "new", text: "go" }));
+    if (cause === "local typing") ledger.note(input(4, {}, "local_input"));
+    if (cause === "cancellation") ledger.note(input(4, { input_id: "old", action: "cancelled" }, "delivery"));
+    if (cause === "a mismatch") expect(ledger.userMessage("different")).toBeUndefined();
+    ledger.note({ ...input(5, { input_id: "old", action: "unknown" }, "delivery"), observed_at: "2026-01-01T00:04:01Z" });
+    expect(ledger.userMessage("go")?.input_id).toBe(cause === "a new write" ? "new" : undefined);
+  });
+
   test("queue evidence can precede an earlier user line and keeps each taken steer alive during a long tool call", () => {
     const ledger = new InputLedger();
     const observed_at = "2026-01-01T00:00:00Z";

@@ -1,5 +1,5 @@
 id: session.prompt
-version: 1.1.0
+version: 1.2.0
 status: preview
 level: session
 summary: Send an input that starts a new turn, with a receipt at once and delivery confirmed by the agent's own records.
@@ -41,8 +41,9 @@ behavior:
   - Once delivered, exactly one `user_message` carries the `input_id`.
   - With a dialog on screen or text left in the input box, nothing is written. A queue-capable session holds a new prompt behind a draft under the queue policy. A write encountering a dialog or draft fails as `dialog_open` or `input_draft`.
   - Each user message consumes one candidate in terminal write order, including when multiple inputs are still `sending`. A mismatch spends only the oldest candidate.
-  - Local typing clears every candidate. Without evidence of acceptance, each candidate expires after 60 000 ms or the recorded delivery timeout if longer, measured from its first text record by raw observation time.
-  - Without confirmation or acceptance by `delivery_timeout_ms`, the input becomes `unknown`. A late match can still deliver it until expiry, local input, cancellation or a new write. The bridge never resends it.
+  - Local typing clears every candidate. The initial match window lasts 60 000 ms or the recorded delivery timeout if longer, measured from the first text record by raw observation time.
+  - Without confirmation or acceptance by `delivery_timeout_ms`, the input becomes `unknown`. The bridge never resends it.
+  - The first delivery record marking a remaining candidate `unknown` starts a late match window of 10 minutes or the recorded `delivery_timeout_ms` if longer. A match before expiry delivers the input. Local typing, cancellation, a mismatch or a new write ends its eligibility.
   - After a bridge restart, inputs in `sending` become `unknown` and are not written again.
   - While the local user types, the input waits; waiting too long fails it as `local_input`.
   - Delivery is confirmed only by the agent's own records (session record, hook, OSC), never by the keys having been written.
@@ -60,7 +61,7 @@ conformance:
     - "ext travels with the input: receipt, pending input, user message and the turn it starts"
     - "a taken input stays sending past the 15 s timeout and is delivered when its user message arrives at 20 s"
   related:
-    - packages/conformance/test/retry.test.ts (lost matches, the acceptance deadline and a late steer delivered once)
+    - packages/conformance/test/retry.test.ts (lost matches, the acceptance deadline, late confirmation after a timeout and expiry of the late match window)
     - "session.commands@1 (input.ts): a prompt whose text starts with / naming a command that opens a picker is refused with command_interactive; other commands are typed as they are"
     - "protocol (lifecycle.ts): after a restart a session is loaded from the store: state not fresh, inputs being sent become unknown"
     - "protocol (input.ts): file, image and attachment parts need their cards: without them the prompt is refused with capability_missing and nothing is typed"
