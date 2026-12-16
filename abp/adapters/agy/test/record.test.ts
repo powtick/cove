@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentLab, scrubRules } from "../../../tools/dev/src/record/lab.js";
 import type { Run } from "../../../tools/dev/src/record/profile.js";
@@ -81,4 +83,30 @@ test("the child follow-up and exit both wait for the parent's report after deliv
   } as unknown as Run;
   await agent.scenarios!.find((s) => s.name === "subagent-message")!.run(run);
   expect(events).toEqual(["submit", "ONE-RESULT", "submit", "SECOND-ROUND", "exit"]);
+});
+
+test.each(["permission-subagent", "permission-subagent-allow"])("%s waits for the parent before using child controls", async (name) => {
+  const agent = record(KIT);
+  const cwd = mkdtempSync(join(tmpdir(), "agy-child-"));
+  const events: string[] = [];
+  const run = {
+    agent,
+    ws: { cwd },
+    options: { launch: { permissions: "allow" } },
+    launch() {},
+    ready() {},
+    hookMark: () => 0,
+    submit() {},
+    waitScreen: () => events.push("approval"),
+    rec: { until: () => events.push("parent") },
+    snap(label: string) {
+      if (label === "owner") throw new Error("owner captured");
+    },
+  } as unknown as Run;
+  try {
+    await expect(agent.scenarios!.find((s) => s.name === name)!.run(run)).rejects.toThrow("owner captured");
+    expect(events).toEqual(["approval", "parent"]);
+  } finally {
+    rmSync(cwd, { recursive: true });
+  }
 });

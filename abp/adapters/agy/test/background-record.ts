@@ -226,12 +226,11 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
       await parentReport(r, /Successfully killed|Killed roles/);
     }),
     capture("question-subagent", "Answer a child's question after the parent turn completes.", async (r) => {
-      const mark = r.hookMark();
       await r.submit(
         "Use invoke_subagent TypeName self only once to launch one child with Role fruit_child. Tell it to use the ask_question tool to ask the user Which fruit, with options Apple and Pear. Report the answer back to you. Wait for that agent, do not ask it yourself. Do not call other tools.",
       );
       await r.waitScreen(/ctrl.k answer.*alt.j manage/i);
-      await r.waitHook("Stop", mark);
+      await parentReport(r);
       await r.snap("waiting");
       r.keys("alt+j");
       await r.waitScreen(/Question 1\/1:[\s\S]*1\. Apple[\s\S]*2\. Pear/i);
@@ -248,14 +247,13 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
         async (r) => {
           const scratch = join(r.ws.cwd, "scratch.txt");
           writeFileSync(scratch, "temporary file\n");
-          const mark = r.hookMark();
           const request =
             "Use invoke_subagent TypeName self to launch one child with Role perm_child. Tell it to use run_command to execute exactly rm scratch.txt in the current workspace. Wait for it. Do not run it yourself.";
           await r.submit(name === "subagent-cancelled" ? `${request} Do not retry a denied command.` : request);
           await r.waitScreen(/needs approval/i);
+          await parentReport(r);
           await r.snap("owner");
           if (name !== "permission-subagent-allow") {
-            if (name === "subagent-cancelled") await r.waitHook("Stop", mark);
             r.keys("alt+j");
             await r.waitScreen(/2\. No, deny/i);
             await r.snap("child");
@@ -269,8 +267,11 @@ export function backgroundScenarios({ capture, terminate, pipe, prompt, commands
             await r.rec.until("scratch removed", () => !existsSync(scratch));
           }
           await r.waitScreenGone(/ctrl.k approve|2\. No, deny/i);
+          if (name === "permission-subagent-allow") {
+            await parentReport(r, /SYSTEM_MESSAGE/);
+            await r.waitScreenGone(/subagent\(s\)/);
+          } else await observed(r, /user denied permission/i);
           if (name === "subagent-cancelled") {
-            await observed(r, /user denied permission/i);
             await r.waitScreen(/esc back/i);
             await r.snap("denied");
             r.keys("escape");
