@@ -11,7 +11,7 @@
  * - A permission dialog and its `PermissionRequest` hook run side by side:
  *   allowing or denying through the held hook closes the dialog (a deny
  *   through the hook does not interrupt the turn, unlike `No` on screen).
- *   Questions are answered only through the hook. Options that change more
+ *   Questions prefer the hook while held. Options that change more
  *   than this one call (always allow, switch to auto mode) are pressed on
  *   the dialog: a hook reply never carries rule updates.
  * - Plan approval and the MCP form are answered on screen.
@@ -32,7 +32,6 @@ import {
   clearInput,
   cycleUntil,
   dialogStillShown,
-  type HookDecision,
   type InputFactories,
   type InputStrategy,
   interruptSafely,
@@ -49,6 +48,7 @@ import {
   typeInput,
 } from "@agent-bridge/adapter";
 import type { Interaction, JsonValue } from "@agent-bridge/protocol";
+import { answerQuestions } from "./question-input.js";
 import { BYPASS_CYCLE_MODES, CYCLE_MODES, EFFORT_LEVELS } from "./records.js";
 import { PICKER_TEXT } from "./screen.js";
 import { messageChild, stoppedMonitorFooter, stopTask } from "./task-input.js";
@@ -62,16 +62,6 @@ function working(obs: Observation): boolean {
 }
 
 // ------------------------------------------------------------------ answers
-
-/** The answers of a question, as the hook reply carries them: per question its chosen option ids and text. */
-function answersDecision(request: {
-  readonly answers?: readonly { readonly question: string; readonly options?: readonly string[] | undefined; readonly text?: string | undefined }[] | undefined;
-}): HookDecision {
-  return {
-    kind: "allow",
-    answers: (request.answers ?? []).map((a) => ({ question: a.question, ...(a.options ? { options: [...a.options] } : {}), ...(a.text === undefined ? {} : { text: a.text }) })),
-  };
-}
 
 /** The form's buttons are selected (after the last field): `❯ Accept    Decline`. */
 const BUTTONS = /^\s*❯\s+Accept\b/;
@@ -126,12 +116,12 @@ function answerForm(interaction: Interaction, values: Readonly<Record<string, Js
  * - a permission: allow once or deny through the held hook (with a reason,
  *   or edited parameters), else by the option's keys on the dialog; options
  *   that change more than this call are always pressed on the dialog;
- * - a question: through the held hook (the only way it is offered);
+ * - a question: through the held hook, otherwise on the live Ask picker;
  * - a plan approval, a folder trust dialog: the option's keys on screen,
  *   with the feedback typed for the option that takes one;
  * - a form: typed into the form on screen.
  */
-const respond: NonNullable<InputFactories["respond"]> = (_ctx, request) => {
+const respond: NonNullable<InputFactories["respond"]> = (ctx, request) => {
   const { interaction } = request;
   const option = interaction.options.find((o) => o.id === request.option);
   const keys = (text?: string) =>
@@ -145,8 +135,11 @@ const respond: NonNullable<InputFactories["respond"]> = (_ctx, request) => {
       if (option.kind === "deny") return answerViaHook(interaction.id, { kind: "deny", ...(request.reason === undefined ? {} : { reason: request.reason }) }, keys());
       return keys();
     }
-    case "question":
-      return answerViaHook(interaction.id, answersDecision(request), refuse("unexpected", "this question is answered at the terminal"));
+    case "question": {
+      const answers = request.answers ?? [];
+      const route = answerViaHook(interaction.id, { kind: "allow", answers: [...answers] }, answerQuestions(ctx, interaction, answers));
+      return strategy((obs) => (obs.local_active ? abort("local_input", "the local user is typing") : route.step(obs)));
+    }
     case "plan_approval":
     case "dialog":
       if (!option) return refuse("unexpected", `no option ${request.option}`);

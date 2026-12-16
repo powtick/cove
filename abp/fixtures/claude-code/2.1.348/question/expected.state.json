@@ -495,7 +495,7 @@
   },
   "cursor": {
     "epoch": 1,
-    "seq": 95
+    "seq": 92
   },
   "turns": [
     {
@@ -520,7 +520,7 @@
     },
     {
       "id": "04a91819-398c-4a6e-b8e4-bfd5c2c2d35e",
-      "pos": 43,
+      "pos": 42,
       "initiator": {
         "kind": "user"
       },
@@ -539,7 +539,7 @@
     },
     {
       "id": "49b386ca-33b6-4b23-9fc7-d59cfed2694f",
-      "pos": 69,
+      "pos": 67,
       "initiator": {
         "kind": "user"
       },
@@ -611,7 +611,7 @@
     {
       "id": "61675e47-9a6c-43de-a319-853c0b4617d3",
       "turn": "09c069be-05ed-40b9-94ed-d6e372e6dc8a",
-      "pos": 26,
+      "pos": 25,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -637,7 +637,7 @@
     {
       "id": "call_00_yI5mI8aBdMnCAtFNTTOR6929",
       "turn": "09c069be-05ed-40b9-94ed-d6e372e6dc8a",
-      "pos": 28,
+      "pos": 27,
       "rev": 3,
       "actor": {
         "kind": "agent"
@@ -697,7 +697,7 @@
     {
       "id": "18c5afc3-e0c6-4283-bf8e-5c5ef14cb894",
       "turn": "09c069be-05ed-40b9-94ed-d6e372e6dc8a",
-      "pos": 38,
+      "pos": 37,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -722,7 +722,7 @@
     {
       "id": "ce04cd42-a8ee-4446-9f7c-535bbfd319b0",
       "turn": "09c069be-05ed-40b9-94ed-d6e372e6dc8a",
-      "pos": 40,
+      "pos": 39,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -747,7 +747,7 @@
     {
       "id": "99d12d8a-ee78-46cd-9924-bb6d4924c9ba",
       "turn": "04a91819-398c-4a6e-b8e4-bfd5c2c2d35e",
-      "pos": 46,
+      "pos": 45,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -773,7 +773,7 @@
     {
       "id": "i-question-call_00_ET_WOfrFN61bIZOP1i19RhL9257",
       "turn": "04a91819-398c-4a6e-b8e4-bfd5c2c2d35e",
-      "pos": 49,
+      "pos": 48,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -797,7 +797,7 @@
     {
       "id": "334b9b2d-8d6c-49a1-b7eb-9e5d28ea039b",
       "turn": "04a91819-398c-4a6e-b8e4-bfd5c2c2d35e",
-      "pos": 52,
+      "pos": 50,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -822,7 +822,7 @@
     {
       "id": "call_00_ET_WOfrFN61bIZOP1i19RhL9257",
       "turn": "04a91819-398c-4a6e-b8e4-bfd5c2c2d35e",
-      "pos": 54,
+      "pos": 52,
       "rev": 3,
       "actor": {
         "kind": "agent"
@@ -886,7 +886,7 @@
     {
       "id": "41811f83-f3e8-4b21-9971-890e6dff2d5e",
       "turn": "04a91819-398c-4a6e-b8e4-bfd5c2c2d35e",
-      "pos": 64,
+      "pos": 62,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -911,7 +911,7 @@
     {
       "id": "92255d96-7543-458f-a30a-95271c349e92",
       "turn": "04a91819-398c-4a6e-b8e4-bfd5c2c2d35e",
-      "pos": 66,
+      "pos": 64,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -936,7 +936,7 @@
     {
       "id": "acab0920-c64c-431c-b9dc-af6156ed7548",
       "turn": "49b386ca-33b6-4b23-9fc7-d59cfed2694f",
-      "pos": 72,
+      "pos": 70,
       "rev": 1,
       "actor": {
         "kind": "user"
@@ -962,7 +962,7 @@
     {
       "id": "i-question-call_00_ET_wEcSCHUZWCmCEalGQ8ax4823",
       "turn": "49b386ca-33b6-4b23-9fc7-d59cfed2694f",
-      "pos": 75,
+      "pos": 73,
       "rev": 1,
       "actor": {
         "kind": "system"
@@ -986,7 +986,7 @@
     {
       "id": "5853e6b8-f0f7-445a-aad5-40c0775270c2",
       "turn": "49b386ca-33b6-4b23-9fc7-d59cfed2694f",
-      "pos": 78,
+      "pos": 75,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -1011,7 +1011,7 @@
     {
       "id": "call_00_ET_wEcSCHUZWCmCEalGQ8ax4823",
       "turn": "49b386ca-33b6-4b23-9fc7-d59cfed2694f",
-      "pos": 80,
+      "pos": 77,
       "rev": 3,
       "actor": {
         "kind": "agent"
@@ -1086,7 +1086,7 @@
     {
       "id": "76a819bc-5d30-4c04-bf3e-33405cc8d052",
       "turn": "49b386ca-33b6-4b23-9fc7-d59cfed2694f",
-      "pos": 90,
+      "pos": 87,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -1111,7 +1111,7 @@
     {
       "id": "e4d831e6-13aa-4346-ab5d-672645f8656c",
       "turn": "49b386ca-33b6-4b23-9fc7-d59cfed2694f",
-      "pos": 92,
+      "pos": 89,
       "rev": 1,
       "actor": {
         "kind": "agent"
@@ -1138,7 +1138,7 @@
     {
       "id": "question-call_00_yI5mI8aBdMnCAtFNTTOR6929",
       "occurrence": "question-call_00_yI5mI8aBdMnCAtFNTTOR6929#1",
-      "rev": 5,
+      "rev": 4,
       "turn": "09c069be-05ed-40b9-94ed-d6e372e6dc8a",
       "kind": "question",
       "title": "Question",
@@ -1172,6 +1172,7 @@
       ],
       "state": "resolved",
       "answerable": [
+        "client",
         "terminal"
       ],
       "resolution": {
@@ -1202,7 +1203,7 @@
     {
       "id": "question-call_00_ET_WOfrFN61bIZOP1i19RhL9257",
       "occurrence": "question-call_00_ET_WOfrFN61bIZOP1i19RhL9257#2",
-      "rev": 5,
+      "rev": 4,
       "turn": "04a91819-398c-4a6e-b8e4-bfd5c2c2d35e",
       "kind": "question",
       "title": "Question",
@@ -1241,6 +1242,7 @@
       ],
       "state": "resolved",
       "answerable": [
+        "client",
         "terminal"
       ],
       "resolution": {
@@ -1272,7 +1274,7 @@
     {
       "id": "question-call_00_ET_wEcSCHUZWCmCEalGQ8ax4823",
       "occurrence": "question-call_00_ET_wEcSCHUZWCmCEalGQ8ax4823#3",
-      "rev": 5,
+      "rev": 4,
       "turn": "49b386ca-33b6-4b23-9fc7-d59cfed2694f",
       "kind": "question",
       "title": "Question",
@@ -1325,6 +1327,7 @@
       ],
       "state": "resolved",
       "answerable": [
+        "client",
         "terminal"
       ],
       "resolution": {

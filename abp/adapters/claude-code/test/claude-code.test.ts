@@ -163,10 +163,14 @@ test("the tested version offers what its recordings show; others are bridged rea
   expect(tested.withheld.find((w) => w.capability === "session.todos@1")?.reasons).toEqual(["condition_failed"]);
   expect(tested.withheld.find((w) => w.capability === "stream.delta@1")?.reasons).toEqual(["not_supported_by_agent"]);
   expect(Object.keys(resolveProfile(claudeCode, { ...facts, agent_version: "2.1.322", facts: { todo_tool: "seen" } }).capabilities)).toContain("session.todos@1");
-  // Without holding the hook, permissions are answered on screen; questions and edited approvals need the hook.
+  // With the hook disabled, only edited approvals lose their answer route.
   const unheld = resolveProfile(claudeCode, { ...facts, agent_version: "2.1.322", hold_hooks: false });
   expect(Object.keys(unheld.capabilities)).toContain("interaction.permission@1");
-  expect(unheld.withheld.find((w) => w.capability === "interaction.question@1")?.reasons).toEqual(["hold_disabled"]);
+  expect(Object.keys(unheld.capabilities)).toContain("interaction.question@1");
+  expect(unheld.withheld.find((w) => w.capability === "interaction.edit_input@1")?.reasons).toEqual(["hold_disabled"]);
+  const noScreen = { ...facts, agent_version: "2.1.348", screen: false };
+  expect(Object.keys(resolveProfile(claudeCode, { ...noScreen, hold_hooks: true }).capabilities)).toContain("interaction.question@1");
+  expect(Object.keys(resolveProfile(claudeCode, { ...noScreen, hold_hooks: false }).capabilities)).not.toContain("interaction.question@1");
   const untested = resolveProfile(claudeCode, { ...facts, agent_version: "2.1.5" });
   expect(untested.status).toBe("untested");
   expect(untested.withheld.find((w) => w.capability === "terminal.input@1")?.reasons).toEqual(["untested_version"]);
