@@ -5,6 +5,10 @@ public struct SessionListSearch: Equatable, Sendable {
     public var query = ""
     public private(set) var result: ScopedSessionID?
 
+    /// What the list searches for: the query without its surrounding spaces. Spaces alone search nothing, so the
+    /// list stays as it is, folds and moves included.
+    public var needle: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     public init() {}
 
     public mutating func finish(opening id: ScopedSessionID? = nil) {

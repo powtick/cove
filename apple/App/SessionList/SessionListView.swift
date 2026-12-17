@@ -112,7 +112,7 @@ struct SessionListView: View {
     }
 
     private func toggle(_ key: String, open: Bool) {
-        guard search.query.isEmpty else { return }
+        guard search.needle.isEmpty else { return }
         var next = folds
         next[key] = !open
         saveFolds(next)
@@ -160,12 +160,12 @@ struct SessionListView: View {
         let layout = self.layout
         let full = SessionNavigation.build(sources: store.navigationSources, tree: tree, layout: layout)
         let nav =
-            search.query.isEmpty
+            search.needle.isEmpty
             ? full
             : SessionNavigation.build(
-                sources: store.navigationSources, tree: tree, layout: layout, query: search.query)
+                sources: store.navigationSources, tree: tree, layout: layout, query: search.needle)
         let revealed = full.revealing(search.result ?? revealSession, in: folds)
-        let searching = !search.query.isEmpty
+        let searching = !search.needle.isEmpty
         let rows = HomeListRow.build(
             nav, expanded: revealed.values, archiveOpen: store.archiveExpanded, searching: searching)
         let navRows = rows.compactMap { if case .row(let row) = $0 { row } else { nil } }
@@ -287,7 +287,7 @@ struct SessionListView: View {
                 HomeMoreMenu(coordinator: coordinator, onOpenModule: onOpenModule)
             }
         case .empty:
-            SessionListEmptyView(searchQuery: search.query) { onOpenNewSession(.home) }
+            SessionListEmptyView(searchQuery: search.needle) { onOpenNewSession(.home) }
         case .row(let item):
             navRow(item)
                 // A lifted row's buttons are off, so the finger lifting where it pressed (or dragging back there)
@@ -296,11 +296,11 @@ struct SessionListView: View {
                 .simultaneousGesture(dragGesture(for: item, nav: nav, navRows: navRows))
                 .accessibilityActions {
                     // Search lists only matches: nothing moves until it ends.
-                    if search.query.isEmpty, let up = ListReorder.step(item, by: -1, nav: nav, layout: layout) {
-                        Button("Move Up") { step(item, to: up, nav: nav) }
+                    if search.needle.isEmpty, let up = ListReorder.step(item, by: -1, nav: nav, layout: layout) {
+                        Button("Move Up") { step(item, to: up) }
                     }
-                    if search.query.isEmpty, let down = ListReorder.step(item, by: 1, nav: nav, layout: layout) {
-                        Button("Move Down") { step(item, to: down, nav: nav) }
+                    if search.needle.isEmpty, let down = ListReorder.step(item, by: 1, nav: nav, layout: layout) {
+                        Button("Move Down") { step(item, to: down) }
                     }
                 }
         }
@@ -367,32 +367,31 @@ struct SessionListView: View {
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(ListReorder.space)))
             .updating($holding) { _, holding, _ in holding = true }
             .onChanged { value in
-                guard search.query.isEmpty, case .second(true, let drag) = value else { return }
+                guard search.needle.isEmpty, case .second(true, let drag) = value else { return }
                 if reorder.lift == nil {
                     _ = reorder.begin(row, rows: navRows, nav: nav, layout: layout)
                 }
                 if let drag { reorder.move(to: drag.location.y, reduced: reduceMotion) }
             }
             .onEnded { _ in
-                let moved = reorder.end(commit: true, layout: layout, reduced: reduceMotion)
+                guard let moved = reorder.end(commit: true, layout: layout, reduced: reduceMotion) else { return }
                 save(moved)
-                if moved != nil { announce(row, nav: nav) }
+                announce(row, in: moved)
             }
     }
 
-    private func step(_ row: NavigationRow, to next: NavigationLayout, nav: SessionNavigation) {
+    private func step(_ row: NavigationRow, to next: NavigationLayout) {
         // motion: Reordering the session list (iPhone, iPad)
         withAnimation(reduceMotion ? nil : .easeOut(duration: CoveTheme.Motion.fast)) { save(next) }
-        announce(
-            row,
-            nav: SessionNavigation.build(
-                sources: coordinator.appStore.navigationSources,
-                tree: coordinator.appStore.mergedSessionTree(retainedInPlace: coordinator.retainedEndedSessions),
-                layout: next))
+        announce(row, in: next)
     }
 
-    /// Says where a moved row is now: “harbor, 2 of 3”.
-    private func announce(_ row: NavigationRow, nav: SessionNavigation) {
+    /// Says where a moved row is now in the layout it moved to: “harbor, 2 of 3”.
+    private func announce(_ row: NavigationRow, in layout: NavigationLayout) {
+        let nav = SessionNavigation.build(
+            sources: coordinator.appStore.navigationSources,
+            tree: coordinator.appStore.mergedSessionTree(retainedInPlace: coordinator.retainedEndedSessions),
+            layout: layout)
         guard let place = row.place(in: nav, layout: layout), let index = place.visible.firstIndex(of: place.id) else {
             return
         }
@@ -457,7 +456,7 @@ struct SessionListView: View {
                     : shown.last.flatMap { last in rows.firstIndex { $0.id == last.id } }.map { $0 + 1 }
                 guard let target, rows.indices.contains(target) else { return }
                 // motion: Reordering the session list (iPhone, iPad)
-                withAnimation(.linear(duration: CoveTheme.Motion.fast)) {
+                withAnimation(reduceMotion ? nil : .linear(duration: CoveTheme.Motion.fast)) {
                     proxy.scrollTo(rows[target].id, anchor: up ? .top : .bottom)
                 }
                 try? await Task.sleep(for: .seconds(CoveTheme.Motion.fast))

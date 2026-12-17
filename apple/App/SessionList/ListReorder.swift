@@ -22,8 +22,8 @@ final class ListReorder {
 
     /// The coordinate space rows report their frames in: the list's own.
     nonisolated static let space = "home-list"
-    /// How close to the list's top or bottom edge the finger scrolls it.
-    static let edge: CGFloat = 44
+    /// How close to the list's top or bottom edge the finger scrolls it: one touch target.
+    static let edge = CoveTheme.Size.hit
 
     private(set) var lift: Lift?
     /// How far each sibling row slides to open the gap.

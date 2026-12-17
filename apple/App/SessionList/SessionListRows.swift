@@ -124,6 +124,14 @@ struct RepoRow: View {
     @ScaledMetric(relativeTo: .footnote) private var chevron = CoveTheme.Size.iconSm
     @ScaledMetric(relativeTo: .body) private var icon = CoveTheme.Size.mark
     @State private var showsFailure = false
+    /// The label's width and the name's own, for a pinned name's cap.
+    @State private var rowWidth: CGFloat = 0
+    @State private var nameWidth: CGFloat = 0
+
+    /// Under Pinned the name keeps at most three fifths of the row; the place, then the branch, give way first.
+    private var nameCap: CGFloat? {
+        underPins && rowWidth > 0 ? min(nameWidth, rowWidth * CoveTheme.Size.pinnedNameShare) : nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
@@ -143,19 +151,29 @@ struct RepoRow: View {
                 Button(action: details) {
                     HStack(spacing: CoveTheme.Space.s1) {
                         Image(systemName: "folder").foregroundStyle(CoveTheme.Colors.text2).frame(width: icon)
-                        Text(verbatim: repo.group.repoName).truncationMode(.middle).lineLimit(1).layoutPriority(1)
+                        Text(verbatim: repo.group.repoName).truncationMode(.middle).lineLimit(1)
+                            .frame(width: nameCap, alignment: .leading)
+                            .layoutPriority(1)
+                            .background {
+                                Text(verbatim: repo.group.repoName).fixedSize().hidden()
+                                    .onGeometryChange(for: CGFloat.self) {
+                                        $0.size.width
+                                    } action: {
+                                        nameWidth = $0
+                                    }
+                            }
                         if let branch = repo.primaryBranch {
                             Text(verbatim: "· \(branch)")
                                 .font(CoveTheme.Typography.footnote)
                                 .foregroundStyle(CoveTheme.Colors.text3)
                                 .lineLimit(1)
+                                .layoutPriority(underPins ? 0.5 : 0)
                         }
                         Spacer(minLength: 0)
                         if underPins {
                             Text(verbatim: "\(repo.domainName) · \(repo.deviceName)")
                                 .font(CoveTheme.Typography.footnote)
                                 .foregroundStyle(CoveTheme.Colors.text3)
-                                .truncationMode(.middle)
                                 .lineLimit(1)
                         }
                         if !expanded { RowStatusMark(state: repo.lead) }
@@ -163,6 +181,11 @@ struct RepoRow: View {
                     .font(CoveTheme.Typography.bodyMedium)
                     .foregroundStyle(CoveTheme.Colors.text)
                     .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.width
+                    } action: {
+                        rowWidth = $0
+                    }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.coveListRow)

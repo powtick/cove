@@ -170,6 +170,8 @@ enum CoveTheme {
         static let icon: CGFloat = 18
         static let iconSm: CGFloat = 16
         static let hit: CGFloat = 44
+        /// components §1: the share of its row a pinned repository's name keeps at most (desktop `max-w-3/5`).
+        static let pinnedNameShare: CGFloat = 0.6
         static let nav: CGFloat = 44
         static let toolbar: CGFloat = 48
         static let tag: CGFloat = 22

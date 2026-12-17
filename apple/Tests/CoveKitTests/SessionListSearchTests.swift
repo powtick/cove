@@ -16,4 +16,12 @@ struct SessionListSearchTests {
         search.finish(opening: selected)
         #expect(search.result == nil)
     }
+
+    @Test func spacesAloneSearchNothing() {
+        var search = SessionListSearch()
+        search.query = "  \n"
+        #expect(search.needle.isEmpty)
+        search.query = " harbor "
+        #expect(search.needle == "harbor")
+    }
 }
