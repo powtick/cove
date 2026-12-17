@@ -1,7 +1,7 @@
 {
   "version": 1,
   "topic": "session-list",
-  "description": "Multi-domain session list merging, grouping (domain + device + workspace -> worktree/branch -> session), ordering by opened_at / archived_at, empty worktrees, collapsed branch lead, and default expansion.",
+  "description": "Multi-domain session list merging, grouping (domain + device + workspace -> worktree/branch -> session), ordering by opened_at / archived_at, empty worktrees and the lead mark of a folded row.",
   "cases": [
     {
       "id": "multi-domain-grouping-and-opening-order",

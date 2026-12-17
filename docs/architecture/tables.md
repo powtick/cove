@@ -69,7 +69,7 @@ Replicate ABP's development SQLite structure (`abp/tools/dev/src/store/schema.ts
 
 #### `domain_profiles`: retained, unused
 
-Domains have no user profile any more, and no operation reads or writes this table. It stays until the next release drops it ([two-release rule](database.md#4-migrations-on-upgrade)): domain creation still writes one row from the creating system user's name so a hub rolled back to the previous release still finds it, and existing names and avatars are kept, not deleted.
+Domains have no user profile any more, and no operation reads or writes this table. It stays until the next release drops it ([two-release rule](database.md#4-migrations-on-upgrade)): domain creation still writes one row, the domain's name as its placeholder name, so a hub rolled back to the previous release still finds it, and existing names and avatars are kept, not deleted.
 
 | Column | Type | Constraint |
 |---|---|---|
