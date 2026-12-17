@@ -325,18 +325,32 @@ public enum ItemBody: Codable, Hashable, Sendable {
     public struct AgentMessage: Codable, Hashable, Sendable {
         /// Markdown.
         public var text: String
+        /// An async message is delivered during work and never ends the turn. Open enum: unknown
+        /// values must be accepted and kept. Values starting with `_` are reserved for extensions.
+        public var delivery: ItemBody.AgentMessage.Delivery?
+        /// Non-blocking questions on an async message, answered through ordinary input.
+        public var questions: [ItemBody.AgentMessage.QuestionMessage]?
         /// Progress notes or the final answer. Absent when the agent does not tell them apart. Open
         /// enum: unknown values must be accepted and kept. Values starting with `_` are reserved
         /// for extensions.
         public var phase: ItemBody.AgentMessage.Phase?
 
-        public init(text: String, phase: ItemBody.AgentMessage.Phase? = nil) {
+        public init(
+            text: String,
+            delivery: ItemBody.AgentMessage.Delivery? = nil,
+            questions: [ItemBody.AgentMessage.QuestionMessage]? = nil,
+            phase: ItemBody.AgentMessage.Phase? = nil
+        ) {
             self.text = text
+            self.delivery = delivery
+            self.questions = questions
             self.phase = phase
         }
 
         private enum CodingKeys: String, CodingKey {
             case text
+            case delivery
+            case questions
             case phase
             case _tag = "type"
         }
@@ -344,6 +358,8 @@ public enum ItemBody: Codable, Hashable, Sendable {
         public init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.text = try c.decode(String.self, forKey: .text)
+            self.delivery = try c.decodeIfPresent(ItemBody.AgentMessage.Delivery.self, forKey: .delivery)
+            self.questions = try c.decodeIfPresent([ItemBody.AgentMessage.QuestionMessage].self, forKey: .questions)
             self.phase = try c.decodeIfPresent(ItemBody.AgentMessage.Phase.self, forKey: .phase)
         }
 
@@ -351,7 +367,73 @@ public enum ItemBody: Codable, Hashable, Sendable {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode("agent_message", forKey: ._tag)
             try c.encode(self.text, forKey: .text)
+            try c.encodeIfPresent(self.delivery, forKey: .delivery)
+            try c.encodeIfPresent(self.questions, forKey: .questions)
             try c.encodeIfPresent(self.phase, forKey: .phase)
+        }
+
+        /// An async message is delivered during work and never ends the turn. Open enum: unknown
+        /// values must be accepted and kept. Values starting with `_` are reserved for extensions.
+        public struct Delivery: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
+            public var rawValue: String
+
+            public init(rawValue: String) {
+                self.rawValue = rawValue
+            }
+
+            public init(stringLiteral value: String) {
+                self.rawValue = value
+            }
+
+            public init(from decoder: any Decoder) throws {
+                self.rawValue = try decoder.singleValueContainer().decode(String.self)
+            }
+
+            public func encode(to encoder: any Encoder) throws {
+                var c = encoder.singleValueContainer()
+                try c.encode(rawValue)
+            }
+
+            public var description: String { rawValue }
+
+            /// `async`
+            public static let async = Delivery(rawValue: "async")
+
+            /// The values this version knows.
+            public static let knownValues: [Delivery] = [.async]
+
+            /// Whether this version knows the value.
+            public var isKnown: Bool { Self.knownValues.contains(self) }
+        }
+
+        public struct QuestionMessage: Codable, Hashable, Sendable {
+            /// The question as displayed to the user.
+            public var title: String
+            /// Suggested answers. Free text is always allowed.
+            public var options: [String]?
+
+            public init(title: String, options: [String]? = nil) {
+                self.title = title
+                self.options = options
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case title
+                case options
+            }
+
+            public init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                self.title = try c.decode(String.self, forKey: .title)
+                self.options = try c.decodeIfPresent([String].self, forKey: .options)
+                if self.title.utf16.count < 1 { throw schemaViolation("title must have at least 1 characters", at: c.codingPath + [CodingKeys.title]) }
+            }
+
+            public func encode(to encoder: any Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(self.title, forKey: .title)
+                try c.encodeIfPresent(self.options, forKey: .options)
+            }
         }
 
         /// Progress notes or the final answer. Absent when the agent does not tell them apart. Open

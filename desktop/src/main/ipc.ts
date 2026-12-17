@@ -44,6 +44,17 @@ const SaveSchema = DownloadSchema.pick({ hub_id: true, ref: true }).extend({
 const SendSchema = z.tuple([HubId, z.int().positive(), z.instanceof(Uint8Array)]);
 const AddrsSchema = z.tuple([HubId, Addrs]);
 const PushSchema = z.tuple([HubId, z.boolean(), PushTimingSchema]);
+const LocalNoticeSchema = z.object({
+  id: z.string().min(1).max(300),
+  hub_id: HubId,
+  session: z.string().min(1).max(200),
+  title: z.string().max(300),
+  device: z.string().max(200),
+  agent: z.string().max(100).optional(),
+  body: z.string().min(1).max(500),
+  sound: z.boolean(),
+});
+const LocalWithdrawSchema = z.array(z.string().min(1).max(300)).max(200);
 const ClosingSchema = z.tuple([HubId, z.int().positive(), z.string().min(1).max(100)]);
 const DropSchema = z.tuple([HubId, z.int().positive()]);
 
@@ -61,6 +72,8 @@ export const HUB_CHANNELS = [
   CHANNEL.hubSend,
   CHANNEL.hubAddrs,
   CHANNEL.hubPush,
+  CHANNEL.hubLocalNoticeShow,
+  CHANNEL.hubLocalNoticeWithdraw,
   CHANNEL.hubClosing,
   CHANNEL.hubDrop,
 ] as const;
@@ -149,6 +162,17 @@ export function handleHubIpc(
   post(CHANNEL.hubPush, (args) => {
     const p = PushSchema.safeParse(args);
     if (p.success) hub.setPush(...p.data);
+  });
+  post(CHANNEL.hubLocalNoticeShow, ([notice]) => {
+    const p = LocalNoticeSchema.safeParse(notice);
+    if (p.success) {
+      const { agent, ...rest } = p.data;
+      hub.showLocalNotice(agent !== undefined ? { ...rest, agent } : rest);
+    }
+  });
+  post(CHANNEL.hubLocalNoticeWithdraw, ([ids]) => {
+    const p = LocalWithdrawSchema.safeParse(ids);
+    if (p.success) hub.withdrawLocalNotices(p.data);
   });
   post(CHANNEL.hubClosing, (args) => {
     const p = ClosingSchema.safeParse(args);

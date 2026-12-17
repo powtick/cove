@@ -40,6 +40,8 @@ public final class SessionDetailModel: AttachmentComposer {
     public internal(set) var turns: [TimelineTurn] = []
     public internal(set) var sendingMessages: [SendingMessageProjection] = []
     public internal(set) var pendingCard: PendingInteractionCard?
+    public internal(set) var stepChecklist: StepChecklistProjection?
+    public internal(set) var asyncQuestions: [TimelineAsyncMessage] = []
     public internal(set) var queuedInputs: [QueuedInputProjection] = []
     public internal(set) var canResumeFirstQueuedInput = false
     public internal(set) var latestSentInputID: String?
@@ -64,6 +66,17 @@ public final class SessionDetailModel: AttachmentComposer {
     @ObservationIgnored public var readingPosition: SessionReadingPosition?
     public var expandedSteps: Set<String> = []
     public var expandedTurns: Set<String> = []
+    /// Non-blocking async reply & question state, strictly separate from `draftText`.
+    public var asyncReplyTarget: TimelineAsyncMessage?
+    public var asyncReplyDrafts: [String: String] = [:]
+    public var asyncQuestionDrafts: [String: AsyncQuestionDraft] = [:]
+    public var dismissedAsyncQuestions: Set<String> = []
+    public internal(set) var submittingAsyncItems: Set<String> = []
+    public internal(set) var asyncErrors: [String: String] = [:]
+    var asyncAttempts: [String: Int] = [:]
+    var syncedAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
+    public internal(set) var localAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
+
     public var activePreview: HistoryActionPreview?
     /// The rewind preview's “Undo file changes too” switch; on by default when the agent can put files back.
     public var rewindRestoresFiles = false
@@ -108,6 +121,8 @@ public final class SessionDetailModel: AttachmentComposer {
     /// The silent period ended with messages held and one more connection attempt is under way.
     internal var heldLastTry = false
     let noticeGate = ComposerNoticeGate()
+    @ObservationIgnored var onLocalSendFailed: ((String, String) -> Void)?
+    @ObservationIgnored var onLocalSendCleared: ((String) -> Void)?
 
     internal struct HeldMessage {
         let bubble: SendingMessageProjection
@@ -300,6 +315,7 @@ public final class SessionDetailModel: AttachmentComposer {
             switches.messageIDs = messages
             for input in snapshot.inputs { switches.merge(input.ext, inputID: input.id) }
             let settled = tracked.union(confirmed)
+            for id in unsent.keys where settled.contains(id) { onLocalSendCleared?(id) }
             localSendingMessages.removeAll { settled.contains($0.id) }
             localQueue.removeAll { settled.contains($0.bubble.id) }
             heldMessages.removeAll { settled.contains($0.bubble.id) }
@@ -347,6 +363,11 @@ public final class SessionDetailModel: AttachmentComposer {
         projectSwitches(reposition: !switches.receipts.isEmpty)
         sendingMessages = projected.sendingMessages
         pendingCard = synced ? projected.pendingCard : nil
+        stepChecklist = projected.stepChecklist
+        asyncQuestions = projected.asyncQuestions
+        if synced {
+            reconcileAsyncReplies(projected.asyncReplies)
+        }
         answers.reconcile(pendingCard)
         if failure?.action == .answer && answerFailure == nil { failure = nil }
         queuedInputs = synced ? projected.queuedInputs : []
@@ -411,6 +432,10 @@ public final class SessionDetailModel: AttachmentComposer {
 
     private func handleABPOutput(_ output: ClientOutput) async {
         switch output {
+        case .inputClosed(let sid, let input) where sid == sessionID:
+            if let target = SessionProjector.asyncReplyTarget(ext: input.ext) {
+                closeAsyncInput(input.id, for: target, cancelled: input.state == .cancelled)
+            }
         case .sessionChanged(let sid) where sid == sessionID:
             // A fresh snapshot is ready immediately. Replay waits for session/synced.
             if header.isCached {

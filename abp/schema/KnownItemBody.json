@@ -76,6 +76,37 @@
           "type": "string",
           "description": "Markdown."
         },
+        "delivery": {
+          "type": "string",
+          "description": "An async message is delivered during work and never ends the turn. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+          "examples": [
+            "async"
+          ]
+        },
+        "questions": {
+          "description": "Non-blocking questions on an async message, answered through ordinary input.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The question as displayed to the user."
+              },
+              "options": {
+                "description": "Suggested answers. Free text is always allowed.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "title"
+            ]
+          }
+        },
         "phase": {
           "type": "string",
           "description": "Progress notes or the final answer. Absent when the agent does not tell them apart. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",

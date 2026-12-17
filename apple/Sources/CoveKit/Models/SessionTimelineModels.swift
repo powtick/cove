@@ -76,16 +76,65 @@ public struct TimelineDiff: Identifiable, Hashable, Sendable {
 
 /// One todo checklist row rendered inside a tool call or session state.
 public struct TimelineTodoEntry: Identifiable, Hashable, Sendable {
+    public enum Status: String, Hashable, Sendable {
+        case pending
+        case inProgress
+        case completed
+        case failed
+        case skipped
+        case cancelled
+
+        public var isActive: Bool { self == .pending || self == .inProgress }
+    }
+
     public let id: String
     public let text: String
-    public let completed: Bool
-    public let inProgress: Bool
+    public let status: Status
+    public let activeText: String?
+
+    public var completed: Bool { status == .completed }
+    public var inProgress: Bool { status == .inProgress }
+
+    public init(id: String, text: String, status: Status, activeText: String? = nil) {
+        self.id = id
+        self.text = text
+        self.status = status
+        self.activeText = activeText
+    }
 
     public init(id: String, text: String, completed: Bool, inProgress: Bool = false) {
         self.id = id
         self.text = text
-        self.completed = completed
-        self.inProgress = inProgress
+        self.status = completed ? .completed : (inProgress ? .inProgress : .pending)
+        self.activeText = nil
+    }
+}
+
+/// Latest active step checklist docked above the composer, independent of timeline pagination and plan approval.
+public struct StepChecklistProjection: Hashable, Sendable {
+    public let itemID: String
+    public let turnID: String?
+    public let entries: [TimelineTodoEntry]
+    public let completedCount: Int
+    public let currentIndex: Int
+
+    public var totalCount: Int { entries.count }
+    public var currentTitle: String {
+        entries.indices.contains(currentIndex) ? entries[currentIndex].text : ""
+    }
+
+    public init(
+        itemID: String,
+        turnID: String?,
+        entries: [TimelineTodoEntry],
+        completedCount: Int,
+        currentIndex: Int
+    ) {
+        self.itemID = itemID
+        self.turnID = turnID
+        self.entries = entries
+        self.completedCount = completedCount
+        self.currentIndex = currentIndex
     }
 }
 
@@ -178,6 +227,7 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
         case fetch
         case mcp
         case task
+        case todo
         case other
     }
 
@@ -193,10 +243,12 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
     public let callID: String
     public let waitingForAnswer: Bool
     public internal(set) var backgroundID: String?
-    public var staysVisible: Bool { backgroundID != nil || status == .failed || status == .pending || waitingForAnswer }
+    /// Only still-actionable calls (background cards and pending approvals) stay visible outside a folded turn.
+    public var staysVisible: Bool { backgroundID != nil || status == .pending || waitingForAnswer }
     public let kind: Kind
     public let title: String
     public let status: Status
+    public let startedAtISO: String?
     public let durationMs: Int?
     public let addedCount: Int
     public let removedCount: Int
@@ -208,6 +260,7 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
         kind: Kind,
         title: String,
         status: Status,
+        startedAtISO: String? = nil,
         durationMs: Int? = nil,
         addedCount: Int = 0,
         removedCount: Int = 0,
@@ -219,6 +272,7 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
         self.kind = kind
         self.title = title
         self.status = status
+        self.startedAtISO = startedAtISO
         self.durationMs = durationMs
         self.addedCount = addedCount
         self.removedCount = removedCount
@@ -283,7 +337,9 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
     )
     case commentary(id: String, text: String, isStreaming: Bool)
     case agentMessage(id: String, text: String, isStreaming: Bool)
-    case reasoning(id: String, text: String, durationMs: Int?)
+    case asyncMessage(TimelineAsyncMessage, isStreaming: Bool)
+    case reasoning(
+        id: String, text: String, isSummary: Bool, durationMs: Int?, isStreaming: Bool, startedAtISO: String?)
     case created(SessionCreation)
     case toolCall(TimelineToolCall)
     case planDocument(id: String, title: String, markdown: String, revised: Bool)
@@ -296,12 +352,13 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
         case .userMessage(let id, _, _, _, _),
             .agentMessage(let id, _, _),
             .commentary(let id, _, _),
-            .reasoning(let id, _, _),
+            .reasoning(let id, _, _, _, _, _),
             .planDocument(let id, _, _, _),
             .slashBanner(let id, _, _, _),
             .error(let id, _, _):
             return id
         case .created(let creation): return "created-\(creation.peer.id)"
+        case .asyncMessage(let message, _): return message.id
         case .toolCall(let call):
             return call.id
         case .receipt(let receipt):
@@ -333,7 +390,36 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
     public let interruptionRequested: Bool
     public let interruptedBy: SessionPeer?
     public let activity: TurnActivity?
+    public let hasOpenInteraction: Bool
+    /// Terminal failed turn without an inline `.error` item or matching tail error card; shown outside the fold.
+    public let turnFailure: TimelineTurnFailure?
     public var interruptionUnconfirmed: Bool { status == .unknown && interruptionRequested }
+
+    /// True only when the turn reached a real terminal state with no open interactions.
+    public var isTerminal: Bool {
+        guard !hasOpenInteraction else { return false }
+        switch status {
+        case .completed, .interrupted, .failed: return true
+        case .unknown: return endedAtISO != nil
+        case .running: return false
+        }
+    }
+
+    /// True when the chronological stream already displays an active running tool call, thinking line, or live text.
+    public var hasInlineRunningWork: Bool {
+        items.contains { item in
+            switch item {
+            case .toolCall(let call):
+                return call.status == .running && !call.waitingForAnswer
+            case .commentary(_, _, let streaming), .agentMessage(_, _, let streaming):
+                return streaming
+            case .reasoning(_, _, _, let durationMs, let streaming, _):
+                return streaming || (!isTerminal && durationMs == nil)
+            default:
+                return false
+            }
+        }
+    }
 
     public init(
         id: String,
@@ -346,7 +432,10 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         items: [TimelineItem],
         hasUserMessage: Bool = false,
         interruptionRequested: Bool = false,
-        interruptedBy: SessionPeer? = nil, activity: TurnActivity? = nil
+        interruptedBy: SessionPeer? = nil,
+        activity: TurnActivity? = nil,
+        hasOpenInteraction: Bool = false,
+        turnFailure: TimelineTurnFailure? = nil
     ) {
         self.id = id
         self.inputID = inputID
@@ -360,12 +449,14 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         self.interruptionRequested = interruptionRequested
         self.interruptedBy = interruptedBy
         self.activity = activity
+        self.hasOpenInteraction = hasOpenInteraction
+        self.turnFailure = turnFailure
     }
 
-    /// The turn still being written: the last one while the agent works, until that turn ends. A turn that has ended
-    /// stays folded while the next message is still on its way.
+    /// The turn still being written: stays live until it reaches a real terminal state with no open interactions,
+    /// even while waiting on a card or reconnecting. A terminal turn stays folded while the next message is on its way.
     public static func liveID(in turns: [TimelineTurn], isWorking: Bool) -> String? {
-        guard isWorking, let last = turns.last, last.endedAtISO == nil else { return nil }
+        guard let last = turns.last, !last.isTerminal else { return nil }
         return last.id
     }
 
@@ -375,61 +466,5 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
             guard case .error(_, let itemName, let itemMessage) = item else { return false }
             return message.isEmpty ? (itemMessage.isEmpty && itemName == name) : itemMessage == message
         }
-    }
-}
-
-/// User message currently being delivered to the agent (or waiting on initial session startup),
-/// rendered directly in the conversation timeline rather than stacked in the composer queue strip.
-public struct SendingMessageProjection: Identifiable, Hashable, Sendable {
-    public static func scrollID(for id: String) -> String { "input-\(id)" }
-    public var scrollID: String { Self.scrollID(for: id) }
-    public let id: String
-    public let text: String
-    public let attachments: [TimelineAttachment]
-    public let timestampISO: String
-    /// A retry is valid only for this version of the input holding up the queue.
-    public let retryRevision: Int?
-    public let failure: SessionFailure?
-
-    public init(
-        id: String,
-        text: String,
-        attachments: [TimelineAttachment] = [],
-        timestampISO: String = "",
-        retryRevision: Int? = nil,
-        failure: SessionFailure? = nil
-    ) {
-        self.id = id
-        self.text = text
-        self.attachments = attachments
-        self.timestampISO = timestampISO
-        self.retryRevision = retryRevision
-        self.failure = failure
-    }
-
-    public func withFailure(_ failure: SessionFailure?) -> SendingMessageProjection {
-        SendingMessageProjection(
-            id: id, text: text, attachments: attachments, timestampISO: timestampISO, retryRevision: retryRevision,
-            failure: failure)
-    }
-}
-
-/// Pending queued message rendered above the composer (`components.md` §7).
-public struct QueuedInputProjection: Identifiable, Hashable, Sendable {
-    public let id: String
-    public let text: String
-    public let attachmentCount: Int
-    public let canSteer: Bool
-
-    public init(
-        id: String,
-        text: String,
-        attachmentCount: Int = 0,
-        canSteer: Bool = false
-    ) {
-        self.id = id
-        self.text = text
-        self.attachmentCount = attachmentCount
-        self.canSteer = canSteer
     }
 }

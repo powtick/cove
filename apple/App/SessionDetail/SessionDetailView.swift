@@ -138,12 +138,14 @@ struct SessionDetailView: View {
         }
         .task(id: model.scopedID) {
             coordinator.appStore.activeSessionID = model.scopedID
+            coordinator.withdrawLocalSendNotices(for: model.scopedID)
             await model.subscribe()
         }
         .onChange(of: isSelected) {
             guard isSelected, let origin = peerOrigin else { return }
             peerOrigin = nil
             coordinator.appStore.activeSessionID = model.scopedID
+            coordinator.withdrawLocalSendNotices(for: model.scopedID)
             if origin.revision == model.notificationRevision { background.path = origin.agents }
         }
         .onChange(of: model.notificationRevision) {

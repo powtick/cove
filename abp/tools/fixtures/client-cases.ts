@@ -403,6 +403,35 @@ const cases: Case[] = [
     },
   },
   {
+    file: "closed-inputs.json",
+    description: "Only final failures and cancellations that remove a pending input report its outcome before the changed snapshot.",
+    steps: [
+      subscribe(),
+      snapshotResult(1, {
+        ...snapshot(1, 1),
+        inputs: [pendingInput("a", 1, "sending", { kind: "steer" }), pendingInput("b", 1, "queued")],
+      }),
+      {
+        do: "receive",
+        frames: [
+          event(2, { type: "input_updated", input: pendingInput("a", 1, "failed", { kind: "steer" }) }),
+          event(3, { type: "input_updated", input: pendingInput("a", 2, "failed", { kind: "steer" }) }),
+          event(3, { type: "input_updated", input: pendingInput("a", 2, "failed", { kind: "steer" }) }),
+          event(4, { type: "input_updated", input: pendingInput("b", 2, "failed", { retryable: true }) }),
+          event(5, { type: "input_updated", input: pendingInput("b", 3, "cancelled") }),
+        ],
+      },
+    ],
+    sessions: ["s1"],
+    check(outputs, engine) {
+      const changes = outputs[2]!;
+      assert(types(changes).join() === "session_changed,input_closed,session_changed,session_changed,input_closed,session_changed", "only removals close inputs");
+      assert(changes[1]?.type === "input_closed" && changes[1].input.state === "failed", "steer failed");
+      assert(changes[4]?.type === "input_closed" && changes[4].input.state === "cancelled", "prompt cancelled");
+      assert(engine.session("s1")!.inputs.length === 0, "both left the list");
+    },
+  },
+  {
     file: "terminal-channels.json",
     description:
       "terminal/attach and terminal/take_control name the terminal channel, also without a subscription; terminal/detach, session/unsubscribe and subscribing again without the terminal drop it.",

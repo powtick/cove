@@ -9,9 +9,11 @@ import type { ServiceSwitchReceipt, TerminalDisplay } from "@cove/backend/ops";
 import { retainMissing } from "@design/fixtures/background.js";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { runDetached } from "../../../shared/detached";
+import { handleClosedAsyncInput, reconcileAsyncSnapshot, useAsyncState } from "./async-replies";
 import type { HubData } from "./hub";
 import type { CoveError, DomainLink } from "./link";
 import { readSwitches } from "./switches";
+import { scoped } from "./view";
 
 /** How many turns a subscription starts with; older ones come a page at a time. */
 export const TAIL_TURNS = 20;
@@ -77,6 +79,7 @@ export class SessionFeed {
     this.#host = host;
     host.onDropped((hubId) => {
       this.#recent.delete(hubId);
+      useAsyncState.getState().clearDomain(hubId);
       if (this.store.getState().open?.hubId === hubId) this.#close(false);
     });
     host.store.subscribe((hub, previous) => {
@@ -188,6 +191,9 @@ export class SessionFeed {
     const open = this.store.getState().open;
     if (!open || open.hubId !== hubId) return;
     switch (output.type) {
+      case "input_closed":
+        if (output.session === open.id) handleClosedAsyncInput(scoped(hubId, output.session), output.input);
+        return;
       case "session_changed":
       case "synced":
       case "status":
@@ -408,6 +414,7 @@ export class SessionFeed {
     const prior = this.store.getState().snapshot;
     const state = prior?.cursor.epoch === snapshot.cursor.epoch ? retainMissing(snapshot.session.state, prior.session.state.background) : snapshot.session.state;
     const visible = state === snapshot.session.state ? snapshot : { ...snapshot, session: { ...snapshot.session, state } };
+    reconcileAsyncSnapshot(scoped(open.hubId, open.id), visible);
     this.#set({ snapshot: visible, status, streams, phase: "live", error: undefined });
   }
 }

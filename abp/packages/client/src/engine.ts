@@ -12,6 +12,7 @@ import {
   type InitializeResult,
   InitializeResultSchema,
   ItemStreamSchema,
+  inputFinal,
   isExtensionMethod,
   type JsonObject,
   type JsonValue,
@@ -20,6 +21,7 @@ import {
   mergeStatus,
   NOTIFICATIONS,
   ok,
+  type PendingInput,
   type ResetReason,
   type Result,
   SessionResetSchema,
@@ -74,6 +76,7 @@ export interface ClientConfig {
  * - `send`: write these bytes to the transport (`request` is set when they carry a request);
  * - `response`: a request was answered;
  * - `timed_out`: a request was not answered in time; a late response is ignored;
+ * - `input_closed`: a failed or cancelled input left the pending list without a delivered message;
  * - `session_changed`: read the new state with {@link ClientEngine.session};
  * - `resync`: subscribe to the session again: with `after` (missed events)
  *   or without (a new snapshot: the epoch changed, the bridge reset it);
@@ -92,6 +95,7 @@ export type ClientOutput =
   | { readonly type: "send"; readonly request?: RequestId; readonly bytes: Uint8Array }
   | { readonly type: "response"; readonly request: RequestId; readonly outcome: Result<JsonValue, ErrorObject> }
   | { readonly type: "timed_out"; readonly request: RequestId }
+  | { readonly type: "input_closed"; readonly session: string; readonly input: PendingInput }
   | { readonly type: "session_changed"; readonly session: string }
   | { readonly type: "resync"; readonly session: string; readonly reason: ResetReason; readonly after?: Cursor }
   | { readonly type: "synced"; readonly session: string }
@@ -543,10 +547,13 @@ export class ClientEngine {
     if (!state || state.stale) return; // no snapshot, or waiting for a new one
     // The event as a known one, parsed once for the reducer and here.
     const e = knownEvent(envelope.event);
+    const closed = e?.type === "input_updated" && e.input.state !== "delivered" && inputFinal(e.input.state, e.input.retryable) ? e.input : undefined;
+    const pending = closed && state.draft.input(closed.id);
     const result = state.draft.apply(envelope, { known: e });
     switch (result.kind) {
       case "applied": {
         if (e && (e.type === "item_updated" || e.type === "item_added") && state.streams.delete(e.item.id)) out.push({ type: "stream", session: envelope.session, item: e.item.id });
+        if (closed && pending && pending.rev < closed.rev) out.push({ type: "input_closed", session: envelope.session, input: closed });
         out.push({ type: "session_changed", session: envelope.session });
         return;
       }

@@ -274,20 +274,42 @@ export async function renameSessionOnHub(sessionKey: string, title: string): Pro
 
 const closing = new Set<string>();
 
+export type CloseOutcome = "accepted" | "unknown" | "failed" | "skipped";
+
+export interface CloseSessionOptions {
+  /** Whether the store is still waiting on this close (false once the list already confirmed archiving). */
+  readonly isStillClosing?: () => boolean;
+  /** Runs synchronously before recording a failure or `result_unknown` so the close state stays aligned. */
+  readonly onFailed?: () => void;
+  /** Runs when `_cove/request/get` later confirms a `result_unknown` close finished. */
+  readonly onReconciledDone?: () => void;
+}
+
 /** Closes (archives) a live session on the hub without confirmation (`session/close`). */
-export async function closeSessionOnHub(sessionKey: string): Promise<boolean> {
-  if (!live || closing.has(sessionKey)) return false;
+export async function closeSessionOnHub(sessionKey: string, options: CloseSessionOptions = {}): Promise<CloseOutcome> {
+  if (!live || closing.has(sessionKey)) return "skipped";
   const parsed = unscoped(sessionKey);
-  if (!parsed) return false;
+  if (!parsed) return "skipped";
   useOpsState.getState().clearError(sessionKey);
+  useOpsState.getState().clearUnknown(sessionKey);
   const key = crypto.randomUUID();
   closing.add(sessionKey);
   try {
     await closeSession(live, sessionKey, { idempotencyKey: key });
-    return true;
+    return "accepted";
   } catch (error) {
-    recordWriteFailure(sessionKey, { hubId: parsed.hub, op: "session/close", error, requestId: key });
-    return false;
+    // If the session list already confirmed archiving before the RPC settled, do not record a stale failure.
+    if (options.isStillClosing && !options.isStillClosing()) return "accepted";
+    options.onFailed?.();
+    const reqId = unknownRequestId(error, key);
+    recordWriteFailure(sessionKey, {
+      hubId: parsed.hub,
+      op: "session/close",
+      error,
+      requestId: key,
+      ...(options.onReconciledDone ? { onDone: () => options.onReconciledDone?.() } : {}),
+    });
+    return reqId ? "unknown" : "failed";
   } finally {
     closing.delete(sessionKey);
   }

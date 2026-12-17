@@ -78,7 +78,7 @@ extension SessionDetailModel {
 
     /// Restarts only the queue; the hub never resends an input of unknown delivery.
     public func resumeQueue() async {
-        guard header.canSendPrompt, header.capabilities.canEditQueue, header.queuePause == .paused,
+        guard header.canSendPrompt, header.capabilities.canResumeQueue, header.queuePause == .paused,
             !awaitingResend
         else { return }
         failure = nil

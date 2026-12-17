@@ -30,6 +30,8 @@ The Swift client has the same measurement of a client, `TimelineCostTests` in `s
 
 ## Fixture and client case generators
 
+The [closed input case](../spec/client-cases/closed-inputs.json) covers a failed steer, a retryable prompt, cancellation and duplicate events.
+
 The [background delivery case](../spec/client-cases/background-deliveries.json) exercises a schedule wake followed by a monitor event in the same turn. Both client engines read the task and child indexes with no prior turns loaded.
 
 Both generators write files into the repository and are run by hand after a change that alters their output; commit what they write.

@@ -1,9 +1,8 @@
-import { type EventEnvelope, type Interaction, knownEvent, type Turn } from "@agent-bridge/protocol";
-import { taskFailed } from "../../../ops/background.js";
+import { type EventEnvelope, type Interaction, isJsonObject, knownEvent, type PendingInput, type Turn } from "@agent-bridge/protocol";
+import { COVE_EXT } from "../../../ops/types/session.js";
 import { NOTIFY_PREVIEW_MAX_CHARS, PUSH_ESCALATE_MS } from "../../../shared/constants.js";
 import type { PushKind, PushLocation } from "../../../shared/schemas/push.js";
 import { type Notice, occurrenceReceipt, type Target } from "../../db/repos/notification-model.js";
-
 import type { NoticeDelivery, Recipient, SessionInfo } from "../../db/repos/notifications.js";
 
 export function newestNotices(notices: Notice[], retired: Set<string>): Notice[] {
@@ -40,18 +39,22 @@ export function replyTurn(env: EventEnvelope): string | undefined {
   const event = knownEvent(env.event);
   if (event?.type !== type) return undefined;
   const { item } = event;
-  return item.final && !item.parent && item.actor.kind !== "subagent" && item.body.type === "agent_message" ? item.turn : undefined;
+  if (!item.final || item.hidden || item.parent || item.actor.kind === "subagent") return undefined;
+  const { body } = item;
+  return body.type === "agent_message" && body.delivery !== "async" && body.phase !== "commentary" ? item.turn : undefined;
 }
 
 function isNoticeEvent(type: string): boolean {
-  return type === "interaction_opened" || type === "interaction_updated" || type === "turn_updated";
+  return type === "input_updated" || type === "interaction_opened" || type === "interaction_updated" || type === "turn_updated";
 }
 
 export function relevant(env: EventEnvelope): boolean {
-  if (env.event.type !== "session_updated") return isNoticeEvent(env.event.type) || replyTurn(env) !== undefined;
-  const event = knownEvent(env.event);
-  const state = event?.type === "session_updated" ? event.patch.state : undefined;
-  return !!(state?.background?.ended?.some(taskFailed) || state?.subagents?.some((a) => a.status === "failed"));
+  return isNoticeEvent(env.event.type) || replyTurn(env) !== undefined;
+}
+
+function userInput(input: PendingInput): boolean {
+  const stamp = input.ext?.[COVE_EXT];
+  return isJsonObject(stamp) && isJsonObject(stamp.from) && stamp.from.kind === "device";
 }
 
 const pendingKinds = new Set(["permission", "question", "form", "dialog", "plan_approval"]);
@@ -62,18 +65,38 @@ function cardPreview(card: Interaction): string | undefined {
 }
 
 function turnKind(turn: Turn): PushKind | undefined {
-  if (turn.status === "completed") return turn.wake ? undefined : "done";
-  if (turn.status === "failed" || (turn.status === "interrupted" && turn.stop_reason !== "cancelled")) return "error";
+  if (turn.wake || turn.initiator.kind === "subagent") return undefined;
+  if (turn.status === "completed") return "done";
+  if (turn.stop_reason === "cancelled") return undefined;
+  if (turn.status === "failed" || (turn.status === "interrupted" && (turn.error || turn.stop_reason === "error"))) return "error";
   return undefined;
 }
 
-export function noticeOf(domain: string, env: EventEnvelope, identify: (location: PushLocation, kind: PushKind) => Pick<Notice, "key" | "id">): Notice | undefined {
+export function noticeOf(
+  domain: string,
+  env: EventEnvelope,
+  identify: (location: PushLocation, kind: PushKind) => Pick<Notice, "key" | "id">,
+  inputRequest: (id: string) => string,
+): Notice | undefined {
   if (!isNoticeEvent(env.event.type)) return undefined;
   const event = knownEvent(env.event);
   const make = (request: string, occurrence: string, kind: PushKind) => {
     const location = { domain, session: env.session, request, occurrence };
     return { ...location, kind, ...identify(location, kind) };
   };
+  if (event?.type === "input_updated") {
+    const { input } = event;
+    // A retry withdraws an earlier alert. Only a confirmed failure can open one.
+    const closed = input.state !== "failed";
+    if ((closed && input.rev === 1) || !userInput(input)) return undefined;
+    return {
+      ...make(inputRequest(input.id), input.created_at, "error"),
+      revision: input.rev,
+      closed,
+      event_at: input.updated_at,
+      preview: closed ? undefined : preview(input.error?.message),
+    };
+  }
   if (event?.type === "turn_updated") {
     const turn = event.turn;
     const kind = turnKind(turn);

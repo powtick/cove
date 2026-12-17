@@ -314,14 +314,15 @@ struct BackgroundTests {
         #expect(agy.count == 3)
     }
 
-    @Test func failuresAndPermissionsNotifyOnceWithoutRedSession() throws {
+    @Test func failuresStayOnTheToolAndOnlyRequestsNotifyOnce() throws {
         var snap = try sample()
         snap.interactions = []
         snap.state.activity = .idle
         var work = SessionBackground(snapshot: snap)
         let nested = try #require(snap.state.background?.tasks?.firstIndex { $0.id == "nested" })
         snap.state.background?.tasks?[nested].exitCode = 1
-        #expect(work.apply(snap).map(\.item) == ["nested"])
+        #expect(work.apply(snap).isEmpty)
+        #expect(work["nested"]?.dot == .error)
         #expect(work["review"]?.dot == .error)
         #expect(work.apply(snap).isEmpty)
         #expect(

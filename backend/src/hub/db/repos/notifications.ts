@@ -51,6 +51,7 @@ export async function turnReplies(db: SqlRunner, session: string, epoch: number,
     `select distinct on (turn) turn, left(abp_projection(item)->'body'->>'text', $4) as reply from abp_items
      where session=$2 and epoch=$3 and turn in ${IDS} and abp_projection(item)->'body'->>'type'='agent_message'
      and abp_projection(item)->>'parent' is null and abp_projection(item)->'actor'->>'kind' is distinct from 'subagent'
+     and abp_projection(item)->'body'->>'delivery' is distinct from 'async'
      and abp_projection(item)->'body'->>'phase' is distinct from 'commentary' and abp_projection(item)->>'hidden' is distinct from 'true'
      and length(trim(abp_projection(item)->'body'->>'text'))>0 order by turn,pos desc,seq_id desc`,
     [idList(turns), session, epoch, NOTIFY_PREVIEW_MAX_CHARS],

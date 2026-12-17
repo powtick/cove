@@ -215,7 +215,7 @@
       {
         "capability": "session.todos@1",
         "reasons": [
-          "not_supported_by_agent"
+          "condition_failed"
         ]
       },
       {
@@ -608,7 +608,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           9
@@ -643,7 +643,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           14,
@@ -681,7 +681,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           20,
@@ -719,7 +719,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           26,
@@ -746,7 +746,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.5",
+        "decoder_version": "1.1.6",
         "channel": "transcript",
         "records": [
           32

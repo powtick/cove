@@ -8,7 +8,7 @@ import type { Posted } from "@cove/backend/ops";
 import * as z from "zod";
 import { fill } from "../../../design/strings/format.js";
 import { knownAgent } from "../shared/agents";
-import type { NoticeTarget } from "../shared/bridge";
+import type { LocalSendNotice, NoticeTarget } from "../shared/bridge";
 import icons from "../shared/notice-icons.json";
 import { firstSentence, type NoticeStrings, pendingText } from "../shared/notice-text";
 import type { ListFile } from "./domains";
@@ -55,17 +55,22 @@ function readShown(text: string | null): Map<string, Set<string>> {
   }
 }
 
+/** Whether a hub push item is a background/subagent error that must never produce a failure alert. */
+function isBackgroundError(item: Posted): boolean {
+  return item.kind === "error" && item.background !== undefined;
+}
+
 /** Both sync and posted use the same text, including silent replacements of a completed turn. */
 export function noticeText(item: Posted, strings: NoticeStrings): { title: string; body: string } {
   const title = fill(strings.notify.title, { session: item.title, machine: item.device });
   const preview = item.preview?.trim();
   if (item.kind === "done") return { title, body: preview ? firstSentence(preview) : strings.settings.notify.done };
   if (item.kind === "error") {
-    if (preview && item.background) return { title, body: fill(strings.background.wake.taskFailed, { label: preview }) };
     const line = preview?.split("\n", 1)[0]?.trim();
-    // Posted.preview carries turn.error.message, including this exit message from the ABP bridge (engine.ts).
+    // An agent exit can reject a message before it reaches any turn.
+    if (/^input:[0-9a-f]{64}$/.test(item.request ?? "") && (!line || line === "the agent exited")) return { title, body: strings.errors.sendFailed };
     if (line === "the agent exited") return { title, body: strings.notify.agentExited };
-    return { title, body: line || strings.settings.notify.error };
+    return { title, body: line || strings.errors.turnFailed };
   }
   return { title, body: pendingText(strings, item.interaction_kind, preview) };
 }
@@ -74,6 +79,8 @@ export class NoticeBoard {
   readonly #o: NoticeBoardOptions;
   /** The ids each domain has on this computer. */
   readonly #shown: Map<string, Set<string>>;
+  /** In-memory local send-failure notices raised by this client before bridge acceptance, by hub id. */
+  readonly #local = new Map<string, Set<string>>();
 
   constructor(options: NoticeBoardOptions) {
     this.#o = options;
@@ -82,10 +89,11 @@ export class NoticeBoard {
 
   /** What `hubId`'s hub has up for this computer right now: the rest goes, and only the new ones show. */
   sync(hubId: string, items: readonly Posted[]): void {
+    const visible = items.filter((item) => !isBackgroundError(item));
     const shown = this.#ids(hubId);
-    const now = new Set(items.map((i) => i.id));
+    const now = new Set(visible.map((i) => i.id));
     for (const id of shown) if (!now.has(id)) this.#o.os.remove(id);
-    for (const item of items) {
+    for (const item of visible) {
       if (shown.has(item.id)) this.#o.os.adopt(item.id, this.#opener(hubId, item));
       else this.#show(hubId, item, !item.sound);
     }
@@ -93,6 +101,7 @@ export class NoticeBoard {
   }
 
   posted(hubId: string, item: Posted): void {
+    if (isBackgroundError(item)) return;
     const shown = this.#ids(hubId);
     const again = shown.has(item.id);
     if (item.previous_id !== undefined && item.previous_id !== item.id) {
@@ -103,6 +112,34 @@ export class NoticeBoard {
     this.#show(hubId, item, again || item.previous_id !== undefined || !item.sound);
     shown.add(item.id);
     this.#set(hubId, shown);
+  }
+
+  /** Shows a local send-failure notification once per id; clicking opens its session. */
+  showLocal(notice: LocalSendNotice): void {
+    let ids = this.#local.get(notice.hub_id);
+    if (ids?.has(notice.id)) return;
+    if (!ids) {
+      ids = new Set();
+      this.#local.set(notice.hub_id, ids);
+    }
+    ids.add(notice.id);
+    const strings = this.#o.strings();
+    const title = notice.device ? fill(strings.notify.title, { session: notice.title, machine: notice.device }) : notice.title;
+    const mark = knownAgent(notice.agent);
+    this.#o.os.show({ id: notice.id, group: notice.session, title, body: notice.body, silent: !notice.sound, ...(mark && { icon: icons.marks[mark] }) }, () =>
+      this.#o.open({ hub_id: notice.hub_id, session: notice.session }),
+    );
+  }
+
+  /** Withdraws previously posted local send-failure notifications. */
+  withdrawLocal(ids: readonly string[]): void {
+    for (const id of ids) {
+      for (const [hubId, set] of this.#local) {
+        if (!set.delete(id)) continue;
+        this.#o.os.remove(id);
+        if (set.size === 0) this.#local.delete(hubId);
+      }
+    }
   }
 
   withdrawn(hubId: string, ids: readonly string[]): void {
@@ -116,6 +153,11 @@ export class NoticeBoard {
 
   /** The domain left this App, or turned push off: every notification of it goes. */
   forget(hubId: string): void {
+    const local = this.#local.get(hubId);
+    if (local) {
+      for (const id of local) this.#o.os.remove(id);
+      this.#local.delete(hubId);
+    }
     const shown = this.#shown.get(hubId);
     if (!shown) return;
     for (const id of shown) this.#o.os.remove(id);

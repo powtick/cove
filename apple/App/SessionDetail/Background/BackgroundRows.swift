@@ -75,6 +75,7 @@ struct BackgroundRow: View {
         }
         .buttonStyle(card ? .coveInset(CoveTheme.Radius.card, selected: model.path.last == entry.id) : .coveListRow)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(entry.dot == .error ? Text("Failed") : Text(verbatim: ""))
         .accessibilityIdentifier("background.\(inList ? "row" : "card").\(entry.id)")
         if card {
             button.accessibilityLabel("Agent, \(entry.displayName), \(entry.accessibilityState)")
@@ -116,14 +117,15 @@ struct BackgroundRow: View {
 
 struct BackgroundTaskStatus: View {
     let entry: BackgroundEntry
+    var showsExitCode = false
 
     var body: some View {
         HStack(spacing: CoveTheme.Space.tight) {
             if entry.status == "cancelled" {
                 Text("Stopped")
                 Text(verbatim: "·")
-            } else if let exit = entry.task?.exitCode, exit != 0 {
-                Text("Exit code \(exit)").foregroundStyle(CoveTheme.Colors.err)
+            } else if showsExitCode, let exit = entry.task?.exitCode, exit != 0 {
+                Text("Exit code \(exit)")
                 Text(verbatim: "·")
             }
             BackgroundDuration(entry: entry)

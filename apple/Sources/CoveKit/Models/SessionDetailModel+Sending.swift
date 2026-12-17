@@ -94,12 +94,12 @@ extension SessionDetailModel {
             markUnsent(
                 bubble, retry: request,
                 failure: SessionFailure(action: .send, reason: .deviceOffline(machine: machine)),
-                originalAttachments: originalAttachments)
+                originalAttachments: originalAttachments, confirmedLocalFailure: true)
         case .appOutdated, .hubOutdated:
             publish(bubble)
             markUnsent(
                 bubble, retry: request, failure: SessionFailure(action: .send, reason: nil),
-                originalAttachments: originalAttachments)
+                originalAttachments: originalAttachments, confirmedLocalFailure: true)
         }
     }
 
@@ -110,7 +110,7 @@ extension SessionDetailModel {
 
     public func canResend(_ message: SendingMessageProjection) -> Bool {
         guard header.canSendPrompt, !isSending, message.failure != nil else { return false }
-        if message.retryRevision != nil { return header.capabilities.canEditQueue }
+        if message.retryRevision != nil { return header.capabilities.canResumeQueue }
         return unsent[message.id]?.retry != nil && header.queuePause != .awaitsResend
     }
 
@@ -122,6 +122,7 @@ extension SessionDetailModel {
     /// resume can retry it. The bridge decides whether it is safe to write to the terminal.
     public func resendUnsent(id inputID: String) async {
         guard let original = sendingMessages.first(where: { $0.id == inputID }), canResend(original) else { return }
+        onLocalSendCleared?(inputID)
         isSending = true
         await refreshFromClient()
         isSending = false
@@ -167,6 +168,7 @@ extension SessionDetailModel {
     /// Drops an unsent message; it was never delivered, so nothing goes to the hub.
     public func deleteUnsent(id inputID: String) {
         guard canDeleteUnsent(id: inputID) else { return }
+        onLocalSendCleared?(inputID)
         unsent[inputID] = nil
         localSendingMessages.removeAll { $0.id == inputID }
         sendingMessages.removeAll { $0.id == inputID }
@@ -187,6 +189,7 @@ extension SessionDetailModel {
         let target = change.map(composerConfig.modelLabel)
         do {
             let receipt: InputReceipt = try await client.callABP(request)
+            onLocalSendCleared?(bubble.id)
             switches.merge(receipt.ext, inputID: bubble.id)
             if let change {
                 draftText = ""
@@ -241,7 +244,8 @@ extension SessionDetailModel {
             markUnsent(
                 bubble, retry: SessionFailure.finalRejection(error) ? nil : request,
                 failure: SessionFailure(action: .send, error: error, machine: header.deviceName),
-                originalAttachments: originalAttachments)
+                originalAttachments: originalAttachments,
+                confirmedLocalFailure: LocalSendNotice.isConfirmedLocalFailure(error: error))
         }
     }
 
@@ -279,7 +283,7 @@ extension SessionDetailModel {
     /// Keep the original input and show the failure directly below it.
     func markUnsent(
         _ bubble: SendingMessageProjection, retry: Command?, failure: SessionFailure,
-        originalAttachments: [DraftAttachmentItem] = []
+        originalAttachments: [DraftAttachmentItem] = [], confirmedLocalFailure: Bool = false
     ) {
         localQueue.removeAll { $0.bubble.id == bubble.id }
         queuedInputs.removeAll { $0.id == bubble.id }
@@ -287,6 +291,7 @@ extension SessionDetailModel {
         unsent[bubble.id] = UnsentInput(retry: retry, originalAttachments: originalAttachments)
         replaceLocalSending(bubble.withFailure(failure))
         sendFailures += 1
+        if confirmedLocalFailure { onLocalSendFailed?(bubble.id, failure.sentence) }
     }
 
     func replaceLocalSending(_ bubble: SendingMessageProjection) {
@@ -300,6 +305,65 @@ extension SessionDetailModel {
         } else {
             sendingMessages.append(bubble)
         }
+    }
+
+    /// Sends a non-blocking reply or answer to an async agent message (`delivery == "async"`) without touching
+    /// the main composer draft (`draftText`). Uses `session/steer` when working + steering-capable (falling back
+    /// to `session/prompt`), tagged with `ext._cove_async.reply_to` for cross-client receipt deduplication.
+    @discardableResult
+    public func sendAsyncReply(to itemID: String, text: String) async -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, header.canComposePrompt, visibleComposerBlock == nil else { return false }
+        guard !submittingAsyncItems.contains(itemID), canAnswerAsync(itemID) else { return false }
+        submittingAsyncItems.insert(itemID)
+        asyncErrors[itemID] = nil
+        defer { submittingAsyncItems.remove(itemID) }
+
+        let inputID = nextAsyncInputID(for: itemID)
+        let parts: [InputPart] = [.text(trimmed)]
+        let ext = SessionProjector.asyncReplyExt(itemID: itemID)
+        let promptCommand = Command.sessionPrompt(
+            .init(session: sessionID, inputID: inputID, parts: parts, whenBusy: .queue, ext: ext))
+        let steerCommand = Command.sessionSteer(
+            .init(session: sessionID, inputID: inputID, parts: parts, ext: ext))
+
+        do {
+            let receipt: InputReceipt
+            if header.isWorking && header.capabilities.canSteer && header.queuePause == nil {
+                do {
+                    receipt = try await client.callABP(steerCommand)
+                } catch {
+                    guard Self.isSteerFallbackError(error) else { throw error }
+                    receipt = try await client.callABP(promptCommand)
+                }
+            } else {
+                receipt = try await client.callABP(promptCommand)
+            }
+            await refreshFromClient()
+            return receiveAsyncReply(receipt, for: itemID)
+        } catch {
+            await refreshFromClient()
+            if let receipt = Self.existingAsyncReceipt(error, id: inputID, target: itemID) {
+                return receiveAsyncReply(receipt, for: itemID)
+            }
+            guard inputID == nextAsyncInputID(for: itemID), canAnswerAsync(itemID) else { return false }
+            asyncErrors[itemID] = Self.isAsyncDeliveryUncertain(error) ? "unconfirmed" : error.localizedDescription
+            return false
+        }
+    }
+
+    nonisolated static func isAsyncDeliveryUncertain(_ error: any Error) -> Bool {
+        guard let error = error as? CoveCallError else { return false }
+        switch error {
+        case .timedOut, .disconnected, .decodingFailed: return true
+        case .rpc(let rpc): return ["result_unknown", "idempotency_mismatch", "timed_out"].contains(rpc.name ?? "")
+        default: return false
+        }
+    }
+
+    nonisolated static func isSteerFallbackError(_ error: any Error) -> Bool {
+        guard case CoveCallError.rpc(let rpc) = error, let name = rpc.name else { return false }
+        return ["not_working", "capability_missing", "method_not_found"].contains(name)
     }
 
 }

@@ -9,7 +9,29 @@ import type { Agent, Lang, Session } from "./shared";
 
 /** The sample conversations (design/fixtures/transcripts*.json). The product gets these from the hub. */
 
-export type { Attachment, Block, Card, Change, Plan, Question, Receipt, Scope, SessionError, Step, Tool, Transcript, Turn } from "./conversation";
+export type {
+  AsyncMessageInfo,
+  AsyncQuestionItem,
+  AsyncReplyState,
+  Attachment,
+  Block,
+  Card,
+  Change,
+  Plan,
+  ProcessItem,
+  Question,
+  Receipt,
+  Scope,
+  SessionError,
+  SteeredMessage,
+  Step,
+  StepChecklist,
+  TodoItem,
+  Tool,
+  Transcript,
+  Turn,
+  TurnEntry,
+} from "./conversation";
 
 interface Doc {
   flow: Transcript;

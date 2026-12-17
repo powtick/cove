@@ -28,6 +28,10 @@ public final class AppCoordinator {
     public var retainedEndedSessions: Set<ScopedSessionID> = []
     public var unknownRequest: UnknownRequestNotice?
     public var notifyPrefsByDomain: [String: NotifyPrefs] = [:]
+    @ObservationIgnored public var isAppActive = true
+    @ObservationIgnored public var onLocalSendNotice: (@MainActor (LocalSendNotice) -> Void)?
+    @ObservationIgnored public var onWithdrawLocalSendNotices: (@MainActor ([String]) -> Void)?
+    @ObservationIgnored internal var activeLocalSendNotices: [ScopedSessionID: Set<String>] = [:]
     internal var liveResourceDomainIDs = Set<String>()
     public var deviceResourcesLive: Bool { !liveResourceDomainIDs.isEmpty }
     public var lastActionError: String?
@@ -235,6 +239,20 @@ public final class AppCoordinator {
             scopedID: scopedID, client: runtime.client, domainModel: runtime.model,
             fileTransfer: fileTransferClient, localDeviceLabel: localDeviceLabel)
         model.modelMenu.coordinator = self
+        model.onLocalSendFailed = { [weak self, weak model] inputID, reason in
+            guard let self, let model else { return }
+            self.notifyLocalSendFailure(
+                for: scopedID,
+                inputID: inputID,
+                title: model.header.displayTitle,
+                device: model.header.deviceName,
+                agent: model.header.agentID.isEmpty ? nil : model.header.agentID,
+                body: reason
+            )
+        }
+        model.onLocalSendCleared = { [weak self] inputID in
+            self?.withdrawLocalSendNotice(for: scopedID, inputID: inputID)
+        }
         model.draftText = preferences.drafts[scopedID.storageKey] ?? ""
         model.readingPosition = readingPositions.removeValue(forKey: scopedID)
         openSessions[scopedID] = model
@@ -388,6 +406,7 @@ public final class AppCoordinator {
         bootstrappedDomains.remove(domainID)
         liveResourceDomainIDs.remove(domainID)
         notifyPrefsByDomain.removeValue(forKey: domainID)
+        withdrawLocalSendNotices(forDomain: domainID)
         appUpdate.remove(domainID: domainID)
         #if canImport(CryptoKit)
             pushRegistrations.removeValue(forKey: domainID)
@@ -438,6 +457,9 @@ public final class AppCoordinator {
         }
         if let hosts = try? await runtime.client.listHosts() {
             runtime.model.replaceHosts(hosts)
+        }
+        if runtime.model.hello?.modules.contains(.push) == true {
+            _ = try? await loadNotifyPrefs(domainID: domainID)
         }
     }
 

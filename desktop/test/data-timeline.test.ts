@@ -228,7 +228,7 @@ test("progress stays in order with reasoning; final and unphased replies remain 
   expect(turn?.took).toBe(6);
   const running = withTurn(s, [{ type: "agent_message", phase: "commentary", text: "" }], true);
   const streamed = timelineOf(running, { ...ctx, streams: { "extra-1": "Looking…" } }).transcript.turns.at(-1);
-  expect(streamed?.steps).toEqual([{ tool: "commentary", text: "Looking…", live: true }]);
+  expect(streamed?.steps).toEqual([{ tool: "commentary", id: "extra-1", text: "Looking…", live: true }]);
   expect(streamed?.reply).toBeUndefined();
   expect(streamed?.stream).toBeUndefined();
 });
@@ -271,7 +271,9 @@ test("the progress line follows startup, the delivered message and then the acti
   const delivered = withTurn({ ...awaiting, inputs: [], session: running }, [], true);
   expect(timelineOf(delivered, ctx).transcript.working).toEqual({ kind: "think", since: "2026-12-11T09:00:00.000Z" });
   const thinking = withTurn({ ...awaiting, inputs: [], session: running }, [{ type: "reasoning", summary: true, text: "check" }], true);
-  expect(timelineOf(thinking, ctx).transcript.working).toEqual({ kind: "think", since: "2026-12-11T09:00:01.000Z", item: "extra-1" });
+  const thinkingTimeline = timelineOf(thinking, ctx).transcript;
+  expect(thinkingTimeline.working).toBeUndefined();
+  expect(thinkingTimeline.turns.at(-1)?.steps?.[0]).toMatchObject({ id: "extra-1", tool: "think", summary: true, thinking: "check", running: true });
 });
 
 test("an unresolved earlier input stays before later replies, with real turn ids aligned and the queue in position order", async () => {
@@ -325,10 +327,11 @@ test("a live and a completed turn interleave progress, a redacted thought and tw
   }
 });
 
-describe("grouping the visible process without losing ABP item order", () => {
+describe("chronological live stream without merging or premature folding", () => {
   const call = (kind: string, callId: string, status = "completed", input: Record<string, string> = {}) =>
     ({ type: "tool_call", kind, title: callId, name: "example", call_id: callId, status, input }) as const;
-  test("per-kind runs break at commentary, failures and each open interaction", async () => {
+
+  test("consecutive tool calls never merge, failed tools fold on turn end, only waiting/agent cards stay pinned", async () => {
     const snap = withTurn(await base(), [
       call("read", "a"),
       call("read", "b"),
@@ -364,46 +367,92 @@ describe("grouping the visible process without losing ABP item order", () => {
       created_at: item.created_at,
       source: item.source,
     } satisfies SessionSnapshot["interactions"][number];
-    const turn = lastTurn({ ...snap, interactions: [request, { ...request, id: "ask2", tool_call: "confirm", state: "resolving" }] });
-    const groups = sections(turn?.steps ?? []);
-    expect(groups.flatMap((s) => s.rows.map((r) => [r.at, r.count]))).toEqual([
-      [0, 2],
-      [2, 1],
-      [3, 1],
-      [4, 1],
-      [5, 2],
-      [7, 1],
-      [8, 2],
-      [10, 2],
-      [12, 2],
-      [14, 1],
-      [15, 1],
-      [16, 1],
-    ]);
-    expect(groups.filter((s) => s.fixed).flatMap((s) => s.rows.map((r) => r.at))).toEqual([4, 7, 16]);
-    expect(sections([{ tool: "run", label: "exit", exit: 1 }])[0]?.fixed).toBeTrue();
-    expect(
-      sections(lastTurn({ ...snap, interactions: [{ ...request, state: "resolved" }] })?.steps ?? [])
-        .filter((s) => s.fixed)
-        .map((s) => s.at),
-    ).toEqual([4]);
+
+    // Open interaction keeps the turn non-terminal even if turn status were completed.
+    const waitingTurn = lastTurn({ ...snap, interactions: [request, { ...request, id: "ask2", tool_call: "confirm", state: "resolving" }] });
+    expect(waitingTurn?.terminal).toBe(false);
+    expect(waitingTurn?.live).toBe(true);
+    expect(waitingTurn?.took).toBeUndefined();
+    const groups = sections(waitingTurn?.steps ?? []);
+    // Every single tool call keeps its own row (17 rows total, no merging).
+    expect(groups.flatMap((s) => s.rows.map((r) => r.at))).toEqual(Array.from({ length: 17 }, (_, i) => i));
+    // Only open waiting interactions stay pinned; failed tool call (at 4) is NOT pinned.
+    expect(groups.filter((s) => s.fixed).flatMap((s) => s.rows.map((r) => r.at))).toEqual([7, 16]);
+    expect(sections([{ tool: "run", label: "exit", exit: 1 }])[0]?.fixed).toBe(false);
+
+    // Once the interaction resolves and the turn is terminal, failed tool folds with the rest of the process.
+    const doneTurn = lastTurn({ ...snap, interactions: [{ ...request, state: "resolved" }] });
+    expect(doneTurn?.terminal).toBe(true);
+    expect(doneTurn?.took).toBeDefined();
+    expect(sections(doneTurn?.steps ?? []).filter((s) => s.fixed)).toEqual([]);
   });
-  test("the active step owns the working line, its object and clock, then rejoins its run", async () => {
+
+  test("running tool calls stay in place by id without a duplicate bottom working line, supporting parallel calls", async () => {
     const idle = await base();
-    for (const [body, kind, object] of [
-      [call("read", "b", "running", { file_path: "src/docs/api.md" }), "read", "api.md"],
-      [call("execute", "b", "running", { command: "bun\ntest" }), "execute", "bun test"],
-      [call("search", "b", "running", { pattern: "needle" }), "search", "needle"],
-      [call("read", "b", "running"), "read", undefined],
-      [{ type: "reasoning", summary: true, text: "checking" }, "think", undefined],
-    ] as const) {
-      const snap = withTurn(idle, [call("read", "a"), body], true);
-      const { turns, working } = timelineOf({ ...snap, session: { ...snap.session, state: { ...snap.session.state, activity: "working" } } }, ctx).transcript;
-      expect(working?.kind).toBe(kind);
-      expect(working?.object).toBe(object);
-      expect(working?.since).toBe(snap.items.at(-1)?.created_at);
-      expect(sections(turns.at(-1)?.steps ?? []).flatMap((s) => s.rows.map((r) => r.count))).toEqual([1]);
+    const snap = withTurn(idle, [call("read", "a"), call("execute", "b", "running", { command: "bun test" }), call("search", "c", "running", { pattern: "needle" })], true);
+    const { turns, working } = timelineOf({ ...snap, session: { ...snap.session, state: { ...snap.session.state, activity: "working" } } }, ctx).transcript;
+    expect(working).toBeUndefined();
+    const turn = turns.at(-1);
+    expect(turn?.terminal).toBe(false);
+    expect(turn?.steps?.map((s) => ({ id: s.id, running: s.tool !== "commentary" && s.running === true }))).toEqual([
+      { id: "extra-1", running: false },
+      { id: "extra-2", running: true },
+      { id: "extra-3", running: true },
+    ]);
+  });
+
+  test("unphased agents fold mid-turn narration on completion while keeping multi-paragraph final replies outside", async () => {
+    const idle = await base();
+    const bodies: Item["body"][] = [
+      { type: "agent_message", text: "Checking the retry handler." },
+      call("read", "retry.ts"),
+      { type: "agent_message", text: "Editing now." },
+      call("edit", "retry.ts"),
+      { type: "agent_message", text: "Fixed the retry loop." },
+      { type: "agent_message", text: "All tests pass." },
+    ];
+    // While running: never folds even though reply text and item.final are present.
+    const running = lastTurn(withTurn(idle, bodies, true));
+    expect(running?.terminal).toBe(false);
+    expect(running?.live).toBe(true);
+    expect(running?.took).toBeUndefined();
+    // When completed: mid-turn unphased messages became process commentary, trailing paragraphs stay outside as reply.
+    const finished = lastTurn(withTurn(idle, bodies, false));
+    expect(finished?.terminal).toBe(true);
+    expect(finished?.steps?.map((s) => s.tool)).toEqual(["commentary", "read", "commentary", "edit"]);
+    expect(finished?.reply).toEqual([{ md: "Fixed the retry loop." }, { md: "All tests pass." }]);
+  });
+
+  test("interleaved steered user message, receipt, async message and todo call preserve real pos order", async () => {
+    const idle = await base();
+    const snap = withTurn(
+      idle,
+      [
+        { type: "agent_message", phase: "commentary", text: "Starting." },
+        {
+          type: "tool_call",
+          call_id: "t1",
+          name: "update_steps",
+          title: "Updated steps",
+          kind: "todo",
+          status: "completed",
+          input: {},
+          content: [{ type: "todo", entries: [{ text: "Step 1", status: "in_progress" }] }],
+        },
+        { type: "user_message", text: "Also check mobile", origin: "client", delivery: "steer" },
+        { type: "agent_message", delivery: "async", phase: "final", text: "Simulator passed, continuing." },
+        call("execute", "run-tests", "completed"),
+        { type: "agent_message", phase: "final", text: "All done." },
+      ],
+      false,
+    );
+    const turn = lastTurn(snap);
+    expect(turn?.entries?.map((e) => e.kind)).toEqual(["process", "process", "user", "reply", "process", "reply"]);
+    const todoStep = turn?.steps?.[1];
+    expect(todoStep?.tool).toBe("todo");
+    if (todoStep && todoStep.tool === "todo") {
+      expect(todoStep.todos).toEqual([{ text: "Step 1", status: "in_progress" }]);
     }
-    expect(sections(lastTurn(withTurn(idle, [call("read", "a"), call("read", "b")]))?.steps ?? [])[0]?.rows[0]?.count).toBe(2);
+    expect(turn?.reply).toEqual([{ md: "Simulator passed, continuing." }, { md: "All done." }]);
   });
 });

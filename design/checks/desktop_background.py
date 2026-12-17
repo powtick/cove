@@ -66,7 +66,10 @@ async def cards(browser, base):
         for running in ("serve", "ci"):
             assert not await p.locator(f'[data-bg-tool="{running}"] :is([data-bg-dot], .work-glyph[data-state])').count()
             assert await p.locator(f'[data-bg-tool="{running}"] .work-glyph > svg').evaluate("s => getComputedStyle(s).maskImage") == "none"
-        assert await p.locator('[data-bg-tool="failed"] .work-glyph[data-state="err"] [data-bg-dot="err"]').count() == 1
+        failed = p.locator('[data-bg-tool="failed"]')
+        assert await failed.locator('.work-glyph[data-state="err"] [data-bg-dot="err"]').count() == 1
+        assert await failed.get_attribute('aria-description') == '失败'
+        assert '退出码' not in await failed.inner_text() and '失败' not in await failed.inner_text()
         assert await p.locator('[data-bg-tool="failed"] .work-glyph > svg').evaluate("s => getComputedStyle(s).maskImage") != "none"
         await snapshot(p, "bg.count=19;e.state.subagents[0].name='';e.state.subagents[1].name='';e.state.subagents[1].type=''")
         assert await p.get_by_role("button", name="后台，4 项").count()
@@ -415,10 +418,11 @@ async def notifications(browser, base):
 
     async with sample(browser, base) as p:
         notices = await p.evaluate(f"{BG}.notices()")
-        assert sorted(n["item"] for n in notices) == ["failed", "inner"]
+        assert [n["item"] for n in notices] == ["inner"]
         await snapshot(p, "bg.tasks[0].status='failed'")
         await snapshot(p, "bg.tasks[0].status='failed'")
-        assert len(await p.evaluate(f"{BG}.notices()")) == 3
+        assert await p.evaluate(f"{BG}.notices()") == notices
+        assert not await p.locator("[data-work-notice]").count()
         await p.evaluate(f"{BG}.notify('inner')")
         notice = p.locator("[data-work-notice]")
         await notice.wait_for()
@@ -428,8 +432,14 @@ async def notifications(browser, base):
         await snapshot(p, "bg.tasks=[];e.state.subagents=[];e.interactions=[]")
         assert not await p.locator(ENTRY).count()
         await p.evaluate(f"{BG}.notify('failed')")
-        await click(p, "[data-work-notice]")
+        await still(p)
+        assert not await p.locator("[data-work-notice]").count()
+
+    async with sample(browser, base) as p:
+        await click(p, "[data-took]")
+        await click(p, '[data-bg-tool="failed"]')
         assert await p.locator('[data-bg-detail="failed"]').is_visible()
+        assert "退出码 1" in await p.locator(POP).inner_text()
         box = await p.locator(POP).bounding_box()
         assert 0 < box["y"] and box["y"] + box["height"] < 900, box
 
@@ -538,7 +548,7 @@ CASES = {
     "D169": ("sending to an Agent, queueing, delivery, failure and refusal while running", message),
     "D170": ("unclear attribution, swapping cards, duplicate sends, resend and late receipts", replies),
     "D171": ("questions, forms and plan approvals inside an Agent submit to the original occurrence", kinds),
-    "D173": ("background pushes only failures and needs-attention items, deduplicated, opening the matching details", notifications),
+    "D173": ("only outstanding requests notify, and failed commands open from their own row", notifications),
     "D174": ("scrolling up then switching away and back restores the Agent, draft and position; mutually exclusive with files", history),
     "D175": ("the original message arriving removes the queued row, the card keeps its duration and kind, Stop at the composer's far right", delivery),
     "D176": ("reading an Agent plan in full replaces the details, a narrow window keeps the approval action", plan),

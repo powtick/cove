@@ -73,7 +73,7 @@
       "minLength": 1
     },
     "request": {
-      "description": "The request identifier used to compute id, opaque for background failures.",
+      "description": "The request identifier used to compute id. A delivery failure uses a digest of the input ID.",
       "type": "string",
       "minLength": 1
     },

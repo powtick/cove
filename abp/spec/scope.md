@@ -67,7 +67,7 @@ The aggregator is an ABP bridge in front of the bridges of several machines: it 
 | session.settle | product | A product marker. |
 | session.sleep | product | Sleep policy belongs to the product. The contract has `presence = exited` and `resume`. |
 | session.unread | product | Read state is per person and belongs to the product. |
-| item.assistant_text | phase 1 | `agent_message { text, phase }`. All three agents record it. |
+| item.assistant_text | phase 1 | `agent_message { text, phase, delivery, questions }`. All three agents record it. |
 | item.attachment | phase 1 | `user_message.attachments`, references only. Uploading belongs to the product. |
 | item.cli_echo | phase 1 | Output of local commands is decoded into `notice { name: "command_output" }`. Clients do not parse the agent's tags. |
 | item.command | phase 1 | `tool_call.kind = execute` with a `command` content block. |

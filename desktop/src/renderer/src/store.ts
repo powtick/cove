@@ -4,6 +4,7 @@ import { closeSessionOnHub, interruptOnHub, renameSessionOnHub } from "./data/ac
 import { resumeSessionOnHub } from "./data/lists-state";
 import { live } from "./data/live";
 import { keep } from "./data/peers";
+import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data/retain";
 import { unscoped } from "./data/view";
 import { switched } from "./domain-view";
 import { entryBranch } from "./new-from";
@@ -46,6 +47,12 @@ type Setter = Parameters<Part<unknown>>[0];
 
 /** Every request the app would send to the hub goes into the log (the dev panel and the checks read it). */
 const recorder = (set: Setter) => (r: ActionRecord) => set((s) => ({ log: [...s.log, r] }));
+
+function withoutClosing(closing: State["closing"], id: string): State["closing"] {
+  if (!(id in closing)) return closing;
+  const { [id]: _done, ...rest } = closing;
+  return rest;
+}
 
 /** The detail is on screen (in the narrow tier only while the session page shows). */
 export const showing = (s: State, id: string) => s.detail.kind === "session" && s.detail.id === id && (s.tier !== "narrow" || s.page === "detail");
@@ -307,16 +314,37 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
 
     close: (id) => {
       const s = get();
+      if (!s.snap.sessions.some((x) => x.id === id)) return;
       const machine = machineOf(s.snap, id);
       const open = s.detail.kind === "session" && s.detail.id === id;
       if (live && unscoped(id)) {
+        if (s.closing[id]) return;
+        set((cur) => ({ closing: { ...cur.closing, [id]: true } }));
         runDetached(
           "session.close",
-          closeSessionOnHub(id).then((closed) => {
-            const current = get();
-            // Leave the alert or reconciliation action visible if close was refused or its result was lost.
-            if (closed && current.detail.kind === "session" && current.detail.id === id) {
-              set({ detail: { kind: "empty" }, page: "list", cursor: current.cursor === `s:${id}` ? null : current.cursor });
+          closeSessionOnHub(id, {
+            isStillClosing: () => !!get().closing[id],
+            onFailed: () => set((cur) => ({ closing: withoutClosing(cur.closing, id) })),
+            onReconciledDone: () => {
+              set((current) => {
+                const hub = live?.store.getState();
+                if (hub && isCloseConfirmed(hub, current.snap, id)) {
+                  const patch = reconcileClosings({ ...current, closing: { ...current.closing, [id]: true } }, hub, current.snap);
+                  return applyCloseReconcile(current, patch);
+                }
+                // Keep closing armed even if the list is temporarily empty during a reset/relist.
+                return { closing: { ...current.closing, [id]: true } };
+              });
+            },
+          }).then((outcome) => {
+            // Keep detail and selection until the session list confirms archiving (`data/screens.ts`).
+            switch (outcome) {
+              case "accepted":
+              case "failed":
+              case "unknown":
+                return;
+              case "skipped":
+                set((cur) => ({ closing: withoutClosing(cur.closing, id) }));
             }
           }),
         );
@@ -327,6 +355,7 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
         snap: closeSession(s.snap, id),
         detail: open ? { kind: "empty" } : s.detail,
         page: open ? "list" : s.page,
+        reader: open ? null : s.reader,
         cursor: s.cursor === `s:${id}` ? null : s.cursor,
       });
       record({ action: "close", session: id, machine });

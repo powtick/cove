@@ -27,6 +27,8 @@ public enum ClientOutput: Hashable, Sendable {
     case timedOut(request: RequestID)
     /// A session's snapshot changed: read it with ``ClientEngine/session(_:)``.
     case sessionChanged(session: String)
+    /// A failed or cancelled input left the pending list without a delivered message.
+    case inputClosed(session: String, input: PendingInput)
     /// Subscribe to the session again: after `after` (to replay missed events) or without a cursor
     /// (a new snapshot: the epoch changed, or the bridge reset the session).
     case resync(session: String, reason: ResetReason, after: Cursor?)
@@ -544,6 +546,14 @@ public struct ClientEngine: Sendable {
         // In place: the draft's lists are not copied for the event.
         states.modify(session) { state in
             guard !state.stale else { return }  // waiting for a new snapshot
+            let closed: PendingInput?
+            if case .inputUpdated(let input) = envelope.event, input.state != .delivered, input.isFinal,
+                let pending = state.draft.input(input.id), pending.rev < input.rev
+            {
+                closed = input
+            } else {
+                closed = nil
+            }
             switch state.draft.apply(envelope) {
             case .applied:
                 switch envelope.event {
@@ -554,6 +564,7 @@ public struct ClientEngine: Sendable {
                 default:
                     break
                 }
+                if let closed { out.append(.inputClosed(session: session, input: closed)) }
                 out.append(.sessionChanged(session: session))
             case .gap:
                 state.stale = true

@@ -42,9 +42,6 @@ async def fold(browser, base):
     took = pg.locator("[data-took]")
     await took.click()
     await expect(pg, (".step-detail", "height", 150), (".step-detail", "opacity", 100))
-    group = pg.locator("[data-step-group]").first
-    await group.click()
-    await expect(pg, (".step-detail", "height", 150))
     tool = pg.locator('[data-step="s01/0/0"]')
     await tool.focus()
     await pg.keyboard.press("Enter")
@@ -60,7 +57,6 @@ async def fold(browser, base):
         assert abs(top - after) <= 1, (top, after)
 
     await collapse(tool)
-    await collapse(group)
     await collapse(took)
     await pg.evaluate(f"{ST}.openSession('s04')")
     await still(pg)

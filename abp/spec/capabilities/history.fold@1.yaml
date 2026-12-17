@@ -22,7 +22,7 @@ errors:
   epoch_changed: "`epoch` is not the session's current epoch; the client subscribes again."
 
 behavior:
-  - With `fold` on, ended turns keep only the user message, the last answer and the interactions; the rest becomes one `TurnFold` summary per turn.
+  - With `fold` on, ended turns keep user messages, top-level asynchronous messages, the last answer and interactions in timeline order; the rest becomes one `TurnFold` summary per turn.
   - The running turn is never folded.
   - "`session/turn` gives exactly the items the turn has when it is not folded."
   - The bridge computes folds from its projection; they do not depend on the agent.

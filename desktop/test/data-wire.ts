@@ -9,7 +9,7 @@ import { HttpErrorBodySchema } from "@cove/backend/ops";
 import { MOCK_DEFAULTS, MockHub, type ScenarioName } from "@cove/mock-hub";
 import * as z from "zod";
 import type { LinkClock, LinkTransport } from "../src/renderer/src/data/link";
-import type { DomainInfo, DomainView, HubBridge, LinkState } from "../src/shared/bridge";
+import type { DomainInfo, DomainView, HubBridge, LinkState, LocalSendNotice } from "../src/shared/bridge";
 import { runDetached } from "../src/shared/detached";
 
 export const TOKEN = MOCK_DEFAULTS.defaultToken;
@@ -232,6 +232,14 @@ export class MockBridge implements HubBridge {
   setPush = (_hubId: string, on: boolean, timing: PushTiming) => {
     this.timing = timing;
     this.push.push(on);
+  };
+  readonly localNotices: LocalSendNotice[] = [];
+  readonly withdrawnLocalNotices: string[] = [];
+  showLocalNotice = (notice: LocalSendNotice) => {
+    this.localNotices.push(notice);
+  };
+  withdrawLocalNotices = (ids: readonly string[]) => {
+    this.withdrawnLocalNotices.push(...ids);
   };
   closing = (_hubId: string, link: number, reason: string) => {
     this.wire.transport().closing(link, reason);

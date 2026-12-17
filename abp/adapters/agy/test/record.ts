@@ -324,6 +324,7 @@ export default function record(kit: RecordKit): RecordProfile {
       // Several questions at once, and several choices for one (each question on its own page).
       question: { multi: true, several: true },
       words: {
+        todo: "update_steps tool",
         question: "ask_question tool",
         subagent: "Start a sub-agent (use your subagent tool) that runs the shell command `echo from-subagent` and reports the output. Then reply with that output only.",
         background: "asynchronously",
@@ -381,7 +382,6 @@ export default function record(kit: RecordKit): RecordProfile {
       form: { next: "tab" },
       skip: {
         "permission-hold-expire": "❌ no permission hook",
-        "todo-update": "❌ agy has no to-do tool",
         "usage-limit": "⚠️ cannot be reached on demand without spending the account's quota",
         "permission-edit": "❌ no way to change the arguments",
         "permission-release": "— does not apply",

@@ -172,7 +172,7 @@
       {
         "capability": "session.todos@1",
         "reasons": [
-          "not_supported_by_agent"
+          "condition_failed"
         ]
       },
       {
@@ -744,7 +744,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           27
@@ -755,7 +755,7 @@
       "id": "call_f7093d0584bc4be3bee96e1003372e11",
       "turn": "01a27c44-1fc8-7d40-9082-a0d3d7898ede",
       "pos": 19,
-      "rev": 4,
+      "rev": 3,
       "actor": {
         "kind": "agent"
       },
@@ -790,12 +790,46 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           30,
           31,
           36
+        ]
+      }
+    },
+    {
+      "id": "async-call_f7093d0584bc4be3bee96e1003372e11",
+      "turn": "01a27c44-1fc8-7d40-9082-a0d3d7898ede",
+      "pos": 21,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-16T00:32:55.236Z",
+      "final": true,
+      "fallback": "Which color do you prefer?\n- Red\n- Blue",
+      "body": {
+        "type": "agent_message",
+        "text": "Which color do you prefer?\n- Red\n- Blue",
+        "delivery": "async",
+        "questions": [
+          {
+            "title": "Which color do you prefer?",
+            "options": [
+              "Red",
+              "Blue"
+            ]
+          }
+        ]
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.9",
+        "channel": "transcript",
+        "records": [
+          32
         ]
       }
     },
@@ -818,7 +852,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           56
@@ -843,7 +877,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           59
@@ -869,7 +903,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           77
@@ -894,7 +928,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           79
@@ -930,7 +964,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           82,
@@ -955,7 +989,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "hook",
         "records": [
           87
@@ -988,7 +1022,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           87,
@@ -1016,7 +1050,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           102
@@ -1078,7 +1112,7 @@
       "created_at": "2026-12-16T00:33:05.520Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "hook",
         "records": [
           87

@@ -172,7 +172,7 @@
       {
         "capability": "session.todos@1",
         "reasons": [
-          "not_supported_by_agent"
+          "condition_failed"
         ]
       },
       {
@@ -783,7 +783,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           27
@@ -808,7 +808,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           30
@@ -832,7 +832,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "screen",
         "records": [
           37
@@ -858,7 +858,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           49
@@ -883,7 +883,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           52
@@ -934,7 +934,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           55,
@@ -989,7 +989,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           64,
@@ -1017,7 +1017,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           74
@@ -1043,7 +1043,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           96
@@ -1068,7 +1068,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           99
@@ -1092,7 +1092,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "screen",
         "records": [
           106
@@ -1118,7 +1118,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           118
@@ -1143,7 +1143,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           121
@@ -1194,7 +1194,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           124,
@@ -1222,7 +1222,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           134
@@ -1285,7 +1285,7 @@
       "created_at": "2026-12-16T00:31:54.166Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "screen",
         "records": [
           37
@@ -1346,7 +1346,7 @@
       "created_at": "2026-12-16T00:32:08.063Z",
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "screen",
         "records": [
           106

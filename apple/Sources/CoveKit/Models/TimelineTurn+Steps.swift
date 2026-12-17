@@ -1,18 +1,22 @@
-/// Consecutive steps share one stack. A message or receipt between them stays at its original position.
+/// Consecutive process items share one chronological stack. Tool calls never merge and running calls stay in place.
 public enum TurnStep: Identifiable, Hashable, Sendable {
     case commentary(id: String, text: String, streaming: Bool)
     case created(SessionCreation)
     case tool(TimelineToolCall)
-    case batch([TimelineToolCall])
-    case thinking(id: String, text: String, durationMs: Int?)
+    case thinking(id: String, text: String, isSummary: Bool, durationMs: Int?, streaming: Bool, startedAtISO: String?)
 
     public var id: String {
         switch self {
         case .created(let row): "created-\(row.peer.id)"
         case .tool(let call): call.id
-        case .batch(let calls): "batch-" + (calls.first?.id ?? "")
-        case .thinking(let id, _, _), .commentary(let id, _, _): id
+        case .thinking(let id, _, _, _, _, _), .commentary(let id, _, _): id
         }
+    }
+
+    /// True for still-actionable items (background cards and pending approvals) that stay visible when collapsed.
+    public var staysVisible: Bool {
+        guard case .tool(let call) = self else { return false }
+        return call.staysVisible
     }
 }
 
@@ -23,55 +27,26 @@ public struct TurnActivity: Hashable, Sendable {
     public let since: String
 }
 
-extension TurnStep {
-    fileprivate var batchKind: TimelineToolCall.Kind? {
-        guard case .tool(let call) = self, !call.staysVisible, call.status == .completed else { return nil }
-        switch call.kind {
-        case .read, .search, .fetch, .webSearch: return call.kind
-        default: return nil
-        }
-    }
-
-    fileprivate static func batched(_ steps: [TurnStep]) -> [TurnStep] {
-        var result: [TurnStep] = []
-        var calls: [TimelineToolCall] = []
-        func flush() {
-            guard let first = calls.first else { return }
-            result.append(calls.count > 1 ? .batch(calls) : .tool(first))
-            calls = []
-        }
-        for step in steps {
-            if step.batchKind != calls.first?.kind { flush() }
-            if case .tool(let call) = step, step.batchKind != nil {
-                calls.append(call)
-            } else {
-                result.append(step)
-            }
-        }
-        flush()
-        return result
-    }
-}
-
 extension TimelineTurn {
     public typealias StepGroups = (firstID: String?, groups: [String: [TurnStep]], exceptions: [TurnStep])
 
-    /// Index each consecutive run at its own position. Only the first run carries the turn duration.
+    /// Index each consecutive process run at its own chronological position without merging or hiding running calls.
     public func stepGroups(live: Bool = false) -> StepGroups {
         var exceptions: [TurnStep] = []
         var groups: [String: [TurnStep]] = [:]
         var firstID: String?
         var currentID: String?
         for item in items {
-            if live && item.id == activity?.id { continue }
             let step: TurnStep
             switch item {
             case .created(let row): step = .created(row)
             case .toolCall(let call):
                 step = .tool(call)
                 if call.staysVisible { exceptions.append(step) }
-            case .reasoning(let id, let text, let durationMs):
-                step = .thinking(id: id, text: text, durationMs: durationMs)
+            case .reasoning(let id, let text, let isSummary, let durationMs, let streaming, let startedAtISO):
+                step = .thinking(
+                    id: id, text: text, isSummary: isSummary, durationMs: durationMs, streaming: streaming,
+                    startedAtISO: startedAtISO)
             case .commentary(let id, let text, let streaming):
                 step = .commentary(id: id, text: text, streaming: streaming)
             default:
@@ -83,6 +58,6 @@ extension TimelineTurn {
             firstID = firstID ?? key
             groups[key, default: []].append(step)
         }
-        return (firstID, groups.mapValues(TurnStep.batched), exceptions)
+        return (firstID, groups, exceptions)
     }
 }

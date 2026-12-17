@@ -8,18 +8,22 @@ public struct TodoList: Codable, Hashable, Sendable {
     public var entries: [TodoEntry]
     /// The item it came from.
     public var item: String
+    /// Owning turn for a turn-scoped list, even when its item is outside the loaded page.
+    public var turn: String?
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var updatedAt: Timestamp
 
-    public init(entries: [TodoEntry], item: String, updatedAt: Timestamp) {
+    public init(entries: [TodoEntry], item: String, turn: String? = nil, updatedAt: Timestamp) {
         self.entries = entries
         self.item = item
+        self.turn = turn
         self.updatedAt = updatedAt
     }
 
     private enum CodingKeys: String, CodingKey {
         case entries
         case item
+        case turn
         case updatedAt = "updated_at"
     }
 
@@ -27,6 +31,7 @@ public struct TodoList: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.entries = try c.decode([TodoEntry].self, forKey: .entries)
         self.item = try c.decode(String.self, forKey: .item)
+        self.turn = try c.decodeIfPresent(String.self, forKey: .turn)
         self.updatedAt = try c.decode(Timestamp.self, forKey: .updatedAt)
     }
 
@@ -34,6 +39,7 @@ public struct TodoList: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.entries, forKey: .entries)
         try c.encode(self.item, forKey: .item)
+        try c.encodeIfPresent(self.turn, forKey: .turn)
         try c.encode(self.updatedAt, forKey: .updatedAt)
     }
 }

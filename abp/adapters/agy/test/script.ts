@@ -221,6 +221,17 @@ export default function script(kit: ScriptKit): AgentScript {
       // The input box is back, with the status line under it (the agent mode shows only there).
       await world.screen(session, recorded("ready"));
     },
+    async todos(world, session, id, entries) {
+      const sc = "tool-call";
+      const [call] = steps(sc, "PLANNER_RESPONSE", "tool_calls");
+      const pre = hooks(sc, "PreToolUse")[0]!;
+      const [result] = steps(sc, "GENERIC");
+      const post = hooks(sc, "PostToolUse")[0]!;
+      const tool = { name: "update_steps", args: { steps: entries.map((e) => ({ title: e.text, status: e.status === "completed" ? "done" : e.status, active_text: e.active_text })) } };
+      const edit = (r: RawRecord, fields: object): RawRecord => ({ ...r, data: { text: JSON.stringify({ ...(kit.json(r) as object), ...fields }) } });
+      await startCall(world, session, sc, [edit(call!, { tool_calls: [tool] }), edit(pre, { toolCall: { ...tool, id } })], id, {});
+      await endCall(world, session, sc, [edit(post, { toolCall: { ...tool, id }, result: "OK" }), edit(result!, { content: "OK" })], id, {});
+    },
     async toolCall(world, session, id, name) {
       const sc = "tool-call";
       const [pre] = hooks(sc, "PreToolUse");

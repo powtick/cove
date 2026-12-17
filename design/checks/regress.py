@@ -28,6 +28,8 @@ import desktop_motion
 import desktop_background
 import desktop_background_states
 import desktop_error_place
+import desktop_stream_v9
+import desktop_close_wait
 import desktop_surfaces
 import desktop_process
 import diff_expand
@@ -3284,6 +3286,8 @@ CASES = {
     **desktop_background.CASES,
     **desktop_background_states.CASES,
     **desktop_error_place.CASES,
+    **desktop_stream_v9.CASES,
+    **desktop_close_wait.CASES,
     "D62": ("clicking a 实验室 session's notification in the 工坊 hub drawer switches to 实验室 and opens s14 only once", notice_domain),
     **desktop_surfaces.CASES,
     "D157a": ("signed out with no provider, the new session page and task form hide models and creation carries no model or effort", task_form.empty_models),
@@ -3307,7 +3311,7 @@ CASES = {
     "D137": ("at 400, 360, 680 and 1280 wide the session's body and bottom area align left and right, the conversation doesn't scroll horizontally", desktop_layout.column),
     "D138": ("the rewind and fork preview line leaves the turn gap of 40, the copy button not covering the preview line on hover or keyboard focus", desktop_layout.preview),
     "D131": ("consecutive reads are broken by process messages, failures and permission waits sit on their own, expanding keeps the detail, the current step written once", desktop_process.process),
-    "D132": ("Worked for, merged rows, tools and thinking expand and collapse without shifting, switching directly with Reduce Motion", desktop_motion.fold),
+    "D132": ("Worked for, tools and thinking expand and collapse without shifting, switching directly with Reduce Motion", desktop_motion.fold),
     "D133": ("the two-width sidebar, menus, dialogs and scrim, and the round back-to-bottom button all enter and leave in their set durations", desktop_motion.panels),
     "D134": ("the bottom card answering elsewhere, appearing, erroring and the two halves of the narrow strip all move; typing and Reduce Motion don't", desktop_motion.bottom),
     "D136": ("a new session or the device going offline during Remove Project confirmation keeps the project with an in-place explanation, expanding details not covering the next row", desktop_rows.refused),

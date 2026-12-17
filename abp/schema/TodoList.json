@@ -13,6 +13,10 @@
       "type": "string",
       "description": "The item it came from."
     },
+    "turn": {
+      "description": "Owning turn for a turn-scoped list, even when its item is outside the loaded page.",
+      "type": "string"
+    },
     "updated_at": {
       "type": "string",
       "format": "date-time",

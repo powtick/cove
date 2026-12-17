@@ -9,6 +9,7 @@ import type { UploadableAttachment } from "./attachments-ops";
 import type { SessionFeed } from "./feed";
 import type { HubDataRuntime } from "./hub";
 import { CoveError } from "./link";
+import { isConfirmedLocalSendFailure } from "./local-send-notice";
 import type { ModelChange } from "./model-menu";
 import { useOpsState } from "./ops-state";
 import { resumeInputQueue, runSlashCommand, sendPrompt } from "./session-actions";
@@ -54,10 +55,28 @@ export interface Outgoing {
   readonly unsent?: string;
 }
 
+export interface OutboxNoticeSink {
+  failed(key: string, outgoing: Outgoing): void;
+  cleared(key: string, inputId: string): void;
+  clearDomain(hubId: string): void;
+}
+
 export interface OutboxDeps {
   readonly now: () => number;
   readonly runtime: HubDataRuntime;
   readonly upload: (hubId: string, files: readonly UploadableAttachment[], caps: SessionCaps | undefined) => Promise<InputPart[]>;
+  readonly onNotice?: OutboxNoticeSink;
+}
+
+let activeNoticeSink: OutboxNoticeSink | null = null;
+
+/** Registers the runtime's local send-failure notification sink for actions that don't take `OutboxDeps`. */
+export function setOutboxNoticeSink(sink: OutboxNoticeSink | null): void {
+  activeNoticeSink = sink;
+}
+
+function noticeSink(deps?: OutboxDeps): OutboxNoticeSink | null {
+  return deps?.onNotice ?? activeNoticeSink;
 }
 
 interface InputAction {
@@ -153,6 +172,7 @@ const put = (key: string, o: Outgoing) => update(key, (list) => (list.some((x) =
 
 /** Gone from here: delivered, or deleted (Deleted). */
 export function dropOutgoing(key: string, id: string): void {
+  noticeSink()?.cleared(key, id);
   update(key, (list) => {
     const removed = list.find((x) => x.id === id);
     const rest = list.filter((x) => x.id !== id);
@@ -192,8 +212,12 @@ function reconcile(deps: OutboxDeps, key: string): void {
   }
   const keep = list.filter((o) => !(known.has(o.id) || (o.item && snapshot.items.some((i) => i.id === o.item))));
   if (keep.length !== list.length) {
+    const keptIds = new Set(keep.map((o) => o.id));
     // A notification can confirm delivery before the prompt reply.
-    for (const o of list) if (o.switching && !o.accepted && !keep.includes(o)) noteSwitch(o);
+    for (const o of list) {
+      if (!keptIds.has(o.id)) noticeSink(deps)?.cleared(key, o.id);
+      if (o.switching && !o.accepted && !keptIds.has(o.id)) noteSwitch(o);
+    }
     update(key, () => keep);
   }
 }
@@ -243,18 +267,19 @@ async function deliver(deps: OutboxDeps, key: string, hub: string, message: Outg
     if (receipt.state === "cancelled") dropOutgoing(key, o.id);
     else {
       if (receipt.state === "delivered" || receipt.state === "queued") noteSwitch(o);
+      noticeSink(deps)?.cleared(key, o.id);
       put(key, acknowledged(o, receipt, deps.now));
     }
     reconcile(deps, key);
   } catch (error) {
     if (head(key)?.id !== o.id) return;
-    return deliveryFailed(key, o, error);
+    return deliveryFailed(deps, key, o, error);
   }
 }
 
 const uncertain = new Set(["timed_out", "connection_lost", "bad_response", "result_unknown", "delivery_unknown", "delivery_unconfirmed"]);
 
-function deliveryFailed(key: string, o: Outgoing, error: unknown) {
+function deliveryFailed(deps: OutboxDeps, key: string, o: Outgoing, error: unknown) {
   const name = error instanceof CoveError ? error.name : "internal";
   if (name === "service_switch_failed") {
     // The hub explicitly refused the switch before sending the message. Do not retry it as a queued prompt.
@@ -268,10 +293,14 @@ function deliveryFailed(key: string, o: Outgoing, error: unknown) {
   }
   // A lost reply is not a rejection. Keep its id and let only the user decide to retry.
   if (error instanceof CoveError && !error.retryable && !uncertain.has(name) && name !== "not_connected") {
-    put(key, { ...o, final: true, unsent: name });
+    const failed: Outgoing = { ...o, final: true, unsent: name };
+    put(key, failed);
+    if (isConfirmedLocalSendFailure(failed)) noticeSink(deps)?.failed(key, failed);
     return;
   }
-  put(key, name === "not_connected" ? o : { ...o, unsent: name });
+  const next: Outgoing = name === "not_connected" ? o : { ...o, unsent: name };
+  put(key, next);
+  if (isConfirmedLocalSendFailure(next)) noticeSink(deps)?.failed(key, next);
   return name;
 }
 
@@ -313,6 +342,7 @@ export async function submitOutgoing(deps: OutboxDeps, key: string, o: Outgoing)
 export async function resendOutgoing(deps: OutboxDeps, key: string, id: string): Promise<void> {
   const was = head(key);
   if (!(was?.unsent || was?.paused) || was.id !== id) return;
+  noticeSink(deps)?.cleared(key, id);
   const { unsent: _unsent, paused: _paused, ...o } = was;
   put(key, { ...o, queued: false });
   await drain(deps, key);
@@ -324,15 +354,20 @@ async function flushOutgoing(deps: OutboxDeps, hubId: string): Promise<void> {
   }
 }
 
-export function expireOutgoing(hubId: string): void {
+export function expireOutgoing(hubId: string, sink?: OutboxNoticeSink): void {
   for (const key of Object.keys(useOutbox.getState().bySession)) {
     const first = head(key);
-    if (unscoped(key)?.hub === hubId && first && !first.paused && !first.unsent && !active.has(key)) put(key, { ...first, unsent: "delivery_timeout" });
+    if (unscoped(key)?.hub === hubId && first && !first.paused && !first.unsent && !active.has(key)) {
+      const failed: Outgoing = { ...first, unsent: "delivery_timeout" };
+      put(key, failed);
+      if (isConfirmedLocalSendFailure(failed)) (sink ?? activeNoticeSink)?.failed(key, failed);
+    }
   }
 }
 
 /** The domain is gone (left or unpaired): nothing of it is kept here, nor sent should it come back. */
 export function clearDomainOutgoing(hubId: string): void {
+  noticeSink()?.clearDomain(hubId);
   useOutbox.setState((s) => ({
     refused: Object.fromEntries(Object.entries(s.refused).filter(([key]) => unscoped(key)?.hub !== hubId)),
     switched: Object.fromEntries(Object.entries(s.switched).filter(([key]) => unscoped(key)?.hub !== hubId)),

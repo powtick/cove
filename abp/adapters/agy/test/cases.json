@@ -11,6 +11,7 @@
     "protocol: session/history with a filter needs sync.filter@1: capability_missing",
     "history.fold@1: folded turns keep the user message and the answer; session/turn gives the same items as unfolded",
     "sync.filter@1: filtered items are left out of snapshots and replaced by placeholders, seq stays continuous",
+    "session.todos@1: Session.todos is the latest to-do list, replaced as a whole and pointing at its item, also when that item is not paged in",
     "session.status@1: session/status reaches only clients that declared it, the latest status is in their snapshots, a cleared field goes away",
     "session.status@1: notifications are at least status_min_interval_ms apart; what changed meanwhile goes out as one",
     "session.status@1: input_draft says whether the agent's input box holds unsent text, read from the screen",
@@ -93,7 +94,6 @@
   ],
   "skipped": {
     "stream.delta@1: streamed text reaches clients that declared it, chunk by chunk; the final text is a numbered update": "agy does not declare stream.delta@1",
-    "session.todos@1: Session.todos is the latest to-do list, replaced as a whole and pointing at its item, also when that item is not paged in": "agy does not declare session.todos@1",
     "session.meta@1: a user title is not overwritten; null gives it back; archived sessions leave the default list": "the agy script has no title",
     "session.prompt@1: a taken input stays sending past the 15 s timeout and is delivered when its user message arrives at 20 s": "the agy script has no take",
     "session.background_wake@1: a notification during a foreground turn stays in that turn": "the agent delivers notifications only between turns",

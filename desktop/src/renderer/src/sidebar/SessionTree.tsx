@@ -71,6 +71,7 @@ export function SessionTree() {
   // Context menu: one for the list; the row under the pointer decides what is in it.
   const [menuKey, setMenuKey] = useState<string | null>(null);
   const removing = useStore((s) => !!menuKey && s.removals[menuKey] === "pending");
+  const closing = useStore((s) => !!menuKey && menuKey.startsWith("s:") && !!s.closing[menuKey.slice(2)]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const menuActions = useRef<MenuActions | null>(null);
@@ -114,7 +115,7 @@ export function SessionTree() {
           afterClose.current = null;
           if (next) setTimeout(next, 0);
         }}
-        menu={rowMenu({ row: menuRow, t, copied, setCopied, afterClose, removing })}
+        menu={rowMenu({ row: menuRow, t, copied, setCopied, afterClose, removing, closing })}
       >
         <div
           ref={scrollRef}
@@ -357,6 +358,7 @@ function VirtualRows({
 function rowMenu({
   row,
   removing,
+  closing,
   t,
   copied,
   setCopied,
@@ -364,13 +366,14 @@ function rowMenu({
 }: {
   row: Row | undefined;
   removing: boolean;
+  closing: boolean;
   t: Translate;
   copied: boolean;
   setCopied: (copied: boolean) => void;
   afterClose: RefObject<(() => void) | null>;
 }): ReactNode {
   const s = useStore.getState();
-  if (row?.kind === "session") return sessionMenu(row.node.session.id, { t, copied, setCopied, afterClose });
+  if (row?.kind === "session") return sessionMenu(row.node.session.id, { t, copied, setCopied, afterClose, closing });
   // A session whose branch is gone opens instead: its page asks where it goes back.
   if (row?.kind === "archived")
     return (
@@ -412,7 +415,10 @@ function hasMenu(row: Row): boolean {
 const reachable = (snap: Snapshot, machine: string) => connectionOf(snap, machine) === "online";
 
 /** A session's menu: a new session there, rename, open its terminal, copy its id, close it (components §5). */
-function sessionMenu(id: string, { t, copied, setCopied, afterClose }: { t: Translate; copied: boolean; setCopied: (copied: boolean) => void; afterClose: RefObject<(() => void) | null> }): ReactNode {
+function sessionMenu(
+  id: string,
+  { t, copied, setCopied, afterClose, closing }: { t: Translate; copied: boolean; setCopied: (copied: boolean) => void; afterClose: RefObject<(() => void) | null>; closing: boolean },
+): ReactNode {
   const s = useStore.getState();
   return (
     <>
@@ -439,7 +445,7 @@ function sessionMenu(id: string, { t, copied, setCopied, afterClose }: { t: Tran
         {t("menu.copyId")}
       </MenuItem>
       <MenuSeparator />
-      <MenuItem icon={X} danger shortcut={shortcutLabel("closeSession", currentPlatform())} onClick={() => s.close(id)}>
+      <MenuItem icon={X} danger disabled={closing} shortcut={shortcutLabel("closeSession", currentPlatform())} onClick={() => s.close(id)}>
         {t("menu.closeSession")}
       </MenuItem>
     </>

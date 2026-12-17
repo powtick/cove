@@ -52,6 +52,7 @@ import {
   type Resolution,
   rawRecordText,
   type SubagentInfo,
+  type TodoEntry,
   type ToolContent,
   type ToolKind,
   type ToolStatus,
@@ -65,6 +66,7 @@ import { addDiff, fileChanges, type ToolDiff } from "./diffs.js";
 import { localLinks } from "./links.js";
 import {
   arr,
+  asyncQuestions,
   type CellCall,
   COLLABORATION_MODES,
   cellCalls,
@@ -82,6 +84,7 @@ import {
   parseApplyPatch,
   patchFiles,
   permissionPreset,
+  planEntries,
   rolloutName,
   shorten,
   str,
@@ -90,7 +93,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.8";
+export const DECODER_VERSION = "1.1.9";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -167,6 +170,7 @@ interface ToolState {
   /** Nested tool calls by their own id (`exec-…`), in order. */
   inner: Map<string, Command>;
   scriptFailed?: boolean;
+  todos?: TodoEntry[];
   diffs: ToolDiff[];
   patchFailure?: string;
   locations: string[];
@@ -1310,6 +1314,10 @@ class CodexDecoder implements Decoder {
         if (cell !== undefined) tool.output = cell;
         return;
       }
+      case "update_plan": {
+        this.#showTool(this.#newTool(id, name, args, turn, actor, record, at, "todo", "Update steps", parent));
+        return;
+      }
       case "request_user_input": {
         const tool = this.#newTool(id, name, args, turn, actor, record, at, "question", "Ask a question", parent);
         const questions = this.#questions(args);
@@ -1366,7 +1374,19 @@ class CodexDecoder implements Decoder {
     tool.ended_at = at;
     tool.output = text;
     if (tool.name === "request_user_input") this.#answered(tool.interaction, text, at);
+    if (tool.name === "update_plan") {
+      // Rollouts carry the native acknowledgement as text, including rejections in plan mode.
+      if (text.trim() !== "Plan updated") tool.status = "failed";
+      else {
+        const entries = planEntries(obj(tool.input)?.plan);
+        if (entries) tool.todos = entries;
+      }
+    }
     this.#showTool(tool);
+    if (tool.todos && tool.status === "completed" && !tool.parent && tool.actor.kind === "agent") {
+      this.#core.out.fact("todo_tool", "seen");
+      this.#core.emit({ type: "session_updated", patch: { todos: { entries: tool.todos, item: tool.id, turn: tool.turn, updated_at: at } } });
+    }
   }
 
   // ------------------------------------------------------------------ item_completed
@@ -1380,22 +1400,21 @@ class CodexDecoder implements Decoder {
         return this.#userMessage(record, item, turnId, at);
       case "AgentMessage": {
         if (id === undefined) return;
-        const text = localLinks(contentText(item.content));
+        const delivered = item.delivery === "async";
+        const questions = delivered ? asyncQuestions(item.questions) : [];
+        const text = localLinks(contentText(item.content)) || questions.map((q) => q.title).join("\n\n");
         if (text === "") return;
         const turn = turnOverride ?? this.#turnFor(record, at, turnId);
+        // Codex may mark the delivery final and reuse the function call id. Its later receipt updates only the tool.
         const phase = str(item.phase);
-        this.#core.put(
-          this.#core.newItem(
-            id,
-            turn,
-            actor,
-            { type: "agent_message", text, ...(phase === "commentary" ? { phase: "commentary" } : phase === "final_answer" ? { phase: "final" } : {}) } as ItemBody,
-            text,
-            record,
-            at,
-            parent ? { parent } : {},
-          ),
-        );
+        const fields = delivered
+          ? { delivery: "async", ...(questions.length > 0 && { questions }) }
+          : phase === "commentary"
+            ? { phase: "commentary" }
+            : phase === "final_answer"
+              ? { phase: "final" }
+              : {};
+        this.#core.put(this.#core.newItem(delivered ? `async-${id}` : id, turn, actor, { type: "agent_message", text, ...fields } as ItemBody, text, record, at, parent ? { parent } : {}));
         return;
       }
       case "Reasoning": {
@@ -1692,6 +1711,7 @@ class CodexDecoder implements Decoder {
     const final = status !== "running" && status !== "pending";
     const failure = status === "failed" ? (tool.error ?? tool.patchFailure) : tool.error;
     const content: ToolContent[] = [];
+    if (tool.todos) content.push({ type: "todo", entries: tool.todos });
     for (const command of tool.inner.values()) {
       if (command.command === undefined) continue;
       content.push({

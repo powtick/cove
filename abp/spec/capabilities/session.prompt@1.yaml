@@ -38,6 +38,7 @@ behavior:
   - "`session/prompt` returns once the bridge has accepted and stored the input, in state `queued` or `sending`; later changes reach every client as `input_updated`."
   - A repeated `input_id` with the same content returns the existing receipt with `replayed` set, and the terminal is written once; other content answers `idempotency_mismatch`.
   - A failed prompt with `retryable: true` remains in the snapshot for an explicit retry with `input/resume`. A prompt already typed cannot be written twice.
+  - "Replies to asynchronous messages (including those with questions) are ordinary user input. The agent continues while the user decides whether to reply."
   - Once delivered, exactly one `user_message` carries the `input_id`.
   - With a dialog on screen or text left in the input box, nothing is written. A queue-capable session holds a new prompt behind a draft under the queue policy. A write encountering a dialog or draft fails as `dialog_open` or `input_draft`.
   - Each user message consumes one candidate in terminal write order, including when multiple inputs are still `sending`. A mismatch spends only the oldest candidate.

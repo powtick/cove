@@ -3,9 +3,10 @@ import type { Event, EventEnvelope, Interaction, JsonValue, KnownEvent, SessionS
 import type { HubApp } from "../../../src/hub/app.js";
 import { PostgresAbpStore } from "../../../src/hub/db/abp-store/store.js";
 import { JobRunner } from "../../../src/hub/jobs/runner.js";
-import { notificationIdentity } from "../../../src/hub/modules/push/identity.js";
+import { inputRequest, notificationIdentity } from "../../../src/hub/modules/push/identity.js";
 import { pushJobHandlers } from "../../../src/hub/modules/push/jobs.js";
 import { noticeOf, relevant, replyTurn } from "../../../src/hub/modules/push/policy.js";
+import { COVE_EXT } from "../../../src/hub/stamp.js";
 import * as ops from "../../../src/ops/index.js";
 import { type OpName, PostedSchema, PushBodySchema } from "../../../src/ops/index.js";
 import { type ApnsDelivery, type ApnsRegistration, ApnsRejected, type ApnsResult } from "../../../src/platform/apns.js";
@@ -200,7 +201,7 @@ test("form and dialog notifications prefer the title, then the prompt, and omit 
   for (const kind of ["form", "dialog"] as const) {
     const summary = (title: string, prompt: string) => {
       const event = { type: "interaction_opened" as const, interaction: confirmation(kind, title, prompt) };
-      return noticeOf("domain", { session, seq: 1, epoch: 1, event }, notificationIdentity);
+      return noticeOf("domain", { session, seq: 1, epoch: 1, event }, notificationIdentity, inputRequest);
     };
     expect(summary("form asks for input", "Please enter your details")).toMatchObject({ interaction_kind: kind, preview: "form asks for input" });
     expect(summary("  ", "Please enter your details")).toMatchObject({ interaction_kind: kind, preview: "Please enter your details" });
@@ -258,6 +259,9 @@ test("completed notices use the first sentence of that turn's final reply across
   await store.putItem(session, 1, { ...item, id: "hidden", pos: 2, hidden: true, body: { type: "agent_message", text: "hidden" } });
   await store.putItem(session, 1, { ...item, id: "progress", pos: 3, body: { type: "agent_message", phase: "commentary", text: "Working" } });
   await store.putItem(session, 1, { ...item, id: "child", pos: 4, parent: "tool", actor: { kind: "subagent", id: "child" }, body: { type: "agent_message", text: "Private child reply" } });
+  const asyncMessage = { ...item, id: "async", pos: 5, body: { type: "agent_message" as const, delivery: "async", text: "Pending question" } };
+  await store.putItem(session, 1, asyncMessage);
+  expect(replyTurn({ session, epoch: 1, seq: 1, event: { type: "item_added", item: asyncMessage } })).toBeUndefined();
   await f.append(turn("finished", "completed"), false);
   await f.append(turn("no-reply", "completed"), false);
   await f.restart();
@@ -537,11 +541,16 @@ test("ambiguous APNs retries reconcile silently; a definite rejection permits an
 test("routing uses the supplied request and occurrence identities", () => {
   const env = { session, seq: 1, epoch: 1, event: card("approval") };
   expect(
-    noticeOf("domain", env, (location, kind) => {
-      expect(location).toEqual({ domain: "domain", session, request: "approval", occurrence: "one" });
-      expect(kind).toBe("pending");
-      return { key: "request-key", id: "occurrence-id" };
-    }),
+    noticeOf(
+      "domain",
+      env,
+      (location, kind) => {
+        expect(location).toEqual({ domain: "domain", session, request: "approval", occurrence: "one" });
+        expect(kind).toBe("pending");
+        return { key: "request-key", id: "occurrence-id" };
+      },
+      inputRequest,
+    ),
   ).toMatchObject({ key: "request-key", id: "occurrence-id" });
 });
 
@@ -559,7 +568,7 @@ test("push routing reads only the payloads handled by each event path", () => {
       throw new Error("replyTurn read a turn");
     },
   };
-  expect(noticeOf("domain", { ...envelope, event: item }, notificationIdentity)).toBeUndefined();
+  expect(noticeOf("domain", { ...envelope, event: item }, notificationIdentity, inputRequest)).toBeUndefined();
   expect(replyTurn({ ...envelope, event: turn })).toBeUndefined();
 });
 
@@ -585,7 +594,7 @@ function childCard(kind: string, child = true): Event {
   return { type: "interaction_opened", interaction: { ...base.interaction, kind, ...(child && { subagent: { id: "inner" } }) } };
 }
 
-test("background failures route once per item to desktop and iOS, across repeated snapshots, wake completions and replay", async () => {
+test("failed tools and background tasks never post an error, including on replay or a background wake", async () => {
   await using cleanup = new AsyncDisposableStack();
   const f = await fixture(cleanup);
   await f.register();
@@ -609,52 +618,33 @@ test("background failures route once per item to desktop and iOS, across repeate
   });
   await f.append(failed);
   expect(f.errors).toEqual([]);
-  expect(f.sent).toHaveLength(4);
-  const expected = [
-    { preview: "Inspector", background: { task: "inner", kind: "subagent", root_agent: "outer" } },
-    { preview: "bun test", background: { task: "shell", kind: "shell", root_agent: "outer" } },
-    { preview: "daily", background: { task: "schedule", kind: "schedule" } },
-    { preview: "service�", background: { task: "monitor", kind: "monitor" } },
-  ];
-  const live: ops.Posted[] = [];
-  for (const delivery of f.sent) {
-    expect(delivery.message.kind).toBe("error");
-    live.push(PostedSchema.parse((await desktop()).data));
-  }
   await f.append(failed);
-  await f.append({ type: "turn_updated", turn: { id: "wake", pos: 3, initiator: { kind: "system" }, wake: { kind: "monitor", task: "monitor" }, status: "completed", started_at: now } });
-  await f.append(background({ ...running, background: { tasks: [{ id: "live", kind: "monitor", last_event_text: "event" }] } }));
+  for (const status of ["completed", "failed"]) {
+    await f.append({ type: "turn_updated", turn: { id: `wake-${status}`, pos: 3, initiator: { kind: "system" }, wake: { kind: "monitor", task: "monitor" }, status, started_at: now } });
+  }
   await f.newEpoch();
   await f.append(failed, false);
   await f.restart();
-  expect(f.sent).toHaveLength(4);
-  const sync = (await (await f.stream())()).data.items;
-  for (const match of expected) {
-    expect(live).toContainEqual(expect.objectContaining(match));
-    expect(sync).toContainEqual(expect.objectContaining(match));
-    expect(f.sent.map((d) => PushBodySchema.parse(d.body))).toContainEqual(expect.objectContaining(match));
-  }
+  expect(f.sent).toEqual([]);
+  expect((await (await f.stream())()).data.items).toEqual([]);
+  await f.append(turn("primary", "failed"));
+  await f.append(turn("primary", "failed"));
+  await f.append(failed);
+  expect(f.sent).toHaveLength(1);
+  expect(f.sent[0]?.message).toMatchObject({ kind: "error", request: "primary" });
+  expect((await (await f.stream())()).data.items).toMatchObject([{ kind: "error", request: "primary" }]);
+  expect(f.errors).toEqual([]);
 });
 
-test("incomplete ancestry omits the root agent for failed tasks and pending cards", async () => {
+test("incomplete ancestry omits the root agent for pending cards", async () => {
   await using cleanup = new AsyncDisposableStack();
   const f = await fixture(cleanup);
   await f.register();
   const desktop = await f.stream();
   await desktop();
-  await f.append(
-    background({
-      ...running,
-      subagents: [],
-      background: { ended: [{ id: "shell", kind: "shell", parent: "inner", status: "failed" }] },
-    }),
-  );
   await f.append(background({ ...running, subagents: [{ id: "inner", depth: 2, parent: "missing", status: "running" }] }));
   await f.append(childCard("question"));
-  const expected = [
-    { task: "shell", kind: "shell" },
-    { task: "inner", kind: "subagent" },
-  ];
+  const expected = [{ task: "inner", kind: "subagent" }];
   expect(f.sent.map((delivery) => delivery.body.background)).toStrictEqual(expected);
   for (const target of expected) expect((await desktop()).data.background).toStrictEqual(target);
   expect(f.errors).toEqual([]);
@@ -679,41 +669,89 @@ test("nested card targets survive a page boundary and restart; uncertain permiss
   expect(f.errors).toEqual([]);
 });
 
-test("presence and disabled push suppress background failures and their replays", async () => {
+function delivery(id: string, state: string, rev = 1, author = "device"): KnownEvent {
+  return {
+    type: "input_updated",
+    input: {
+      id,
+      state,
+      kind: "prompt",
+      rev,
+      parts: [{ type: "text", text: "private prompt" }],
+      created_at: now,
+      updated_at: now,
+      ext: { [COVE_EXT]: { from: { kind: author } } },
+      ...(state === "failed" && { retryable: true, error: { name: "unavailable", message: "No available route" } }),
+    },
+  };
+}
+
+test("only confirmed, undelivered user inputs generate an error once and a retry withdraws it", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const f = await fixture(cleanup);
+  await f.register();
+  const desktop = await f.stream();
+  await desktop();
+  for (const state of ["queued", "sending", "unknown", "cancelled", "delivered"]) await f.append(delivery(state, state));
+  await f.append(delivery("peer", "failed", 1, "agent"));
+  await f.append(delivery("job", "failed", 1, "task"));
+  await f.append(delivery("recovered", "failed", 2), false);
+  await f.append(delivery("recovered", "delivered", 3));
+  await f.append(delivery("first", "sending"));
+  expect(f.sent).toEqual([]);
+  await f.append(delivery("first", "failed", 2));
+  await f.append(delivery("first", "failed", 2));
+  expect(f.sent).toHaveLength(1);
+  expect(f.sent[0]?.message.kind).toBe("error");
+  expect(f.sent[0]?.body.preview).toBe("No available route");
+  const posted = PostedSchema.parse((await desktop()).data);
+  expect(posted).toMatchObject({ kind: "error", preview: "No available route" });
+  expect(f.sent[0]?.message.id).toBe(posted.id);
+  await f.append(delivery("first", "sending", 3));
+  expect((await desktop()).data.ids).toEqual([posted.id]);
+  await f.append(delivery("first", "delivered", 4));
+  await f.newEpoch();
+  await f.append(delivery("first", "failed", 2), false);
+  await f.restart();
+  expect(f.sent.filter((s) => s.message.action === "posted")).toHaveLength(1);
+  expect((await (await f.stream())()).data.items).toEqual([]);
+  expect(f.errors).toEqual([]);
+});
+
+test("only terminal turn errors qualify, independent of message wording", () => {
+  const notice = (patch: object) =>
+    noticeOf(
+      "domain",
+      { session, seq: 1, epoch: 1, event: { type: "turn_updated", turn: { id: "a", pos: 1, initiator: { kind: "user" }, started_at: now, status: "running", ...patch } } },
+      notificationIdentity,
+      inputRequest,
+    );
+  const error = { name: "provider", message: "Provider rejected the request" };
+  expect(notice({ status: "failed", error })).toMatchObject({ kind: "error", preview: error.message });
+  expect(notice({ status: "failed" })?.kind).toBe("error");
+  expect(notice({ status: "interrupted", stop_reason: "error", error })?.kind).toBe("error");
+  expect(notice({ status: "interrupted", stop_reason: "cancelled" })).toBeUndefined();
+  expect(notice({ status: "interrupted" })).toBeUndefined();
+  expect(notice({ status: "running", error })).toBeUndefined();
+  expect(notice({ status: "unknown", error })).toBeUndefined();
+  expect(notice({ status: "failed", initiator: { kind: "subagent" } })).toBeUndefined();
+  expect(notice({ status: "completed" })?.kind).toBe("done");
+});
+
+test("presence and disabled push suppress undelivered input notifications through recovery", async () => {
   await using cleanup = new AsyncDisposableStack();
   const f = await fixture(cleanup);
   await f.register();
   await f.call(ids.ownerClient, "presence/report", { active: true, foreground_session: session });
-  const failure = (id: string) => background({ ...running, subagents: [{ id, status: "failed", type: "analysis" }] });
-  await f.append(failure("present"));
+  await f.append(delivery("present", "failed"));
   await f.restart(false);
-  await f.append(failure("disabled"));
+  await f.append(delivery("disabled", "failed"));
   await f.restart();
-  await f.append(failure("present"));
-  await f.append(failure("disabled"));
+  await f.append(delivery("present", "failed"));
+  await f.append(delivery("disabled", "failed"));
   expect(f.sent).toEqual([]);
   expect((await (await f.stream())()).data.items).toEqual([]);
-  await f.append(failure("new"));
+  await f.append(delivery("new", "failed"));
   expect(f.sent).toHaveLength(1);
-  expect(f.sent[0]?.body).toMatchObject({ preview: "analysis", background: { task: "new", root_agent: "new" } });
-  expect(f.errors).toEqual([]);
-});
-
-test("a resumed agent can fail again without repeating its earlier notification", async () => {
-  await using cleanup = new AsyncDisposableStack();
-  const f = await fixture(cleanup);
-  await f.register();
-  const segment = (startedAt: string, status: string) => background({ ...running, subagents: [{ id: "same", name: "Inspector", status, started_at: startedAt }] });
-  const first = segment(now, "failed");
-  await f.append(first, false);
-  await f.append(first);
-  expect(f.sent).toHaveLength(1);
-  const later = new Date(Date.parse(now) + 1).toISOString();
-  await f.append(segment(later, "running"));
-  await f.append(segment(later, "failed"));
-  await f.append(first);
-  expect(f.sent).toHaveLength(2);
-  expect(f.sent[1]?.message.id).not.toBe(f.sent[0]?.message.id);
-  expect(f.sent[1]?.body.background?.task).toBe("same");
   expect(f.errors).toEqual([]);
 });

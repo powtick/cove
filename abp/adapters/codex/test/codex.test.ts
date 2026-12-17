@@ -79,8 +79,9 @@ test("the tested version offers what its recordings show; others are bridged rea
     "terminal.input@1",
     "terminal.view@1",
   ]);
-  // No to-do tool in 0.167, no form with fields, no changed parameters, no streamed text.
-  for (const missing of ["session.todos@1", "interaction.form@1", "interaction.edit_input@1", "stream.delta@1"])
+  expect(tested.withheld.find((w) => w.capability === "session.todos@1")?.reasons).toEqual(["condition_failed"]);
+  expect(resolveProfile(codex, { ...facts, facts: { todo_tool: "seen" } }).capabilities["session.todos@1"]).toBeDefined();
+  for (const missing of ["interaction.form@1", "interaction.edit_input@1", "stream.delta@1"])
     expect(tested.withheld.find((w) => w.capability === missing)?.reasons).toEqual(["not_supported_by_agent"]);
   const asyncQuestions = resolveProfile(codex, { ...facts, agent_version: "0.177.3" });
   expect(asyncQuestions.status).toBe("supported");

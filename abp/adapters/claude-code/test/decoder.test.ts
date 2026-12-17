@@ -951,3 +951,40 @@ test("terminate stops each remaining shell by id after choosing Exit and stop ta
   expect(after.ended?.map((t) => t.id).sort()).toEqual(before.tasks!.map((t) => t.id).sort());
   expect(after.ended?.map((t) => t.status)).toEqual(["cancelled", "cancelled", "cancelled"]);
 });
+
+test("recorded task updates expose a turn-scoped list on the main session", () => {
+  const snap = decode(raw("todo-update"));
+  const list = snap.session.todos!;
+  const step = snap.items.find((i) => i.id === list.item)!;
+  expect(list.turn).toBe(step.turn);
+  expect(list.entries.map((e) => e.status)).toEqual(["completed", "completed"]);
+  expect(step.body).toMatchObject({ type: "tool_call", kind: "todo", content: [{ type: "todo", entries: list.entries }] });
+});
+
+test("pending or failed Claude task edits do not mutate the next successful list", () => {
+  const at = "2026-12-16T05:43:37.000Z";
+  const records: RawRecord[] = [];
+  function call(id: string, name: string, input: JsonObject, result: JsonObject, error = false) {
+    const block = { type: "tool_use", id, name, input };
+    const reply = { type: "tool_result", tool_use_id: id, content: JSON.stringify(result), is_error: error };
+    const assistant = { type: "assistant", message: { role: "assistant", content: [block] } };
+    const user = { type: "user", timestamp: at, message: { role: "user", content: [reply] }, toolUseResult: result };
+    for (const row of [assistant, user]) records.push({ seq: records.length + 1, channel: "transcript", observed_at: at, data: { text: JSON.stringify(row) } });
+  }
+  call("a", "TaskCreate", { subject: "Read" }, { task: { id: "1", subject: "Read" } });
+  call("b", "TaskUpdate", { taskId: "1", status: "completed" }, {}, true);
+  call("c", "TaskCreate", { subject: "Test" }, { task: { id: "2", subject: "Test" } });
+  call("d", "TodoWrite", { todos: [{}] }, {});
+  expect(decode(records).session.todos).toMatchObject({
+    item: "c",
+    entries: [
+      { id: "1", text: "Read", status: "pending" },
+      { id: "2", text: "Test", status: "pending" },
+    ],
+  });
+  call("d1", "TaskUpdate", { taskId: "1", status: "completed" }, {});
+  expect(decode(records).session.todos).toMatchObject({ item: "d1", entries: [{ id: "1", status: "completed" }, { id: "2" }] });
+  call("e", "TodoWrite", { todos: [] }, {});
+  call("f", "TaskUpdate", { taskId: "2", status: "completed" }, {});
+  expect(decode(records).session.todos).toMatchObject({ item: "e", entries: [] });
+});

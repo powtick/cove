@@ -1,5 +1,5 @@
 import { Bot, Check, Copy, Eraser, GitFork, Goal, Minimize2, Square, Undo2 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { WakeLine } from "../background/Rows";
 import { Presence } from "../ui/Presence";
 import "../styles/conversation.css";
@@ -9,28 +9,27 @@ import { useSwitchError } from "../data/outbox";
 import { historyActions, type SessionCaps } from "../data/timeline";
 import { useT } from "../i18n";
 import { Markdown } from "../md/Markdown";
-import { type Attention, clockTime, type Session, sampleStep, type Translate } from "../shared";
+import { type Attention, clockTime, type Session, sampleStep } from "../shared";
 import { useStore } from "../store";
-import type { Receipt, Transcript, Turn } from "../transcript";
+import type { Transcript, Turn } from "../transcript";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { useCopied } from "../ui/useCopied";
-import { BlockView } from "./Blocks";
 import { ErrorCard } from "./ErrorCard";
 import { useExtras } from "./extras";
 import { useHistory } from "./History";
+import { useOpened } from "./opened";
 import { Letter } from "./Peers";
 import { turnKey } from "./reading";
-import { FoldedSteps, StepList } from "./ToolSteps";
+import { foldKeyOf } from "./ToolSteps";
+import { entriesOf, SegmentView, segmentKey, segmentsOf } from "./TurnSegments";
 import { WorkingLine } from "./WorkingLine";
 import { YourMessage } from "./YourMessage";
 
 /*
  * The conversation (components §6): one centered column. Your messages are bubbles on the right; the
- * agent's reply is plain text. A finished turn's tool calls fold into one line “Worked for 2m 14s ›”,
- * and a turn that changed files ends with a change card. While working, the last line says what is
- * happening and for how long, a highlight sweeping across its words; the dot does not spin. A failure
- * renders an error card where it happened inside its turn, or at the end as a fallback (states.md §1).
+ * agent's reply is plain text. A finished turn's process folds into one line “Worked for 2m 14s ›”,
+ * while replies, async messages, and turn failures remain outside the fold (states.md §1).
  */
 
 function failuresByTurn(list: Transcript["switchFailures"]): Map<number, NonNullable<Transcript["switchFailures"]>> {
@@ -90,7 +89,7 @@ export function Conversation({
       {transcript.forked && <ForkedFrom id={transcript.forked} />}
       {transcript.turns.slice(history.from).map((turn, offset) => {
         const i = history.from + offset;
-        const liveTurn = i === last && attention === "working" && turn.took === undefined;
+        const liveTurn = turn.terminal !== undefined ? !turn.terminal : turn.live === true || (i === last && attention === "working" && turn.took === undefined);
         return (
           <Fragment key={turn.key ?? i}>
             {errorsAt(i)}
@@ -100,6 +99,7 @@ export function Conversation({
                 index={i}
                 turn={turn}
                 live={liveTurn}
+                canReplyAsync={live && online && !preview}
                 actions={turn.unsent ? live && !preview : live && online && !liveTurn && !preview && !turn.sending}
                 canRewind={canRewind(i)}
                 canFork={canFork(i)}
@@ -185,6 +185,7 @@ function TurnView({
   index,
   turn,
   live,
+  canReplyAsync,
   actions,
   canRewind,
   canFork,
@@ -195,6 +196,7 @@ function TurnView({
   index: number;
   turn: Turn;
   live: boolean;
+  canReplyAsync: boolean;
   actions: boolean;
   canRewind: boolean;
   canFork: boolean;
@@ -202,20 +204,34 @@ function TurnView({
   onRetry?: (() => void) | undefined;
 }) {
   const id = session.id;
+  const foldKey = foldKeyOf(id, index, turn);
+  const foldOpen = useOpened((s) => s.open[foldKey] === true);
+  const toggleFold = useOpened((s) => s.toggle);
+  const turnRef = useRef<HTMLDivElement>(null);
+  const tookRef = useRef<HTMLButtonElement>(null);
+  const entries = entriesOf(turn);
+  const { segments, firstFoldKey, lastReplyIndex } = segmentsOf(entries);
+  const canFold = !live && turn.took !== undefined && firstFoldKey !== undefined;
   const reply = turn.reply ?? [];
   const hasCopyableReply = reply.some((b) => "md" in b || "plan" in b);
-  const hasTail = Boolean((turn.stream && live) || turn.ops?.length || turn.stopped);
-  const tail = (
-    <>
-      {turn.stream && live && <Markdown text={turn.stream} live />}
-      {turn.ops?.map((op) => (
-        <OpLine key={op.at + op.what} op={op} />
-      ))}
-      {turn.stopped && <StoppedLine stopped={turn.stopped} />}
-    </>
-  );
+  const hasTail = Boolean((turn.stream && live) || turn.ops?.length || turn.stopped || turn.turnFailed);
+
+  useEffect(() => {
+    const node = turnRef.current;
+    if (!node || !canFold || !foldOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      toggleFold(foldKey);
+      tookRef.current?.focus({ preventScroll: true });
+    };
+    node.addEventListener("keydown", onKey);
+    return () => node.removeEventListener("keydown", onKey);
+  }, [canFold, foldOpen, foldKey, toggleFold]);
+
   return (
-    <div className="turn-blocks relative flex flex-col gap-2">
+    <div ref={turnRef} className="turn-blocks group/reply relative flex flex-col gap-2">
       {turn.wake && <WakeLine wake={turn.wake} />}
       {turn.command ? (
         <CommandLine turn={turn} />
@@ -230,22 +246,32 @@ function TurnView({
           </div>
         )
       )}
-      {turn.steps && turn.steps.length > 0 && (live || turn.took === undefined ? <StepList id={id} index={index} turn={turn} /> : <FoldedSteps id={id} index={index} turn={turn} took={turn.took} />)}
-      {turn.receipts?.map((r) => (
-        <ReceiptLine key={r.id} session={session} receipt={r} />
+      {segments.map((seg) => (
+        <SegmentView
+          key={segmentKey(seg, id, index, turn)}
+          seg={seg}
+          session={session}
+          index={index}
+          turn={turn}
+          turnIds={turnIds}
+          canFold={canFold}
+          foldKey={foldKey}
+          foldOpen={foldOpen}
+          firstFoldKey={firstFoldKey}
+          tookRef={tookRef}
+          lastReplyIndex={lastReplyIndex}
+          hasTail={hasTail}
+          canReplyAsync={canReplyAsync}
+          onRetry={onRetry}
+        />
       ))}
-      {reply.length > 0 ? (
-        <div className="group/reply flex flex-col gap-2">
-          {reply.map((block, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed content.
-            <BlockView key={i} session={session} block={block} onRetry={!hasTail && i === reply.length - 1 ? onRetry : undefined} />
-          ))}
-          {tail}
-          {!live && hasCopyableReply && <CopyReply turn={turn} />}
-        </div>
-      ) : (
-        tail
-      )}
+      {turn.stream && live && <Markdown text={turn.stream} live />}
+      {turn.ops?.map((op) => (
+        <OpLine key={op.at + op.what} op={op} />
+      ))}
+      {turn.turnFailed && <ErrorCard session={session} error={turn.turnFailed} onRetry={onRetry} />}
+      {turn.stopped && <StoppedLine stopped={turn.stopped} />}
+      {!live && hasCopyableReply && <CopyReply turn={turn} />}
     </div>
   );
 }
@@ -257,85 +283,6 @@ function StoppedLine({ stopped }: { stopped: NonNullable<Turn["stopped"]> }) {
     <div className="flex items-center gap-1 text-caption text-text3" data-stopped={stopped}>
       <Icon icon={Square} className="size-icon-sm" />
       <span className="min-w-0 truncate">{t(stopped === "interrupted" ? "detail.interrupted" : "detail.interruptUnconfirmed")}</span>
-    </div>
-  );
-}
-
-/** What a receipt says was decided, as the card it settled said it. */
-function receiptWhat(t: Translate, what: Receipt["what"]): string {
-  switch (what.kind) {
-    case "allowedOnce":
-      return t("detail.allowedOnce");
-    case "allowedScope":
-      return t("detail.allowedScope", { scope: what.scope });
-    case "denied":
-      return what.note ? t("card.deniedWith", { note: what.note }) : t("detail.denied");
-    case "answered":
-      return t("detail.answered", { choice: what.choice });
-    case "answeredInTerminal":
-      return t("card.answered");
-    case "answeredMany":
-      return t("detail.answeredMany", { n: what.n });
-    case "notAnswered":
-      return t("card.notAnswered");
-    case "filled":
-      return t("form.filled", { title: what.title });
-    case "changesRequested":
-      return t("detail.changesRequested");
-    case "cancelled":
-      return what.reason ? t(`card.cancellation.${what.reason}`) : t("card.cancelled");
-  }
-}
-
-/** Where a receipt says it was decided; null when it is not known (the line has no source then), NUL where a session's title goes. */
-function receiptWhere(t: Translate, by: Receipt["by"], agent: Session["agent"]): string | null {
-  switch (by.kind) {
-    case "device":
-      // A device no longer in the domain has no name to give: another device, as when none was stamped.
-      if (!by.device) return t("card.byOtherDevice");
-      return by.notification ? t("card.byNotification", { device: by.device }) : by.device;
-    case "otherDevice":
-      return t("card.byOtherDevice");
-    case "terminal":
-      return t("detail.terminal");
-    case "agent":
-      return t(`agent.${agent}`);
-    case "timeout":
-      return t("card.byTimeout");
-    case "session":
-      return "\u0000";
-    case "unknown":
-      return null;
-  }
-}
-
-/**
- * A card's receipt in the turn it came in (components §6 receipts): what was decided · where · when. Where is
- * the end that decided it; another session's agent is its title, which opens it.
- */
-function ReceiptLine({ session, receipt }: { session: Session; receipt: Receipt }) {
-  const t = useT();
-  const zone = useStore((s) => s.snap.time_zone);
-  const open = useStore((s) => s.openSession);
-  const by = receipt.by;
-  const from = useStore((s) => (by.kind === "session" ? (s.snap.sessions.find((x) => x.id === by.session) ?? s.snap.archived.find((x) => x.id === by.session)) : undefined));
-  const what = receiptWhat(t, receipt.what);
-  const time = clockTime(receipt.at, zone);
-  const where = receiptWhere(t, by, session.agent);
-  const text = receipt.what.kind === "cancelled" ? what : where === null ? t("card.receiptAt", { choice: what, time }) : t("detail.receipt", { choice: what, device: where, time });
-  const [before, after] = text.split("\u0000");
-  return (
-    <div className="flex items-center gap-1 text-caption text-text3" data-receipt={receipt.id}>
-      <Icon icon={Check} className="size-icon-sm" />
-      <span className="min-w-0 truncate">
-        {before}
-        {after !== undefined && (
-          <button type="button" disabled={!from} onClick={() => from && open(from.id)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
-            {from?.title ?? t("card.byOtherDevice")}
-          </button>
-        )}
-        {after}
-      </span>
     </div>
   );
 }
@@ -368,10 +315,7 @@ function CommandLine({ turn }: { turn: Turn }) {
   );
 }
 
-/**
- * What another session's agent did to this one (components §6 changed by another session): who, what, when; the name opens it.
- * Too long for the column it wraps, never cut: what changed and when stay readable.
- */
+/** What another session's agent did to this one (components §6 changed by another session). */
 function OpLine({ op }: { op: { session: string; at: string; what: string } }) {
   const t = useT();
   const zone = useStore((s) => s.snap.time_zone);

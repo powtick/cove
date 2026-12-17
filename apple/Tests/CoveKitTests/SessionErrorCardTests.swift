@@ -460,6 +460,39 @@ struct SessionErrorCardTests {
         #expect(inlineErrorDetails(in: h.detail.turns) == [Self.quotaDetails])
     }
 
+    @Test func terminalFailedTurnWithoutInlineOrTailErrorExposesTurnFailureAndHeadline() throws {
+        var snapshot = try baseSnapshot()
+        let ts = snapshot.session.createdAt
+        snapshot.session.state.activity = .idle
+        snapshot.session.state.error = nil
+        snapshot.turns = [
+            Turn(id: "t-1", pos: 1, initiator: Actor(kind: .user), status: .failed, startedAt: ts, endedAt: ts),
+            Turn(
+                id: "t-2", pos: 2, initiator: Actor(kind: .user), status: .failed,
+                startedAt: ts, endedAt: ts,
+                error: Turn.ErrorInfo(name: "provider_error", message: "Upstream returned 503")
+            ),
+        ]
+        snapshot.items = [
+            userItem(id: "u-1", turn: "t-1", pos: 1, text: "first", at: ts),
+            userItem(id: "u-2", turn: "t-2", pos: 2, text: "second", at: ts),
+        ]
+
+        let view = project(snapshot)
+        #expect(view.tailErrorDetails == nil)
+        #expect(view.turns[0].turnFailure == TimelineTurnFailure(name: "", message: ""))
+        #expect(
+            view.turns[1].turnFailure == TimelineTurnFailure(name: "provider_error", message: "Upstream returned 503"))
+        #expect(SessionProjector.turnFailureSentence(name: "", message: "") == "This turn failed")
+        #expect(SessionProjector.turnFailureSentence(name: "usage_limit", message: "usage_limit") == "This turn failed")
+        #expect(
+            SessionProjector.turnFailureSentence(name: "provider_error", message: "Upstream returned 503\ntrace")
+                == "This turn failed: Upstream returned 503")
+        #expect(
+            SessionProjector.turnFailureSentence(name: "agent_exited", message: "the agent exited")
+                == "Couldn't continue: the process quit unexpectedly")
+    }
+
     // MARK: - Helpers
 
     private func baseSnapshot() throws -> SessionSnapshot {

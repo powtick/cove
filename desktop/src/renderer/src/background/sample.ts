@@ -17,7 +17,7 @@ const SECOND = 1000;
 const log: unknown[] = [];
 const allowed = (notice: Notice) => {
   const settings = useSettings.getState().notify;
-  return notice.category === "error" ? settings.error : !!notice.item && settings.needsYou;
+  return !!notice.item && settings.needsYou;
 };
 
 export function useSample(session?: string) {

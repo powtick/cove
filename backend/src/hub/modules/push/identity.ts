@@ -10,7 +10,7 @@ export function notificationIdentity(location: PushLocation, kind: PushKind) {
   return { key: notificationKey(location.domain, location.session, kind, location.request), id: pushId(location) };
 }
 
-/** Distinct from a turn id. A resumed agent can fail again under the same agent id. */
-export function backgroundRequest(task: string, start: string | undefined): string {
-  return "background:" + sha256Hex(JSON.stringify([task, start]));
+/** A rejected input may never get a turn. Keep its notification independent of turn ids. */
+export function inputRequest(id: string): string {
+  return `input:${sha256Hex(id)}`;
 }

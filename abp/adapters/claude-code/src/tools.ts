@@ -195,12 +195,13 @@ export function toolContent(name: string, input: JsonValue, result: JsonValue | 
 /** To-do entries of a `TodoWrite` input (the whole list). */
 export function todoWriteEntries(input: JsonValue): TodoEntry[] | undefined {
   if (!isJsonObject(input) || !Array.isArray(input.todos)) return undefined;
-  return input.todos.flatMap((t) => {
+  const entries = input.todos.flatMap((t) => {
     if (!isJsonObject(t)) return [];
     const text = str(t.content) ?? str(t.subject);
-    if (text === undefined) return [];
+    if (!text?.trim()) return [];
     return [{ ...(str(t.id) === undefined ? {} : { id: str(t.id)! }), text, status: todoStatus(str(t.status)), ...(str(t.activeForm) === undefined ? {} : { active_text: str(t.activeForm)! }) }];
   });
+  return entries.length === input.todos.length ? entries : undefined;
 }
 
 /** An entry status the protocol knows. */

@@ -38,6 +38,8 @@ function hasContent(part: Part): boolean {
       return part.files.length > 0;
     case "matches":
       return part.query !== "";
+    case "todo":
+      return true;
     case "input":
       return part.entries.length > 0;
     case "thinking":

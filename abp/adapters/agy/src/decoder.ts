@@ -79,6 +79,7 @@ import {
   reviewAnswer,
   shorten,
   splitModel,
+  stepEntries,
   str,
   subagentCreated,
   systemMessage,
@@ -88,7 +89,7 @@ import {
 } from "./records.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.5";
+export const DECODER_VERSION = "1.1.6";
 
 /** How long a step's tool calls wait for their `PreToolUse` hook (it names the call id). */
 export const HOOK_WAIT_MS = 3_000;
@@ -1017,6 +1018,18 @@ class AgyDecoder implements Decoder {
     const args = obj(tool.input) ?? {};
     if (/^The tool's output was truncated due to being too long\./.test(text)) tool.outputCut = true;
     switch (tool.name) {
+      case "update_steps": {
+        const entries = stepEntries(args.steps);
+        if (entries) {
+          tool.content.push({ type: "todo", entries });
+          if (!tool.parent && tool.actor.kind === "agent") {
+            this.#core.out.fact("todo_tool", "seen");
+            this.#core.emit({ type: "session_updated", patch: { todos: { entries, item: tool.id, turn: tool.turn, updated_at: at } } });
+          }
+        }
+        tool.output = text;
+        return;
+      }
       case "run_command": {
         const result = commandResult(text);
         if (result) {

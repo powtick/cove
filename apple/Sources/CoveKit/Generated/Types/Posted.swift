@@ -24,7 +24,7 @@ public struct Posted: Codable, Hashable, Sendable {
     public var preview: String?
     /// Silently replace this local notification.
     public var previousID: String?
-    /// The request identifier used to compute id, opaque for background failures.
+    /// The request identifier used to compute id. A delivery failure uses a digest of the input ID.
     public var request: String?
     /// With `occurrence`, the card to open in the session.
     public var interaction: String?

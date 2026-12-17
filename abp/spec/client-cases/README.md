@@ -44,6 +44,7 @@ A frame is spelled out as `{ "kind", "channel", "json" | "text" | "hex" }` (`cha
 | bytes to send | `{ "type": "send", "request"?: id, "frames": [frame…] }` (`request` when the bytes carry a request) |
 | a response | `{ "type": "response", "request": id, "result": … }` or `{ …, "error": { "code", "message", "data"? } }` |
 | a timeout | `{ "type": "timed_out", "request": id }` (a late response is then ignored) |
+| a pending input removed after failure or cancellation | `{ "type": "input_closed", "session": id, "input": PendingInput }` |
 | a changed snapshot | `{ "type": "session_changed", "session": id }` |
 | subscribe again | `{ "type": "resync", "session": id, "reason": r, "after"?: { "epoch", "seq" } }`: with `after` to replay missed events, without it for a new snapshot; `reason` is one of the reset reasons (`gap`, `epoch_changed`, `rewound`, …) |
 | a replay finished | `{ "type": "synced", "session": id }` |

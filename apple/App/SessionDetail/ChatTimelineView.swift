@@ -57,7 +57,7 @@ struct ChatTimelineView: View {
         }
         ChatTurnView(
             turn: turn,
-            isLive: turn.id == liveTurnID,
+            isLive: !turn.isTerminal,
             onRewind: rewindAction(turn.id),
             onFork: forkAction(turn.id),
             expandedTurns: $model.expandedTurns,
@@ -73,7 +73,11 @@ struct ChatTimelineView: View {
                 guard locatingReceipt == id else { return }
                 locatingReceipt = nil
                 scrollPosition.scrollTo(y: max(0, y - CoveTheme.Space.s2))
-            }
+            },
+            asyncReplyState: { model.asyncReplyState(for: $0) },
+            isAsyncDismissed: { model.dismissedAsyncQuestions.contains($0) },
+            onReplyAsync: !blocked && model.header.canComposePrompt ? { model.openAsyncReply($0) } : nil,
+            onReopenAsync: !blocked && model.header.canComposePrompt ? { model.reopenAsyncQuestion($0) } : nil
         )
         .opacity(isTurnDimmedByPreview(index: index) ? CoveTheme.Opacity.dimmed : 1)
         if let preview = model.activePreview, preview.anchorTurnID == turn.id {
@@ -105,19 +109,23 @@ struct ChatTimelineView: View {
             if let since = model.resumingSince {
                 WorkingStatusRow(detail: String(localized: "Resuming session"), sinceISO: since.ISO8601Format())
             } else if model.header.isWorking, !rows.endsWithFailure {
-                let activity = model.turns.last(where: { $0.id == liveTurnID })?.activity
-                WorkingStatusRow(
-                    detail: progressLabel(activity),
-                    sinceISO: model.header.isStarting
-                        ? model.header.workingSinceISO : activity?.since ?? model.header.workingSinceISO
-                )
-                .id("working-tail")
+                let liveTurn = model.turns.last(where: { $0.id == liveTurnID })
+                if model.isInterrupting || model.header.isStarting || liveTurn?.hasInlineRunningWork != true {
+                    let activity = liveTurn?.activity
+                    WorkingStatusRow(
+                        detail: progressLabel(activity),
+                        sinceISO: model.header.isStarting
+                            ? model.header.workingSinceISO : activity?.since ?? model.header.workingSinceISO
+                    )
+                    .id("working-tail")
+                }
             }
         }
 
         if let details = model.tailErrorDetails {
             ErrorCardView(
-                sentence: SessionFailure(action: .continueSession, reason: nil).sentence,
+                sentence: SessionProjector.turnFailureSentence(
+                    name: model.header.errorName ?? "", message: model.header.errorMessage ?? ""),
                 details: details
             )
         }

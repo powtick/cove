@@ -123,6 +123,14 @@ Every action in the interface is sent once, only to the session on screen (the b
 
 Late replies are written back to their original session and request, not into the session being viewed. The same request follows the first conclusion that takes effect; later `rev` corrections change only that receipt's content.
 
+**Following a run.** Read progress and tools in the order they arrive. A tool opens in place. A final answer can arrive before the turn ends. Once the turn ends, open its elapsed time to read the work again in the same order.
+
+**Following a checklist.** Scroll up during a run and the current step stays above the composer. Collapse the list to keep just the current step visible. Finishing the list removes it and leaves the turn running until the agent finishes.
+
+**While a question is open.** A blocking request takes priority over an optional question. Resolve the request to return to the optional question with its draft intact. The ordinary message field remains available while the optional question is open.
+
+**When a send fails.** The failed bubble keeps the reason and any available retry action. Returning to the session clears the local alert. An uncertain result can be reconciled without sending the message again.
+
 ## 1. Handling a session that needs you (Mac)
 
 The sidebar shows a needs-you dot at the end of the row → tap that row → the bottom is a permission card, the full command readable, the focus on “Allow once” → press ↩, or tap “Allow once” → 1 `interaction/respond` → the card leaves, the original turn keeps “Allowed once · Mac · 08:55” → the focus stays in this session.
@@ -130,6 +138,8 @@ The sidebar shows a needs-you dot at the end of the row → tap that row → the
 Desktop question, permission, plan, and form cards disable their buttons immediately after the response is sent. Pressing Return or double-clicking again while waiting for the native result won't send a second time; a failure whose result is unconfirmed doesn't forge a receipt.
 
 ## 2. Handling from a notification (iPhone)
+
+On both clients, only a failed turn or a confirmed message delivery failure can produce a failure alert. If the agent exits before receiving a message, the alert describes the unsent message. Failed commands and background work stay in the conversation. Open their tool row to inspect the output. A pending question or permission request still opens at the corresponding interaction.
 
 Lock screen notification “flaky smoke timed out · build machine” → tap it, going straight into this session with the permission card at the bottom → “Allow once” → as above → back, the list stopped where it was left. Notifications have no actions, questions likewise: tap it, answer in the question card at the bottom (components §13).
 
@@ -144,6 +154,8 @@ The session is working → type, a “Queue” appears at the end (the interrupt
 - Tapping ×: withdraw, the text returns to the front of the composer and is selected, what's being written is joined after it.
 - While a card is waiting, what's written in the bottom composer is still queued; to answer in writing, write in the card's last row (components §8). “Steer Now” doesn't appear while a card is waiting.
 - When the previous one is retryable or delivery unknown, the queued rows stay as they are, restored by “Resend” in the table above. A non-retryable rejection stays only under its bubble, and later messages keep sending. “The message queue is paused” appears neither inside nor outside the composer.
+
+**Replying to a non-blocking message.** Type a reply or answer the questions above the composer. The composer keeps its own draft. Later keeps the answer available in a compact row. Closing the question sends nothing and leaves a way back on the original message. Neither action stops the turn. When sending during a run, use steering if available. If the turn has just ended or steering is unavailable, send a prompt with the same input ID. Never resend automatically when delivery is uncertain. Both devices identify the answer by its original message and show a single receipt. Keep selections and text until delivery. A queued answer can still fail. Show an unconfirmed delivery on the original message and keep a retryable failure in the queue. A final failure or cancellation makes the question available again. If steering left the queue paused, the next answer joins that queue. Resume it explicitly without repeating any unconfirmed input. A second device reads the existing answer status on a conflict.
 
 ## 4. Interrupt
 
@@ -175,7 +187,7 @@ Written text, left and returned: the text and target are both there; with no tex
 
 ## 7. Closing and resuming
 
-Close: the session menu's “Close Session” / ⌘W / on iPhone swiping left to reveal “Close Session” and tapping it → 1 `session/close` → the agent process ends (interrupting this turn first when running), the agent's own records kept → the row enters “Archive”, unanswered requests are cancelled with it → on Mac the details switch to the neighboring session in the list; on iPhone back to the list. No confirmation dialog (it can be restored).
+Close: the session menu's “Close Session” / ⌘W / on iPhone swiping left to reveal “Close Session” and tapping it → 1 `session/close` → the agent process ends (interrupting this turn first when running), the agent's own records kept → the row enters “Archive”, unanswered requests are cancelled with it → on desktop the current detail and selection stay in place while closing (ignoring repeat close triggers and never hiding the row early), navigating away in the same update once the session list confirms the session is archived or removed, and staying on the session with its error or reconciliation notice if refused or the result is unknown; on iPhone back to the list. No confirmation dialog (it can be restored).
 
 The process died by itself (exiting on the terminal surface, crashing, the device restarting): likewise counted as closed, 0 requests → unanswered requests cancelled → the row enters “Archive”. While watching it the details don't switch, the bottom switches to “Closed just now · Resume session”, the row stays in place first and enters the archive only after switching to another session (inferred, to be confirmed).
 

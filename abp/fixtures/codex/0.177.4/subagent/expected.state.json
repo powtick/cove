@@ -204,7 +204,7 @@
       {
         "capability": "session.todos@1",
         "reasons": [
-          "not_supported_by_agent"
+          "condition_failed"
         ]
       },
       {
@@ -738,7 +738,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           25
@@ -789,7 +789,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           28,
@@ -829,7 +829,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           39,
@@ -885,7 +885,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           61,
@@ -915,7 +915,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           76
@@ -940,7 +940,7 @@
       },
       "source": {
         "decoder": "codex/terminal",
-        "decoder_version": "1.1.8",
+        "decoder_version": "1.1.9",
         "channel": "transcript",
         "records": [
           82

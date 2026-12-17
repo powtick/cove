@@ -514,4 +514,19 @@ describe("session error cards sit inside their turn and dedupe the tail fallback
       expect(history.error).toBeUndefined();
     }
   });
+
+  test("terminal failed turn without inline error item or matching tail card exposes turnFailed outside the fold (even without error text)", async () => {
+    const base = await baseSnapshot();
+    const ts = base.session.created_at;
+    const snap: SessionSnapshot = {
+      ...base,
+      session: { ...base.session, state: { ...base.session.state, activity: "idle", error: undefined } },
+      turns: [turnOf("t-1", 1, "failed", ts), turnOf("t-2", 2, "failed", ts, { name: "provider_error", message: "Upstream returned 503" })],
+      items: [userItem("u-1", "t-1", 1, "first", ts), userItem("u-2", "t-2", 2, "second", ts)],
+    };
+    const { transcript } = timelineOf(snap, ctx);
+    expect(transcript.error).toBeUndefined();
+    expect(transcript.turns[0]?.turnFailed).toEqual({ code: "", detail: [] });
+    expect(transcript.turns[1]?.turnFailed).toEqual({ code: "provider_error", detail: ["Upstream returned 503"] });
+  });
 });

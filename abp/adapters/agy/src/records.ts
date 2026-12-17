@@ -13,7 +13,7 @@
  * its own, in order after it, and the tool hooks name that step
  * (`stepIdx`) and the call's id.
  */
-import { isJsonObject, type JsonObject, type JsonValue, type ToolKind } from "@agent-bridge/protocol";
+import { isJsonObject, type JsonObject, type JsonValue, type TodoEntry, type ToolKind } from "@agent-bridge/protocol";
 
 /** How the decoder treats each kind of record. */
 export type Handling = "decoded" | "ignored";
@@ -39,6 +39,7 @@ export const HOOK_EVENTS: Readonly<Record<string, Handling>> = {
 
 /** Tools of the recordings, with their kind and a title from their arguments. */
 export const TOOLS: Readonly<Record<string, { readonly kind: ToolKind; readonly title: (args: JsonObject) => string }>> = {
+  update_steps: { kind: "todo", title: () => "Update steps" },
   schedule: { kind: "schedule", title: (a) => `Schedule: ${str(a.Prompt) ?? "prompt"}` },
   run_command: { kind: "execute", title: (a) => `Run ${str(a.CommandLine) ?? "a command"}` },
   write_file: { kind: "edit", title: (a) => `Write ${baseName(str(a.Path)) ?? "a file"}` },
@@ -130,6 +131,21 @@ export const PLAN_PREFIX = /^\/plan\s+/;
 export function reviewAnswer(text: string): { approved: boolean; file: string } | undefined {
   const m = /^\[(Approved|Rejected)\]\s+(\S.*?)\s*$/s.exec(text.trim());
   return m ? { approved: m[1] === "Approved", file: m[2]! } : undefined;
+}
+
+/** A malformed replacement must not clear the last successful list. An empty list may. */
+export function stepEntries(value: JsonValue | undefined): TodoEntry[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const entries: TodoEntry[] = [];
+  for (const step of value) {
+    const fields = obj(step);
+    const text = str(fields?.title)?.trim();
+    const status = str(fields?.status);
+    if (!text || !status) return undefined;
+    const active = str(fields?.active_text);
+    entries.push({ text, status: status === "done" ? "completed" : status, ...(active && { active_text: active }) });
+  }
+  return entries;
 }
 
 /** A `GENERIC` step's text without the `Created At:` / `Completed At:` lines agy puts first. */

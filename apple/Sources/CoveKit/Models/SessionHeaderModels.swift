@@ -16,6 +16,7 @@ public enum SessionQueuePause: Hashable, Sendable {
 public struct SessionCapabilitiesSummary: Hashable, Sendable {
     public let hasChat: Bool
     public let promptRestriction: SessionPromptRestriction?
+    public let canResumeQueue: Bool
     public let canEditQueue: Bool
     public let canSteer: Bool
     public let canRewind: Bool
@@ -28,6 +29,7 @@ public struct SessionCapabilitiesSummary: Hashable, Sendable {
     public init(
         hasChat: Bool = true,
         promptRestriction: SessionPromptRestriction? = nil,
+        canResumeQueue: Bool = false,
         canEditQueue: Bool = false,
         canSteer: Bool = false,
         canRewind: Bool = false,
@@ -39,6 +41,7 @@ public struct SessionCapabilitiesSummary: Hashable, Sendable {
     ) {
         self.hasChat = hasChat
         self.promptRestriction = promptRestriction
+        self.canResumeQueue = canResumeQueue || canEditQueue
         self.canEditQueue = canEditQueue
         self.canSteer = canSteer
         self.canRewind = canRewind

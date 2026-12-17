@@ -1,42 +1,32 @@
-// The tool kind belongs to the timeline. The viewer (command, diff, files, MCP...) may differ.
+// Process items in chronological order. Every tool call keeps its own row; running calls update in place.
 import type { Item, SessionSnapshot, SessionStatus } from "@agent-bridge/protocol";
 import { interactionOpen, knownItemBody } from "@agent-bridge/protocol";
 import { agentOf } from "../../../shared/agents";
-import type { Step, Transcript, Turn } from "../conversation";
+import type { ProcessItem, Step, Transcript } from "../conversation";
 import { awaitingPrompt, type Launch } from "./launch";
-import { type Body, contentOf, field } from "./steps";
+import type { Body } from "./steps";
 
-type Entry = NonNullable<Turn["steps"]>[number];
-type GroupKind = "read" | "search" | "fetch" | "web_search";
 type Working = NonNullable<Transcript["working"]>;
 
 export const failedStep = (s: Step) => s.failed || s.error !== undefined || (s.exit ?? 0) !== 0;
-const pinned = (s: Entry) => s.tool !== "commentary" && (s.agentCard || s.waiting || failedStep(s));
 
-function mergeKind(s: Entry): GroupKind | undefined {
-  if (s.tool === "commentary" || pinned(s)) return;
-  const kind = s.kind ?? s.tool;
-  if (kind === "read" || kind === "search" || kind === "fetch" || kind === "web_search") return kind;
-}
+/** Still-actionable items that remain visible even after a turn folds into "Worked for …". */
+export const pinnedStep = (s: ProcessItem) => s.tool !== "commentary" && Boolean(s.agentCard || s.waiting);
 
-export type ProcessRow = { at: number; step: Entry; group?: GroupKind; count: number };
+export type ProcessRow = { at: number; step: ProcessItem };
 export type ProcessSection = { at: number; fixed: boolean; rows: ProcessRow[] };
 
-/** Split at each always-visible step, so folding the other sections never moves or clones it. */
-export function sections(steps: readonly Entry[]): ProcessSection[] {
+/** Split at each always-visible step without merging consecutive tool calls or hiding running calls. */
+export function sections(steps: readonly ProcessItem[]): ProcessSection[] {
   const result: ProcessSection[] = [];
   for (const [at, step] of steps.entries()) {
-    if (step.tool !== "commentary" && step.current) continue;
-    const fixed = !!pinned(step);
+    const fixed = pinnedStep(step);
     let section = result.at(-1);
     if (!section || section.fixed !== fixed) {
       section = { at, fixed, rows: [] };
       result.push(section);
     }
-    const prev = section.rows.at(-1);
-    const group = mergeKind(step);
-    if (group && prev && prev.group === group && prev.at + prev.count === at) prev.count++;
-    else section.rows.push({ at, step, count: 1, ...(group && { group }) });
+    section.rows.push({ at, step });
   }
   return result;
 }
@@ -53,56 +43,56 @@ export function awaitingInteraction(snapshot: SessionSnapshot) {
   return (item: Item, body: Body<"tool_call">) => calls.has(item.id) || calls.has(body.call_id) || (body.interaction !== undefined && ids.has(body.interaction));
 }
 
-function objectOf(call: Body<"tool_call">): string | undefined {
-  switch (call.kind) {
-    case "read":
-    case "edit":
-    case "move":
-    case "delete": {
-      const path = call.locations?.[0]?.path.path ?? contentOf(call.content, "diff")?.path.path ?? field(call.input, "path") ?? field(call.input, "file_path");
-      return path?.split(/[\\/]/).at(-1);
-    }
-    case "execute":
-      return contentOf(call.content, "command")?.command ?? field(call.input, "command");
-    case "fetch":
-      return field(call.input, "url");
-    case "search":
-    case "web_search":
-      return field(call.input, "query") ?? field(call.input, "pattern");
-    default:
-      return undefined;
-  }
+export interface StepContext {
+  readonly status?: SessionStatus | undefined;
+  readonly launch?: Launch | undefined;
+  readonly streams?: Readonly<Record<string, string>> | undefined;
 }
 
-/** Choose a single active step. The session clock is a fallback only when a step has no timestamp. */
-export function currentStep(snapshot: SessionSnapshot, items: readonly Item[], waiting: ReturnType<typeof awaitingInteraction>, status?: SessionStatus, launch?: Launch): Working | undefined {
+/**
+ * Tail working indicator only when no inline running tool call or streaming item is already showing progress
+ * (startup, resuming, initial thinking right after a prompt, or a quiet gap between steps).
+ */
+export function currentStep(snapshot: SessionSnapshot, items: readonly Item[], waiting: ReturnType<typeof awaitingInteraction>, opts: StepContext = {}): Working | undefined {
   const { state, agent } = snapshot.session;
   if (state.startup_blocked || state.error || state.activity === "waiting") return;
-  if (launch?.pending) return launch.step;
+  if (opts.launch?.pending) return opts.launch.step;
   const activeTurns = new Set(snapshot.turns.filter((turn) => turn.status === "running").map((turn) => turn.id));
-  // A running turn's items can precede the activity patch. A turn alone does not confirm delivery.
   if (activeTurns.size && state.presence === "live") {
-    const current = activeStep(items, activeTurns, waiting);
-    if (current) return current;
+    const inline = tailActivity(items, activeTurns, waiting, opts.streams);
+    if (inline === "inline") return undefined;
+    if (inline) return inline;
   }
-  if (awaitingPrompt(snapshot.session, status)) return launch?.step ?? { kind: "starting", object: agentOf(agent.id), since: state.since };
-  if (state.activity === "working") return { kind: "other", since: status?.activity_detail?.since ?? state.since };
+  if (awaitingPrompt(snapshot.session, opts.status)) return opts.launch?.step ?? { kind: "starting", object: agentOf(agent.id), since: state.since };
+  if (state.activity === "working") return { kind: "other", since: opts.status?.activity_detail?.since ?? state.since };
 }
 
-function activeStep(items: readonly Item[], activeTurns: ReadonlySet<string>, waiting: ReturnType<typeof awaitingInteraction>): Working | undefined {
+function isRunningTool(item: Item, body: ReturnType<typeof knownItemBody>, waiting: ReturnType<typeof awaitingInteraction>): boolean {
+  return body?.type === "tool_call" && body.status === "running" && !waiting(item, body) && body.error === undefined;
+}
+
+function isInlineTail(item: Item, body: ReturnType<typeof knownItemBody>, streams?: Readonly<Record<string, string>>): boolean {
+  if (body?.type === "reasoning" && body.duration_ms === undefined) return true;
+  return body?.type === "agent_message" && (!item.final || Boolean(streams?.[item.id]));
+}
+
+function tailActivity(
+  items: readonly Item[],
+  activeTurns: ReadonlySet<string>,
+  waiting: ReturnType<typeof awaitingInteraction>,
+  streams?: Readonly<Record<string, string>>,
+): Working | "inline" | undefined {
   let prompt: string | undefined;
   let last = true;
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i];
     if (!item || !activeTurns.has(item.turn)) continue;
     const body = knownItemBody(item.body);
-    if (last && body?.type === "reasoning" && body.duration_ms === undefined) return { kind: "think", since: item.created_at, item: item.id };
-    if (last && body?.type === "user_message") prompt = item.created_at;
+    if (isRunningTool(item, body, waiting)) return "inline";
+    if (!last) continue;
     last = false;
-    if (body?.type !== "tool_call" || body.status !== "running" || waiting(item, body) || body.error !== undefined) continue;
-    const object = objectOf(body)?.replace(/\s+/g, " ").trim();
-    return { kind: body.kind, ...(object && { object }), since: body.started_at ?? item.created_at, item: item.id };
+    if (isInlineTail(item, body, streams)) return "inline";
+    if (body?.type === "user_message") prompt = item.created_at;
   }
-  // A delivered prompt starts the thinking clock. A steer must not hide a running tool.
-  if (prompt) return { kind: "think", since: prompt };
+  return prompt ? { kind: "think", since: prompt } : undefined;
 }

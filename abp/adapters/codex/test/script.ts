@@ -252,6 +252,17 @@ export default function script(kit: ScriptKit): AgentScript {
       await play(world, session, sc, [...osc(sc, "working"), ...done]);
       await world.screen(session, recorded("working"));
     },
+    async todos(world, session, id, entries) {
+      const sc = "question";
+      const [call] = lines(sc, "response_item", "function_call");
+      const [result] = lines(sc, "response_item", "function_call_output");
+      const withPayload = (r: RawRecord, payload: object): RawRecord => ({ ...r, data: { text: JSON.stringify({ ...(kit.json(r) as object), payload: { ...payload, call_id: id } }) } });
+      const plan = entries.map((e) => ({ step: e.text, status: e.status, active_text: e.active_text }));
+      await play(world, session, sc, [
+        withPayload(call!, { type: "function_call", name: "update_plan", arguments: JSON.stringify({ plan }) }),
+        withPayload(result!, { type: "function_call_output", output: "Plan updated" }),
+      ]);
+    },
     async question(world, session, id, shape = {}) {
       const before = new Set(kit.interactions(world));
       const sc = "question";

@@ -19,26 +19,30 @@ struct ChatTurnView: View {
     var switches: [String: ModelSwitchLine] = [:]
     var locatingReceipt: String?
     var onReceiptPosition: ((String, CGFloat) -> Void)?
+    var asyncReplyState: (TimelineAsyncMessage) -> TimelineAsyncReplyState? = { $0.replyState }
+    var isAsyncDismissed: (String) -> Bool = { _ in false }
+    var onReplyAsync: ((TimelineAsyncMessage) -> Void)?
+    var onReopenAsync: ((String) -> Void)?
 
     @State private var stepCache = StepCache()
 
     /// Expanding steps, scrolling and adjusting the composer leave the underlying turn unchanged.
     @MainActor private final class StepCache {
-        private var previous: (items: [TimelineItem], hidden: String?, groups: TimelineTurn.StepGroups)?
+        private var previous: (items: [TimelineItem], groups: TimelineTurn.StepGroups)?
 
-        func groups(for turn: TimelineTurn, live: Bool) -> TimelineTurn.StepGroups {
-            let hidden = live ? turn.activity?.id : nil
-            if let previous, previous.hidden == hidden, previous.items == turn.items { return previous.groups }
-            let groups = turn.stepGroups(live: live)
-            previous = (turn.items, hidden, groups)
+        func groups(for turn: TimelineTurn) -> TimelineTurn.StepGroups {
+            if let previous, previous.items == turn.items { return previous.groups }
+            let groups = turn.stepGroups()
+            previous = (turn.items, groups)
             return groups
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
-            let steps = stepCache.groups(for: turn, live: isLive)
+            let steps = stepCache.groups(for: turn)
             let firstStepID = steps.firstID
+            let live = isLive || !turn.isTerminal
 
             ForEach(turn.items) { item in
                 switch item {
@@ -50,15 +54,14 @@ struct ChatTurnView: View {
 
                 case .created, .toolCall, .reasoning, .commentary:
                     if let group = steps.groups[item.id],
-                        item.id == firstStepID || isLive || turn.durationSeconds == nil
-                            || expandedTurns.contains(turn.id)
+                        item.id == firstStepID || live || turn.durationSeconds == nil
+                            || expandedTurns.contains(turn.id) || group.contains(where: \.staysVisible)
                     {
                         TurnStepsView(
                             turnID: turn.id,
                             steps: group,
-                            exceptions: steps.exceptions,
                             showsDuration: item.id == firstStepID,
-                            isLive: isLive,
+                            isLive: live,
                             durationSeconds: turn.durationSeconds,
                             expandedTurns: $expandedTurns,
                             expandedSteps: $expandedSteps,
@@ -72,6 +75,14 @@ struct ChatTurnView: View {
                 case .agentMessage(_, let text, let isStreaming):
                     if !text.isEmpty {
                         ChatMarkdownView(markdown: text, streaming: isStreaming)
+                    }
+
+                case .asyncMessage(let message, let isStreaming):
+                    VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                        if !message.text.isEmpty {
+                            ChatMarkdownView(markdown: message.text, streaming: isStreaming)
+                        }
+                        asyncFooterView(message)
                     }
 
                 case .planDocument(let id, let title, let markdown, let revised):
@@ -101,12 +112,18 @@ struct ChatTurnView: View {
                     }
 
                 case .error(_, let name, let message):
-                    // states.md §1: the agent's own words only go to the details.
                     ErrorCardView(
-                        sentence: SessionFailure(action: .continueSession, reason: nil).sentence,
+                        sentence: SessionProjector.turnFailureSentence(name: name, message: message),
                         details: SessionProjector.errorDetails(name: name, message: message)
                     )
                 }
+            }
+
+            if let failure = turn.turnFailure {
+                ErrorCardView(
+                    sentence: SessionProjector.turnFailureSentence(name: failure.name, message: failure.message),
+                    details: SessionProjector.errorDetails(name: failure.name, message: failure.message)
+                )
             }
 
             // flows“Interrupt”: the result is written where the turn stopped, like a receipt.
@@ -125,6 +142,56 @@ struct ChatTurnView: View {
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func asyncFooterView(_ message: TimelineAsyncMessage) -> some View {
+        let state = asyncReplyState(message)
+        let hasQuestions = !message.questions.isEmpty
+        if let state {
+            HStack(spacing: CoveTheme.Space.tight) {
+                Image(
+                    systemName: state == .answered
+                        ? "checkmark" : state == .sending || state == .queued ? "clock" : "exclamationmark.circle"
+                )
+                .font(CoveTheme.Typography.footnote)
+                Group {
+                    switch state {
+                    case .queued:
+                        Text(hasQuestions ? String(localized: "Answer queued") : String(localized: "Reply queued"))
+                    case .sending: Text("Sending answer")
+                    case .answered: Text(hasQuestions ? String(localized: "Answered") : String(localized: "Replied"))
+                    case .unconfirmed: Text("Delivery unconfirmed")
+                    case .failed, .retryInQueue: Text("Couldn't send answer")
+                    }
+                }
+                .font(CoveTheme.Typography.footnote)
+            }
+            .foregroundStyle(CoveTheme.Colors.text3)
+        }
+        if state?.allowsReply != false, !hasQuestions, let onReplyAsync {
+            Button {
+                onReplyAsync(message)
+            } label: {
+                Label("Reply", systemImage: "arrowshape.turn.up.left")
+                    .font(CoveTheme.Typography.footnoteMedium)
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .frame(minHeight: CoveTheme.Size.hit)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.cove)
+        } else if state?.allowsReply != false, hasQuestions, isAsyncDismissed(message.itemID), let onReopenAsync {
+            Button {
+                onReopenAsync(message.itemID)
+            } label: {
+                Label("Answer", systemImage: "arrowshape.turn.up.left")
+                    .font(CoveTheme.Typography.footnoteMedium)
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .frame(minHeight: CoveTheme.Size.hit)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.cove)
         }
     }
 

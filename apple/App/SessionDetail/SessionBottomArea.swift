@@ -345,6 +345,18 @@ struct SessionBottomArea: View {
                         : AnyTransition.asymmetric(insertion: CardMotion.appear, removal: CardMotion.dismiss))
         }
 
+        AsyncDockView(model: model, hasBlockingCard: visibleCard != nil)
+
+        if let checklist = model.stepChecklist {
+            StepChecklistView(
+                checklist: checklist,
+                hasBlockingCard: visibleCard != nil,
+                keyboardVisible: heights?.keyboard == true
+            )
+            // motion: Bottom area growing and shrinking
+            .transition(.opacity)
+        }
+
         // Keep the same field mounted as the keyboard moves. At accessibility sizes the
         // composer can span several rows, so it can scroll independently of the card.
         let limit = showsCard ? cardLayout?.composerLimit ?? composerHeight : composerHeight

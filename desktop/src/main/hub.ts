@@ -4,7 +4,7 @@ import { type IdleSample, type PushTiming, PushTimingSchema } from "../shared/pr
 // store to a request and back, never into anything this returns or emits.
 
 import { parseConnectLink } from "@cove/backend/ops";
-import type { DomainInfo, DomainView, DownloadedFile, DownloadInput, HubFailure, HubResult, LinkState, UploadedFile } from "../shared/bridge";
+import type { DomainInfo, DomainView, DownloadedFile, DownloadInput, HubFailure, HubResult, LinkState, LocalSendNotice, UploadedFile } from "../shared/bridge";
 import { type Clock, Connection, checkVersion, type Dial } from "./connection";
 import type { DomainStore } from "./domains";
 import type { SaveTarget, UploadInput } from "./files";
@@ -33,7 +33,7 @@ export interface HubOptions {
   /** This client as /auth/pair wants it described. */
   readonly client: () => CoveClientInfo;
   /** The system notifications every domain's /notify keeps. */
-  readonly notices: Pick<NoticeBoard, "sync" | "posted" | "withdrawn" | "forget">;
+  readonly notices: Pick<NoticeBoard, "sync" | "posted" | "withdrawn" | "forget" | "showLocal" | "withdrawLocal">;
   readonly emit: {
     state(hubId: string, state: LinkState): void;
     frame(hubId: string, link: number, bytes: Uint8Array): void;
@@ -334,6 +334,15 @@ export class Hub {
       },
       remember: (target) => store.remember(hubId, target),
     };
+  }
+
+  showLocalNotice(notice: LocalSendNotice): void {
+    if (!this.#o.store.get(notice.hub_id)) return;
+    this.#o.notices.showLocal(notice);
+  }
+
+  withdrawLocalNotices(ids: readonly string[]): void {
+    this.#o.notices.withdrawLocal(ids);
   }
 
   /** The domain left this App: its /notify stops and what it showed goes. */
