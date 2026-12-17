@@ -10,6 +10,29 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-17
+
+### Added
+
+- On Mac and iPhone, a running task's checklist stays above the composer until the steps finish.
+  Cove shows steps when Antigravity, Claude Code or Codex reports them.
+- You can answer a Codex question while it keeps working, save it for later or dismiss it.
+  Replies keep their own drafts and show delivery status across devices.
+
+### Changed
+
+- The conversation shows progress updates, tool calls and follow-up messages in the order they
+  happen. When the turn ends, its work folds in place and the final answer stays visible.
+- A failed tool call gets a small red dot on its icon. Expand the row to see the output and exit
+  code. Only a failed turn or a message that could not be delivered triggers a failure notification.
+
+### Fixed
+
+- On Mac, closing a session keeps the conversation and sidebar selection in place until the hub
+  confirms the session has closed. Switching to another session while waiting keeps it open.
+- Cove recognizes lowercase Codex service tiers and keeps rejected shell commands out of the
+  background task list. On Mac, Stop All shows the reason when it fails.
+
 ## [0.1.5] - 2026-12-17
 
 ### Fixed
@@ -133,7 +156,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/powtick/cove/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/powtick/cove/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/powtick/cove/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/powtick/cove/compare/v0.1.2...v0.1.3
