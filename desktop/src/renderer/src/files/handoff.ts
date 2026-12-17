@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { FileApps, HandOff } from "../../../shared/bridge";
 import { runDetached } from "../../../shared/detached";
 import { bridge } from "../platform/electron";
@@ -11,6 +11,8 @@ import { extensionOf } from "../shared";
 
 /** A file the open actions work on: its name and size, and the hub copy to hand over (null: there is none). */
 export interface HandOffTarget {
+  /** Which file this is, for the progress of a transfer started from another place showing the same file. */
+  key: string;
   name: string;
   size: number;
   stage: () => Promise<HandOff | null>;
@@ -54,30 +56,75 @@ export const canQuickLook = () => {
   return !b || b.os === "darwin";
 };
 
-export async function quickLook(target: HandOffTarget): Promise<boolean> {
-  const staged = await target.stage();
-  const hub = bridge()?.hub;
-  if (!staged || !hub) return !hub;
-  const { hub_id, ref, source, name } = staged;
-  const result = await hub.previewFile({ hub_id, ref, source, name });
-  return result.ok && result.value;
+/** A copy on its way to this computer: Quick Look, another app, or a saved copy. */
+export type Transfer = { kind: "look" | "open" | "save"; task: string; key: string; received: number; size: number; cancelled: boolean };
+
+/*
+ * Transfers live here, not in the buttons that started them: a button that scrolled away or a panel that closed
+ * still shows nothing wrong when it comes back, Esc stops the latest one wherever the focus is, and a transfer
+ * stopped while its copy was still being staged or downloaded never opens.
+ */
+const transfers = new Map<string, Transfer>();
+const listeners = new Set<() => void>();
+let snapshot: readonly Transfer[] = [];
+const changed = () => {
+  snapshot = [...transfers.values()];
+  for (const listener of listeners) listener();
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/** The transfer under way for `key` (a file), or null. */
+export function useTransfer(key: string): Transfer | null {
+  const all = useSyncExternalStore(subscribe, () => snapshot);
+  return all.find((t) => t.key === key && !t.cancelled) ?? null;
 }
 
-export type Transfer = { kind: "open" | "save"; task: string; received: number };
+/** Stops `task`: the main process aborts its download and hands nothing over. */
+export function cancelHandOff(task: string) {
+  const transfer = transfers.get(task);
+  if (!transfer || transfer.cancelled) return;
+  transfers.set(task, { ...transfer, cancelled: true });
+  changed();
+  bridge()?.hub.cancelFile(task);
+}
+
+/** Esc stops the latest transfer, wherever the focus went (not while typing, and not an Esc something else took). */
+if (typeof window !== "undefined")
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || e.defaultPrevented || !transfers.size) return;
+    const field = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+    const latest = [...transfers.values()].reverse().find((t) => !t.cancelled);
+    if (!field && latest) cancelHandOff(latest.task);
+  });
 
 /**
- * Opens a copy in `app` (null: the default app) or saves one, reporting the bytes as they arrive. True when done or
- * declined (a cancelled save panel, a declined warning); false when it failed.
+ * Hands a copy over: Quick Look, `app` (null: the default app) or a saved copy, reporting the bytes as they arrive.
+ * True when done, declined (a cancelled save panel, a declined warning) or stopped; false when it failed.
  */
-export async function handOff(kind: Transfer["kind"], target: HandOffTarget, app: string | null, task: string, progress: (received: number) => void): Promise<boolean> {
-  const staged = await target.stage();
-  const hub = bridge()?.hub;
-  if (!staged || !hub) return !hub;
-  const input = { ...staged, task };
-  const result = kind === "open" ? await hub.openFile({ ...input, app }, progress) : await hub.saveFile(input, progress);
-  return result.ok;
-}
-
-export function cancelHandOff(task: string) {
-  bridge()?.hub.cancelFile(task);
+export async function handOff(kind: Transfer["kind"], target: HandOffTarget, app: string | null = null): Promise<boolean> {
+  const task = crypto.randomUUID();
+  transfers.set(task, { kind, task, key: target.key, received: 0, size: target.size, cancelled: false });
+  changed();
+  const stopped = () => transfers.get(task)?.cancelled !== false;
+  const progress = (received: number) => {
+    const transfer = transfers.get(task);
+    if (!transfer || transfer.cancelled) return;
+    transfers.set(task, { ...transfer, received });
+    changed();
+  };
+  try {
+    const staged = await target.stage();
+    const hub = bridge()?.hub;
+    if (!staged || !hub) return !hub;
+    if (stopped()) return true;
+    const input = { ...staged, task };
+    const result = kind === "look" ? await hub.previewFile(input, progress) : kind === "open" ? await hub.openFile({ ...input, app }, progress) : await hub.saveFile(input, progress);
+    return result.ok || stopped();
+  } finally {
+    transfers.delete(task);
+    changed();
+  }
 }

@@ -45,27 +45,6 @@ export function loadAttachmentPreview(hubId: string, ref: string, downloader?: F
   return task;
 }
 
-/** Opens a downloaded file in Quick Look. Other platforms get a download. */
-export async function previewFile(hubId: string, ref: string, name: string, source?: "workspace"): Promise<boolean> {
-  const b = bridge();
-  if (b?.os === "darwin") {
-    const result = await b.hub.previewFile({ hub_id: hubId, ref, source, name: name || ref });
-    return result.ok && result.value;
-  }
-  const download = b?.hub.downloadFile;
-  if (!download) return false;
-  const res = await download({ hub_id: hubId, ref, source });
-  if (!res.ok) return false;
-  const copy = new Uint8Array(res.value.bytes);
-  const url = URL.createObjectURL(new Blob([copy], { type: res.value.mime }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name || ref;
-  link.click();
-  URL.revokeObjectURL(url);
-  return true;
-}
-
 /** Releases cached attachment object URLs belonging to a dropped domain. */
 export function clearDomainAttachments(hubId: string): void {
   const prefix = `${hubId}\0`;

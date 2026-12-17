@@ -130,10 +130,10 @@ export class OpenWith {
 
   /**
    * Saves a copy in Downloads with `write`, marks it downloaded and opens it in `app` (one the system listed for it)
-   * or the default app. False: the file is not one to hand to another app, or `app` is not one of its apps. A copy
-   * that couldn't be opened stays where it was saved.
+   * or the default app. False: the file is not one to hand to another app, `app` is not one of its apps, or the copy
+   * is no longer `wanted` once it has arrived. A copy that couldn't be opened stays where it was saved.
    */
-  async open(name: string, app: string | null, write: WriteCopy): Promise<string | false> {
+  async open(name: string, app: string | null, write: WriteCopy, wanted: () => boolean = () => true): Promise<string | false> {
     const safe = safeName(name);
     if (!mayOpen(name) || !mayOpen(safe)) return false;
     if (app !== null) {
@@ -142,6 +142,8 @@ export class OpenWith {
     }
     const path = await this.#save(safe, write);
     await this.#system.quarantine(path);
+    // Stopped after the copy arrived: it stays saved, but nothing opens.
+    if (!wanted()) return false;
     await this.#system.open(path, app);
     return path;
   }

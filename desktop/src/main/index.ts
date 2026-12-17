@@ -294,7 +294,7 @@ async function handleIpc(): Promise<void> {
   handleUpdateIpc(ipcMain, updates, isAppPage);
   hub = await startHub(() => main, openNotice, updates);
   handleHubIpc(ipcMain, hub, isAppPage, {
-    preview: async (name, bytes) => (main && process.platform === "darwin" ? preview.show(main, name, bytes) : false),
+    preview: async (name, write, wanted) => (main && process.platform === "darwin" ? preview.show(main, name, write, wanted) : false),
     chooseFile: async (name) => {
       if (!main) return;
       const result = await dialog.showSaveDialog(main, { defaultPath: name });
@@ -302,7 +302,7 @@ async function handleIpc(): Promise<void> {
     },
     opening: openWith && {
       apps: (name) => openWith.apps(name),
-      open: async (name, using, write) => (await openWith.open(name, using, write)) !== false,
+      open: async (name, using, write, wanted) => (await openWith.open(name, using, write, wanted)) !== false,
       confirmPage: async (name) => {
         if (!main) return false;
         const s = strings[app.getLocale().startsWith("zh") ? "zh" : "en"].files;

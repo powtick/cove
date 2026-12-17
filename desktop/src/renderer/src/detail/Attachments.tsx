@@ -1,10 +1,11 @@
 import { FileText, ImageIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { runDetached } from "../../../shared/detached";
-import { loadAttachmentPreview, previewFile } from "../data/attachments-web";
-import { useFileApps } from "../files/handoff";
+import { loadAttachmentPreview } from "../data/attachments-web";
+import { handOff, useFileApps } from "../files/handoff";
 import { OpenActions } from "../files/OpenActions";
 import { useT } from "../i18n";
+import { bridge } from "../platform/electron";
 import { useStore } from "../store";
 import type { Attachment } from "../transcript";
 import { FilePreview } from "../ui/FilePreview";
@@ -64,7 +65,12 @@ function AttachmentRow({ item }: { item: Attachment }) {
   const openReader = useStore((s) => s.openReader);
   const [failed, setFailed] = useState(false);
   const target = useMemo(
-    () => ({ name: item.name, size: item.size, stage: async () => (item.hubId && item.ref ? { hub_id: item.hubId, ref: item.ref, name: item.name, size: item.size } : null) }),
+    () => ({
+      key: `${item.hubId ?? ""}/${item.ref ?? item.name}`,
+      name: item.name,
+      size: item.size,
+      stage: async () => (item.hubId && item.ref ? { hub_id: item.hubId, ref: item.ref, name: item.name, size: item.size } : null),
+    }),
     [item.name, item.size, item.hubId, item.ref],
   );
   const pageable = !!session && (!!(item.ref && item.hubId) || item.previewText !== undefined);
@@ -142,7 +148,7 @@ function FileTile({ item, subtitle, tooBig, status }: { item: Attachment; subtit
             else if (hubId && ref)
               runDetached(
                 "attachment.preview",
-                previewFile(hubId, ref, name).then(
+                handOff(bridge()?.os === "darwin" ? "look" : "save", { key: `${hubId}/${ref}`, name, size: item.size, stage: async () => ({ hub_id: hubId, ref, name, size: item.size }) }).then(
                   (ok) => setFailed(!ok),
                   () => setFailed(true),
                 ),

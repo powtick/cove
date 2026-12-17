@@ -90,7 +90,12 @@ export function AttachmentPage({ file, docked, room = 0 }: { file: Attachment; d
   const [mode, setMode] = useState<"preview" | "source">("preview");
   const preview = text !== null && ["markdown", "csv", "tsv", "json", "html", "mermaid"].includes(kind.view);
   const target = useMemo(
-    () => ({ name: file.name, size: file.size, stage: async () => (file.hubId && file.ref ? { hub_id: file.hubId, ref: file.ref, name: file.name, size: file.size } : null) }),
+    () => ({
+      key: `${file.hubId ?? ""}/${file.ref ?? file.name}`,
+      name: file.name,
+      size: file.size,
+      stage: async () => (file.hubId && file.ref ? { hub_id: file.hubId, ref: file.ref, name: file.name, size: file.size } : null),
+    }),
     [file.name, file.size, file.hubId, file.ref],
   );
   return (

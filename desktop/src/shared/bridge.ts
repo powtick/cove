@@ -152,7 +152,8 @@ export interface HubBridge {
    * Only the main process sees the destination. False: the panel was cancelled.
    */
   saveFile(input: HandOff, progress?: (received: number) => void): Promise<HubResult<boolean>>;
-  previewFile(input: DownloadInput & { name: string }): Promise<HubResult<boolean>>;
+  /** Shows a temporary copy in Quick Look, streamed to disk like a saved one (any size); false when it can't be shown. */
+  previewFile(input: HandOff, progress?: (received: number) => void): Promise<HubResult<boolean>>;
   /** The apps this Mac offers for a file of this name (null: none could be asked, or not a Mac). */
   fileApps(name: string): Promise<FileApps | null>;
   /**

@@ -36,7 +36,6 @@ const DownloadSchema = z.object({
     .refine((ref) => ref !== "." && ref !== ".."),
   source: z.literal("workspace").optional(),
 });
-const PreviewSchema = DownloadSchema.extend({ name: NameSchema });
 const SaveSchema = DownloadSchema.extend({
   name: NameSchema.regex(/^[^/\\\0]+$/).refine((s) => s !== "." && s !== ".."),
   size: z.int().nonnegative(),
@@ -88,8 +87,8 @@ const badInput: HubResult<never> = { ok: false, error: { name: "bad_input" } };
 /** Opening a file in another app on this computer (open-with.ts); absent where there is no such thing. */
 export interface Opening {
   apps(name: string): Promise<FileApps | null>;
-  /** Saves a copy with `write` and opens it; false when the file or the app is not allowed. */
-  open(name: string, app: string | null, write: (path: string) => Promise<void>): Promise<boolean>;
+  /** Saves a copy with `write` and opens it unless it is no longer `wanted`; false when the file or the app is not allowed. */
+  open(name: string, app: string | null, write: (path: string) => Promise<void>, wanted: () => boolean): Promise<boolean>;
   /** Asks before an HTML file goes to another app: only it is copied, and its scripts may run there (files.md §8). */
   confirmPage(name: string): Promise<boolean>;
 }
@@ -110,26 +109,62 @@ type Post = (channel: string, run: (args: unknown[]) => void) => void;
 
 /** What the file channels need from the computer: Quick Look, the save panel, and opening in other apps (on a Mac). */
 export interface FileHost {
-  preview: (name: string, bytes: Uint8Array) => Promise<boolean>;
+  /** Shows a temporary copy that `write` streams to disk, unless it is no longer `wanted` by then. */
+  preview: (name: string, write: (path: string) => Promise<void>, wanted: () => boolean) => Promise<boolean>;
   chooseFile: (name: string) => Promise<string | undefined>;
   opening?: Opening | undefined;
 }
 
 /** Quick Look, saving a copy, the apps for a file and opening it in one: each from a download the main process makes. */
 function handleFileIpc(invoke: Invoke, post: Post, hub: Hub, files: FileHost): void {
-  // Transfers that can be stopped, by the task the window named them with.
+  // Transfers that can be stopped, by the task the window named them with. A stop can arrive before its transfer
+  // does (while the copy is staged, while a warning is open): it is kept, and the transfer starts stopped.
   const tasks = new Map<string, AbortController>();
-  const transfer = async (input: z.infer<typeof SaveSchema>, path: string, event: IpcEvent, keep = false): Promise<HubResult<true>> => {
-    const { name: _, size, task, ...from } = input;
+  const stoppedEarly = new Set<string>();
+  const begin = (task: string | undefined) => {
     const stop = new AbortController();
-    if (task) tasks.set(task, stop);
+    if (task) {
+      tasks.set(task, stop);
+      if (stoppedEarly.delete(task)) stop.abort();
+    }
+    return stop;
+  };
+  const end = (task: string | undefined) => task && tasks.delete(task);
+  const transfer = async (input: z.infer<typeof SaveSchema>, path: string, event: IpcEvent, stop: AbortController, keep = false): Promise<HubResult<true>> => {
+    const { name: _, size, task, ...from } = input;
     const frame = event.senderFrame;
     const progress = task ? throttled(size, (received) => frame && !frame.detached && frame.send?.(CHANNEL.hubFileProgress, task, received)) : undefined;
+    if (stop.signal.aborted) return { ok: false, error: { name: "cancelled" } };
+    const result = await hub.downloadFile(from, { path, size, progress, signal: stop.signal, keep });
+    if (stop.signal.aborted) return { ok: false, error: { name: "cancelled" } };
+    return result.ok ? { ok: true, value: true } : result;
+  };
+  /** A copy written by `write` for `hand` (Quick Look, another app): false when stopped, declined or not allowed. */
+  const handOver = async (
+    input: z.infer<typeof SaveSchema>,
+    event: IpcEvent,
+    keep: boolean,
+    hand: (write: (path: string) => Promise<void>, wanted: () => boolean) => Promise<boolean>,
+  ): Promise<HubResult<boolean>> => {
+    const stop = begin(input.task);
+    let failed: HubResult<never> | undefined;
     try {
-      const result = await hub.downloadFile(from, { path, size, progress, signal: stop.signal, keep });
-      return result.ok ? { ok: true, value: true } : result;
+      const done = await hand(
+        async (path) => {
+          const result = await transfer(input, path, event, stop, keep);
+          if (!result.ok) {
+            failed = result;
+            throw new Error(result.error.name);
+          }
+        },
+        () => !stop.signal.aborted,
+      );
+      return { ok: true, value: done && !stop.signal.aborted };
+    } catch {
+      if (stop.signal.aborted) return { ok: true, value: false };
+      return failed ?? { ok: false, error: { name: "attachment_unavailable" } };
     } finally {
-      if (task) tasks.delete(task);
+      end(input.task);
     }
   };
   invoke(CHANNEL.hubSaveFile, async ([input], event): Promise<HubResult<boolean>> => {
@@ -137,7 +172,13 @@ function handleFileIpc(invoke: Invoke, post: Post, hub: Hub, files: FileHost): v
     if (!p.success) return badInput;
     const path = await files.chooseFile(p.data.name);
     if (!path) return { ok: true, value: false };
-    return transfer(p.data, path, event);
+    const stop = begin(p.data.task);
+    try {
+      const result = await transfer(p.data, path, event, stop);
+      return stop.signal.aborted ? { ok: true, value: false } : result;
+    } finally {
+      end(p.data.task);
+    }
   });
   invoke(CHANNEL.hubFileApps, async ([name]) => {
     const p = NameSchema.safeParse(name);
@@ -150,34 +191,19 @@ function handleFileIpc(invoke: Invoke, post: Post, hub: Hub, files: FileHost): v
     if (!opening) return { ok: true, value: false };
     const { app, ...file } = p.data;
     if (/\.x?html?$/i.test(file.name) && !(await opening.confirmPage(file.name))) return { ok: true, value: false };
-    let failed: HubResult<never> | undefined;
-    try {
-      const opened = await opening.open(file.name, app, async (path) => {
-        const result = await transfer(file, path, event, true);
-        if (!result.ok) {
-          failed = result;
-          throw new Error(result.error.name);
-        }
-      });
-      return { ok: true, value: opened };
-    } catch {
-      return failed ?? { ok: false, error: { name: "attachment_unavailable" } };
-    }
+    return handOver(file, event, true, (write, wanted) => opening.open(file.name, app, write, wanted));
+  });
+  invoke(CHANNEL.hubPreviewFile, async ([input], event): Promise<HubResult<boolean>> => {
+    const p = SaveSchema.safeParse(input);
+    if (!p.success) return badInput;
+    return handOver(p.data, event, false, (write, wanted) => files.preview(p.data.name, write, wanted));
   });
   post(CHANNEL.hubFileCancel, ([task]) => {
     const p = z.uuid().safeParse(task);
-    if (p.success) tasks.get(p.data)?.abort();
-  });
-  invoke(CHANNEL.hubPreviewFile, async ([input]): Promise<HubResult<boolean>> => {
-    const p = PreviewSchema.safeParse(input);
-    if (!p.success) return badInput;
-    const result = await hub.downloadFile(p.data);
-    if (!result.ok) return result;
-    try {
-      return { ok: true, value: await files.preview(p.data.name, result.value.bytes) };
-    } catch {
-      return { ok: false, error: { name: "attachment_unavailable" } };
-    }
+    if (!p.success) return;
+    const stop = tasks.get(p.data);
+    if (stop) stop.abort();
+    else if (stoppedEarly.size < 64) stoppedEarly.add(p.data);
   });
 }
 

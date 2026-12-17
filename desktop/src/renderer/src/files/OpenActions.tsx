@@ -1,12 +1,11 @@
 import { ChevronDown, Download, Eye, SquareArrowOutUpRight } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
 import type { AppChoice, FileApps } from "../../../shared/bridge";
 import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
 import { mayOpen } from "../shared";
 import { DropMenu, MenuGroup, MenuItem } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
-import { cancelHandOff, canQuickLook, type HandOffTarget, handOff, quickLook, type Transfer, useFileApps } from "./handoff";
+import { cancelHandOff, canQuickLook, type HandOffTarget, handOff, type Transfer, useFileApps, useTransfer } from "./handoff";
 
 /*
  * The open actions (design/files.md §8), the same on an attachment row, the file page's bar and the page of a file
@@ -27,44 +26,26 @@ function AppIcon({ app }: { app: AppChoice | null | undefined }) {
 export function OpenActions({ target, download = true, onFailed }: { target: HandOffTarget; download?: boolean; onFailed?: (failed: boolean) => void }) {
   const t = useT();
   const apps = useFileApps(target.name);
-  const [busy, setBusy] = useState<Transfer | null>(null);
-  const run = (kind: Transfer["kind"], app: string | null) => {
+  const busy = useTransfer(target.key);
+  const run = (kind: Transfer["kind"], app: string | null = null) => {
     if (busy) return;
-    const task = crypto.randomUUID();
-    setBusy({ kind, task, received: 0 });
-    onFailed?.(false);
-    const done = handOff(kind, target, app, task, (received) => setBusy((b) => (b?.task === task ? { ...b, received } : b)))
-      .then(
-        (ok) => onFailed?.(!ok),
-        () => onFailed?.(true),
-      )
-      .finally(() => setBusy((b) => (b?.task === task ? null : b)));
-    runDetached(`files.${kind}`, done);
-  };
-  const look = () => {
     onFailed?.(false);
     runDetached(
-      "files.quickLook",
-      quickLook(target).then(
+      `files.${kind}`,
+      handOff(kind, target, app).then(
         (ok) => onFailed?.(!ok),
         () => onFailed?.(true),
       ),
     );
   };
-  const cancel = () => busy && cancelHandOff(busy.task);
-  const stopOnEscape = (e: KeyboardEvent) => {
-    if (e.key !== "Escape" || !busy) return;
-    e.stopPropagation();
-    cancel();
-  };
-  const percent = busy && target.size > 0 ? Math.min(99, Math.floor((busy.received / target.size) * 100)) : 0;
-  const progress = (
+  const percent = busy && busy.size > 0 ? Math.min(99, Math.floor((busy.received / busy.size) * 100)) : 0;
+  // A transfer under way shows its percentage where it was started; this button or Esc (anywhere) stops it.
+  const progress = busy && (
     <button
       type="button"
       aria-label={t("files.cancelDownload")}
       title={t("files.cancelDownload")}
-      onClick={cancel}
-      onKeyDown={stopOnEscape}
+      onClick={() => cancelHandOff(busy.task)}
       className={`${OUTLINE} ${FOCUS} min-w-button justify-center px-1 font-mono text-caption text-text2 hover:bg-fill`}
       data-progress={percent}
     >
@@ -73,17 +54,20 @@ export function OpenActions({ target, download = true, onFailed }: { target: Han
   );
   return (
     <span className="flex shrink-0 items-center gap-tight" data-open-actions="">
-      {canQuickLook() && (
-        <button type="button" aria-label={t("files.quickLook")} title={t("files.quickLook")} onClick={look} className={`${OUTLINE} ${FOCUS} w-button justify-center hover:bg-fill`}>
-          <Icon icon={Eye} className="text-text2" />
-        </button>
-      )}
+      {canQuickLook() &&
+        (busy?.kind === "look" ? (
+          progress
+        ) : (
+          <button type="button" aria-label={t("files.quickLook")} title={t("files.quickLook")} onClick={() => run("look")} className={`${OUTLINE} ${FOCUS} w-button justify-center hover:bg-fill`}>
+            <Icon icon={Eye} className="text-text2" />
+          </button>
+        ))}
       {apps && (busy?.kind === "open" ? progress : <OpenButton name={target.name} apps={apps} onOpen={(app) => run("open", app)} />)}
       {download &&
         (busy?.kind === "save" ? (
           progress
         ) : (
-          <button type="button" aria-label={t("files.download")} title={t("files.download")} onClick={() => run("save", null)} className={`${OUTLINE} ${FOCUS} w-button justify-center hover:bg-fill`}>
+          <button type="button" aria-label={t("files.download")} title={t("files.download")} onClick={() => run("save")} className={`${OUTLINE} ${FOCUS} w-button justify-center hover:bg-fill`}>
             <Icon icon={Download} className="text-text2" />
           </button>
         ))}

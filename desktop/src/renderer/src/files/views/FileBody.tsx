@@ -136,7 +136,7 @@ function NoPreview({ id, file, name, offline }: { id: string; file: Opened; name
       <span className="max-w-full truncate text-small font-semibold text-text">{name}</span>
       <span className="text-caption text-text2">{[apps?.kind, fileSize(size)].filter(Boolean).join(" · ")}</span>
       <span className="flex items-center gap-1 pt-1" inert={offline}>
-        <OpenActions target={{ name, size, stage: () => stageFile(id, path) }} download={false} onFailed={(failed) => handOffFailed(id, path, failed)} />
+        <OpenActions target={{ key: `${id}:${path}`, name, size, stage: () => stageFile(id, path) }} download={false} onFailed={(failed) => handOffFailed(id, path, failed)} />
       </span>
     </div>
   );

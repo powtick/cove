@@ -129,6 +129,21 @@ describe("open with", () => {
     expect(await readdir(downloads)).toEqual(["a.pdf"]);
   });
 
+  test("a copy no longer wanted once it arrived stays saved and opens nothing", async () => {
+    const { system, steps } = fakeSystem(() => APPS);
+    const open = new OpenWith(system, () => downloads, folder);
+    expect(
+      await open.open(
+        "a.pdf",
+        null,
+        async (path) => writeFile(path, "pdf"),
+        () => false,
+      ),
+    ).toBe(false);
+    expect(steps).toEqual(["quarantine a.pdf"]);
+    expect(await readdir(downloads)).toEqual(["a.pdf"]);
+  });
+
   test("free names count up before the extension", async () => {
     const taken = new Set(["a.tar.gz", "a.tar 2.gz", "notes", "notes 2"]);
     const free = (name: string) => freeName(name, async (n) => taken.has(n));

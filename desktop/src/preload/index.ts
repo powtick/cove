@@ -37,7 +37,7 @@ const hub: HubBridge = {
     }
   },
   saveFile: (input, progress) => withProgress(CHANNEL.hubSaveFile, input, progress),
-  previewFile: (input) => ipcRenderer.invoke(CHANNEL.hubPreviewFile, input),
+  previewFile: (input, progress) => withProgress(CHANNEL.hubPreviewFile, input, progress),
   fileApps: (name) => ipcRenderer.invoke(CHANNEL.hubFileApps, name),
   openFile: (input, progress) => withProgress(CHANNEL.hubOpenFile, input, progress),
   cancelFile: (task) => ipcRenderer.send(CHANNEL.hubFileCancel, task),

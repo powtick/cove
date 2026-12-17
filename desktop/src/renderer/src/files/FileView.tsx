@@ -44,7 +44,7 @@ export function FileView({ session, file, docked, offline }: { session: Session;
   const kind = useMemo(() => fileKind(file.path, { first, binary: !!file.binary }), [file.path, first, file.binary]);
   const path = file.path;
   const size = useMemo(() => file.binary?.size ?? new TextEncoder().encode(file.saved.join("\n")).length, [file.binary, file.saved]);
-  const target = useMemo(() => ({ name, size, stage: () => stageFile(id, path) }), [name, size, id, path]);
+  const target = useMemo(() => ({ key: `${id}:${path}`, name, size, stage: () => stageFile(id, path) }), [name, size, id, path]);
   const mode = modeOf(file, kind);
   const error = file.saveError && <FileAlert problem={file.saveError} />;
   return (

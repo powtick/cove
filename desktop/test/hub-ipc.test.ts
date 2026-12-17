@@ -52,10 +52,12 @@ function setup(chooseFile: (name: string) => Promise<string | undefined> = async
     },
   });
   if (updates) handleUpdateIpc(ipc, updates, (url) => url === APP);
-  const previews: [string, number[]][] = [];
+  const previews: string[] = [];
   handleHubIpc(ipc, hub, (url) => url === APP, {
-    preview: async (name, bytes) => {
-      previews.push([name, [...bytes]]);
+    preview: async (name, write, wanted) => {
+      await write("/private/preview");
+      if (!wanted()) return false;
+      previews.push(name);
       return true;
     },
     chooseFile,
@@ -172,6 +174,41 @@ describe("hub IPC", () => {
     ]);
   });
 
+  test("a stop that arrives early, mid-way or after the copy arrived means nothing opens", async () => {
+    const opened: string[] = [];
+    let stopNow: (() => Promise<unknown>) | undefined;
+    const opening: Opening = {
+      apps: async () => null,
+      open: async (name, _app, write, wanted) => {
+        await write("/private/copy");
+        await stopNow?.();
+        if (!wanted()) return false;
+        opened.push(name);
+        return true;
+      },
+      confirmPage: async () => true,
+    };
+    const { call, net } = setup(undefined, undefined, opening);
+    await call(CHANNEL.hubPair, app, LINK);
+    const early = crypto.randomUUID();
+    await call(CHANNEL.hubFileCancel, app, early);
+    const input = { hub_id: HUB, ref: "ref-1", name: "report.pdf", size: 3, app: null };
+    const downloads = () => net.calls.filter((c) => c.startsWith("download")).length;
+    const before = downloads();
+    expect(await call(CHANNEL.hubOpenFile, app, { ...input, task: early })).toEqual({ ok: true, value: false });
+    expect(downloads()).toBe(before);
+    const late = crypto.randomUUID();
+    stopNow = () => call(CHANNEL.hubFileCancel, app, late);
+    expect(await call(CHANNEL.hubOpenFile, app, { ...input, task: late })).toEqual({ ok: true, value: false });
+    expect(downloads()).toBe(before + 1);
+    stopNow = undefined;
+    expect(await call(CHANNEL.hubOpenFile, app, { ...input, task: crypto.randomUUID() })).toEqual({ ok: true, value: true });
+    expect(opened).toEqual(["report.pdf"]);
+    const look = crypto.randomUUID();
+    await call(CHANNEL.hubFileCancel, app, look);
+    expect(await call(CHANNEL.hubPreviewFile, app, { ...input, task: look })).toEqual({ ok: true, value: false });
+  });
+
   test("without an opener nothing is opened and no apps are listed", async () => {
     const { call, net } = setup();
     await call(CHANNEL.hubPair, app, LINK);
@@ -195,15 +232,16 @@ describe("hub IPC", () => {
     }
   });
 
-  test("Quick Look previews only downloaded bytes from a joined domain", async () => {
+  test("Quick Look previews only a streamed copy from a joined domain", async () => {
     const { call, previews, net } = setup();
-    const input = { hub_id: HUB, ref: "ref-1", name: "report.csv" };
+    const input = { hub_id: HUB, ref: "ref-1", name: "report.csv", size: 3 };
     await expect(call(CHANNEL.hubPreviewFile, stranger, input)).rejects.toThrow("refused");
     expect(await call(CHANNEL.hubPreviewFile, app, input)).toMatchObject({ ok: false });
     await call(CHANNEL.hubPair, app, LINK);
     expect(await call(CHANNEL.hubPreviewFile, app, { ...input, ref: "" })).toMatchObject({ ok: false });
     expect(await call(CHANNEL.hubPreviewFile, app, input)).toEqual({ ok: true, value: true });
-    expect(previews).toEqual([["report.csv", [1, 2, 3]]]);
+    expect(previews).toEqual(["report.csv"]);
+    expect(await call(CHANNEL.hubPreviewFile, app, { ...input, size: undefined })).toMatchObject({ ok: false });
     expect(await call(CHANNEL.hubPreviewFile, app, { ...input, source: "workspace", ref: ".." })).toMatchObject({ ok: false });
     expect(await call(CHANNEL.hubPreviewFile, app, { ...input, source: "workspace", ref: "slot" })).toEqual({ ok: true, value: true });
     expect(net.calls.at(-1)).toBe(`workspace a:1 ${SECRET} slot`);
