@@ -151,7 +151,33 @@ test("malformed write receipts fail without reporting delivery or leaving a stop
   expect(work.stops.has("serve")).toBe(false);
 });
 
-test("agent and task refusal names resolve to the design strings", () => {
+test("a bulk stop retryable store_failed error records the raw name, does not auto-retry, and allows a manual retry", async () => {
+  let reject = true;
+  const { actions, render, commands, snapshot } = await client(async () => {
+    if (reject) throw new CoveError("store_failed", {}, true);
+    return {};
+  });
+  const snap = snapshot("codex");
+  await actions.stop(render(snap), undefined, key);
+  expect(commands).toEqual([{ method: "session/background_stop", params: { session: snap.session.id, all: true, idempotency_key: key } }]);
+  const failed = render(snap);
+  expect(failed.errors.get(undefined)).toBe("store_failed");
+  expect(failed.batch.size).toBe(0);
+  expect(failed.shells.map((s) => s.id)).toEqual(["serve", "build"]);
+
+  reject = false;
+  const retryKey = "0190a8f0-0000-7000-8000-000000000113";
+  await actions.stop(failed, undefined, retryKey);
+  expect(commands).toEqual([
+    { method: "session/background_stop", params: { session: snap.session.id, all: true, idempotency_key: key } },
+    { method: "session/background_stop", params: { session: snap.session.id, all: true, idempotency_key: retryKey } },
+  ]);
+  const retrying = render(snap);
+  expect(retrying.errors.has(undefined)).toBe(false);
+  expect(retrying.batch).toEqual(new Set(["serve", "build"]));
+});
+
+test("agent message refusal names resolve to the design strings", () => {
   const t = makeT(STRINGS.zh);
   for (const name of ["constructor", "toString"]) {
     expect(backgroundError(t, name, "errors.cannotSend")).toBe(t("errors.cannotSend"));
@@ -160,25 +186,25 @@ test("agent and task refusal names resolve to the design strings", () => {
     unknown_subagent: "unknownSubagent",
     invalid_target: "invalidTarget",
     not_idle: "agentNotIdle",
-    unknown_task: "unknownTask",
-    task_not_stoppable: "taskNotStoppable",
-    capability_missing: "stopAllUnavailable",
+    capability_missing: "readOnly",
+    archived: "readOnly",
   })) {
-    expect(backgroundError(t, code, "errors.stopAllUnavailable")).toBe(t(`errors.${name}`));
+    expect(backgroundError(t, code, "errors.cannotSend")).toBe(t(`errors.${name}`));
   }
 });
 
-test("only known single stop failures explain a refusal", () => {
-  const t = makeT(STRINGS.zh);
-  for (const [code, name] of Object.entries({
-    unknown_task: "unknownTask",
-    task_not_stoppable: "taskNotStoppable",
-    invalid_target: "stopInvalidTarget",
-    capability_missing: "stopAllUnavailable",
-  })) {
-    expect(backgroundError(t, code, "errors.cannotStop")).toBe(t(`errors.${name}`));
-  }
-  for (const code of ["unexpected", "constructor", "not_idle", "archived", "unknown_subagent", "timed_out"]) {
-    expect(backgroundError(t, code, "errors.cannotStop")).toBe(t("errors.cannotStop"));
+test("only known stop failures explain a refusal", () => {
+  for (const t of [makeT(STRINGS.zh), makeT(STRINGS.en)]) {
+    for (const [code, name] of Object.entries({
+      unknown_task: "unknownTask",
+      task_not_stoppable: "taskNotStoppable",
+      invalid_target: "stopInvalidTarget",
+      capability_missing: "stopAllUnavailable",
+    })) {
+      expect(backgroundError(t, code, "errors.cannotStop")).toBe(t(`errors.${name}`));
+    }
+    for (const code of ["store_failed", "unexpected", "constructor", "not_idle", "archived", "unknown_subagent", "timed_out"]) {
+      expect(backgroundError(t, code, "errors.cannotStop")).toBe(t("errors.cannotStop"));
+    }
   }
 });

@@ -65,7 +65,7 @@ function GroupHeader({ work, group }: { work: Work; group: Group }) {
           </span>
         )}
       </div>
-      {batch && <WorkError code={work.errors.get(undefined)} fallback="errors.stopAllUnavailable" />}
+      {batch && <WorkError code={work.errors.get(undefined)} fallback="errors.cannotStop" />}
     </header>
   );
 }
