@@ -1036,7 +1036,9 @@
     "fit": "Fit",
     "actualSize": "Actual Size",
     "zoomIn": "Zoom In",
-    "zoomOut": "Zoom Out"
+    "zoomOut": "Zoom Out",
+    "pageTrimmed": "This preview doesn’t run scripts or load anything from the network.",
+    "diagramFailed": "Couldn’t draw this diagram."
   },
   "background": {
     "title": "Background",

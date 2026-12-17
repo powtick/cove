@@ -354,7 +354,9 @@ packages end up in the bundle; the list follows the import graph of `desktop/src
 | `@codemirror/lang-javascript` 6.2.5 | MIT | [github.com/codemirror/lang-javascript](https://github.com/codemirror/lang-javascript) |
 | `@codemirror/lang-json` 6.0.2 | MIT | [github.com/codemirror/lang-json](https://github.com/codemirror/lang-json) |
 | `@codemirror/lang-markdown` 6.5.3 | MIT | [code.haverbeke.berlin/codemirror/lang-markdown](https://code.haverbeke.berlin/codemirror/lang-markdown) |
+| `@codemirror/lang-vue` 0.1.3 | MIT | [github.com/codemirror/lang-vue](https://github.com/codemirror/lang-vue) |
 | `@codemirror/language` 6.13.1 | MIT | [code.haverbeke.berlin/codemirror/language](https://code.haverbeke.berlin/codemirror/language) |
+| `@codemirror/legacy-modes` 6.5.5, `@codemirror/streamparser` 6.0.0 | MIT | [code.haverbeke.berlin/codemirror/legacy-modes](https://code.haverbeke.berlin/codemirror/legacy-modes) |
 | `@codemirror/state` 6.7.6 | MIT | [code.haverbeke.berlin/codemirror/state](https://code.haverbeke.berlin/codemirror/state) |
 | `@codemirror/view` 6.44.3 | MIT | [code.haverbeke.berlin/codemirror/view](https://code.haverbeke.berlin/codemirror/view) |
 | `comma-separated-tokens` 2.0.3 | MIT | [github.com/wooorm/comma-separated-tokens](https://github.com/wooorm/comma-separated-tokens) |
@@ -375,6 +377,7 @@ packages end up in the bundle; the list follows the import graph of `desktop/src
 | `is-plain-obj` 4.1.0 | MIT | [github.com/sindresorhus/is-plain-obj](https://github.com/sindresorhus/is-plain-obj) |
 | `lean-qr` 2.7.4 | MIT | [github.com/davidje13/lean-qr](https://github.com/davidje13/lean-qr) |
 | `@lezer/common` 1.5.7 | MIT | [code.haverbeke.berlin/lezer/common](https://code.haverbeke.berlin/lezer/common) |
+| `@mermaid-js/tiny` 12.4.1, which bundles Mermaid with DOMPurify (Apache 2.0 or MPL 2.0), lodash-es (MIT), d3 (ISC) and the other packages named in its `THIRD_PARTY_NOTICES` | MIT | [github.com/mermaid-js/mermaid](https://github.com/mermaid-js/mermaid) |
 | `@lezer/css` 1.3.9 | MIT | [code.haverbeke.berlin/lezer/css](https://code.haverbeke.berlin/lezer/css) |
 | `@lezer/highlight` 1.2.5 | MIT | [code.haverbeke.berlin/lezer/highlight](https://code.haverbeke.berlin/lezer/highlight) |
 | `@lezer/html` 1.3.14 | MIT | [code.haverbeke.berlin/lezer/html](https://code.haverbeke.berlin/lezer/html) |
@@ -861,7 +864,7 @@ Electron:
   Copyright (c) 2013-2020 GitHub Inc.
 @base-ui/react 1.9.0, @base-ui/utils 0.5.0:
   Copyright (c) 2019 Material-UI SAS
-@codemirror/autocomplete 6.20.4, @codemirror/commands 6.11.2, @codemirror/lang-css 6.3.1, @codemirror/lang-html 6.4.12, @codemirror/lang-javascript 6.2.5, @codemirror/lang-json 6.0.2, @codemirror/lang-markdown 6.5.3, @codemirror/language 6.13.1, @codemirror/state 6.7.6, @codemirror/view 6.44.3:
+@codemirror/autocomplete 6.20.4, @codemirror/commands 6.11.2, @codemirror/lang-css 6.3.1, @codemirror/lang-html 6.4.12, @codemirror/lang-javascript 6.2.5, @codemirror/lang-json 6.0.2, @codemirror/lang-markdown 6.5.3, @codemirror/lang-vue 0.1.3, @codemirror/language 6.13.1, @codemirror/legacy-modes 6.5.5, @codemirror/state 6.7.6, @codemirror/streamparser 6.0.0, @codemirror/view 6.44.3:
   Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 @floating-ui/core 1.8.0, @floating-ui/dom 1.8.0, @floating-ui/react-dom 2.1.9, @floating-ui/utils 0.2.12:
   Copyright (c) 2021-present Floating UI contributors
@@ -873,6 +876,8 @@ Electron:
   Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 @marijn/find-cluster-break 1.0.4:
   Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>
+@mermaid-js/tiny 12.4.1:
+  Copyright (c) 2014 - 2022 Knut Sveidqvist
 @shikijs/core 4.6.1, @shikijs/engine-javascript 4.6.1, @shikijs/langs 4.6.1, @shikijs/primitive 4.6.1, @shikijs/types 4.6.1, shiki 4.6.1:
   Copyright (c) 2021 Pine Wu
   Copyright (c) 2023 Anthony Fu <https://github.com/antfu>

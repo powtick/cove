@@ -54,6 +54,7 @@
         "lucide-react": "icons",
         "smol-toml": "parse native model configuration in the browser (decisions 2026-12-12)",
         "lean-qr": "the pairing QR code, the same encoder as the hub's terminal one (decisions 2026-12-10)",
+        "@mermaid-js/tiny": "Mermaid diagrams in the file page: the pre-bundled build with no dependencies, loaded on demand and run only inside a sandboxed frame (decisions 2026-12-18)",
         "@fontsource-variable/geist": "bundled Latin font (decisions 2026-12-05)",
         "@fontsource-variable/geist-mono": "bundled code font",
         "@fontsource-variable/jetbrains-mono": "the terminal face's font (decisions 2026-12-05)"

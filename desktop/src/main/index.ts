@@ -113,6 +113,12 @@ function createWindow(): void {
     details.preventDefault();
     if (/^https?:/.test(details.url)) runDetached("open_external", shell.openExternal(details.url));
   });
+  // Frames inside the page (a file page's sandboxed HTML or diagram, a PDF) stay what they were made with: no frame
+  // is ever led to another page (design/files.md §7). `chrome-extension:` is Electron's own PDF viewer, the only
+  // extension the app has.
+  win.webContents.on("will-frame-navigate", (details) => {
+    if (!details.isMainFrame && !/^(about:(srcdoc|blank)|blob:|chrome-extension:)/.test(details.url)) details.preventDefault();
+  });
   // Links opened from the page (a ⌘-click in the terminal) go to the browser or the mail app; no other scheme leaves the window.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^(https?|mailto):/i.test(url)) runDetached("open_external", shell.openExternal(url));

@@ -17,6 +17,7 @@ import send
 import app_update
 import devices
 import files
+import file_preview
 import pairing
 import projects
 import navigation
@@ -3283,6 +3284,7 @@ CASES = {
     **pairing.CASES,
     **app_update.CASES,
     **files.CASES,
+    **file_preview.CASES,
     **desktop_background.CASES,
     **desktop_background_states.CASES,
     **desktop_error_place.CASES,

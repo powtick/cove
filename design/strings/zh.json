@@ -1036,7 +1036,9 @@
     "fit": "适合",
     "actualSize": "实际大小",
     "zoomIn": "放大",
-    "zoomOut": "缩小"
+    "zoomOut": "缩小",
+    "pageTrimmed": "预览不运行脚本，也不加载网络内容。",
+    "diagramFailed": "无法绘制这张图。"
   },
   "background": {
     "title": "后台",

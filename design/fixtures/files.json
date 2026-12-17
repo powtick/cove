@@ -848,7 +848,28 @@
           "</body></html>"
         ],
         "site/style.css": ["body { font-family: system-ui; margin: 24px; }", "h1 { color: #1f62d0; }"],
-        "scripts/serve": ["#!/usr/bin/env python3", "import http.server", "", "http.server.test(port=8000)"]
+        "scripts/serve": ["#!/usr/bin/env python3", "import http.server", "", "http.server.test(port=8000)"],
+        "site/widgets.html": [
+          "<!doctype html>",
+          "<html><head><title>Status widgets</title>",
+          "<meta http-equiv=\"refresh\" content=\"0;url=https://example.org/away\">",
+          "<base href=\"https://example.org/\">",
+          "<link rel=\"prefetch\" href=\"https://example.org/next\">",
+          "<style>@import url(\"https://example.org/theme.css\"); body { background: url(\"https://example.org/bg.png\") } h1 { padding-left: 40px; background: url(../docs/backoff.png) no-repeat left / 32px }</style>",
+          "</head>",
+          "<body onload=\"document.title = 'ran'\">",
+          "<h1>Status widgets</h1>",
+          "<img src=\"missing.png\" onerror=\"document.title = 'onerror'\" alt=\"Missing\">",
+          "<img srcset=\"https://example.org/a.png 2x\" alt=\"Remote set\">",
+          "<p><a href=\"javascript:document.title = 'link'\">Run</a> <a href=\"https://example.org/\" target=\"_top\">Leave</a> <a href=\"report.html\" download>Download</a></p>",
+          "<form action=\"https://example.org/submit\"><input name=\"q\"><button>Send</button></form>",
+          "<iframe src=\"https://example.org/frame\"></iframe>",
+          "<object data=\"https://example.org/movie.swf\"></object>",
+          "<svg width=\"40\" height=\"40\"><script>document.title = 'svg'</script><a href=\"https://example.org/\"><circle r=\"20\" cx=\"20\" cy=\"20\"/></a><image href=\"https://example.org/s.png\" width=\"10\" height=\"10\"/></svg>",
+          "<video poster=\"https://example.org/p.png\"></video>",
+          "</body></html>"
+        ],
+        "docs/broken.mmd": ["flowchart LR", "  A --> ((B"]
       }
     }
   }

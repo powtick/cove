@@ -1,13 +1,16 @@
 import { Download, File } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "../../i18n";
-import type { FileKind } from "../../shared";
+import { type FileKind, linkedFile, parentOf } from "../../shared";
 import { Button } from "../../ui/Form";
 import { fileSize } from "../../ui/file-size";
 import { Icon } from "../../ui/Icon";
 import { Editor } from "../Editor";
-import type { Opened } from "../panels";
-import { downloadFile, setView } from "../store";
+import type { Neighbor } from "../html";
+import { type Opened, panelOf } from "../panels";
+import { downloadFile, relatedFile, setView } from "../store";
+import { Diagram } from "./Diagram";
+import { HtmlView } from "./HtmlView";
 import { ImageView } from "./ImageView";
 import { JsonView } from "./JsonView";
 import { LanguageMenu } from "./LanguageMenu";
@@ -23,7 +26,7 @@ export function modeOf(file: Opened, kind: FileKind): "preview" | "source" {
 /** A rendered view needs the whole text: a file read in pages (over 1 MB) shows its source only. */
 export function hasPreview(file: Opened, kind: FileKind): boolean {
   if (kind.view === "svg") return !!file.binary;
-  return !file.binary && !file.more && (kind.view === "markdown" || kind.view === "csv" || kind.view === "tsv" || kind.view === "json");
+  return !file.binary && !file.more && (kind.view === "markdown" || kind.view === "csv" || kind.view === "tsv" || kind.view === "json" || kind.view === "html" || kind.view === "mermaid");
 }
 
 /**
@@ -39,8 +42,35 @@ export function FileBody({ id, file, kind, offline, actions }: { id: string; fil
     if (kind.view === "markdown") return <MarkdownView id={id} file={file} offline={offline} />;
     if (kind.view === "csv" || kind.view === "tsv") return <TableView text={text} separator={kind.view === "csv" ? "," : "\t"} />;
     if (kind.view === "json") return <JsonView text={text} onSource={() => setView(id, { mode: "source" })} />;
+    if (kind.view === "html") return <PageView id={id} file={file} text={text} name={name} />;
+    if (kind.view === "mermaid")
+      return (
+        <div className="min-h-0 flex-1 overflow-auto p-2" data-file-view="mermaid">
+          <Diagram source={text} title={name} onSource={() => setView(id, { mode: "source" })} />
+        </div>
+      );
   }
   return <Source id={id} file={file} kind={kind} readOnly={offline || !file.editable} />;
+}
+
+/** An HTML file's page: pictures and styles beside it read from its own folder, as far as the session folder. */
+function PageView({ id, file, text, name }: { id: string; file: Opened; text: string; name: string }) {
+  const folder = parentOf(file.path) ?? "/";
+  const neighbor = useCallback<Neighbor>(
+    async (url, as) => {
+      const path = (() => {
+        try {
+          return decodeURIComponent(url.split(/[?#]/)[0] ?? "");
+        } catch {
+          return "";
+        }
+      })();
+      const target = path ? linkedFile(path, panelOf(id)?.root, undefined, folder) : null;
+      return target?.path ? relatedFile(id, target.path, as) : null;
+    },
+    [id, folder],
+  );
+  return <HtmlView text={text} name={name} neighbor={neighbor} />;
 }
 
 function Source({ id, file, kind, readOnly }: { id: string; file: Opened; kind: FileKind; readOnly: boolean }) {
@@ -68,13 +98,9 @@ function Binary({ id, file, kind, name, mode, offline, actions }: { id: string; 
   const none = <NoPreview id={id} file={file} name={name} offline={offline} actions={actions} />;
   if (kind.view === "svg" && mode === "source") return <SvgSource id={id} file={file} />;
   if (src && (kind.view === "image" || kind.view === "svg") && bin.mime.startsWith("image/")) return <ImageView key={src} src={src} name={name} />;
-  if (src && kind.view === "pdf" && bin.mime === "application/pdf")
-    return (
-      // The system's PDF viewer: pages, zoom, thumbnails and find; a window without one gets the page without a view.
-      <object data={src} type="application/pdf" aria-label={name} className="flex min-h-0 flex-1 flex-col" data-binary="pdf" data-file-view="pdf">
-        {none}
-      </object>
-    );
+  // The built-in PDF viewer, with its pages, zoom, thumbnails and find; a window without one gets the page without a view.
+  if (src && kind.view === "pdf" && bin.mime === "application/pdf" && navigator.pdfViewerEnabled)
+    return <iframe src={src} title={name} referrerPolicy="no-referrer" allow="" className="block min-h-0 w-full flex-1 border-0" data-binary="pdf" data-file-view="pdf" />;
   return none;
 }
 

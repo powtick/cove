@@ -1,0 +1,114 @@
+"""Desktop file page views (files.md §7): rendered views, source and language, and what a page or diagram may never do."""
+
+from file_session import PANEL, session
+
+ROOT = "/Users/mira/code/harbor.worktrees/feat-export-csv"
+BODY = f"{PANEL} [data-file-view], {PANEL} [data-language-bar]"
+FILE = "window.coveDebug.files().panels.s04.file"
+
+
+async def open_file(p, rel):
+    assert await p.evaluate(f"window.coveDebug.openLink('s04', {ROOT + '/' + rel!r})")
+    assert (await p.evaluate(FILE))["path"] == ROOT + "/" + rel
+    await p.locator(BODY).first.wait_for()
+
+
+async def shows(p, kind):
+    """The page shows a rendered view of this kind, or (`source`) the text with its language strip."""
+    await p.locator(f"{PANEL} [data-language-bar]" if kind == "source" else f"{PANEL} [data-file-view={kind}]").wait_for()
+
+
+def watch_requests(p):
+    """Every request the page makes to anywhere but the dev server."""
+    seen = []
+    p.on("request", lambda r: seen.append(r.url) if not r.url.startswith(("http://127.0.0.1", "http://localhost", "data:", "blob:", "about:")) else None)
+    return seen
+
+
+async def desktop_views(browser, base):
+    async with session(browser, base, sid="s04") as p:
+        await open_file(p, "docs/report.md")
+        await shows(p, "markdown")
+        body = p.locator(f"{PANEL} [data-file-view=markdown]")
+        assert await body.locator("table").count() == 1
+        assert await body.locator("img[src^='data:image/png']").count() == 1
+        link = body.locator(".md-link", has_text="the order export")
+        assert await link.locator("svg").count() == 0
+        await link.click()
+        await shows(p, "table")
+        assert (await p.evaluate(FILE))["path"] == ROOT + "/data/orders.csv"
+        rows = p.locator(f"{PANEL} .file-table tbody tr")
+        assert await rows.count() == 4
+        assert await rows.nth(1).locator("td").nth(4).inner_text() == "up 20%, best week"
+        assert await rows.nth(3).locator("td").nth(4).text_content() == "line one\nline two"
+        source = p.get_by_role("button", name="源码", exact=True)
+        await source.click()
+        assert await source.get_attribute("aria-pressed") == "true"
+        assert "Search,412" in await p.locator(f"{PANEL} .cm-content").inner_text()
+        await source.click()
+        await shows(p, "table")
+
+        await open_file(p, "scripts/serve")
+        await shows(p, "source")
+        assert await p.locator(f"{PANEL} [data-file-language]").inner_text() == "Python"
+        assert await p.get_by_role("button", name="源码", exact=True).count() == 0
+
+        await open_file(p, "package.json")
+        await shows(p, "json")
+        assert await p.locator(f"{PANEL} [data-file-view=json] [aria-expanded]").count() > 0
+
+
+async def desktop_page(browser, base):
+    async with session(browser, base, sid="s04") as p:
+        seen = watch_requests(p)
+        title = await p.title()
+        await open_file(p, "site/report.html")
+        frame = p.locator(f"{PANEL} [data-file-view=html] iframe")
+        assert await frame.get_attribute("sandbox") == "" and await frame.get_attribute("allow") == ""
+        page = await frame.get_attribute("srcdoc")
+        assert "color: #1f62d0" in page, page
+        assert page.count('src="data:image/png') == 1 and "<script" not in page, page
+
+        await open_file(p, "site/widgets.html")
+        assert await p.locator(f"{PANEL} [data-page-trimmed]").inner_text() == "预览不运行脚本，也不加载网络内容。"
+        page = await p.locator(f"{PANEL} [data-file-view=html] iframe").get_attribute("srcdoc")
+        assert "default-src 'none'" in page, page
+        lower = page.lower()
+        for gone in ["example.org", "<script", "onload", "onerror", "javascript:", "<iframe", "<object", "<base", "refresh", "prefetch", "@import", "srcset", "action=", " download", "<a href"]:
+            assert gone not in lower, (gone, page)
+        assert 'url("data:image/png' in page, page
+        await p.locator(f"{PANEL} [data-file-view=html] iframe").content_frame.get_by_text("Leave").click()
+        assert await p.title() == title
+        assert await p.locator(f"{PANEL} [data-file-view=html] iframe").get_attribute("srcdoc") == page
+        assert not seen, seen
+
+
+async def desktop_diagram(browser, base):
+    async with session(browser, base, sid="s04") as p:
+        seen = watch_requests(p)
+        await open_file(p, "docs/flow.mmd")
+        drawn = p.locator(f"{PANEL} [data-diagram=drawn]")
+        await drawn.wait_for()
+        frame = drawn.locator("iframe")
+        assert await frame.get_attribute("sandbox") == "allow-scripts"
+        assert "default-src 'none'" in await frame.get_attribute("srcdoc")
+        assert (await frame.bounding_box())["height"] > 40
+
+        await open_file(p, "docs/broken.mmd")
+        failed = p.locator(f"{PANEL} [data-diagram=failed]")
+        await failed.wait_for()
+        assert await failed.get_by_role("alert").inner_text() == "无法绘制这张图。"
+        await failed.get_by_role("button", name="显示源码").click()
+        await shows(p, "source")
+        assert "A --> ((B" in await p.locator(f"{PANEL} .cm-content").inner_text()
+
+        await open_file(p, "docs/report.md")
+        await p.locator(f"{PANEL} [data-file-view=markdown] [data-diagram=drawn]").wait_for()
+        assert not seen, seen
+
+
+CASES = {
+    "D193": ("the file page shows Markdown with its pictures and file links, a CSV table, a JSON tree and a script's language from its first line; Source toggles in place", desktop_views),
+    "D194": ("an HTML file is a static page in a frame with no permissions: no script, handler, frame, base, refresh, form target, download or network address survives, and clicks inside lead nowhere", desktop_page),
+    "D195": ("a Mermaid file and fence draw in a frame that may run only its own script, reaching nothing; a broken one says so and offers its source", desktop_diagram),
+}

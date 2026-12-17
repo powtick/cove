@@ -3,6 +3,7 @@ import { Children, Fragment, memo, type ReactNode, useContext, useEffect, useRef
 import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markdown";
 import type { ThemedToken } from "shiki/core";
 import { fadeWhileMore } from "../detail/scroll";
+import { Diagram } from "../files/views/Diagram";
 import { useT } from "../i18n";
 import { codePath, hrefPath, slug } from "../shared";
 import { IconButton } from "../ui/IconButton";
@@ -61,10 +62,7 @@ function fenceOf(pre: HastNode | undefined): { lang: string; file: string; text:
 }
 
 const COMPONENTS: Components = {
-  pre: ({ node }) => {
-    const { lang, file, text } = fenceOf(node);
-    return <CodeBlock lang={lang} file={file} text={text} />;
-  },
+  pre: ({ node }) => <Fence node={node} />,
   code: ({ children }) => {
     const text = typeof children === "string" ? children : "";
     const link = codePath(text);
@@ -135,6 +133,14 @@ export const Markdown = memo(function Markdown({ text, live = false }: { text: s
     </div>
   );
 });
+
+/** A fenced block: code, or in a document a Mermaid fence drawn as its diagram (design/files.md §7). */
+function Fence({ node }: { node: HastNode | undefined }) {
+  const doc = useContext(LinksContext);
+  const { lang, file, text } = fenceOf(node);
+  if (doc && lang === "mermaid") return <Diagram source={text} title={lang} />;
+  return <CodeBlock lang={lang} file={file} text={text} />;
+}
 
 /** A text's colored lines (null: shiki does not know the language), and which text and language they are of. */
 interface Highlighted {
