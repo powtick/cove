@@ -165,9 +165,10 @@ describe("hub IPC", () => {
     expect(net.calls.at(-1)).toBe(`download a:1 ${SECRET} ref-1`);
     const page = { ...input, name: "site.html", app: "/Applications/Browser.app" };
     expect(await call(CHANNEL.hubOpenFile, app, page)).toEqual({ ok: true, value: false });
+    expect(await call(CHANNEL.hubOpenFile, app, { ...input, name: "chart.SVG" })).toEqual({ ok: true, value: false });
     confirm = true;
     expect(await call(CHANNEL.hubOpenFile, app, page)).toEqual({ ok: true, value: true });
-    expect(asked).toEqual(["site.html", "site.html"]);
+    expect(asked).toEqual(["site.html", "chart.SVG", "site.html"]);
     expect(opened).toEqual([
       ["report.pdf", null],
       ["site.html", "/Applications/Browser.app"],
@@ -215,6 +216,21 @@ describe("hub IPC", () => {
     expect(await call(CHANNEL.hubFileApps, app, "report.pdf")).toBeNull();
     expect(await call(CHANNEL.hubOpenFile, app, { hub_id: HUB, ref: "ref-1", name: "report.pdf", size: 3, app: null })).toEqual({ ok: true, value: false });
     expect(net.calls.some((c) => c.startsWith("download"))).toBe(false);
+  });
+
+  test("a copy whose size its message didn't say is checked against the answer's length instead", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cove-save-"));
+    const answer = (chunks: string[], length?: string) => Object.assign(Readable.from(chunks.map((c) => Buffer.from(c))), { headers: length === undefined ? {} : { "content-length": length } });
+    try {
+      await saveDownload(answer(["abc"]), { path: join(dir, "unknown.bin"), size: 0 });
+      expect(await readFile(join(dir, "unknown.bin"), "utf8")).toBe("abc");
+      await saveDownload(answer(["abcd"], "4"), { path: join(dir, "header.bin"), size: 0 });
+      await expect(saveDownload(answer(["ab"], "4"), { path: join(dir, "short.bin"), size: 0 })).rejects.toThrow();
+      await expect(saveDownload(answer(["abcd"], "4"), { path: join(dir, "disagree.bin"), size: 5 })).rejects.toThrow();
+      expect((await readdir(dir)).sort()).toEqual(["header.bin", "unknown.bin"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test("a workspace download only replaces the chosen file after every byte arrives", async () => {

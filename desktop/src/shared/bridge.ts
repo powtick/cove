@@ -119,6 +119,12 @@ export interface FileApps {
   readonly others: readonly AppChoice[];
 }
 
+/**
+ * The most `downloadFile` reads into memory (an attachment drawn in the window); anything bigger goes through
+ * `saveFile`, `openFile` or `previewFile`, which stream to disk.
+ */
+export const MEMORY_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+
 /** Bytes received from the domain. */
 export interface DownloadedFile {
   readonly bytes: Uint8Array;

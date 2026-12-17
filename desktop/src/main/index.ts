@@ -308,7 +308,7 @@ async function handleIpc(): Promise<void> {
         const s = strings[app.getLocale().startsWith("zh") ? "zh" : "en"].files;
         const { response } = await dialog.showMessageBox(main, {
           type: "warning",
-          message: s.openPageTitle.replace("{name}", name),
+          message: s.openPageTitle.replace("{name}", () => name),
           detail: s.openPageDetail,
           buttons: [s.openPageConfirm, s.cancel],
           defaultId: 1,

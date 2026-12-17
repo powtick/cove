@@ -89,16 +89,18 @@ export interface Opening {
   apps(name: string): Promise<FileApps | null>;
   /** Saves a copy with `write` and opens it unless it is no longer `wanted`; false when the file or the app is not allowed. */
   open(name: string, app: string | null, write: (path: string) => Promise<void>, wanted: () => boolean): Promise<boolean>;
-  /** Asks before an HTML file goes to another app: only it is copied, and its scripts may run there (files.md §8). */
+  /** Asks before an HTML or SVG file goes to another app: only it is copied, and its scripts may run there (files.md §8). */
   confirmPage(name: string): Promise<boolean>;
 }
 
 /** Progress at most every 1% (and every 256 KiB at least), so a large file doesn't flood the window. */
 function throttled(size: number, send: (received: number) => void) {
-  const step = Math.max(Math.floor(size / 100), 256 * 1024);
+  // An unknown size (0) still reports every 256 KiB.
+  const total = size || Number.POSITIVE_INFINITY;
+  const step = Math.max(Number.isFinite(total) ? Math.floor(total / 100) : 0, 256 * 1024);
   let last = 0;
   return (received: number) => {
-    if (received - last < step && received < size) return;
+    if (received - last < step && received < total) return;
     last = received;
     send(received);
   };
@@ -190,7 +192,8 @@ function handleFileIpc(invoke: Invoke, post: Post, hub: Hub, files: FileHost): v
     const opening = files.opening;
     if (!opening) return { ok: true, value: false };
     const { app, ...file } = p.data;
-    if (/\.x?html?$/i.test(file.name) && !(await opening.confirmPage(file.name))) return { ok: true, value: false };
+    // A page or an SVG may run scripts in the app that opens it: only after the warning (design/files.md §8).
+    if (/\.(x?html?|svg)$/i.test(file.name) && !(await opening.confirmPage(file.name))) return { ok: true, value: false };
     return handOver(file, event, true, (write, wanted) => opening.open(file.name, app, write, wanted));
   });
   invoke(CHANNEL.hubPreviewFile, async ([input], event): Promise<HubResult<boolean>> => {
@@ -202,8 +205,10 @@ function handleFileIpc(invoke: Invoke, post: Post, hub: Hub, files: FileHost): v
     const p = z.uuid().safeParse(task);
     if (!p.success) return;
     const stop = tasks.get(p.data);
-    if (stop) stop.abort();
-    else if (stoppedEarly.size < 64) stoppedEarly.add(p.data);
+    if (stop) return stop.abort();
+    // Kept for a transfer still on its way; the oldest are forgotten first.
+    stoppedEarly.add(p.data);
+    if (stoppedEarly.size > 64) stoppedEarly.delete(stoppedEarly.values().next().value ?? "");
   });
 }
 

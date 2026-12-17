@@ -95,6 +95,8 @@ export function cancelHandOff(task: string) {
 if (typeof window !== "undefined")
   window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.defaultPrevented || !transfers.size) return;
+    // An open dialog or menu takes its own Esc; typing keeps it too.
+    if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [data-confirm]')) return;
     const field = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
     const latest = [...transfers.values()].reverse().find((t) => !t.cancelled);
     if (!field && latest) cancelHandOff(latest.task);
@@ -118,8 +120,16 @@ export async function handOff(kind: Transfer["kind"], target: HandOffTarget, app
   try {
     const staged = await target.stage();
     const hub = bridge()?.hub;
-    if (!staged || !hub) return !hub;
+    // The samples have no hub: nothing to hand over, nothing failed. A file with no copy to stage did fail.
+    if (!hub) return true;
+    if (!staged) return false;
     if (stopped()) return true;
+    // The staged size is the real one (a message may not have said, a text page counts lines): progress goes by it.
+    const transfer = transfers.get(task);
+    if (transfer && staged.size > 0) {
+      transfers.set(task, { ...transfer, size: staged.size });
+      changed();
+    }
     const input = { ...staged, task };
     const result = kind === "look" ? await hub.previewFile(input, progress) : kind === "open" ? await hub.openFile({ ...input, app }, progress) : await hub.saveFile(input, progress);
     return result.ok || stopped();

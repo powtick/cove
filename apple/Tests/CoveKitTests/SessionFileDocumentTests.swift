@@ -255,6 +255,22 @@ struct SessionFileDocumentTests {
         #expect(await h.server.calls[CoveOps.fsDownload.name]?.count == asked)
     }
 
+    @Test func textHandOffUsesACompleteSavedCopy() async throws {
+        let h = try await MenuHarness.connected(httpTransport: MockUploadHTTPTransport())
+        let doc = SessionFileDocument(session: h.detail, link: SessionFileLink(remotePath: "/report.md"))
+        try await source(h, "*", version: old)
+        await doc.reload()
+        try await h.server.reply(
+            CoveOps.fsDownload.name,
+            with: FsDownloadResult(
+                download: "handle", size: 1, mime: "text/markdown",
+                expiresAt: Timestamp(rawValue: "2026-01-01T00:00:00Z")))
+        let copy = try #require(await doc.download())
+        #expect(copy.url.lastPathComponent == "report.md")
+        #expect(try Data(contentsOf: copy.url) == Data([42]))
+        #expect(!doc.downloading && doc.preview == nil)
+    }
+
     @Test func shareUsesTheIssuedHandleAndReusesTheTemporaryFile() async throws {
         let h = try await MenuHarness.connected(httpTransport: MockUploadHTTPTransport())
         let file = SessionFileDocument(session: h.detail, link: SessionFileLink(remotePath: "/a.pdf"))
@@ -268,7 +284,11 @@ struct SessionFileDocumentTests {
                 download: "handle", size: 1, mime: "application/pdf",
                 expiresAt: Timestamp(rawValue: "2026-01-01T00:00:00Z")))
         await file.reload()
-        let first = try #require(await file.download())
+        let page = Task { await file.download() }
+        let handOff = Task { await file.download() }
+        let first = try #require(await page.value)
+        let concurrent = await handOff.value
+        #expect(first.url == concurrent?.url)
         let next = await file.download()
         #expect(first.url == next?.url && first.url.lastPathComponent == "a.pdf")
         #expect(try Data(contentsOf: first.url) == Data([42]))

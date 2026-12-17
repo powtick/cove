@@ -160,6 +160,8 @@ describe("open with", () => {
     expect(safeName("...")).toBe("file");
     const long = safeName(`${"长".repeat(200)}.xlsx`);
     expect([long.length, extname(long)]).toEqual([120, ".xlsx"]);
+    const emoji = Array.from(safeName(`${"😀".repeat(200)}.md`));
+    expect([emoji.length, emoji.at(-1), emoji.slice(0, -3).every((ch) => ch === "😀")]).toEqual([120, "d", true]);
     expect(dirname(join("/tmp", safeName("a/b/c.txt")))).toBe("/tmp");
   });
 });

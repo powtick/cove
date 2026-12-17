@@ -70,9 +70,11 @@ export function safeName(name: string): string {
     .replace(/^[.\s]+/, "")
     .trim();
   if (!clean) return "file";
-  const ext = extname(clean);
+  // Cut by characters, not UTF-16 units, so an emoji or a CJK supplement is never split.
+  const chars = Array.from(clean);
+  const ext = Array.from(extname(clean));
   const max = 120;
-  return clean.length <= max ? clean : clean.slice(0, max - ext.length) + ext;
+  return chars.length <= max ? clean : chars.slice(0, max - ext.length).join("") + ext.join("");
 }
 
 const dataUrl = (base64: string) => (base64 ? `data:image/png;base64,${base64}` : null);
@@ -96,7 +98,7 @@ const exists = (path: string) =>
   );
 
 /** Writes the copy at `path`, failing rather than replacing a file that took that name meanwhile. */
-export type WriteCopy = (path: string) => Promise<void>;
+type WriteCopy = (path: string) => Promise<void>;
 
 /** Apps for each extension, asked once until the window comes back to the front (the user may have changed a default). */
 export class OpenWith {

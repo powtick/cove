@@ -3,17 +3,16 @@
 
 import { createWriteStream } from "node:fs";
 import { link, mkdtemp, rename, rm, stat } from "node:fs/promises";
+import type { IncomingHttpHeaders } from "node:http";
 import { dirname, join } from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { CLIENT_ROUTES, UploadDoneSchema } from "@cove/backend/ops";
-import type { DownloadedFile, UploadedFile } from "../shared/bridge";
+import { type DownloadedFile, MEMORY_DOWNLOAD_BYTES, type UploadedFile } from "../shared/bridge";
 import { errorOf, expectJson, HubHttpError, HubResponseError, type HubTarget, hubRequest } from "./http";
 
 /** Default chunk size for resumable PATCH uploads (1 MiB). */
 export const DEFAULT_UPLOAD_CHUNK_BYTES = 1024 * 1024;
-/** Maximum attachment bytes buffered into memory for in-window preview/download (64 MiB). */
-const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 /** Maximum offset-recovery retries via HEAD /files/uploads/{upload}. */
 const MAX_RESUME_RETRIES = 3;
 
@@ -84,6 +83,7 @@ export async function uploadFile(target: HubTarget, credential: string, input: U
 
 export interface SaveTarget {
   path: string;
+  /** The size the copy must have; 0: not known (an attachment whose size its message didn't say). */
   size: number;
   /** How many bytes have arrived so far. */
   progress?: ((received: number) => void) | undefined;
@@ -95,7 +95,8 @@ export interface SaveTarget {
 
 /** Never truncate the selected destination on a partial response. The temporary
  * file stays on the same volume so replacing the destination is atomic. */
-export async function saveDownload(source: Readable, target: SaveTarget, inspect?: (bytes: Uint8Array) => void) {
+export async function saveDownload(source: Readable & { headers?: IncomingHttpHeaders }, target: SaveTarget, inspect?: (bytes: Uint8Array) => void) {
+  const expected = expectedSize(source.headers?.["content-length"], target.size);
   const dir = await mkdtemp(join(dirname(target.path), ".cove-"));
   try {
     const path = join(dir, "download");
@@ -110,13 +111,23 @@ export async function saveDownload(source: Readable, target: SaveTarget, inspect
       },
       createWriteStream(path, { flags: "wx", mode: 0o600 }),
     );
-    if ((await stat(path)).size !== target.size) throw new HubResponseError("unexpected download size");
+    if (expected !== undefined && (await stat(path)).size !== expected) throw new HubResponseError("unexpected download size");
     // A hard link fails when the name is taken, so a kept file is never replaced; the temporary name goes with the folder.
     if (target.keep) await link(path, target.path);
     else await rename(path, target.path);
   } finally {
     await rm(dir, { force: true, recursive: true });
   }
+}
+
+/**
+ * The size a download must arrive at: the answer's Content-Length, which must agree with the size asked for when both
+ * are known; the size asked for without one; none when neither is known (then only a stream that ended cleanly counts).
+ */
+export function expectedSize(header: string | undefined, claimed: number): number | undefined {
+  const length = header !== undefined && /^\d+$/.test(header) ? Number(header) : undefined;
+  if (claimed > 0 && length !== undefined && length !== claimed) throw new HubResponseError("unexpected download size");
+  return length ?? (claimed > 0 ? claimed : undefined);
 }
 
 /** Adds up the chunks for `progress`. */
@@ -136,7 +147,7 @@ export async function downloadFile(target: HubTarget, credential: string, ref: s
     path: `${source === "workspace" ? "/fs/downloads" : "/files"}/${encodeURIComponent(ref)}`,
     headers: { accept: "*/*" },
     credential,
-    ...(save ? { receive: (body) => saveDownload(body, save, counter(save.progress)) } : { maxResponseBytes: MAX_DOWNLOAD_BYTES }),
+    ...(save ? { receive: (body) => saveDownload(body, save, counter(save.progress)) } : { maxResponseBytes: MEMORY_DOWNLOAD_BYTES }),
   });
   if (res.status < 200 || res.status > 299) {
     if (res.body.byteLength > 0) throw errorOf(res.status, res.body);
