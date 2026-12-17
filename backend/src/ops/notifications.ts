@@ -80,7 +80,7 @@ export const PostedSchema = z
     device: z.string().describe("The device's name."),
     preview: z.string().max(NOTIFY_PREVIEW_MAX_CHARS).optional().describe("Short preview of the request, reply or error. For a dialog, only the screen title is shown."),
     previous_id: Id.optional().describe("Silently replace this local notification."),
-    request: Id.optional().describe("The request identifier used to compute id, opaque for background failures."),
+    request: Id.optional().describe("The request identifier used to compute id. A delivery failure uses a digest of the input ID."),
     interaction: Id.optional().describe("With `occurrence`, the card to open in the session."),
     occurrence: z.string().optional().describe("The showing of the interaction to locate, even after it was resolved."),
     sound: z.boolean(),
