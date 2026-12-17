@@ -65,8 +65,42 @@ export function armListDrag({ scroll, pointerId, startY, threshold, blocks, from
     frame = requestAnimationFrame(autoScroll);
   };
 
-  /** @param {boolean} drop */
-  const finish = (drop) => {
+  /**
+   * The click that ends a drag is not a click on the row under it. Released at once on a drop; cancelled with the
+   * button still down (Esc, losing the pointer or the window) the click comes whenever the button does, so it waits
+   * for that release, or gives up on the next press, which is a click of its own.
+   * @param {boolean} released
+   */
+  const swallowClick = (released) => {
+    const wait = new AbortController();
+    const done = () => wait.abort();
+    const watch = { capture: true, signal: wait.signal };
+    /** @param {Event} e */
+    const swallow = (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      done();
+    };
+    window.addEventListener("click", swallow, watch);
+    if (released) {
+      setTimeout(done, 0);
+      return;
+    }
+    window.addEventListener(
+      "pointerup",
+      (e) => {
+        if (e.pointerId === pointerId) setTimeout(done, 0);
+      },
+      watch,
+    );
+    window.addEventListener("pointerdown", done, watch);
+  };
+
+  /**
+   * @param {boolean} drop
+   * @param {boolean} [down] whether the button is still down (a cancel by Esc, by losing the pointer or the window)
+   */
+  const finish = (drop, down = false) => {
     listeners.abort();
     cancelAnimationFrame(frame);
     if (scroll.hasPointerCapture(pointerId)) scroll.releasePointerCapture(pointerId);
@@ -74,14 +108,7 @@ export function armListDrag({ scroll, pointerId, startY, threshold, blocks, from
     delete scroll.dataset.listSorting;
     document.documentElement.removeAttribute("data-list-sorting");
     if (!drop) scroll.scrollTop = startScroll;
-    // The click that ends a drag is not a click on the row under it.
-    /** @param {Event} e */
-    const swallow = (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-    };
-    window.addEventListener("click", swallow, { capture: true, once: true });
-    setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+    if (drop || down) swallowClick(drop);
     onEnd(drop ? slot : from);
   };
 
@@ -123,7 +150,7 @@ export function armListDrag({ scroll, pointerId, startY, threshold, blocks, from
   scroll.addEventListener(
     "lostpointercapture",
     (e) => {
-      if (e.pointerId === pointerId && lifted) finish(false);
+      if (e.pointerId === pointerId && lifted) finish(false, true);
     },
     { signal: listeners.signal },
   );
@@ -134,9 +161,9 @@ export function armListDrag({ scroll, pointerId, startY, threshold, blocks, from
       // While a block is lifted the keyboard does nothing else; Esc puts it back.
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.key === "Escape") finish(false);
+      if (e.key === "Escape") finish(false, true);
     },
     opts,
   );
-  window.addEventListener("blur", () => finish(false), { signal: listeners.signal });
+  window.addEventListener("blur", () => finish(false, true), { signal: listeners.signal });
 }

@@ -261,6 +261,24 @@ async def reorder(browser, base):
     assert await tops(pg, mbp) == before and (await saved(pg))["orders"]["repos/mbp"] == ["mbp/notes", "mbp/lantern", "mbp/harbor"]
     await pg.mouse.up()
 
+    # Esc with the button still down, released later back on the same row: that release is no click (the domain
+    # stays open), and the next press is a click of its own.
+    tree = await keys(pg)
+    x, y = await lift(pg, "d:studio")
+    await pg.keyboard.press("Escape")
+    await pg.locator("#session-tree [data-lift]").first.wait_for(state="detached")
+    await still(pg)
+    await pg.mouse.move(x, y, steps=3)
+    await pg.mouse.up()
+    await still(pg)
+    assert await keys(pg) == tree, "the release after Esc folded or opened the row under it"
+    await row(pg, "d:studio").click(position={"x": 70, "y": 10})
+    await still(pg)
+    assert "n:mini" not in await keys(pg), "the next click is swallowed"
+    await row(pg, "d:studio").click(position={"x": 70, "y": 10})
+    await still(pg)
+    assert await keys(pg) == tree
+
     # It never leaves its device: pushed up into another device it stops at its first sibling's top, the other
     # device stays put, and letting go there puts it back.
     first = (await tops(pg, ["g:mbp/notes"]))[0]
