@@ -28,7 +28,7 @@ private struct AsyncReplyCardView: View {
             get: { model.asyncReplyDrafts[target.itemID] ?? "" },
             set: {
                 model.asyncReplyDrafts[target.itemID] = $0
-                model.asyncErrors[target.itemID] = nil
+                model.clearAsyncError(for: target.itemID)
             }
         )
     }
@@ -132,7 +132,7 @@ private struct AsyncQuestionCardView: View {
         var next = draft
         change(&next)
         model.asyncQuestionDrafts[message.itemID] = next
-        model.asyncErrors[message.itemID] = nil
+        model.clearAsyncError(for: message.itemID)
     }
 
     private var index: Int { min(draft.index, max(0, questions.count - 1)) }

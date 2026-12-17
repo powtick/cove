@@ -142,6 +142,40 @@ struct AsyncMessageTests {
         }
     }
 
+    @Test @MainActor func dismissReopenAndEditKeepOtherDraftsAndReceiptsIndependent() async {
+        let detail = await DetailHarness.connected(subscribe: false).detail
+        let item = TimelineAsyncMessage(
+            itemID: "async-42", text: "Where?", questions: [.init(title: "Where?", options: ["Here", "There"])])
+        let id = item.itemID
+        detail.asyncQuestions = [item]
+        detail.draftText = "composer draft"
+        detail.asyncErrors = [id: "failed", "other": "failed"]
+        detail.asyncQuestionDrafts[id] = .init(folded: true, answers: [.init(selected: 1, text: "note")])
+        detail.clearAsyncError(for: id)
+        #expect(detail.asyncErrors == ["other": "failed"])
+        detail.dismissAsyncQuestion(id)
+        #expect(detail.activeAsyncQuestion == nil)
+        #expect(detail.localAsyncReceipts.isEmpty)
+        detail.reopenAsyncQuestion(id)
+        #expect(detail.activeAsyncQuestion == item)
+        #expect(detail.asyncQuestionDrafts[id] == .init(folded: false, answers: [.init(selected: 1, text: "note")]))
+        #expect(detail.draftText == "composer draft")
+        #expect(SessionDetailModel.asyncInputID(for: id) == "async-reply:async-42")
+        detail.localAsyncReceipts[id] = .queued
+        #expect(detail.activeAsyncQuestion == nil)
+        #expect(detail.asyncReplyState(for: item) == .queued)
+    }
+
+    @Test func steerFallsBackOnlyIfTheBridgeDidNotAcceptTheInput() {
+        func rejection(_ name: String) -> CoveCallError {
+            .rpc(CoveRPCError(code: -32000, message: name, data: .init(name: name, retryable: false)))
+        }
+        #expect(SessionDetailModel.isSteerFallbackError(rejection("not_working")))
+        #expect(SessionDetailModel.isSteerFallbackError(rejection("capability_missing")))
+        #expect(!SessionDetailModel.isSteerFallbackError(rejection("result_unknown")))
+        #expect(!SessionDetailModel.isSteerFallbackError(rejection("interaction_pending")))
+    }
+
     @Test func formatsSingleAndMultiQuestionAnswersCleanly() {
         let single = SessionProjector.formatAsyncAnswer(
             questions: [.init(title: "Which?", options: ["A", "B"])],

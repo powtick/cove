@@ -168,7 +168,7 @@ export const useAsyncState = create<AsyncStoreState>()((set, get) => ({
 
   beginSubmit: (sessionId, itemId) => {
     const k = asyncKey(sessionId, itemId);
-    if (get().submitting[k]) return false;
+    if (get().submitting[k] || get().localReceipts[k]) return false;
     set((s) => ({
       submitting: { ...s.submitting, [k]: true },
       errors: dropKey(s.errors, k),
@@ -208,9 +208,9 @@ export const useAsyncState = create<AsyncStoreState>()((set, get) => ({
     }),
 }));
 
-const STEER_FALLBACK_ERRORS = new Set(["not_running", "idle", "no_running_turn", "unsupported", "method_not_found"]);
+const STEER_FALLBACK_ERRORS = new Set(["not_working", "capability_missing", "method_not_found"]);
 
-export type AsyncDispatch = (args: { parts: readonly [{ type: "text"; text: string }]; ext: Ext; steer: boolean; whenBusy: "queue" | "reject" }) => Promise<{ state: string }>;
+export type AsyncDispatch = (args: { inputId: string; parts: readonly [{ type: "text"; text: string }]; ext: Ext; steer: boolean; whenBusy: "queue" | "reject" }) => Promise<{ state: string }>;
 
 export interface SendAsyncReplyArgs {
   readonly sessionId: string;
@@ -256,11 +256,13 @@ export async function submitAsyncReply(args: SendAsyncReplyArgs): Promise<boolea
   if (!store.beginSubmit(args.sessionId, args.itemId)) return false;
 
   const parts = [{ type: "text" as const, text: trimmed }] as const;
+  // The same question may be answered concurrently on two devices. ABP replays the first input by id.
+  const inputId = `async-reply:${args.itemId}`;
   const ext = asyncReplyExt(args.itemId);
   const whenBusy = args.canQueue ? "queue" : "reject";
 
   try {
-    const receipt = await dispatchWithFallback((steer) => args.send({ parts, ext, steer, whenBusy }), args.working && args.canSteer);
+    const receipt = await dispatchWithFallback((steer) => args.send({ inputId, parts, ext, steer, whenBusy }), args.working && args.canSteer);
     const mapped = receiptToReplyState(receipt.state);
     if (!mapped) {
       store.failSubmit(args.sessionId, args.itemId, receipt.state);

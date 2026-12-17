@@ -188,7 +188,7 @@ describe("Codex delivery=async messages and non-blocking async questions", () =>
     expect(useAsyncState.getState().questionDrafts[k]?.answers[0]).toEqual({ selected: 0, text: "note" });
     expect(useAsyncState.getState().localReceipts[k]).toBeUndefined();
 
-    // Steer returns not_running -> falls back cleanly to session/prompt and reports queued receipt.
+    // Steer returns not_working -> falls back cleanly to session/prompt and reports queued receipt.
     const ok = await submitAsyncReply({
       sessionId: "s1",
       itemId: "q1",
@@ -198,7 +198,7 @@ describe("Codex delivery=async messages and non-blocking async questions", () =>
       working: true,
       send: async ({ steer, parts, ext }) => {
         calls.push({ steer, text: parts[0].text, ext });
-        if (steer) throw new CoveError("not_running");
+        if (steer) throw new CoveError("not_working");
         return { state: "queued" };
       },
     });
@@ -209,5 +209,26 @@ describe("Codex delivery=async messages and non-blocking async questions", () =>
     ]);
     expect(useAsyncState.getState().localReceipts[k]).toBe("queued");
     expect(useAsyncState.getState().questionDrafts[k]).toBeUndefined();
+    expect(useAsyncState.getState().beginSubmit("s1", "q1")).toBe(false);
+  });
+
+  test("two devices answering one asynchronous item use the same ABP input ID across steering and queuing", async () => {
+    const ids: string[] = [];
+    for (const sessionId of ["phone/session", "mac/session"]) {
+      const ok = await submitAsyncReply({
+        sessionId,
+        itemId: "async-42",
+        text: "yes",
+        canSteer: true,
+        canQueue: true,
+        working: sessionId.startsWith("phone/"),
+        send: async ({ inputId }) => {
+          ids.push(inputId);
+          return { state: "delivered" };
+        },
+      });
+      expect(ok).toBe(true);
+    }
+    expect(ids).toEqual(["async-reply:async-42", "async-reply:async-42"]);
   });
 });

@@ -153,6 +153,8 @@ The session is working → type, a “Queue” appears at the end (the interrupt
 - While a card is waiting, what's written in the bottom composer is still queued; to answer in writing, write in the card's last row (components §8). “Steer Now” doesn't appear while a card is waiting.
 - When the previous one is retryable or delivery unknown, the queued rows stay as they are, restored by “Resend” in the table above. A non-retryable rejection stays only under its bubble, and later messages keep sending. “The message queue is paused” appears neither inside nor outside the composer.
 
+**Replying to a non-blocking message.** Type a reply or answer the questions above the composer. The composer keeps its own draft. Later keeps the answer available in a compact row. Closing the question sends nothing and leaves a way back on the original message. Neither action stops the turn. When sending during a run, use steering if available. If the turn has just ended or steering is unavailable, send a prompt with the same input ID. Never resend automatically when delivery is uncertain. Both devices identify the answer by its original message and show a single receipt.
+
 ## 4. Interrupt
 
 Running → tap the square button or ⌘. → 1 `session/interrupt` → “Interrupting” in place, the square button greyed, tapping again or pressing ⌘. again sends nothing → on receiving the result, write “This turn was interrupted”, the status dot on the mark disappears and the mark fades (idle).
