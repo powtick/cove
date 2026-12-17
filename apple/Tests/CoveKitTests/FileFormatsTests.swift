@@ -27,6 +27,15 @@ import Testing
         #expect(table.cut)
     }
 
+    @Test func jsonKeepsBooleansDistinctFromNumbersAndLeavesJSON5InSource() {
+        #expect(
+            FileFormats.json("[false,0,true,1]") == .array([.bool(false), .number("0"), .bool(true), .number("1")]))
+        #expect(FileFormats.json("true") == .bool(true))
+        #expect(FileFormats.json("1") == .number("1"))
+        #expect(FileFormats.json("{key: 'value'}") == nil)
+        #expect(FileKind.of("config.json5").view == .text)
+    }
+
     @Test func jsonKeepsKeyOrderAndTypes() throws {
         let value = try #require(
             FileFormats.json(#"{"name": "harbor", "version": 2, "private": true, "tags": ["a", null]}"#))

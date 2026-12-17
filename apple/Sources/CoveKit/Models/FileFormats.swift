@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 /// Reading data files for the file page's rendered views (design/files.md §7), the same way as the desktop's
@@ -104,7 +105,7 @@ public enum FileFormats {
     /// The tree, keys in the file's order; nil when the text isn't JSON.
     public static func json(_ text: String) -> JSONValue? {
         guard let data = text.data(using: .utf8),
-            let value = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed, .json5Allowed])
+            let value = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
         else { return nil }
         return tree(value, order: KeyOrder(text))
     }
