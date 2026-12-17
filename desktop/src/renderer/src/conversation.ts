@@ -5,7 +5,7 @@
 import type { InteractionCancelReason } from "@cove/backend/ops";
 import type { Change } from "@design/fixtures/diffs.js";
 import type { FormField } from "@design/fixtures/form.js";
-import type { Step as ToolStep } from "@design/fixtures/tools.js";
+import type { TodoItem, Step as ToolStep } from "@design/fixtures/tools.js";
 
 /** A tool call and what it opens to (design/fixtures/tools.js, components §6 tool row details). */
 export type { TodoItem, Tool } from "@design/fixtures/tools.js";
@@ -171,10 +171,21 @@ export interface SwitchFailure {
   reason: string;
   before: number;
 }
+export interface StepChecklist {
+  readonly itemId: string;
+  readonly turnId?: string;
+  readonly entries: readonly TodoItem[];
+  readonly completed: number;
+  readonly total: number;
+  readonly currentIndex: number;
+  readonly currentTitle: string;
+}
 export interface Transcript {
   switchFailures?: SwitchFailure[];
   turns: Turn[];
   pending?: Card;
+  /** Latest active step checklist docked above the composer, independent of pagination and plan approval. */
+  steps?: StepChecklist | undefined;
   startupBlocked?: boolean;
   working?: { kind: string; object?: string; since: string; item?: string };
   error?: SessionError;

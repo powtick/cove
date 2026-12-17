@@ -31,6 +31,7 @@ import type { Creation } from "./peers";
 import { withPending } from "./pending-inputs";
 import { awaitingInteraction, currentStep } from "./process";
 import { receiptOf } from "./receipts";
+import { stepChecklistOf } from "./step-checklist";
 import { type Body, lines, stepOf } from "./steps";
 import { switchLines } from "./switches";
 import { sessionErrorOf, tailError } from "./timeline-error";
@@ -593,10 +594,14 @@ export function timelineOf(snapshot: SessionSnapshot, ctx: TimelineContext, stat
     turns: snapshot.turns,
     items: snapshot.items,
   });
+  const abpTurns = new Map(snapshot.turns.map((t) => [t.id, t]));
+  const openTurns = new Set(snapshot.interactions.filter((i) => interactionOpen(i.state)).map((i) => i.turn));
+  const steps = stepChecklistOf(snapshot, abpTurns, openTurns);
   const transcript: Transcript = {
     turns,
     ...(switchFailures.length && { switchFailures }),
     ...(pending ? { pending } : {}),
+    ...(steps ? { steps } : {}),
     ...(session.state.startup_blocked ? { startupBlocked: true } : {}),
     ...(step ? { working: step } : {}),
     ...(error ? { error } : {}),

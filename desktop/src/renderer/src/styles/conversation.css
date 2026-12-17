@@ -37,3 +37,9 @@
   max-width: var(--available-width);
   overflow: hidden;
 }
+.step-checklist-list {
+  max-height: min(180px, 25dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}

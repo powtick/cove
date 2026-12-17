@@ -40,6 +40,7 @@ public final class SessionDetailModel: AttachmentComposer {
     public internal(set) var turns: [TimelineTurn] = []
     public internal(set) var sendingMessages: [SendingMessageProjection] = []
     public internal(set) var pendingCard: PendingInteractionCard?
+    public internal(set) var stepChecklist: StepChecklistProjection?
     public internal(set) var queuedInputs: [QueuedInputProjection] = []
     public internal(set) var canResumeFirstQueuedInput = false
     public internal(set) var latestSentInputID: String?
@@ -347,6 +348,7 @@ public final class SessionDetailModel: AttachmentComposer {
         projectSwitches(reposition: !switches.receipts.isEmpty)
         sendingMessages = projected.sendingMessages
         pendingCard = synced ? projected.pendingCard : nil
+        stepChecklist = projected.stepChecklist
         answers.reconcile(pendingCard)
         if failure?.action == .answer && answerFailure == nil { failure = nil }
         queuedInputs = synced ? projected.queuedInputs : []

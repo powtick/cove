@@ -110,6 +110,34 @@ public struct TimelineTodoEntry: Identifiable, Hashable, Sendable {
     }
 }
 
+/// Latest active step checklist docked above the composer, independent of timeline pagination and plan approval.
+public struct StepChecklistProjection: Hashable, Sendable {
+    public let itemID: String
+    public let turnID: String?
+    public let entries: [TimelineTodoEntry]
+    public let completedCount: Int
+    public let currentIndex: Int
+
+    public var totalCount: Int { entries.count }
+    public var currentTitle: String {
+        entries.indices.contains(currentIndex) ? entries[currentIndex].text : ""
+    }
+
+    public init(
+        itemID: String,
+        turnID: String?,
+        entries: [TimelineTodoEntry],
+        completedCount: Int,
+        currentIndex: Int
+    ) {
+        self.itemID = itemID
+        self.turnID = turnID
+        self.entries = entries
+        self.completedCount = completedCount
+        self.currentIndex = currentIndex
+    }
+}
+
 /// Search match row inside a tool call's `matches` result block.
 public struct TimelineMatchEntry: Identifiable, Hashable, Sendable {
     public let id: String

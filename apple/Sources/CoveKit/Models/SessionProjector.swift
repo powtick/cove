@@ -7,6 +7,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
     public let turns: [TimelineTurn]
     public let sendingMessages: [SendingMessageProjection]
     public let pendingCard: PendingInteractionCard?
+    public let stepChecklist: StepChecklistProjection?
     public let queuedInputs: [QueuedInputProjection]
     public let hasMoreBefore: Bool
     public let beforeCursor: String?
@@ -18,6 +19,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
         turns: [TimelineTurn],
         sendingMessages: [SendingMessageProjection] = [],
         pendingCard: PendingInteractionCard?,
+        stepChecklist: StepChecklistProjection? = nil,
         queuedInputs: [QueuedInputProjection],
         hasMoreBefore: Bool,
         beforeCursor: String?,
@@ -28,6 +30,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
         self.turns = turns
         self.sendingMessages = sendingMessages
         self.pendingCard = pendingCard
+        self.stepChecklist = stepChecklist
         self.queuedInputs = queuedInputs
         self.hasMoreBefore = hasMoreBefore
         self.beforeCursor = beforeCursor
@@ -118,11 +121,14 @@ public enum SessionProjector {
             turnsEmpty: turns.isEmpty
         )
 
+        let stepChecklist = snapshot.flatMap(projectStepChecklist(snapshot:))
+
         return ProjectedSessionDetail(
             header: header,
             turns: turns,
             sendingMessages: sendingMessages,
             pendingCard: pendingCard,
+            stepChecklist: stepChecklist,
             queuedInputs: queuedInputs,
             hasMoreBefore: snapshot?.hasMoreBefore ?? false,
             beforeCursor: snapshot?.before,

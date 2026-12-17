@@ -34,6 +34,7 @@ import { Loading } from "./Loading";
 import { OpsBanner } from "./OpsBanner";
 import { Reader } from "./Reader";
 import { fullPage, usePanels } from "./SessionPanels";
+import { StepChecklist } from "./StepChecklist";
 import { TerminalFace } from "./TerminalFace";
 import { useModelMenu } from "./use-model-menu";
 import { useNoticePanel } from "./useNoticePanel";
@@ -230,6 +231,7 @@ function SessionBottom({
           {pending}
         </Presence>
       )}
+      <StepChecklist key={session.id} checklist={transcript.steps} hasCard={Boolean(card)} />
       <div className="composer-block flex shrink-0 flex-col rounded-composer bg-surface">
         {(transcript.goal || entry) && (
           <div data-bg-head="" className="flex min-w-0 items-center">
