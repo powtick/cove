@@ -2606,7 +2606,7 @@ async def desktop(browser, base: str) -> None:
     view_top = """(sel) => { const r = document.querySelector(sel); const v = document.querySelector('[data-scroll=conversation]');
       return r && v ? Math.round(r.getBoundingClientRect().top - v.getBoundingClientRect().top) : null; }"""
     created_sel = "main [data-created='s15']"
-    letter_body = """(() => { const e = document.querySelector('main [data-letter] > div:last-child'); if (!e) return null;
+    letter_body = """(() => { const e = document.querySelector('main [data-letter] > .text-prose'); if (!e) return null;
       const probe = document.createElement('i'); probe.style.color = 'var(--color-prose)'; document.body.append(probe);
       const prose = getComputedStyle(probe).color; probe.remove(); const cs = getComputedStyle(e);
       return { text: e.textContent, size: cs.fontSize, prose: cs.color === prose, indented: parseFloat(cs.borderLeftWidth) > 0 }; })()"""

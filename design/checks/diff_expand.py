@@ -39,12 +39,15 @@ async def check(page, session):
     assert await buttons.all_text_contents() == ["展开全部 25 行", "展开全部 24 行"], await buttons.all_text_contents()
     paths = detail.locator("[title$='.ts']")
     assert await paths.count() == 3
-    assert await paths.first.evaluate("""p => {
+    # The link carries the path. Its child lays out the two halves of the truncated name.
+    assert await paths.first.evaluate("""link => {
+        if (!link.matches('a[data-file]') || link.dataset.file !== link.title || link.textContent !== link.title) return false;
+        const p = link.firstElementChild;
         const [head, tail] = p.children;
         return getComputedStyle(p).fontFamily.includes("Mono") && head.scrollWidth > head.clientWidth &&
             getComputedStyle(head).textOverflow === "ellipsis" && tail.textContent.endsWith("Digest.ts") &&
             tail.getBoundingClientRect().right <= p.getBoundingClientRect().right + 1;
-    }"""), await paths.first.evaluate("p=>[getComputedStyle(p).fontFamily,p.outerHTML]")
+    }"""), await paths.first.evaluate("p => p.outerHTML")
     numbers = await blocks.first.evaluate("e => [...e.children].slice(0,4).map(r=>r.children[0].textContent)")
     assert numbers == ["", "41", "42", "42"], numbers
     assert await blocks.nth(1).evaluate("e=>e.firstChild.children[0].textContent==='1' && !e.firstChild.children[1].textContent.trim()")
