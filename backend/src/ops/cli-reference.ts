@@ -52,8 +52,6 @@ export const OP_USAGE = {
   "client/create_pairing": "To connect another App to the current domain.",
   "agent/install": "When an agent is missing on a target device.",
   "agent/login": "When an installed agent needs credentials.",
-  "profile/get": "To read the domain owner’s name, avatar and upload limit.",
-  "profile/update": "To update the name or avatar shared by all clients in the domain.",
   "domain/get": "To inspect hub identity, backups and upgrade state.",
   "domain/rename": "To change the display name across the domain.",
   "domain/update_settings": "To replace the domain's backup or connection settings with the supplied values.",

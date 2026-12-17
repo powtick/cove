@@ -6,7 +6,7 @@ enum SettingsRoute: Hashable {
     case about
 }
 
-/// Settings surface (`design/modules.md` §3): one card of four rows — Account, General, Notifications, About.
+/// Settings surface (`design/modules.md` §3): one card of three rows — General, Notifications, About.
 ///
 /// Domains, devices, pairing, and leaving a domain live in the device module.
 struct SettingsView: View {
@@ -14,24 +14,10 @@ struct SettingsView: View {
     let isSheet: Bool
 
     @Environment(\.dismiss) private var dismiss
-    /// The Account row's avatar grows with the text, like the icons on the other rows (components §16).
-    @ScaledMetric(relativeTo: .body) private var accountRowAvatar = CoveTheme.Size.avatar
 
     var body: some View {
         Form {
             Section {
-                if let domain = coordinator.appStore.currentDomain {
-                    NavigationLink {
-                        AccountSettingsView(coordinator: coordinator, domain: domain).id(domain.id)
-                    } label: {
-                        Label {
-                            Text("Account").foregroundStyle(CoveTheme.Colors.text)
-                        } icon: {
-                            AvatarView(account: domain.account, size: accountRowAvatar)
-                        }
-                    }
-                }
-
                 NavigationLink {
                     GeneralSettingsView(coordinator: coordinator)
                 } label: {

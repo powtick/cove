@@ -13,39 +13,28 @@ final class HomeListTests: XCTestCase {
     }
 
     private struct RowFrames {
-        let header, tasks, devices, project, branch, session: CGRect
+        let header, domain, device, repo, branch, session: CGRect
     }
 
-    func testSingleDomainRowGeometryAndDeviceTag() throws {
+    func testRowGeometryWithoutSeparators() throws {
         try withList(typeSize: .large) { list, frames in
             let row = CoveTheme.Size.row
-            let module = CoveTheme.Size.moduleRow
-            XCTAssertEqual(frames.tasks.height, module, accuracy: 1)
-            // The gap belongs to the devices cell, outside its button.
-            XCTAssertEqual(frames.devices.height, module + CoveTheme.Space.s2, accuracy: 1)
-            XCTAssertEqual(frames.project.height, row, accuracy: 1)
+            XCTAssertEqual(frames.domain.height, CoveTheme.Size.heading, accuracy: 1)
+            XCTAssertEqual(frames.device.height, CoveTheme.Size.device, accuracy: 1)
+            XCTAssertEqual(frames.repo.height, row, accuracy: 1)
             XCTAssertEqual(frames.branch.height, row, accuracy: 1)
             XCTAssertEqual(frames.session.height, row, accuracy: 1)
 
             let pixels = try snapshot(list)
             // Plain list separators span most of the width, starting at the first text label.
             let width = Int(list.bounds.width)
-            for frame in [frames.header, frames.tasks, frames.devices, frames.project, frames.branch] {
+            for frame in [frames.header, frames.domain, frames.device, frames.repo, frames.branch] {
                 let boundary = Int(frame.maxY)
                 let separator = (boundary - 1...boundary + 1).contains { y in
                     pixels.indices.contains(y) && pixels[y].filter { $0 < 254 }.count > width * 3 / 4
                 }
                 XCTAssertFalse(separator, "Unexpected separator near y = \(boundary)")
             }
-            // Sample the tag padding, above the name and just before the new-session button.
-            let project = frames.project
-            let column = Int(project.maxX - CoveTheme.Space.s1 - CoveTheme.Size.hit - CoveTheme.Space.s1)
-            let stripe = Int(project.midY - CoveTheme.Size.tag / 2 + 2)
-            guard pixels.indices.contains(stripe), pixels[stripe].indices.contains(column) else {
-                return XCTFail("Device tag is outside the visible list")
-            }
-            XCTAssertLessThan(pixels[stripe][column], 253)
-            XCTAssertGreaterThan(pixels[stripe][column], 220)
         }
     }
 
@@ -56,32 +45,17 @@ final class HomeListTests: XCTestCase {
             workspaceID: "project", repoName: "Project", branch: "main", title: "Idle", agent: "terminal",
             dotState: .none, openedAt: time, lastActivityAt: time)
         for selected in [false, true] {
-            let row = SessionListRow(
-                entry: entry, isRenaming: false, renameDraft: .constant(""), isSelected: selected,
-                onOpen: {}, onStartRename: {}, onCommitRename: {}, onNewHere: {}, online: true, onClose: {})
+            let row = SessionListRow(entry: entry, isSelected: selected, onOpen: {}, onClose: {})
             XCTAssertEqual(row.titleColor, CoveTheme.Colors.text2, "Idle title with selection = \(selected)")
         }
     }
 
-    func testModuleRowsHaveNoTrailingChevron() throws {
-        try withList(typeSize: .large) { list, frames in
-            let pixels = try snapshot(list)
-            for (name, frame) in [("tasks", frames.tasks), ("devices", frames.devices)] {
-                // Only an error dot may occupy the trailing icon column. Allow for pixel rounding.
-                let lines = pixels.dropFirst(Int(frame.minY.rounded())).prefix(Int(CoveTheme.Size.moduleRow))
-                let ink = lines.filter { line in
-                    line.dropLast(Int(CoveTheme.Space.s2)).suffix(Int(CoveTheme.Size.iconSm)).contains { $0 < 253 }
-                }
-                XCTAssertLessThanOrEqual(ink.count, Int(CoveTheme.Size.dotSmall) + 1, "Trailing chevron in \(name)")
-            }
-        }
-    }
-
-    func testAccessibilitySizeMakesRoomForTheTimeBelowTheTitle() throws {
-        try withList(typeSize: .accessibility1) { _, frames in
-            XCTAssertGreaterThan(frames.tasks.height, CoveTheme.Size.moduleRow)
+    func testAccessibilitySizeGrowsTheRows() throws {
+        try withList(typeSize: .accessibility3) { _, frames in
+            XCTAssertGreaterThan(frames.device.height, CoveTheme.Size.device)
+            XCTAssertGreaterThan(frames.repo.height, CoveTheme.Size.row)
             XCTAssertGreaterThanOrEqual(frames.branch.height, CoveTheme.Size.hit)
-            XCTAssertGreaterThan(frames.session.height, frames.branch.height)
+            XCTAssertGreaterThan(frames.session.height, CoveTheme.Size.row)
         }
     }
 
@@ -132,9 +106,8 @@ final class HomeListTests: XCTestCase {
             configStore: .inMemory(), wsTransport: URLSessionWebSocketTransport())
         let target = ScopedSessionID(domainID: domain.id, sessionID: session.summary.id)
         let root = SessionListView(
-            coordinator: coordinator, domain: domain, selectedSession: nil, revealSession: .constant(target),
-            onOpenSession: { _ in }, onOpenNewSession: { _ in }, onOpenModule: { _ in },
-            onOpenConnect: {}, onSwitchDomain: { _ in }
+            coordinator: coordinator, selectedSession: nil, revealSession: .constant(target),
+            onOpenSession: { _ in }, onOpenNewSession: { _ in }, onOpenModule: { _ in }
         ).dynamicTypeSize(typeSize)
         let host = UIHostingController(rootView: root)
         let window = try testWindow()
@@ -145,15 +118,15 @@ final class HomeListTests: XCTestCase {
         window.layoutIfNeeded()
         let list = try XCTUnwrap(collection(in: host.view))
         list.layoutIfNeeded()
+        let store = coordinator.appStore
         let visible = expectation(
-            for: NSPredicate { _, _ in MainActor.assumeIsolated { domain.homeTopRow == HomeListRow.header.id } },
+            for: NSPredicate { _, _ in MainActor.assumeIsolated { store.homeTopRow == HomeListRow.header.id } },
             evaluatedWith: nil)
         wait(for: [visible], timeout: 5)
-        let tree = coordinator.appStore.mergedSessionTree()
+        let nav = SessionNavigation.build(
+            sources: store.navigationSources, tree: store.mergedSessionTree(), layout: NavigationLayout())
         let rows = HomeListRow.build(
-            tree: tree, coordinator: coordinator, isSearching: false, searchQuery: "",
-            isArchiveExpanded: domain.archiveExpanded, expanded: tree.expansion(saved: [:], revealing: target).values,
-            order: [])
+            nav, expanded: nav.revealing(target, in: [:]).values, archiveOpen: false, searching: false)
         func frame(_ name: String, matching predicate: (HomeListRow) -> Bool) throws -> CGRect {
             let index = try XCTUnwrap(rows.firstIndex(where: predicate), "Missing \(name) row")
             let path = IndexPath(item: index, section: 0)
@@ -162,10 +135,10 @@ final class HomeListTests: XCTestCase {
         }
         let frames = try RowFrames(
             header: frame("header") { $0.id == HomeListRow.header.id },
-            tasks: frame("tasks module") { if case .tasksModule = $0 { true } else { false } },
-            devices: frame("devices module") { if case .devicesModule = $0 { true } else { false } },
-            project: frame("project") { if case .repo = $0 { true } else { false } },
-            branch: frame("branch") { if case .branch = $0 { true } else { false } },
+            domain: frame("domain") { if case .row(.domain) = $0 { true } else { false } },
+            device: frame("device") { if case .row(.device) = $0 { true } else { false } },
+            repo: frame("repository") { if case .row(.repo) = $0 { true } else { false } },
+            branch: frame("worktree") { if case .row(.branch) = $0 { true } else { false } },
             session: frame("session") { $0.sessionID == target })
         try check(list, frames)
     }

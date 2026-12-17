@@ -32,7 +32,7 @@ public enum SessionWorkspaceService {
     }
 
     /// Before hosts/list there is no form capability on a device probe. Keep chat as the default.
-    private static func legacyTerminalAgent(_ id: String) -> Bool {
+    static func legacyTerminalAgent(_ id: String) -> Bool {
         id == "shell"  // check-code: allow-agent-name DeviceAgent has no terminal-only flag.
     }
 
@@ -224,18 +224,6 @@ public enum SessionWorkspaceService {
             idempotencyKey: UUIDv7.generate()
         )
         try await client.callABPVoid(.sessionClose(params))
-    }
-
-    /// Renames a session from the home screen list (`session/set_meta`).
-    public static func renameSession(client: DomainClient, sessionID: String, title: String) async throws {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let params = SessionSetMetaParams(
-            session: sessionID,
-            title: .value(trimmed),
-            idempotencyKey: UUIDv7.generate()
-        )
-        try await client.callABPVoid(.sessionSetMeta(params))
     }
 
     /// Resumes an archived session directly from the list; returns `false` if location selection is required first.

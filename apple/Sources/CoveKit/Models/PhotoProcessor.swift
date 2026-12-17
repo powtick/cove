@@ -66,8 +66,7 @@ public enum PhotoProcessor {
         data: Data,
         originalName: String,
         maxLongEdge: Int = SharedConstants.defaults.photoMaxLongEdgePx,
-        compressionQuality: Double = 0.85,
-        centerSquare: Bool = false
+        compressionQuality: Double = 0.85
     ) throws -> ProcessedPhoto {
         #if canImport(CoreGraphics) && canImport(ImageIO) && canImport(UniformTypeIdentifiers)
             guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
@@ -81,17 +80,6 @@ public enum PhotoProcessor {
             ]
             guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
                 throw PhotoProcessorError.invalidImageData
-            }
-            let output: CGImage
-            if centerSquare {
-                let side = min(thumbnail.width, thumbnail.height)
-                let bounds = CGRect(
-                    x: (thumbnail.width - side) / 2, y: (thumbnail.height - side) / 2,
-                    width: side, height: side)
-                guard let crop = thumbnail.cropping(to: bounds) else { throw PhotoProcessorError.invalidImageData }
-                output = crop
-            } else {
-                output = thumbnail
             }
             let destinationData = NSMutableData()
             guard
@@ -108,7 +96,7 @@ public enum PhotoProcessor {
             let props: [CFString: Any] = [
                 kCGImageDestinationLossyCompressionQuality: clampedQuality
             ]
-            CGImageDestinationAddImage(destination, output, props as CFDictionary)
+            CGImageDestinationAddImage(destination, thumbnail, props as CFDictionary)
             guard CGImageDestinationFinalize(destination) else {
                 throw PhotoProcessorError.encodingFailed
             }
@@ -116,8 +104,8 @@ public enum PhotoProcessor {
                 data: destinationData as Data,
                 fileName: jpegFileName(from: originalName),
                 mime: "image/jpeg",
-                width: output.width,
-                height: output.height
+                width: thumbnail.width,
+                height: thumbnail.height
             )
         #else
             guard !data.isEmpty else {

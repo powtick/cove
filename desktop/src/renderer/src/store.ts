@@ -6,9 +6,8 @@ import { live } from "./data/live";
 import { keep } from "./data/peers";
 import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data/retain";
 import { unscoped } from "./data/view";
-import { switched } from "./domain-view";
-import { entryBranch } from "./new-from";
-import { activeJump, afterOpen, opening } from "./opening";
+import { domainFrom, entryBranch } from "./new-from";
+import { activeJump, afterOpen, opening, unfolded } from "./opening";
 import { registerForRestore, reimport } from "./sample-projects";
 import { connected, freshState, initial, liveState, machineOf } from "./scenarios";
 import { readPreferences, resolveLanguage, resolveTheme, SYSTEM_DARK } from "./settings/preferences";
@@ -16,14 +15,12 @@ import {
   branchKey,
   closeSession,
   createSession,
-  groupRowKey,
+  domainOfSession,
   hasChat,
   importProject,
   loadSnapshot,
   mainTarget,
   markSeen,
-  type Profile,
-  renamed,
   renameSession,
   restoreSession,
   SIZE,
@@ -124,14 +121,13 @@ const chrome: Part<
       railOpen: false,
     })),
   setSettingsGroup: (settingsGroup) => set({ settingsGroup, settingsPage: "group" }),
-  openDrawer: (drawer) => set((s) => ({ module: "devices", drawer, sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar, railOpen: false })),
+  openDrawer: (drawer, domain) =>
+    set((s) => ({ module: "devices", drawer, sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar, railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
   setDomain: (domain) => {
     const s = get();
     if (domain === s.domain || !s.snap.domains.some((d) => d.id === domain)) return;
-    const view = switched(s, domain);
-    const detail = view.detail;
-    const snap = !live && detail.kind === "session" && s.snap.sessions.some((x) => x.id === detail.id) ? markSeen(s.snap, detail.id) : s.snap;
-    set({ ...view, snap });
+    // A device drawer belongs to the domain it was opened in.
+    set({ domain, drawer: null });
   },
   setFirst: (first) => set({ first }),
   setConnection: (connection) => set((s) => ({ connection, snap: connected(s.snap, s.dataset, s.lang, connection) })),
@@ -162,7 +158,6 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       reader: s.reader,
       readers: s.readers,
       domain: s.domain,
-      remembered: s.remembered,
       drawer: s.drawer,
       trail: s.trail,
     });
@@ -243,8 +238,10 @@ const starting: Part<Pick<Actions, "newSession" | "create" | "importProject">> =
   return {
     newSession: (from) => {
       const branch = entryBranch(get().snap, from);
+      // From a row the page starts in that row's domain; from “New Session”, in the one the window works in.
+      const domain = domainFrom(get().snap, from);
       newSeq += 1;
-      set((s) => ({ ...afterOpen(s), module: "sessions", detail: { kind: "new", from, seq: newSeq } }));
+      set((s) => ({ ...afterOpen(s), module: "sessions", detail: { kind: "new", from, seq: newSeq }, ...(domain && domain !== s.domain ? { domain, drawer: null } : {}) }));
       record({ action: "new", ...(branch ? { branch } : {}) });
     },
     create: (target, prompt, selection) => {
@@ -257,11 +254,17 @@ const starting: Part<Pick<Actions, "newSession" | "create" | "importProject">> =
       const title = prompt.trim().split("\n")[0]?.slice(0, 80) || STRINGS[s.lang].agent.shell;
       const face = hasChat(target.agent) ? "chat" : "terminal";
       const { fresh, ...place } = target;
+      const snap = createSession(fresh ? withWorktree(s.snap, { ...place, fresh }) : s.snap, { id, ...place, title });
+      // The window works in the domain it made the session in.
+      const domain = domainOfSession(snap, id);
+      const made = snap.sessions.find((x) => x.id === id);
       set({
-        snap: createSession(fresh ? withWorktree(s.snap, { ...place, fresh }) : s.snap, { id, ...place, title }),
+        snap,
         detail: { kind: "session", id, face },
         cursor: `s:${id}`,
-        expanded: { ...s.expanded, [groupRowKey(target)]: true, [branchKey(target)]: true },
+        // The rows above it unfold, as opening any session does (components §1 “Folds”).
+        expanded: made ? unfolded(s.expanded, made, domain) : s.expanded,
+        ...(domain && domain !== s.domain ? { domain, drawer: null } : {}),
       });
       record({
         action: "create",
@@ -330,7 +333,7 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
                 const hub = live?.store.getState();
                 if (hub && isCloseConfirmed(hub, current.snap, id)) {
                   const patch = reconcileClosings({ ...current, closing: { ...current.closing, [id]: true } }, hub, current.snap);
-                  return applyCloseReconcile(current, patch);
+                  return applyCloseReconcile(patch);
                 }
                 // Keep closing armed even if the list is temporarily empty during a reset/relist.
                 return { closing: { ...current.closing, [id]: true } };
@@ -391,28 +394,6 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
   };
 };
 
-/** Your profile in the current domain (modules §3“Account”): a name or a photo, one `profile/update` each time it changes. */
-const account: Part<Pick<Actions, "updateProfile">> = (set, get) => {
-  const record = recorder(set);
-  return {
-    updateProfile: (change) => {
-      const s = get();
-      const domain = s.snap.domains.find((d) => d.id === s.domain);
-      if (!domain) return;
-      const profile: Profile = domain.profile ?? { name: "" };
-      let next: Profile | null;
-      if ("name" in change) next = renamed(profile, change.name);
-      else if ((profile.photo ?? null) === change.photo) next = null;
-      else if (change.photo) next = { ...profile, photo: change.photo };
-      else next = { name: profile.name };
-      if (!next) return;
-      const saved = next;
-      set({ snap: { ...s.snap, domains: s.snap.domains.map((d) => (d.id === domain.id ? { ...d, profile: saved } : d)) } });
-      record({ action: "profile", domain: domain.id, ...("name" in change ? { name: saved.name } : { photo: change.photo ? "set" : "removed" }) });
-    },
-  };
-};
-
 export const useStore = create<Store>()((set, get, api) => {
   const start = initial();
   if (live) {
@@ -432,7 +413,7 @@ export const useStore = create<Store>()((set, get, api) => {
     sidebar: tierOf(width) === "medium" ? "rail" : "docked",
     railOpen: false,
     searchOpen: false,
-    settingsGroup: (SETTINGS_GROUPS as readonly string[]).includes(group ?? "") ? (group as SettingsGroup) : "account",
+    settingsGroup: (SETTINGS_GROUPS as readonly string[]).includes(group ?? "") ? (group as SettingsGroup) : "general",
     settingsPage: q.has("group") ? "group" : "nav",
     log: [],
     ...chrome(set, get, api),
@@ -440,7 +421,6 @@ export const useStore = create<Store>()((set, get, api) => {
     ...sessions(set, get, api),
     ...starting(set, get, api),
     ...lifecycle(set, get, api),
-    ...account(set, get, api),
   };
 });
 

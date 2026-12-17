@@ -1,4 +1,4 @@
-"""The three sidebar levels use the same menus via a right click and the hover button."""
+"""Repository, worktree and session rows open the same menu by a right click and by the hover button."""
 
 from harness import open_desktop, still
 from projects import ST
@@ -12,7 +12,7 @@ async def checkouts(browser, base):
         row = pg.locator("[data-row-key='b:mini/harbor/feat/export-csv']")
         await row.click(button="right")
         await pg.get_by_role("menu").wait_for()
-        assert await pg.get_by_role("menuitem").all_text_contents() == ["新会话"]
+        assert await pg.get_by_role("menuitem").all_text_contents() == ["在此处新建会话", "在此处打开终端"]
         await pg.keyboard.press("Escape")
         await still(pg)
         before = await pg.evaluate(f"{ST}.snap.worktrees")
@@ -63,9 +63,8 @@ async def menus(browser, base):
     await still(pg)
 
     for key, first, last in [
-        ("g:mbp/harbor", "新会话", "移除项目"),
-        ("b:mbp/lantern/feat/plugin-api", "新会话", None),
-        ("b:mbp/harbor/main", "新会话", None),
+        ("g:mbp/harbor", "在此处新建会话", "移除项目"),
+        ("b:mbp/lantern/feat/plugin-api", "在此处新建会话", None),
         ("s:s07", "在此处新建会话", "关闭会话"),
     ]:
         right = await show(key, False)
@@ -78,19 +77,23 @@ async def menus(browser, base):
             if key.startswith("g:"):
                 assert more[-1][1]
         else:
-            assert len(more) == 1 and not more[0][-1]
+            assert [x[0] for x in more] == ["在此处新建会话", "在此处打开终端"] and not any(x[-1] for x in more), more
     assert not await pg.evaluate(log)
     await pg.evaluate(f"{ST}.setConnection('machine')")
     await still(pg)
-    assert await show("g:mini/harbor", True, offline=True) == [["移除项目", True, True]]
+    away = [["在此处新建会话", True, False], ["在此处打开终端", True, False]]
+    # Its running terminal (zsh) still opens: its page says the device is away.
+    assert await show("g:mini/harbor", True, offline=True) == [*away, ["zsh", False, False], ["置顶仓库", False, False], ["移除项目", True, True]]
     await escape()
-    for name in ("main", "feat/export-csv"):
-        row = pg.locator(f"[data-row-key='b:mini/harbor/{name}']")
-        await row.hover()
-        assert not await row.locator("[data-row-actions] button").count()
-        await row.click(button="right")
-        await still(pg)
-        assert not await pg.get_by_role("menu").count()
+    row = pg.locator("[data-row-key='b:mini/harbor/feat/export-csv']")
+    await row.hover()
+    assert await row.locator("[data-row-actions] button").evaluate_all("bs=>bs.map(b=>b.ariaLabel)") == ["更多"]
+    await row.click(button="right")
+    await pg.get_by_role("menu").wait_for()
+    await still(pg)
+    assert await pg.get_by_role("menuitem").evaluate_all("""items => items.map(i =>
+      [i.textContent.trim(), i.matches('[aria-disabled=true], [data-disabled]'), i.classList.contains('text-err')])""") == away
+    await escape()
     await pg.evaluate(f"{ST}.setConnection('sample')")
     await still(pg)
     folder = """e=>e.querySelector('.lucide-folder').getBoundingClientRect().left"""
@@ -129,7 +132,7 @@ async def menus(browser, base):
     assert await pg.evaluate(f"{ST}.snap.folders.some(f=>f.machine==='mbp' && f.folders.some(x=>x.name==='notes'))")
     await pg.evaluate(f"{ST}.importProject('mbp','~/notes',false)")
     await still(pg)
-    assert await pg.locator("[data-project-header]", has_text="notes").count() == 1
+    assert await pg.locator("[data-project-header][data-row-key^='g:mbp/']", has_text="notes").count() == 1
     # An archived conversation restores the exact registration at the end, including its main checkout.
     closed = await pg.evaluate(f"""{ST}.snap.sessions.filter(s=>s.machine==='mbp' && s.repo==='harbor').map(s=>s.id)""")
     assert closed
@@ -156,7 +159,7 @@ async def menus(browser, base):
     await pg.evaluate(f"{ST}.restore('s04')")
     await still(pg)
     assert await pg.locator(f"[data-row-key='b:{clean}']").is_visible()
-    assert await show("b:" + clean, False) == [["新会话", False, False]]
+    assert await show("b:" + clean, False) == [["在此处新建会话", False, False], ["在此处打开终端", False, False]]
     assert not pg.errors, pg.errors
     await pg.close()
 
@@ -180,7 +183,7 @@ async def refused(browser, base):
             await pg.evaluate(f"{ST}.importProject('mini','~/testdir',false)")
         await pg.evaluate(f"{ST}.setSidebarWidth(220)")
         await still(pg)
-        row = pg.locator("[data-project-header]", has_text="testdir" if offline else "notes")
+        row = pg.locator("[data-project-header]", has_text="testdir") if offline else pg.locator("[data-row-key='g:mbp/notes']")
         await row.click(button="right")
         await pg.get_by_role("menuitem", name="Remove Project" if offline else "移除项目").click()
         confirm = pg.locator("[data-confirm]")

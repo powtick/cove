@@ -64,7 +64,7 @@ targets:
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_CFBundleDisplayName: Cove
-        INFOPLIST_KEY_NSCameraUsageDescription: "Scan pairing QR codes and take photos for your account or a session"
+        INFOPLIST_KEY_NSCameraUsageDescription: "Scan pairing QR codes and take photos for a session"
         INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Connect to your Cove hub on the local network"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

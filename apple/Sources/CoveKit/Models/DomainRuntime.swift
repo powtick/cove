@@ -20,8 +20,6 @@ public final class DomainRuntime {
 
     private let domainStore: DomainStore
     let cache: (any DomainCacheStore)?
-    let profileTransfer: FileTransferClient?
-    var profileRead: Task<Void, Never>?
     private let backoff: BackoffPolicy
     private let jitterSource: DomainClient.JitterSource
     private let sleepMs: DomainClient.SleepFunction
@@ -60,7 +58,6 @@ public final class DomainRuntime {
         self.model = model
         self.domainStore = domainStore
         self.cache = cache
-        self.profileTransfer = httpTransport.map { FileTransferClient(transport: $0) }
         self.backoff = backoff
         self.jitterSource = jitterSource
         self.sleepMs = sleepMs
@@ -172,8 +169,6 @@ public final class DomainRuntime {
 
     /// Cancels all in-flight re-fetches and retry timers while leaving cached model state untouched.
     public func cancelAllRefetches() {
-        profileRead?.cancel()
-        profileRead = nil
         for task in refetchTasks.values {
             task.cancel()
         }
@@ -216,7 +211,6 @@ public final class DomainRuntime {
     private func applyAndPersist(_ change: ChangedParams) async {
         model.apply(change)
         if case .domain(let payload) = change {
-            refreshProfile()
             await syncHubMetadata(payload.value)
         }
         if let cache {

@@ -4,43 +4,41 @@
   "domains": [
     {
       "id": "studio",
-      "name": "Studio",
-      "profile": {
-        "name": "mira"
-      }
+      "name": "Studio"
     },
     {
       "id": "lab",
-      "name": "Lab",
-      "profile": {
-        "name": "mchen",
-        "photo": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23C9D6EA'/><circle cx='46' cy='18' r='8' fill='%23F2C46D'/><path d='M0 50 L20 26 L34 42 L44 32 L64 52 V64 H0Z' fill='%235B6B8C'/><path d='M0 58 L16 44 L30 56 L46 46 L64 60 V64 H0Z' fill='%233E4A66'/><path d='M20 26 L25 32 L22 31 L18 34 L15 32Z' fill='%23FFFFFF'/></svg>"
-      }
+      "name": "Lab"
     }
   ],
   "machines": [
     {
       "id": "mini",
+      "platform": "macos",
       "domain": "studio",
       "name": "Mac mini"
     },
     {
       "id": "mbp",
+      "platform": "macos",
       "domain": "studio",
       "name": "MacBook Pro"
     },
     {
       "id": "studio",
+      "platform": "macos",
       "domain": "lab",
       "name": "Mac Studio"
     },
     {
       "id": "build-01",
+      "platform": "linux",
       "domain": "lab",
       "name": "build-01"
     },
     {
       "id": "build-02",
+      "platform": "linux",
       "domain": "lab",
       "name": "build-02"
     }

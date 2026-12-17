@@ -1,13 +1,12 @@
 {
   "version": 1,
   "topic": "session-list",
-  "description": "Multi-domain session list merging, grouping (domain + device + workspace -> worktree/branch -> session), ordering by opened_at / archived_at, empty worktrees, collapsed branch lead, and default expansion.",
+  "description": "Multi-domain session list merging, grouping (domain + device + workspace -> worktree/branch -> session), ordering by opened_at / archived_at, empty worktrees and the lead mark of a folded row.",
   "cases": [
     {
       "id": "multi-domain-grouping-and-opening-order",
       "description": "Two domains with the same repo name never merge; active sessions sort by (opened_at ASC, id ASC); status or newer last_activity_at does not reorder; empty checkouts stay out of the tree, even when the project has no sessions.",
       "input": {
-        "filter_domain": null,
         "domains": [{ "id": "dom-a", "name": "Workshop", "reachable": true }, { "id": "dom-b", "name": "Lab", "reachable": true }],
         "devices": [
           { "id": "dev-1", "domain": "dom-a", "name": "Mac mini", "online": true },
@@ -129,8 +128,7 @@
                 "worktree": "wt-b1-fix",
                 "branch": "fix/cache",
                 "session_ids": ["s-4"],
-                "lead_session_id": "s-4",
-                "default_expanded": true
+                "lead_session_id": "s-4"
               }
             ]
           },
@@ -144,15 +142,13 @@
                 "worktree": "wt-a1-feat",
                 "branch": "feat/auth",
                 "session_ids": ["s-3"],
-                "lead_session_id": "s-3",
-                "default_expanded": false
+                "lead_session_id": "s-3"
               },
               {
                 "worktree": "wt-a1-main",
                 "branch": "main",
                 "session_ids": ["s-1", "s-2"],
-                "lead_session_id": "s-2",
-                "default_expanded": true
+                "lead_session_id": "s-2"
               }
             ]
           },
@@ -168,12 +164,11 @@
       }
     },
     {
-      "id": "single-domain-filter-and-tie-breakers",
-      "description": "Filtering to one domain excludes other domains; equal opened_at breaks ties by id ASC; equal urgency for lead breaks ties by most recent since DESC then id ASC.",
+      "id": "tie-breakers",
+      "description": "Equal opened_at breaks ties by id ASC; equal urgency for lead breaks ties by most recent since DESC then id ASC.",
       "input": {
-        "filter_domain": "dom-a",
-        "domains": [{ "id": "dom-a", "name": "Workshop", "reachable": true }, { "id": "dom-b", "name": "Lab", "reachable": true }],
-        "devices": [{ "id": "dev-1", "domain": "dom-a", "name": "Mac mini", "online": true }, { "id": "dev-3", "domain": "dom-b", "name": "build-01", "online": true }],
+        "domains": [{ "id": "dom-a", "name": "Workshop", "reachable": true }],
+        "devices": [{ "id": "dev-1", "domain": "dom-a", "name": "Mac mini", "online": true }],
         "workspaces": [
           {
             "id": "ws-a1",
@@ -181,13 +176,6 @@
             "device": "dev-1",
             "repo": "lantern",
             "worktrees": [{ "id": "wt-1", "branch": "main", "main": true }]
-          },
-          {
-            "id": "ws-b1",
-            "domain": "dom-b",
-            "device": "dev-3",
-            "repo": "lantern",
-            "worktrees": [{ "id": "wt-2", "branch": "main", "main": true }]
           }
         ],
         "sessions": [
@@ -214,18 +202,6 @@
             "archived_at": null,
             "attention": "error",
             "since": "2026-12-07T01:10:00.000Z"
-          },
-          {
-            "id": "s-other",
-            "domain": "dom-b",
-            "device": "dev-3",
-            "workspace": "ws-b1",
-            "worktree": "wt-2",
-            "branch": "main",
-            "opened_at": "2026-12-07T00:00:00.000Z",
-            "archived_at": null,
-            "attention": "needs_you",
-            "since": "2026-12-07T01:59:00.000Z"
           },
           {
             "id": "s-arch-a",
@@ -265,8 +241,7 @@
                 "worktree": "wt-1",
                 "branch": "main",
                 "session_ids": ["s-a", "s-b"],
-                "lead_session_id": "s-b",
-                "default_expanded": true
+                "lead_session_id": "s-b"
               }
             ]
           }
@@ -275,10 +250,9 @@
       }
     },
     {
-      "id": "offline-device-keeps-list-position-and-last-known-expansion",
-      "description": "Sessions on an offline device remain listed in opening order; their offline urgency becomes idle, but default_expanded uses their last known state so going offline does not fold open branches.",
+      "id": "offline-device-keeps-list-position",
+      "description": "Sessions on an offline device remain listed in opening order and keep their place; their urgency becomes idle (state unknown) while the device is away.",
       "input": {
-        "filter_domain": null,
         "domains": [{ "id": "dom-a", "name": "Workshop", "reachable": true }],
         "devices": [{ "id": "dev-off", "domain": "dom-a", "name": "build-02", "online": false }],
         "workspaces": [
@@ -329,15 +303,13 @@
                 "worktree": "wt-off-main",
                 "branch": "main",
                 "session_ids": ["s-off-1"],
-                "lead_session_id": "s-off-1",
-                "default_expanded": true
+                "lead_session_id": "s-off-1"
               },
               {
                 "worktree": "wt-off-idle",
                 "branch": "chore/ci",
                 "session_ids": ["s-off-2"],
-                "lead_session_id": "s-off-2",
-                "default_expanded": false
+                "lead_session_id": "s-off-2"
               }
             ]
           }

@@ -33,8 +33,6 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
     public let agent: String
     public let agentName: String
     public let dotState: SessionDotState
-    /// Last-known dot state before offline masking, used to keep branches expanded when a device drops offline.
-    public let lastKnownDotState: SessionDotState
     /// The state is unknown because the device's node is offline while the hub answers (`dotState` is
     /// `.offline`); read as "Device offline" rather than "State unknown".
     public let deviceOffline: Bool
@@ -58,7 +56,6 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         agent: String,
         agentName: String? = nil,
         dotState: SessionDotState,
-        lastKnownDotState: SessionDotState? = nil,
         deviceOffline: Bool = false,
         openedAt: String,
         archivedAt: String? = nil,
@@ -76,7 +73,6 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         self.agent = agent
         self.agentName = AgentDisplay.name(for: agent, reported: agentName)
         self.dotState = dotState
-        self.lastKnownDotState = lastKnownDotState ?? dotState
         self.deviceOffline = deviceOffline
         self.openedAt = openedAt
         self.archivedAt = archivedAt
@@ -113,25 +109,12 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
             agent: session.summary.agent.id,
             agentName: session.summary.agent.name ?? session.summary.agent.id,
             dotState: dotState,
-            lastKnownDotState: SessionStatusRules.lastKnownDotState(for: session),
             deviceOffline: dotState == .offline && domainReachable,
             openedAt: session.openedAt.rawValue,
             archivedAt: session.archivedAt?.rawValue,
             since: session.summary.state.since.rawValue,
             lastActivityAt: session.summary.lastActivityAt.rawValue
         )
-    }
-
-    public enum MenuAction: Hashable, Sendable {
-        case newHere, rename, copyID, close
-    }
-
-    /// Actions for a session in the project tree, including one retained in place after closing.
-    public func menuActions(online: Bool) -> [MenuAction] {
-        var actions: [MenuAction] = online ? [.newHere] : []
-        actions += [.rename, .copyID]
-        if archivedAt == nil { actions.append(.close) }
-        return actions
     }
 
     /// Whether this session matches a case-insensitive search query across title, repo, branch, and device.
@@ -143,6 +126,28 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
             || branch.localizedCaseInsensitiveContains(trimmed)
             || deviceName.localizedCaseInsensitiveContains(trimmed)
             || agentName.localizedCaseInsensitiveContains(trimmed)
+    }
+}
+
+extension SessionListEntry {
+    /// A conversation, not a plain terminal: only conversations are rows of the list, its archive and its search
+    /// (design/components.md §1); a terminal opens from its repository's or worktree's sheet.
+    public var hasChat: Bool { !SessionWorkspaceService.legacyTerminalAgent(agent) }
+}
+
+extension Array where Element == SessionListEntry {
+    /// The most urgent session, ties broken by most recent `since` DESC, then session ID ASC: what a folded row
+    /// shows at its end (components §1).
+    public var leadSession: SessionListEntry? {
+        self.max { lhs, rhs in
+            if lhs.dotState.urgencyRank != rhs.dotState.urgencyRank {
+                return lhs.dotState.urgencyRank < rhs.dotState.urgencyRank
+            }
+            if lhs.since != rhs.since {
+                return lhs.since < rhs.since
+            }
+            return lhs.scopedID.sessionID > rhs.scopedID.sessionID
+        }
     }
 }
 
@@ -209,29 +214,8 @@ public struct BranchGroup: Identifiable, Hashable, Sendable {
     public let branch: String
     public let sessions: [SessionListEntry]
 
-    /// Most urgent session in this branch (ties broken by most recent `since` DESC, then session ID ASC).
-    public var leadSession: SessionListEntry? {
-        sessions.max { lhs, rhs in
-            if lhs.dotState.urgencyRank != rhs.dotState.urgencyRank {
-                return lhs.dotState.urgencyRank < rhs.dotState.urgencyRank
-            }
-            if lhs.since != rhs.since {
-                return lhs.since < rhs.since
-            }
-            return lhs.scopedID.sessionID > rhs.scopedID.sessionID
-        }
-    }
-
-    /// The most urgent session's status, shown at the end of the branch row while it is collapsed; nothing when idle
-    /// (components §1).
-    public var collapsedDotState: SessionDotState {
-        leadSession?.dotState ?? .none
-    }
-
-    /// Whether this branch should start expanded on initial load (`design/usecases/session-list.json`).
-    public var defaultExpanded: Bool {
-        sessions.contains { $0.lastKnownDotState.expandsBranchByDefault }
-    }
+    /// Most urgent session in this branch (`design/usecases/session-list.json` `lead_session_id`).
+    public var leadSession: SessionListEntry? { sessions.leadSession }
 
     public init(
         id: String,

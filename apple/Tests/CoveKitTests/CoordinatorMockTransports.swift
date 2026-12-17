@@ -231,8 +231,6 @@ actor CoordinatorMockServer {
 
         case CoveOps.domainGet.name:
             return [ok(id, DomainGetResult(domain: fixture.domain, cursor: cursor))]
-        case CoveOps.profileGet.name:
-            return [ok(id, ProfileGetResult(profile: .init(name: "Mira"), avatarMaxBytes: 4096))]
 
         case CoveOps.deviceList.name:
             return [ok(id, DeviceListResult(items: fixture.devices, cursor: cursor))]
@@ -284,11 +282,6 @@ actor CoordinatorMockServer {
             }
             if params == .object(["workspace": .string("empty")]) { return [ok(id, Empty())] }
             return [err(id, name: CoveErrorName.hostUnreachable.rawValue, message: "offline")]
-        case CoveOps.repoMove.name:
-            guard params["workspace"]?.stringValue == "empty", params["before"]?.stringValue == "busy" else {
-                return [err(id, name: "invalid", message: "Wrong move")]
-            }
-            return [ok(id, Empty())]
 
         case CoveOps.sessionCreate.name:
             sessionCreateCallCount += 1

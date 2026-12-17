@@ -37,7 +37,6 @@ COLOR_PAIRS = (
     *((f"diff · {label}", f"{base} {ink}-bg", "text text2", ink)
       for base in ("win", "surface", "win fill")
       for label, ink in (("added", "diff-add"), ("deleted", "diff-del"))),
-    *(("avatars", f"avatar-{i}", "avatar-fg", "") for i in range(1, 9)),
 )
 
 TERMINAL_PAIRS = (

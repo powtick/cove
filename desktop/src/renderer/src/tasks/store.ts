@@ -34,12 +34,17 @@ const fresh = () => {
   const { dataset, lang, domain } = useStore.getState();
   // Scheduled tasks come with M3; until then the App has none (the samples are for the preview).
   const tasks = live ? [] : loadTasks(dataset, lang);
-  return { tasks, selected: tasks.find((x) => x.domain === domain)?.id ?? null, view: "list" as const, form: null, seen: {} };
+  return { tasks, selected: (tasks.find((x) => x.domain === domain) ?? tasks[0])?.id ?? null, view: "list" as const, form: null, seen: {} };
 };
 
 export const useTasks = create<TasksState>()((set, get) => ({
   ...fresh(),
-  select: (selected) => set({ selected, view: selected ? "task" : "list", form: null }),
+  // A task of another domain: the window works in that domain from then on (a new task goes there).
+  select: (selected) => {
+    const domain = get().tasks.find((x) => x.id === selected)?.domain;
+    if (domain) useStore.getState().setDomain(domain);
+    set({ selected, view: selected ? "task" : "list", form: null });
+  },
   markSeen: (id) =>
     set((s) => {
       const at = s.tasks.find((x) => x.id === id)?.runs[0]?.at;
@@ -85,24 +90,9 @@ export const useTasks = create<TasksState>()((set, get) => ({
   },
 }));
 
-/** Each domain's task last looked at (modules §1“Domain”): switching back to the domain finds it again. */
-const picked = new Map<string, string | null>();
-
 // A new dataset or language reloads the sample; the same sample in another language keeps what was seen.
-// Another domain: its task last looked at, the first time its first task; a form left open is put away.
 useStore.subscribe((s, prev) => {
-  if (!live && (s.dataset !== prev.dataset || s.lang !== prev.lang)) {
-    picked.clear();
-    useTasks.setState({ ...fresh(), seen: s.dataset === prev.dataset ? useTasks.getState().seen : {} });
-    return;
-  }
-  if (s.domain === prev.domain) return;
-  const t = useTasks.getState();
-  if (prev.domain) picked.set(prev.domain, t.selected);
-  const mine = t.tasks.filter((x) => x.domain === s.domain);
-  const back = s.domain ? picked.get(s.domain) : undefined;
-  const selected = back && mine.some((x) => x.id === back) ? back : (mine[0]?.id ?? null);
-  useTasks.setState({ selected, form: null, view: selected ? t.view : "list" });
+  if (!live && (s.dataset !== prev.dataset || s.lang !== prev.lang)) useTasks.setState({ ...fresh(), seen: s.dataset === prev.dataset ? useTasks.getState().seen : {} });
 });
 
 /** Opens a task's page from anywhere (a session's title bar, a task's message in a conversation). */

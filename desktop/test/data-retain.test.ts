@@ -8,9 +8,8 @@ import { useOpsState } from "../src/renderer/src/data/ops-state";
 import { applyCloseReconcile, isCloseConfirmed, nextDetail, nextDrawer, nextRemovals, reconcileClosings, withoutDomain } from "../src/renderer/src/data/retain";
 import { EMPTY } from "../src/renderer/src/data/sync";
 import { scoped, snapshotOf } from "../src/renderer/src/data/view";
-import { enterDomain, switched } from "../src/renderer/src/domain-view";
 import { readDomain, saveDomain } from "../src/renderer/src/settings/preferences";
-import { mostUrgent, onlyDomain } from "../src/renderer/src/shared";
+import { emptyLayout, mostUrgent, navigation, navRows, onlyDomain } from "../src/renderer/src/shared";
 import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
 
 const snapped = (hub: HubData) => snapshotOf(hub, "2030-01-07T08:00:00.000Z", "UTC");
@@ -92,8 +91,8 @@ test("only a live device list can close the drawer for a role that is gone", asy
   }
 });
 
-describe("switching domains", () => {
-  test("same device and session ids on two hubs: first open is urgent, a return restores the page, including after leaving the other hub", async () => {
+describe("two hubs in one list", () => {
+  test("same device and session ids on two hubs stay two domains in one list, and leaving one hub forgets only its rows", async () => {
     const wire = new MockWire();
     const runtime = startHubData({ bridge: new MockBridge(wire), clock: new StepClock(), version: "0.1.0", cache: () => memoryBackend() });
     try {
@@ -103,37 +102,30 @@ describe("switching domains", () => {
       const entry = hub.domains[HUB_ID];
       if (!entry) throw new Error("no hub");
       const snap = snapped({ ...hub, order: ["work", "lab"], domains: { work: entry, lab: entry } });
-      const first = enterDomain(snap, "work", {});
-      const urgent = mostUrgent(onlyDomain(snap, "work"));
-      if (!urgent) throw new Error("no live session");
-      expect(first.detail).toEqual({ kind: "session", id: urgent.id, face: "chat" });
-      const writing = { kind: "new" as const, from: null, seq: 3 };
-      const away = switched({ ...first, snap, detail: writing, archiveOpen: true }, "lab");
-      expect(away).toMatchObject({ domain: "lab", drawer: null, query: "", searchOpen: false, archiveOpen: false, detail: { kind: "session", id: urgent.id.replace("work/", "lab/") } });
+      const rows = navRows(navigation(snap, emptyLayout()), { expanded: {}, archiveOpen: false, searching: false });
+      const keys = rows.map((r) => r.key);
+      expect(keys.filter((k) => k.startsWith("d:"))).toEqual(["d:work", "d:lab"]);
+      const sessions = keys.filter((k) => k.startsWith("s:"));
+      expect(sessions.length).toBeGreaterThan(1);
+      expect(new Set(sessions).size).toBe(sessions.length);
+      expect(sessions.filter((k) => k.startsWith("s:work/")).map((k) => k.replace("s:work/", ""))).toEqual(sessions.filter((k) => k.startsWith("s:lab/")).map((k) => k.replace("s:lab/", "")));
       const id = mostUrgent(onlyDomain(snap, "lab"))?.id;
       if (!id) throw new Error("no peer");
       const reader = { kind: "plan" as const, id };
-      const back = switched({ ...away, snap, reader }, "work");
-      expect(back).toMatchObject({ detail: writing, archiveOpen: true, reader: null });
-      expect(enterDomain(snap, "lab", back.remembered)).toMatchObject({ reader, detail: away.detail });
-      expect(enterDomain(snap, "work", away.remembered)).toMatchObject({ detail: writing, archiveOpen: true });
-      expect(enterDomain(snap, null, {})).toMatchObject({ domain: null, detail: { kind: "empty" }, cursor: null, reader: null, drawer: null });
       const removed = withoutDomain(
         {
-          ...back,
           readers: { [id]: reader },
           receipts: { [id]: ["receipt"] },
           trail: [{ from: id, to: id, anchor: null }],
           retraced: null,
           backTo: null,
-          expanded: { "g:lab/m/project": true, "lab/m/project/main": true, "g:work/m/project": false },
+          expanded: { "d:lab": false, "n:lab/m": false, "g:lab/m/project": true, "g:work/m/project": false, "d:work": false },
           closing: { "lab/s1": true, "work/s1": true },
         },
         "lab",
       );
-      expect(removed).toMatchObject({ readers: {}, receipts: {}, trail: [], expanded: { "g:work/m/project": false }, closing: { "work/s1": true } });
-      expect(Object.keys(removed.remembered)).toEqual(["work"]);
-      expect(Object.keys(removed.expanded)).toEqual(["g:work/m/project"]);
+      expect(removed).toMatchObject({ readers: {}, receipts: {}, trail: [], closing: { "work/s1": true } });
+      expect(removed.expanded).toEqual({ "g:work/m/project": false, "d:work": false });
     } finally {
       runtime.stop();
     }
@@ -182,16 +174,12 @@ describe("closing sessions waits for list confirmation", () => {
         page: "detail" as const,
         reader: { kind: "plan" as const, id: firstId },
         cursor: `s:${firstId}`,
-        remembered: {
-          [HUB_ID]: { detail: { kind: "session" as const, id: firstId, face: "chat" as const }, cursor: `s:${firstId}`, reader: null, archiveOpen: true },
-        },
       };
 
       // Still active in the list: even after the close command is accepted, keep detail, cursor, and reader intact.
       expect(isCloseConfirmed(liveHub, snapped(liveHub), firstId)).toBe(false);
       expect(reconcileClosings(baseState, liveHub, snapped(liveHub))).toEqual({
         closing: baseState.closing,
-        remembered: baseState.remembered,
         settledUnknowns: [],
       });
 
@@ -210,7 +198,7 @@ describe("closing sessions waits for list confirmation", () => {
       expect(seen.some((hub) => Object.keys(hub.domains[HUB_ID]?.data.sessions ?? {}).length === 0)).toBe(true);
       for (const hub of seen) expect(isCloseConfirmed(hub, snapped(hub), firstId)).toBe(false);
 
-      // Once the sessions topic marks `archived_at`, the list confirms closure and clears detail, cursor, reader, and remembered.
+      // Once the sessions topic marks `archived_at`, the list confirms closure and clears detail, cursor and reader.
       const afterReconnect = runtime.store.getState();
       const entry = afterReconnect.domains[HUB_ID];
       const session = entry?.data.sessions[firstRaw];
@@ -237,9 +225,6 @@ describe("closing sessions waits for list confirmation", () => {
       const settled = reconcileClosings(baseState, archivedHub, archivedSnap);
       expect(settled).toEqual({
         closing: {},
-        remembered: {
-          [HUB_ID]: { detail: { kind: "empty" }, cursor: null, reader: null, archiveOpen: true },
-        },
         settledUnknowns: [],
         detail: { kind: "empty" },
         page: "list",
@@ -251,7 +236,6 @@ describe("closing sessions waits for list confirmation", () => {
       const historyDetail = { kind: "session" as const, id: firstId, face: "chat" as const };
       expect(reconcileClosings({ ...baseState, closing: {}, detail: historyDetail, cursor: `a:${firstId}` }, archivedHub, archivedSnap)).toEqual({
         closing: {},
-        remembered: baseState.remembered,
         settledUnknowns: [],
       });
       expect(nextDetail(historyDetail, archivedHub, archivedSnap)).toBeUndefined();
@@ -291,10 +275,9 @@ describe("closing sessions waits for list confirmation", () => {
 
       // Reconciled "done" during a reset/listing leaves closing armed and applies atomically once live archived arrives.
       const rearmed = { ...baseState, closing: { [firstId]: true as const } };
-      expect(applyCloseReconcile(rearmed, reconcileClosings(rearmed, removedListing, snapped(removedListing)))).toEqual({ closing: { [firstId]: true } });
-      expect(applyCloseReconcile(rearmed, reconcileClosings(rearmed, archivedHub, archivedSnap))).toEqual({
+      expect(applyCloseReconcile(reconcileClosings(rearmed, removedListing, snapped(removedListing)))).toEqual({ closing: { [firstId]: true } });
+      expect(applyCloseReconcile(reconcileClosings(rearmed, archivedHub, archivedSnap))).toEqual({
         closing: {},
-        remembered: { [HUB_ID]: { detail: { kind: "empty" }, cursor: null, reader: null, archiveOpen: true } },
         detail: { kind: "empty" },
         page: "list",
         reader: null,

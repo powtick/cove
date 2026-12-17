@@ -6,16 +6,14 @@ import Observation
 @Observable
 public final class AppStore {
     public private(set) var domains: [DomainModel] = []
+    /// The domain the app works in: the one of the session, task or device opened last (the first joined at
+    /// launch). It decides only where the general New Session and a new task go (design/modules.md §1 “Domains”).
     public private(set) var selectedDomainID: String?
     public var currentDomain: DomainModel? { selectedDomainID.flatMap(domain(id:)) }
     private var lastViewed: [String: ScopedSessionID] = [:]
-
-    /// The split view can return to a draft even when the last session is still the composer target.
-    public enum SessionRoute: Equatable {
-        case session(ScopedSessionID)
-        case newSession
-    }
-    @ObservationIgnored private var rememberedRoutes: [String: SessionRoute] = [:]
+    /// The session list's first visible row, to come back to.
+    public var homeTopRow: String?
+    public var archiveExpanded = false
 
     public var activeSessionID: ScopedSessionID? {
         didSet {
@@ -61,25 +59,6 @@ public final class AppStore {
             activeSessionID = nil
         }
         lastViewed[id] = nil
-        rememberedRoutes[id] = nil
-    }
-
-    public func rememberSessionRoute(_ route: SessionRoute) {
-        guard let selectedDomainID else { return }
-        rememberedRoutes[selectedDomainID] = route
-    }
-
-    public func restoreSessionRoute() -> SessionRoute? {
-        guard let domain = currentDomain, let route = rememberedRoutes[domain.id] else { return nil }
-        if case .session(let id) = route, id.domainID != domain.id || domain.sessions[id.sessionID] == nil {
-            rememberedRoutes[domain.id] = nil
-            return nil
-        }
-        return route
-    }
-
-    public var scopedDomains: [DomainModel] {
-        currentDomain.map { [$0] } ?? []
     }
 
     /// Settings span all domains. Until the first hello, a cached domain has no module list yet.
@@ -87,23 +66,18 @@ public final class AppStore {
         domains.filter { $0.hello?.modules.contains(.push) != false }
     }
 
-    /// Whether the app currently has multiple configured domains.
-    public var isMultiDomain: Bool {
-        domains.count > 1
-    }
-
-    /// Merges the selected domain's sessions and worktrees (active + archived).
+    /// Every joined domain's sessions and worktrees (active and archived) in one tree, ids qualified by domain.
     public func mergedSessionTree(
         retainedInPlace: Set<ScopedSessionID> = []
     ) -> MergedSessionTree {
-        let entries = scopedDomains.flatMap(\.sessionListEntries)
-        let worktrees = scopedDomains.flatMap(\.worktreeListEntries)
         let tree = SessionTreeBuilder.build(
-            sessions: entries,
-            worktrees: worktrees,
-            filterDomainID: selectedDomainID,
+            sessions: domains.flatMap(\.sessionListEntries),
+            worktrees: domains.flatMap(\.worktreeListEntries),
             retainedInPlace: retainedInPlace
         )
-        return tree.ordered(by: scopedDomains.flatMap(\.projectHeaders))
+        return tree.ordered(by: domains.flatMap(\.projectHeaders))
     }
+
+    /// What the session list reads from each domain, in join order.
+    public var navigationSources: [NavigationSource] { domains.map(\.navigationSource) }
 }

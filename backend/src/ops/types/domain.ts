@@ -24,10 +24,6 @@ import { InstallKindSchema, UpdateTargetStateSchema } from "../../shared/schemas
 import { CoveActorSchema } from "./actor.js";
 import { Fingerprint, Id } from "./common.js";
 
-export const AvatarRef = z.string().regex(/^[a-f0-9]{64}$/);
-export const CoveProfileSchema = z.object({ name: z.string().min(1), avatar: AvatarRef.optional() });
-export type CoveProfile = z.infer<typeof CoveProfileSchema>;
-
 export const BackupSettingsSchema = z
   .object({
     auto: z.boolean().describe("Back up every day."),

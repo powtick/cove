@@ -8,7 +8,6 @@ import type { CoveSession, CoveWorkspace, Device, Domain, Provider, Resources } 
 import { runDetached } from "../../../shared/detached";
 import { type ChangedParams, call, PAGE_LIMIT, type Requester, type Watched, watch } from "./cove";
 import { CoveError } from "./link";
-import type { Account } from "./profile";
 
 /** Provider configurations and their cursor stay in memory. Resource samples are never replayed. */
 export const CACHED = ["sessions", "devices", "worktrees", "domain"] as const;
@@ -23,7 +22,6 @@ export interface DomainData {
   readonly workspaces: Readonly<Record<string, CoveWorkspace>>;
   readonly providers: Readonly<Record<string, Provider>>;
   readonly domain: Domain | undefined;
-  readonly account?: Account | undefined;
   /** The latest sample per device; only while connected. */
   readonly resources: Readonly<Record<string, Resources>>;
   /** The last change applied per topic: where to subscribe from next time. */

@@ -91,9 +91,6 @@ public final class DomainModel: Identifiable {
     public private(set) var cursors: [TopicKey: Cursor] = [:]
     /// A credential is saved but could not be read this run: the domain stays, and pairing again replaces it.
     public var credentialUnreadable = false
-    public let account = DomainProfile()
-    public var homeTopRow: String?
-    public var archiveExpanded = false
 
     public init(record: DomainRecord, now: @escaping @Sendable () -> Date = { Date() }) {
         self.id = record.id
@@ -132,15 +129,6 @@ public final class DomainModel: Identifiable {
         case .hubOutdated:
             return .hubOutdated
         }
-    }
-
-    /// Domains surface pending sessions first, then failures across all three modules.
-    public var domainMenuDot: SessionDotState {
-        guard isReachable, !isUnavailable else { return .offline }
-        let urgent = SessionStatusRules.mostUrgent(
-            in: sessionListEntries.filter { $0.archivedAt == nil }.map(\.dotState))
-        if urgent == .waiting { return .waiting }
-        return urgent == .error || hasTaskFailure || hasError ? .error : .none
     }
 
     /// Whether any scheduled task in this domain has an unseen failure.
@@ -184,7 +172,6 @@ public final class DomainModel: Identifiable {
     /// Hydrates cached domain topics and cursors on cold start before network connects.
     public func hydrate(from partition: CachedDomainPartition) {
         cursors = partition.cursors
-        account.restore(from: partition)
 
         if let rawDomain = partition.topicValues[TopicKey(topic: .domain)],
             let decoded = try? rawDomain.decode(as: Domain.self),
@@ -325,7 +312,6 @@ public final class DomainModel: Identifiable {
     /// Clears all cached topic data while preserving `record` metadata.
     public func clearCachedData() {
         hello = nil
-        account.clear()
         domainInfo = nil
         sessions.removeAll()
         devices.removeAll()

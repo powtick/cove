@@ -9,6 +9,13 @@
     "afterAnswer": "This will be sent after the answer"
   },
   "sidebar": {
+    "pinned": "Pinned",
+    "mainCheckout": "Main checkout",
+    "worktree": "Worktree",
+    "moved": "{name}, {n} of {count}",
+    "pinnedNow": "{name}, pinned",
+    "unpinnedNow": "{name}, unpinned",
+    "placeHint": "Shows where it is and starts a session there",
     "new": "New Session",
     "search": "Search",
     "archive": "Archive",
@@ -24,6 +31,9 @@
     "loading": "Loading"
   },
   "menu": {
+    "pin": "Pin Repository",
+    "unpin": "Unpin",
+    "terminalHere": "Open Terminal Here",
     "files": "Files",
     "rename": "Rename",
     "close": "Close",
@@ -287,10 +297,8 @@
   },
   "mobile": {
     "title": "Sessions",
-    "more": "More",
     "machines": "Devices",
     "settings": "Settings",
-    "new": "New",
     "back": "Back",
     "device": "iPhone",
     "tasks": "Scheduled Tasks",
@@ -327,12 +335,13 @@
     }
   },
   "a11y": {
+    "collapsed": "{name}, collapsed",
+    "expanded": "{name}, expanded",
     "session": "{title}, {agent}, {state}",
-    "branchCollapsed": "{branch}, collapsed",
-    "branchExpanded": "{branch}, expanded",
     "close": "Close",
     "restore": "Restore",
-    "place": "{domain} · {machine}"
+    "place": "{domain} · {machine}",
+    "detail": "{name}, {detail}"
   },
   "dev": {
     "panel": "Dev panel",
@@ -430,14 +439,6 @@
     "labelWith": "{name}, {state}",
     "taskFailed": "A task run failed",
     "modules": "Modules",
-    "domainNamed": "Domain, {name}",
-    "othersNeedYou": "Waiting in another domain",
-    "othersError": "Another domain has an error",
-    "domainStates": {
-      "needs_you": "sessions waiting",
-      "error": "error",
-      "offline": "unavailable"
-    },
     "devices": "Devices"
   },
   "tasks": {
@@ -536,7 +537,6 @@
     "title": "Settings",
     "close": "Close",
     "groups": {
-      "account": "Account",
       "general": "General",
       "notifications": "Notifications",
       "about": "About"
@@ -992,16 +992,6 @@
     "whole": "Whole file",
     "in": "in {where}",
     "noHits": "No results"
-  },
-  "account": {
-    "name": "Name",
-    "avatar": "Avatar",
-    "choosePicture": "Choose Picture…",
-    "removePicture": "Remove Picture",
-    "choosePhoto": "Choose Photo",
-    "takePhoto": "Take Photo",
-    "removePhoto": "Remove Photo",
-    "you": "You"
   },
   "files": {
     "title": "Files",

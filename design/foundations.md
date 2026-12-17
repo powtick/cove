@@ -15,7 +15,7 @@ Implementation rules: colors are defined once in the Asset Catalog (names see th
 
 ## Colors
 
-Background, text, and separators are one slightly cool grey scale (hue in blue-grey, very low saturation, still reading as black, white, and grey), neither warm nor cyan. The interface style is mostly black, white, and grey: backgrounds, text, separators, the primary color, the selected color are all neutral grey, with no green. Color is used only to convey meaning, in small areas: amber is needs you, red is errors and failed icons and red actions that lose things (“Remove Node”, “Delete” in confirmation dialogs; errors don't fill red, see [states.md §1](states.md#1-errors)), green is success, passed, added, agent marks use each one's own color, photo-less avatars use a set of avatar colors (“Avatar palette” below). The file panel's git marks have their own set (“Git marks” below): deletion is a grey strikethrough, not red. Green is defined only in semantic color variables (`ok*`, `add*`, `diff*`, `syn*`, `git*`), system color variables (`system*`, only used on switches, see “Switches follow the system” below), and resource usage variables (`res*`, see “Three-tier resource usage colors” below); lint H12 checks. Diff, code highlighting, and the terminal use their own content palettes, used only inside content blocks.
+Background, text, and separators are one slightly cool grey scale (hue in blue-grey, very low saturation, still reading as black, white, and grey), neither warm nor cyan. The interface style is mostly black, white, and grey: backgrounds, text, separators, the primary color, the selected color are all neutral grey, with no green. Color is used only to convey meaning, in small areas: amber is needs you, red is errors and failed icons and red actions that lose things (“Remove Node”, “Delete” in confirmation dialogs; errors don't fill red, see [states.md §1](states.md#1-errors)), green is success, passed, added, agent marks use each one's own color. The file panel's git marks have their own set (“Git marks” below): deletion is a grey strikethrough, not red. Green is defined only in semantic color variables (`ok*`, `add*`, `diff*`, `syn*`, `git*`), system color variables (`system*`, only used on switches, see “Switches follow the system” below), and resource usage variables (`res*`, see “Three-tier resource usage colors” below); lint H12 checks. Diff, code highlighting, and the terminal use their own content palettes, used only inside content blocks.
 
 **Values in one place only**: each name has one value under `color.light` / `color.dark` in `design/tokens/tokens.json`, `scripts/gen-tokens.py` generates the desktop's `tokens.css` (`bun run check:tokens` verifies nothing is left ungenerated). Here only names and where they're used are written, no color values; the Asset Catalog and `Theme.swift` use the same camelCase form (`line-strong` → `lineStrong`).
 
@@ -31,7 +31,7 @@ Background, text, and separators are one slightly cool grey scale (hue in blue-g
 | `hair` / `hair2` | Separators, secondary button borders (thickness see §Spacing and sizes) |
 | `lineStrong` | Splitter hover, the connecting lines of the devices module's topology (dashed when offline or unreachable, color unchanged), the border of the selected card and of several cards of the same device lit together |
 | `ring` | The keyboard focus ring (neutral grey, not the system accent) |
-| `text` / `text2` / `text3` | Titles, interface text, sidebar session rows / secondary rows, tool rows, times, branch rows, idle session rows / disabled, device labels, offline hollow status rings (`text3` doesn't hold content that must be read, and is ≥ 4.5:1 even on `surface`; when a row is filled with `fill`, `sel`, etc., the row's `text3` changes to `text2`) |
+| `text` / `text2` / `text3` | Titles, interface text, session list device, repository and session rows / secondary rows, tool rows, times, worktree rows, idle session rows / disabled, domain captions, a repository's branch and a pinned one's place, offline hollow status rings (`text3` doesn't hold content that must be read, and is ≥ 4.5:1 even on `surface`; when a row is filled with `fill`, `sel`, etc., the row's `text3` changes to `text2`) |
 | `prose` | Conversation body (agent replies, bubbles, mail, the reader), one step lighter than `text`; titles stay `text` |
 | `accent` / `onAccent` / `accentFill` | Primary button backgrounds, the send button, the current segment of segmented controls, check marks, the number squares of selected options in question cards / the text and check marks on them (white background and black marks in dark) / lightly emphasized background (“Recommended”) |
 | `knob` | The switch knob (white in both themes) |
@@ -55,11 +55,11 @@ The primary color is black and white.
 | `systemAccent` | Desktop switch on; follows the system accent, system blue when the system gives none |
 | `systemSwitch` | iPhone switch on (iOS system green) |
 
-Status colors are only for status marks: the mark at the end of a session row (the same mark at the end of a collapsed branch row), the dots of background items, and the dots in scheduled tasks and the devices module:
+Status colors are only for status marks: the mark at the end of a session row (the same mark at the end of a folded domain, device or repository row), the dots of background items, and the dots in scheduled tasks and the devices module:
 
 | Name | Meaning |
 |---|---|
-| `run` | Running: a three-quarter arc turning, as bright as body text (`text`'s value), `spin` across and `dot-ring` thick; the one status that is not a dot (outside the conversation: session rows, collapsed branches, worktrees in the project menu, scheduled-task runs) |
+| `run` | Running: a three-quarter arc turning, as bright as body text (`text`'s value), `spin` across and `dot-ring` thick; the one status that is not a dot (outside the conversation: session rows, folded domains, devices and repositories, worktrees in the new-session project menu, scheduled-task runs) |
 | `wait` | Needs you: a solid amber dot (the only warm color in the interface, used only on this dot; cards don't use amber, draw no side lines, borders, or fills; doesn't move) |
 | `err` | Error / failed / connection dropped: a solid red dot; red means failure only |
 | `ok` | Done-unseen (this turn finished and hasn't been seen): a solid green dot. Also success: the dot on the successful row in a scheduled task's run history (normal tasks in the list and successful backups draw no dot) |
@@ -67,7 +67,7 @@ Status colors are only for status marks: the mark at the end of a session row (t
 
 Rules:
 
-- Running doesn't use green. **Running must move**: outside the conversation, running is a spinner (session rows, collapsed branches, worktrees in the project menu, scheduled-task runs), one turn per `duration.spin` at constant speed, with every running spinner sharing one phase anchored to a common clock so they turn together at the same angle; the Working row (components §6) draws no spinner wherever it appears, including the new-session page's startup row, and moves only through the shimmer passing over its words (`duration.shimmer` one pass, looping at constant speed), and running background items draw no corner spinner; the amber, red and green dots don't move; with Reduce Motion everything stops, the spinner stays a still arc, and words are `text2` (motion "Running spinner", "Working shimmer").
+- Running doesn't use green. **Running must move**: outside the conversation, running is a spinner (session rows, folded domains, devices and repositories, worktrees in the new-session project menu, scheduled-task runs), one turn per `duration.spin` at constant speed, with every running spinner sharing one phase anchored to a common clock so they turn together at the same angle; the Working row (components §6) draws no spinner wherever it appears, including the new-session page's startup row, and moves only through the shimmer passing over its words (`duration.shimmer` one pass, looping at constant speed), and running background items draw no corner spinner; the amber, red and green dots don't move; with Reduce Motion everything stops, the spinner stays a still arc, and words are `text2` (motion "Running spinner", "Working shimmer").
 - The interface writes no status words (§Copy). Distinguishable without color: VoiceOver reads the full state like “title, needs action”; when the system's “Differentiate without color” is on, the needs-you dot gets a “?” and the error dot a “!”.
 - Body and background contrast ≥ 4.5:1, large text and icons ≥ 3:1. `text3` is used only for auxiliary information, never for content that must be read.
 - With Increase Contrast on: `text2` and `text3` each get one step darker, separators darker, status dots get a `text`-colored outline, and idle marks are more opaque than `opacity.idle` (these values aren't in `tokens.json` yet, implemented per end for now, open design question).
@@ -101,16 +101,6 @@ Rules:
 - A domain's red dot looks only at memory and disk reaching 90%; CPU busy for a while comes down, and 90% only draws red on the card (modules §4 “States”).
 - In `tokens.json` they are `res-low`, `res-mid`; lint H12 lets `res*` through.
 
-**Avatar palette** (the other exception to “color is used only to convey meaning”, only on avatars): a photo-less avatar is the first character of the name in white, its background one of eight picked by the name (components §16).
-
-| Name | Used for |
-|---|---|
-| `avatar1` … `avatar8` | Backgrounds of photo-less avatars: blue, indigo, purple, rose, brick, copper, teal, slate grey; none in the green range (lint H12), white text ≥ 4.5:1 on all; same value in light and dark |
-| `avatarFg` | The text on avatars (white) |
-
-- Used only inside the avatar circle, never to convey state, never to color a domain; the domain mark is neutral (`fill2` background, `text` text).
-- Not drawn beside status dots, not mixed with amber or red; no dot on an avatar.
-
 ## Type
 
 On desktop, English and digits use Geist, Chinese uses the system PingFang SC, code and diffs use Geist Mono, the terminal uses JetBrains Mono (components §10); all three ship with the app and depend on no network (values in `font` in `design/tokens/tokens.json`). iPhone and iPad use the system fonts: SF Pro, PingFang SC for Chinese, SF Mono for code. Times and counts use monospaced digits.
@@ -135,12 +125,12 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 
 | Style | Size/line height | Where used |
 |---|---|---|
-| largeTitle | 34/41, 700 | The home screen's large title: the current domain's name, or “Sessions” with one domain (only the home screen uses a large title) |
-| title2 | 22/28, 500 | The home screen's module rows (“Scheduled Tasks”) |
+| largeTitle | 34/41, 700 | The home screen's large title “Sessions” (only the home screen uses a large title) |
+| title2 | 22/28, 500 | The new-session question (“What should we do in harbor?”) and the iPad's empty detail (“Sessions”) |
 | headline | 17/22, 600 | Titles of pushed pages and sheet top bars (centered) |
-| body | 17/22 | The home screen's branches (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the scheduled task list |
+| body | 17/22 | The home screen's devices and repositories (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the scheduled task list |
 | Conversation body `chat` | 17/25 | Agent replies, bubbles, mail, error cards, reader body (Markdown, see “Conversation body” below) |
-| subheadline | 15/20 | The home screen's repository section headings (600, `text2`), card questions (600) and options, secondary lists, buttons |
+| subheadline | 15/20 | The home screen's domain captions (600, `text3`) and worktrees, card questions (600) and options, secondary lists, buttons |
 | footnote | 13/18 | Times, counts, small labels, a card's first row, the scheduled task domain group headings (600), description rows |
 | Monospaced `code` | 13/20 | Code, diffs, commands, tool output |
 
@@ -198,12 +188,11 @@ Spacing is a multiple of `space.unit` (8) in `tokens.json`, plus a half step `ti
 
 | Scene | Rule |
 |---|---|
-| Sidebar (Mac) | Width `sidebar` (draggable, `sidebar-min`–`sidebar-max`), flush; session rows and branch rows are `row` high, 0 between rows; indented level by level `indent`: the repository title leftmost (arrow + folder icon), branches one step in (arrow + branch name), sessions another step in with marks aligned to branch names; no guide lines |
+| Sidebar (Mac) | Width `sidebar` (draggable, `sidebar-min`–`sidebar-max`), flush; rows are `row` high, 0 between rows, a domain caption in a `heading` slot and a device in a `device` slot; a repository one `indent` in (chevron + folder), a worktree's branch glyph in the folder's column, every session at one shared deeper indent with its mark under the worktree's and the repository's names; no guide lines (components §1) |
 | Sidebar (iPhone list) | Row height `row` (≥ 44), growing with text, two and a half cells left and right, indented level by level `indent`; no separators, no guide lines |
 | Sidebar (iPad) | Width `list`; rows ≥ 44 |
 | Icon rail (desktop) | Width `rail`, each item `rail-item` square, icon `rail-icon` |
 | Right panel (desktop) | Width `reader`, draggable to `reader-max`; docks beside the conversation when the window fits the icon rail, a docked sidebar up to its default width (a narrower or folded sidebar counts at its actual width), `reader`, and `content-min` (1440 wide with a default sidebar). Dragging the sidebar wider keeps the panel docked at least `reader` wide and takes the extra width from the conversation; on narrower windows the panel fills the details area (files §1) |
-| Repository title | On Mac `group` high, text at the bottom, one more cell between repositories than between branches and sessions; on touch follow the iOS section heading |
 | Between messages | A question and an answer form a group, grouped by distance: from your message (mail and scheduled-task messages likewise) to the first block of the agent's turn below `reply-gap` (20), from this turn's last block to the next message of yours `turn-gap` (40); between blocks within a turn two cells, between tool rows 0 (row height `row`). Hover-only actions float in these gaps and the space beside them, taking no extra height (components §6) |
 | Bottom area | The card is a separate box above the composer, one cell apart; card padding `card-top` above, `card-bottom` below, two cells left and right; the composer row, queue rows, and the new session page's composer one cell above and below and two cells left and right, monospaced content `code-x` left and right |
 | Controls in the bottom area | Send button `send`; numbered card rows `ask-row`, 0 gap, number squares `index`; button height `button`, gap `button-gap`. On touch these names are each one step larger in `size.touch` (the send button's graphic `send`, the hit zone padded to `hit`); padding and spacing as on Mac |
@@ -214,7 +203,7 @@ Spacing is a multiple of `space.unit` (8) in `tokens.json`, plus a half step `ti
 
 ## Pointer
 
-Everywhere clickable on desktop shows a pointing hand (`cursor: pointer`): buttons, icon buttons, pills, menu items (including checkable items and submenu items), list and tree rows (session rows, branch rows, repository titles, settings groups, task rows, device cards), segmented controls, switches, tabs, links, clickable titles. Unavailable ones (`disabled`, `aria-disabled`) go back to the arrow. Text input is an I-beam, column splitters are resize cursors, the terminal surface uses the terminal's own. It is given globally by element and role in one place (`app.css` “Pointer” in `desktop/`), not written on individual components; elements that only have a click handler get a suitable role first (the screen reader recognizes them too). iPhone has no pointer; iPad with a pointer uses the system hover effect (`.hoverEffect`) and doesn't change the cursor itself.
+Everywhere clickable on desktop shows a pointing hand (`cursor: pointer`): buttons, icon buttons, pills, menu items (including checkable items and submenu items), list and tree rows (session rows, domain captions, device, repository and worktree rows, settings groups, task rows, device cards), segmented controls, switches, tabs, links, clickable titles. Unavailable ones (`disabled`, `aria-disabled`) go back to the arrow. Text input is an I-beam, column splitters are resize cursors, the terminal surface uses the terminal's own. It is given globally by element and role in one place (`app.css` “Pointer” in `desktop/`), not written on individual components; elements that only have a click handler get a suitable role first (the screen reader recognizes them too). iPhone has no pointer; iPad with a pointer uses the system hover effect (`.hoverEffect`) and doesn't change the cursor itself.
 
 ## Corner radius
 
@@ -238,7 +227,7 @@ One name per role, values in `radius` in `tokens.json` (CSS `--radius-*`, deskto
 
 | Name | Used for |
 |---|---|
-| `xs` | Small controls: switch knobs, the current segment of segmented controls, the × in an attachment's corner; the project title picked up while drag-reordering (components §1) |
+| `xs` | Small controls: switch knobs, the current segment of segmented controls, the × in an attachment's corner; the block lifted while reordering the session list (components §1) |
 | `raised` | Small blocks in the conversation (plan document block, error card), settings groups, device cards, scheduled task detail blocks |
 | `dock` | The bottom area (composer, cards; when both are there only the focused one, the other `dock-rest`, `dock-pair` when adjacent in dark, see “Cards and forms keep only the outer frame” above), the new session page's composer, the first launch card |
 | `pop` | Menus, popovers, the slash command table |
@@ -251,9 +240,9 @@ One name per role, values in `radius` in `tokens.json` (CSS `--radius-*`, deskto
 ## Icons and marks
 
 - General icons use SF Symbols (the desktop uses lucide), one weight (regular), sized after the font role of the text they sit in (touch uses `@ScaledMetric` to scale with the system text size, see §Type), colored after the role of the text they sit in, not colored separately.
-- **Repositories only use a plain folder icon** (desktop lucide `Folder`, SF Symbols `folder`), without branch or git elements. **Branches use no icon**: a sidebar branch row always shows an arrow where the icon would be (pointing right when collapsed, down when expanded), at the row start on both ends (the repository title likewise, with the folder icon after the arrow); the title bar's secondary row, the new session page's folder button, and a scheduled task's “Action” also only write the branch name with no icon in front. Device and folder icons stay.
+- **Repositories use a plain folder icon** (desktop lucide `Folder`, SF Symbols `folder`), without branch or git elements, after their chevron. **Branch glyphs only in the session list**: a worktree row has a branch glyph (lucide `GitFork`, SF Symbols `arrow.triangle.branch`), the primary checkout's own row (once moved below a worktree) `GitBranch`; the title bar's secondary row, the new session page's folder button, and a scheduled task's “Action” write the branch name with no icon in front. **Devices in the list use hardware marks** (`HARDWARE_MARKS` in `design/tokens/marks.js`: laptop, Mac mini, Mac Studio, server, desktop), drawn at the icon size in the current colour like the line icons; the devices module keeps its platform logos.
 - **Agent marks**: a colored circular background + a white glyph + a neutral outline, uniform in size (`size.<end>.mark`, following the title's type size when before a title). One background each: Claude Code `#D97757`, Codex `#2A2A2A` (dark `#3D3D3D`), Antigravity `#4F6BED`, terminal `#6B6B6B`.
-- **Nothing is drawn on an agent mark.** A session's status mark sits at the end of its row (components §1), in a cell `spin` wide: running the `run` spinner; needs you, error and done-unseen solid `dot` dots (`wait`, `err`, `ok`); unknown state (device offline, hub unreachable) a hollow `text3` ring of ring thickness `dot-ring`; idle (seen) draws nothing, and the agent mark drops to `opacity.idle` in its own colors (never turned grey). The same marks are used at the end of a collapsed branch row and in the scheduled task list and run history. Agent marks elsewhere (the session title bar, session pickers) carry no status mark; one standing for a session fades with it.
+- **Nothing is drawn on an agent mark.** A session's status mark sits at the end of its row (components §1), in a cell `spin` wide: running the `run` spinner; needs you, error and done-unseen solid `dot` dots (`wait`, `err`, `ok`); unknown state (device offline, hub unreachable) a hollow `text3` ring of ring thickness `dot-ring`; idle (seen) draws nothing, and the agent mark drops to `opacity.idle` in its own colors (never turned grey). The same marks are used at the end of a folded domain, device or repository row and in the scheduled task list and run history. Agent marks elsewhere (the session title bar, session pickers) carry no status mark; one standing for a session fades with it.
 - **Device icons** (the title bar's secondary row, the new session page's target bar): Mac mini, server, laptop, in SF Symbols; the devices module uses the platform logo in the next item.
 - **Platform logos**: the icons of cards in the devices module, iPhone device rows, and the drawer's name row (the hub card writes it before “Hub · device name”) are drawn by platform: Apple's mark shared by macOS and iOS / iPadOS, one each for Linux and Windows (Windows prepared, waiting for a client). Monochrome, following the surrounding text color like the line icons beside them, the same shape in light and dark; same size as agent marks (`mark`). Cards write no model or system, iPhone and Mac distinguished by device name. Source Phosphor Icons 2.1.1 regular weight (MIT, https://phosphoricons.com), paths in `PLATFORM_LOGOS` in `design/tokens/marks.js`, shared by both ends; when implementing in SwiftUI make them vectors in the Asset Catalog (SF Symbols has no Linux or Windows mark).
 - **The four background groups in a session** ([background.md](background.md)): Agent is a line robot (lucide `Bot`; SF Symbols has none, bring a vector of the same shape into the Asset Catalog, same approach as the platform logos), Task is a box terminal (lucide `SquareTerminal`, SF Symbols `apple.terminal`, same as the tool row “Run command”), Monitor is an eye (lucide `Eye`, SF Symbols `eye`), Schedule is an alarm clock (lucide `AlarmClock`, SF Symbols `alarm`; not a plain clock, which belongs to queued messages, and not the scheduled task module's calendar clock); “Background N” above the composer is layers (lucide `Layers`, SF Symbols `square.3.layers.3d`). Same size as tool rows (`icon` / `icon-sm`), with a status dot of size `dot` at the icon's bottom right, cut out of it by `dot-ring`, for needs-you and failed states only (running draws the plain icon with no cutout).
@@ -280,7 +269,6 @@ The interface carries no hints or explanations. Where text is needed to be under
   | 节点 | node | node |
   | 客户端 | client | client |
   | 设备 | device | device |
-  | 账号 | account | profile (your name and avatar in this domain; no login or password) |
 
 - **Product wording, not colloquial.** Settings items, group names, labels, buttons, and confirmation wording use concise written nouns or verb-object phrases, reading like macOS / iOS system settings; no colloquial questions or sayings. Examples: “Daily backup retention” not “how long to keep backups”, “Running” not “going”, “Rename” not “change the name”, “Pair again required” not “you have to pair again before reconnecting”, “Unreachable” not “can't connect”, receipts write “Selected”, “Answered”, not “picked”, “answered it”. Doesn't conflict with “no explanations”: few words, accurate, formal. Lint H18 checks colloquial words in the Chinese string table (the word list is `COLLOQUIAL` in `design/lint.py`).
 - **Session state names use product wording**: “needs action” (has an unanswered question or permission request), “done-unseen” (a turn finished, not yet seen), “completed”, “running”; “error” and “idle” unchanged. Notification switches, notification types, and screen reader text all use this set, and related sentences follow (“{n} sessions need action or failed”, “sessions waiting”). Don't write “needs you / waiting for you”, “done but unseen”, “done / completed”, “working”. Lint H18 checks along: “needs you”, “done but unseen”, “working” are reported when they appear; “waiting for you”, “done” are reported only in status-name usage (“needs you”, “… waiting for you or errored”, a whole sentence that is just “done”), ordinary sayings like “once a step is done” aren't reported.

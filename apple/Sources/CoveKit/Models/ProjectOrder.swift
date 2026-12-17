@@ -2,9 +2,6 @@ import Foundation
 
 extension RepositoryGroup {
     public var hasOpenSessions: Bool { branches.contains { $0.sessions.contains { $0.archivedAt == nil } } }
-    public func onSameDevice(as other: RepositoryGroup) -> Bool {
-        domainID == other.domainID && deviceID == other.deviceID
-    }
 }
 
 extension DomainModel {
@@ -13,6 +10,36 @@ extension DomainModel {
         workspaces.values.sorted {
             ($0.device, $0.position ?? Int.max, $0.id) < ($1.device, $1.position ?? Int.max, $1.id)
         }
+    }
+
+    /// What the session list reads from this domain: its devices with a node (and any a project names) in the hub's
+    /// order (`device/list`, by id, so a rename moves nothing), and its projects in the hub's order with their
+    /// primary checkout (design/components.md §1).
+    var navigationSource: NavigationSource {
+        let workspaces = orderedWorkspaces
+        let named = Set(workspaces.map(\.device))
+        let nodes = devices.values.filter { $0.node != nil || named.contains($0.id) }.sorted { $0.id < $1.id }
+        var infos = nodes.map { device in
+            NavigationSource.DeviceInfo(
+                id: device.id, name: device.name,
+                hardware: Hardware(name: device.name, platform: device.platform.rawValue, model: device.model),
+                online: isReachable && device.nodeOnline)
+        }
+        for id in named.subtracting(nodes.map(\.id)).sorted() {
+            infos.append(.init(id: id, name: id, hardware: .desktop, online: false))
+        }
+        let headers = Dictionary(projectHeaders.map { ($0.workspaceID, $0) }, uniquingKeysWith: { first, _ in first })
+        let projects = workspaces.compactMap { workspace -> NavigationSource.ProjectInfo? in
+            guard let header = headers[workspace.id] else { return nil }
+            let primary = workspace.worktrees.first(where: \.main)
+            return NavigationSource.ProjectInfo(
+                header: header, primaryWorktreeID: primary?.id,
+                primaryBranch: workspace.repo == nil ? nil : primary?.branch,
+                path: primary?.path ?? workspace.path,
+                worktreePaths: Dictionary(
+                    workspace.worktrees.map { ($0.id, $0.path) }, uniquingKeysWith: { first, _ in first }))
+        }
+        return NavigationSource(id: id, name: record.name, devices: infos, projects: projects)
     }
 
     /// The workspaces subscription includes ordinary directories without a checkout.
@@ -27,14 +54,6 @@ extension DomainModel {
 }
 
 extension MergedSessionTree {
-    /// A partial preview moves only the listed projects to the front, in their requested order.
-    public func projects(in order: [String]) -> [RepositoryGroup] {
-        guard !order.isEmpty else { return repositories }
-        var groups = byID
-        let preview = order.compactMap { groups.removeValue(forKey: $0) }
-        return preview + repositories.filter { groups[$0.id] != nil }
-    }
-
     private var byID: [String: RepositoryGroup] {
         Dictionary(repositories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
@@ -43,37 +62,6 @@ extension MergedSessionTree {
         var groups = byID
         let ordered = headers.map { repo in groups.removeValue(forKey: repo.id) ?? repo }
         return Self(repositories: ordered + repositories.filter { groups[$0.id] != nil }, archived: archived)
-    }
-}
-
-/// A move is expressed in the hub's coordinates: insert before the next project, nil for the end.
-public struct ProjectMove: Equatable, Sendable {
-    public let source: RepositoryGroup
-    public let before: String?
-    public let order: [String]
-
-    /// The lifted row can move under the pointer as its neighbors make room.
-    /// Read the slot from the rows on screen, then apply it to the list from drag start.
-    public static func hover(
-        original: [RepositoryGroup], preview: Self?, source: RepositoryGroup, hovered: RepositoryGroup,
-        displayed: [RepositoryGroup]
-    ) -> Self? {
-        if hovered.id == source.id { return preview }
-        guard source.onSameDevice(as: hovered),
-            let slot = displayed.firstIndex(where: { $0.id == hovered.id }), original.indices.contains(slot)
-        else { return nil }
-        return Self(repos: original, source: source, target: original[slot])
-    }
-
-    public init?(repos: [RepositoryGroup], source: RepositoryGroup, target: RepositoryGroup) {
-        guard source.onSameDevice(as: target), let start = repos.firstIndex(where: { $0.id == source.id }),
-            let end = repos.firstIndex(where: { $0.id == target.id }), start != end
-        else { return nil }
-        var moved = repos
-        moved.insert(moved.remove(at: start), at: end)
-        self.source = source
-        before = moved.dropFirst(end + 1).first(where: { source.onSameDevice(as: $0) })?.workspaceID
-        order = moved.map(\.id)
     }
 }
 
@@ -101,8 +89,6 @@ public struct ProjectActions {
 }
 
 public struct ProjectFailure: Equatable, Sendable {
-    public enum Action: Sendable { case move, remove }
-    public let action: Action
     public enum Reason: Equatable, Sendable {
         case openSessions(Int)
         case offline
@@ -111,8 +97,7 @@ public struct ProjectFailure: Equatable, Sendable {
     public let reason: Reason
     public let details: String
 
-    init(_ error: Error, action: Action) {
-        self.action = action
+    init(_ error: Error) {
         if case CoveCallError.rpc(let rpc) = error {
             details = rpc.message
             if rpc.matches(.repoHasSessions), let count = rpc.data?.sessions {
@@ -136,7 +121,7 @@ extension AppCoordinator {
     /// List updates are authoritative. The watch may have delivered the removal before this reply.
     public func removeProject(_ repo: RepositoryGroup) async -> ProjectFailure? {
         guard let client = client(for: repo.domainID) else {
-            return ProjectFailure(CoveCallError.notConnected, action: .remove)
+            return ProjectFailure(CoveCallError.notConnected)
         }
         do {
             _ = try await client.call(CoveOps.repoRemove, RepoRemoveParams(workspace: repo.workspaceID))
@@ -145,21 +130,7 @@ extension AppCoordinator {
             if case CoveCallError.rpc(let rpc) = error, rpc.matches(.notFound) {
                 runtimes[repo.domainID]?.startRefetch(for: TopicKey(topic: .worktrees))
             }
-            return ProjectFailure(error, action: .remove)
-        }
-    }
-
-    public func moveProject(_ move: ProjectMove) async -> ProjectFailure? {
-        guard let client = client(for: move.source.domainID) else {
-            return ProjectFailure(CoveCallError.notConnected, action: .move)
-        }
-        do {
-            _ = try await client.call(
-                CoveOps.repoMove,
-                RepoMoveParams(workspace: move.source.workspaceID, before: move.before))
-            return nil
-        } catch {
-            return ProjectFailure(error, action: .move)
+            return ProjectFailure(error)
         }
     }
 }

@@ -43,7 +43,7 @@ test("Docker setup reads the recovery passphrase from the environment, offers a 
       };
     },
     async (dir) => {
-      const home = { dataDir: dir, nodeDir: join(dir, "node"), inherited: { COVE_TEST_RECOVERY: recovery, COVE_SETUP_USER: "host-owner" } };
+      const home = { dataDir: dir, nodeDir: join(dir, "node"), inherited: { COVE_TEST_RECOVERY: recovery } };
       const out: string[] = [];
       let joins = 0;
       const control = { version: "1.0.0", out: (line: string) => out.push(line), isTTY: false, joinLocal: async () => ++joins > 0 };
@@ -52,7 +52,7 @@ test("Docker setup reads the recovery passphrase from the environment, offers a 
       expect(joins).toBe(0);
       expect(requests[1]).toMatchObject({
         op: "setup",
-        params: { initial: { domain_name: "Cove", system_user: "host-owner", recovery: { method: "passphrase", passphrase: recovery } } },
+        params: { initial: { domain_name: "Cove", recovery: { method: "passphrase", passphrase: recovery } } },
       });
       expect(requests[1]).toMatchObject({ params: { initial: { device: { name: expect.any(String), platform: expect.any(String) } } } });
       expect(out).toHaveLength(1);

@@ -114,25 +114,24 @@ export async function loadArchiveForHub(hubId: string, more = false): Promise<vo
   }
 }
 
-/** Ensures the first archive page is loaded for every ready domain (or the selected domain). */
-export async function loadArchiveForReadyDomains(domainFilter: string | null, more = false): Promise<void> {
+/** Ensures the first archive page (or, `more`, the next one) is loaded for every ready domain. */
+export async function loadArchiveForReadyDomains(more = false): Promise<void> {
   if (!live) return;
   const hub = live.store.getState();
-  const targets = hub.order.filter((id) => (domainFilter === null || id === domainFilter) && hub.domains[id]?.ready);
+  const targets = hub.order.filter((id) => hub.domains[id]?.ready);
   await Promise.all(targets.map((id) => loadArchiveForHub(id, more)));
 }
 
-/** Whether any visible domain still has another page of archived sessions to fetch. */
-export function hasMoreArchive(archive: Readonly<Record<string, DomainArchive>>, domainFilter: string | null): boolean {
-  for (const [hubId, entry] of Object.entries(archive)) {
-    if (domainFilter !== null && hubId !== domainFilter) continue;
-    if (entry.next !== undefined) return true;
-  }
-  return false;
+/** Whether any domain still has another page of archived sessions to fetch. */
+export function hasMoreArchive(archive: Readonly<Record<string, DomainArchive>>): boolean {
+  return Object.values(archive).some((entry) => entry.next !== undefined);
 }
 
-/** Queries `_cove/session/list` across ready domains for active + archived matches. */
-export async function runHubSearch(query: string, domainFilter: string | null): Promise<void> {
+/**
+ * Queries `_cove/session/list` across ready domains for active + archived matches. A domain that cannot answer is left
+ * out of the result, so the list searches its cache instead (`searchSnapshot`).
+ */
+export async function runHubSearch(query: string): Promise<void> {
   const runtime = live;
   if (!runtime) return;
   const trimmed = query.trim();
@@ -141,16 +140,17 @@ export async function runHubSearch(query: string, domainFilter: string | null): 
     useListsState.getState().setSearch({ query: "", active: {}, archived: {}, loading: false, seq: nextSeq });
     return;
   }
-  useListsState.getState().setSearch({ query: trimmed, loading: true, seq: nextSeq });
+  // The last query's hits don't answer this one: until the hubs do, each domain searches its cache.
+  useListsState.getState().setSearch({ query: trimmed, active: {}, archived: {}, loading: true, seq: nextSeq });
   const hub = runtime.store.getState();
-  const targets = hub.order.filter((id) => (domainFilter === null || id === domainFilter) && hub.domains[id]?.ready);
+  const targets = hub.order.filter((id) => hub.domains[id]?.ready);
   const results = await Promise.all(
-    targets.map(async (hubId): Promise<{ hubId: string; active: readonly CoveSession[]; archived: readonly CoveSession[] }> => {
+    targets.map(async (hubId): Promise<{ hubId: string; active: readonly CoveSession[]; archived: readonly CoveSession[] } | null> => {
       try {
         const res = await searchDomainSessions(runtime, hubId, trimmed);
         return { hubId, ...res };
       } catch {
-        return { hubId, active: [], archived: [] };
+        return null;
       }
     }),
   );
@@ -158,6 +158,7 @@ export async function runHubSearch(query: string, domainFilter: string | null): 
   const active: Record<string, readonly CoveSession[]> = {};
   const archived: Record<string, readonly CoveSession[]> = {};
   for (const r of results) {
+    if (!r) continue;
     active[r.hubId] = r.active;
     archived[r.hubId] = r.archived;
   }

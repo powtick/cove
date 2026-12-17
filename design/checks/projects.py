@@ -96,7 +96,7 @@ async def narrow_search(browser, base):
     pg = await open_desktop(browser, base, "data=worst&theme=light", width=400)
     pg.set_default_timeout(3500)
     await pg.locator("[data-row-key^='b:']").first.click(button="right")
-    await pg.get_by_role("menuitem", name="新会话", exact=True).click()
+    await pg.get_by_role("menuitem", name="在此处新建会话", exact=True).click()
     await still(pg)
     await pg.click('main [aria-label="项目"]')
     await still(pg)

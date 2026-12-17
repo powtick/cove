@@ -158,22 +158,6 @@ struct AppCoordinatorTests {
         let projects = [project("busy"), project("empty"), project("offline", device: "away")]
         let reordered = MergedSessionTree(repositories: projects, archived: [])
         #expect(reordered.filtered(query: "EMP").repositories.map(\.repoName) == ["empty"])
-        #expect(ProjectMove(repos: projects, source: projects[0], target: projects[2]) == nil)
-        #expect(ProjectMove(repos: projects, source: projects[1], target: projects[1]) == nil)
-        let down = try #require(ProjectMove(repos: projects, source: projects[0], target: projects[1]))
-        #expect(down.before == nil && down.order == ["empty", "busy", "offline"])
-        let up = try #require(ProjectMove(repos: projects, source: projects[1], target: projects[0]))
-        let moveError = await coordinator.moveProject(down)
-        #expect(moveError?.action == .move)
-        #expect(moveError?.details == "Wrong move")
-        #expect(coordinator.lastActionError == nil)
-        #expect(await coordinator.moveProject(up) == nil)
-        let moves = await server.calls[CoveOps.repoMove.name]
-        #expect(
-            moves == [
-                .object(["workspace": .string("busy")]),
-                .object(["workspace": .string("empty"), "before": .string("busy")]),
-            ])
         #expect(await coordinator.removeProject(projects[0])?.reason == .openSessions(2))
         #expect(await coordinator.removeProject(projects[1]) == nil)
         #expect(await coordinator.removeProject(projects[2])?.reason == .offline)

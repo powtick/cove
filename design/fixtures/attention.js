@@ -10,8 +10,7 @@
  *   needs you › error › done, not viewed › working › idle.
  * - Groups follow the projects on each device, even without sessions. Branches follow the first
  *   session opened in each; new sessions go at the end of their branch. Activity never moves rows.
- * - A collapsed branch row shows its most urgent session's state (`lead`).
- * - Branches with only idle sessions start collapsed. Only occupied checkouts appear.
+ * - A folded row shows its most urgent session's state (`lead`, `leadOf`). Only occupied checkouts appear.
  */
 
 /** @typedef {"needs_you" | "error" | "done" | "working" | "idle"} Attention */
@@ -44,11 +43,13 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  */
 
 /**
- * A domain. `hub`: why it cannot be used (modules §5 “When a domain is unavailable”), absent while it can; `profile`: your name
- * and avatar in it (components §16).
- * @typedef {{ id: string, name: string, hub?: "unreachable" | "client_outdated" | "hub_outdated", profile?: import("./profile.js").Profile }} Domain
+ * A domain. `hub`: why it cannot be used (modules §5 “When a domain is unavailable”), absent while it can.
+ * @typedef {{ id: string, name: string, hub?: "unreachable" | "client_outdated" | "hub_outdated" }} Domain
  */
-/** @typedef {{ id: string, domain: string, name: string, status?: "offline" }} Machine */
+/**
+ * A device that runs sessions. `platform` and `model` (as its node reports them) pick its hardware mark.
+ * @typedef {{ id: string, domain: string, name: string, status?: "offline", platform?: string, model?: string }} Machine
+ */
 /** @typedef {"online" | "offline" | "unreachable"} Connection */
 /**
  * `project`: the id of the project it is a checkout of (unique sample names can serve as their own id).
@@ -97,14 +98,6 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  */
 
 /** @typedef {{ groups: GroupNode[], archived: SessionNode[] }} Tree */
-
-/**
- * @typedef {{ kind: "group", key: string, group: GroupNode }
- *   | { kind: "branch", key: string, group: GroupNode, branch: BranchNode, expanded: boolean }
- *   | { kind: "session", key: string, group: GroupNode, branch: BranchNode, node: SessionNode }
- *   | { kind: "archive", key: string, count: number, open: boolean }
- *   | { kind: "archived", key: string, node: SessionNode }} Row
- */
 
 /** @type {readonly Attention[]} */
 export const ATTENTION = ["needs_you", "error", "done", "working", "idle"];
@@ -190,6 +183,15 @@ function urgencyOf(node) {
 }
 
 /**
+ * The most urgent of some sessions (a folded row's end), or null with none.
+ * @param {readonly SessionNode[]} nodes
+ * @returns {SessionNode | null}
+ */
+export function leadOf(nodes) {
+  return nodes.reduce((/** @type {SessionNode | null} */ best, s) => (best === null || compareKeys(urgencyOf(s), urgencyOf(best)) < 0 ? s : best), null);
+}
+
+/**
  * Opening order: earlier opened first, then by id. Nothing opened (an empty worktree) goes last.
  * @param {SessionNode | null | undefined} node
  * @returns {[number, number, string]}
@@ -228,26 +230,16 @@ export const branchKey = (place) => `${groupKey(place)}/${place.branch}`;
 /** @param {{machine: string, repo: string, project?: string, branch: string}} place */
 const checkout = ({ machine, repo, project, branch }) => ({ machine, repo, branch, ...(project !== undefined ? { project } : {}), path: "" });
 
-/** @param {Snapshot} snap */
-export function isMultiDomain(snap) {
-  return snap.domains.length > 1;
-}
-
 /**
- * Builds the tree in device and project order.
+ * Builds the tree of every domain in device and project order.
  * @param {Snapshot} snap
- * @param {{ domain?: string | null }} [opts]  only this domain's machines (null = all)
  * @returns {Tree}
  */
-export function buildTree(snap, opts = {}) {
-  const domain = opts.domain ?? null;
+export function buildTree(snap) {
   const machines = new Map(snap.machines.map((m) => [m.id, m]));
   const domains = new Map(snap.domains.map((d) => [d.id, d]));
   /** @param {string} id */
-  const inScope = (id) => {
-    const m = machines.get(id);
-    return !!m && (domain === null || m.domain === domain);
-  };
+  const inScope = (id) => machines.has(id);
 
   /** @type {Map<string, GroupNode>} */
   const groups = new Map();
@@ -296,7 +288,7 @@ export function buildTree(snap, opts = {}) {
 
   for (const b of branches.values()) {
     b.sessions.sort((x, y) => compareKeys(openedOf(x), openedOf(y)));
-    b.lead = b.sessions.reduce((/** @type {SessionNode | null} */ best, s) => (best === null || compareKeys(urgencyOf(s), urgencyOf(best)) < 0 ? s : best), null);
+    b.lead = leadOf(b.sessions);
   }
   for (const g of groups.values()) {
     g.branches = g.branches.filter((b) => b.sessions.length > 0);
@@ -324,13 +316,15 @@ export function mostUrgent(snap) {
 }
 
 /**
- * Search: matches session title, repo, branch and machine name. The result keeps the tree shape;
- * a repo or machine hit keeps the whole group, a branch hit keeps the whole branch.
+ * Search: matches session title, repo, branch, machine name and domain name. The result keeps the tree shape;
+ * a repo, machine or domain hit keeps the whole group, a branch hit keeps the whole branch. `snap` names the machine
+ * and domain of an archived session whose machine has no group in the tree.
  * @param {Tree} tree
  * @param {string} query
+ * @param {Pick<Snapshot, "machines" | "domains">} [snap]
  * @returns {Tree}
  */
-export function filterTree(tree, query) {
+export function filterTree(tree, query, snap) {
   const q = query.trim().toLocaleLowerCase();
   if (!q) return tree;
   /** @param {string} text */
@@ -338,7 +332,7 @@ export function filterTree(tree, query) {
   /** @type {GroupNode[]} */
   const groups = [];
   for (const g of tree.groups) {
-    const groupHit = hit(g.repo) || hit(g.machine.name);
+    const groupHit = hit(g.repo) || hit(g.machine.name) || hit(g.domain.name);
     /** @type {BranchNode[]} */
     const branches = [];
     for (const b of g.branches) {
@@ -348,51 +342,13 @@ export function filterTree(tree, query) {
     }
     if (groupHit || branches.length > 0) groups.push({ ...g, branches });
   }
-  const machineName = new Map(tree.groups.map((g) => [g.machine.id, g.machine.name]));
-  const archived = tree.archived.filter(({ session: s }) => hit(s.title) || hit(s.repo) || hit(s.branch) || hit(machineName.get(s.machine) ?? ""));
+  const domainName = new Map(snap?.domains.map((d) => [d.id, d.name]) ?? []);
+  const place = new Map([
+    ...(snap?.machines.map((m) => /** @type {const} */ ([m.id, [m.name, domainName.get(m.domain) ?? ""]])) ?? []),
+    ...tree.groups.map((g) => /** @type {const} */ ([g.machine.id, [g.machine.name, g.domain.name]])),
+  ]);
+  const archived = tree.archived.filter(({ session: s }) => hit(s.title) || hit(s.repo) || hit(s.branch) || (place.get(s.machine) ?? []).some(hit));
   return { groups, archived };
-}
-
-/**
- * A branch starts expanded when something in it is not idle. Going out of reach does not fold it:
- * the sessions' last known states count.
- * @param {BranchNode} b
- */
-export function defaultExpanded(b) {
-  return b.sessions.some((s) => attentionOf(s.session) !== "idle");
-}
-
-/**
- * Flattens the tree into the rows the list shows.
- * @param {Tree} tree
- * @param {{ expanded: Record<string, boolean>, archiveOpen: boolean, searching: boolean }} state
- *   expanded holds only the user's choices; branches without one use `defaultExpanded`.
- * @returns {Row[]}
- */
-export function visibleRows(tree, state) {
-  /** @type {Row[]} */
-  const rows = [];
-  for (const g of tree.groups) {
-    const key = groupRowKey(g);
-    rows.push({ kind: "group", key, group: g });
-    if (!state.searching && state.expanded[key] === false) continue;
-    for (const b of g.branches) {
-      // A plain directory has no branches: its sessions sit right under the project (components §1).
-      if (b.worktree.branch === "") {
-        for (const s of b.sessions) rows.push({ kind: "session", key: `s:${s.session.id}`, group: g, branch: b, node: s });
-        continue;
-      }
-      const expanded = b.sessions.length > 0 && (state.searching || (state.expanded[b.key] ?? defaultExpanded(b)));
-      rows.push({ kind: "branch", key: `b:${b.key}`, group: g, branch: b, expanded });
-      if (expanded) for (const s of b.sessions) rows.push({ kind: "session", key: `s:${s.session.id}`, group: g, branch: b, node: s });
-    }
-  }
-  if (tree.archived.length > 0) {
-    const open = state.searching || state.archiveOpen;
-    rows.push({ kind: "archive", key: "archive", count: tree.archived.length, open });
-    if (open) for (const s of tree.archived) rows.push({ kind: "archived", key: `a:${s.session.id}`, node: s });
-  }
-  return rows;
 }
 
 // ---------------------------------------------------------------------------------------------

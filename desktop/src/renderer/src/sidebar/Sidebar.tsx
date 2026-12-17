@@ -18,8 +18,8 @@ import { SessionTree, TREE_ID } from "./SessionTree";
 import { SidebarHead, type SidebarVariant } from "./SidebarHead";
 
 /**
- * The sidebar, beside the icon rail (feedback 6); its content follows the module: the sessions (domain
- * switcher and search, New Session, the tree, “Archive N”), the scheduled tasks, or the settings groups.
+ * The sidebar, beside the icon rail (feedback 6); its content follows the module: the sessions (search, New
+ * Session, the list, “Archive N”), the scheduled tasks, or the settings groups.
  * docked: beside the main area (240 by default, draggable 200–320); overlay: called over the main area
  * at medium width; page: the whole window in the one-column layout. Docked and overlay start under the
  * window controls' row (the controls and the fold button are drawn over it by the window, App.tsx).
@@ -49,12 +49,11 @@ export function Sidebar({ variant }: { variant: SidebarVariant }) {
 }
 
 /**
- * Sessions: “Session” (the domain is switched on the rail, modules §1“Domain”) and the search icon, which opens
- * the search field under it; New Session; a hairline; the current domain's tree; “Archive N” alone at the bottom.
+ * Sessions: “Sessions” and the search icon at the right, which opens the search field under it; New Session; a
+ * hairline; every joined domain's list (components §1); “Archive N” alone at the bottom.
  */
 function SessionsSidebar({ variant }: { variant: SidebarVariant }) {
   const t = useT();
-  const domain = useStore((s) => s.domain);
   const searching = useStore((s) => s.searchOpen || s.query !== "");
   const newOpen = useStore((s) => s.module === "sessions" && (s.detail.kind === "new" || s.detail.kind === "empty"));
   const { newSession, setSearchOpen } = useStore.getState();
@@ -78,7 +77,7 @@ function SessionsSidebar({ variant }: { variant: SidebarVariant }) {
       </div>
       {/* The actions above stay put; the tree scrolls under this line, so New Session does not read as one of its rows. */}
       <hr data-tree-rule className="mx-2 mb-1 h-px shrink-0 border-0 bg-hair" />
-      <SessionTree key={domain ?? ""} />
+      <SessionTree />
       <ArchiveRow />
     </>
   );
@@ -95,13 +94,12 @@ function SidebarEdge() {
 /** “Archive N” alone at the foot of the sessions sidebar: opens the archive at the end of the list and scrolls to it. */
 function ArchiveRow() {
   const t = useT();
-  const { tree } = useRows();
+  const { nav } = useRows();
   const open = useStore((s) => s.archiveOpen);
-  const domain = useStore((s) => s.domain);
   const setArchiveOpen = useStore((s) => s.setArchiveOpen);
   const archiveState = useListsState((s) => s.archive);
-  const count = tree.archived.length;
-  const more = live !== null && hasMoreArchive(archiveState, domain);
+  const count = nav.archived.length;
+  const more = live !== null && hasMoreArchive(archiveState);
   if (count === 0 && !more) return null;
   return (
     <div className="flex shrink-0 items-center px-1 py-1">
@@ -112,7 +110,7 @@ function ArchiveRow() {
         onClick={() => {
           const next = !open;
           setArchiveOpen(next);
-          if (next && live) runDetached("archive.open", loadArchiveForReadyDomains(domain, false));
+          if (next && live) runDetached("archive.open", loadArchiveForReadyDomains(false));
         }}
         className={`no-drag flex h-hit items-center gap-1 rounded-item px-1 text-small outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${open ? "bg-sel text-text" : "text-text2 hover:bg-fill hover:text-text"}`}
       >

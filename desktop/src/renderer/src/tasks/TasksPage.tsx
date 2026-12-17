@@ -28,11 +28,11 @@ function putAway() {
   if (s.sidebar === "overlay") s.setSidebar("rail");
 }
 
-/** The current domain's tasks (modules §2): the others are there when you switch to their domain. */
+/** Every joined domain's tasks (modules §2), in the order the domains were joined. */
 function useDomainTasks(): Task[] {
   const tasks = useTasks((s) => s.tasks);
-  const domain = useStore((s) => s.domain);
-  return useMemo(() => tasks.filter((task) => task.domain === domain), [tasks, domain]);
+  const domains = useStore((s) => s.snap.domains);
+  return useMemo(() => domains.flatMap((d) => tasks.filter((task) => task.domain === d.id)), [tasks, domains]);
 }
 
 /** The one-column layout shows the task list as the module's page (with no task form or page over it). */
@@ -58,12 +58,14 @@ function EmptyTasks() {
 }
 
 /**
- * The scheduled-tasks sidebar (feedback 6): “Scheduled Tasks” and ＋ on the first row, then the current
- * domain's tasks, one list with no groups (modules §2; the domain is switched on the rail).
+ * The scheduled-tasks sidebar (feedback 6): “Scheduled Tasks” and ＋ on the first row, then every domain's tasks; with
+ * two domains or more each domain's under its name, a caption with a thin rule as in the session list (modules §2).
+ * ＋ makes a task in the domain the window works in.
  */
 export function TasksSidebar({ variant }: { variant: SidebarVariant }) {
   const t = useT();
   const tasks = useDomainTasks();
+  const domains = useStore((s) => s.snap.domains);
   const { newTask } = useTasks.getState();
   return (
     <>
@@ -79,15 +81,38 @@ export function TasksSidebar({ variant }: { variant: SidebarVariant }) {
         />
       </SidebarHead>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        <ul aria-label={t("tasks.title")} className="m-0 flex list-none flex-col p-0">
-          {tasks.map((task) => (
-            <li key={task.id} className="flex">
-              <TaskRow task={task} />
-            </li>
-          ))}
-        </ul>
+        {domains.length > 1 ? (
+          domains.map((d) => {
+            const mine = tasks.filter((task) => task.domain === d.id);
+            return (
+              mine.length > 0 && (
+                <section key={d.id} aria-label={d.name} data-task-domain={d.id}>
+                  <h2 className="mx-1 flex h-heading items-end gap-1 px-1 pb-1 text-small font-semibold text-text3">
+                    <span className="min-w-0 truncate">{d.name}</span>
+                    <span aria-hidden="true" className="mb-tight h-px min-w-1 flex-1 self-center bg-hair" />
+                  </h2>
+                  <TaskList tasks={mine} label={d.name} />
+                </section>
+              )
+            );
+          })
+        ) : (
+          <TaskList tasks={tasks} label={t("tasks.title")} />
+        )}
       </div>
     </>
+  );
+}
+
+function TaskList({ tasks, label }: { tasks: Task[]; label: string }) {
+  return (
+    <ul aria-label={label} className="m-0 flex list-none flex-col p-0">
+      {tasks.map((task) => (
+        <li key={task.id} className="flex">
+          <TaskRow task={task} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

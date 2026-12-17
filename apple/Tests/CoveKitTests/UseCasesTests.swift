@@ -141,16 +141,10 @@ struct UseCasesTests {
             }
 
             struct Input: Decodable {
-                let filterDomain: String?
                 let domains: [DomainInput]
                 let devices: [DeviceInput]
                 let workspaces: [WorkspaceInput]
                 let sessions: [SessionInput]
-
-                enum CodingKeys: String, CodingKey {
-                    case filterDomain = "filter_domain"
-                    case domains, devices, workspaces, sessions
-                }
             }
 
             struct ExpectedBranch: Decodable {
@@ -158,13 +152,11 @@ struct UseCasesTests {
                 let branch: String
                 let sessionIDs: [String]
                 let leadSessionID: String?
-                let defaultExpanded: Bool
 
                 enum CodingKeys: String, CodingKey {
                     case worktree, branch
                     case sessionIDs = "session_ids"
                     case leadSessionID = "lead_session_id"
-                    case defaultExpanded = "default_expanded"
                 }
             }
 
@@ -245,7 +237,6 @@ struct UseCasesTests {
                     title: s.id,
                     agent: "agent",
                     dotState: dot,
-                    lastKnownDotState: lastKnown,
                     openedAt: s.openedAt,
                     archivedAt: s.archivedAt,
                     since: s.since,
@@ -253,11 +244,7 @@ struct UseCasesTests {
                 )
             }
 
-            let tree = SessionTreeBuilder.build(
-                sessions: sessions,
-                worktrees: worktrees,
-                filterDomainID: testCase.input.filterDomain
-            )
+            let tree = SessionTreeBuilder.build(sessions: sessions, worktrees: worktrees)
 
             #expect(
                 tree.archived.map(\.scopedID.sessionID) == testCase.expected.archivedIDs,
@@ -280,7 +267,6 @@ struct UseCasesTests {
                     #expect(actualBranch.branch == expectedBranch.branch)
                     #expect(actualBranch.sessions.map(\.scopedID.sessionID) == expectedBranch.sessionIDs)
                     #expect(actualBranch.leadSession?.scopedID.sessionID == expectedBranch.leadSessionID)
-                    #expect(actualBranch.defaultExpanded == expectedBranch.defaultExpanded)
                 }
             }
         }

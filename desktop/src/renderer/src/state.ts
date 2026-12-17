@@ -12,9 +12,12 @@ export type Reader = { kind: "plan"; id: string; anchor?: string } | { kind: "ag
 
 /**
  * Where “New Session” was started from (components §11 “Defaults”): a branch row, a project's title, a session's “New Session Here”;
- * null: the sidebar's “New Session” or ⌘N.
+ * null: the sidebar's “New Session” or ⌘N. `agent`: the agent it starts with (Terminal, when “Open Terminal Here” could not start one).
  */
-export type NewFrom = { kind: "branch"; key: string } | { kind: "project"; machine: string; repo: string; project?: string | undefined } | { kind: "session"; id: string };
+export type NewFrom =
+  | { kind: "branch"; key: string; agent?: Agent | undefined }
+  | { kind: "project"; machine: string; repo: string; project?: string | undefined; agent?: Agent | undefined }
+  | { kind: "session"; id: string };
 
 /** `seq`: one more each time the page is opened, so opening it again starts it over. */
 export type Detail = { kind: "empty" } | { kind: "session"; id: string; face: "chat" | "terminal" } | { kind: "new"; from: NewFrom | null; seq: number };
@@ -50,7 +53,6 @@ export interface ActionRecord {
     | "answer"
     | "rewind"
     | "fork"
-    | "profile"
     | "resend"
     | "delete_unsent"
     | "import_project"
@@ -113,10 +115,9 @@ export interface ActionRecord {
   files?: "restore" | "keep";
   /** answer to a form: the values sent, secrets masked. */
   values?: Record<string, unknown>;
-  /** profile and the device module: which domain, and for a profile what changed (`profile/update`, modules §3“Account”). */
+  /** The device module's: which domain, and a new name. */
   domain?: string;
   name?: string;
-  photo?: "set" | "removed";
   /** The model services' (modules §4“Model Services”): which provider, which of its models. */
   provider?: string;
   model?: string;
@@ -144,8 +145,8 @@ export type SidebarMode = "docked" | "rail" | "overlay";
  */
 export type Module = "sessions" | "tasks" | "devices" | "settings";
 
-/** Settings: four groups, Account (your profile in the current domain) first (modules §3). */
-export const SETTINGS_GROUPS = ["account", "general", "notifications", "about"] as const;
+/** Settings: three groups, all about this app (modules §3). */
+export const SETTINGS_GROUPS = ["general", "notifications", "about"] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
 /** A card's second layer in the device module's drawer (modules §4): one category of its settings. */
@@ -166,17 +167,6 @@ export type ConnectionScenario = "sample" | "machine" | "hub" | "restart";
 /** Dev panel width presets; "auto" fills the window. */
 export const WIDTHS = ["auto", 1280, 900, 680, 400] as const;
 export type Width = (typeof WIDTHS)[number];
-
-/**
- * What a domain looked like when the window left it (modules §1“Domain”): switching back finds the same
- * session, or the new-session page.
- */
-export interface DomainMemory {
-  archiveOpen: boolean;
-  detail: Detail;
-  cursor: string | null;
-  reader: Reader | null;
-}
 
 export type Layout = Pick<State, "frameWidth" | "tier" | "sidebar" | "sidebarWidth">;
 
@@ -209,13 +199,12 @@ export interface RemovalFailure {
 export interface State {
   module: Module;
   /**
-   * The domain the window shows (modules §1“Domain”): sessions, tasks, the rail's dots and the avatar are all
-   * this one's. Null only with no domain at all: the sample starts on its first one, and in the App the
-   * hub data sets it as soon as a domain is there (data/screens.ts).
+   * The domain the window works in (modules §1 “Domains”): the one of the session or new-session page on screen, of the
+   * task or device last opened. The new-session page from “New Session” starts in it and a new task goes in it; the
+   * session list and the rail show every domain regardless. Null only with no domain at all: the sample starts on its
+   * first one, and in the App the hub data sets it as soon as a domain is there (data/screens.ts).
    */
   domain: string | null;
-  /** Each domain's view as the window left it, for switching back. */
-  remembered: Record<string, DomainMemory>;
   settingsGroup: SettingsGroup;
   /** The device module's drawer; closed when the window goes over to another domain. */
   drawer: Drawer | null;
@@ -249,11 +238,11 @@ export interface State {
   accent: Accent;
   dataset: Dataset;
   snap: Snapshot;
-  /** Only the user's choices; branches without one follow `defaultExpanded`. */
+  /** The user's folds of Pinned, domains, devices and repositories (`navRows` keys): a missing key is open. */
   expanded: Record<string, boolean>;
   archiveOpen: boolean;
   query: string;
-  /** Keyboard cursor: a row key from `visibleRows`. */
+  /** Keyboard cursor: a row key from `navRows`. */
   cursor: string | null;
   detail: Detail;
   renaming: string | null;
@@ -289,12 +278,10 @@ export interface Actions {
   setModule(module: Module): void;
   openSettings(group?: SettingsGroup): void;
   setSettingsGroup(group: SettingsGroup): void;
-  /** The device module, with its drawer showing `drawer` (null: closed). */
-  openDrawer(drawer: Drawer | null): void;
-  /** Switch to a domain (the rail's domain mark, ⌃⌘1–⌃⌘9, a notification): show cached lists immediately. */
+  /** The device module, with its drawer showing `drawer` (null: closed); `domain`: the card's, the window then works in it. */
+  openDrawer(drawer: Drawer | null, domain?: string): void;
+  /** The domain the window works in changes (a session, task or device of another domain opened); a device drawer of the one it leaves closes. */
   setDomain(domain: string): void;
-  /** Account: your name or photo in the current domain changed (one `profile/update`). */
-  updateProfile(change: { name: string } | { photo: string | null }): void;
   setFirst(first: boolean): void;
   setConnection(which: ConnectionScenario): void;
   /**
@@ -377,7 +364,6 @@ export type Fresh = Pick<
   | "backTo"
   | "connection"
   | "domain"
-  | "remembered"
   | "drawer"
 >;
 

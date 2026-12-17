@@ -49,7 +49,7 @@ export function DevPanel() {
     if (last) s.simulate(last.session.id, "asking");
   };
   // The desktop system notification for the first session waiting on you (drawn here; the app hands it to the OS),
-  // or for one in another domain: clicking it switches there first (components §13).
+  // or for one in another domain than the one the window works in: clicking it opens it there (components §13).
   const notify = (elsewhere: boolean) => {
     const waiting = s.snap.sessions.find((x) => attentionOf(x) === "needs_you" && connectionOf(s.snap, x.machine) === "online" && (domainOfSession(s.snap, x.id) !== s.domain) === elsewhere);
     if (waiting) useNotice.getState().show(waiting.id);

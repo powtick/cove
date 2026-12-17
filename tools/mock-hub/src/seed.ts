@@ -1057,7 +1057,6 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     setupDone: true,
     ...(options.persistDir === undefined ? {} : { persistDir: options.persistDir }),
     domain,
-    profile: { name: "Alex" },
     pairingCodes: new Map([
       [MOCK_DEFAULTS.pairingCode, { code: MOCK_DEFAULTS.pairingCode, expiresAtMs: t0 + PAIRING_CODE_TTL_MS, used: false }],
       [MOCK_DEFAULTS.secondPairingCode, { code: MOCK_DEFAULTS.secondPairingCode, expiresAtMs: t0 + PAIRING_CODE_TTL_MS, used: false }],

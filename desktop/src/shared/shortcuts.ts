@@ -95,23 +95,3 @@ export function shortcutLabel(command: Command, where: { host: Host; os: "mac" |
 }
 
 export const COMMANDS = Object.keys(SHORTCUTS) as Command[];
-
-/** The parts of a key press the domain keys read (a KeyboardEvent has them). */
-export interface KeyPress {
-  code: string;
-  ctrlKey: boolean;
-  metaKey: boolean;
-  altKey: boolean;
-  shiftKey: boolean;
-}
-
-/**
- * ⌃⌘1–⌃⌘9 on a Mac (flows “Key handling”, modules §1“Domain”): the n-th domain in the order joined; null for any
- * other key. Not in the shortcut table: which domain a key means depends on the domains you are in, and
- * ⌃⌘ keeps clear of ⌘1–⌘3 (modules), ⌥⌘1/⌥⌘2 (faces) and the system's ⇧⌘3–⇧⌘5.
- */
-export function domainKeyOf(event: KeyPress, os: "mac" | "other"): number | null {
-  if (os !== "mac" || !event.ctrlKey || !event.metaKey || event.altKey || event.shiftKey) return null;
-  const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
-  return digit ? Number(digit) : null;
-}

@@ -71,12 +71,13 @@ public final class NewSessionModel {
         failure = nil
     }
 
-    /// The session last looked at, else the one at the top of the list, else just the domain on screen.
+    /// The session last looked at in the domain the app works in, else that domain's first session, else just the
+    /// domain: the list shows every domain, the general New Session stays in this one.
     private func homeStart() -> (domainID: String?, session: ScopedSessionID?) {
         if let last = store.lastViewedSessionID, store.domain(id: last.domainID)?.sessions[last.sessionID] != nil {
             return (last.domainID, last)
         }
-        let repositories = store.mergedSessionTree().repositories
+        let repositories = store.mergedSessionTree().repositories.filter { $0.domainID == store.selectedDomainID }
         if let top = repositories.lazy.flatMap(\.branches).first(where: { !$0.sessions.isEmpty })?.sessions.first {
             return (top.scopedID.domainID, top.scopedID)
         }

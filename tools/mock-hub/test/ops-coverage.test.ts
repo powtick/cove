@@ -177,9 +177,6 @@ describe("mock-hub complete OPS coverage", () => {
 
     // 1. Domain & connection settings
     const domRes = callOk<{ domain: { hub_id: string; addrs: string[]; fingerprint: string; settings: { connection: { version: number; value: Record<string, unknown> } } } }>("domain/get", {});
-    callOk("profile/get", {});
-    callOk("profile/update", { field: "name", name: "Alex Lee" });
-    callErr("profile/update", { field: "name", name: " " }, "invalid_params");
     callOk("domain/rename", { name: "Harbor Lab" });
     callOk("domain/update_settings", {
       key: "connection",

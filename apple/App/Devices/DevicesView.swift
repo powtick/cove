@@ -1,7 +1,8 @@
 import CoveKit
 import SwiftUI
 
-/// Devices module screen displaying one domain's vertical mobile topology (`design/modules.md` §4).
+/// Devices module screen: every joined domain's vertical mobile topology, one under another (`design/modules.md` §4),
+/// and Join Domain last.
 ///
 /// Switches `device_resources` to `live: true` (5s sampling) while mounted and back to `live: false` (60s) on exit.
 struct DevicesView: View {
@@ -9,116 +10,116 @@ struct DevicesView: View {
     let onJoinDomain: (() -> Void)?
 
     @State private var showJoinDomain = false
-    @State private var addingNode = false
-    @State private var pairingClient = false
+    @State private var addingNodeIn: String?
+    @State private var pairingClientIn: String?
 
     var body: some View {
-        Group {
-            if let domain = coordinator.appStore.currentDomain {
-                domainTopologyList(domain)
-                    .navigationDestination(isPresented: $addingNode) {
-                        AddNodeView(coordinator: coordinator, domain: domain)
-                    }
-                    .navigationDestination(isPresented: $pairingClient) {
-                        PairClientView(coordinator: coordinator, domain: domain)
-                    }
+        List {
+            ForEach(coordinator.appStore.domains) { domain in
+                domainSections(domain)
             }
-        }
-        .navigationTitle("Devices")
-        .navigationBarTitleDisplayMode(.inline)
-        // Only the regular-width detail stack pushes here. The compact root owns Join across domain changes.
-        .navigationDestination(isPresented: $showJoinDomain) {
-            ConnectDomainView(coordinator: coordinator, showsBrand: false) { _ in showJoinDomain = false }
-        }
-    }
-
-    private func domainTopologyList(_ domain: DomainModel) -> some View {
-        let topology = DeviceTopology(devices: Array(domain.devices.values))
-        let joinDomain = onJoinDomain ?? { showJoinDomain = true }
-        return List {
-            if let notice = domain.domainNotice {
-                Section {
-                    DomainNoticeBannerView(
-                        domainName: domain.record.name,
-                        notice: notice,
-                        onRetry: { Task { await coordinator.retryDomain(id: domain.id) } },
-                        onPairAgain: joinDomain,
-                        onUpdateApp: coordinator.appUpdate.state.showsAboutAction
-                            ? { coordinator.requestAppUpdate() } : nil
-                    )
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-            }
-
             Section {
-                NavigationLink {
-                    HubDetailView(coordinator: coordinator, domain: domain)
-                } label: {
-                    hubCardRow(domain: domain, hubDevice: topology.hub)
-                }
-                .opacity(domain.isReachable ? 1 : CoveTheme.Opacity.idle)
-            }
-
-            topologyConnectorRow(connected: domain.isReachable)
-
-            Section {
-                if topology.nodes.isEmpty {
-                    Text("No nodes connected")
-                        .font(CoveTheme.Typography.subheadline)
-                        .foregroundStyle(CoveTheme.Colors.text3)
-                } else {
-                    ForEach(topology.nodes, id: \.id) { device in
-                        NavigationLink {
-                            NodeDetailView(coordinator: coordinator, domain: domain, deviceID: device.id)
-                        } label: {
-                            nodeCardRow(domain: domain, device: device)
-                        }
-                        .opacity((domain.isReachable && device.nodeOnline) ? 1 : CoveTheme.Opacity.idle)
-                    }
-                }
-            } header: {
-                roleHeader("Nodes (\(topology.nodes.count))", action: "Add Node", enabled: domain.isReachable) {
-                    addingNode = true
-                }
-            }
-
-            topologyConnectorRow(connected: domain.isReachable)
-
-            Section {
-                if topology.clients.isEmpty {
-                    Text("No clients paired")
-                        .font(CoveTheme.Typography.subheadline)
-                        .foregroundStyle(CoveTheme.Colors.text3)
-                } else {
-                    ForEach(topology.clients, id: \.client.id) { pair in
-                        NavigationLink {
-                            ClientDetailView(
-                                coordinator: coordinator,
-                                domain: domain,
-                                deviceID: pair.device.id,
-                                clientID: pair.client.id
-                            )
-                        } label: {
-                            clientCardRow(device: pair.device, client: pair.client)
-                        }
-                        .opacity(domain.isReachable ? 1 : CoveTheme.Opacity.idle)
-                    }
-                }
-            } header: {
-                roleHeader("Clients (\(topology.clients.count))", action: "Pair Client", enabled: domain.isReachable) {
-                    pairingClient = true
-                }
-            }
-            if !coordinator.appStore.isMultiDomain {
-                Section {
-                    Button("Join Domain", action: joinDomain)
-                }
+                Button("Join Domain", action: onJoinDomain ?? { showJoinDomain = true })
             }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(CoveTheme.Colors.win)
+        .navigationDestination(item: $addingNodeIn) { id in
+            if let domain = coordinator.appStore.domain(id: id) {
+                AddNodeView(coordinator: coordinator, domain: domain)
+            }
+        }
+        .navigationDestination(item: $pairingClientIn) { id in
+            if let domain = coordinator.appStore.domain(id: id) {
+                PairClientView(coordinator: coordinator, domain: domain)
+            }
+        }
+        .navigationTitle("Devices")
+        .navigationBarTitleDisplayMode(.inline)
+        // Only the regular-width detail stack pushes here. The compact root owns Join.
+        .navigationDestination(isPresented: $showJoinDomain) {
+            ConnectDomainView(coordinator: coordinator, showsBrand: false) { _ in showJoinDomain = false }
+        }
+    }
+
+    @ViewBuilder private func domainSections(_ domain: DomainModel) -> some View {
+        let topology = DeviceTopology(devices: Array(domain.devices.values))
+        let joinDomain = onJoinDomain ?? { showJoinDomain = true }
+        if let notice = domain.domainNotice {
+            Section {
+                DomainNoticeBannerView(
+                    domainName: domain.record.name,
+                    notice: notice,
+                    onRetry: { Task { await coordinator.retryDomain(id: domain.id) } },
+                    onPairAgain: joinDomain,
+                    onUpdateApp: coordinator.appUpdate.state.showsAboutAction
+                        ? { coordinator.requestAppUpdate() } : nil
+                )
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+        }
+
+        Section {
+            NavigationLink {
+                HubDetailView(coordinator: coordinator, domain: domain)
+            } label: {
+                hubCardRow(domain: domain, hubDevice: topology.hub)
+            }
+            .opacity(domain.isReachable ? 1 : CoveTheme.Opacity.idle)
+        }
+
+        topologyConnectorRow(connected: domain.isReachable)
+
+        Section {
+            if topology.nodes.isEmpty {
+                Text("No nodes connected")
+                    .font(CoveTheme.Typography.subheadline)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+            } else {
+                ForEach(topology.nodes, id: \.id) { device in
+                    NavigationLink {
+                        NodeDetailView(coordinator: coordinator, domain: domain, deviceID: device.id)
+                    } label: {
+                        nodeCardRow(domain: domain, device: device)
+                    }
+                    .opacity((domain.isReachable && device.nodeOnline) ? 1 : CoveTheme.Opacity.idle)
+                }
+            }
+        } header: {
+            roleHeader("Nodes (\(topology.nodes.count))", action: "Add Node", enabled: domain.isReachable) {
+                addingNodeIn = domain.id
+            }
+        }
+
+        topologyConnectorRow(connected: domain.isReachable)
+
+        Section {
+            if topology.clients.isEmpty {
+                Text("No clients paired")
+                    .font(CoveTheme.Typography.subheadline)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+            } else {
+                ForEach(topology.clients, id: \.client.id) { pair in
+                    NavigationLink {
+                        ClientDetailView(
+                            coordinator: coordinator,
+                            domain: domain,
+                            deviceID: pair.device.id,
+                            clientID: pair.client.id
+                        )
+                    } label: {
+                        clientCardRow(device: pair.device, client: pair.client)
+                    }
+                    .opacity(domain.isReachable ? 1 : CoveTheme.Opacity.idle)
+                }
+            }
+        } header: {
+            roleHeader("Clients (\(topology.clients.count))", action: "Pair Client", enabled: domain.isReachable) {
+                pairingClientIn = domain.id
+            }
+        }
     }
 
     private func hubCardRow(domain: DomainModel, hubDevice: Device?) -> some View {

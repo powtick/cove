@@ -118,9 +118,11 @@ function hubState(entry: DomainEntry): NonNullable<Snapshot["domains"][number]["
   return entry.ready ? null : "unreachable";
 }
 
-/** The devices of a domain that run sessions (its nodes). */
+/** The devices of a domain that run sessions (its nodes), with what their hardware mark is drawn from. */
 function machinesOf(hubId: string, devices: readonly Device[]): Snapshot["machines"] {
-  return devices.flatMap((d) => (d.node ? [{ id: scoped(hubId, d.id), domain: hubId, name: d.name, ...(d.node.online ? {} : { status: "offline" as const }) }] : []));
+  return devices.flatMap((d) =>
+    d.node ? [{ id: scoped(hubId, d.id), domain: hubId, name: d.name, platform: d.platform, ...(d.model ? { model: d.model } : {}), ...(d.node.online ? {} : { status: "offline" as const }) }] : [],
+  );
 }
 
 /**

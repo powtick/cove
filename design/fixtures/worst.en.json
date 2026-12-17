@@ -4,110 +4,90 @@
   "domains": [
     {
       "id": "studio",
-      "name": "Studio",
-      "profile": {
-        "name": "Mira from the cabin in the woods (the Mac mini that is only on at weekends)"
-      }
+      "name": "Studio"
     },
     {
       "id": "lab",
-      "name": "Remote Build and Benchmark Cluster Lab",
-      "profile": {
-        "name": "mchen",
-        "photo": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23C9D6EA'/><circle cx='46' cy='18' r='8' fill='%23F2C46D'/><path d='M0 50 L20 26 L34 42 L44 32 L64 52 V64 H0Z' fill='%235B6B8C'/><path d='M0 58 L16 44 L30 56 L46 46 L64 60 V64 H0Z' fill='%233E4A66'/><path d='M20 26 L25 32 L22 31 L18 34 L15 32Z' fill='%23FFFFFF'/></svg>"
-      }
+      "name": "Remote Build and Benchmark Cluster Lab"
     },
     {
       "id": "home",
-      "name": "Home",
-      "profile": {
-        "name": "mira"
-      }
+      "name": "Home"
     },
     {
       "id": "office",
-      "name": "Studio B",
-      "profile": {
-        "name": "Mira Chen"
-      }
+      "name": "Studio B"
     },
     {
       "id": "nas",
       "name": "NAS",
-      "profile": {
-        "name": "admin"
-      },
       "hub": "unreachable"
     },
     {
       "id": "cloud",
       "name": "Cloud staging environment for pre-release testing (only on in release week)",
-      "profile": {
-        "name": "mira"
-      },
       "hub": "client_outdated"
     },
     {
       "id": "gpu",
-      "name": "GPU training room",
-      "profile": {
-        "name": "mira"
-      }
+      "name": "GPU training room"
     },
     {
       "id": "pi",
       "name": "Raspberry Pi",
-      "profile": {
-        "name": "pi"
-      },
       "hub": "hub_outdated"
     },
     {
       "id": "edge",
-      "name": "Edge nodes",
-      "profile": {
-        "name": "mira"
-      }
+      "name": "Edge nodes"
     }
   ],
   "machines": [
     {
       "id": "m1",
+      "platform": "macos",
       "domain": "studio",
       "name": "Mac mini"
     },
     {
       "id": "m2",
+      "platform": "linux",
       "domain": "studio",
       "name": "build-server-with-a-really-long-hostname-07.internal.example"
     },
     {
       "id": "m3",
+      "platform": "macos",
       "domain": "lab",
       "name": "Mac Studio"
     },
     {
       "id": "w-home",
+      "platform": "macos",
       "domain": "home",
       "name": "iMac"
     },
     {
       "id": "w-gpu",
+      "platform": "linux",
       "domain": "gpu",
       "name": "gpu-trainer-01"
     },
     {
       "id": "w-edge",
+      "platform": "linux",
       "domain": "edge",
       "name": "edge-gateway"
     },
     {
       "id": "w-cloud",
+      "platform": "linux",
       "domain": "cloud",
       "name": "staging-runner"
     },
     {
       "id": "w-pi",
+      "platform": "linux",
       "domain": "pi",
       "name": "raspberrypi"
     }

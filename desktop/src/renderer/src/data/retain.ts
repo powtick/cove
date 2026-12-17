@@ -45,7 +45,6 @@ export function isCloseConfirmed(hub: HubData, snap: Snapshot, id: string): bool
 
 export interface CloseReconcile {
   readonly closing: State["closing"];
-  readonly remembered: State["remembered"];
   readonly settledUnknowns: readonly string[];
   readonly detail?: Detail;
   readonly page?: State["page"];
@@ -58,63 +57,43 @@ export interface CloseReconcile {
  * hub session list so the detail view and selection leave in the exact same update as the row.
  * Archived sessions opened from history are not tracked here and stay open.
  */
-export function reconcileClosings(
-  state: Pick<State, "closing" | "detail" | "page" | "reader" | "cursor" | "remembered">,
-  hub: HubData,
-  snap: Snapshot,
-  unknownCloses: readonly string[] = [],
-): CloseReconcile {
+export function reconcileClosings(state: Pick<State, "closing" | "detail" | "page" | "reader" | "cursor">, hub: HubData, snap: Snapshot, unknownCloses: readonly string[] = []): CloseReconcile {
   const pendingIds = Object.keys(state.closing);
   const candidates = unknownCloses.length ? [...new Set([...pendingIds, ...unknownCloses])] : pendingIds;
-  if (!candidates.length) return { closing: state.closing, remembered: state.remembered, settledUnknowns: [] };
+  if (!candidates.length) return { closing: state.closing, settledUnknowns: [] };
 
   const confirmed = new Set(candidates.filter((id) => isCloseConfirmed(hub, snap, id)));
-  if (!confirmed.size) return { closing: state.closing, remembered: state.remembered, settledUnknowns: [] };
+  if (!confirmed.size) return { closing: state.closing, settledUnknowns: [] };
 
   const closing = Object.fromEntries(Object.entries(state.closing).filter(([id]) => !confirmed.has(id)));
   const settledUnknowns = unknownCloses.filter((id) => confirmed.has(id));
-
-  let remembered = state.remembered;
-  for (const [hubId, mem] of Object.entries(state.remembered)) {
-    if (mem.detail.kind === "session" && confirmed.has(mem.detail.id)) {
-      if (remembered === state.remembered) remembered = { ...state.remembered };
-      remembered[hubId] = {
-        ...mem,
-        detail: { kind: "empty" },
-        cursor: mem.cursor === `s:${mem.detail.id}` ? null : mem.cursor,
-        reader: null,
-      };
-    }
-  }
 
   const closedCurrent = state.detail.kind === "session" && confirmed.has(state.detail.id);
   const closedCursor = Boolean(state.cursor?.startsWith("s:") && confirmed.has(state.cursor.slice(2)));
   return {
     closing,
-    remembered,
     settledUnknowns,
     ...(closedCurrent ? { detail: { kind: "empty" as const }, page: "list" as const, reader: null } : {}),
     ...(closedCursor ? { cursor: null } : {}),
   };
 }
 
-export function applyCloseReconcile(state: Pick<State, "remembered">, closed: CloseReconcile): Partial<Pick<State, "closing" | "remembered" | "detail" | "page" | "reader" | "cursor">> {
+export function applyCloseReconcile(closed: CloseReconcile): Partial<Pick<State, "closing" | "detail" | "page" | "reader" | "cursor">> {
   return {
     closing: closed.closing,
-    ...(closed.remembered === state.remembered ? {} : { remembered: closed.remembered }),
     ...(closed.detail === undefined ? {} : { detail: closed.detail, ...(closed.page === undefined ? {} : { page: closed.page }), reader: null }),
     ...(closed.cursor === undefined ? {} : { cursor: closed.cursor }),
   };
 }
 
 /** A revoked hub can be paired again. None of its old view, panels, or jump targets should reappear. */
-export function withoutDomain(state: Pick<State, "remembered" | "readers" | "receipts" | "expanded" | "trail" | "retraced" | "backTo" | "closing">, hubId: string) {
+export function withoutDomain(state: Pick<State, "readers" | "receipts" | "expanded" | "trail" | "retraced" | "backTo" | "closing">, hubId: string) {
   const prefix = scoped(hubId, "");
-  const { [hubId]: _left, ...remembered } = state.remembered;
-  const keep = <T>(items: Record<string, T>) => Object.fromEntries(Object.entries(items).filter(([key]) => !key.startsWith(prefix) && !key.startsWith(`g:${prefix}`)));
+  const folds = [`d:${hubId}`];
+  const keep = <T>(items: Record<string, T>) =>
+    Object.fromEntries(Object.entries(items).filter(([key]) => !key.startsWith(prefix) && !["g:", "n:", "b:"].some((p) => key.startsWith(p + prefix)) && !folds.includes(key)));
   const keptJump = ({ from, to }: State["trail"][number]) => !from.startsWith(prefix) && !to.startsWith(prefix);
   return {
-    remembered,
     readers: keep(state.readers),
     receipts: keep(state.receipts),
     expanded: keep(state.expanded),

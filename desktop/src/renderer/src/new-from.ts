@@ -13,12 +13,13 @@ export function startFrom(snap: Snapshot, from: NewFrom | null, last: string | n
     const s = snap.sessions.find((x) => x.id === from.id);
     if (s) return { target: { machine: s.machine, repo: s.repo, branch: s.branch, ...(s.project !== undefined ? { project: s.project } : {}) }, agent: s.agent };
   }
+  const agent = from && from.kind !== "session" && from.agent ? { agent: from.agent } : {};
   if (from?.kind === "project") {
     const target = { machine: from.machine, repo: from.repo, branch: "", ...(from.project ? { project: from.project } : {}) };
     const project = projectOf(snap, target);
-    return { target: project ? mainTarget(snap, project) : target };
+    return { target: project ? mainTarget(snap, project) : target, ...agent };
   }
-  return { target: startTarget(snap, from?.kind === "branch" ? from.key : null, last) };
+  return { target: startTarget(snap, from?.kind === "branch" ? from.key : null, last), ...agent };
 }
 
 /**
@@ -44,6 +45,13 @@ export function settled(snap: Snapshot, from: NewFrom | null, last: string | nul
   if (session !== null && !snap.sessions.some((s) => s.id === session)) return false;
   if (from?.kind === "branch" && !snap.worktrees.some((w) => branchKey(w) === from.key)) return false;
   return placed(snap, target);
+}
+
+/** The domain a new session from a place starts in (the window then works in it); null from the sidebar's “New Session”. */
+export function domainFrom(snap: Snapshot, from: NewFrom | null): string | null {
+  if (!from) return null;
+  const { target } = startFrom(snap, from, null);
+  return snap.machines.find((m) => m.id === target.machine)?.domain ?? null;
 }
 
 /** The session last looked at, from the store's cursor (`s:<id>`). */

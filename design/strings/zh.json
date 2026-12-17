@@ -9,6 +9,13 @@
     "afterAnswer": "这条会排在回答之后发出"
   },
   "sidebar": {
+    "pinned": "置顶",
+    "mainCheckout": "主工作目录",
+    "worktree": "工作树",
+    "moved": "{name}，第 {n} 项，共 {count} 项",
+    "pinnedNow": "{name}，已置顶",
+    "unpinnedNow": "{name}，已取消置顶",
+    "placeHint": "显示所在位置，可在此新建会话",
     "new": "新会话",
     "search": "搜索",
     "archive": "归档",
@@ -24,6 +31,9 @@
     "loading": "正在加载"
   },
   "menu": {
+    "pin": "置顶仓库",
+    "unpin": "取消置顶",
+    "terminalHere": "在此处打开终端",
     "files": "文件",
     "rename": "重命名",
     "close": "关闭",
@@ -287,10 +297,8 @@
   },
   "mobile": {
     "title": "会话",
-    "more": "更多",
     "machines": "设备",
     "settings": "设置",
-    "new": "新建",
     "back": "返回",
     "device": "iPhone",
     "tasks": "定时任务",
@@ -327,12 +335,13 @@
     }
   },
   "a11y": {
+    "collapsed": "{name}，已收起",
+    "expanded": "{name}，已展开",
     "session": "{title}，{agent}，{state}",
-    "branchCollapsed": "{branch}，已收起",
-    "branchExpanded": "{branch}，已展开",
     "close": "关闭",
     "restore": "恢复",
-    "place": "{domain} · {machine}"
+    "place": "{domain} · {machine}",
+    "detail": "{name}，{detail}"
   },
   "dev": {
     "panel": "开发面板",
@@ -430,14 +439,6 @@
     "labelWith": "{name}，{state}",
     "taskFailed": "有任务运行失败",
     "modules": "模块",
-    "domainNamed": "域，{name}",
-    "othersNeedYou": "别的域有待处理",
-    "othersError": "别的域出错",
-    "domainStates": {
-      "needs_you": "有会话待处理",
-      "error": "出错",
-      "offline": "用不了"
-    },
     "devices": "设备"
   },
   "tasks": {
@@ -536,7 +537,6 @@
     "title": "设置",
     "close": "关闭",
     "groups": {
-      "account": "账号",
       "general": "通用",
       "notifications": "通知",
       "about": "关于"
@@ -992,16 +992,6 @@
     "whole": "全文",
     "in": "在 {where} 里",
     "noHits": "没有结果"
-  },
-  "account": {
-    "name": "名字",
-    "avatar": "头像",
-    "choosePicture": "选择图片…",
-    "removePicture": "移除图片",
-    "choosePhoto": "选择照片",
-    "takePhoto": "拍照",
-    "removePhoto": "移除照片",
-    "you": "你"
   },
   "files": {
     "title": "文件",

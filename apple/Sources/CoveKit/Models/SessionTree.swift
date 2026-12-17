@@ -22,23 +22,13 @@ public enum SessionTreeBuilder {
     public static func build(
         sessions: [SessionListEntry],
         worktrees: [WorktreeListEntry] = [],
-        filterDomainID: String? = nil,
         retainedInPlace: Set<ScopedSessionID> = []
     ) -> MergedSessionTree {
-        let filteredSessions =
-            filterDomainID.map { domainID in
-                sessions.filter { $0.scopedID.domainID == domainID }
-            } ?? sessions
-
-        let filteredWorktrees =
-            filterDomainID.map { domainID in
-                worktrees.filter { $0.domainID == domainID }
-            } ?? worktrees
 
         var active: [SessionListEntry] = []
         var archived: [SessionListEntry] = []
 
-        for entry in filteredSessions {
+        for entry in sessions {
             if entry.archivedAt != nil, !retainedInPlace.contains(entry.scopedID) {
                 archived.append(entry)
             } else {
@@ -50,7 +40,7 @@ public enum SessionTreeBuilder {
         archived.sort(by: compareArchived)
 
         var worktreeIDByBranch: [RepoKey: [String: String]] = [:]
-        for worktree in filteredWorktrees {
+        for worktree in worktrees {
             let repoKey = RepoKey(
                 domainID: worktree.domainID,
                 deviceID: worktree.deviceID,
@@ -104,7 +94,7 @@ public enum SessionTreeBuilder {
             branchMeta[branchKey]?.sessions.append(session)
         }
 
-        for worktree in filteredWorktrees {
+        for worktree in worktrees {
             let repoKey = RepoKey(
                 domainID: worktree.domainID,
                 deviceID: worktree.deviceID,

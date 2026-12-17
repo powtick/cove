@@ -32,12 +32,12 @@ RAIL = """(() => {
 
 # The graph as laid out: where each card sits against the hub, the column heads, the wires, logos and resources.
 GRAPH = """(() => {
-  const t = document.querySelector('[data-topology]');
+  const t = __frame().querySelector('[data-topology]');
   const hub = t.querySelector('[data-role="hub"]').getBoundingClientRect();
   const cards = [...t.querySelectorAll('[data-card]')];
   const own = (e) => e?.textContent.replace(/\\s+/g, ' ').trim() ?? null;
   return {
-    title: own(document.querySelector('[data-frame-head] h1')),
+    title: own(__frame().querySelector('[data-frame-head] h1')),
     left: cards.filter((c) => c.getBoundingClientRect().right <= hub.left).map((c) => c.dataset.card),
     right: cards.filter((c) => c.getBoundingClientRect().left >= hub.right).map((c) => c.dataset.card),
     heads: [...t.querySelectorAll('[data-column]')].map((c) => [c.dataset.column, own(c.querySelector('h3')), own(c.querySelector('[data-column-add] button'))]),
@@ -51,7 +51,7 @@ GRAPH = """(() => {
 # Every place on the canvas and the drawer, measured.
 LAYOUT = """(() => {
   const main = document.querySelector('[data-module="devices"]'), drawer = document.querySelector('[data-drawer]');
-  const t = document.querySelector('[data-topology]'), scroller = main.querySelector('.overflow-auto');
+  const t = __frame().querySelector('[data-topology]'), scroller = main.querySelector('.overflow-auto');
   const box = (e) => e?.getBoundingClientRect() ?? null;
   const hub = t && box(t.querySelector('[data-role="hub"]'));
   const cards = t ? [...t.querySelectorAll('[data-card]:not([data-role="hub"])')].map(box) : [];
@@ -63,7 +63,7 @@ LAYOUT = """(() => {
     below: hub ? cards.every((c) => c.top >= hub.bottom - 1) : null, wires: t ? t.querySelectorAll('[data-wire]').length === cards.length : null };
 })()"""
 
-FOCUSED = "(() => { const a = document.activeElement; return a?.dataset.card ?? (a?.dataset.category ? `category:${a.dataset.category}` : a?.closest('[data-column-add]') ? `add:${a.closest('[data-column-add]').dataset.columnAdd}` : a?.closest('[data-join-domain]') ? 'join' : a?.matches('button:has([data-domain-mark=rail])') ? 'mark' : a?.textContent.trim() ?? null); })()"
+FOCUSED = "(() => { const a = document.activeElement; return a?.dataset.card ?? (a?.dataset.category ? `category:${a.dataset.category}` : a?.closest('[data-column-add]') ? `add:${a.closest('[data-column-add]').dataset.columnAdd}` : a?.closest('[data-join-domain]') ? 'join' : a?.textContent.trim() ?? null); })()"
 DRAWER = f"(() => {{ const d = {ST}.drawer; return d && (d.kind === 'card' ? `${{d.role}}:${{d.id}}${{d.page ? '/' + d.page : ''}}` : d.kind); }})()"
 CONFIRM = """(() => { const c = document.querySelector('[data-confirm]'); if (!c) return null;
   const err = getComputedStyle(document.documentElement).getPropertyValue('--color-err').trim();
@@ -71,14 +71,15 @@ CONFIRM = """(() => { const c = document.querySelector('[data-confirm]'); if (!c
   const buttons = [...c.querySelectorAll('button')];
   return { text: c.innerText.replace(/\\s+/g, ' ').trim(), focus: document.activeElement?.textContent.trim() ?? null,
     action: buttons.at(-1)?.textContent.trim() ?? null, red: getComputedStyle(buttons.at(-1)).backgroundColor === red }; })()"""
-# Any element in the device module drawn in the error colour (text, fill, background or stroke), meters left out.
+# Any element in the current domain's frame drawn in the error colour (text, fill, background or stroke), meters left out.
 RED = """(() => {
   const probe = document.createElement('i'); probe.style.color = 'var(--color-err)'; document.body.append(probe);
   const red = getComputedStyle(probe).color; probe.remove();
-  return [...document.querySelectorAll('[data-module="devices"] *')].filter((e) => !e.closest('[data-res-metric]') && e.getClientRects().length > 0)
+  return [...__frame().querySelectorAll('*')].filter((e) => !e.closest('[data-res-metric]') && e.getClientRects().length > 0)
     .filter((e) => { const cs = getComputedStyle(e); return [cs.color, cs.backgroundColor, cs.fill, cs.stroke].includes(red); }).length;
 })()"""
-LIT = "[...document.querySelectorAll('[data-card]')].filter((c) => c.dataset.lit === 'true').map((c) => c.dataset.card)"
+FRAME = "window.__frame = () => document.querySelector(`[data-domain-frame=\"${window.coveDebug.state().domain}\"]`)"
+LIT = "[...__frame().querySelectorAll('[data-card]')].filter((c) => c.dataset.lit === 'true').map((c) => c.dataset.card)"
 
 
 async def desktop(browser, base: str, ok) -> None:
@@ -89,6 +90,8 @@ async def desktop(browser, base: str, ok) -> None:
         if pg is not None:
             await pg.close()
         pg = await open_desktop(browser, base, query, width, height)
+        # Every domain's graph is on the canvas, one under another; a check reads the one the window works in.
+        await pg.evaluate(FRAME)
         await settled(pg)
 
     async def log(action):
@@ -126,23 +129,23 @@ async def desktop(browser, base: str, ok) -> None:
     async def answer(name):
         await button(name, "[data-confirm]")
 
-    # D83 “Devices” on the icon rail sits below scheduled tasks: ⌘3 switches there; no sidebar and no collapse-sidebar button, ⌘\ does nothing; it carries a red dot when a device in the current domain errors
+    # D83 “Devices” on the icon rail sits below scheduled tasks: ⌘3 switches there; no sidebar and no collapse-sidebar button, ⌘\ does nothing; it carries a red dot when a device in any joined domain errors
     await fresh()
     await pg.keyboard.press("Meta+Digit3")
     await settled(pg)
-    studio = await pg.evaluate(RAIL)
+    both = await pg.evaluate(RAIL)
     await pg.keyboard.press("Meta+Backslash")
     await settled(pg)
     folded = (await pg.evaluate(f"{ST}.sidebar"), await pg.evaluate(RAIL))
-    await pg.keyboard.press("Control+Meta+Digit2")
-    await settled(pg)
-    lab = await pg.evaluate(RAIL)
+    await fresh("module=devices&domains=1")
+    studio = await pg.evaluate(RAIL)
     ok(
-        "D83 “Devices” on the icon rail: ⌘3 enters the devices module, no sidebar and no collapse-sidebar button, ⌘\\ does nothing; 工坊 has no dot, 实验室 (backup failed, disk full) has a red dot and the screen reader reads “Devices error”",
-        studio["module"] == "devices" and studio["current"] == "page" and studio["navs"] == [] and not studio["fold"] and studio["dot"] is None
+        "D83 “Devices” on the icon rail: ⌘3 enters the devices module, no sidebar and no collapse-sidebar button, ⌘\\ does nothing; with 实验室 joined (backup failed, disk full) it has a red dot read “Devices error”, with only 工坊 no dot",
+        both["module"] == "devices" and both["current"] == "page" and both["navs"] == [] and not both["fold"]
+        and both["dot"] == "error" and "设备出错" in (both["label"] or "")
         and folded[0] == "docked" and folded[1]["navs"] == []
-        and lab["dot"] == "error" and "设备出错" in (lab["label"] or ""),
-        (studio, folded, lab),
+        and studio["dot"] is None,
+        (both, folded, studio),
     )
 
     # D84 the graph is drawn by connection: nodes in the left column, the hub in the middle, clients in the right, one line per card; column heads “Nodes 2 · Add” and “Clients 3 · Pair”; platform icons follow the device; resources only on online node cards
@@ -169,7 +172,7 @@ async def desktop(browser, base: str, ok) -> None:
     before = await pg.evaluate(LAYOUT)
     await pg.locator("[data-card='hub:mini']").click()
     await settled(pg)
-    opened = (await pg.evaluate(LAYOUT), await pg.evaluate(DRAWER), await pg.evaluate("document.querySelector('[data-card=\"hub:mini\"]').dataset.selected"))
+    opened = (await pg.evaluate(LAYOUT), await pg.evaluate(DRAWER), await pg.evaluate("__frame().querySelector('[data-card=\"hub:mini\"]').dataset.selected"))
     await pg.locator("[data-card='node:mbp']").click()
     await settled(pg)
     switched = await pg.evaluate(DRAWER)
@@ -227,24 +230,25 @@ async def desktop(browser, base: str, ok) -> None:
     await button("配对", "[data-column-add='client']")
     pairing = await pg.evaluate("[document.querySelector('[data-drawer] svg.qr') !== null, document.querySelector('[data-pairing-link]')?.textContent.trim() ?? '']")
     pairs = await log("client/create_pairing")
-    await pg.keyboard.press("Control+Meta+Digit2")
+    # Every domain's graph is on the canvas: 实验室's “Pair” pairs with 实验室's hub, the window now working there.
+    await pg.locator("[data-domain-frame='lab'] [data-column-add='client'] button").click()
     await settled(pg)
-    switched = (await pg.evaluate(f"{ST}.domain"), await pg.evaluate(DRAWER), await pg.locator("[data-pairing-link]").count())
+    switched = (await pg.evaluate(f"{ST}.domain"), await pg.evaluate(DRAWER), [x["domain"] for x in await log("client/create_pairing")])
     command, code = (rows + [None, None])[:2]
     ok(
         "D87 Add Node: “Install command” and “Join code” on two rows, each monospaced block followed by one copy button (Copy command, Copy join code), the command ending in /install.sh | sh without the join code inside; valid for 10:00; node/create_join logged once (工坊); Esc closes it with focus back on “Add”;"
-        "pairing a client shows a QR code and a cove://connect link, client/create_pairing logged once; switching to another domain closes the drawer and folds the pairing link",
+        "pairing a client shows a QR code and a cove://connect link, client/create_pairing logged once; 实验室's “Pair” then pairs with 实验室, the window working there",
         command is not None and code is not None and command[0] == "command" and command[1].endswith("/install.sh | sh") and code[0] == "code" and code[1] not in command[1]
         and command[2] == ["复制命令"] and code[2] == ["复制加入码"] and expiry == "10:00"
         and joins == [{"action": "node/create_join", "domain": "studio"}] and back == (None, "add:node")
-        and pairing[0] and pairing[1].startswith("cove://connect?") and pairs == [{"action": "client/create_pairing", "domain": "studio"}] and switched == ("lab", None, 0),
+        and pairing[0] and pairing[1].startswith("cove://connect?") and pairs == [{"action": "client/create_pairing", "domain": "studio"}] and switched == ("lab", "pairClient", ["studio", "lab"]),
         (rows, expiry, joins, back, pairing, pairs, switched),
     )
 
     # D88 Update All (实验室: hub 0.1.0, build-01 online and build-02 offline both behind): only in the hub drawer's version row; the dialog says once what will update, “Update” is not red;
     # updating sends one update/start, the version row writes progress and the cards write state; on a node failure the version row reads “1 update failed · Retry”, Retry sending one update/retry; on a hub failure the node cards don't move
     round_over = "!document.querySelector('[data-version-row=\"hub\"]').textContent.includes('正在更新')"
-    STEPS = "Object.fromEntries([...document.querySelectorAll('[data-card]')].filter((c) => c.querySelector('[data-update]')).map((c) => [c.dataset.card, c.querySelector('[data-update]').dataset.update]))"
+    STEPS = "Object.fromEntries([...__frame().querySelectorAll('[data-card]')].filter((c) => c.querySelector('[data-update]')).map((c) => [c.dataset.card, c.querySelector('[data-update]').dataset.update]))"
     VERSION = "document.querySelector('[data-version-row=\"hub\"]').textContent.replace(/\\s+/g, ' ').trim()"
     await fresh("module=devices&domain=lab&still")
     await open_card("node:build-01")
@@ -302,7 +306,7 @@ async def desktop(browser, base: str, ok) -> None:
     )
     installs = await log("agent/install")
     await appeared(pg, "[data-setup]", gone=True, timeout=10000)
-    installed = await pg.evaluate("[document.querySelector('[data-agent-row=\"agy\"]').textContent.includes('未安装'), !!document.querySelector('[data-card=\"node:build-01\"] [data-agent=\"agy\"]')]")
+    installed = await pg.evaluate("[document.querySelector('[data-agent-row=\"agy\"]').textContent.includes('未安装'), !!__frame().querySelector('[data-card=\"node:build-01\"] [data-agent=\"agy\"]')]")
     await button("登录", "[data-agent-row='codex']")
     login = await pg.evaluate("(() => { const t = document.querySelector('[data-setup]'); return t && [t.closest('[data-agent-row]').dataset.agentRow, t.dataset.setup, [...t.querySelectorAll('button')].map((b) => b.textContent.trim())]; })()")
     logins = await log("agent/login")
@@ -318,13 +322,13 @@ async def desktop(browser, base: str, ok) -> None:
         (terminal, installs, installed, login, logins, stopped),
     )
 
-    # D90 Join Domain: with two domains or more only in the domain mark's menu (not on the devices module's canvas): clicked from the sessions module it switches to the devices module with the pairing link input in the drawer
-    # (focus inside it); Esc first leaves the input (flows key handling), another Esc closes it with focus back on the domain mark. With only one domain there's no domain mark, and the entry is “Join Domain” at the canvas's top right,
-    # closing with focus back on it
+    # D90 Join Domain: always the canvas's top right (one domain or several; the icon rail has no domain menu): it opens the drawer with focus in the pairing link
+    # input; Esc first leaves the input (flows key handling), another Esc closes it with focus back on “Join Domain”
     JOIN = "[...document.querySelectorAll('[data-join-domain] button')].map((b) => b.textContent.trim())"
-    MARK = "document.querySelector('nav[aria-label=\"模块\"] [data-domain-mark=\"rail\"]') !== null"
+    MENU = "document.querySelector('nav[aria-label=\"模块\"] [aria-haspopup=\"menu\"]') !== null"
 
     async def join_and_back():
+        await pg.locator("[data-join-domain] button").click()
         await still(pg)
         joined = (await pg.evaluate(f"{ST}.module"), await pg.evaluate(DRAWER), await pg.evaluate("document.activeElement?.closest('[data-join-form]') !== null && document.activeElement.tagName"))
         await pg.keyboard.press("Escape")
@@ -334,22 +338,15 @@ async def desktop(browser, base: str, ok) -> None:
         await settled(pg)
         return joined, left_field, (await pg.evaluate(DRAWER), await pg.evaluate(FOCUSED))
 
-    await fresh()
-    await pg.locator("nav[aria-label='模块'] [aria-haspopup='menu']").click()
-    await pg.get_by_role("menuitem", name="加入域").click()
-    # The menu's closing animation runs out first (in join_and_back): until then an Esc is the menu's.
-    from_menu = await join_and_back()
-    several = (await pg.evaluate(MARK), await pg.evaluate(JOIN))
+    await fresh("module=devices")
+    several = (await pg.evaluate(MENU), await pg.evaluate(JOIN), await join_and_back())
     await fresh("module=devices&domains=1")
-    one = (await pg.evaluate(MARK), await pg.evaluate(JOIN))
-    await pg.locator("[data-join-domain] button").click()
-    from_page = await join_and_back()
+    one = (await pg.evaluate(MENU), await pg.evaluate(JOIN), await join_and_back())
+    back = (("devices", "joinDomain", "INPUT"), "joinDomain", (None, "join"))
     ok(
-        "D90 Join Domain: with two domains or more the canvas has no “Join Domain”, and the domain mark menu's “Join Domain” opens the drawer with focus in the pairing link input, the first Esc only leaving the input and the second closing it with focus back on the domain mark;"
-        "with one domain there's no domain mark, and the canvas's top-right “Join Domain” opens the drawer too, closing with focus back on it",
-        several == (True, []) and from_menu == (("devices", "joinDomain", "INPUT"), "joinDomain", (None, "mark"))
-        and one == (False, ["加入域"]) and from_page == (("devices", "joinDomain", "INPUT"), "joinDomain", (None, "join")),
-        (several, from_menu, one, from_page),
+        "D90 Join Domain: with two domains and with one, the canvas's top right “Join Domain” opens the drawer with focus in the pairing link input, the first Esc only leaving the input and the second closing it with focus back on it; the icon rail has no domain menu",
+        several == (False, ["加入域"], back) and one == (False, ["加入域"], back),
+        (several, one),
     )
 
     # D91 the canvas tiers by its own width (not the window's): wide, medium and narrow, and narrower still the hub on top with two columns below (an offline dashed line not lying on the segment a live line shares); with the drawer open a narrower canvas drops a tier too; in a narrow window the drawer fills it, leaving no canvas; none overflow horizontally
@@ -358,18 +355,18 @@ async def desktop(browser, base: str, ok) -> None:
         await fresh("module=devices&domain=lab", width)
         tiers[width] = await pg.evaluate(LAYOUT)
     spine_apart = await pg.evaluate(
-        "(() => { const svg = document.querySelector('[data-topology] svg').getBoundingClientRect(), wire = document.querySelector('[data-wire=\"node:build-02\"]').getBBox(),"
-        " live = document.querySelector('[data-card=\"node:build-01\"]').getBoundingClientRect(); return svg.top + wire.y >= live.top; })()"
+        "(() => { const svg = __frame().querySelector('[data-topology] svg').getBoundingClientRect(), wire = __frame().querySelector('[data-wire=\"node:build-02\"]').getBBox(),"
+        " live = __frame().querySelector('[data-card=\"node:build-01\"]').getBoundingClientRect(); return svg.top + wire.y >= live.top; })()"
     )
     await fresh("module=devices&domain=lab", 1280)
     await open_card("hub:studio")
     tiers["1280+drawer"] = await pg.evaluate(LAYOUT)
     await fresh("module=devices&domain=lab", 640)
     await open_card("hub:studio")
-    narrow_drawer = await pg.evaluate("(() => { const d = document.querySelector('[data-drawer]'), m = document.querySelector('[data-module=\"devices\"]'); return [!!d && Math.round(d.getBoundingClientRect().width) === Math.round(m.getBoundingClientRect().width), document.querySelector('[data-topology]') === null]; })()")
+    narrow_drawer = await pg.evaluate("(() => { const d = document.querySelector('[data-drawer]'), m = document.querySelector('[data-module=\"devices\"]'); return [!!d && Math.round(d.getBoundingClientRect().width) === Math.round(m.getBoundingClientRect().width), __frame() === null]; })()")
     await fresh("module=devices&data=worst", 400)
     compact = await pg.evaluate("""(() => {
-      const t = document.querySelector('[data-topology]');
+      const t = __frame().querySelector('[data-topology]');
       const name = [...t.querySelectorAll('[data-role=client] [data-name]')].find(e => e.textContent === 'iPhone');
       const cpu = [...t.querySelectorAll('[data-res-metric=cpu] [aria-hidden=true]')];
       const fits = el => el.scrollWidth <= el.clientWidth + 1;
@@ -392,17 +389,17 @@ async def desktop(browser, base: str, ok) -> None:
     # D92 states: an unreachable hub isn't red — the frame head reads “Unreachable · Retry”, all lines dashed, all cards faded, neither column able to add; in 实验室 a failed backup is one red-dotted row on the hub card “Backup failed” (the reason on the backup page), build-02 offline only its line dashed, a hollow dot and “Offline 1 day”
     await fresh("module=devices&conn=hub")
     out = await pg.evaluate(
-        "({ conn: document.querySelector('[data-domain-conn]')?.dataset.domainConn ?? null, head: [...document.querySelectorAll('[data-frame-head] button')].map((b) => b.textContent.trim()),"
-        " dashed: [...document.querySelectorAll('[data-wire]')].every((w) => w.dataset.dashed === 'true'), faded: [...document.querySelectorAll('[data-card]')].every((c) => c.querySelector('.faded')),"
-        " adds: [...document.querySelectorAll('[data-column-add] button')].map((b) => b.disabled) })"
+        "({ conn: __frame().querySelector('[data-domain-conn]')?.dataset.domainConn ?? null, head: [...__frame().querySelectorAll('[data-frame-head] button')].map((b) => b.textContent.trim()),"
+        " dashed: [...__frame().querySelectorAll('[data-wire]')].every((w) => w.dataset.dashed === 'true'), faded: [...__frame().querySelectorAll('[data-card]')].every((c) => c.querySelector('.faded')),"
+        " adds: [...__frame().querySelectorAll('[data-column-add] button')].map((b) => b.disabled) })"
     )
     out_red = await pg.evaluate(RED)
     await fresh("module=devices&domain=lab")
     states = await pg.evaluate(
-        "({ backup: [...document.querySelectorAll('[data-backup]')].map((b) => [b.closest('[data-card]').dataset.card, b.textContent.trim()]),"
-        " dashed: [...document.querySelectorAll('[data-wire]')].filter((w) => w.dataset.dashed === 'true').map((w) => w.dataset.wire),"
-        " offline: document.querySelector('[data-card=\"node:build-02\"] [data-offline]')?.textContent.trim() ?? null,"
-        " offlineUsage: document.querySelector('[data-card=\"node:build-02\"] [data-usage]') !== null })"
+        "({ backup: [...__frame().querySelectorAll('[data-backup]')].map((b) => [b.closest('[data-card]').dataset.card, b.textContent.trim()]),"
+        " dashed: [...__frame().querySelectorAll('[data-wire]')].filter((w) => w.dataset.dashed === 'true').map((w) => w.dataset.wire),"
+        " offline: __frame().querySelector('[data-card=\"node:build-02\"] [data-offline]')?.textContent.trim() ?? null,"
+        " offlineUsage: __frame().querySelector('[data-card=\"node:build-02\"] [data-usage]') !== null })"
     )
     await open_card("hub:studio", "backup")
     reason = await pg.evaluate("document.querySelector('[data-drawer] [data-backup=\"failed\"]')?.textContent.trim() ?? null")
@@ -419,7 +416,7 @@ async def desktop(browser, base: str, ok) -> None:
     lit = {}
     await pg.hover("[data-card='node:mbp']")
     lit["hover node:mbp"] = await pg.evaluate(LIT)
-    await pg.hover("[data-card='client:iphone']")
+    await pg.locator("[data-domain-frame='studio'] [data-card='client:iphone']").hover()
     lit["hover client:iphone"] = await pg.evaluate(LIT)
     await pg.mouse.move(400, 790)
     lit["away"] = await pg.evaluate(LIT)
@@ -469,7 +466,7 @@ async def desktop(browser, base: str, ok) -> None:
         await field.fill("工作室")
         await field.press("Enter")
         await settled(pg)
-    renamed = (await log("domain/rename"), await pg.evaluate("document.querySelector('[data-frame-head] h1').textContent.trim()"))
+    renamed = (await log("domain/rename"), await pg.evaluate("__frame().querySelector('[data-frame-head] h1').textContent.trim()"))
     await open_card("hub:mini", "backup")
     await button("备份")
     backed = (await log("backup/run"), await pg.locator("[data-drawer]").get_by_role("button", name="正在备份").is_disabled())
@@ -492,14 +489,14 @@ async def desktop(browser, base: str, ok) -> None:
     await pg.keyboard.press("Escape")
     await settled(pg)
     ends = await pg.evaluate(
-        """(() => { const svg = document.querySelector('[data-topology] svg').getBoundingClientRect();
-          return [...document.querySelectorAll('[data-wire]')].map((w) => {
-            const c = document.querySelector(`[data-card="${w.dataset.wire}"]`).getBoundingClientRect();
+        """(() => { const svg = __frame().querySelector('[data-topology] svg').getBoundingClientRect();
+          return [...__frame().querySelectorAll('[data-wire]')].map((w) => {
+            const c = __frame().querySelector(`[data-card="${w.dataset.wire}"]`).getBoundingClientRect();
             const a = w.getPointAtLength(0), b = w.getPointAtLength(w.getTotalLength());
             const side = [a, b].find((p) => Math.abs(p.x + svg.left - c.left) <= 1 || Math.abs(p.x + svg.left - c.right) <= 1);
             return [w.dataset.wire, side ? Math.round(side.y + svg.top - (c.top + c.height / 2)) : null, Math.round(c.height)]; }); })()"""
     )
-    wrapped = await pg.evaluate("document.querySelector('[data-card=\"client:iphone\"]').getBoundingClientRect().height > document.querySelector('[data-card=\"client:ipad\"]').getBoundingClientRect().height")
+    wrapped = await pg.evaluate("__frame().querySelector('[data-card=\"client:iphone\"]').getBoundingClientRect().height > __frame().querySelector('[data-card=\"client:ipad\"]').getBoundingClientRect().height")
     ok(
         "D96 after the iPhone's long name wraps to two lines, every line's card end is at the card's center (within ≤ 1), the MacBook Pro and iPad in the same column not staying at the old position",
         wrapped and len(ends) == 5 and all(dy is not None and abs(dy) <= 1 for _, dy, _ in ends),

@@ -75,9 +75,7 @@ export function ContextMenu({
 export function MenuItem({
   children,
   icon,
-  mark,
   end,
-  wrap = false,
   danger = false,
   checked,
   shortcut,
@@ -89,12 +87,8 @@ export function MenuItem({
   shortcut?: string | undefined;
   children: ReactNode;
   icon?: LucideIcon | ReactNode;
-  /** A lead bigger than an icon, in its own box (a domain's small mark). */
-  mark?: ReactNode;
   /** Before the check: a status dot. */
   end?: ReactNode;
-  /** A long label wraps onto more lines instead of being cut (domain names, modules §1“Domain”). */
-  wrap?: boolean;
   danger?: boolean;
   /** A check at the end: the current choice. */
   checked?: boolean;
@@ -109,11 +103,10 @@ export function MenuItem({
       disabled={disabled}
       closeOnClick={closeOnClick}
       onClick={onClick}
-      className={`group/item flex items-center gap-1 rounded-item px-1 outline-none select-none data-disabled:opacity-40 data-highlighted:bg-sel ${wrap ? "min-h-menu-item py-tight" : "h-menu-item"} ${tone}`}
+      className={`group/item flex items-center gap-1 rounded-item px-1 outline-none select-none data-disabled:opacity-40 data-highlighted:bg-sel h-menu-item ${tone}`}
     >
-      {mark}
       {lead && <span className={`flex size-icon shrink-0 items-center justify-center ${danger ? "" : "text-text3 group-data-highlighted/item:text-text"}`}>{lead}</span>}
-      <span className={`min-w-0 flex-1 pr-1 ${wrap ? "break-words" : "truncate"}`}>{children}</span>
+      <span className="min-w-0 flex-1 truncate pr-1">{children}</span>
       {end}
       {shortcut && (
         <span className="shrink-0 pl-2 text-text3" data-shortcut="">
@@ -180,6 +173,22 @@ export function SubMenu({
   );
 }
 
+/**
+ * What a menu is about, above its items (a repository's or worktree's menu: its name, where it is): not an item, so
+ * the keyboard skips it. The path is its tooltip.
+ */
+export function MenuCaption({ icon, title, detail, path }: { icon: LucideIcon; title: string; detail: string; path?: string | undefined }) {
+  return (
+    <div data-menu-caption="" title={path} className="flex flex-col gap-tight px-1 py-tight select-none">
+      <span className="flex min-w-0 items-center gap-1 font-semibold text-text">
+        <Icon icon={icon} className="text-text3" />
+        <span className="min-w-0 truncate">{title}</span>
+      </span>
+      <span className="min-w-0 truncate text-caption text-text3">{detail}</span>
+    </div>
+  );
+}
+
 export function MenuSeparator() {
   return <Base.Separator className="mx-1 my-tight h-px bg-hair" />;
 }
@@ -199,9 +208,7 @@ export const POPUP = "menu-popup flex min-w-menu flex-col rounded-menu p-menu-pa
 
 /**
  * A menu that drops from a button (title menu, new-session target chips). Same surface and items as
- * the context menu; opens below the button (or, from the rail, to its right) and flips when there is no
- * room. Every menu is at most `min(menu-max, 50vh)` tall and scrolls inside past that; `fit`: its labels
- * wrap at `dialog` width.
+ * the context menu; opens below the button and flips when there is no room. Every menu is at most `min(menu-max, 50vh)` tall and scrolls inside past that.
  */
 export function DropMenu({
   trigger,
@@ -211,7 +218,6 @@ export function DropMenu({
   menu,
   side = "bottom",
   align = "start",
-  fit = false,
   className = "",
   disabled = false,
   actions,
@@ -222,12 +228,10 @@ export function DropMenu({
   trigger: ReactNode;
   triggerRef?: RefObject<HTMLButtonElement | null> | undefined;
   label: string;
-  /** The tooltip, when it is not the label (the domain mark: the domain's name). */
   title?: string;
   menu: ReactNode;
   side?: "bottom" | "right";
   align?: "start" | "end";
-  fit?: boolean;
   className?: string;
   /** Out of reach (the new-session page's project while its device is offline): seen, not opened. */
   disabled?: boolean;
@@ -255,7 +259,7 @@ export function DropMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner className="z-50 outline-none" side={side} align={align} sideOffset={4} collisionPadding={EDGE}>
-          <Menu.Popup className={`${POPUP} ${fit ? "max-w-dialog" : ""}`} {...(finalFocus ? { finalFocus: () => finalFocus() ?? true } : {})}>
+          <Menu.Popup className={POPUP} {...(finalFocus ? { finalFocus: () => finalFocus() ?? true } : {})}>
             <div className="menu-scroll">{menu}</div>
           </Menu.Popup>
         </Menu.Positioner>

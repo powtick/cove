@@ -134,10 +134,6 @@ public enum CoveOps {
     public static let agentInstall = CoveMethod<AgentInstallParams, AgentInstallResult>(name: "_cove/agent/install")
     /// Signs an agent in, in a setup terminal.
     public static let agentLogin = CoveMethod<AgentInstallParams, AgentInstallResult>(name: "_cove/agent/login")
-    /// Reads the domain owner's display name and optional avatar content reference.
-    public static let profileGet = CoveMethod<Empty, ProfileGetResult>(name: "_cove/profile/get")
-    /// Changes one profile field. Omit the avatar ref to restore the initials.
-    public static let profileUpdate = CoveMethod<ProfileUpdateParams, ProfileUpdateResult>(name: "_cove/profile/update")
     /// The domain, and where to subscribe to its changes.
     public static let domainGet = CoveMethod<Empty, DomainGetResult>(name: "_cove/domain/get")
     /// Renames the domain; the last write wins.

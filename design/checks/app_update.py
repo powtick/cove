@@ -103,7 +103,7 @@ async def outdated_actions(browser, base):
     # Without an offer (update=none), cloud (client_outdated) keeps plain text and no Update App button.
     async with await open_desktop(browser, base, "data=worst&domain=cloud&module=devices") as pg:
         await still(pg)
-        head = pg.locator("[data-frame-head]")
+        head = pg.locator("[data-domain-frame='cloud'] [data-frame-head]")
         assert "需要更新 App" in await head.inner_text()
         assert await head.get_by_role("button", name="更新 App").count() == 0
         assert not pg.errors, pg.errors
@@ -112,7 +112,7 @@ async def outdated_actions(browser, base):
     # "更新 App" and open Settings -> About.
     async with await open_desktop(browser, base, "data=worst&domain=cloud&module=devices&update=available&required=1") as pg:
         await still(pg)
-        await pg.locator("[data-frame-head]").get_by_role("button", name="更新 App").click()
+        await pg.locator("[data-domain-frame='cloud'] [data-frame-head]").get_by_role("button", name="更新 App").click()
         await still(pg)
         assert await pg.evaluate("window.coveDebug.state().module === 'settings' && window.coveDebug.state().settingsGroup === 'about'")
         assert await pg.locator('[data-app-update="available"]').count() == 1
