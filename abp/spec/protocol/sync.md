@@ -164,7 +164,7 @@ With `sync.filter@1` a subscription can leave things out (`SubscribeFilter`): it
 
 ### Folding
 
-With `history.fold@1` and `fold: true`, a finished turn keeps only its user messages, its last top-level agent answer and its interaction items. The other items are summed up in a `TurnFold`:
+With `history.fold@1` and `fold: true`, a finished turn keeps only its user messages, top-level async deliveries, its last top-level agent answer and its interaction items. The other items are summed up in a `TurnFold`:
 
 - `hidden_items`: how many items were left out;
 - `tool_counts`: tool calls by kind;

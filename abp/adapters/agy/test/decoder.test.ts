@@ -89,6 +89,44 @@ class Log {
   }
 }
 
+describe("turn steps", () => {
+  test("only a successful, complete replacement changes the session list", () => {
+    const log = new Log().user("ship");
+    const update = (steps: unknown[]) => log.step("PLANNER_RESPONSE", { tool_calls: [{ name: "update_steps", args: { steps } }] });
+    update([
+      { title: "Read", status: "done" },
+      { title: "Fix", status: "in_progress" },
+      { title: "Test", status: "pending" },
+    ]);
+    expect(decode(log.records).session.todos).toBeUndefined();
+    log.step("GENERIC", { content: "OK" });
+    const first = decode(log.records);
+    const entries = [
+      { text: "Read", status: "completed" },
+      { text: "Fix", status: "in_progress" },
+      { text: "Test", status: "pending" },
+    ];
+    const call = first.items.at(-1)!;
+    expect(call.body).toMatchObject({ kind: "todo", status: "completed", content: [{ type: "todo", entries }] });
+    expect(first.session.todos).toMatchObject({ entries, item: call.id, turn: call.turn });
+    expect(first.interactions).toHaveLength(0);
+    update([{ title: "Wrong", status: "done" }]).step("GENERIC", { status: "ERROR", error: "rejected" });
+    update([]).step("GENERIC", { status: "CANCELED" });
+    update([{ status: "done" }]).step("GENERIC", { content: "OK" });
+    expect(decode(log.records).session.todos).toEqual(first.session.todos);
+    update([
+      { title: "Fix", status: "failed" },
+      { title: "Test", status: "skipped" },
+    ]).step("GENERIC", { content: "OK" });
+    expect(decode(log.records).session.todos?.entries).toEqual([
+      { text: "Fix", status: "failed" },
+      { text: "Test", status: "skipped" },
+    ]);
+    update([]).step("GENERIC", { content: "OK" });
+    expect(decode(log.records).session.todos?.entries).toEqual([]);
+  });
+});
+
 describe("a client's answer to a screen dialog", () => {
   const trust = {
     dialog: {

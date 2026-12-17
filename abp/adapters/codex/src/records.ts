@@ -103,6 +103,17 @@ export function shorten(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
+/** A delivery may ask several questions. The message remains readable if its structure is incomplete. */
+export function asyncQuestions(value: JsonValue | undefined) {
+  return arr(value).flatMap((entry) => {
+    const fields = obj(entry);
+    const title = str(fields?.title)?.trim();
+    if (!title) return [];
+    const options = arr(fields?.options).filter((o): o is string => typeof o === "string" && o.trim().length > 0);
+    return [{ title, ...(options.length && { options }) }];
+  });
+}
+
 /** The text of a message's content parts (`input_text`, `output_text`, `text`). */
 export function contentText(content: JsonValue | undefined): string {
   return arr(content)

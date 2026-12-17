@@ -110,6 +110,37 @@ test("decoding the same records twice gives the same timeline", () => {
   }
 });
 
+test("a recorded async question survives the tool receipt that reuses its id", () => {
+  const s = decode(raw("question"));
+  const tool = s.items.find((i) => i.body.type === "tool_call" && i.body.name === "request_user_input_async")!;
+  const items = s.items.filter((i) => i.turn === tool.turn);
+  const messages = items.filter((i) => i.body.type === "agent_message");
+  expect(messages).toHaveLength(1);
+  expect(messages[0]!.id).not.toBe(tool.id);
+  expect(messages[0]!.body).toEqual({
+    type: "agent_message",
+    delivery: "async",
+    text: "Which color do you prefer?\n- Red\n- Blue",
+    questions: [{ title: "Which color do you prefer?", options: ["Red", "Blue"] }],
+  });
+  expect(tool.body).toMatchObject({ status: "completed" });
+  expect(items.some((i) => i.body.type === "interaction")).toBe(false);
+});
+
+test("async notices and several free-text questions leave a running turn open", () => {
+  const log = meta(new Log()).event({ type: "task_started", turn_id: "t" });
+  const deliver = (id: string, fields: object) => log.event({ type: "item_completed", turn_id: "t", item: { type: "AgentMessage", id, phase: "final_answer", delivery: "async", ...fields } });
+  deliver("note", { content: [{ type: "Text", text: "Still working" }] });
+  deliver("q", { questions: [{ title: "Where?" }, null, { title: "When?", options: ["Now", false, "Later"] }] });
+  const s = decode(log.records);
+  expect(s.turns[0]?.status).toBe("running");
+  expect(s.interactions).toHaveLength(0);
+  expect(s.items.map((i) => i.body)).toEqual([
+    { type: "agent_message", delivery: "async", text: "Still working" },
+    { type: "agent_message", delivery: "async", text: "Where?\n\nWhen?", questions: [{ title: "Where?" }, { title: "When?", options: ["Now", "Later"] }] },
+  ]);
+});
+
 test("the nested calls of an exec cell, from its code", () => {
   expect(cellCalls('const r = await tools.exec_command({cmd:"echo tool-call-ok"});\ntext(r.output);\n')).toEqual([{ tool: "exec_command", cmd: "echo tool-call-ok" }]);
   expect(cellCalls(`const r = await tools.exec_command({"cmd":"printf 'hello\\\\n' > hello.txt","workdir":"/path/to/repo"});`)).toEqual([

@@ -76,6 +76,20 @@ describe("filtering", () => {
 });
 
 describe("folding", () => {
+  test("async messages remain at their positions without displacing the answer", () => {
+    const page = {
+      turns: [turn("t", 1)],
+      items: [
+        item("early", "t", 2, { type: "agent_message", delivery: "async", text: "Checking" }),
+        call("c", "t", 3, "execute"),
+        item("reply", "t", 4, { type: "agent_message", phase: "final", text: "Done" }),
+        item("late", "t", 5, { type: "agent_message", delivery: "async", text: "Which?" }),
+        item("child", "t", 6, { type: "agent_message", delivery: "async", text: "Nested" }, { parent: "c" }),
+      ],
+      interactions: [] as Interaction[],
+    };
+    expect(shapePage(page, { fold: true }).items.map((i) => i.id)).toEqual(["early", "reply", "late"]);
+  });
   test("finished turns keep the user message, the last answer and interactions; running turns are whole", () => {
     const page = {
       turns: [turn("t1", 1), turn("t2", 10, "running")],

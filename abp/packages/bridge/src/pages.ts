@@ -163,9 +163,16 @@ export function filterEvent(event: Event, known: KnownEvent | undefined, filter:
   return filteredOut(known.item, filter) ? { type: "filtered", event_type: known.type, item: known.item.id } : event;
 }
 
-/** Folds a finished turn: keeps the user message, the last agent answer and interaction items; sums up the rest. */
+/** Async messages remain visible independently of the final reply. */
+function topLevelMessage(item: Item) {
+  return item.body.type === "agent_message" && !item.parent && item.actor.kind !== "subagent" ? item.body : undefined;
+}
+
 export function foldTurn(turn: Turn, items: readonly Item[]): { kept: Item[]; fold: TurnFold } {
-  const lastAnswer = [...items].reverse().find((i) => i.body.type === "agent_message" && i.parent === undefined);
+  const lastAnswer = [...items].reverse().find((item) => {
+    const message = topLevelMessage(item);
+    return message && message.delivery !== "async" && message.phase !== "commentary";
+  });
   const kept: Item[] = [];
   const toolCounts: Record<string, number> = {};
   const toolNames: string[] = [];
@@ -174,7 +181,7 @@ export function foldTurn(turn: Turn, items: readonly Item[]): { kept: Item[]; fo
   let reasoning = false;
   for (const item of items) {
     const body = item.body as Record<string, unknown>;
-    if (item.body.type === "user_message" || item.body.type === "interaction" || item === lastAnswer) {
+    if (item.body.type === "user_message" || item.body.type === "interaction" || topLevelMessage(item)?.delivery === "async" || item === lastAnswer) {
       kept.push(item);
       continue;
     }

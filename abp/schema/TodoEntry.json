@@ -18,7 +18,9 @@
         "pending",
         "in_progress",
         "completed",
-        "cancelled"
+        "cancelled",
+        "failed",
+        "skipped"
       ]
     },
     "active_text": {

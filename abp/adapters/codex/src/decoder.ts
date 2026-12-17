@@ -65,6 +65,7 @@ import { addDiff, fileChanges, type ToolDiff } from "./diffs.js";
 import { localLinks } from "./links.js";
 import {
   arr,
+  asyncQuestions,
   type CellCall,
   COLLABORATION_MODES,
   cellCalls,
@@ -90,7 +91,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.8";
+export const DECODER_VERSION = "1.1.9";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -1380,22 +1381,21 @@ class CodexDecoder implements Decoder {
         return this.#userMessage(record, item, turnId, at);
       case "AgentMessage": {
         if (id === undefined) return;
-        const text = localLinks(contentText(item.content));
+        const delivered = item.delivery === "async";
+        const questions = delivered ? asyncQuestions(item.questions) : [];
+        const text = localLinks(contentText(item.content)) || questions.map((q) => q.title).join("\n\n");
         if (text === "") return;
         const turn = turnOverride ?? this.#turnFor(record, at, turnId);
+        // Codex may mark the delivery final and reuse the function call id. Its later receipt updates only the tool.
         const phase = str(item.phase);
-        this.#core.put(
-          this.#core.newItem(
-            id,
-            turn,
-            actor,
-            { type: "agent_message", text, ...(phase === "commentary" ? { phase: "commentary" } : phase === "final_answer" ? { phase: "final" } : {}) } as ItemBody,
-            text,
-            record,
-            at,
-            parent ? { parent } : {},
-          ),
-        );
+        const fields = delivered
+          ? { delivery: "async", ...(questions.length > 0 && { questions }) }
+          : phase === "commentary"
+            ? { phase: "commentary" }
+            : phase === "final_answer"
+              ? { phase: "final" }
+              : {};
+        this.#core.put(this.#core.newItem(delivered ? `async-${id}` : id, turn, actor, { type: "agent_message", text, ...fields } as ItemBody, text, record, at, parent ? { parent } : {}));
         return;
       }
       case "Reasoning": {

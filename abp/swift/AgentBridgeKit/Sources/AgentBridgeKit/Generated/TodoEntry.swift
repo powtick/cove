@@ -77,9 +77,13 @@ public struct TodoEntry: Codable, Hashable, Sendable {
         public static let completed = Status(rawValue: "completed")
         /// `cancelled`
         public static let cancelled = Status(rawValue: "cancelled")
+        /// `failed`
+        public static let failed = Status(rawValue: "failed")
+        /// `skipped`
+        public static let skipped = Status(rawValue: "skipped")
 
         /// The values this version knows.
-        public static let knownValues: [Status] = [.pending, .inProgress, .completed, .cancelled]
+        public static let knownValues: [Status] = [.pending, .inProgress, .completed, .cancelled, .failed, .skipped]
 
         /// Whether this version knows the value.
         public var isKnown: Bool { Self.knownValues.contains(self) }

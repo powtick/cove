@@ -24,6 +24,7 @@ errors: {}
 behavior:
   - "`Session.todos` equals the content of the latest to-do tool call, whatever the paging."
   - Each new list replaces the old one whole (no merging), and `Session.todos.item` points at the call it came from.
+  - Turn-scoped lists carry the owning turn id. Only successful updates replace the list.
   - Changes come with `session_updated`.
 
 conformance:
@@ -44,8 +45,8 @@ agents:
     mark: ❌
     note: 0.167 offers the model no to-do tool.
   agy:
-    mark: ❌
-    note: No to-do tool.
+    mark: ⚠️
+    note: "A successful main-agent `update_steps` call supplies the complete list and enables this capability."
 
 degradation:
   - Without it, clients find to-do lists only in loaded `tool_call` items of kind `todo`.

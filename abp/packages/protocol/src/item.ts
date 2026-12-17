@@ -36,7 +36,7 @@ export const ToolStatusSchema = openEnum(
 );
 
 /** To-do entry statuses this version knows. */
-export const TODO_STATUSES = ["pending", "in_progress", "completed", "cancelled"] as const;
+export const TODO_STATUSES = ["pending", "in_progress", "completed", "cancelled", "failed", "skipped"] as const;
 
 export const TodoEntrySchema = z
   .object({
@@ -196,6 +196,16 @@ const AgentMessageBodySchema = z
   .object({
     type: z.literal("agent_message"),
     text: z.string().describe("Markdown."),
+    delivery: openEnum(["async"], "An async message is delivered during work and never ends the turn.").optional(),
+    questions: z
+      .array(
+        z.object({
+          title: z.string().min(1).describe("The question as displayed to the user."),
+          options: z.array(z.string()).optional().describe("Suggested answers. Free text is always allowed."),
+        }),
+      )
+      .optional()
+      .describe("Non-blocking questions on an async message, answered through ordinary input."),
     phase: openEnum(["commentary", "final"], "Progress notes or the final answer. Absent when the agent does not tell them apart.").optional(),
   })
   .describe("Text from the agent.");

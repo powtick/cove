@@ -265,6 +265,7 @@ export const TodoListSchema = z
   .object({
     entries: z.array(TodoEntrySchema),
     item: z.string().describe("The item it came from."),
+    turn: z.string().optional().describe("Owning turn for a turn-scoped list, even when its item is outside the loaded page."),
     updated_at: TimestampSchema,
   })
   .describe("The latest to-do list (`session.todos@1`), whatever is paged in.");
