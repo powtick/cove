@@ -234,11 +234,12 @@ export function GroupRow({ row, st, path, onNew }: { row: RowOf<"group">; st: Ro
         <MiddleText text={group.repo} keep={6} className={`min-w-0 ${row.underPins ? "max-w-3/5 shrink-0" : "shrink"}`} tooltip={false} />
         {repo.mainBranch && <span className="min-w-0 shrink-4 truncate text-caption font-normal text-text3">· {repo.mainBranch}</span>}
       </PlaceHint>
-      <span className="flex-1" />
-      <span className={`flex min-w-0 shrink-2 items-center gap-1 ${hover ? "group-hover/row:hidden" : ""}`}>
+      {/* The end takes only the room the name and branch leave, so a pin's place gives way first (components §1). */}
+      <span className={`flex min-w-0 flex-1 items-center justify-end gap-1 ${hover ? "group-hover/row:hidden" : ""}`}>
         {row.underPins && <span className="min-w-0 truncate text-caption font-normal text-text3">{place}</span>}
         <Lead lead={row.lead} />
       </span>
+      {hover && <span className="hidden flex-1 group-hover/row:block" />}
       {hover && <HoverActions onNew={reachable ? onNew : undefined} />}
     </div>
   );
