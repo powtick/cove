@@ -97,6 +97,12 @@ export class SnapshotDraft {
     return this.#base.cursor;
   }
 
+  /** A pending input, by id. */
+  input(id: string): Entry<"inputs"> | undefined {
+    const i = this.#indexOf("inputs", id);
+    return i === undefined ? undefined : this.#list("inputs")[i];
+  }
+
   /** An item of the loaded timeline, by id. */
   item(id: string): Entry<"items"> | undefined {
     const i = this.#indexOf("items", id);

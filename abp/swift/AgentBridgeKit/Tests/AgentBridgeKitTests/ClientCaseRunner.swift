@@ -134,6 +134,8 @@ struct ClientCaseRunner {
             return ["type": "response", "request": request.json, "error": try JSONValue(encoding: error)]
         case .timedOut(let request):
             return ["type": "timed_out", "request": request.json]
+        case .inputClosed(let session, let input):
+            return ["type": "input_closed", "session": .string(session), "input": try JSONValue(encoding: input)]
         case .sessionChanged(let session):
             return ["type": "session_changed", "session": .string(session)]
         case .resync(let session, let reason, let after):

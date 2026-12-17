@@ -190,6 +190,11 @@ public struct SnapshotDraft: Sendable {
     /// Where the draft stands.
     public var cursor: Cursor { snapshot.cursor }
 
+    /// A pending input, by id.
+    public mutating func input(_ id: String) -> PendingInput? {
+        inputAt(id).map { snapshot.inputs[$0] }
+    }
+
     /// An item of the loaded timeline, by id.
     public mutating func item(_ id: String) -> Item? {
         itemAt(id).map { snapshot.items[$0] }

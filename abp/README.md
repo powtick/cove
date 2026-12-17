@@ -115,7 +115,7 @@ The packages are not published yet; use them from this workspace. The snippets b
 
 ### In a client
 
-`ClientEngine` is a state machine. You own the transport and the clock; it tells you what to send and what changed.
+`ClientEngine` is a state machine. You own the transport and the clock; it tells you what to send and what changed. When a failed or cancelled input leaves the pending list, `input_closed` (Swift `.inputClosed`) carries the last input before `session_changed`. Delivered messages appear on the timeline and retryable failures remain pending.
 
 ```ts
 import { ClientEngine, type ClientOutput } from "@agent-bridge/client";
