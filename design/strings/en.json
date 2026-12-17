@@ -961,6 +961,7 @@
     "answered": "Answered",
     "sending": "Sending answer",
     "sendFailed": "Couldn't send answer",
+    "unconfirmed": "Delivery unconfirmed",
     "replyQueued": "Reply queued",
     "replied": "Replied"
   },

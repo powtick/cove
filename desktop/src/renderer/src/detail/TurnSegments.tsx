@@ -1,8 +1,8 @@
 // Turn segment layout, async message footers, and interaction receipts for `Conversation.tsx`.
 
-import { Check, Clock, Reply } from "lucide-react";
+import { AlertCircle, Check, Clock, Reply } from "lucide-react";
 import type { RefObject } from "react";
-import { asyncKey, useAsyncState } from "../data/async-replies";
+import { asyncAllowsReply, asyncKey, useAsyncState } from "../data/async-replies";
 import { pinnedStep } from "../data/process";
 import { useT } from "../i18n";
 import { clockTime, type Session, type Translate } from "../shared";
@@ -83,6 +83,27 @@ export function segmentKey(seg: TurnSegment, id: string, index: number, turn: Tu
   }
 }
 
+function AsyncStatusLine({ state, hasQuestions }: { state: NonNullable<AsyncMessageInfo["replyState"]>; hasQuestions: boolean }) {
+  const t = useT();
+  const icon = state === "answered" ? Check : state === "queued" || state === "sending" ? Clock : AlertCircle;
+  const label =
+    state === "queued"
+      ? t(hasQuestions ? "async.queued" : "async.replyQueued")
+      : state === "sending"
+        ? t("async.sending")
+        : state === "answered"
+          ? t(hasQuestions ? "async.answered" : "async.replied")
+          : state === "unconfirmed"
+            ? t("async.unconfirmed")
+            : t("async.sendFailed");
+  return (
+    <div className="flex items-center gap-tight text-caption text-text3" data-async-status={state}>
+      <Icon icon={icon} className="size-icon-sm" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
 function AsyncMessageFooter({ session, info, interactive }: { session: Session; info: AsyncMessageInfo; interactive: boolean }) {
   const t = useT();
   const k = asyncKey(session.id, info.itemId);
@@ -92,56 +113,39 @@ function AsyncMessageFooter({ session, info, interactive }: { session: Session; 
   const reopenQuestion = useAsyncState((s) => s.reopenQuestion);
   const state = info.replyState ?? localReceipt;
   const hasQuestions = Boolean(info.questions?.length);
+  const canReply = interactive && asyncAllowsReply(state);
 
-  if (state === "queued") {
-    return (
-      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="queued">
-        <Icon icon={Clock} className="size-icon-sm" />
-        <span>{t(hasQuestions ? "async.queued" : "async.replyQueued")}</span>
-      </div>
-    );
-  }
-  if (state === "sending") {
-    return (
-      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="sending">
-        <Icon icon={Clock} className="size-icon-sm" />
-        <span>{t("async.sending")}</span>
-      </div>
-    );
-  }
-  if (state === "answered") {
-    return (
-      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="answered">
-        <Icon icon={Check} className="size-icon-sm" />
-        <span>{t(hasQuestions ? "async.answered" : "async.replied")}</span>
-      </div>
-    );
-  }
-  if (!interactive) return null;
-  if (!hasQuestions) {
-    return (
-      <button
-        type="button"
-        data-async-reply={info.itemId}
-        onClick={() => openReply(session.id, info.itemId, info.text)}
-        className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
-      >
-        <Icon icon={Reply} className="size-icon-sm" />
-        <span>{t("async.reply")}</span>
-      </button>
-    );
-  }
-  if (!dismissed) return null;
+  if (!state && !canReply) return null;
+  const showReply = canReply && !hasQuestions;
+  const showReopen = canReply && hasQuestions && dismissed;
+  if (!state && !showReply && !showReopen) return null;
+
   return (
-    <button
-      type="button"
-      data-async-reopen={info.itemId}
-      onClick={() => reopenQuestion(session.id, info.itemId)}
-      className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
-    >
-      <Icon icon={Reply} className="size-icon-sm" />
-      <span>{t("async.answer")}</span>
-    </button>
+    <div className="flex flex-col gap-tight">
+      {state && <AsyncStatusLine state={state} hasQuestions={hasQuestions} />}
+      {showReply && (
+        <button
+          type="button"
+          data-async-reply={info.itemId}
+          onClick={() => openReply(session.id, info.itemId, info.text)}
+          className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
+        >
+          <Icon icon={Reply} className="size-icon-sm" />
+          <span>{t("async.reply")}</span>
+        </button>
+      )}
+      {showReopen && (
+        <button
+          type="button"
+          data-async-reopen={info.itemId}
+          onClick={() => reopenQuestion(session.id, info.itemId)}
+          className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
+        >
+          <Icon icon={Reply} className="size-icon-sm" />
+          <span>{t("async.answer")}</span>
+        </button>
+      )}
+    </div>
   );
 }
 

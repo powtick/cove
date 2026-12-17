@@ -8,7 +8,7 @@ export function sendAsyncReply(args: Omit<SendAsyncReplyArgs, "send">): Promise<
   return submitAsyncReply({
     ...args,
     send: async ({ inputId, parts, ext, steer, whenBusy }) => {
-      if (!live) return { state: args.working ? "queued" : "delivered" };
+      if (!live) return { input_id: inputId, state: args.working ? "queued" : "delivered", replayed: false, ext };
       if (steer) return steerPrompt(live, args.sessionId, parts, { inputId, ext });
       return sendPrompt(live, args.sessionId, parts, { inputId, whenBusy, ext });
     },

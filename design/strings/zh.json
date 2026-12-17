@@ -961,6 +961,7 @@
     "answered": "已回答",
     "sending": "正在发送回答",
     "sendFailed": "回答未能发出",
+    "unconfirmed": "送达未确认",
     "replyQueued": "回复已排队",
     "replied": "已回复"
   },

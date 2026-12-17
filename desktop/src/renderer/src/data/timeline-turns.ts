@@ -6,7 +6,7 @@ import { CoveActorSchema, letterText } from "@cove/backend/ops";
 import { addCreations, backgroundStep, createdAfter, sessionWork, wakeLine } from "../background/projection";
 import type { Work } from "../background/state";
 import type { AsyncMessageInfo, AsyncReplyState, Block, ProcessItem, Receipt, SessionError, SteeredMessage, Step, Turn, TurnEntry } from "../conversation";
-import { asyncReplyStatesOf } from "./async-replies";
+import { asyncAllowsReply, asyncReplyStatesOf } from "./async-replies";
 import { awaitingInteraction, currentStep } from "./process";
 import { receiptOf } from "./receipts";
 import { type Body, lines, stepOf } from "./steps";
@@ -199,7 +199,7 @@ function addAgentMessage(d: Draft, body: Body<"agent_message">, item: Item, deps
       ...(questions ? { questions } : {}),
       ...(replyState ? { replyState } : {}),
     };
-    if (questions && !replyState) deps.asyncQuestions.push(info);
+    if (questions && asyncAllowsReply(replyState)) deps.asyncQuestions.push(info);
     d.entries.push({ kind: "reply", id: item.id, block: { md: text }, ...(live ? { live: true } : {}), async: info });
     return;
   }

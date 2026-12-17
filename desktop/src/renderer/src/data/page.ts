@@ -12,6 +12,7 @@ import type { Session } from "../shared";
 import { attentionOf, hasChat } from "../shared";
 import { useStore } from "../store";
 import { markSeenOnHub } from "./actions";
+import { reconcileAsyncSnapshot } from "./async-replies";
 import { attachPending } from "./background-actions";
 import { EMPTY_FEED, type FeedState } from "./feed";
 import { type HubDataRuntime, NO_HUB } from "./hub";
@@ -75,6 +76,7 @@ export function useTimeline(session: Session, writable: boolean): Timeline | und
     if (!snapshot || phase !== "live") return;
     background?.observe(session.id, snapshot.cursor.epoch, timeline?.work);
     observeInteraction(session.id, timeline?.card);
+    reconcileAsyncSnapshot(session.id, snapshot);
   }, [session.id, snapshot, timeline, phase]);
   return timeline;
 }

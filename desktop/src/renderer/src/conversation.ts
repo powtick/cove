@@ -39,7 +39,7 @@ export interface AsyncQuestionItem {
   readonly title: string;
   readonly options?: readonly string[];
 }
-export type AsyncReplyState = "queued" | "sending" | "answered";
+export type AsyncReplyState = "queued" | "sending" | "answered" | "unconfirmed" | "failed" | "retryInQueue";
 export interface AsyncMessageInfo {
   readonly itemId: string;
   readonly text: string;

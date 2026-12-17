@@ -2,7 +2,7 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, P
 import { useEffect, useRef } from "react";
 import { runDetached } from "../../../shared/detached";
 import type { AsyncMessageInfo, AsyncQuestionItem } from "../conversation";
-import { asyncKey, EMPTY_ANSWER, formatAsyncAnswer, useAsyncState } from "../data/async-replies";
+import { asyncAllowsReply, asyncKey, EMPTY_ANSWER, formatAsyncAnswer, useAsyncState } from "../data/async-replies";
 import { sendAsyncReply } from "../data/async-send";
 import type { SessionCaps } from "../data/timeline";
 import { useT } from "../i18n";
@@ -47,7 +47,7 @@ export function AsyncDock({ session, questions, hasBlockingCard, canCompose, wor
 
   const active = [...(questions ?? [])].reverse().find((q) => {
     const k = asyncKey(session.id, q.itemId);
-    return !q.replyState && !localReceipts[k] && !dismissed[k];
+    return asyncAllowsReply(q.replyState ?? localReceipts[k]) && !dismissed[k];
   });
 
   if (!active?.questions?.length) return null;
@@ -86,7 +86,11 @@ function AsyncReplyCard({ session, itemId, preview, working, canSteer, canQueue 
         <HeadButton icon={X} label={t("a11y.close")} onClick={() => closeReply(session.id)} />
       </div>
       <div className="truncate text-caption text-text2">{preview}</div>
-      {error && <div className="text-caption text-err">{t("async.sendFailed")}</div>}
+      {error && (
+        <div className="text-caption text-err" data-async-error={error === "unconfirmed" ? "unconfirmed" : "failed"}>
+          {t(error === "unconfirmed" ? "async.unconfirmed" : "async.sendFailed")}
+        </div>
+      )}
       <div className="flex items-center gap-1 border-t border-hair pt-1">
         <Icon icon={PenLine} className="size-icon-sm shrink-0 text-text3" />
         <textarea
@@ -227,7 +231,11 @@ function AsyncQuestionCard({
           })}
         </div>
       )}
-      {error && <div className="text-caption text-err">{t("async.sendFailed")}</div>}
+      {error && (
+        <div className="text-caption text-err" data-async-error={error === "unconfirmed" ? "unconfirmed" : "failed"}>
+          {t(error === "unconfirmed" ? "async.unconfirmed" : "async.sendFailed")}
+        </div>
+      )}
       <div className="flex items-center gap-1 pt-tight">
         <Icon icon={PenLine} className="size-icon-sm shrink-0 text-text3" />
         <textarea

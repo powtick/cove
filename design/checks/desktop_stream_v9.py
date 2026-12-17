@@ -251,6 +251,70 @@ async def stream_v9(browser, base):
         assert await pg.locator("[data-step-checklist]").count() == 0
         assert await pg.locator("[data-async-reply-card] textarea").input_value() == "sounds good"
         assert await composer.input_value() == "main composer draft"
+
+        # 7. Async M1/M2 UI: unknown receipt shows "送达未确认" preserving draft; late `input_closed` failure updates footer and restores Reply with preserved draft.
+        await pg.evaluate(
+            """async () => {
+              const { feed } = await import('/src/data/live.ts');
+              const { useAsyncState, asyncReplyExt } = await import('/src/data/async-replies.ts');
+              const snap = feed.store.getState().snapshot;
+              // Reopen async-ask and reflect an unknown pending input from snapshot -> footer says 送达未确认, question card hides, draft preserved.
+              useAsyncState.getState().reopenQuestion('h-err/s-v9', 'async-ask');
+              feed.store.setState({
+                snapshot: {
+                  ...snap,
+                  inputs: [{
+                    id: 'async-reply:async-ask',
+                    rev: 1,
+                    kind: 'prompt',
+                    parts: [{ type: 'text', text: 'Yes' }],
+                    state: 'unknown',
+                    created_at: '2026-12-17T10:01:31Z',
+                    updated_at: '2026-12-17T10:01:31Z',
+                    ext: asyncReplyExt('async-ask'),
+                  }],
+                },
+              });
+            }"""
+        )
+        await still(pg)
+        assert await pg.locator("[data-async-question]").count() == 0
+        assert await pg.locator('[data-async-message="async-ask"] [data-async-status="unconfirmed"]').inner_text() == "送达未确认"
+
+        # Simulate late non-retryable steer failure on async-plain via feed.onEngine('input_closed'): footer shows 回答未能发出 and Reply button remains usable with draft intact.
+        await pg.evaluate(
+            """async () => {
+              const { feed } = await import('/src/data/live.ts');
+              const { useAsyncState, asyncReplyExt } = await import('/src/data/async-replies.ts');
+              useAsyncState.getState().receiveReceipt('h-err/s-v9', 'async-plain', {
+                input_id: 'async-reply:async-plain',
+                state: 'sending',
+                replayed: false,
+                ext: asyncReplyExt('async-plain'),
+              });
+              feed.onEngine('h-err', {
+                type: 'input_closed',
+                session: 's-v9',
+                input: {
+                  id: 'async-reply:async-plain',
+                  rev: 2,
+                  kind: 'steer',
+                  parts: [{ type: 'text', text: 'sounds good' }],
+                  state: 'failed',
+                  retryable: false,
+                  created_at: '2026-12-17T10:01:32Z',
+                  updated_at: '2026-12-17T10:01:32Z',
+                  ext: asyncReplyExt('async-plain'),
+                },
+              });
+            }"""
+        )
+        await still(pg)
+        assert await pg.locator('[data-async-message="async-plain"] [data-async-status="failed"]').inner_text() == "回答未能发出"
+        await click(pg, '[data-async-reply="async-plain"]')
+        await still(pg)
+        assert await pg.locator("[data-async-reply-card] textarea").input_value() == "sounds good"
+        assert await pg.evaluate("import('/src/data/async-replies.ts').then(m => m.useAsyncState.getState().nextInputId('h-err/s-v9', 'async-plain'))") == "async-retry:1:async-plain"
         assert pg.errors == [], pg.errors
     finally:
         await ctx.close()

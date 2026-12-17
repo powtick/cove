@@ -620,6 +620,7 @@
   "Answered": { "from": "async.answered" },
   "Sending answer": { "from": "async.sending" },
   "Couldn't send answer": { "from": "async.sendFailed" },
+  "Delivery unconfirmed": { "from": "async.unconfirmed" },
   "Reply queued": { "from": "async.replyQueued" },
   "Replied": { "from": "async.replied" },
   "Previous": { "from": "card.prev" },

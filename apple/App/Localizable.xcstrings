@@ -6251,6 +6251,16 @@
         }
       }
     },
+    "Delivery unconfirmed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送达未确认"
+          }
+        }
+      }
+    },
     "Reply queued": {
       "localizations": {
         "zh-Hans": {
