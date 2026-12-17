@@ -83,10 +83,11 @@ extension SessionDetailModel {
         }
     }
 
-    public func replyFile(_ url: URL) async -> SessionFileLink? {
+    /// The file a link in a reply names (`base`: the folder of the document it is in).
+    public func replyFile(_ link: String, base: String? = nil) async -> SessionFileLink? {
         guard filesOnline else { return nil }
-        if url.relativeString.hasPrefix("~/") { await loadFileHome() }
-        return SessionFileLink(url, root: fileRoot, home: fileHome)
+        if link.hasPrefix("~/") { await loadFileHome() }
+        return SessionFileLink(link: link, root: fileRoot, home: fileHome, base: base)
     }
 
     func prepareDirectory() async {

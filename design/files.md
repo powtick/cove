@@ -66,7 +66,7 @@ The panel on the right of the session page holds whole documents, not laid into 
 
 ## 6. File links
 
-Both ends follow one rule, `design/fixtures/file-links.js` (the iPhone mirrors it in `SessionFileLink`), tested against the shared cases in `file-links.json`.
+Both ends follow one rule, `design/fixtures/file-links.js` (the iPhone mirrors it in `FileLinks`, and `FileKind` mirrors `file-kinds.js`), tested against the shared cases in `file-links.json`. On the iPhone a reply's file link is rewritten before it is drawn to a `cove-file:` link carrying the link as written, so the file page resolves it by the same rule however the name is spelled.
 
 - **Where paths come from**: structure first. Tool rows link their paths in place: a read's file (at its first line), a written file's header, each hit of a search (at its line), each file of an edit's diff (a deleted file stays struck through and is not a link). In a reply, a Markdown link to a file keeps its title (a link titled “weekly report” to `dist/report.html` reads “weekly report”), and an inline code span that is a path on its own reads as the path. Nothing else becomes a link: no word in a code block, a log or plain prose.
 - **What counts as a path**: a file in the session folder's root (`README.md`, `main.py:34`; a bare name needs a known file extension or is a well-known name like `Dockerfile`, so `console.log` and `example.com` stay code), relative paths (`./`, `../`, folders), `~/` and absolute paths, any script (`notes/周报.md`), and spaces when the path starts as one and only its last word has an extension (`notes/my report.md`, not `git add a.ts b.ts`). A line is `:34`, `:34:5`, `#L34` or `#L34-L40`; a heading is `#install`.

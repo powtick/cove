@@ -120,7 +120,7 @@ struct SessionFileDocumentTests {
 
     @Test func linkedLineStopsAfterTenPagesAndScrollingCanContinue() async throws {
         let h = try await MenuHarness.connected()
-        let target = try #require(SessionFileLink(URL(string: "file:///work/huge.log#L1000000")!))
+        let target = try #require(SessionFileLink(link: "/work/huge.log#L1000000", root: "/work"))
         let file = SessionFileDocument(session: h.detail, link: target)
         let page = FsReadResult(
             contentBase64: Data("row\n".utf8), totalBytes: 8_000_000, version: old,
@@ -138,7 +138,7 @@ struct SessionFileDocumentTests {
 
     @Test func linkedLineStopsOnTheFirstPageContainingTheTarget() async throws {
         let h = try await MenuHarness.connected()
-        let target = try #require(SessionFileLink(URL(string: "file:///work/log.txt#L3")!))
+        let target = try #require(SessionFileLink(link: "/work/log.txt#L3", root: "/work"))
         let file = SessionFileDocument(session: h.detail, link: target)
         for part in ["one\ntwo", "\nthree"] {
             try await h.server.reply(

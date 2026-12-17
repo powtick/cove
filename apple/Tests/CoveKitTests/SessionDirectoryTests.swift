@@ -23,7 +23,7 @@ struct SessionDirectoryTests {
         let parent = SessionFileRow(.init(name: "..", path: "/", kind: .dir, mtime: stamp))
         #expect(await folder.open(parent) == nil)
         #expect(await h.server.calls[CoveOps.fsList.name] == nil)
-        let external = try #require(SessionFileLink(URL(string: "file:///etc/hosts")!, root: path))
+        let external = try #require(SessionFileLink(link: "/etc/hosts", root: path))
         #expect(external.path == "/etc/hosts")
         let file = FsListResult.ItemResult(name: "a", path: path + "/a", kind: .file, mtime: stamp, git: .m)
         let sub = FsListResult.ItemResult(name: "sub", path: path + "/sub", kind: .dir, mtime: stamp, hasChanges: true)

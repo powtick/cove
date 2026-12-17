@@ -244,32 +244,32 @@ public enum MarkdownOutline {
     private static let imagePattern = try? NSRegularExpression(
         pattern: #"!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)"#)
 
-    private static let linkPattern = try? NSRegularExpression(pattern: #"\[[^\]]*\]\(\s*<?([^\s)>]+)>?\s*\)"#)
+    private static let linkPattern = try? NSRegularExpression(
+        pattern: #"(?<!!)\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))\s*\)"#)
 
+    /// File links as text links (design/files.md §6): a Markdown link to a file keeps its words, an inline code span
+    /// that is a path on its own keeps its code type; both link to `cove-file:` with the link as written. Without
+    /// files (the device out of reach) they stay plain words. Code blocks and indented code are never touched.
     private static func rewriteFiles(in line: String, enabled: Bool) -> String {
-        guard line.contains("/"), !line.hasPrefix("    "), !line.hasPrefix("\t"), let pattern = linkPattern
+        guard line.contains("`") || line.contains("]("), !line.hasPrefix("    "), !line.hasPrefix("\t"),
+            let pattern = linkPattern
         else { return line }
         let spans = codeSpans(in: line)
         let source = line as NSString
         let links = pattern.matches(in: line, range: NSRange(location: 0, length: source.length))
         var replacements: [(NSRange, String)] = []
-        func chip(_ name: String, _ target: String) -> String {
-            let label = name.replacingOccurrences(of: "`", with: "ʼ")
-            return enabled ? "[`\(label)`](<\(target)>)" : "`\(label)`"
-        }
         for link in links where !spans.contains(where: { NSLocationInRange(link.range.location, $0) }) {
-            let target = source.substring(with: link.range(at: 1))
-            if let token = SessionFileLink.pathToken(target) {
-                replacements.append((link.range, chip(SessionPath.name(token.path), target)))
-            } else if let url = URL(string: target), let file = SessionFileLink(url) {
-                replacements.append((link.range, chip(file.name, url.absoluteString)))
-            }
+            let angled = link.range(at: 2)
+            let target = source.substring(with: angled.location != NSNotFound ? angled : link.range(at: 3))
+            guard let file = FileLinks.hrefPath(target) else { continue }
+            let title = source.substring(with: link.range(at: 1))
+            replacements.append((link.range, enabled ? "[\(title)](\(SessionFileLink.url(carrying: file)))" : title))
         }
-        for span in spans where !links.contains(where: { NSIntersectionRange($0.range, span).length > 0 }) {
-            let target = source.substring(with: span).trimmingCharacters(in: CharacterSet(charactersIn: "`"))
-            if let token = SessionFileLink.pathToken(target) {
-                replacements.append((span, chip(SessionPath.name(token.path), target)))
-            }
+        for span in spans where enabled && !links.contains(where: { NSIntersectionRange($0.range, span).length > 0 }) {
+            let code = source.substring(with: span)
+            let inner = code.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
+            guard let file = FileLinks.codePath(inner) else { continue }
+            replacements.append((span, "[\(code)](\(SessionFileLink.url(carrying: file)))"))
         }
         guard !replacements.isEmpty else { return line }
         let result = NSMutableString(string: line)

@@ -14,7 +14,7 @@ struct SessionDetailView: View {
 
     @State private var peerOrigin: (agents: [String], revision: Int)?
     @State private var files = false
-    @State private var fileRequest: URL?
+    @State private var fileRequest: String?
     @State private var linkedFile: SessionFileLink?
     @State private var readerDestination: SessionReaderDestination?
     @State private var thumbnails = AttachmentThumbnails()
@@ -118,9 +118,9 @@ struct SessionDetailView: View {
         .environment(
             \.openURL,
             OpenURLAction { url in
-                if url.isFileURL || url.scheme == nil {
+                if let link = SessionFileLink.carried(url) {
                     guard model.filesOnline else { return .discarded }
-                    fileRequest = url
+                    fileRequest = link
                     return .handled
                 }
                 return ["https", "http", "mailto"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded

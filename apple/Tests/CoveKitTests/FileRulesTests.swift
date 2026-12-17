@@ -1,0 +1,69 @@
+import CoveKit
+import Foundation
+import Testing
+
+/// The shared rules for file links and file kinds (design/fixtures/file-links.json, file-kinds.json): the desktop
+/// checks the same cases in file-links.test.ts and file-kinds.test.ts.
+@Suite struct FileRulesTests {
+    private static func fixture(_ name: String) throws -> [String: Any] {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("design/fixtures/\(name).json"))
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func inlineCodeIsAFileOnlyWhenItIsAPathOnItsOwn() throws {
+        let code = try #require(try Self.fixture("file-links")["code"] as? [String: [String]])
+        for text in code["yes"] ?? [] { #expect(FileLinks.codePath(text) == text, "\(text)") }
+        for text in code["no"] ?? [] { #expect(FileLinks.codePath(text) == nil, "\(text)") }
+    }
+
+    @Test func markdownDestinationsAreFilesUnlessAnotherSchemeOrHost() throws {
+        let hrefs = try #require(try Self.fixture("file-links")["hrefs"] as? [[Any]])
+        for pair in hrefs {
+            let href = pair[0] as? String ?? ""
+            #expect(FileLinks.hrefPath(href) == pair[1] as? String, "\(href)")
+        }
+    }
+
+    @Test func linksResolveFromTheDocumentTheSessionFolderOrTheHome() throws {
+        let cases = try #require(try Self.fixture("file-links")["resolve"] as? [[String: Any]])
+        for c in cases {
+            let link = c["link"] as? String ?? ""
+            let got = FileLinks.linkedFile(
+                link, root: c["root"] as? String, home: c["home"] as? String, base: c["base"] as? String)
+            if let path = c["path"] as? String {
+                #expect(got?.path == path, "\(link)")
+                #expect(got?.line == c["line"] as? Int ?? 0, "\(link)")
+                #expect(got?.anchor == c["anchor"] as? String, "\(link)")
+            } else {
+                #expect(got == nil, "\(link)")
+            }
+        }
+    }
+
+    @Test func headingsAnchorAsOnGitHub() throws {
+        let slugs = try #require(try Self.fixture("file-links")["slugs"] as? [[String]])
+        var seen: [String: Int] = [:]
+        for pair in slugs { #expect(FileLinks.slug(pair[0], seen: &seen) == pair[1], "\(pair[0])") }
+    }
+
+    @Test func filesOpenByWholeNameExtensionThenFirstLine() throws {
+        let cases = try #require(try Self.fixture("file-kinds")["cases"] as? [[String: Any]])
+        for c in cases {
+            let name = c["name"] as? String ?? ""
+            let kind = FileKind.of(name, first: c["first"] as? String, binary: c["binary"] as? Bool ?? false)
+            #expect(kind.view.rawValue == c["view"] as? String, "\(name)")
+            #expect(kind.language == c["language"] as? String, "\(name)")
+            if let language = kind.language { #expect(FileKind.languageName(language) != language, "\(name)") }
+        }
+    }
+
+    @Test func openNeverHandsProgramsOrScriptsToAnotherApp() throws {
+        let cases = try #require(try Self.fixture("file-kinds")["open"] as? [[Any]])
+        for pair in cases {
+            let name = pair[0] as? String ?? ""
+            #expect(FileKind.mayOpen(name) == pair[1] as? Bool, "\(name)")
+        }
+    }
+}

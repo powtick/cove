@@ -27,43 +27,53 @@ import Testing
         #expect(SessionFileText(String(repeating: "x\n", count: 9000)).highlightSource == nil)
     }
 
-    @Test func remotePathsUseTheDestinationAndLeaveCodeAlone() throws {
+    @Test func fileLinksAreTextLinksThatLeaveCodeAlone() throws {
         let link = "[see file](file:///work/a%20b.swift#L3)"
         let source = MarkdownOutline.displaySource("\(link) `\(link)`\n```\n\(link)\n```", streaming: false)
-        #expect(source == "[`a b.swift`](<file:///work/a%20b.swift#L3>) `\(link)`\n```\n\(link)\n```")
-        #expect(MarkdownOutline.displaySource(link, streaming: false, filesEnabled: false) == "`a b.swift`")
-        let file = try #require(SessionFileLink(URL(string: "file:///work/a%20b.swift#L3")!))
+        let carried = SessionFileLink.url(carrying: "/work/a b.swift#L3")
+        #expect(source == "[see file](\(carried)) `\(link)`\n```\n\(link)\n```")
+        #expect(MarkdownOutline.displaySource(link, streaming: false, filesEnabled: false) == "see file")
+        let url = try #require(URL(string: carried))
+        #expect(SessionFileLink.carried(url) == "/work/a b.swift#L3")
+        let file = try #require(SessionFileLink(link: "/work/a b.swift#L3", root: "/work"))
         #expect(file.path == "/work/a b.swift" && file.line == 3)
-        for raw in ["file://example.org/a", "file:///a%00b", "file:///a?q=b", "https://host/a", "sandbox:/a"] {
-            #expect(SessionFileLink(URL(string: raw)!) == nil)
-        }
+        #expect(SessionFileLink.carried(try #require(URL(string: "https://example.org/a"))) == nil)
     }
 
-    @Test func pathsInRepliesAreChipsButNeverRewriteExamplesOrNestedLinks() {
-        let raw = "`src/retry.ts:34` [read](./lib/log.swift) `x/y`"
+    @Test func pathsInRepliesKeepTheirWordsButNeverRewriteExamplesOrNestedLinks() {
+        // design-lint: allow H14 a Chinese file name is the case under test, not interface text
+        let name = "周报"
+        let raw = "`src/retry.ts:34` [read](./lib/log.swift) `x/y` `README.md` [\(name)](<docs/\(name) 2026.md>)"
+        let code = SessionFileLink.url(carrying: "src/retry.ts:34")
+        let read = SessionFileLink.url(carrying: "./lib/log.swift")
+        let readme = SessionFileLink.url(carrying: "README.md")
+        let report = SessionFileLink.url(carrying: "docs/\(name) 2026.md")
         #expect(
             MarkdownOutline.displaySource(raw, streaming: false)
-                == "[`retry.ts`](<src/retry.ts:34>) [`log.swift`](<./lib/log.swift>) `x/y`")
+                == "[`src/retry.ts:34`](\(code)) [read](\(read)) `x/y` [`README.md`](\(readme)) [\(name)](\(report))")
         #expect(
             MarkdownOutline.displaySource(raw, streaming: false, filesEnabled: false)
-                == "`retry.ts` `log.swift` `x/y`")
+                == "`src/retry.ts:34` read `x/y` `README.md` \(name)")
         for kept in [
             "[`src/test.swift`](https://example.org/)", "```\nsrc/test.swift\n```", "    `src/a.ts`",
             "`file:///Users/me/a.swift`", "`https://example.org/test.ts`", "[read](//host/src/a.ts)",
+            "`console.log`", "`git add a.ts b.ts`",
         ] {
             #expect(MarkdownOutline.displaySource(kept, streaming: false) == kept)
         }
     }
 
-    @Test func pathChipsUseRemoteRootsWithAnOptionalLineNumber() throws {
-        let src = try #require(SessionFileLink(URL(string: "src/retry.ts:34")!, root: "/work"))
+    @Test func fileLinksUseRemoteRootsWithAnOptionalLineNumber() throws {
+        let src = try #require(SessionFileLink(link: "src/retry.ts:34", root: "/work"))
         #expect(src.path == "/work/src/retry.ts" && src.line == 34)
-        #expect(SessionFileLink(URL(string: "./src/main.ts")!, root: "/")?.path == "/src/main.ts")
-        #expect(SessionFileLink(URL(string: "/tmp/demo/x.ts")!)?.path == "/tmp/demo/x.ts")
-        let home = URL(string: "~/docs/a.md")!
-        #expect(SessionFileLink(home, root: "/work") == nil)
-        #expect(SessionFileLink(home, root: "/work", home: "/user")?.path == "/user/docs/a.md")
-        #expect(SessionFileLink(URL(string: "//host/src/a.ts")!, root: "/work") == nil)
+        #expect(SessionFileLink(link: "./src/main.ts", root: "/")?.path == "/src/main.ts")
+        #expect(SessionFileLink(link: "/tmp/demo/x.ts", root: nil)?.path == "/tmp/demo/x.ts")
+        #expect(SessionFileLink(link: "~/docs/a.md", root: "/work") == nil)
+        #expect(SessionFileLink(link: "~/docs/a.md", root: "/work", home: "/user")?.path == "/user/docs/a.md")
+        #expect(SessionFileLink(link: "//host/src/a.ts", root: "/work") == nil)
+        #expect(SessionFileLink(link: "guide.md#install", root: "/work")?.anchor == "install")
+        #expect(SessionFileLink(link: "#install", root: "/work") == nil)
+        #expect(SessionFileLink(link: "../b.md", root: "/work", base: "/work/docs")?.path == "/work/b.md")
     }
 
     private let plan = """

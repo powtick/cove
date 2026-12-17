@@ -51,7 +51,10 @@ struct ChatMarkdownView: View {
             }
             .strong { FontWeight(.semibold) }
             .emphasis { FontStyle(.normal) }
-            .link { ForegroundColor(color) }
+            .link {
+                ForegroundColor(CoveTheme.Colors.link)
+                UnderlineStyle(.init(pattern: .solid, color: CoveTheme.Colors.link.opacity(0.45)))
+            }
             .heading1 { configuration in
                 heading(configuration.label, size: CoveTheme.Chat.h1 / CoveTheme.Chat.size)
             }
