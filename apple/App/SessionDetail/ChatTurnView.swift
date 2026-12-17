@@ -227,14 +227,16 @@ struct ChatTurnView: View {
                 .foregroundStyle(CoveTheme.Colors.text3)
 
                 VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
-                    if !attachments.isEmpty {
-                        AttachmentRow(attachments: attachments, onOpen: onOpenAttachment, anchor: .leading)
+                    if attachments.contains(where: \.isImage) {
+                        AttachmentRow(
+                            attachments: attachments.filter(\.isImage), onOpen: onOpenAttachment, anchor: .leading)
                     }
                     if !text.isEmpty {
                         Text(verbatim: text)
                             .font(CoveTheme.Typography.chat)
                             .foregroundStyle(CoveTheme.Colors.prose)
                     }
+                    AttachmentFileRows(attachments: attachments, onOpen: onOpenAttachment)
                 }
                 .padding(.leading, CoveTheme.Space.s1Half)
                 .overlay(alignment: .leading) {

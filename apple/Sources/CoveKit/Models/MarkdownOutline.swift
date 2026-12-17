@@ -344,6 +344,10 @@ extension MarkdownOutline {
         guard !streaming, !code.isEmpty, code.utf8.count <= maxHighlightBytes,
             let alias = language?.split(whereSeparator: \.isWhitespace).first?.lowercased()
         else { return nil }
-        return ["shellscript": "bash", "tsx": "typescript", "jsx": "javascript"][alias] ?? alias
+        // The file page's language keys (`FileKind`) and fence names, as the highlighter knows them.
+        return [
+            "shellscript": "bash", "shell": "bash", "tsx": "typescript", "jsx": "javascript", "html": "xml",
+            "vue": "xml", "toml": "ini",
+        ][alias] ?? alias
     }
 }

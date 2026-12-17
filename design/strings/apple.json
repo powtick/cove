@@ -627,5 +627,20 @@
   "Or write your own": { "from": "card.writeOwn" },
   "This turn failed": { "from": "errors.turnFailed" },
   "This turn failed: %@": "本轮执行失败：%@",
-  "Couldn't continue: the process quit unexpectedly": { "from": "notify.agentExited" }
+  "Couldn't continue: the process quit unexpectedly": { "from": "notify.agentExited" },
+  "Show %lld more rows": { "from": "files.moreRows", "args": ["n"] },
+  "The first %lld rows": { "from": "files.firstRows", "args": ["n"] },
+  "%lld items": { "from": "files.jsonItems", "args": ["n"] },
+  "Source": { "from": "files.source" },
+  "Language": { "from": "files.language" },
+  "Plain Text": { "from": "files.plainText" },
+  "Quick Look": { "from": "files.quickLook" },
+  "Open": { "from": "files.open" },
+  "This preview doesn’t run scripts or load anything from the network.": { "from": "files.pageTrimmed" },
+  "This file isn’t valid JSON.": { "from": "files.notJson" },
+  "Show Source": { "from": "files.showSource" },
+  "Couldn’t open this file.": { "from": "files.openFailed" },
+  "Programs, installers and scripts aren’t opened from Cove.": { "from": "files.notOpened" },
+  "Attachment": { "from": "files.attachment" },
+  "More": { "from": "files.more" }
 }

@@ -1053,7 +1053,8 @@
       "openPageDetail": "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run on this Mac, and whatever it loads is requested from here.",
       "openPageConfirm": "Open",
       "cancel": "Cancel",
-      "attachment": "Attachment"
+      "attachment": "Attachment",
+      "more": "More"
     },
     "background": {
       "title": "Background",
@@ -2145,7 +2146,8 @@
       "openPageDetail": "只会复制这一个文件，旁边的图片和样式可能缺失。它的脚本可能在这台 Mac 上运行，加载的内容也会从这里发出请求。",
       "openPageConfirm": "打开",
       "cancel": "取消",
-      "attachment": "附件"
+      "attachment": "附件",
+      "more": "更多"
     },
     "background": {
       "title": "后台",

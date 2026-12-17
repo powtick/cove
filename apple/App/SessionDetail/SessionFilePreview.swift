@@ -5,6 +5,8 @@ import SwiftUI
 struct SessionFilePreview: View {
     let file: SessionFileDocument
     let text: SessionFileText
+    /// The language it is colored in (`FileKind`'s key, or the one picked in the menu); nil for plain text.
+    let language: String?
     @Environment(\.colorScheme) private var scheme
     @State private var opened: FileChanges.Mark?
     @State private var positioned = false
@@ -13,6 +15,7 @@ struct SessionFilePreview: View {
     private struct HighlightKey: Equatable {
         let version: String?
         let dark: Bool
+        let language: String?
     }
 
     var body: some View {
@@ -40,11 +43,10 @@ struct SessionFilePreview: View {
             }
         }
         .onChange(of: file.version) { opened = nil }
-        .task(id: HighlightKey(version: file.version, dark: scheme == .dark), priority: .utility) {
+        .task(id: HighlightKey(version: file.version, dark: scheme == .dark, language: language), priority: .utility) {
             highlighted = nil
             guard let source = text.highlightSource,
-                let language = MarkdownOutline.highlightLanguage(
-                    (file.link.name as NSString).pathExtension, code: source, streaming: false),
+                let language = MarkdownOutline.highlightLanguage(language, code: source, streaming: false),
                 let result = await SyntaxText.highlight(source, language: language, dark: scheme == .dark),
                 !Task.isCancelled
             else { return }
@@ -103,7 +105,7 @@ struct SessionFilePreview: View {
             Text(highlighted[index])
         } else if text.highlightSource == nil {
             // The lazy stack only highlights visible rows when the full source exceeds the renderer budget.
-            SyntaxText(code: text.lines[index], language: (file.link.name as NSString).pathExtension, streaming: false)
+            SyntaxText(code: text.lines[index], language: language, streaming: false)
         } else {
             Text(verbatim: text.lines[index])
         }

@@ -10,6 +10,19 @@ public enum TimelineMessageOrigin: Hashable, Sendable {
 }
 
 /// Attachment shown inside a delivered user message bubble.
+extension TimelineAttachment {
+    /// A message's files after its body (design/files.md §8): not its pictures, and each attachment once (the same
+    /// `ref` sent twice is one file; same-named files with their own refs stay apart), in the order sent.
+    public static func files(_ attachments: [TimelineAttachment]) -> [TimelineAttachment] {
+        var seen = Set<String>()
+        return attachments.filter { attachment in
+            guard !attachment.isImage else { return false }
+            guard let ref = attachment.ref else { return true }
+            return seen.insert(ref).inserted
+        }
+    }
+}
+
 public struct TimelineAttachment: Identifiable, Hashable, Sendable {
     public let id: String
     public let ref: String?
