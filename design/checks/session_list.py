@@ -175,6 +175,12 @@ async def desktop_fold(browser, base):
     await still(pg)
     assert await row(pg, "s:s07").is_visible()
     assert [await row(pg, k).get_attribute("aria-expanded") for k in ("d:studio", "n:mbp", "g:mbp/lantern")] == ["true"] * 3
+    # A session made under a folded domain unfolds the rows above it too.
+    await pg.evaluate(f"{ST}.setExpanded('d:studio', false)")
+    await still(pg)
+    made = await pg.evaluate(f"""{ST}.create({{machine: "mini", repo: "harbor", branch: "main", agent: "claude"}}, "看看")""")
+    await still(pg)
+    assert await row(pg, f"s:{made}").is_visible(), "a session made in a folded domain is in view"
     assert not pg.errors, pg.errors
     await pg.close()
 

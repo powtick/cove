@@ -7,7 +7,7 @@ import { keep } from "./data/peers";
 import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data/retain";
 import { unscoped } from "./data/view";
 import { domainFrom, entryBranch } from "./new-from";
-import { activeJump, afterOpen, opening } from "./opening";
+import { activeJump, afterOpen, opening, unfolded } from "./opening";
 import { registerForRestore, reimport } from "./sample-projects";
 import { connected, freshState, initial, liveState, machineOf } from "./scenarios";
 import { readPreferences, resolveLanguage, resolveTheme, SYSTEM_DARK } from "./settings/preferences";
@@ -16,7 +16,6 @@ import {
   closeSession,
   createSession,
   domainOfSession,
-  groupRowKey,
   hasChat,
   importProject,
   loadSnapshot,
@@ -258,11 +257,13 @@ const starting: Part<Pick<Actions, "newSession" | "create" | "importProject">> =
       const snap = createSession(fresh ? withWorktree(s.snap, { ...place, fresh }) : s.snap, { id, ...place, title });
       // The window works in the domain it made the session in.
       const domain = domainOfSession(snap, id);
+      const made = snap.sessions.find((x) => x.id === id);
       set({
         snap,
         detail: { kind: "session", id, face },
         cursor: `s:${id}`,
-        expanded: { ...s.expanded, [groupRowKey(target)]: true, [branchKey(target)]: true },
+        // The rows above it unfold, as opening any session does (components §1 “Folds”).
+        expanded: made ? unfolded(s.expanded, made, domain) : s.expanded,
         ...(domain && domain !== s.domain ? { domain, drawer: null } : {}),
       });
       record({

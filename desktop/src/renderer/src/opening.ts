@@ -19,7 +19,7 @@ function seenOnHub(session: Session, now: string): void {
 }
 
 /** Everything a session's row is under, unfolded: its domain, device and repository, or Pinned when that is where it is. */
-function unfolded(expanded: State["expanded"], session: Session, domain: string | null | undefined): State["expanded"] {
+export function unfolded(expanded: State["expanded"], session: Session, domain: string | null | undefined): State["expanded"] {
   const under = useLayout.getState().layout.pins.includes(groupKey(session)) ? ["pins"] : [`n:${session.machine}`, ...(domain ? [`d:${domain}`] : [])];
   return Object.fromEntries([...Object.entries(expanded), ...[groupRowKey(session), ...under].map((key) => [key, true])]);
 }
