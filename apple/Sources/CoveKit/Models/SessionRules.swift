@@ -57,16 +57,6 @@ public enum SessionDotState: Hashable, Sendable {
     public var priorityRank: Int {
         4 - urgencyRank
     }
-
-    /// Whether a branch containing a session with this last-known state expands by default (`design/flows.md` §14).
-    public var expandsBranchByDefault: Bool {
-        switch self {
-        case .waiting, .error, .running:
-            return true
-        case .unread, .none, .offline:
-            return false
-        }
-    }
 }
 
 /// Pure status-dot derivation rules shared across clients (`design/usecases/session-status.json`).
@@ -87,11 +77,6 @@ public enum SessionStatusRules {
             archived: session.archivedAt != nil,
             background: session.background
         )
-    }
-
-    /// Ignore connectivity so going offline does not fold previously expanded branches.
-    public static func lastKnownDotState(for session: CoveSession) -> SessionDotState {
-        dotState(for: session, domainReachable: true, deviceOnline: true)
     }
 
     /// Derives the session row's corner dot state from ABP state, reachability, read timestamp, and archive status.

@@ -15,9 +15,6 @@ struct RootView: View {
     @ObservedObject var notifications: PushNotifications
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    // Control-Command-1 through 9 in pairing order (design/modules.md §1).
-    private static let domainShortcuts = "123456789"
-
     @State private var path: [AppRoute] = []
     @State private var splitRoute: AppRoute?
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
@@ -54,9 +51,10 @@ struct RootView: View {
         )
     }
 
-    private var devicesDomain: String? {
-        guard (sizeClass == .regular ? splitRoute : path.last) == .module(.devices) else { return nil }
-        return coordinator.appStore.selectedDomainID
+    /// Devices shows every domain: their resources go live while it is on screen.
+    private var devicesDomains: [String] {
+        guard (sizeClass == .regular ? splitRoute : path.last) == .module(.devices) else { return [] }
+        return coordinator.appStore.domains.map(\.id)
     }
 
     var body: some View {
@@ -80,16 +78,6 @@ struct RootView: View {
                     .gesture(KeyboardDismissTap())
                     .scrollDismissesKeyboard(.interactively)
                     .background {
-                        if sizeClass == .regular && coordinator.appStore.isMultiDomain {
-                            ForEach(Array(zip(Self.domainShortcuts, coordinator.appStore.domains)), id: \.1.id) {
-                                key, domain in
-                                Button(domain.record.name) { switchDomain(domain.id) }
-                                    .keyboardShortcut(
-                                        KeyEquivalent(key), modifiers: [.control, .command]
-                                    )
-                                    .hidden()
-                            }
-                        }
                         Button("New Session") {
                             if case .newSession = (sizeClass == .regular ? splitRoute : path.last) { return }
                             openNewSession(from: .home)
@@ -99,22 +87,20 @@ struct RootView: View {
                     }
             }
         }
-        .onChange(of: coordinator.appStore.selectedDomainID) { old, current in
-            guard let old, old != current else { return }
-            if coordinator.appStore.domain(id: old) == nil {
-                path = []
-                splitRoute = nil
-                showSettingsSheet = false
-            }
-            if revealSession?.domainID != current { revealSession = nil }
-            if case .session(let id) = path.last, id.domainID != current { path = [] }
-            if case .session(let id) = splitRoute, id.domainID != current { splitRoute = nil }
+        .onChange(of: coordinator.appStore.domains.map(\.id)) { _, joined in
+            // A domain left takes its pages with it.
+            let gone = { (id: ScopedSessionID) in !joined.contains(id.domainID) }
+            if path.contains(where: { if case .session(let id) = $0 { gone(id) } else { false } }) { path = [] }
+            if case .session(let id) = splitRoute, gone(id) { splitRoute = nil }
+            if let revealed = revealSession, gone(revealed) { revealSession = nil }
         }
-        .onChange(of: devicesDomain) { previous, current in
+        .onChange(of: devicesDomains) { previous, current in
             Task {
-                if let previous { await coordinator.setDeviceResourcesLive(false, domainID: previous) }
-                if let current, current == devicesDomain {
-                    await coordinator.setDeviceResourcesLive(true, domainID: current)
+                for id in previous where !current.contains(id) {
+                    await coordinator.setDeviceResourcesLive(false, domainID: id)
+                }
+                for id in current where !previous.contains(id) && devicesDomains.contains(id) {
+                    await coordinator.setDeviceResourcesLive(true, domainID: id)
                 }
             }
         }
@@ -192,8 +178,6 @@ struct RootView: View {
                             }
                     }
                 }
-                // The split view owns the pushed detail pages. Reset it while retaining sidebar visibility.
-                .id(coordinator.appStore.selectedDomainID)
             } else {
                 NavigationStack(path: $path) {
                     sessionListScreen
@@ -205,28 +189,26 @@ struct RootView: View {
         }
     }
 
-    @ViewBuilder
     private var sessionListScreen: some View {
-        if let domain = coordinator.appStore.currentDomain {
-            SessionListView(
-                coordinator: coordinator, domain: domain,
-                selectedSession: selectedSessionID, revealSession: $revealSession,
-                onOpenSession: { id in
-                    if id.domainID == coordinator.appStore.selectedDomainID { openRoute(.session(id)) }
-                },
-                onOpenNewSession: openNewSession,
-                onOpenModule: { module in
-                    if module == .settings && sizeClass != .regular {
-                        settingsPath = []
-                        showSettingsSheet = true
-                    } else {
-                        splitDetailPath = []
-                        openRoute(.module(module))
-                    }
-                },
-                onOpenConnect: { openJoin() }, onSwitchDomain: switchDomain
-            ).id(domain.id)
-        }
+        SessionListView(
+            coordinator: coordinator,
+            selectedSession: selectedSessionID, revealSession: $revealSession,
+            onOpenSession: { id in
+                // The app now works in the session's domain; the list stays as it is.
+                Task { await coordinator.selectDomain(id.domainID) }
+                openRoute(.session(id))
+            },
+            onOpenNewSession: openNewSession,
+            onOpenModule: { module in
+                if module == .settings && sizeClass != .regular {
+                    settingsPath = []
+                    showSettingsSheet = true
+                } else {
+                    splitDetailPath = []
+                    openRoute(.module(module))
+                }
+            }
+        )
     }
 
     @ViewBuilder
@@ -302,7 +284,6 @@ struct RootView: View {
                     coordinator: coordinator,
                     onJoinDomain: sizeClass == .regular ? nil : { openJoin(keepStack: true) }
                 )
-                .id(coordinator.appStore.selectedDomainID)
             case .settings:
                 SettingsView(
                     coordinator: coordinator,
@@ -333,34 +314,6 @@ struct RootView: View {
         }
     }
 
-    private func switchDomain(_ id: String) {
-        guard let previous = coordinator.appStore.selectedDomainID, previous != id else { return }
-        if sizeClass == .regular, let route = splitRoute {
-            switch route {
-            case .session(let session): coordinator.appStore.rememberSessionRoute(.session(session))
-            case .newSession: coordinator.appStore.rememberSessionRoute(.newSession)
-            case .module, .join: break
-            }
-        }
-        Task {
-            await coordinator.selectDomain(id)
-            guard coordinator.appStore.selectedDomainID == id, sizeClass == .regular else { return }
-            if case .module = splitRoute { return }
-            switch coordinator.appStore.restoreSessionRoute() {
-            case .session(let session): splitRoute = .session(session)
-            case .newSession: splitRoute = .newSession
-            case nil:
-                if let lead = coordinator.appStore.currentDomain?.sessionListEntries
-                    .filter({ $0.archivedAt == nil }).max(by: { $0.dotState.urgencyRank < $1.dotState.urgencyRank })
-                {
-                    splitRoute = .session(lead.scopedID)
-                } else {
-                    openNewSession(from: .home)
-                }
-            }
-        }
-    }
-
     private func handleOpenURL(_ url: URL) {
         guard url.scheme?.lowercased() == "cove", url.host?.lowercased() == "connect" else { return }
         let link = url.absoluteString
@@ -380,11 +333,21 @@ struct RootView: View {
         }
     }
 
-    /// Every New Session lands on the one page, its target set by where it came from (components §11).
+    /// Every New Session lands on the one page, its target set by where it came from (components §11); from a row
+    /// the app works in that row's domain first.
     private func openNewSession(from entry: NewSessionEntry) {
-        coordinator.newSession.open(from: entry)
-        if sizeClass != .regular, path.last == .newSession { return }
-        openRoute(.newSession)
+        let domain: String? =
+            switch entry {
+            case .home: nil
+            case .branch(let domainID, _, _, _): domainID
+            case .session(let id): id.domainID
+            }
+        Task {
+            if let domain { await coordinator.selectDomain(domain) }
+            coordinator.newSession.open(from: entry)
+            if sizeClass != .regular, path.last == .newSession { return }
+            openRoute(.newSession)
+        }
     }
 
     private func openNotification(_ id: ScopedSessionID) {

@@ -673,6 +673,136 @@
         }
       }
     },
+    "%@, %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "%@, %lld of %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，第 %2$lld 项，共 %3$lld 项"
+          }
+        }
+      }
+    },
+    "%@, pinned": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，已置顶"
+          }
+        }
+      }
+    },
+    "%@, unpinned": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，已取消置顶"
+          }
+        }
+      }
+    },
+    "Main checkout": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主工作目录"
+          }
+        }
+      }
+    },
+    "Worktree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作树"
+          }
+        }
+      }
+    },
+    "Pinned": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置顶"
+          }
+        }
+      }
+    },
+    "Pin Repository": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置顶仓库"
+          }
+        }
+      }
+    },
+    "Unpin": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消置顶"
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多"
+          }
+        }
+      }
+    },
+    "Device error": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备出错"
+          }
+        }
+      }
+    },
+    "A task run failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有任务运行失败"
+          }
+        }
+      }
+    },
+    "Shows where it is and starts a session there": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示所在位置，可在此新建会话"
+          }
+        }
+      }
+    },
     "%@s": {
       "localizations": {
         "zh-Hans": {
@@ -1969,16 +2099,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "从未备份"
-          }
-        }
-      }
-    },
-    "New": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新建"
           }
         }
       }
@@ -4429,16 +4549,6 @@
         }
       }
     },
-    "Couldn't move project": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法移动项目"
-          }
-        }
-      }
-    },
     "Closed · Device removed. Can't restore this session": {
       "localizations": {
         "zh-Hans": {
@@ -5837,56 +5947,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除后需重新安装"
-          }
-        }
-      }
-    },
-    "Domain, %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "域，%@"
-          }
-        }
-      }
-    },
-    "Waiting in another domain": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "别的域有待处理"
-          }
-        }
-      }
-    },
-    "Another domain has an error": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "别的域出错"
-          }
-        }
-      }
-    },
-    "sessions waiting": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有会话待处理"
-          }
-        }
-      }
-    },
-    "unavailable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用不了"
           }
         }
       }

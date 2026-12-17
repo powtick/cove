@@ -124,11 +124,11 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 | Style | Size/line height | Where used |
 |---|---|---|
 | largeTitle | 34/41, 700 | The home screen's large title “Sessions” (only the home screen uses a large title) |
-| title2 | 22/28, 500 | The home screen's module rows (“Scheduled Tasks”) |
+| title2 | 22/28, 500 | The new-session question (“What should we do in harbor?”) and the iPad's empty detail (“Sessions”) |
 | headline | 17/22, 600 | Titles of pushed pages and sheet top bars (centered) |
-| body | 17/22 | The home screen's branches (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the scheduled task list |
+| body | 17/22 | The home screen's devices and repositories (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the scheduled task list |
 | Conversation body `chat` | 17/25 | Agent replies, bubbles, mail, error cards, reader body (Markdown, see “Conversation body” below) |
-| subheadline | 15/20 | The home screen's repository section headings (600, `text2`), card questions (600) and options, secondary lists, buttons |
+| subheadline | 15/20 | The home screen's domain captions (600, `text3`) and worktrees, card questions (600) and options, secondary lists, buttons |
 | footnote | 13/18 | Times, counts, small labels, a card's first row, the scheduled task domain group headings (600), description rows |
 | Monospaced `code` | 13/20 | Code, diffs, commands, tool output |
 

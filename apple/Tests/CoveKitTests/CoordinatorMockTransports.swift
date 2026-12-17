@@ -282,11 +282,6 @@ actor CoordinatorMockServer {
             }
             if params == .object(["workspace": .string("empty")]) { return [ok(id, Empty())] }
             return [err(id, name: CoveErrorName.hostUnreachable.rawValue, message: "offline")]
-        case CoveOps.repoMove.name:
-            guard params["workspace"]?.stringValue == "empty", params["before"]?.stringValue == "busy" else {
-                return [err(id, name: "invalid", message: "Wrong move")]
-            }
-            return [ok(id, Empty())]
 
         case CoveOps.sessionCreate.name:
             sessionCreateCallCount += 1

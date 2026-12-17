@@ -1,12 +1,11 @@
 import CoveKit
 import SwiftUI
 
-/// Floating bottom dock (New + Search/Settings capsule, or live Search bar) and empty states for `SessionListView`.
+/// The home screen's bottom (modules §1): a round search button on the left and the New Session capsule on the right;
+/// searching, a search field and “Cancel”.
 struct SessionListBottomDock: View {
     @Binding var search: SessionListSearch
-    var showsUpdateDot = false
     let onNewSession: () -> Void
-    let onOpenSettings: () -> Void
 
     @FocusState private var searchFocused: Bool
 
@@ -58,11 +57,29 @@ struct SessionListBottomDock: View {
                 }
                 .buttonStyle(.coveInsetPill)
             } else {
+                Button {
+                    search.isSearching = true
+                    searchFocused = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(CoveTheme.Typography.body)
+                        .foregroundStyle(CoveTheme.Colors.text)
+                        .coveIconFrame(CoveTheme.Size.toolbar)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay {
+                            Circle().strokeBorder(CoveTheme.Colors.glassEdge, lineWidth: CoveTheme.Size.hairline)
+                        }
+                }
+                .buttonStyle(.coveInsetPill)
+                .accessibilityLabel("Search")
+
+                Spacer()
+
                 Button(action: onNewSession) {
                     HStack(spacing: CoveTheme.Space.s1) {
                         Image(systemName: "square.and.pencil")
                             .font(CoveTheme.Typography.subheadlineSemibold)
-                        Text("New")
+                        Text("New Session")
                             .font(CoveTheme.Typography.subheadlineSemibold)
                     }
                     .foregroundStyle(CoveTheme.Colors.onAccent)
@@ -71,44 +88,7 @@ struct SessionListBottomDock: View {
                     .background(CoveTheme.Colors.accent, in: Capsule())
                 }
                 .buttonStyle(.covePill)
-                .accessibilityLabel("New Session")
                 .accessibilityIdentifier("home-new-session")
-
-                Spacer()
-
-                HStack(spacing: 0) {
-                    Button {
-                        search.isSearching = true
-                        searchFocused = true
-                    } label: {
-                        Image(systemName: "magnifyingglass")
-                            .font(CoveTheme.Typography.body)
-                            .foregroundStyle(CoveTheme.Colors.text)
-                            .coveIconFrame(CoveTheme.Size.toolbar)
-                    }
-                    .buttonStyle(.coveInsetPill)
-                    .accessibilityLabel("Search")
-
-                    Button(action: onOpenSettings) {
-                        Image(systemName: "gearshape")
-                            .font(CoveTheme.Typography.body)
-                            .foregroundStyle(CoveTheme.Colors.text)
-                            .overlay(alignment: .topTrailing) {
-                                if showsUpdateDot {
-                                    StatusDotView(state: .waiting, size: CoveTheme.Size.dotSmall)
-                                        .offset(x: CoveTheme.Size.stroke, y: -CoveTheme.Size.stroke)
-                                }
-                            }
-                            .coveIconFrame(CoveTheme.Size.toolbar)
-                    }
-                    .buttonStyle(.coveInsetPill)
-                    .accessibilityLabel("Settings")
-                    .accessibilityValue(showsUpdateDot ? String(localized: "App update required") : "")
-                }
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(CoveTheme.Colors.glassEdge, lineWidth: CoveTheme.Size.hairline)
-                }
             }
         }
         .padding(.horizontal, CoveTheme.Space.s2)

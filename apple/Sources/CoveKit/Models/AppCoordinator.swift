@@ -20,6 +20,10 @@ public final class AppCoordinator {
     public let appUpdate: AppUpdate
 
     public private(set) var preferences: LocalPreferences = LocalPreferences()
+    /// This device's order and pins of the session list (design/components.md §1 “Order and pins”).
+    public private(set) var navigationLayout = NavigationLayout()
+    /// The last write of ``navigationLayout``, the next one waiting for it.
+    @ObservationIgnored private(set) var navigationWrite: Task<Void, Never>?
     public private(set) var isBootstrapped = false
     /// A pairing sheet is asked for from a domain notice; `RootView` presents it and clears it.
     public var wantsPairing = false
@@ -139,6 +143,7 @@ public final class AppCoordinator {
         startRequested = true
 
         preferences = await configStore.load()
+        navigationLayout = await configStore.loadNavigation()
         let selection = preferences.selectedDomainID
 
         if let devConfig = DevBootstrapConfig.fromEnvironment() {
@@ -295,7 +300,8 @@ public final class AppCoordinator {
         applySavedPreferences(await configStore.update { $0.drafts[key] = draft })
     }
 
-    /// All domains stay connected. Switching reuses their subscriptions.
+    /// Makes the app work in a domain (the one of a session, task or device just opened): only where the general New
+    /// Session and a new task go change; every domain stays connected and listed.
     public func selectDomain(_ domainID: String) async {
         guard appStore.domain(id: domainID) != nil else { return }
         if appStore.selectedDomainID != domainID {
@@ -317,6 +323,16 @@ public final class AppCoordinator {
         applySavedPreferences(await configStore.update { $0.selectedDomainID = selected })
     }
 
+    /// Takes a new order or pin at once (inside the caller's animation) and keeps it on this device, writes in order.
+    public func setNavigationLayout(_ layout: NavigationLayout) {
+        guard layout != navigationLayout else { return }
+        navigationLayout = layout
+        navigationWrite = Task { [configStore, previous = navigationWrite] in
+            await previous?.value
+            await configStore.saveNavigation(layout)
+        }
+    }
+
     /// Remembers the agent a new session started with: the new-session page's next default.
     public func rememberLastAgent(_ agent: String) async {
         applySavedPreferences(await configStore.update { $0.lastAgent = agent })
@@ -327,21 +343,14 @@ public final class AppCoordinator {
         applySavedPreferences(await configStore.update { $0.appearance = appearance })
     }
 
-    /// Returns whether any domain currently in scope has an unseen failed scheduled task run.
+    /// Whether any joined domain has an unseen failed scheduled task run (`design/modules.md` §1).
     public var hasFailedScheduledTask: Bool {
-        appStore.scopedDomains.contains(where: \.hasTaskFailure)
+        appStore.domains.contains { $0.isReachable && !$0.isUnavailable && $0.hasTaskFailure }
     }
 
-    /// Returns whether any domain currently in scope has a device/hub error dot (`design/modules.md` §1, §4).
+    /// Whether any joined domain has a device or hub error (`design/modules.md` §1, §4).
     public var hasDeviceModuleError: Bool {
-        appStore.scopedDomains.contains(where: \.hasError)
-    }
-
-    /// Returns the most urgent status dot across domains NOT currently selected (for the multi-domain switcher).
-    public var otherDomainsUrgentDot: SessionDotState {
-        guard let selected = appStore.selectedDomainID else { return .none }
-        let dots = appStore.domains.filter { $0.id != selected }.map(\.domainMenuDot)
-        return SessionStatusRules.mostUrgent(in: dots)
+        appStore.domains.contains(where: \.hasError)
     }
 
     // MARK: Private Event Routing & Initial Topic Bootstrap

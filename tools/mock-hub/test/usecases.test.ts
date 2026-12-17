@@ -20,7 +20,6 @@ describe("design/usecases/session-list.json", () => {
   interface Case {
     id: string;
     input: {
-      filter_domain: string | null;
       domains: { id: string; name: string; reachable: boolean }[];
       devices: { id: string; domain: string; name: string; online: boolean }[];
       workspaces: { id: string; domain: string; device: string; repo: string; worktrees: { id: string; branch: string; main: boolean }[] }[];
@@ -43,7 +42,7 @@ describe("design/usecases/session-list.json", () => {
         device: string;
         workspace: string;
         repo: string;
-        branches: { worktree: string; branch: string; session_ids: string[]; lead_session_id: string; default_expanded: boolean }[];
+        branches: { worktree: string; branch: string; session_ids: string[]; lead_session_id: string }[];
       }[];
       archived_ids: string[];
     };
@@ -56,10 +55,9 @@ describe("design/usecases/session-list.json", () => {
     expect(suite.cases.length).toBeGreaterThanOrEqual(3);
 
     for (const c of suite.cases) {
-      const { filter_domain, domains, devices, workspaces, sessions } = c.input;
+      const { domains, devices, workspaces, sessions } = c.input;
       const domMap = new Map(domains.map((d) => [d.id, d]));
       const devMap = new Map(devices.map((d) => [d.id, d]));
-      const inScope = (domId: string) => filter_domain === null || filter_domain === domId;
 
       const isOnline = (domId: string, devId: string) => Boolean(domMap.get(domId)?.reachable && devMap.get(devId)?.online);
 
@@ -71,13 +69,10 @@ describe("design/usecases/session-list.json", () => {
       const openedKey = (s: SessionItem | undefined): [number, number, string] => (s ? [0, Date.parse(s.opened_at), s.id] : [1, 0, ""]);
       const cmp = (a: [number, number, string], b: [number, number, string]) => a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
 
-      const active = sessions.filter((s) => s.archived_at === null && inScope(s.domain));
-      const archived = sessions
-        .filter((s) => s.archived_at !== null && inScope(s.domain))
-        .sort((a, b) => Date.parse(b.archived_at!) - Date.parse(a.archived_at!) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
+      const active = sessions.filter((s) => s.archived_at === null);
+      const archived = sessions.filter((s) => s.archived_at !== null).sort((a, b) => Date.parse(b.archived_at!) - Date.parse(a.archived_at!) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0));
 
       const groups = workspaces
-        .filter((w) => inScope(w.domain))
         .map((w) => {
           const branches = w.worktrees.flatMap((wt) => {
             const list = active.filter((s) => s.domain === w.domain && s.device === w.device && s.workspace === w.id && s.worktree === wt.id).sort((a, b) => cmp(openedKey(a), openedKey(b)));
@@ -92,7 +87,6 @@ describe("design/usecases/session-list.json", () => {
                   branch: wt.branch,
                   session_ids: list.map((s) => s.id),
                   lead_session_id: lead.id,
-                  default_expanded: list.some((s) => s.attention !== "idle"),
                 },
               },
             ];

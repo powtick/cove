@@ -152,6 +152,10 @@ enum CoveTheme {
         static let row: CGFloat = 44
         static let branch: CGFloat = 44
         static let group: CGFloat = 40
+        /// A domain caption's slot in the session list, the text at its bottom (`heading`, components §2).
+        static let heading: CGFloat = 52
+        /// A device's slot in the session list, the row at its bottom (`device`).
+        static let device: CGFloat = 52
         static let mark: CGFloat = 20
         static let markLarge: CGFloat = 24
         /// The current agent's mark in the middle of the new-session page (`mark-hero`).
@@ -168,11 +172,7 @@ enum CoveTheme {
         static let hit: CGFloat = 44
         static let nav: CGFloat = 44
         static let toolbar: CGFloat = 48
-        static let moduleRow: CGFloat = 56
-        static let moduleIcon: CGFloat = 22
         static let tag: CGFloat = 22
-        /// components §1: maximum share of a project heading for the device tag.
-        static let tagShare: CGFloat = 0.4
         static let send: CGFloat = 32
         static let composer: CGFloat = 96
         static let option: CGFloat = 52
@@ -255,6 +255,8 @@ enum CoveTheme {
         static let copied: Double = 1.5
         /// Successful device badges after a round (`delay.update`, design/modules.md §4).
         static let update: TimeInterval = 2.5
+        /// How long a finger rests on a session-list row before it lifts to be reordered (`delay.lift`).
+        static let lift: Double = 0.26
     }
 }
 

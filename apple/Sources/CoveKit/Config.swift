@@ -85,6 +85,7 @@ public actor LocalConfigStore {
     }
 
     private var storage: Storage
+    private var memoryNavigation = NavigationLayout()
 
     public init(suiteName: String? = nil) {
         self.storage = .userDefaults(suiteName: suiteName)
@@ -132,6 +133,24 @@ public actor LocalConfigStore {
         return current
     }
 
+    /// The session list's order and pins on this device, under their own key so a damaged one loses only itself.
+    public func loadNavigation() -> NavigationLayout {
+        switch storage {
+        case .memory: memoryNavigation
+        case .userDefaults(let suiteName):
+            NavigationLayout.parse(userDefaults(suiteName: suiteName).data(forKey: NavigationLayout.storeKey))
+        }
+    }
+
+    public func saveNavigation(_ layout: NavigationLayout) {
+        switch storage {
+        case .memory: memoryNavigation = layout
+        case .userDefaults(let suiteName):
+            guard let data = layout.data else { return }
+            userDefaults(suiteName: suiteName).set(data, forKey: NavigationLayout.storeKey)
+        }
+    }
+
     public func clearDrafts(domainID: String) {
         let prefix = "\(domainID)::"
         _ = update { prefs in
@@ -146,9 +165,11 @@ public actor LocalConfigStore {
         switch storage {
         case .memory:
             storage = .memory(LocalPreferences())
+            memoryNavigation = NavigationLayout()
         case .userDefaults(let suiteName):
             let defaults = userDefaults(suiteName: suiteName)
             defaults.removeObject(forKey: Self.preferencesKey)
+            defaults.removeObject(forKey: NavigationLayout.storeKey)
             if let suiteName {
                 defaults.removePersistentDomain(forName: suiteName)
             }

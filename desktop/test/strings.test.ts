@@ -26,10 +26,12 @@ test("Swift lookup keys keep their argument types and order when translated from
 test("symbolic Swift keys and APNs loc-keys retain explicit English and Chinese translations", () => {
   expect(translated("agent.finished", "en")).toBe(strings.en.background.wake.agentDone.replace("{name}", "%@"));
   expect(translated("agent.finished")).toBe(strings.zh.background.wake.agentDone.replace("{name}", "%@"));
-  expect(translated("COVE_PUSH_PENDING")).toBe(strings.zh.nav.domainStates.needs_you);
+  const manual: Record<string, { en: string; zh: string }> = JSON.parse(readFileSync(new URL("../../design/strings/apple.json", import.meta.url), "utf8"));
   for (const kind of ["PENDING", "DONE", "ERROR"]) {
     const key = `COVE_PUSH_${kind}`;
     expect(catalog[key]?.extractionState).toBe("manual");
+    expect(translated(key, "en")).toBe(manual[key]!.en);
+    expect(translated(key)).toBe(manual[key]!.zh);
     expect(translated(key, "en").length).toBeGreaterThan(0);
     expect(translated(key).length).toBeGreaterThan(0);
   }

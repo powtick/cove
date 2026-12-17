@@ -24,9 +24,9 @@ struct LiveBackgroundTests {
         ).header
         #expect(header.dotState == .running && !header.isWorking)
         row.background = .init(count: 0, status: .failed)
-        #expect(SessionStatusRules.lastKnownDotState(for: row) == .none)
+        #expect(SessionStatusRules.dotState(for: row, domainReachable: true, deviceOnline: true) == .none)
         row.background = .init(count: 1, status: .waiting)
-        #expect(SessionStatusRules.lastKnownDotState(for: row) == .waiting)
+        #expect(SessionStatusRules.dotState(for: row, domainReachable: true, deviceOnline: true) == .waiting)
         #expect(SessionStatusRules.dotState(for: row, domainReachable: true, deviceOnline: false) == .offline)
         #expect(row.summary.state.activity == .idle)
     }

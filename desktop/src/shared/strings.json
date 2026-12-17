@@ -17,6 +17,7 @@
       "moved": "{name}, {n} of {count}",
       "pinnedNow": "{name}, pinned",
       "unpinnedNow": "{name}, unpinned",
+      "placeHint": "Shows where it is and starts a session there",
       "new": "New Session",
       "search": "Search",
       "archive": "Archive",
@@ -301,7 +302,6 @@
       "more": "More",
       "machines": "Devices",
       "settings": "Settings",
-      "new": "New",
       "back": "Back",
       "device": "iPhone",
       "tasks": "Scheduled Tasks",
@@ -442,14 +442,6 @@
       "labelWith": "{name}, {state}",
       "taskFailed": "A task run failed",
       "modules": "Modules",
-      "domainNamed": "Domain, {name}",
-      "othersNeedYou": "Waiting in another domain",
-      "othersError": "Another domain has an error",
-      "domainStates": {
-        "needs_you": "sessions waiting",
-        "error": "error",
-        "offline": "unavailable"
-      },
       "devices": "Devices"
     },
     "tasks": {
@@ -1080,6 +1072,7 @@
       "moved": "{name}，第 {n} 项，共 {count} 项",
       "pinnedNow": "{name}，已置顶",
       "unpinnedNow": "{name}，已取消置顶",
+      "placeHint": "显示所在位置，可在此新建会话",
       "new": "新会话",
       "search": "搜索",
       "archive": "归档",
@@ -1364,7 +1357,6 @@
       "more": "更多",
       "machines": "设备",
       "settings": "设置",
-      "new": "新建",
       "back": "返回",
       "device": "iPhone",
       "tasks": "定时任务",
@@ -1505,14 +1497,6 @@
       "labelWith": "{name}，{state}",
       "taskFailed": "有任务运行失败",
       "modules": "模块",
-      "domainNamed": "域，{name}",
-      "othersNeedYou": "别的域有待处理",
-      "othersError": "别的域出错",
-      "domainStates": {
-        "needs_you": "有会话待处理",
-        "error": "出错",
-        "offline": "用不了"
-      },
       "devices": "设备"
     },
     "tasks": {

@@ -15,6 +15,7 @@
     "moved": "{name}, {n} of {count}",
     "pinnedNow": "{name}, pinned",
     "unpinnedNow": "{name}, unpinned",
+    "placeHint": "Shows where it is and starts a session there",
     "new": "New Session",
     "search": "Search",
     "archive": "Archive",
@@ -299,7 +300,6 @@
     "more": "More",
     "machines": "Devices",
     "settings": "Settings",
-    "new": "New",
     "back": "Back",
     "device": "iPhone",
     "tasks": "Scheduled Tasks",
@@ -440,14 +440,6 @@
     "labelWith": "{name}, {state}",
     "taskFailed": "A task run failed",
     "modules": "Modules",
-    "domainNamed": "Domain, {name}",
-    "othersNeedYou": "Waiting in another domain",
-    "othersError": "Another domain has an error",
-    "domainStates": {
-      "needs_you": "sessions waiting",
-      "error": "error",
-      "offline": "unavailable"
-    },
     "devices": "Devices"
   },
   "tasks": {
