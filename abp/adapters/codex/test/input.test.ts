@@ -1,6 +1,6 @@
 /**
- * Codex's step machines on screens recorded from Codex 0.167.0
- * (`test/screens/`, scrubbed copies from the fixtures).
+ * Codex's step machines on synthetic screens and scrubbed recordings
+ * from Codex 0.167.0 (`test/screens/`).
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -14,6 +14,9 @@ import type { ScreenSnapshot, StatusReport } from "@agent-bridge/term";
 import { codex, input, inputMatchText, inputPieces, PLAN_FEEDBACK, parseScreen, pickerOf, rewindPlan, rewindSelection, TESTED_VERSIONS } from "../src/index.js";
 
 const screen = (name: string): ScreenSnapshot => JSON.parse(readFileSync(join(import.meta.dir, "screens", `${name}.json`), "utf8")) as ScreenSnapshot;
+const frame = (...lines: string[]): ScreenSnapshot => ({ cols: 100, rows: lines.length, cursor: { row: 0, col: 0 }, lines });
+const tierStatus = (tier = "fast") => `  GPT-6.3-Astra max ${tier} · /path/to/repo · Fix the bug`;
+
 /** A recorded screen with lines changed (styles kept). */
 const edited = (name: string, ...edits: [RegExp, string][]): ScreenSnapshot => {
   const s = screen(name);
@@ -141,6 +144,31 @@ describe("the screen", () => {
     ]);
   });
 
+  test.each(["fast", "flex", "priority", "ultrafast", "low latency", "Fast", "Flex", "Priority"])("an image-only draft with the %s tier needs no shortcut footer", (tier) => {
+    const snapshot = frame("  >_ OpenAI Codex (v0.177.4)", "› [Image #1]", "", tierStatus(tier));
+    expect(parseScreen(snapshot)).toEqual({
+      input: { ready: true, empty: false, text: "[Image #1]" },
+      observed: { model: "gpt-6.3-astra", effort: "max", version: "0.177.4", settings: { collaboration: "default" } },
+      busy: false,
+    });
+  });
+
+  test("a tiered status line stays outside the draft and leaves Plan mode visible in the footer", () => {
+    const snapshot = frame("› hello", "", tierStatus(), "  ? for shortcuts        Plan mode");
+    expect(parseScreen(snapshot)).toMatchObject({ input: { ready: true, text: "hello" }, observed: { settings: { collaboration: "plan" } } });
+  });
+
+  test("transcript prose and incomplete status lines cannot turn an earlier image into a draft", () => {
+    for (const line of ["  Set the limit to max before sending · details", tierStatus("unknown"), "  GPT-6.3-Astra max fast · "]) {
+      expect(parseScreen(frame("› [Image #1]", "", line))).toEqual({ input: { ready: false } });
+    }
+  });
+
+  test("resuming and browsing still block a prompt with the fast tier", () => {
+    expect(parseScreen(frame("  Resuming session…", "›", tierStatus()))).toMatchObject({ input: { ready: false }, busy: true });
+    expect(parseScreen(frame("›", tierStatus(), "  Browsing transcript")).input?.ready).toBe(false);
+  });
+
   test("Plan mode can appear in the shortcut footer after a wrapped title", () => {
     const ready = screen("ready");
     const status = "  GPT-6-Luna low · /path/to/repo · A long title";
@@ -225,6 +253,40 @@ describe("typing", () => {
     clock += 1000;
     expect(acts(s.step(obs(stuck)))).toEqual(["keys:enter"]);
     expect(s.step(obs(screen("working"))).type).toBe("done");
+  });
+});
+
+describe("image-only prompts", () => {
+  const path = "/tmp/staged/screenshot.png";
+  const prompt = () => input.prompt!(ctx(), { input_id: "screenshot", parts: [{ type: "image", ref: "shot", mime: "image/png" }], text: path, attachments: { shot: path } });
+  const history = ["› [Image #1]", "• Done"];
+  const ready = frame("›", "", tierStatus());
+  const historyOnly = frame(...history, ...ready.lines);
+  const attached = frame(...history, "› [Image #1]", "", tierStatus());
+  const approvalFooter = "  Press enter to confirm or esc to cancel";
+
+  test("a resumed fast session submits once when the current draft shows the marker", () => {
+    const send = prompt();
+    expect(acts(send.step(obs(historyOnly)))).toEqual([`paste:${path}`]);
+    expect(send.step(obs(historyOnly))).toMatchObject({ type: "wait", timeout_ms: 5000 });
+    expect(acts(send.step(obs(attached)))).toEqual(["keys:enter"]);
+    expect(send.step(obs(attached)).type).toBe("done");
+  });
+
+  test("a missing marker, a marker in history and a partial approval redraw never trigger Enter", () => {
+    const partial = frame(...attached.lines, approvalFooter);
+    expect(run(prompt(), [ready, ready, historyOnly, partial, [historyOnly, { timed_out: true }]])).toEqual({
+      done: [`paste:${path}`],
+      last: { type: "abort", abort: { reason: "timed_out", message: "the pasted image was not attached" } },
+    });
+  });
+
+  test("a loading draft or an approval blocks the paste", () => {
+    const loading = frame("  >_ OpenAI Codex (v0.177.4)", "     loading", "›", "  ? for shortcuts");
+    const approval = frame("  Would you like to run the following command?", "  $ pwd", "› 1. Yes, proceed (y)", "  2. No (esc)", approvalFooter, tierStatus());
+    for (const blocked of [loading, approval]) {
+      expect(prompt().step(obs(blocked))).toMatchObject({ type: "abort", abort: { reason: "dialog_open" } });
+    }
   });
 });
 
