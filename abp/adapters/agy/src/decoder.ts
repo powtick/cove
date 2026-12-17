@@ -358,8 +358,8 @@ class AgyDecoder implements Decoder {
   #learnScope(cwd: string | undefined, path: string | undefined): void {
     if (cwd !== undefined && this.#scope.cwd === undefined) this.#scope = { ...this.#scope, cwd };
     if (path !== undefined && this.#scope.home === undefined) {
-      const at = path.indexOf("/.gemini/");
-      if (at > 0) this.#scope = { ...this.#scope, home: path.slice(0, at) };
+      const match = /[\\/]\.gemini[\\/]/.exec(path);
+      if (match && match.index > 0) this.#scope = { ...this.#scope, home: path.slice(0, match.index) };
     }
   }
 
@@ -800,7 +800,7 @@ class AgyDecoder implements Decoder {
     const attachments = input.images.map((image, i) => ({
       kind: "image" as const,
       ...(image.mime ? { mime: image.mime } : {}),
-      name: image.path.split("/").at(-1) ?? "image",
+      name: image.path.split(/[\\/]/).at(-1) ?? "image",
       ref: `raw:${record.seq}:${i}`,
     }));
     const body = {
@@ -911,7 +911,7 @@ class AgyDecoder implements Decoder {
     const artifact = obj(obj(tool.input)?.ArtifactMetadata);
     if (tool.kind === "edit" && artifact?.UserFacing === true) {
       const path = str(obj(tool.input)?.Path);
-      this.#artifact = { text: str(obj(tool.input)?.Content) ?? "", turn: tool.turn, ...(path ? { file: path.split("/").at(-1)! } : {}) };
+      this.#artifact = { text: str(obj(tool.input)?.Content) ?? "", turn: tool.turn, ...(path ? { file: path.split(/[\\/]/).at(-1)! } : {}) };
     }
     // A permission request the screen or OSC showed before the call was known.
     const open = this.#core.openInteractions().find((i) => i.kind === "permission" && i.tool_call === undefined && i.turn === tool.turn);

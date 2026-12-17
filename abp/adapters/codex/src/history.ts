@@ -9,7 +9,7 @@
  * indexes that list every session of the machine (`session_index.jsonl`,
  * `history.jsonl`, the state database) are never read.
  */
-import { type CommandSource, type HistorySource, jsonLines, type NativeSessionInfo } from "@agent-bridge/adapter";
+import { type CommandSource, type HistorySource, jsonLines, type NativeSessionInfo, underHome } from "@agent-bridge/adapter";
 import { isJsonObject, type JsonObject, type SlashCommand } from "@agent-bridge/protocol";
 
 import { codexHome } from "./hooks.js";
@@ -17,7 +17,7 @@ import { contentText, obj, rolloutName, shorten, str } from "./records.js";
 
 /** Where Codex keeps rollout files. */
 export function sessionsDir(home: string, facts?: Readonly<Record<string, string>>): string {
-  return `${codexHome(home, facts)}/sessions`;
+  return underHome(codexHome(home, facts), "sessions");
 }
 
 /** The first line of a user message the user typed. */
@@ -32,7 +32,7 @@ function userText(line: JsonObject): string | undefined {
 export const history: HistorySource = {
   roots: ({ home, env }) => [sessionsDir(home, env.facts)],
   classify(path) {
-    if (/\/sessions(\/\d{4}(\/\d{2}(\/\d{2})?)?)?$/.test(path)) return /\/sessions$/.test(path) ? "other" : "directory";
+    if (/[\\/]sessions(?:[\\/]\d{4}(?:[\\/]\d{2}(?:[\\/]\d{2})?)?)?$/.test(path)) return /[\\/]sessions$/.test(path) ? "other" : "directory";
     const name = rolloutName(path);
     return name && name.segment === undefined ? "session" : "other";
   },

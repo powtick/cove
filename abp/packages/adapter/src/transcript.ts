@@ -102,12 +102,48 @@ function mul32(a: number, b: number): [number, number] {
   return [hi, lo];
 }
 
+/** Whether a path uses Windows syntax (drive letter or UNC). */
+export function isWindowsPath(path: string): boolean {
+  return /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
+}
+
+/** Lower-cased Windows path segments (drive or UNC prefix first); undefined when invalid or not absolute. */
+function windowsSegments(path: string): string[] | undefined {
+  const normalized = path.replace(/\\/g, "/");
+  let prefix: string;
+  let rest: string;
+  const drive = /^[A-Za-z]:\//.exec(normalized);
+  if (drive) {
+    prefix = drive[0].toLowerCase();
+    rest = normalized.slice(drive[0].length);
+  } else if (normalized.startsWith("//")) {
+    const [server, share, ...remaining] = normalized.slice(2).split("/");
+    if (server === undefined || share === undefined || server === "" || share === "") return undefined;
+    prefix = `//${server.toLowerCase()}/${share.toLowerCase()}`;
+    rest = remaining.join("/");
+  } else return undefined;
+  if (rest === "") return [prefix];
+  const segments = rest.split("/");
+  if (segments.some((s) => s === "" || s === "." || s === "..")) return undefined;
+  return [prefix, ...segments.map((s) => s.toLowerCase())];
+}
+
 /**
- * Whether `path` is an absolute POSIX path strictly inside one of `roots`.
- * Paths with `.` or `..` segments, empty segments, backslashes or NUL are
- * refused outright rather than normalised.
+ * Whether `path` is an absolute POSIX path strictly inside one of `roots`, or a Windows absolute path
+ * (drive letter or UNC) inside a Windows root; Windows compares case-insensitively and accepts either
+ * separator. Paths with `.` or `..` segments, empty segments or NUL are refused outright rather than normalised.
  */
 export function pathWithin(path: string, roots: readonly string[]): boolean {
+  if (path.includes("\0")) return false;
+  if (isWindowsPath(path)) {
+    const segments = windowsSegments(path);
+    if (segments === undefined) return false;
+    return roots.some((root) => {
+      if (!isWindowsPath(root)) return false;
+      const base = windowsSegments(root);
+      return base !== undefined && segments.length > base.length && base.every((segment, i) => segments[i] === segment);
+    });
+  }
   if (!path.startsWith("/") || /[\\\0]/.test(path)) return false;
   const segments = path.split("/").slice(1);
   if (segments.some((s) => s === "" || s === "." || s === "..")) return false;
@@ -117,20 +153,33 @@ export function pathWithin(path: string, roots: readonly string[]): boolean {
   });
 }
 
-/** The last segment of a POSIX path (`/a/b/c` → `c`; a trailing slash is dropped first). */
+/** The last segment of a path (`/a/b/c` → `c`; a trailing slash is dropped first). */
 export function baseName(path: string): string {
+  if (isWindowsPath(path)) {
+    const trimmed = path.replace(/[\\/]+$/, "");
+    return trimmed.slice(Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\")) + 1);
+  }
   return path.replace(/\/+$/, "").slice(path.replace(/\/+$/, "").lastIndexOf("/") + 1);
 }
 
-/** The directory part of a POSIX path (`/a/b/c` → `/a/b`); `""` for a bare name. */
+/** The directory part of a path (`/a/b/c` → `/a/b`); `""` for a bare name. */
 export function dirName(path: string): string {
+  if (isWindowsPath(path)) {
+    const trimmed = path.replace(/[\\/]+$/, "");
+    const at = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+    if (at < 0) return "";
+    return at === 2 && /^[A-Za-z]:[\\/]/.test(trimmed) ? trimmed.slice(0, 3) : trimmed.slice(0, at);
+  }
   const trimmed = path.replace(/\/+$/, "");
   return trimmed.slice(0, trimmed.lastIndexOf("/"));
 }
 
-/** Joins a home directory and a relative path with exactly one `/`. */
+/** Joins a home directory and a relative path with the platform's separator (exactly one). */
 export function underHome(home: string, relative: string): string {
-  return `${home.replace(/\/+$/, "")}/${relative.replace(/^\/+/, "")}`;
+  const base = home.replace(/[\\/]+$/, "");
+  const rel = relative.replace(/^[\\/]+/, "");
+  if (isWindowsPath(home) || (base.length === 0 && home.startsWith("\\"))) return `${base}\\${rel.replace(/\//g, "\\")}`;
+  return `${home.replace(/\/+$/, "")}/${rel}`;
 }
 
 /** The complete JSON objects of a chunk of JSON lines (a line cut by the chunk, or not an object, is skipped). */

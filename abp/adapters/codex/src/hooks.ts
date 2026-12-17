@@ -100,7 +100,8 @@ export const hooks: HookSource = {
         return [{ table: ["hooks", "state", `${path}:${name}:${index}:0`], field: "trusted_hash", value: `sha256:${sha256(identity)}` }];
       });
     });
-    return { path: `${path.slice(0, path.lastIndexOf("/") + 1)}config.toml`, entries };
+    const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+    return { path: `${path.slice(0, cut + 1)}config.toml`, entries };
   },
   targets: (env) => [{ scope: "user", path: `${codexHome(env.facts?.home ?? "/path/to/user", env.facts)}/hooks.json`, format: "json", needs_trust: true }],
   config: () => ({ hooks: Object.fromEntries([...entries()].map(([event, handler]) => [event, [{ hooks: [handler] }]])) }),

@@ -399,8 +399,8 @@ class CodexDecoder implements Decoder {
   #learnScope(cwd: string | undefined, path: string | undefined): void {
     if (cwd !== undefined && this.#scope.cwd === undefined) this.#scope = { ...this.#scope, cwd };
     if (path !== undefined && this.#scope.home === undefined) {
-      const at = path.indexOf("/.codex/sessions/");
-      if (at > 0) this.#scope = { ...this.#scope, home: path.slice(0, at) };
+      const match = /[\\/]\.codex[\\/]sessions[\\/]/.exec(path);
+      if (match && match.index > 0) this.#scope = { ...this.#scope, home: path.slice(0, match.index) };
     }
   }
 
@@ -1528,7 +1528,9 @@ class CodexDecoder implements Decoder {
     const images = parts.filter((p) => p.type === "local_image" || p.type === "image");
     const attachments: Attachment[] = images.map((p, index) => {
       const path = str(p.path);
-      return { kind: "image", ...(path ? { name: path.slice(path.lastIndexOf("/") + 1) } : {}), ref: `raw:${record.seq}:${index}` };
+      const trimmed = path?.replace(/[\\/]+$/, "");
+      const name = trimmed === undefined ? undefined : trimmed.slice(Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\")) + 1);
+      return { kind: "image", ...(name ? { name } : {}), ref: `raw:${record.seq}:${index}` };
     });
     if (this.#planGone && text.trim() === IMPLEMENT) this.#planSettled("allow", at);
     // A client's input, or feedback a client's answer sent after staying in plan mode.

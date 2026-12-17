@@ -145,7 +145,8 @@ export function contentText(content: JsonValue | undefined): string {
  * The thread, and the segment when the file continues the thread after a rewind.
  */
 export function rolloutName(path: string): { thread: string; segment?: string } | undefined {
-  const name = path.slice(path.lastIndexOf("/") + 1);
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const name = trimmed.slice(Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\")) + 1);
   // The thread id is a UUID; anything else in its place is read as the thread too.
   const m = /^rollout-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-([^_/]+?)(?:_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?\.jsonl$/.exec(name);
   if (!m) return undefined;
