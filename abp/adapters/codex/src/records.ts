@@ -376,8 +376,17 @@ export function patchFiles(patch: string): { path: string; change: "add" | "modi
   return parseApplyPatch(patch).map(({ path, change }) => ({ path, change }));
 }
 
-/** What an `exec` cell's output says: the cell ended, still runs (a cell id to wait on), or was aborted; and the output after its header. */
-export function cellOutput(output: JsonValue | undefined): { state: "completed" | "running" | "aborted" | "failed"; cell?: string; text: string } {
+/** Only the runtime's final error block can identify a rejected launch. Earlier blocks can contain arbitrary command output. */
+function rejectedLaunch(head: string, last: string): { command?: string } | undefined {
+  if (!/^Script failed\nWall time \d+(?:\.\d+)? seconds\nOutput:\n/.test(head) || !last.startsWith('Script error:\nexec_command failed: CreateProcess { message: "Rejected(')) return;
+  // Only consider the outer shell's argument. A nested -c can quote a sibling's entire command.
+  const argument = / -l?c (.*)/.exec(last)?.[1] ?? "";
+  const command = /^(['"]|\\")([^'"\\]+)\1(?=[`\s)]|\\?"\)|$)/.exec(argument)?.[2];
+  return command === undefined ? {} : { command };
+}
+
+/** The state of an `exec` cell, its id for `wait` while running, and the output after its header. */
+export function cellOutput(output: JsonValue | undefined): { state: "completed" | "running" | "aborted" | "failed"; cell?: string; text: string; rejectedLaunch?: { command?: string } } {
   const parts = Array.isArray(output) ? output.map((o) => str(obj(o)?.text) ?? "") : [str(output) ?? ""];
   const head = parts[0] ?? "";
   const body = parts.slice(1).join("");
@@ -385,7 +394,10 @@ export function cellOutput(output: JsonValue | undefined): { state: "completed" 
   if (running) return { state: "running", cell: running[1]!, text: body };
   if (/^aborted by user/.test(head)) return { state: "aborted", text: head.trim() };
   if (/^Script completed/.test(head)) return { state: "completed", text: body };
-  if (/^Script (failed|errored)/i.test(head)) return { state: "failed", text: [head.replace(/^.*?Output:\n/s, ""), body].join("") };
+  if (/^Script (failed|errored)/i.test(head)) {
+    const rejection = rejectedLaunch(head, parts.at(-1)!);
+    return { state: "failed", text: [head.replace(/^.*?Output:\n/s, ""), body].join(""), ...(rejection && { rejectedLaunch: rejection }) };
+  }
   return { state: "completed", text: parts.join("") };
 }
 
