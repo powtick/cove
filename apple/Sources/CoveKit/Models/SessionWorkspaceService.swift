@@ -32,7 +32,7 @@ public enum SessionWorkspaceService {
     }
 
     /// Before hosts/list there is no form capability on a device probe. Keep chat as the default.
-    private static func legacyTerminalAgent(_ id: String) -> Bool {
+    static func legacyTerminalAgent(_ id: String) -> Bool {
         id == "shell"  // check-code: allow-agent-name DeviceAgent has no terminal-only flag.
     }
 

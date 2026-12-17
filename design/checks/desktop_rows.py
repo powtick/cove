@@ -82,7 +82,8 @@ async def menus(browser, base):
     await pg.evaluate(f"{ST}.setConnection('machine')")
     await still(pg)
     away = [["在此处新建会话", True, False], ["在此处打开终端", True, False]]
-    assert await show("g:mini/harbor", True, offline=True) == [*away, ["置顶仓库", False, False], ["移除项目", True, True]]
+    # Its running terminal (zsh) still opens: its page says the device is away.
+    assert await show("g:mini/harbor", True, offline=True) == [*away, ["zsh", False, False], ["置顶仓库", False, False], ["移除项目", True, True]]
     await escape()
     row = pg.locator("[data-row-key='b:mini/harbor/feat/export-csv']")
     await row.hover()
@@ -131,7 +132,7 @@ async def menus(browser, base):
     assert await pg.evaluate(f"{ST}.snap.folders.some(f=>f.machine==='mbp' && f.folders.some(x=>x.name==='notes'))")
     await pg.evaluate(f"{ST}.importProject('mbp','~/notes',false)")
     await still(pg)
-    assert await pg.locator("[data-project-header]", has_text="notes").count() == 1
+    assert await pg.locator("[data-project-header][data-row-key^='g:mbp/']", has_text="notes").count() == 1
     # An archived conversation restores the exact registration at the end, including its main checkout.
     closed = await pg.evaluate(f"""{ST}.snap.sessions.filter(s=>s.machine==='mbp' && s.repo==='harbor').map(s=>s.id)""")
     assert closed
@@ -182,7 +183,7 @@ async def refused(browser, base):
             await pg.evaluate(f"{ST}.importProject('mini','~/testdir',false)")
         await pg.evaluate(f"{ST}.setSidebarWidth(220)")
         await still(pg)
-        row = pg.locator("[data-project-header]", has_text="testdir" if offline else "notes")
+        row = pg.locator("[data-project-header]", has_text="testdir") if offline else pg.locator("[data-row-key='g:mbp/notes']")
         await row.click(button="right")
         await pg.get_by_role("menuitem", name="Remove Project" if offline else "移除项目").click()
         confirm = pg.locator("[data-confirm]")

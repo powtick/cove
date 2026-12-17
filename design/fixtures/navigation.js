@@ -7,7 +7,7 @@
  * written to a hub; every id in them is domain-qualified (a domain id, or a device, repository, branch or session key
  * that starts with its device's scoped id), so equal ids on two hubs never meet.
  */
-import { buildTree, filterTree, groupKey, leadOf } from "./attention.js";
+import { branchKey, buildTree, filterTree, groupKey, hasChat, leadOf } from "./attention.js";
 
 /** @typedef {import("./attention.js").Snapshot} Snapshot */
 /** @typedef {import("./attention.js").Tree} Tree */
@@ -16,6 +16,7 @@ import { buildTree, filterTree, groupKey, leadOf } from "./attention.js";
 /** @typedef {import("./attention.js").SessionNode} SessionNode */
 /** @typedef {import("./attention.js").Machine} Machine */
 /** @typedef {import("./attention.js").Domain} Domain */
+/** @typedef {import("./attention.js").Session} Session */
 
 /**
  * This client's order and pins. `orders` maps an order group (`orderKey`) to its item ids, earliest first; ids not in
@@ -232,8 +233,29 @@ export function navigationOf(snap, tree, layout, searching = false) {
  */
 export function navigation(snap, layout, query = "") {
   const searching = query.trim() !== "";
-  const tree = buildTree(snap);
+  const tree = buildTree(conversationsOf(snap));
   return navigationOf(snap, searching ? filterTree(tree, query) : tree, layout, searching);
+}
+
+/**
+ * What the list, its archive and its search hold: conversations. A plain terminal is no conversation; it is opened
+ * from its checkout's menu (`terminalsAt`) and never listed (components §1).
+ * @param {Snapshot} snap
+ * @returns {Snapshot}
+ */
+export function conversationsOf(snap) {
+  return { ...snap, sessions: snap.sessions.filter((s) => hasChat(s.agent)), archived: snap.archived.filter((s) => hasChat(s.agent)) };
+}
+
+/**
+ * The running terminals of a repository (every checkout of it) or of one checkout, oldest first: what its menu offers
+ * to open again.
+ * @param {Snapshot} snap
+ * @param {{ repo: string } | { branch: string }} place a repository's group key, or a checkout's branch key
+ * @returns {Session[]}
+ */
+export function terminalsAt(snap, place) {
+  return snap.sessions.filter((s) => !hasChat(s.agent) && ("repo" in place ? groupKey(s) === place.repo : branchKey(s) === place.branch));
 }
 
 /**

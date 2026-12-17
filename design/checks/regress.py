@@ -1019,7 +1019,7 @@ async def desktop(browser, base: str) -> None:
         and via_more == via_right and [x["text"] for x in via_right[0]] == ["在此处新建会话", "在此处打开终端"]
         and branch_new[:2] == (["MacBook Pro", "lantern · feat/plugin-api"], "提示词") and branch_new[2].get("branch") == "mbp/lantern/feat/plugin-api" and branch_new[3] == 0
         and group_new == (["MacBook Pro", "harbor"], "提示词")
-        and offline_menus == {"g:mini/harbor": [*away, ("置顶仓库", False), ("移除项目", True)], "b:mini/harbor/feat/export-csv": away}
+        and offline_menus == {"g:mini/harbor": [*away, ("zsh", False), ("置顶仓库", False), ("移除项目", True)], "b:mini/harbor/feat/export-csv": away}
         and here == (["在此处新建会话", "在终端面打开", "重命名", "复制会话 id", "关闭会话"], ["MacBook Pro", "lantern · feat/plugin-api"], "Codex", "提示词"),
         walked or (hovered, via_right, via_more, branch_new, group_new, offline_menus, here),
     )

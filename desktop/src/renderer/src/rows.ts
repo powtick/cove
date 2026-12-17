@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useListsState } from "./data/lists-state";
 import { live } from "./data/live";
 import { scoped } from "./data/view";
-import { branchKey, buildTree, filterTree, groupKey, type Navigation, type NavRow, navigationOf, navRows, type Snapshot } from "./shared";
+import { branchKey, buildTree, conversationsOf, filterTree, groupKey, type Navigation, type NavRow, navigationOf, navRows, type Snapshot } from "./shared";
 import { useLayout } from "./sidebar/layout";
 import { useStore } from "./store";
 
@@ -26,8 +26,8 @@ function searchSnapshot(snap: Snapshot, query: string): Snapshot {
 }
 
 /**
- * The list as shown (components §1): every joined domain in this window's order and pins, filtered by the search,
- * flattened into rows. The archive's own row is in the list only while it is open (or a search reaches into it);
+ * The list as shown (components §1): every joined domain's conversations in this window's order and pins, filtered by
+ * the search, flattened into rows. The archive's own row is in the list only while it is open (or a search reaches into it);
  * closed, it is the “Archive N” button at the sidebar's foot.
  */
 export function useRows(): { nav: Navigation; rows: NavRow[]; searching: boolean; searchLoading: boolean } {
@@ -42,7 +42,7 @@ export function useRows(): { nav: Navigation; rows: NavRow[]; searching: boolean
     const searching = trimmed !== "";
     const searchLoading = live !== null && searching && (search.loading || search.query !== trimmed);
     const base = live !== null && searching ? searchSnapshot(snap, trimmed) : snap;
-    const tree = buildTree(base);
+    const tree = buildTree(conversationsOf(base));
     const nav = navigationOf(base, searching && live === null ? filterTree(tree, query) : tree, layout, searching);
     const rows = navRows(nav, { expanded, archiveOpen, searching }).filter((r) => r.kind !== "archive" || r.open);
     return { nav, rows, searching, searchLoading };

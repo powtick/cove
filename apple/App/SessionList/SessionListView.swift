@@ -47,6 +47,7 @@ struct SessionListView: View {
                 pinned: layout.pins.contains(details.repo.id),
                 removing: actions.removing.contains(details.repo.id),
                 newSession: { onOpenNewSession(newSessionEntry(details)) },
+                openTerminal: onOpenSession,
                 togglePin: { togglePin(details.repo) },
                 remove: { actions.confirming = details.repo.group }
             )

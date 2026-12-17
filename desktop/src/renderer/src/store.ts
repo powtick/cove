@@ -15,6 +15,7 @@ import {
   branchKey,
   closeSession,
   createSession,
+  domainOfSession,
   groupRowKey,
   hasChat,
   importProject,
@@ -254,11 +255,15 @@ const starting: Part<Pick<Actions, "newSession" | "create" | "importProject">> =
       const title = prompt.trim().split("\n")[0]?.slice(0, 80) || STRINGS[s.lang].agent.shell;
       const face = hasChat(target.agent) ? "chat" : "terminal";
       const { fresh, ...place } = target;
+      const snap = createSession(fresh ? withWorktree(s.snap, { ...place, fresh }) : s.snap, { id, ...place, title });
+      // The window works in the domain it made the session in.
+      const domain = domainOfSession(snap, id);
       set({
-        snap: createSession(fresh ? withWorktree(s.snap, { ...place, fresh }) : s.snap, { id, ...place, title }),
+        snap,
         detail: { kind: "session", id, face },
         cursor: `s:${id}`,
         expanded: { ...s.expanded, [groupRowKey(target)]: true, [branchKey(target)]: true },
+        ...(domain && domain !== s.domain ? { domain, drawer: null } : {}),
       });
       record({
         action: "create",

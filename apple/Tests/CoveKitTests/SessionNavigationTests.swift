@@ -5,12 +5,14 @@ import Testing
 
 func homeSessionEntry(
     _ id: String, _ project: String, _ branch: String, domain: String = "here", device: String = "node",
-    worktree: String? = nil, state: SessionDotState = .none, opened: String = "2026-01-01T00:00:00Z"
+    worktree: String? = nil, state: SessionDotState = .none, opened: String = "2026-01-01T00:00:00Z",
+    agent: String = "test", archived: Bool = false
 ) -> SessionListEntry {
     SessionListEntry(
         scopedID: ScopedSessionID(domainID: domain, sessionID: id),
         deviceID: device, deviceName: "Mac", workspaceID: project, worktreeID: worktree, repoName: project,
-        branch: branch, title: id, agent: "test", dotState: state, openedAt: opened, lastActivityAt: opened)
+        branch: branch, title: id, agent: agent, dotState: state, openedAt: opened,
+        archivedAt: archived ? opened : nil, lastActivityAt: opened)
 }
 
 /// Two hubs that both have a device `node`, a project `harbor` and a session `s1` (design/components.md §1).
@@ -122,6 +124,31 @@ struct SessionNavigationTests {
         #expect(lab?.devices[1].online == false && lab?.devices[1].repos.first?.path == "")
         let rows = NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: false).compactMap(\.sessionID)
         #expect(rows.map(\.sessionID) == ["s9", "s8"])
+    }
+
+    @Test func aPlainTerminalIsNoConversationButItsSheetHasIt() {
+        let shell = "shell"
+        let tree = SessionTreeBuilder.build(
+            sessions: [
+                homeSessionEntry("c1", "harbor", "main", domain: "lab", worktree: "harbor-main"),
+                homeSessionEntry("t1", "harbor", "main", domain: "lab", worktree: "harbor-main", agent: shell),
+                homeSessionEntry(
+                    "t2", "harbor", "feat", domain: "lab", worktree: "harbor-feat", opened: "2026-01-02T00:00:00Z",
+                    agent: shell),
+                homeSessionEntry("t3", "harbor", "main", domain: "lab", agent: shell, archived: true),
+            ], worktrees: [])
+        let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init())
+        let rows = NavigationRow.rows(nav, expanded: ["archive": true], archiveOpen: true, searching: false)
+        #expect(rows.compactMap(\.sessionID).map(\.sessionID) == ["c1"])
+        #expect(!rows.contains { if case .branch = $0 { true } else { false } }, "a checkout with only a terminal")
+        let harbor = nav.domains.first { $0.id == "lab" }?.devices.first?.repos.first
+        #expect(harbor?.terminals.map(\.scopedID.sessionID) == ["t1", "t2"])
+        #expect(harbor?.branches.first?.terminals.map(\.scopedID.sessionID) == ["t1"])
+        #expect(nav.archived.isEmpty)
+        let found = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: "t2")
+        #expect(
+            NavigationRow.rows(found, expanded: [:], archiveOpen: false, searching: true).compactMap(\.sessionID)
+                .isEmpty)
     }
 
     @Test func pinningMovesTheSubtreeAndUnpinningRestoresItsSlot() throws {

@@ -76,6 +76,7 @@ export {
 export { answerOf, canSubmit, type FormField, type FormValue, fieldError, initialValues, maskSecrets } from "@design/fixtures/form.js";
 export { insertMention, isCurrentMention, type Mention, type MentionRequest, mentionAt } from "@design/fixtures/mentions.js";
 export {
+  conversationsOf,
   emptyLayout,
   type Hardware,
   hardwareOf,
@@ -91,6 +92,7 @@ export {
   parseLayout,
   type RepoNode,
   sortableOf,
+  terminalsAt,
   togglePin,
 } from "@design/fixtures/navigation.js";
 export {

@@ -129,6 +129,12 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
     }
 }
 
+extension SessionListEntry {
+    /// A conversation, not a plain terminal: only conversations are rows of the list, its archive and its search
+    /// (design/components.md §1); a terminal opens from its repository's or worktree's sheet.
+    public var hasChat: Bool { !SessionWorkspaceService.legacyTerminalAgent(agent) }
+}
+
 extension Array where Element == SessionListEntry {
     /// The most urgent session, ties broken by most recent `since` DESC, then session ID ASC: what a folded row
     /// shows at its end (components §1).

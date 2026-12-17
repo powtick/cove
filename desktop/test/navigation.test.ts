@@ -1,6 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { markSeen, type Snapshot, setPhase } from "../../design/fixtures/attention.js";
-import { emptyLayout, hardwareOf, type Layout, moveItem, type NavRow, navigation, navRows, orderKey, parseLayout, sortableOf, togglePin } from "../../design/fixtures/navigation.js";
+import { hasChat, markSeen, type Snapshot, setPhase } from "../../design/fixtures/attention.js";
+import {
+  conversationsOf,
+  emptyLayout,
+  hardwareOf,
+  type Layout,
+  moveItem,
+  type NavRow,
+  navigation,
+  navRows,
+  orderKey,
+  parseLayout,
+  sortableOf,
+  terminalsAt,
+  togglePin,
+} from "../../design/fixtures/navigation.js";
 import sampleJson from "../../design/fixtures/sample.json";
 
 const sample = sampleJson as Snapshot;
@@ -60,7 +74,6 @@ describe("navigation", () => {
       "# 工坊",
       "- Mac mini",
       "  harbor · main",
-      "      s02",
       "      s03",
       "      s15",
       "    ⑂ feat/export-csv",
@@ -80,7 +93,6 @@ describe("navigation", () => {
       "  tidepool · main",
       "      s11",
       "    ⑂ perf/virtual-list",
-      "      s09",
       "      s08",
       "    ⑂ fix/a11y-labels",
       "      s10",
@@ -88,10 +100,25 @@ describe("navigation", () => {
       "  fieldnotes · main",
       "      s12",
       "      s14",
-      "    ⑂ docs/getting-started",
-      "      s13",
       "- build-02",
     ]);
+  });
+
+  test("a plain terminal is no conversation: not in the list, its archive or its search; its checkout's menu has it", () => {
+    const listed = (layout = emptyLayout(), query = "") =>
+      navRows(navigation(sample, layout, query), { expanded: {}, archiveOpen: true, searching: query !== "" }).flatMap((r) =>
+        r.kind === "session" || r.kind === "archived" ? [r.node.session.id] : [],
+      );
+    const shells = [...sample.sessions, ...sample.archived].filter((x) => !hasChat(x.agent)).map((x) => x.id);
+    expect(shells).toEqual(["s02", "s09", "s13", "a03"]);
+    expect(listed().filter((id) => shells.includes(id))).toEqual([]);
+    expect(listed(emptyLayout(), "zsh")).toEqual([]);
+    expect(navigation(sample, emptyLayout()).archived.map((n) => n.session.id)).not.toContain("a03");
+    // A checkout with nothing but a terminal has no row; its repository's menu still opens it.
+    expect(keys(rowsOf(sample)).filter((k) => k.includes("docs/getting-started"))).toEqual([]);
+    expect(terminalsAt(sample, { repo: "build-01/fieldnotes" }).map((x) => x.id)).toEqual(["s13"]);
+    expect(terminalsAt(sample, { branch: "mini/harbor/main" }).map((x) => x.id)).toEqual(["s02"]);
+    expect(conversationsOf(sample).sessions.some((x) => x.agent === "claude")).toBe(true);
   });
 
   test("the same ids on two hubs stay two domains, two devices, two repositories and two sessions", () => {
@@ -158,10 +185,10 @@ describe("navigation", () => {
     expect(place.visible).toEqual(["mini/harbor/main", "mini/harbor/feat/export-csv", "mini/harbor/fix/retry-backoff"]);
     const layout = moveItem(emptyLayout(), place.key, place.all, place.visible, 2, 0)!;
     const after = outline(rowsOf(sample, layout));
-    expect(after.slice(2, 11)).toEqual(["  harbor · main", "    ⑂ fix/retry-backoff", "      s01", "    ⑂ main", "      s02", "      s03", "      s15", "    ⑂ feat/export-csv", "      s04"]);
+    expect(after.slice(2, 10)).toEqual(["  harbor · main", "    ⑂ fix/retry-backoff", "      s01", "    ⑂ main", "      s03", "      s15", "    ⑂ feat/export-csv", "      s04"]);
     // Sessions move within their branch, devices within their domain.
     const s03 = rows.find((r) => r.key === "s:s03")!;
-    expect(sortableOf(nav, emptyLayout(), s03)?.visible).toEqual(["s02", "s03", "s15"]);
+    expect(sortableOf(nav, emptyLayout(), s03)?.visible).toEqual(["s03", "s15"]);
     const mini = rows.find((r) => r.key === "n:mini")!;
     expect(sortableOf(nav, emptyLayout(), mini)?.visible).toEqual(["mini", "mbp"]);
     // A lone sibling and Pinned do not move.

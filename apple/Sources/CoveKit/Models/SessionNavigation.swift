@@ -76,7 +76,10 @@ public struct NavBranch: Identifiable, Hashable, Sendable {
     /// The primary checkout: merged into its repository's row while it leads.
     public let primary: Bool
     public let path: String
+    /// Its conversations, the rows under it.
     public let sessions: [SessionListEntry]
+    /// Its plain terminals, never rows: its sheet opens them.
+    public let terminals: [SessionListEntry]
 }
 
 public struct NavRepo: Identifiable, Hashable, Sendable {
@@ -87,8 +90,11 @@ public struct NavRepo: Identifiable, Hashable, Sendable {
     /// The branch its primary checkout is on now; nil for a plain folder or before its checkouts are known.
     public let primaryBranch: String?
     public let path: String
+    /// Its checkouts with conversations (and those with nothing open yet).
     public let branches: [NavBranch]
     public let pinned: Bool
+    /// The plain terminals running in any of its checkouts, oldest first.
+    public let terminals: [SessionListEntry]
 }
 
 public struct NavDevice: Identifiable, Hashable, Sendable {
@@ -174,7 +180,8 @@ public struct SessionNavigation: Hashable, Sendable {
         let pinned = layout.pins.compactMap { everyRepo[$0] }.compactMap { repo in
             repo.matching(needle, place: [repo.domainName, repo.deviceName])
         }
-        let archived = needle.isEmpty ? tree.archived : tree.archived.filter { $0.matches(query: needle) }
+        let closed = tree.archived.filter(\.hasChat)
+        let archived = needle.isEmpty ? closed : closed.filter { $0.matches(query: needle) }
         let ordered = layout.ordered(.domains, domains, id: \.id)
         return SessionNavigation(
             pinned: pinned, domains: ordered.filter { !$0.devices.isEmpty }, archived: archived,
@@ -215,13 +222,18 @@ public struct SessionNavigation: Hashable, Sendable {
             return NavBranch(
                 group: branch, primary: primary,
                 path: branch.worktreeID.flatMap { project.worktreePaths[$0] } ?? project.path,
-                sessions: layout.ordered(.sessions(branch.id), branch.sessions, id: \.scopedID.storageKey))
+                sessions: layout.ordered(
+                    .sessions(branch.id), branch.sessions.filter(\.hasChat), id: \.scopedID.storageKey),
+                terminals: branch.sessions.filter { !$0.hasChat })
         }
-        // The primary checkout leads by default, the others as they came (earliest session first).
-        let leading = branches.filter(\.primary) + branches.filter { !$0.primary }
+        // A checkout with nothing but terminals has no row; the primary checkout leads by default, the others as they
+        // came (earliest session first).
+        let listed = branches.filter { !$0.sessions.isEmpty || $0.terminals.isEmpty }
+        let leading = listed.filter(\.primary) + listed.filter { !$0.primary }
         return NavRepo(
             group: group, domainName: place.domain, deviceName: place.device, primaryBranch: project.primaryBranch,
-            path: project.path, branches: layout.ordered(.branches(group.id), leading, id: \.id), pinned: pinned)
+            path: project.path, branches: layout.ordered(.branches(group.id), leading, id: \.id), pinned: pinned,
+            terminals: branches.flatMap(\.terminals).sorted { $0.openedAt < $1.openedAt })
     }
 }
 
@@ -234,12 +246,15 @@ extension NavRepo {
             let named = branch.group.branch.localizedCaseInsensitiveContains(needle)
             let sessions = named ? branch.sessions : branch.sessions.filter { $0.matches(query: needle) }
             return sessions.isEmpty
-                ? nil : NavBranch(group: branch.group, primary: branch.primary, path: branch.path, sessions: sessions)
+                ? nil
+                : NavBranch(
+                    group: branch.group, primary: branch.primary, path: branch.path, sessions: sessions,
+                    terminals: branch.terminals)
         }
         guard !branches.isEmpty else { return nil }
         return NavRepo(
             group: group, domainName: domainName, deviceName: deviceName, primaryBranch: primaryBranch, path: path,
-            branches: branches, pinned: pinned)
+            branches: branches, pinned: pinned, terminals: terminals)
     }
 
     /// Every session inside, in order.
