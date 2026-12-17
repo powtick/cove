@@ -3041,23 +3041,11 @@ SCREEN_CHECKS = {"D66": check_d66}
 
 
 # Independently runnable checks. Pass their numbers to design:regress to run just those cases.
-CASES = {
+LOCAL_CASES = {
     "D153": ("light and dark task row text contrast in normal, hover, selected and paused states", row_contrast.desktop_tasks),
     "D154": ("light and dark file tree name and Git mark contrast, and editor added/removed line number contrast", row_contrast.desktop_files),
     "D189": ("one edit changing three files, the second page filled by bytes, the path truncated in the middle, the keyboard expanding each block in place from 20 lines", diff_expand.desktop),
-    **session_list.CASES,
-    **pairing.CASES,
-    **app_update.CASES,
-    **files.CASES,
-    **file_preview.CASES,
-    **desktop_background.CASES,
-    **desktop_background_states.CASES,
-    **desktop_error_place.CASES,
-    **desktop_stream_v9.CASES,
-    **desktop_process_groups.CASES,
-    **desktop_close_wait.CASES,
     "D62": ("clicking a 实验室 session's notification in the 工坊 hub drawer opens s14 once, the window working in 实验室 and the list still holding both domains", notice_domain),
-    **desktop_surfaces.CASES,
     "D157a": ("signed out with no provider, the new session page and task form hide models and creation carries no model or effort", task_form.empty_models),
     "D157b": ("picking a provider and effort in the task form keeps the choice when reopening the new session page", task_form.remember_model),
     "D157c": ("re-picking when the provider, model or effort disappears, listing only providers when signed out, and listing subscriptions when the login state is unknown", task_form.stale_model),
@@ -3091,6 +3079,33 @@ CASES = {
     "D81": ("after import a plain folder can still be selected, entered and have a sub-repository imported; an imported repository has no arrow and isn't imported twice", project_import.folders),
     "D56": ("first launch and Join Domain show the pairing question, the link placeholder and the hub-creation command always copyable", pairing.desktop),
 }
+
+
+def collect_cases(*groups):
+    """Fail before opening a browser if one suite would hide another suite's check."""
+    cases = {}
+    for group in groups:
+        if repeated := group.keys() & (cases.keys() | SCREEN_CHECKS.keys()):
+            raise ValueError(f"Duplicate desktop check numbers: {sorted(repeated)}")
+        cases.update(group)
+    return cases
+
+
+CASES = collect_cases(
+    LOCAL_CASES,
+    session_list.CASES,
+    pairing.CASES,
+    app_update.CASES,
+    files.CASES,
+    file_preview.CASES,
+    desktop_background.CASES,
+    desktop_background_states.CASES,
+    desktop_error_place.CASES,
+    desktop_stream_v9.CASES,
+    desktop_process_groups.CASES,
+    desktop_close_wait.CASES,
+    desktop_surfaces.CASES,
+)
 
 
 async def main() -> int:

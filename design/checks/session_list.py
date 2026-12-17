@@ -340,7 +340,7 @@ async def desktop_order(browser, base):
 
 
 async def levels(browser, base):
-    """D200: domains, devices, branches (the primary checkout among them) and sessions each reorder among their siblings."""
+    """D207: domains, devices, branches (the primary checkout among them) and sessions each reorder among their siblings."""
     pg = await tall(browser, base)
     x, _ = await lift(pg, "d:lab")
     lifted = await pg.evaluate(LIFTED)
@@ -442,7 +442,7 @@ async def desktop_moves(browser, base):
 
 
 async def pins(browser, base):
-    """D201: pinning a repository from its menu puts it under “Pinned” with where it is from; unpinning puts it back."""
+    """D208: pinning a repository from its menu puts it under “Pinned” with where it is from; unpinning puts it back."""
     pg = await tall(browser, base)
 
     async def menu(key, item):
@@ -479,7 +479,7 @@ async def pins(browser, base):
 
 
 async def menus(browser, base):
-    """D202: a repository's or worktree's menu names the place and offers New Session and Open Terminal there; hover shows the path."""
+    """D209: a repository's or worktree's menu names the place and offers New Session and Open Terminal there; hover shows the path."""
     pg = await tall(browser, base)
     caption = "() => { const c = document.querySelector('[role=menu] [data-menu-caption]'); return c && [...[...c.children].map((e) => e.textContent.trim()), c.title]; }"
     items = "() => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((i) => [i.textContent.trim(), i.matches('[aria-disabled=true], [data-disabled]')])"
@@ -641,7 +641,7 @@ CASES = {
     "D118": ("near the list's top and bottom edges a lifted block scrolls the list, one release one move", desktop_edges),
     "D119": ("the screen reader's Move Up / Move Down and ⌥↑ ⌥↓ step one slot, announced, sliding fast and still with Reduce Motion", desktop_moves),
     "D120": ("← folds then climbs, → unfolds then steps in, Return toggles, Tab leaves the list", desktop_fold_keys),
-    "D200": ("domains, devices, branches with the primary checkout, and sessions reorder among their siblings and persist", levels),
-    "D201": ("pinning puts a repository under Pinned with its domain and device, hidden where it was, devices emptied by pins leave, unpinning restores the slot", pins),
-    "D202": ("repository and worktree menus name the place and offer New Session and Open Terminal there, disabled offline; hover shows the path", menus),
+    "D207": ("domains, devices, branches with the primary checkout, and sessions reorder among their siblings and persist", levels),
+    "D208": ("pinning puts a repository under Pinned with its domain and device, hidden where it was, devices emptied by pins leave, unpinning restores the slot", pins),
+    "D209": ("repository and worktree menus name the place and offer New Session and Open Terminal there, disabled offline; hover shows the path", menus),
 }
