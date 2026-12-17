@@ -16,10 +16,15 @@ public struct NavigationLayout: Codable, Equatable, Sendable {
         self.orders = orders
     }
 
-    /// A saved layout, or an empty one when there is none or it cannot be read; duplicates dropped.
+    /// A saved layout read field by field, as the desktop's `parseLayout`: what can't be read (no data, a missing or
+    /// broken field, a group that isn't a list of ids) is dropped and the rest kept; duplicates dropped.
     public static func parse(_ data: Data?) -> NavigationLayout {
-        guard let data, let raw = try? JSONDecoder().decode(NavigationLayout.self, from: data) else { return .init() }
-        return NavigationLayout(pins: raw.pins.uniqued(), orders: raw.orders.mapValues { $0.uniqued() })
+        guard let data, let raw = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return .init()
+        }
+        let ids = { (value: Any?) in (value as? [Any])?.compactMap { $0 as? String }.uniqued() }
+        let groups = (raw["orders"] as? [String: Any]) ?? [:]
+        return NavigationLayout(pins: ids(raw["pins"]) ?? [], orders: groups.compactMapValues(ids))
     }
 
     public var data: Data? { try? JSONEncoder().encode(self) }

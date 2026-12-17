@@ -262,6 +262,11 @@ struct SessionNavigationTests {
             NavigationLayout.parse(Data(#"{"pins":["a","a"],"orders":{"domains":["x","x","y"]}}"#.utf8))
                 == NavigationLayout(pins: ["a"], orders: ["domains": ["x", "y"]]))
         #expect(NavigationLayout.storeKey == "cove.navigation.v1")
+        // A broken field loses only itself.
+        #expect(
+            NavigationLayout.parse(Data(#"{"pins":"x","orders":{"domains":["a",1,"b"],"devices/a":7}}"#.utf8))
+                == NavigationLayout(pins: [], orders: ["domains": ["a", "b"]]))
+        #expect(NavigationLayout.parse(Data(#"{"orders":{"domains":["a"]}}"#.utf8)).orders == ["domains": ["a"]])
         #expect(hubs.nav(NavigationLayout(orders: ["domains": ["lab", "work"]])).domains.map(\.id) == ["lab", "work"])
     }
 

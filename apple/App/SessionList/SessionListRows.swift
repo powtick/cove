@@ -55,7 +55,7 @@ struct SectionCaptionRow: View {
                 } else {
                     Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.stroke)
                 }
-                if !expanded { RowStatusMark(state: lead) }
+                if !expanded, lead != .none { RowStatusMark(state: lead) }
             }
             .font(CoveTheme.Typography.subheadlineSemibold)
             .foregroundStyle(CoveTheme.Colors.text3)
@@ -95,7 +95,7 @@ struct DeviceRow: View {
                 if !device.online {
                     Text("Offline").font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text3)
                 }
-                if !expanded { RowStatusMark(state: lead) }
+                if !expanded, lead != .none { RowStatusMark(state: lead) }
             }
             .font(CoveTheme.Typography.bodyMedium)
             .foregroundStyle(CoveTheme.Colors.text)
@@ -176,7 +176,7 @@ struct RepoRow: View {
                                 .foregroundStyle(CoveTheme.Colors.text3)
                                 .lineLimit(1)
                         }
-                        if !expanded { RowStatusMark(state: repo.lead) }
+                        if !expanded, repo.lead != .none { RowStatusMark(state: repo.lead) }
                     }
                     .font(CoveTheme.Typography.bodyMedium)
                     .foregroundStyle(CoveTheme.Colors.text)
