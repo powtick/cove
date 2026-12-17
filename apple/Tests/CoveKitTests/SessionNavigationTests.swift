@@ -126,6 +126,21 @@ struct SessionNavigationTests {
         #expect(rows.map(\.sessionID) == ["s9", "s8"])
     }
 
+    @Test func aDomainsNameFindsItsConversationsArchivedOnesToo() {
+        let tree = SessionTreeBuilder.build(
+            sessions: [
+                homeSessionEntry("c1", "harbor", "main", domain: "lab", worktree: "harbor-main"),
+                homeSessionEntry("old", "attic", "main", domain: "lab", device: "gone", archived: true),
+                homeSessionEntry("w1", "harbor", "main", domain: "work", worktree: "harbor-main"),
+            ], worktrees: [])
+        let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: "lab")
+        #expect(nav.domains.map(\.id) == ["lab"])
+        #expect(nav.archived.map(\.scopedID.sessionID) == ["old"])
+        #expect(
+            SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: "  ").archived.count == 1
+        )
+    }
+
     @Test func aPlainTerminalIsNoConversationButItsSheetHasIt() {
         let shell = "shell"
         let tree = SessionTreeBuilder.build(

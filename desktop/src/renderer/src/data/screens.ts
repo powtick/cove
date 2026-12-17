@@ -126,15 +126,20 @@ export function showLive(runtime: HubDataRuntime): () => void {
     if ((panel && unscoped(panel.session)?.hub === id) || (card && unscoped(card.session)?.hub === id)) useNoticeCard.setState({ panel: null, card: null });
   });
   const syncArchiveLoads = (hub: HubData) => {
+    let joined = false;
     for (const hubId of hub.order) {
       const ready = hub.domains[hubId]?.ready === true;
       if (ready && !readySeen.has(hubId)) {
         readySeen.add(hubId);
+        joined = true;
         runDetached("archive.initial", loadArchiveForHub(hubId, false));
         runDetached("hosts.list", refreshDomainHosts(runtime, hubId));
         if (hub.domains[hubId]?.hello?.modules.includes("push")) runDetached("notify.prefs", loadNotifyPrefsOnHub(hubId));
       } else if (!ready) readySeen.delete(hubId);
     }
+    // A domain that came back (or just joined) answers the search on screen too.
+    const query = useStore.getState().query;
+    if (joined && query.trim()) runDetached("session.search", runHubSearch(query));
   };
   show(runtime.store.getState(), timeZone, seen);
   syncArchiveLoads(runtime.store.getState());

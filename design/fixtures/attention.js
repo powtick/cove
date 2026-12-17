@@ -316,13 +316,15 @@ export function mostUrgent(snap) {
 }
 
 /**
- * Search: matches session title, repo, branch and machine name. The result keeps the tree shape;
- * a repo or machine hit keeps the whole group, a branch hit keeps the whole branch.
+ * Search: matches session title, repo, branch, machine name and domain name. The result keeps the tree shape;
+ * a repo, machine or domain hit keeps the whole group, a branch hit keeps the whole branch. `snap` names the machine
+ * and domain of an archived session whose machine has no group in the tree.
  * @param {Tree} tree
  * @param {string} query
+ * @param {Pick<Snapshot, "machines" | "domains">} [snap]
  * @returns {Tree}
  */
-export function filterTree(tree, query) {
+export function filterTree(tree, query, snap) {
   const q = query.trim().toLocaleLowerCase();
   if (!q) return tree;
   /** @param {string} text */
@@ -330,7 +332,7 @@ export function filterTree(tree, query) {
   /** @type {GroupNode[]} */
   const groups = [];
   for (const g of tree.groups) {
-    const groupHit = hit(g.repo) || hit(g.machine.name);
+    const groupHit = hit(g.repo) || hit(g.machine.name) || hit(g.domain.name);
     /** @type {BranchNode[]} */
     const branches = [];
     for (const b of g.branches) {
@@ -340,8 +342,12 @@ export function filterTree(tree, query) {
     }
     if (groupHit || branches.length > 0) groups.push({ ...g, branches });
   }
-  const machineName = new Map(tree.groups.map((g) => [g.machine.id, g.machine.name]));
-  const archived = tree.archived.filter(({ session: s }) => hit(s.title) || hit(s.repo) || hit(s.branch) || hit(machineName.get(s.machine) ?? ""));
+  const domainName = new Map(snap?.domains.map((d) => [d.id, d.name]) ?? []);
+  const place = new Map([
+    ...(snap?.machines.map((m) => /** @type {const} */ ([m.id, [m.name, domainName.get(m.domain) ?? ""]])) ?? []),
+    ...tree.groups.map((g) => /** @type {const} */ ([g.machine.id, [g.machine.name, g.domain.name]])),
+  ]);
+  const archived = tree.archived.filter(({ session: s }) => hit(s.title) || hit(s.repo) || hit(s.branch) || (place.get(s.machine) ?? []).some(hit));
   return { groups, archived };
 }
 

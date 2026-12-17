@@ -181,7 +181,15 @@ public struct SessionNavigation: Hashable, Sendable {
             repo.matching(needle, place: [repo.domainName, repo.deviceName])
         }
         let closed = tree.archived.filter(\.hasChat)
-        let archived = needle.isEmpty ? closed : closed.filter { $0.matches(query: needle) }
+        // An archived conversation is found by its domain's name too, as its repository is when listed.
+        let domainNames = Dictionary(sources.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let archived =
+            needle.isEmpty
+            ? closed
+            : closed.filter {
+                $0.matches(query: needle)
+                    || domainNames[$0.scopedID.domainID]?.localizedCaseInsensitiveContains(needle) == true
+            }
         let ordered = layout.ordered(.domains, domains, id: \.id)
         return SessionNavigation(
             pinned: pinned, domains: ordered.filter { !$0.devices.isEmpty }, archived: archived,

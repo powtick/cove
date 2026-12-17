@@ -214,6 +214,15 @@ describe("navigation", () => {
   test("searching filters every domain and expands everything; nothing can move while searching", () => {
     const rows = rowsOf(sample, emptyLayout(), { "d:studio": false }, "a11y");
     expect(outline(rows)).toEqual(["# 实验室", "- Mac Studio", "  tidepool · main", "    ⑂ fix/a11y-labels", "      s10"]);
+    // A domain's name finds its repositories whole, archived conversations included; a plain terminal stays out.
+    const domain = navigation(sample, emptyLayout(), "实验室");
+    expect(domain.domains.map((d) => d.key)).toEqual(["lab"]);
+    expect(navRows(domain, { expanded: {}, archiveOpen: true, searching: true }).filter((r) => r.kind === "session").length).toBe(5);
+    expect(domain.archived.length).toBeGreaterThan(0);
+    expect(domain.archived.every((n) => n.session.agent !== "shell")).toBe(true);
+    // Also on a device with no repository listed now.
+    const gone = { ...sample.archived[0]!, id: "a99", machine: "build-02", repo: "attic", branch: "main", title: "旧会话", agent: "claude" as const };
+    expect(navigation({ ...sample, archived: [...sample.archived, gone] }, emptyLayout(), "实验室").archived.map((n) => n.session.id)).toContain("a99");
   });
 
   test("a stored layout is read back defensively", () => {

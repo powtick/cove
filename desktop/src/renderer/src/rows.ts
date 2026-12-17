@@ -1,28 +1,19 @@
 import { useMemo } from "react";
-import { useListsState } from "./data/lists-state";
+import { type SearchState, useListsState } from "./data/lists-state";
 import { live } from "./data/live";
-import { scoped } from "./data/view";
-import { branchKey, buildTree, conversationsOf, filterTree, groupKey, type Navigation, type NavRow, navigationOf, navRows, type Snapshot } from "./shared";
+import { scoped, unscoped } from "./data/view";
+import { type SearchHits, searchSnapshot } from "./search";
+import { buildTree, conversationsOf, filterTree, type Navigation, type NavRow, navigationOf, navRows } from "./shared";
 import { useLayout } from "./sidebar/layout";
 import { useStore } from "./store";
 
-/** Builds a snapshot whose sessions/archived come from every hub's real `_cove/session/list` search results. */
-function searchSnapshot(snap: Snapshot, query: string): Snapshot {
-  const { search } = useListsState.getState();
-  // List responses identify the hits, but subscriptions own the current title, status and lifecycle.
-  // Do not render an old copy of a renamed (or just archived) row while the search is still open.
-  const hits = new Set<string>();
+/** The hubs' answers to the search on screen, as `searchSnapshot` reads them. */
+function hitsOf(search: SearchState): SearchHits {
+  const ids = new Set<string>();
   for (const [hubId, active] of Object.entries(search.active)) {
-    for (const result of [...active, ...(search.archived[hubId] ?? [])]) hits.add(scoped(hubId, result.summary.id));
+    for (const result of [...active, ...(search.archived[hubId] ?? [])]) ids.add(scoped(hubId, result.summary.id));
   }
-  const sessions = snap.sessions.filter((session) => hits.has(session.id));
-  const archived = snap.archived.filter((session) => hits.has(session.id));
-  const needle = query.toLocaleLowerCase();
-  const hitBranches = new Set(sessions.map((s) => branchKey(s)));
-  const worktrees = snap.worktrees.filter((w) => hitBranches.has(branchKey(w)) || w.main);
-  const hitProjects = new Set(sessions.map(groupKey));
-  const projects = snap.projects?.filter((p) => hitProjects.has(groupKey(p)) || p.name.toLocaleLowerCase().includes(needle)) ?? [];
-  return { ...snap, projects, worktrees, sessions, archived };
+  return { searched: new Set(Object.keys(search.active)), ids, domainOf: (id) => unscoped(id)?.hub };
 }
 
 /**
@@ -41,9 +32,12 @@ export function useRows(): { nav: Navigation; rows: NavRow[]; searching: boolean
     const trimmed = query.trim();
     const searching = trimmed !== "";
     const searchLoading = live !== null && searching && (search.loading || search.query !== trimmed);
-    const base = live !== null && searching ? searchSnapshot(snap, trimmed) : snap;
+    // Subscriptions own each session's current title, status and lifecycle; the hubs' answers only pick which, and
+    // only for the query they answered: until then every domain searches what it has.
+    const hits = search.query === trimmed ? hitsOf(search) : { searched: new Set<string>(), ids: new Set<string>() };
+    const base = live !== null && searching ? searchSnapshot(snap, trimmed, hits) : snap;
     const tree = buildTree(conversationsOf(base));
-    const nav = navigationOf(base, searching && live === null ? filterTree(tree, query) : tree, layout, searching);
+    const nav = navigationOf(base, searching && live === null ? filterTree(tree, query, base) : tree, layout, searching);
     const rows = navRows(nav, { expanded, archiveOpen, searching }).filter((r) => r.kind !== "archive" || r.open);
     return { nav, rows, searching, searchLoading };
   }, [snap, query, expanded, archiveOpen, search, layout]);

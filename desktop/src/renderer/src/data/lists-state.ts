@@ -127,7 +127,10 @@ export function hasMoreArchive(archive: Readonly<Record<string, DomainArchive>>)
   return Object.values(archive).some((entry) => entry.next !== undefined);
 }
 
-/** Queries `_cove/session/list` across ready domains for active + archived matches. */
+/**
+ * Queries `_cove/session/list` across ready domains for active + archived matches. A domain that cannot answer is left
+ * out of the result, so the list searches its cache instead (`searchSnapshot`).
+ */
 export async function runHubSearch(query: string): Promise<void> {
   const runtime = live;
   if (!runtime) return;
@@ -137,16 +140,17 @@ export async function runHubSearch(query: string): Promise<void> {
     useListsState.getState().setSearch({ query: "", active: {}, archived: {}, loading: false, seq: nextSeq });
     return;
   }
-  useListsState.getState().setSearch({ query: trimmed, loading: true, seq: nextSeq });
+  // The last query's hits don't answer this one: until the hubs do, each domain searches its cache.
+  useListsState.getState().setSearch({ query: trimmed, active: {}, archived: {}, loading: true, seq: nextSeq });
   const hub = runtime.store.getState();
   const targets = hub.order.filter((id) => hub.domains[id]?.ready);
   const results = await Promise.all(
-    targets.map(async (hubId): Promise<{ hubId: string; active: readonly CoveSession[]; archived: readonly CoveSession[] }> => {
+    targets.map(async (hubId): Promise<{ hubId: string; active: readonly CoveSession[]; archived: readonly CoveSession[] } | null> => {
       try {
         const res = await searchDomainSessions(runtime, hubId, trimmed);
         return { hubId, ...res };
       } catch {
-        return { hubId, active: [], archived: [] };
+        return null;
       }
     }),
   );
@@ -154,6 +158,7 @@ export async function runHubSearch(query: string): Promise<void> {
   const active: Record<string, readonly CoveSession[]> = {};
   const archived: Record<string, readonly CoveSession[]> = {};
   for (const r of results) {
+    if (!r) continue;
     active[r.hubId] = r.active;
     archived[r.hubId] = r.archived;
   }

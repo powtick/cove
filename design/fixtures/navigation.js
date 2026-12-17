@@ -234,7 +234,7 @@ export function navigationOf(snap, tree, layout, searching = false) {
 export function navigation(snap, layout, query = "") {
   const searching = query.trim() !== "";
   const tree = buildTree(conversationsOf(snap));
-  return navigationOf(snap, searching ? filterTree(tree, query) : tree, layout, searching);
+  return navigationOf(snap, searching ? filterTree(tree, query, snap) : tree, layout, searching);
 }
 
 /**
