@@ -27,11 +27,15 @@ async def process(browser, base):
         "文档里的权限说明一致。我再核对入口和配置。",
         "读取 index.ts",
         "读取 handler.ts",
-        "读取 local.env失败",
+        "读取 local.env",
         *pinned,
     ]
     assert order == expected, order
-    assert await pg.locator('[data-step="s01/0/9"][data-failed]').count() == 1
+    failed = pg.locator('[data-step="s01/0/9"][data-failed]')
+    assert await failed.locator('.work-glyph [data-bg-dot="err"]').count() == 1
+    assert await failed.get_attribute('aria-description') == '失败'
+    assert not await failed.locator('.text-err').count()
+    assert not await pg.locator('[data-step]:not([data-failed]) [data-bg-dot="err"]').count()
     await pg.locator('[data-step="s01/0/0"]').click()
     await still(pg)
     assert "api.md" in await pg.locator('[data-detail="s01/0/0"]').inner_text()

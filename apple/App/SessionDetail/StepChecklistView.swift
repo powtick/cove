@@ -67,7 +67,7 @@ struct StepChecklistView: View {
                     .padding(.horizontal, CoveTheme.Space.s2)
 
                 ScrollViewReader { proxy in
-                    ScrollView {
+                    CappedCardColumn(cap: CoveTheme.Size.hit * (keyboardVisible ? 2 : 4)) {
                         VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
                             ForEach(Array(checklist.entries.enumerated()), id: \.element.id) { index, entry in
                                 HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
@@ -101,8 +101,6 @@ struct StepChecklistView: View {
                         .padding(.horizontal, CoveTheme.Space.s2)
                         .padding(.vertical, CoveTheme.Space.s1)
                     }
-                    .frame(maxHeight: keyboardVisible ? 120 : 180)
-                    .scrollBounceBehavior(.basedOnSize)
                     .onChange(of: checklist.currentIndex, initial: true) { _, idx in
                         guard checklist.entries.indices.contains(idx) else { return }
                         proxy.scrollTo(checklist.entries[idx].id, anchor: .center)

@@ -66,7 +66,10 @@ async def cards(browser, base):
         for running in ("serve", "ci"):
             assert not await p.locator(f'[data-bg-tool="{running}"] :is([data-bg-dot], .work-glyph[data-state])').count()
             assert await p.locator(f'[data-bg-tool="{running}"] .work-glyph > svg').evaluate("s => getComputedStyle(s).maskImage") == "none"
-        assert await p.locator('[data-bg-tool="failed"] .work-glyph[data-state="err"] [data-bg-dot="err"]').count() == 1
+        failed = p.locator('[data-bg-tool="failed"]')
+        assert await failed.locator('.work-glyph[data-state="err"] [data-bg-dot="err"]').count() == 1
+        assert await failed.get_attribute('aria-description') == '失败'
+        assert '退出码' not in await failed.inner_text() and '失败' not in await failed.inner_text()
         assert await p.locator('[data-bg-tool="failed"] .work-glyph > svg').evaluate("s => getComputedStyle(s).maskImage") != "none"
         await snapshot(p, "bg.count=19;e.state.subagents[0].name='';e.state.subagents[1].name='';e.state.subagents[1].type=''")
         assert await p.get_by_role("button", name="后台，4 项").count()

@@ -140,7 +140,7 @@ private struct BackgroundDetails: View {
                             pageControls
                             output
                             if !model.work.isStopping(entry.id) {
-                                BackgroundTaskStatus(entry: entry)
+                                BackgroundTaskStatus(entry: entry, showsExitCode: true)
                             }
                         case .agent: EmptyView()
                         }

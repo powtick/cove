@@ -1,4 +1,4 @@
-import { AlarmClock, Bot, ClipboardList, Eye, FileText, Layers, Pencil, Shield, Square, SquareTerminal } from "lucide-react";
+import { AlarmClock, Bot, ClipboardList, Eye, FileText, Layers, type LucideIcon, Pencil, Shield, Square, SquareTerminal } from "lucide-react";
 import type { ReactNode } from "react";
 import { backgroundError } from "../data/messages";
 import { useClock } from "../detail/WorkingLine";
@@ -15,11 +15,11 @@ export const symbols = { agent: Bot, task: SquareTerminal, monitor: Eye, schedul
 const attention = { run: "working", wait: "needs_you", err: "error" };
 export const mono = (item: Entry) => (item.command && item.command === item.displayName ? "font-mono" : "");
 
-export function Glyph({ group, dot }: { group?: Group; dot?: Entry["dot"] }) {
+export function Glyph({ group, dot, icon }: { group?: Group; dot?: Entry["dot"]; icon?: LucideIcon }) {
   const mark = dot && dot !== "run" ? dot : undefined;
   return (
     <span className="work-glyph relative flex shrink-0 text-text2" data-state={mark}>
-      <Icon icon={group ? symbols[group] : Layers} />
+      <Icon icon={icon ?? (group ? symbols[group] : Layers)} className={icon ? "text-text3" : ""} />
       {mark && <span className="dot absolute" data-bg-dot={mark} data-attention={attention[mark]} aria-hidden="true" />}
     </span>
   );
@@ -61,7 +61,11 @@ export function Value({ item, work, detail = false, card = false }: { item: Entr
   return (
     <>
       {card && item.status === "running" && item.current_step && <span className="min-w-0 truncate text-text2">{item.current_step}</span>}
-      {stopped ? <span className="shrink-0 text-text3">{t("background.stopped")} ·</span> : !!item.exit_code && <span className="shrink-0 text-err">{t("tool.exit", { code: item.exit_code })} ·</span>}
+      {stopped ? (
+        <span className="shrink-0 text-text3">{t("background.stopped")} ·</span>
+      ) : (
+        detail && !!item.exit_code && <span className="shrink-0">{t("tool.exit", { code: item.exit_code })} ·</span>
+      )}
       <Timer item={item} work={work} />
     </>
   );

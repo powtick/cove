@@ -1,23 +1,7 @@
-import {
-  CheckCircle2,
-  ChevronRight,
-  Circle,
-  CircleDot,
-  FilePlus,
-  FileText,
-  Globe,
-  ListChecks,
-  type LucideIcon,
-  MinusCircle,
-  PencilLine,
-  Plug,
-  Search,
-  SquareTerminal,
-  Wrench,
-  XCircle,
-} from "lucide-react";
+import { ChevronRight, FilePlus, FileText, Globe, ListChecks, type LucideIcon, PencilLine, Plug, Search, SquareTerminal, Wrench } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { reportDetached, runDetached } from "../../../shared/detached";
+import { Glyph } from "../background/Item";
 import { BackgroundStep } from "../background/Rows";
 import { live } from "../data/live";
 import { failedStep, type ProcessRow, sections } from "../data/process";
@@ -27,7 +11,7 @@ import { Markdown } from "../md/Markdown";
 import { machineOf } from "../scenarios";
 import { completePart, duration, exampleReader, isLong, type Part, partLines, preview, runTimer, toolDetail, toolTime } from "../shared";
 import { recordAction, useStore } from "../store";
-import type { ProcessItem, Step, TodoItem, Tool, Turn } from "../transcript";
+import type { ProcessItem, Step, Tool, Turn } from "../transcript";
 import { AnsiLine } from "../ui/AnsiLine";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
@@ -36,6 +20,7 @@ import { Counts, FileDiffView } from "./Blocks";
 import { useOpened } from "./opened";
 import { CreateLine } from "./Peers";
 import { fadeWhileMore } from "./scroll";
+import { TodoPartView } from "./TodoStatus";
 import { useClock } from "./WorkingLine";
 
 /*
@@ -136,6 +121,7 @@ function StepClock({ since }: { since: string }) {
  * details below (components §6 tool row details); the chevron shows on hover, on keyboard focus and while open.
  */
 function StepLine({ id, index, at, turn, step }: { id: string; index: number; at: number; turn: Turn; step: Step }) {
+  const t = useT();
   const key = stepKeyOf(id, index, turn, step, at);
   const open = useOpened((s) => s.open[key] === true);
   const toggle = useOpened((s) => s.toggle);
@@ -152,21 +138,16 @@ function StepLine({ id, index, at, turn, step }: { id: string; index: number; at
         data-step={key}
         data-running={running ? "" : undefined}
         data-failed={failed ? "" : undefined}
+        aria-description={failed ? t("process.failed") : undefined}
         onClick={() => toggle(key)}
         className="group/step flex h-row items-center gap-1 rounded-item text-base text-text2 outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
       >
-        <Icon icon={TOOL_ICON[step.tool]} className={failed ? "text-err" : running ? "text-text2" : "text-text3"} />
+        {failed ? <Glyph icon={TOOL_ICON[step.tool]} dot="err" /> : <Icon icon={TOOL_ICON[step.tool]} className={running ? "text-text2" : "text-text3"} />}
         <span className={`min-w-0 flex-1 truncate text-left ${running ? "shimmer font-medium" : ""}`}>{step.label}</span>
         {running && step.since ? <StepClock since={step.since} /> : <StepResult step={step} />}
         <Icon icon={ChevronRight} className={`size-icon-sm text-text3 ${open ? "rotate-90" : "invisible group-hover/step:visible group-focus-visible/step:visible"}`} />
       </button>
-      <Presence className="step-detail">
-        {open && (
-          <>
-            <ToolDetail id={id} index={index} at={at} turn={turn} step={step} stepKey={key} />
-          </>
-        )}
-      </Presence>
+      <Presence className="step-detail">{open && <ToolDetail id={id} index={index} at={at} turn={turn} step={step} stepKey={key} />}</Presence>
     </div>
   );
 }
@@ -226,21 +207,19 @@ function ThinkLine({ stepKey, open, onToggle, step }: { stepKey: string; open: b
       </button>
       <Presence className="step-detail">
         {open && (
-          <>
-            <div className="thinking mb-1 border-l-2 border-hair pl-2" data-detail={stepKey}>
-              <Markdown text={text} live={step.live === true} />
-            </div>
-          </>
+          <div className="thinking mb-1 border-l-2 border-hair pl-2" data-detail={stepKey}>
+            <Markdown text={text} live={step.live === true} />
+          </div>
         )}
       </Presence>
     </div>
   );
 }
 
-/** An edit's or a new file's result is its line counts, in the diff colors; a failure is red; anything else stays quiet. */
+/** An edit's or a new file's result is its line counts, in the diff colors; failed rows show only the mark on the icon. */
 function StepResult({ step }: { step: Step }) {
   const t = useT();
-  if (failedStep(step)) return <span className="shrink-0 text-caption text-err">{step.result ?? t("process.failed")}</span>;
+  if (failedStep(step)) return null;
   if (step.waiting) return <span className="shrink-0 text-caption text-text3">{t("process.waiting")}</span>;
   if (!step.result) return null;
   const counts = step.tool === "edit" || step.tool === "write" ? /^\+(\d+)(?: −(\d+))?$/.exec(step.result ?? "") : null;
@@ -360,7 +339,7 @@ function PartView({ part }: { part: Part }) {
           </pre>
           {(part.exit !== undefined || part.ms !== undefined) && (
             <div className="flex items-center gap-tight border-t border-hair px-1 py-tight text-caption text-text3">
-              {part.exit !== undefined && <span className={part.exit === 0 ? "" : "text-err"}>{t("tool.exit", { code: part.exit })}</span>}
+              {part.exit !== undefined && <span>{t("tool.exit", { code: part.exit })}</span>}
               {part.exit !== undefined && part.ms !== undefined && <span>·</span>}
               {part.ms !== undefined && <span>{toolTime(part.ms, t)}</span>}
             </div>
@@ -452,53 +431,4 @@ function PartView({ part }: { part: Part }) {
     case "error":
       return <pre className="m-0 overflow-x-auto rounded-item bg-fill px-1 py-1 font-mono text-code whitespace-pre-wrap text-err select-text">{part.lines.join("\n")}</pre>;
   }
-}
-
-export function todoStatusKey(status: string): "in_progress" | "completed" | "failed" | "skipped" | "cancelled" | "pending" {
-  switch (status) {
-    case "in_progress":
-    case "completed":
-    case "failed":
-    case "skipped":
-    case "cancelled":
-      return status;
-    default:
-      return "pending";
-  }
-}
-
-export function TodoStatusIcon({ status }: { status: string }) {
-  switch (todoStatusKey(status)) {
-    case "completed":
-      return <Icon icon={CheckCircle2} className="size-icon-sm shrink-0 text-ok" />;
-    case "in_progress":
-      return <Icon icon={CircleDot} className="size-icon-sm shrink-0 text-text" />;
-    case "failed":
-      return <Icon icon={XCircle} className="size-icon-sm shrink-0 text-err" />;
-    case "skipped":
-    case "cancelled":
-      return <Icon icon={MinusCircle} className="size-icon-sm shrink-0 text-text3" />;
-    default:
-      return <Icon icon={Circle} className="size-icon-sm shrink-0 text-text3" />;
-  }
-}
-
-function TodoPartView({ entries }: { entries: TodoItem[] }) {
-  const t = useT();
-  if (entries.length === 0) return <span className="text-caption text-text3">{t("steps.cleared")}</span>;
-  return (
-    <ol className="m-0 flex list-none flex-col gap-tight p-0">
-      {entries.map((entry, i) => {
-        const st = todoStatusKey(entry.status);
-        const textClass = st === "in_progress" ? "font-medium text-text" : st === "failed" ? "text-err" : st === "completed" ? "text-text2" : "text-text3";
-        return (
-          <li key={entry.id ?? `${i}-${entry.text}`} className="flex items-center gap-1 text-small">
-            <TodoStatusIcon status={st} />
-            <span className={`min-w-0 flex-1 ${textClass}`}>{entry.text}</span>
-            <span className="shrink-0 text-caption text-text3">{t(`steps.status.${st}`)}</span>
-          </li>
-        );
-      })}
-    </ol>
-  );
 }

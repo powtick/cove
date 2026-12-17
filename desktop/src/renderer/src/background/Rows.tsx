@@ -59,6 +59,7 @@ function AgentCard({ work, item }: { work: Work; item: Entry }) {
 }
 
 export function BackgroundStep({ id }: { id: string }) {
+  const t = useT();
   const work = useContext(CurrentWork);
   const item = work?.byId.get(id);
   if (!work || !item) return null;
@@ -71,6 +72,7 @@ export function BackgroundStep({ id }: { id: string }) {
         <button
           type="button"
           data-bg-tool={item.id}
+          aria-description={item.dot === "err" ? t("process.failed") : undefined}
           className="flex h-row items-center gap-1 rounded-item text-left text-base text-text2 outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
         >
           <Glyph group={item.group} dot={item.dot} />

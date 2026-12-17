@@ -4,7 +4,7 @@ import type { StepChecklist as StepChecklistData } from "../conversation";
 import { useT } from "../i18n";
 import { Icon } from "../ui/Icon";
 import { Presence } from "../ui/Presence";
-import { TodoStatusIcon, todoStatusKey } from "./ToolSteps";
+import { TodoStatusIcon, todoStatusKey } from "./TodoStatus";
 
 const SHORT_VIEWPORT_HEIGHT = 560;
 

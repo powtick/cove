@@ -102,7 +102,7 @@ On desktop, opening a Task or Monitor first reads the latest page, displayed in 
 - **Schedule**: the sentence to send (`prompt`, a block on `fill`, like body text); two rows: “Repeat” writes “Once” or the period (product wording, written as in the scheduled task module modules §2; daily, weekday, weekly, and whole-hour intervals use the matching period, untranslatable ones write the raw cron, monospaced), “Next Run” writes the time. No event count or last event (those are the Monitor's). A one-time schedule ends when due and moves to ended.
 - Times, dates, and durations use the system formats (foundations §Languages) and are never truncated.
 
-**The tool row that started it**: the row of a background-start command, Monitor, or Schedule (ABP `tool_call.background`, or an item whose `tool_call` points at this row), when tapped, doesn't expand in place but opens that item's details; the right cell follows this item's current state (running time, exit code, “Stopped”). When the item is no longer in the list ABP gives, it expands in place like a normal tool row.
+**The tool row that started it** opens details for a background command, Monitor or Schedule while ABP supplies the linked item. The trailing cell can show elapsed time or “Stopped”. The only visible failure indicator on the row is the small red dot on the lower-right corner of its icon. The exit code is available in details. When ABP no longer supplies the item, the row expands in place like any other tool.
 
 ## 6. Stopping
 

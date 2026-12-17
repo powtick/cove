@@ -227,12 +227,26 @@ extension BackgroundEntry {
     }
 }
 
+/// The same corner mark identifies a failed tool in the conversation and in background work.
+struct ToolStatusDot: View {
+    let dot: BackgroundEntry.Dot
+    var ring = CoveTheme.Colors.win
+    @ScaledMetric(relativeTo: .body) private var dotSize = CoveTheme.Size.dot
+
+    var body: some View {
+        Circle().fill(dot == .waiting ? CoveTheme.Colors.wait : CoveTheme.Colors.err)
+            .frame(width: dotSize, height: dotSize)
+            .background(Circle().fill(ring).padding(-CoveTheme.Size.dotRing))
+            .offset(x: CoveTheme.Size.hairline, y: CoveTheme.Size.hairline)
+            .accessibilityHidden(true)
+    }
+}
+
 struct BackgroundSymbol: View {
     var group: BackgroundEntry.Group?
     var dot: BackgroundEntry.Dot?
     var ring = CoveTheme.Colors.win
     @ScaledMetric(relativeTo: .body) private var size = CoveTheme.Size.icon
-    @ScaledMetric(relativeTo: .body) private var dotSize = CoveTheme.Size.dot
 
     var body: some View {
         (group?.icon ?? Image(systemName: "square.3.layers.3d"))
@@ -241,10 +255,7 @@ struct BackgroundSymbol: View {
             .foregroundStyle(CoveTheme.Colors.text2)
             .overlay(alignment: .bottomTrailing) {
                 if let dot, dot != .running {
-                    Circle().fill(dot == .waiting ? CoveTheme.Colors.wait : CoveTheme.Colors.err)
-                        .frame(width: dotSize, height: dotSize)
-                        .background(Circle().fill(ring).padding(-CoveTheme.Size.dotRing))
-                        .offset(x: CoveTheme.Size.hairline, y: CoveTheme.Size.hairline)
+                    ToolStatusDot(dot: dot, ring: ring)
                 }
             }
             .accessibilityHidden(true)
