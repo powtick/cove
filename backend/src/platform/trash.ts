@@ -1,8 +1,12 @@
-// Platform trash integration (macOS `~/.Trash`, Linux FreeDesktop `~/.local/share/Trash`) isolated in `platform/`.
-import { cp, mkdir, open, rename, rm, stat } from "node:fs/promises";
+// Platform trash integration (macOS `~/.Trash`, Linux FreeDesktop `~/.local/share/Trash`, Windows Recycle Bin)
+// isolated in `platform/`.
+import { cp, lstat, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-export type TrashPlatform = "macos" | "linux";
+import { TRASH_TIMEOUT_MS } from "../shared/constants.js";
+import { type CommandRunner, createBunCommandRunner } from "./process.js";
+
+export type TrashPlatform = "macos" | "linux" | "windows";
 
 export interface TrashMoveOptions {
   readonly homeDir: string;
@@ -14,8 +18,14 @@ export interface TrashMover {
   moveToTrash(absPath: string, options: TrashMoveOptions): Promise<void>;
 }
 
+export interface TrashMoverDeps {
+  readonly runner?: CommandRunner;
+}
+
 function detectPlatform(): TrashPlatform {
-  return process.platform === "darwin" ? "macos" : "linux";
+  if (process.platform === "darwin") return "macos";
+  if (process.platform === "win32") return "windows";
+  return "linux";
 }
 
 function errnoCode(error: unknown): string | undefined {
@@ -77,11 +87,35 @@ async function writeTrashInfo(infoPath: string, originalPath: string, nowMs: num
   }
 }
 
-/** Moves files/directories into macOS `~/.Trash` or Linux FreeDesktop `~/.local/share/Trash`. */
-export function createOsTrashMover(): TrashMover {
+/** PowerShell script that sends one path to the Recycle Bin; quotes are doubled inside the literal. */
+export function recycleBinScript(absPath: string, directory: boolean): string {
+  const literal = `'${absPath.replaceAll("'", "''")}'`;
+  const method = directory ? "DeleteDirectory" : "DeleteFile";
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    "Add-Type -AssemblyName Microsoft.VisualBasic",
+    `[Microsoft.VisualBasic.FileIO.FileSystem]::${method}(${literal}, 'OnlyErrorDialogs', 'SendToRecycleBin')`,
+  ].join("; ");
+}
+
+async function moveToRecycleBin(absPath: string, runner: CommandRunner): Promise<void> {
+  const link = await lstat(absPath);
+  const script = recycleBinScript(absPath, link.isDirectory());
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const result = await runner.exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", encoded], { timeoutMs: TRASH_TIMEOUT_MS });
+  if (result.exitCode !== 0) throw new Error("could not move the path to the Recycle Bin");
+}
+
+/** Moves files/directories into macOS `~/.Trash`, Linux FreeDesktop `~/.local/share/Trash` or the Windows Recycle Bin. */
+export function createOsTrashMover(deps: TrashMoverDeps = {}): TrashMover {
+  const runner = deps.runner ?? createBunCommandRunner();
   return {
     async moveToTrash(absPath, options) {
       const platform = options.platform ?? detectPlatform();
+      if (platform === "windows") {
+        await moveToRecycleBin(absPath, runner);
+        return;
+      }
       const base = basename(absPath);
       if (platform === "macos") {
         const trashDir = join(options.homeDir, ".Trash");

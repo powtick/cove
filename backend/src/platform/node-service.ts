@@ -1,7 +1,9 @@
-// The downloaded binary registers the service through the same scripts shipped in deploy/.
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+// The downloaded binary registers the service through the same scripts shipped in deploy/ on macOS and
+// Linux, and through a per-user logon Task Scheduler task on Windows.
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 import checkHc from "../../../deploy/check-hc.sh" with { type: "text" };
 import linuxTemplate from "../../../deploy/linux/cove-node.service.template" with { type: "text" };
 import linuxInstall from "../../../deploy/linux/install.sh" with { type: "text" };
@@ -13,11 +15,28 @@ import launchAgents from "../../../deploy/macos/launch_agents.py" with { type: "
 import macUninstall from "../../../deploy/macos/uninstall.sh" with { type: "text" };
 import registeredHome from "../../../deploy/registered-codex-home.py" with { type: "text" };
 import { HC_LAUNCHD_LABEL } from "../shared/constants.js";
+import { envValue } from "../shared/env.js";
+import { removeIfExists } from "../shared/json-file.js";
+import { joinPathFor } from "../shared/path-forms.js";
 import type { CommandResult, CommandRunner } from "./process.js";
 
 const hcFiles = { [`${HC_LAUNCHD_LABEL}.plist.template`]: hcTemplate, "launch_agents.py": launchAgents };
 
-async function withServiceFiles(files: Record<string, string>, run: (paths: { serviceDir: string; root: string }) => Promise<CommandResult>) {
+export interface ManageNodeServiceOptions {
+  readonly platform: string;
+  readonly mode: "install" | "uninstall";
+  readonly homeDir: string;
+  readonly bin: string;
+  readonly nodeDir: string;
+  readonly noStart: boolean;
+  /** Extra prefix arguments when running from source (Windows task script). */
+  readonly args?: readonly string[];
+  /** The installer's environment, used for the Windows agent-files pass and service script. */
+  readonly env?: Readonly<Record<string, string>>;
+  readonly codexHome?: string;
+}
+
+async function withServiceFiles(files: Record<string, string | Uint8Array>, run: (paths: { serviceDir: string; root: string }) => Promise<CommandResult>) {
   const root = await mkdtemp(join(tmpdir(), "cove-service-"));
   try {
     const serviceDir = join(root, "service");
@@ -29,7 +48,8 @@ async function withServiceFiles(files: Record<string, string>, run: (paths: { se
   }
 }
 
-export async function manageNodeService(options: { platform: string; mode: "install" | "uninstall"; homeDir: string; bin: string; nodeDir: string; noStart: boolean }, runner: CommandRunner) {
+export async function manageNodeService(options: ManageNodeServiceOptions, runner: CommandRunner) {
+  if (options.platform === "win32") return manageWindowsNodeService(options, runner);
   const mac = options.platform === "darwin";
   if (!mac && options.platform !== "linux") return { exitCode: 2, stdout: "", stderr: "cove node: unsupported service platform\n" };
   const files: Record<string, string> =
@@ -43,13 +63,150 @@ export async function manageNodeService(options: { platform: string; mode: "inst
   });
 }
 
+// ------------------------------------------------------------------ Windows: per-user logon task
+
+/** Stable Task Scheduler name for one node directory. */
+export function windowsTaskName(nodeDir: string): string {
+  const normalized = win32
+    .normalize(nodeDir)
+    .replace(/[\\/]+$/, "")
+    .toLowerCase();
+  const digest = createHash("sha256").update(normalized).digest("hex").slice(0, 12);
+  return `Cove Node ${digest}`;
+}
+
+export function windowsServiceScriptPath(nodeDir: string): string {
+  return joinPathFor("win32", nodeDir, "service.ps1");
+}
+
+function psLiteral(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+/** The PowerShell script the logon task runs: sets the service environment and runs `cove node run`. */
+export function renderWindowsServiceScript(input: { readonly bin: string; readonly args?: readonly string[]; readonly nodeDir: string; readonly homeDir: string; readonly codexHome: string }): string {
+  const logsDir = joinPathFor("win32", input.nodeDir, "logs");
+  const args = [...(input.args ?? []), "node", "run", "--node-dir", input.nodeDir, "--home", input.homeDir].map(psLiteral).join(" ");
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    `$env:COVE_NODE_DIR = ${psLiteral(input.nodeDir)}`,
+    `$env:CODEX_HOME = ${psLiteral(input.codexHome)}`,
+    `$env:HOME = ${psLiteral(input.homeDir)}`,
+    `New-Item -ItemType Directory -Force -Path ${psLiteral(logsDir)} | Out-Null`,
+    `& ${psLiteral(input.bin)} ${args} *>> ${psLiteral(joinPathFor("win32", logsDir, "node.log"))}`,
+    "exit $LASTEXITCODE",
+    "",
+  ].join("\r\n");
+}
+
+function xmlEscape(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+
+/** Task definition: logon trigger for the registering user, restart on failure, no time limit. */
+export function renderWindowsTaskXml(scriptPath: string, powershellPath = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"): string {
+  const argumentsText = `-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${scriptPath}"`;
+  return [
+    '<?xml version="1.0" encoding="UTF-16"?>',
+    '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
+    "  <RegistrationInfo><Description>Cove node</Description></RegistrationInfo>",
+    "  <Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers>",
+    '  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>',
+    "  <Settings>",
+    "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>",
+    "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>",
+    "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>",
+    "    <StartWhenAvailable>true</StartWhenAvailable>",
+    "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>",
+    "    <Enabled>true</Enabled>",
+    "    <RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure>",
+    "  </Settings>",
+    `  <Actions Context="Author"><Exec><Command>${xmlEscape(powershellPath)}</Command><Arguments>${xmlEscape(argumentsText)}</Arguments></Exec></Actions>`,
+    "</Task>",
+    "",
+  ].join("\r\n");
+}
+
+function serviceEnv(options: ManageNodeServiceOptions, codexHome: string): Readonly<Record<string, string>> | undefined {
+  if (options.env === undefined) return undefined;
+  return { ...options.env, COVE_HOME: options.homeDir, COVE_NODE_DIR: options.nodeDir, CODEX_HOME: codexHome };
+}
+
+async function installedCodexHome(options: ManageNodeServiceOptions): Promise<string> {
+  const script = await readFile(windowsServiceScriptPath(options.nodeDir), "utf8").catch(() => undefined);
+  const prefix = "$env:CODEX_HOME = '";
+  const line = script
+    ?.split(/\r?\n/)
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith(prefix) && entry.endsWith("'"));
+  const found = line === undefined ? undefined : line.slice(prefix.length, -1);
+  if (found !== undefined) return found.replaceAll("''", "'");
+  return options.codexHome ?? joinPathFor("win32", options.homeDir, ".codex");
+}
+
+async function uninstallWindowsNodeService(options: ManageNodeServiceOptions, runner: CommandRunner, taskName: string, scriptPath: string): Promise<CommandResult> {
+  const codexHome = await installedCodexHome(options);
+  const query = await runner.exec("schtasks.exe", ["/Query", "/TN", taskName]);
+  const registered = query.exitCode === 0;
+  if (registered) {
+    await runner.exec("schtasks.exe", ["/End", "/TN", taskName]);
+    const deleted = await runner.exec("schtasks.exe", ["/Delete", "/TN", taskName, "/F"]);
+    if (deleted.exitCode !== 0) return deleted;
+  }
+  await removeIfExists(scriptPath);
+  const env = serviceEnv(options, codexHome);
+  const reconcile = await runner.exec(options.bin, [...(options.args ?? []), "node", "agent-files", "uninstall", "--home", options.homeDir], env === undefined ? {} : { env });
+  return {
+    exitCode: reconcile.exitCode,
+    stdout: `${reconcile.stdout}${registered ? `removed task ${taskName}` : `task ${taskName} not registered`} (kept data in ${options.nodeDir})\n`,
+    stderr: reconcile.stderr,
+  };
+}
+
+async function manageWindowsNodeService(options: ManageNodeServiceOptions, runner: CommandRunner): Promise<CommandResult> {
+  const taskName = windowsTaskName(options.nodeDir);
+  const scriptPath = windowsServiceScriptPath(options.nodeDir);
+  if (options.mode === "uninstall") return uninstallWindowsNodeService(options, runner, taskName, scriptPath);
+
+  const codexHome = options.codexHome ?? joinPathFor("win32", options.homeDir, ".codex");
+  await mkdir(options.nodeDir, { recursive: true, mode: 0o700 });
+  await writeFile(
+    scriptPath,
+    "\ufeff" + renderWindowsServiceScript({ bin: options.bin, ...(options.args === undefined ? {} : { args: options.args }), nodeDir: options.nodeDir, homeDir: options.homeDir, codexHome }),
+    "utf8",
+  );
+  const systemRoot = envValue(options.env ?? {}, "SystemRoot", "win32") ?? "C:\\Windows";
+  const powershellPath = joinPathFor("win32", systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const taskXml = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(renderWindowsTaskXml(scriptPath, powershellPath), "utf16le")]);
+  const created = await withServiceFiles({ "task.xml": taskXml }, ({ serviceDir }) => runner.exec("schtasks.exe", ["/Create", "/TN", taskName, "/XML", join(serviceDir, "task.xml"), "/F"]));
+  if (created.exitCode !== 0) return created;
+
+  const env = serviceEnv(options, codexHome);
+  const reconcile = await runner.exec(options.bin, [...(options.args ?? []), "node", "agent-files", "install", "--home", options.homeDir, "--bin", options.bin], env === undefined ? {} : { env });
+  const warning = reconcile.exitCode === 0 ? "" : "cove: Some agent files need attention. Run cove doctor for details.\n";
+  if (options.noStart) {
+    return { exitCode: 0, stdout: `${created.stdout}installed task (not started): ${taskName}\n`, stderr: `${created.stderr}${warning}` };
+  }
+  const started = await runner.exec("schtasks.exe", ["/Run", "/TN", taskName]);
+  if (started.exitCode !== 0) return { ...started, stderr: `${created.stderr}${warning}${started.stderr}` };
+  return { exitCode: 0, stdout: `${created.stdout}${started.stdout}installed and started task ${taskName}\n`, stderr: `${created.stderr}${warning}` };
+}
+
 /** Reconciles only Cove's hc LaunchAgent on binary upgrades and leaves a loaded job running. */
 export function ensureHcLaunchAgent(homeDir: string, runner: CommandRunner) {
   return withServiceFiles(hcFiles, ({ serviceDir }) => runner.exec("python3", [join(serviceDir, "launch_agents.py"), "--home", homeDir, "--require-hc"]));
 }
 
 /** Stop only a user service whose main PID is this node. The definition remains for reinstall and agent-file cleanup. */
-export async function stopManagedNodeService(host: { platform: string; pid: number; uid: number | undefined }, runner: CommandRunner): Promise<boolean> {
+export async function stopManagedNodeService(host: { platform: string; pid: number; uid: number | undefined; nodeDir?: string }, runner: CommandRunner): Promise<boolean> {
+  if (host.platform === "win32") {
+    if (host.nodeDir === undefined) return false;
+    const name = windowsTaskName(host.nodeDir);
+    const query = await runner.exec("schtasks.exe", ["/Query", "/TN", name]);
+    if (query.exitCode !== 0) return false;
+    await serviceCommand(runner, "schtasks.exe", ["/Change", "/TN", name, "/DISABLE"]);
+    return true;
+  }
   if (host.platform === "darwin" && host.uid !== undefined) {
     const listing = await runner.exec("launchctl", ["list"]);
     const entry = listing.stdout

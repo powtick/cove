@@ -3,28 +3,38 @@
 import { homedir } from "node:os";
 
 import { NODE_DIR_ENV } from "./constants.js";
-import { cliSocketPath, defaultNodeDirectory, readHookSocketLink } from "./node-socket.js";
+import { cliSocketPath, defaultNodeDirectory, readHookSocketTarget } from "./node-socket.js";
 import { herdrCoreTerminal } from "./terminal-hosts/herdr-core.js";
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
-function homeDirectory(env: Environment): string {
-  return nonEmpty(env.COVE_HOME) ?? nonEmpty(env.HOME) ?? homedir();
+/** Environment variables are case-insensitive on Windows; plain copies of `process.env` lose that. */
+export function envValue(env: Environment, name: string, platform: NodeJS.Platform = process.platform): string | undefined {
+  if (platform !== "win32") return env[name];
+  const wanted = name.toLowerCase();
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toLowerCase() === wanted) return value;
+  }
+  return undefined;
 }
 
-function hookSocketPath(env: Environment): string {
-  const nodeDir = env[NODE_DIR_ENV];
-  if (nodeDir) return cliSocketPath(nodeDir);
-  const home = homeDirectory(env);
-  return readHookSocketLink(home) ?? cliSocketPath(defaultNodeDirectory(home));
+function homeDirectory(env: Environment, platform: NodeJS.Platform): string {
+  return nonEmpty(envValue(env, "COVE_HOME", platform)) ?? nonEmpty(envValue(env, "HOME", platform)) ?? nonEmpty(envValue(env, "USERPROFILE", platform)) ?? homedir();
+}
+
+function hookSocketPath(env: Environment, platform: NodeJS.Platform): string {
+  const nodeDir = nonEmpty(envValue(env, NODE_DIR_ENV, platform));
+  if (nodeDir) return cliSocketPath(nodeDir, platform);
+  const home = homeDirectory(env, platform);
+  return readHookSocketTarget(home, platform) ?? cliSocketPath(defaultNodeDirectory(home), platform);
 }
 
 /** Read the launch identity before looking up a socket, loading adapters or consuming stdin. */
-export function readHookEnvironment(env: Environment = process.env) {
-  const session = env.ABP_SESSION_ID;
-  if (session) return { session, socketPath: hookSocketPath(env) };
+export function readHookEnvironment(env: Environment = process.env, platform: NodeJS.Platform = process.platform) {
+  const session = nonEmpty(envValue(env, "ABP_SESSION_ID", platform));
+  if (session) return { session, socketPath: hookSocketPath(env, platform) };
   const terminal = herdrCoreTerminal(env);
-  if (terminal) return { terminal, socketPath: hookSocketPath(env) };
+  if (terminal) return { terminal, socketPath: hookSocketPath(env, platform) };
 }
 
 export interface ProcessEnvConfig {
@@ -42,22 +52,23 @@ function nonEmpty(value: string | undefined): string | undefined {
   return value !== undefined && value.length > 0 ? value : undefined;
 }
 
-export function readProcessEnv(env: Environment = process.env): ProcessEnvConfig {
-  const home = homeDirectory(env);
-  const nodeDir = nonEmpty(env[NODE_DIR_ENV]) ?? defaultNodeDirectory(home);
-  const joinToken = nonEmpty(env.COVE_JOIN_TOKEN);
-  const sessionId = nonEmpty(env.ABP_SESSION_ID);
-  const installRaw = nonEmpty(env.COVE_INSTALL);
+export function readProcessEnv(env: Environment = process.env, platform: NodeJS.Platform = process.platform): ProcessEnvConfig {
+  const home = homeDirectory(env, platform);
+  const nodeDir = nonEmpty(envValue(env, NODE_DIR_ENV, platform)) ?? defaultNodeDirectory(home);
+  const joinToken = nonEmpty(envValue(env, "COVE_JOIN_TOKEN", platform));
+  const sessionId = nonEmpty(envValue(env, "ABP_SESSION_ID", platform));
+  const installRaw = nonEmpty(envValue(env, "COVE_INSTALL", platform));
   const install = installRaw === "docker" || installRaw === "direct" ? installRaw : undefined;
 
-  const hubDir = nonEmpty(env.COVE_HUB_DIR);
-  const hubListen = nonEmpty(env.COVE_HUB_LISTEN);
-  const hubAddrs = nonEmpty(env.COVE_HUB_ADDRS)
+  const hubDir = nonEmpty(envValue(env, "COVE_HUB_DIR", platform));
+  const hubListen = nonEmpty(envValue(env, "COVE_HUB_LISTEN", platform));
+  const hubAddrs = nonEmpty(envValue(env, "COVE_HUB_ADDRS", platform))
     ?.split(",")
     .map((a) => a.trim())
     .filter((a) => a.length > 0);
-  const databaseUrl = nonEmpty(env.COVE_DATABASE_URL);
-  const modules = env.COVE_HUB_MODULES?.split(",")
+  const databaseUrl = nonEmpty(envValue(env, "COVE_DATABASE_URL", platform));
+  const modules = envValue(env, "COVE_HUB_MODULES", platform)
+    ?.split(",")
     .map((name) => name.trim())
     .filter(Boolean);
   const hub = {

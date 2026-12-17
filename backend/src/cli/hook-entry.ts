@@ -1,6 +1,7 @@
 // The command checks its launch environment before loading the forwarding path.
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { readHookEnvironment } from "../shared/env.js";
+import { isNamedPipePath } from "../shared/node-socket.js";
 
 type Target = NonNullable<ReturnType<typeof readHookEnvironment>>;
 
@@ -15,11 +16,13 @@ async function send(name: string, target: Target): Promise<void> {
   }
 }
 
-function isSocket(path: string): boolean {
+function endpointExists(path: string): boolean {
+  // Named pipes are not files: `statSync` does not see them on Windows, `existsSync` does.
+  if (isNamedPipePath(path)) return existsSync(path);
   return statSync(path, { throwIfNoEntry: false })?.isSocket() === true;
 }
 
-export async function runSessionHook(rest: readonly string[], env?: Readonly<Record<string, string | undefined>>, forward = send, hasSocket = isSocket): Promise<void> {
+export async function runSessionHook(rest: readonly string[], env?: Readonly<Record<string, string | undefined>>, forward = send, hasSocket = endpointExists): Promise<void> {
   if (rest.length !== 1 || !rest[0]) return;
   try {
     const session = readHookEnvironment(env);

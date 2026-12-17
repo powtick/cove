@@ -2,7 +2,7 @@
 // isolated in `platform/` so node file/repo operations bind policy verification directly to open descriptors.
 import { createHash } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
-import { type FileHandle, link, open, unlink } from "node:fs/promises";
+import { copyFile, type FileHandle, link, open, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { FS_DOWNLOAD_CHUNK_BYTES } from "../shared/constants.js";
 
@@ -88,7 +88,9 @@ export async function writeTempFileNoFollow(dir: string, prefix: string, bytes: 
  */
 export async function publishNewFileExclusive(tmpPath: string, targetPath: string): Promise<"ok" | "exists"> {
   try {
-    await link(tmpPath, targetPath);
+    // A hard-linked file cannot reliably be replaced by rename on Windows; copy exclusively instead.
+    if (process.platform === "win32") await copyFile(tmpPath, targetPath, fsConstants.COPYFILE_EXCL);
+    else await link(tmpPath, targetPath);
     await unlink(tmpPath).catch(() => undefined);
     return "ok";
   } catch (error) {

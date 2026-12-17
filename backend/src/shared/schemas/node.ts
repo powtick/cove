@@ -23,7 +23,7 @@ export const NodeFactsSchema = z.object({
   arch: z.string(),
   os_version: z.string(),
   model: z.string().optional(),
-  hardware_id: z.string().optional().describe("macOS hardware UUID or Linux machine-id; absent when unreadable."),
+  hardware_id: z.string().optional().describe("macOS hardware UUID, Linux machine-id or Windows MachineGuid; absent when unreadable."),
   install: InstallKindSchema,
 });
 

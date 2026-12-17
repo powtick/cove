@@ -1,6 +1,7 @@
 // `cove exec --env-file <path> -- <program> [args...]`: the launch wrapper a terminal manager records
 // instead of the long-term keys. It reads the 0600 file our launcher wrote, sets those variables, and
-// replaces itself with the agent, so the terminal manager only ever sees this one process.
+// replaces itself with the agent on POSIX (Windows starts the agent with inherited handles and waits),
+// so the terminal manager only ever sees this one process.
 
 import { execProcess } from "../platform/process.js";
 import { readJsonFile } from "../shared/json-file.js";
@@ -12,10 +13,10 @@ const USAGE = "usage: cove exec --env-file <path> -- <program> [args...]";
 export interface ExecCommandDeps {
   readonly writeErr?: (text: string) => void;
   /** Replaces the process; tests pass a recorder. */
-  readonly exec?: (program: string, args: readonly string[], env: Readonly<Record<string, string>>) => never;
+  readonly exec?: (program: string, args: readonly string[], env: Readonly<Record<string, string>>) => number | Promise<number>;
 }
 
-/** Reads the environment file and execs the program as this process. */
+/** Reads the environment file and runs the program as this process. */
 export async function runExecCommand(args: readonly string[], inheritedEnv: Readonly<Record<string, string>>, deps: ExecCommandDeps = {}): Promise<number> {
   const writeErr = deps.writeErr ?? ((text: string) => process.stderr.write(text));
   const separator = args.indexOf("--");
@@ -36,10 +37,9 @@ export async function runExecCommand(args: readonly string[], inheritedEnv: Read
     return 2;
   }
   try {
-    (deps.exec ?? execProcess)(program, args.slice(separator + 2), { ...scrubEnv(inheritedEnv, loaded.value.scrub), ...loaded.value.env });
+    return await (deps.exec ?? execProcess)(program, args.slice(separator + 2), { ...scrubEnv(inheritedEnv, loaded.value.scrub, process.platform), ...loaded.value.env });
   } catch {
     writeErr("cove exec: could not start program\n");
     return 1;
   }
-  return 1;
 }
