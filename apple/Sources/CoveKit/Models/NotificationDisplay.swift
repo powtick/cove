@@ -6,7 +6,7 @@
         case show(title: String, body: String, agent: String? = nil)
         case remove
 
-        init?(kind: PushKind, content: PushBody) {
+        init?(kind: PushKind, content: PushBody, request: String? = nil) {
             // Background tasks and subagents never produce standalone failure notifications.
             if kind == .error && content.background != nil { return nil }
             // The hub may have omitted one or both title components to fit the APNs payload.
@@ -15,7 +15,8 @@
                 ? (content.title.isEmpty ? content.device : content.title)
                 : String(format: NSLocalizedString("%@ · %@", comment: "Notification"), content.title, content.device)
             self = .show(
-                title: title, body: content.notificationBody(kind, hasTitle: !title.isEmpty), agent: content.agent)
+                title: title, body: content.notificationBody(kind, hasTitle: !title.isEmpty, request: request),
+                agent: content.agent)
         }
     }
 
@@ -31,7 +32,7 @@
             {
                 return message.action == .updated ? .remove : nil
             }
-            return NotificationDisplay(kind: message.kind, content: body)
+            return NotificationDisplay(kind: message.kind, content: body, request: message.request)
         }
     }
 
@@ -44,13 +45,19 @@
     }
 
     extension PushBody {
-        fileprivate func notificationBody(_ kind: PushKind, hasTitle: Bool) -> String {
+        fileprivate func notificationBody(_ kind: PushKind, hasTitle: Bool, request: String?) -> String {
             let summary = preview.flatMap { $0.isEmpty ? nil : $0 }
             switch kind {
             case .done:
                 // The hub has already selected the first sentence, including its punctuation.
                 return summary ?? NSLocalizedString("COVE_PUSH_DONE", comment: "Notification")
             case .error:
+                if let request, request.hasPrefix("input:"), request.count == "input:".count + 64,
+                    request.dropFirst("input:".count).allSatisfy(\.isHexDigit),
+                    summary == nil || summary == "the agent exited"
+                {
+                    return NSLocalizedString("Couldn't send", comment: "Notification")
+                }
                 if let summary {
                     if summary == "the agent exited" {
                         return NSLocalizedString(

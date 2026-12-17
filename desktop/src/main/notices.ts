@@ -67,7 +67,8 @@ export function noticeText(item: Posted, strings: NoticeStrings): { title: strin
   if (item.kind === "done") return { title, body: preview ? firstSentence(preview) : strings.settings.notify.done };
   if (item.kind === "error") {
     const line = preview?.split("\n", 1)[0]?.trim();
-    // Posted.preview carries turn.error.message, including this exit message from the ABP bridge (engine.ts).
+    // An agent exit can reject a message before it reaches any turn.
+    if (/^input:[0-9a-f]{64}$/.test(item.request ?? "") && (!line || line === "the agent exited")) return { title, body: strings.errors.sendFailed };
     if (line === "the agent exited") return { title, body: strings.notify.agentExited };
     return { title, body: line || strings.errors.turnFailed };
   }

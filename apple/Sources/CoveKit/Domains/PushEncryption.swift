@@ -53,7 +53,7 @@
 
         func serviceDisplay(key: Data?) -> NotificationDisplay? {
             guard action == .posted, let body = try? open(using: recipientKey(key)) else { return nil }
-            return NotificationDisplay(kind: kind, content: body)
+            return NotificationDisplay(kind: kind, content: body, request: request)
         }
 
         fileprivate var matchesLocation: Bool {

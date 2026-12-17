@@ -139,7 +139,7 @@ Desktop question, permission, plan, and form cards disable their buttons immedia
 
 ## 2. Handling from a notification (iPhone)
 
-On both clients, only a failed turn or a confirmed message delivery failure can produce a failure alert. Failed commands and background work stay in the conversation. Open their tool row to inspect the output. A pending question or permission request still opens at the corresponding interaction.
+On both clients, only a failed turn or a confirmed message delivery failure can produce a failure alert. If the agent exits before receiving a message, the alert describes the unsent message. Failed commands and background work stay in the conversation. Open their tool row to inspect the output. A pending question or permission request still opens at the corresponding interaction.
 
 Lock screen notification “flaky smoke timed out · build machine” → tap it, going straight into this session with the permission card at the bottom → “Allow once” → as above → back, the list stopped where it was left. Notifications have no actions, questions likewise: tap it, answer in the question card at the bottom (components §13).
 

@@ -56,6 +56,13 @@
             #expect(
                 NotificationDisplay(kind: .error, content: content)
                     == .show(title: "Reply · Node", body: "Couldn't continue: the process quit unexpectedly"))
+            let request = "input:" + String(repeating: "a", count: 64)
+            for preview in ["the agent exited", nil] {
+                content.preview = preview
+                #expect(
+                    NotificationDisplay(kind: .error, content: content, request: request)
+                        == .show(title: "Reply · Node", body: "Couldn't send"))
+            }
             content.preview = "Build"
             content.background = .init(task: "b", kind: "task")
             #expect(NotificationDisplay(kind: .error, content: content) == nil)

@@ -100,6 +100,9 @@ describe("what a notification says (components §13)", () => {
     expect(noticeText(item("c", { kind: "error", preview: "rate limited\nretry after 30 s" }), NOTICE_STRINGS).body).toBe("rate limited");
     expect(noticeText(item("exit", { kind: "error", preview: "the agent exited" }), NOTICE_STRINGS).body).toBe("无法继续：进程意外退出");
     expect(noticeText(item("exit", { kind: "error", preview: "the agent exited" }), strings.en).body).toBe("Couldn't continue: the process quit unexpectedly");
+    const request = `input:${"a".repeat(64)}`;
+    expect(noticeText(item("unsent", { kind: "error", request, preview: "the agent exited" }), strings.en).body).toBe(strings.en.errors.sendFailed);
+    expect(noticeText(item("unsent", { kind: "error", request }), NOTICE_STRINGS).body).toBe(NOTICE_STRINGS.errors.sendFailed);
     expect(noticeText(item("err-empty", { kind: "error" }), NOTICE_STRINGS).body).toBe("本轮执行失败");
     expect(noticeText(item("err-empty", { kind: "error" }), strings.en).body).toBe("This turn failed");
     expect(noticeText(item("d", { kind: "done" }), NOTICE_STRINGS).body).toBe("已完成");
