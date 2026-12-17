@@ -290,6 +290,9 @@ struct SessionListView: View {
             SessionListEmptyView(searchQuery: search.query) { onOpenNewSession(.home) }
         case .row(let item):
             navRow(item)
+                // A lifted row's buttons are off, so the finger lifting where it pressed (or dragging back there)
+                // opens and folds nothing; the next tap works again.
+                .disabled(reorder.lift != nil)
                 .simultaneousGesture(dragGesture(for: item, nav: nav, navRows: navRows))
                 .accessibilityActions {
                     // Search lists only matches: nothing moves until it ends.
