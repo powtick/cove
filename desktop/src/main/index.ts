@@ -16,6 +16,7 @@ import { isAppPage, startHub } from "./hub-app";
 import { IdleWatch } from "./idle";
 import { handleHubIpc, handleUpdateIpc } from "./ipc";
 import { logFailure } from "./log";
+import { macSystem, OpenWith } from "./open-with";
 import { PageInbox } from "./page-inbox";
 import { QuickLook } from "./preview";
 import { AppUpdater } from "./update";
@@ -29,6 +30,14 @@ let updates: AppUpdater | undefined;
 /** cove:// links and clicked notifications, for the page in the window (kept while there is none, or it loads). */
 const inbox = new PageInbox();
 const preview = new QuickLook();
+/** Other apps on this Mac for a file (design/files.md §8); none elsewhere. */
+const openWith =
+  process.platform === "darwin"
+    ? new OpenWith(
+        macSystem(shell.openPath, () => systemClock.now()),
+        () => app.getPath("downloads"),
+      )
+    : undefined;
 
 /** The computer's keyboard and mouse, told to each page the window loads while it is up (presence). */
 const idle = new IdleWatch({
@@ -284,17 +293,33 @@ async function handleIpc(): Promise<void> {
   });
   handleUpdateIpc(ipcMain, updates, isAppPage);
   hub = await startHub(() => main, openNotice, updates);
-  handleHubIpc(
-    ipcMain,
-    hub,
-    isAppPage,
-    async (name, bytes) => (main && process.platform === "darwin" ? preview.show(main, name, bytes) : false),
-    async (name) => {
+  handleHubIpc(ipcMain, hub, isAppPage, {
+    preview: async (name, bytes) => (main && process.platform === "darwin" ? preview.show(main, name, bytes) : false),
+    chooseFile: async (name) => {
       if (!main) return;
       const result = await dialog.showSaveDialog(main, { defaultPath: name });
       return result.canceled ? undefined : result.filePath;
     },
-  );
+    opening: openWith && {
+      apps: (name) => openWith.apps(name),
+      open: async (name, using, write) => (await openWith.open(name, using, write)) !== false,
+      confirmPage: async (name) => {
+        if (!main) return false;
+        const s = strings[app.getLocale().startsWith("zh") ? "zh" : "en"].files;
+        const { response } = await dialog.showMessageBox(main, {
+          type: "warning",
+          message: s.openPageTitle.replace("{name}", name),
+          detail: s.openPageDetail,
+          buttons: [s.openPageConfirm, s.cancel],
+          defaultId: 1,
+          cancelId: 1,
+        });
+        return response === 0;
+      },
+    },
+  });
+  // A default app changed in Finder shows the next time the window comes back to the front.
+  app.on("browser-window-focus", () => openWith?.forget());
   // Waiting connections try at once, live ones check they still are.
   powerMonitor.on("resume", () => hub?.retryAll());
 }

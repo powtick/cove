@@ -109,8 +109,28 @@ async def desktop_diagram(browser, base):
         assert not seen, seen
 
 
+async def desktop_open_actions(browser, base):
+    async with session(browser, base, sid="s04") as p:
+        await open_file(p, "dist/harbor-2.4.0.tgz")
+        await shows(p, "none")
+        page = p.locator(f"{PANEL} [data-file-view=none]")
+        assert "harbor-2.4.0.tgz" in await page.inner_text()
+        bar = p.locator(f"{PANEL} header [data-open-actions]")
+        # Transparent with a hair outline, the same in both themes; no Open where no app can be asked (the samples).
+        for actions in (bar, page.locator("[data-open-actions]")):
+            assert await actions.locator("[data-open]").count() == 0
+            look = actions.get_by_role("button", name="快速查看")
+            assert await look.evaluate("b => getComputedStyle(b).backgroundColor") == "rgba(0, 0, 0, 0)"
+            assert await look.evaluate("b => getComputedStyle(b).borderTopWidth") == "1px"
+        assert await page.get_by_role("button", name="下载").count() == 0
+        await bar.get_by_role("button", name="下载").click()
+        ops = await p.evaluate("window.coveDebug.log().filter(x => x.action === 'fs/download').map(x => x.path)")
+        assert ops == [ROOT + "/dist/harbor-2.4.0.tgz"], ops
+
+
 CASES = {
     "D193": ("the file page shows Markdown with its pictures and file links, a CSV table, a JSON tree and a script's language from its first line; Source toggles in place", desktop_views),
     "D194": ("an HTML file is a static page in a frame with no permissions: no script, handler, frame, base, refresh, form target, download or network address survives, and clicks inside lead nowhere", desktop_page),
+    "D196": ("a file without a view shows its name, size and the open actions, outlined; Download in the bar stages it once; no Open where no app can be asked", desktop_open_actions),
     "D195": ("a Mermaid file and fence draw in a frame that may run only its own script, reaching nothing; a broken one says so and offers its source", desktop_diagram),
 }

@@ -8,8 +8,9 @@ import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
 import { Presence } from "../ui/Presence";
+import { OpenActions } from "./OpenActions";
 import type { FileProblem } from "./panels";
-import { closeFile, closePanel, isDirty, leave, type Opened, overwriteFile, reloadFile, saveCopy, saveFile, setView, useFiles } from "./store";
+import { closeFile, closePanel, handOffFailed, isDirty, leave, type Opened, overwriteFile, reloadFile, saveCopy, saveFile, setView, stageFile, useFiles } from "./store";
 import { GIT_TONE } from "./Tree";
 import { FileBody, hasPreview, modeOf } from "./views/FileBody";
 
@@ -28,7 +29,8 @@ export function FileAlert({ problem }: { problem: FileProblem }) {
  * can only be read (outside the home, over 1 MB), × at the end; × holds a dot while there are unsaved changes
  * (as a macOS document window) and turns back into × under the pointer. A save refused because the file
  * changed elsewhere puts one line under the bar with three ways out. A file with a rendered view (Markdown, a table,
- * JSON, an SVG) has “Source” in the bar to switch to its text and back (files.md §7).
+ * JSON, an SVG) has “Source” in the bar to switch to its text and back (files.md §7), and every file has the open
+ * actions: Quick Look, Open in another app, Download (files.md §8).
  */
 export function FileView({ session, file, docked, offline }: { session: Session; file: Opened; docked: boolean; offline: boolean }) {
   const t = useT();
@@ -40,6 +42,9 @@ export function FileView({ session, file, docked, offline }: { session: Session;
   const name = nameOf(file.path);
   const first = file.text[0];
   const kind = useMemo(() => fileKind(file.path, { first, binary: !!file.binary }), [file.path, first, file.binary]);
+  const path = file.path;
+  const size = useMemo(() => file.binary?.size ?? new TextEncoder().encode(file.saved.join("\n")).length, [file.binary, file.saved]);
+  const target = useMemo(() => ({ name, size, stage: () => stageFile(id, path) }), [name, size, id, path]);
   const mode = modeOf(file, kind);
   const error = file.saveError && <FileAlert problem={file.saveError} />;
   return (
@@ -59,6 +64,9 @@ export function FileView({ session, file, docked, offline }: { session: Session;
         )}
         <span className="flex-1" />
         {hasPreview(file, kind) && <IconButton icon={CodeXml} label={t("files.source")} pressed={mode === "source"} onClick={() => setView(id, { mode: mode === "source" ? "preview" : "source" })} />}
+        <span className="contents" inert={offline}>
+          <OpenActions target={target} onFailed={(failed) => handOffFailed(id, file.path, failed)} />
+        </span>
         <CloseButton dirty={dirty} onClick={() => leave(id, () => closePanel(id))} />
       </header>
       {file.unknown ? (

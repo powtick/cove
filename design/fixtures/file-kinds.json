@@ -74,6 +74,8 @@
     ["run.command", false],
     ["link.webloc", false],
     ["Disk.dmg", false],
-    ["LICENSE", false]
+    ["LICENSE", false],
+    ["Tool.app/", false],
+    ["run.sh.", false]
   ]
 }

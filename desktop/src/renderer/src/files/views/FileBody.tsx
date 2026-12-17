@@ -1,14 +1,14 @@
-import { Download, File } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { useT } from "../../i18n";
+import { File } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { type FileKind, linkedFile, parentOf } from "../../shared";
-import { Button } from "../../ui/Form";
 import { fileSize } from "../../ui/file-size";
 import { Icon } from "../../ui/Icon";
 import { Editor } from "../Editor";
+import { useFileApps } from "../handoff";
 import type { Neighbor } from "../html";
+import { OpenActions } from "../OpenActions";
 import { type Opened, panelOf } from "../panels";
-import { downloadFile, relatedFile, setView } from "../store";
+import { handOffFailed, relatedFile, setView, stageFile } from "../store";
 import { Diagram } from "./Diagram";
 import { HtmlView } from "./HtmlView";
 import { ImageView } from "./ImageView";
@@ -33,11 +33,11 @@ export function hasPreview(file: Opened, kind: FileKind): boolean {
  * The page under the bar (files.md §7): a picture, a PDF, a rendered view or the source with its language, or, for a
  * file without a built-in view, its icon, name, size and the ways to open it elsewhere.
  */
-export function FileBody({ id, file, kind, offline, actions }: { id: string; file: Opened; kind: FileKind; offline: boolean; actions?: ReactNode }) {
+export function FileBody({ id, file, kind, offline }: { id: string; file: Opened; kind: FileKind; offline: boolean }) {
   const name = file.path.slice(file.path.lastIndexOf("/") + 1);
   const mode = modeOf(file, kind);
   const text = useMemo(() => file.text.join("\n"), [file.text]);
-  if (file.binary) return <Binary id={id} file={file} kind={kind} name={name} mode={mode} offline={offline} actions={actions} />;
+  if (file.binary) return <Binary id={id} file={file} kind={kind} name={name} mode={mode} offline={offline} />;
   if (mode === "preview") {
     if (kind.view === "markdown") return <MarkdownView id={id} file={file} offline={offline} />;
     if (kind.view === "csv" || kind.view === "tsv") return <TableView text={text} separator={kind.view === "csv" ? "," : "\t"} />;
@@ -83,7 +83,7 @@ function Source({ id, file, kind, readOnly }: { id: string; file: Opened; kind: 
   );
 }
 
-function Binary({ id, file, kind, name, mode, offline, actions }: { id: string; file: Opened; kind: FileKind; name: string; mode: "preview" | "source"; offline: boolean; actions?: ReactNode }) {
+function Binary({ id, file, kind, name, mode, offline }: { id: string; file: Opened; kind: FileKind; name: string; mode: "preview" | "source"; offline: boolean }) {
   const bin = file.binary;
   const blob = bin?.blob;
   const [url, setUrl] = useState<string>();
@@ -95,7 +95,7 @@ function Binary({ id, file, kind, name, mode, offline, actions }: { id: string; 
   }, [blob]);
   if (!bin) return null;
   const src = bin.src ?? (blob && url);
-  const none = <NoPreview id={id} file={file} name={name} offline={offline} actions={actions} />;
+  const none = <NoPreview id={id} file={file} name={name} offline={offline} />;
   if (kind.view === "svg" && mode === "source") return <SvgSource id={id} file={file} />;
   if (src && (kind.view === "image" || kind.view === "svg") && bin.mime.startsWith("image/")) return <ImageView key={src} src={src} name={name} />;
   // The built-in PDF viewer, with its pages, zoom, thumbnails and find; a window without one gets the page without a view.
@@ -125,22 +125,18 @@ function SvgSource({ id, file }: { id: string; file: Opened }) {
   return <Editor key={`${file.path}#source`} id={id} file={source} readOnly language="xml" />;
 }
 
-/** A file without a built-in view: big icon, name, size, and the ways to open it elsewhere. */
-function NoPreview({ id, file, name, offline, actions }: { id: string; file: Opened; name: string; offline: boolean; actions?: ReactNode }) {
-  const t = useT();
+/** A file without a built-in view: its kind's icon (this Mac's, where it can say), name, kind and size, and the ways to open it elsewhere. */
+function NoPreview({ id, file, name, offline }: { id: string; file: Opened; name: string; offline: boolean }) {
   const size = file.binary?.size ?? 0;
+  const apps = useFileApps(name);
+  const path = file.path;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 px-3 text-center" data-binary="" data-file-view="none">
-      <Icon icon={File} className="size-hero text-text3" />
+      {apps?.icon ? <img src={apps.icon} alt="" className="size-hero" draggable={false} /> : <Icon icon={File} className="size-hero text-text3" />}
       <span className="max-w-full truncate text-small font-semibold text-text">{name}</span>
-      <span className="font-mono text-caption text-text2">{fileSize(size)}</span>
+      <span className="text-caption text-text2">{[apps?.kind, fileSize(size)].filter(Boolean).join(" · ")}</span>
       <span className="flex items-center gap-1 pt-1" inert={offline}>
-        {actions ?? (
-          <Button onClick={() => downloadFile(id, file.path)}>
-            <Icon icon={Download} />
-            {t("files.download")}
-          </Button>
-        )}
+        <OpenActions target={{ name, size, stage: () => stageFile(id, path) }} download={false} onFailed={(failed) => handOffFailed(id, path, failed)} />
       </span>
     </div>
   );

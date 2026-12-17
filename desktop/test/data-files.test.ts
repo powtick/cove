@@ -348,19 +348,17 @@ describe("file panel over the session domain", () => {
     expect(binary.binary?.size).toBe(3);
     expect(binary.page).toBeUndefined();
     if (!binary.binary) throw new Error("expected binary");
-    const save: HubBridge["saveWorkspaceFile"] = async ({ name, size, ...input }) => {
-      expect([name, size]).toEqual(["README.md", 3]);
-      const response = await h.download({ ...input, source: "workspace" });
-      if (!response.ok) return response;
-      expect([...response.value.bytes]).toEqual([97, 0, 98]);
-      return { ok: true, value: true };
-    };
-    expect(await h.run(h.ops.saveBinary(NOTE, binary.binary, 0, async () => ({ ok: true, value: false })))).toBe(false);
-    await expect(h.run(h.ops.saveBinary(NOTE, binary.binary, 0, async () => ({ ok: false, error: { name: "unreachable" } })))).rejects.toMatchObject({ name: "unreachable" });
-    expect(await h.run(h.ops.saveBinary(NOTE, binary.binary, 0, save))).toBe(true);
+    // The copy for the open actions reuses the staging the read made while it lasts, then stages again.
+    const staged = await h.run(h.ops.stage(NOTE, binary.binary, 0));
+    expect([staged.name, staged.size, staged.source]).toEqual(["README.md", 3, "workspace"]);
+    const response = await h.download({ hub_id: staged.hub_id, ref: staged.ref, source: "workspace" });
+    if (!response.ok) throw new Error("expected bytes");
+    expect([...response.value.bytes]).toEqual([97, 0, 98]);
     expect(h.count("download")).toBe(1);
-    expect(await h.run(h.ops.saveBinary(NOTE, binary.binary, Infinity, save))).toBe(true);
+    await h.run(h.ops.stage(NOTE, binary.binary, Infinity));
     expect(h.count("download")).toBe(2);
+    await h.run(h.ops.stage(NOTE, undefined, 0));
+    expect(h.count("download")).toBe(3);
   });
 
   test("a denied folder stays closed and cannot be trashed", async () => {

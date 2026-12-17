@@ -1,3 +1,4 @@
+import type { HandOff } from "../../../shared/bridge";
 import { runDetached } from "../../../shared/detached";
 import { live as hubLive } from "../data/live";
 import { locationOf, sessionFiles } from "../data/session-file";
@@ -434,17 +435,27 @@ export function trashPath(id: string, path: string) {
   rec("fs/git_status", id);
 }
 
-export function downloadFile(id: string, path: string) {
-  if (!remote) return rec("fs/download", id, { path });
+/**
+ * The copy the open actions hand over (files.md §8): the file staged on the hub by its device, the staging the page
+ * already has while it lasts. The samples record the `fs/download` they would send and have none.
+ */
+export async function stageFile(id: string, path: string): Promise<HandOff | null> {
+  if (!remote) {
+    rec("fs/download", id, { path });
+    return null;
+  }
   const panel = remote.panel(id);
+  if (!panel) return null;
   const file = panelOf(id)?.file;
-  const hub = bridge()?.hub;
-  if (!panel || !hub || !file?.binary || file.path !== path) return;
-  setFile(id, { saveError: null });
-  const failed = () => {
-    if (panelOf(id)?.file?.path === path) setFile(id, { saveError: "errors.downloadFailed" });
-  };
-  runDetached("files.download", panel.ops.saveBinary(path, file.binary, Date.now(), hub.saveWorkspaceFile), failed);
+  return panel.ops.stage(path, file?.path === path ? file.binary : undefined, Date.now());
+}
+
+/** A failed hand-off says so under the bar; the next one starting clears it. */
+export function handOffFailed(id: string, path: string, failed: boolean) {
+  const file = panelOf(id)?.file;
+  if (file?.path !== path) return;
+  if (failed) setFile(id, { saveError: "errors.downloadFailed" });
+  else if (file.saveError === "errors.downloadFailed") setFile(id, { saveError: null });
 }
 
 /** Watch the session directory without creating the preview disk during render. */

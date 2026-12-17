@@ -2,7 +2,7 @@
 // process over pinned TLS sockets (docs/architecture/api.md §5.2). Credentials never leave main.
 
 import { createWriteStream } from "node:fs";
-import { mkdtemp, rename, rm, stat } from "node:fs/promises";
+import { link, mkdtemp, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -85,6 +85,12 @@ export async function uploadFile(target: HubTarget, credential: string, input: U
 export interface SaveTarget {
   path: string;
   size: number;
+  /** How many bytes have arrived so far. */
+  progress?: ((received: number) => void) | undefined;
+  /** Stops the download; the destination is left as it was. */
+  signal?: AbortSignal | undefined;
+  /** A file already at `path` is never replaced: the save fails instead (an opened copy in Downloads). */
+  keep?: boolean | undefined;
 }
 
 /** Never truncate the selected destination on a partial response. The temporary
@@ -105,20 +111,32 @@ export async function saveDownload(source: Readable, target: SaveTarget, inspect
       createWriteStream(path, { flags: "wx", mode: 0o600 }),
     );
     if ((await stat(path)).size !== target.size) throw new HubResponseError("unexpected download size");
-    await rename(path, target.path);
+    // A hard link fails when the name is taken, so a kept file is never replaced; the temporary name goes with the folder.
+    if (target.keep) await link(path, target.path);
+    else await rename(path, target.path);
   } finally {
     await rm(dir, { force: true, recursive: true });
   }
 }
 
+/** Adds up the chunks for `progress`. */
+function counter(progress: ((received: number) => void) | undefined) {
+  if (!progress) return undefined;
+  let received = 0;
+  return (bytes: Uint8Array) => {
+    received += bytes.byteLength;
+    progress(received);
+  };
+}
+
 /** Downloads an attachment or a prepared session file over a pinned TLS connection. */
 export async function downloadFile(target: HubTarget, credential: string, ref: string, source?: "workspace", save?: SaveTarget): Promise<DownloadedFile> {
-  const res = await hubRequest(target, {
+  const res = await hubRequest(save?.signal ? { ...target, signal: save.signal } : target, {
     method: "GET",
     path: `${source === "workspace" ? "/fs/downloads" : "/files"}/${encodeURIComponent(ref)}`,
     headers: { accept: "*/*" },
     credential,
-    ...(save ? { receive: (body) => saveDownload(body, save) } : { maxResponseBytes: MAX_DOWNLOAD_BYTES }),
+    ...(save ? { receive: (body) => saveDownload(body, save, counter(save.progress)) } : { maxResponseBytes: MAX_DOWNLOAD_BYTES }),
   });
   if (res.status < 200 || res.status > 299) {
     if (res.body.byteLength > 0) throw errorOf(res.status, res.body);

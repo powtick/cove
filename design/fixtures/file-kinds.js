@@ -393,6 +393,8 @@ const NOT_OPENED = new Set([
 
 /** Whether “Open” may hand this file to another app (an extensionless file counts as a possible program). @param {string} name */
 export function mayOpen(name) {
+  // A name ending in a slash is a folder (an app bundle is one): never a file to hand over.
+  if (/[/\\]$/.test(name)) return false;
   const ext = extensionOf(name);
   return ext !== "" && !NOT_OPENED.has(ext);
 }

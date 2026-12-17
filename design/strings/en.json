@@ -1038,7 +1038,20 @@
     "zoomIn": "Zoom In",
     "zoomOut": "Zoom Out",
     "pageTrimmed": "This preview doesn’t run scripts or load anything from the network.",
-    "diagramFailed": "Couldn’t draw this diagram."
+    "diagramFailed": "Couldn’t draw this diagram.",
+    "quickLook": "Quick Look",
+    "open": "Open",
+    "openWith": "Open With",
+    "openWithMore": "Open With…",
+    "defaultApp": "Default",
+    "notOpened": "Programs, installers and scripts aren’t opened from Cove.",
+    "openFailed": "Couldn’t open this file.",
+    "cancelDownload": "Cancel Download",
+    "openPageTitle": "Open “{name}” in another app?",
+    "openPageDetail": "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run on this Mac, and whatever it loads is requested from here.",
+    "openPageConfirm": "Open",
+    "cancel": "Cancel",
+    "attachment": "Attachment"
   },
   "background": {
     "title": "Background",

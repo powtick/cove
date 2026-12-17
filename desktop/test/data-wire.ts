@@ -211,8 +211,11 @@ export class MockBridge implements HubBridge {
     ok: true as const,
     value: { ref: "mock-ref-1", kind: input.mime.startsWith("image/") ? ("image" as const) : ("file" as const), mime: input.mime, size: input.bytes.byteLength, name: input.name },
   });
-  saveWorkspaceFile = async () => ({ ok: true as const, value: true });
+  saveFile = async () => ({ ok: true as const, value: true });
   previewFile = async () => ({ ok: true as const, value: true });
+  fileApps = async () => null;
+  openFile = async () => ({ ok: true as const, value: true });
+  cancelFile = () => undefined;
   downloadFile = async () => ({ ok: true as const, value: { bytes: Uint8Array.from([1, 2, 3]), mime: "application/octet-stream" } });
   open = () => {
     if (this.state.kind !== "connected" && this.state.kind !== "signed_out") this.wire.connect(this.token);
