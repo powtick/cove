@@ -122,8 +122,9 @@ struct StepRowButton<Label: View>: View {
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
             .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.cove)
+        .buttonStyle(.plain)
         .accessibilityAddTraits(isExpanded ? .isSelected : [])
     }
 }
