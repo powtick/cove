@@ -60,7 +60,20 @@ extension SessionBackground {
                         origin: .agent(sessionID: snapshot.session, label: snapshot.title), attachments: [],
                         timestampISO: launch.createdAt.rawValue))
             }
-            for item in items[turn.id] ?? [] {
+            let openTurns = Set(snapshot.interactions.filter(\.state.isOpen).map(\.turn))
+            let turnItems = items[turn.id] ?? []
+            let lastProcessIndex = turnItems.lastIndex { item in
+                if creationsByItem[item.id]?.isEmpty == false { return true }
+                guard item.hidden != true else { return false }
+                switch item.body {
+                case .toolCall, .reasoning: return true
+                case .agentMessage(let message):
+                    return message.delivery != .async && message.phase == .commentary
+                default: return false
+                }
+            }
+            for (offset, item) in turnItems.enumerated() {
+                let nextVisibleAt = turnItems[(offset + 1)...].first { $0.hidden != true }?.createdAt
                 let value =
                     item.hidden == true
                     ? nil
@@ -68,7 +81,9 @@ extension SessionBackground {
                         item, streamed: streams[item.id], waiting: waiting.contains(item.id),
                         interactionsByID: interactions, sessionTitles: [:],
                         taskNames: [:], deviceNames: [:], agentName: "", localDeviceID: nil,
-                        emittedInteractionIDs: &emitted)
+                        emittedInteractionIDs: &emitted,
+                        beforeLastProcess: lastProcessIndex.map { offset < $0 } ?? false,
+                        reasoningEndISO: nextVisibleAt?.rawValue ?? turn.endedAt?.rawValue)
                 SessionProjector.appendItem(
                     value, backgroundID: index.calls[item.id], creations: creationsByItem[item.id], to: &lines)
             }
@@ -93,7 +108,8 @@ extension SessionBackground {
                     hasUserMessage: lines.contains {
                         if case .userMessage = $0 { return true }
                         return false
-                    }))
+                    },
+                    hasOpenInteraction: openTurns.contains(turn.id)))
         }
         return output
     }

@@ -16,10 +16,10 @@ import { fadeWhileMore } from "./scroll";
  * card where the turn failed; and a file's diff as an edit's tool line draws it (the file panel's View Diff too).
  */
 
-export function BlockView({ session, block, onRetry }: { session: Session; block: Block; onRetry?: (() => void) | undefined }) {
+export function BlockView({ session, block, live, onRetry }: { session: Session; block: Block; live?: boolean | undefined; onRetry?: (() => void) | undefined }) {
   if ("error" in block) return <ErrorCard session={session} error={block.error} onRetry={onRetry} />;
   if ("plan" in block) return <PlanBlock id={session.id} plan={block.plan} />;
-  return <Markdown text={block.md} />;
+  return <Markdown text={block.md} live={live === true} />;
 }
 
 const TOC_ROWS = 6;

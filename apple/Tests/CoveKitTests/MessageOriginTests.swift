@@ -6,7 +6,9 @@ import Testing
 
 @Suite("Who sent a message")
 struct MessageOriginTests {
-    private func project(withPeer: Bool = false, bodies: [ItemBody] = []) -> ProjectedSessionDetail {
+    private func project(withPeer: Bool = false, bodies: [ItemBody] = [], status: TurnStatus = .completed)
+        -> ProjectedSessionDetail
+    {
         let ts = Timestamp(rawValue: "2026-12-11T01:00:00.000Z")
         let source = ItemSource(decoder: "mock", decoderVersion: "1", channel: "transcript")
         func message(_ id: String, from device: String) -> Item {
@@ -29,7 +31,7 @@ struct MessageOriginTests {
             device: "dev-mac", createdBy: .agent(session: session.id), branchGone: false, openedAt: ts, archivedAt: ts)
         let snapshot = SessionSnapshot(
             session: session, cursor: Cursor(epoch: 1, seq: 2),
-            turns: [Turn(id: "t-1", pos: 1, initiator: Actor(kind: .user), status: .completed, startedAt: ts)],
+            turns: [Turn(id: "t-1", pos: 1, initiator: Actor(kind: .user), status: status, startedAt: ts)],
             items: [
                 message("u-1", from: "dev-phone"), message("u-2", from: "dev-mac"),
             ]
@@ -136,7 +138,11 @@ struct MessageOriginTests {
 
     @Test func hiddenReasoningKeepsItsDuration() {
         let result = project(bodies: [.reasoning(.init(summary: false, redacted: true, durationMs: 4200))])
-        #expect(result.turns.first?.items.last == .reasoning(id: "a-0", text: "", durationMs: 4200))
+        #expect(
+            result.turns.first?.items.last
+                == .reasoning(
+                    id: "a-0", text: "", isSummary: false, durationMs: 4200, isStreaming: false,
+                    startedAtISO: "2026-12-11T01:00:00.000Z"))
     }
 
     @Test func commentaryAndToolsKeepTheirPositionsAcrossReplies() throws {
@@ -157,7 +163,11 @@ struct MessageOriginTests {
         let group = try #require(steps.groups["a-0"])
         try #require(group.map(\.id) == ["a-0", "a-1", "a-2", "a-3"])
         #expect(group[0] == .commentary(id: "a-0", text: "I will check the tests.", streaming: false))
-        #expect(group[1] == .thinking(id: "a-1", text: "", durationMs: 12_000))
+        #expect(
+            group[1]
+                == .thinking(
+                    id: "a-1", text: "", isSummary: true, durationMs: 12_000, streaming: false,
+                    startedAtISO: "2026-12-11T01:00:00.000Z"))
         #expect(group[3] == .commentary(id: "a-3", text: "The checks have completed.", streaming: false))
         #expect(turn.items.last == .agentMessage(id: "a-4", text: "All tests passed.", isStreaming: false))
 
@@ -168,7 +178,7 @@ struct MessageOriginTests {
         #expect(split.groups.count == 2)
     }
 
-    @Test func batchesBreakAtMessagesFailuresAndPendingCalls() throws {
+    @Test func chronologicalStepsNeverBatchAndFailedToolsFoldOnCompletion() throws {
         func call(_ kind: ToolKind = .read, _ status: ToolStatus = .completed) -> ItemBody {
             .toolCall(
                 .init(
@@ -180,18 +190,56 @@ struct MessageOriginTests {
         let bodies =
             Array(repeating: call(), count: 6) + [message, call(), call(), call(.read, .failed), call(.read, .pending)]
         let groups = try #require(project(bodies: bodies).turns.first).stepGroups()
-        #expect(groups.exceptions.map(\.id) == ["a-9", "a-10"])
+        // Only pending/waiting tool calls stay visible outside a folded turn; failed tools fold with the rest.
+        #expect(groups.exceptions.map(\.id) == ["a-10"])
         let steps = try #require(groups.groups["a-0"])
-        #expect(steps.map(\.id) == ["batch-a-0", "a-6", "batch-a-7", "a-9", "a-10"])
-        if case .batch(let calls) = steps[0] { #expect(calls.count == 6) } else { Issue.record("Missing batch") }
+        // Every call keeps its own row without batching (11 rows total).
+        #expect(steps.map(\.id) == (0..<11).map { "a-\($0)" })
         let kinds: [ToolKind] = [.search, .webSearch, .fetch, .execute, .edit, .think]
         let mixed = kinds.flatMap { [call($0), call($0)] }
-        let turn = try #require(project(bodies: mixed + [call(.read, .running)]).turns.first)
+        let turn = try #require(project(bodies: mixed + [call(.read, .running)], status: .running).turns.first)
+        #expect(turn.isTerminal == false)
         #expect(turn.activity?.object == "api.md")
-        #expect(turn.stepGroups(live: true).groups["a-0"]?.count == 9)
-        #expect(turn.stepGroups().groups["a-0"]?.count == 10)
-        #expect(project(bodies: [call(.execute, .running)]).turns.first?.activity?.object == "bun test")
+        // Running calls stay in place in the chronological stream (never hidden).
+        #expect(turn.stepGroups(live: true).groups["a-0"]?.count == 13)
+        #expect(turn.stepGroups().groups["a-0"]?.count == 13)
+        #expect(turn.hasInlineRunningWork == true)
+        #expect(
+            project(bodies: [call(.execute, .running)], status: .running).turns.first?.activity?.object == "bun test")
         #expect(project(bodies: bodies).turns.first?.activity == nil)
+    }
+
+    @Test func unphasedMessagesFoldMidTurnNarrationWhileKeepingTrailingParagraphsAndAsyncMessagesOutside() throws {
+        func msg(
+            _ text: String, delivery: ItemBody.AgentMessage.Delivery? = nil, phase: ItemBody.AgentMessage.Phase? = nil
+        ) -> ItemBody {
+            .agentMessage(.init(text: text, delivery: delivery, phase: phase))
+        }
+        let tool: ItemBody = .toolCall(
+            .init(callID: "c1", name: "Read", kind: .read, title: "Read a.ts", status: .completed))
+        let bodies: [ItemBody] = [
+            msg("Checking a.ts."),
+            tool,
+            msg("Async update.", delivery: .async, phase: .final),
+            msg("Now running checks."),
+            tool,
+            msg("First paragraph."),
+            msg("Second paragraph."),
+        ]
+        let runningTurn = try #require(project(bodies: bodies, status: .running).turns.first)
+        #expect(runningTurn.isTerminal == false)
+        let turn = try #require(project(bodies: bodies, status: .completed).turns.first)
+        #expect(turn.isTerminal == true)
+        // Mid-turn unphased messages became .commentary, while async message and trailing paragraphs stay .agentMessage.
+        let kinds = turn.items.dropFirst(2).map { item -> String in
+            switch item {
+            case .commentary: return "commentary"
+            case .toolCall: return "tool"
+            case .agentMessage: return "reply"
+            default: return "other"
+            }
+        }
+        #expect(kinds == ["commentary", "tool", "reply", "commentary", "tool", "reply", "reply"])
     }
 
     @Test func aDeviceIsNamedOnlyWhenItIsNotTheOneReading() throws {

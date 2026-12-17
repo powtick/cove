@@ -123,6 +123,8 @@ Every action in the interface is sent once, only to the session on screen (the b
 
 Late replies are written back to their original session and request, not into the session being viewed. The same request follows the first conclusion that takes effect; later `rev` corrections change only that receipt's content.
 
+**Following a run.** Read progress and tools in the order they arrive. A tool opens in place. A final answer can arrive before the turn ends. Once the turn ends, open its elapsed time to read the work again in the same order.
+
 ## 1. Handling a session that needs you (Mac)
 
 The sidebar shows a needs-you dot at the end of the row → tap that row → the bottom is a permission card, the full command readable, the focus on “Allow once” → press ↩, or tap “Allow once” → 1 `interaction/respond` → the card leaves, the original turn keeps “Allowed once · Mac · 08:55” → the focus stays in this session.

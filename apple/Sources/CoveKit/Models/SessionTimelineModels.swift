@@ -76,16 +76,37 @@ public struct TimelineDiff: Identifiable, Hashable, Sendable {
 
 /// One todo checklist row rendered inside a tool call or session state.
 public struct TimelineTodoEntry: Identifiable, Hashable, Sendable {
+    public enum Status: String, Hashable, Sendable {
+        case pending
+        case inProgress
+        case completed
+        case failed
+        case skipped
+        case cancelled
+
+        public var isActive: Bool { self == .pending || self == .inProgress }
+    }
+
     public let id: String
     public let text: String
-    public let completed: Bool
-    public let inProgress: Bool
+    public let status: Status
+    public let activeText: String?
+
+    public var completed: Bool { status == .completed }
+    public var inProgress: Bool { status == .inProgress }
+
+    public init(id: String, text: String, status: Status, activeText: String? = nil) {
+        self.id = id
+        self.text = text
+        self.status = status
+        self.activeText = activeText
+    }
 
     public init(id: String, text: String, completed: Bool, inProgress: Bool = false) {
         self.id = id
         self.text = text
-        self.completed = completed
-        self.inProgress = inProgress
+        self.status = completed ? .completed : (inProgress ? .inProgress : .pending)
+        self.activeText = nil
     }
 }
 
@@ -178,6 +199,7 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
         case fetch
         case mcp
         case task
+        case todo
         case other
     }
 
@@ -193,10 +215,12 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
     public let callID: String
     public let waitingForAnswer: Bool
     public internal(set) var backgroundID: String?
-    public var staysVisible: Bool { backgroundID != nil || status == .failed || status == .pending || waitingForAnswer }
+    /// Only still-actionable calls (background cards and pending approvals) stay visible outside a folded turn.
+    public var staysVisible: Bool { backgroundID != nil || status == .pending || waitingForAnswer }
     public let kind: Kind
     public let title: String
     public let status: Status
+    public let startedAtISO: String?
     public let durationMs: Int?
     public let addedCount: Int
     public let removedCount: Int
@@ -208,6 +232,7 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
         kind: Kind,
         title: String,
         status: Status,
+        startedAtISO: String? = nil,
         durationMs: Int? = nil,
         addedCount: Int = 0,
         removedCount: Int = 0,
@@ -219,6 +244,7 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
         self.kind = kind
         self.title = title
         self.status = status
+        self.startedAtISO = startedAtISO
         self.durationMs = durationMs
         self.addedCount = addedCount
         self.removedCount = removedCount
@@ -283,7 +309,8 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
     )
     case commentary(id: String, text: String, isStreaming: Bool)
     case agentMessage(id: String, text: String, isStreaming: Bool)
-    case reasoning(id: String, text: String, durationMs: Int?)
+    case reasoning(
+        id: String, text: String, isSummary: Bool, durationMs: Int?, isStreaming: Bool, startedAtISO: String?)
     case created(SessionCreation)
     case toolCall(TimelineToolCall)
     case planDocument(id: String, title: String, markdown: String, revised: Bool)
@@ -296,7 +323,7 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
         case .userMessage(let id, _, _, _, _),
             .agentMessage(let id, _, _),
             .commentary(let id, _, _),
-            .reasoning(let id, _, _),
+            .reasoning(let id, _, _, _, _, _),
             .planDocument(let id, _, _, _),
             .slashBanner(let id, _, _, _),
             .error(let id, _, _):
@@ -333,7 +360,34 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
     public let interruptionRequested: Bool
     public let interruptedBy: SessionPeer?
     public let activity: TurnActivity?
+    public let hasOpenInteraction: Bool
     public var interruptionUnconfirmed: Bool { status == .unknown && interruptionRequested }
+
+    /// True only when the turn reached a real terminal state with no open interactions.
+    public var isTerminal: Bool {
+        guard !hasOpenInteraction else { return false }
+        switch status {
+        case .completed, .interrupted, .failed: return true
+        case .unknown: return endedAtISO != nil
+        case .running: return false
+        }
+    }
+
+    /// True when the chronological stream already displays an active running tool call, thinking line, or live text.
+    public var hasInlineRunningWork: Bool {
+        items.contains { item in
+            switch item {
+            case .toolCall(let call):
+                return call.status == .running && !call.waitingForAnswer
+            case .commentary(_, _, let streaming), .agentMessage(_, _, let streaming):
+                return streaming
+            case .reasoning(_, _, _, let durationMs, let streaming, _):
+                return streaming || (!isTerminal && durationMs == nil)
+            default:
+                return false
+            }
+        }
+    }
 
     public init(
         id: String,
@@ -346,7 +400,9 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         items: [TimelineItem],
         hasUserMessage: Bool = false,
         interruptionRequested: Bool = false,
-        interruptedBy: SessionPeer? = nil, activity: TurnActivity? = nil
+        interruptedBy: SessionPeer? = nil,
+        activity: TurnActivity? = nil,
+        hasOpenInteraction: Bool = false
     ) {
         self.id = id
         self.inputID = inputID
@@ -360,12 +416,13 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         self.interruptionRequested = interruptionRequested
         self.interruptedBy = interruptedBy
         self.activity = activity
+        self.hasOpenInteraction = hasOpenInteraction
     }
 
-    /// The turn still being written: the last one while the agent works, until that turn ends. A turn that has ended
-    /// stays folded while the next message is still on its way.
+    /// The turn still being written: stays live until it reaches a real terminal state with no open interactions,
+    /// even while waiting on a card or reconnecting. A terminal turn stays folded while the next message is on its way.
     public static func liveID(in turns: [TimelineTurn], isWorking: Bool) -> String? {
-        guard isWorking, let last = turns.last, last.endedAtISO == nil else { return nil }
+        guard let last = turns.last, !last.isTerminal else { return nil }
         return last.id
     }
 

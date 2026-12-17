@@ -133,7 +133,7 @@ function bindConversation(id: string, node: HTMLElement, content: HTMLElement, s
   const onToggle = (e: Event) => {
     if (!(e.target instanceof Element)) return;
     if (e.target.closest("[aria-expanded], [data-detail]")) atEnd = false;
-    if (e.target.closest(":is([data-step],[data-took],[data-step-group])[aria-expanded=true]")) floor(node.scrollTop);
+    if (e.target.closest(":is([data-step],[data-took])[aria-expanded=true]")) floor(node.scrollTop);
   };
   if (!saved) toEnd();
   const watch = new ResizeObserver(() => {

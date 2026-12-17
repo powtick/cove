@@ -19,14 +19,17 @@ function append(turn: Turn, work: Work, item: Item) {
     if (b.phase === "commentary") turn.steps?.push({ tool: "commentary", text });
     else turn.reply?.push({ md: text });
   }
-  if (b.type === "reasoning") turn.steps?.push({ tool: "think", label: item.fallback, thinking: b.text ?? item.fallback });
+  if (b.type === "reasoning") turn.steps?.push({ id: item.id, tool: "think", label: item.fallback, thinking: b.text ?? item.fallback, ...(b.summary ? { summary: true } : {}) });
   if (b.type === "error") {
     turn.reply?.push({ error: sessionErrorOf(b) });
     return;
   }
   if (b.type !== "tool_call") return;
   const source = work.epoch !== undefined && supports(work.capabilities, "item.full_content", 1) ? { session: work.session, epoch: work.epoch, item: item.id, rev: item.rev } : undefined;
-  turn.steps?.push(backgroundStep(work, stepOf(b, source), item, b));
+  const isRunning = b.status === "running" && b.error === undefined;
+  turn.steps?.push(
+    backgroundStep(work, { ...stepOf(b, source, item.id, work.streams?.[item.id]), ...(isRunning && !work.calls.has(item.id) && { running: true, since: b.started_at ?? item.created_at }) }, item, b),
+  );
 }
 
 export function backgroundTranscript(work: SampleWork): Transcript {

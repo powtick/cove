@@ -24,21 +24,21 @@ struct ChatTurnView: View {
 
     /// Expanding steps, scrolling and adjusting the composer leave the underlying turn unchanged.
     @MainActor private final class StepCache {
-        private var previous: (items: [TimelineItem], hidden: String?, groups: TimelineTurn.StepGroups)?
+        private var previous: (items: [TimelineItem], groups: TimelineTurn.StepGroups)?
 
-        func groups(for turn: TimelineTurn, live: Bool) -> TimelineTurn.StepGroups {
-            let hidden = live ? turn.activity?.id : nil
-            if let previous, previous.hidden == hidden, previous.items == turn.items { return previous.groups }
-            let groups = turn.stepGroups(live: live)
-            previous = (turn.items, hidden, groups)
+        func groups(for turn: TimelineTurn) -> TimelineTurn.StepGroups {
+            if let previous, previous.items == turn.items { return previous.groups }
+            let groups = turn.stepGroups()
+            previous = (turn.items, groups)
             return groups
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
-            let steps = stepCache.groups(for: turn, live: isLive)
+            let steps = stepCache.groups(for: turn)
             let firstStepID = steps.firstID
+            let live = isLive || !turn.isTerminal
 
             ForEach(turn.items) { item in
                 switch item {
@@ -50,15 +50,14 @@ struct ChatTurnView: View {
 
                 case .created, .toolCall, .reasoning, .commentary:
                     if let group = steps.groups[item.id],
-                        item.id == firstStepID || isLive || turn.durationSeconds == nil
-                            || expandedTurns.contains(turn.id)
+                        item.id == firstStepID || live || turn.durationSeconds == nil
+                            || expandedTurns.contains(turn.id) || group.contains(where: \.staysVisible)
                     {
                         TurnStepsView(
                             turnID: turn.id,
                             steps: group,
-                            exceptions: steps.exceptions,
                             showsDuration: item.id == firstStepID,
-                            isLive: isLive,
+                            isLive: live,
                             durationSeconds: turn.durationSeconds,
                             expandedTurns: $expandedTurns,
                             expandedSteps: $expandedSteps,

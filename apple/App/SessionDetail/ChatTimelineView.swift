@@ -57,7 +57,7 @@ struct ChatTimelineView: View {
         }
         ChatTurnView(
             turn: turn,
-            isLive: turn.id == liveTurnID,
+            isLive: !turn.isTerminal,
             onRewind: rewindAction(turn.id),
             onFork: forkAction(turn.id),
             expandedTurns: $model.expandedTurns,
@@ -105,13 +105,16 @@ struct ChatTimelineView: View {
             if let since = model.resumingSince {
                 WorkingStatusRow(detail: String(localized: "Resuming session"), sinceISO: since.ISO8601Format())
             } else if model.header.isWorking, !rows.endsWithFailure {
-                let activity = model.turns.last(where: { $0.id == liveTurnID })?.activity
-                WorkingStatusRow(
-                    detail: progressLabel(activity),
-                    sinceISO: model.header.isStarting
-                        ? model.header.workingSinceISO : activity?.since ?? model.header.workingSinceISO
-                )
-                .id("working-tail")
+                let liveTurn = model.turns.last(where: { $0.id == liveTurnID })
+                if model.isInterrupting || model.header.isStarting || liveTurn?.hasInlineRunningWork != true {
+                    let activity = liveTurn?.activity
+                    WorkingStatusRow(
+                        detail: progressLabel(activity),
+                        sinceISO: model.header.isStarting
+                            ? model.header.workingSinceISO : activity?.since ?? model.header.workingSinceISO
+                    )
+                    .id("working-tail")
+                }
             }
         }
 

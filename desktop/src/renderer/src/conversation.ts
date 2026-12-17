@@ -8,8 +8,10 @@ import type { FormField } from "@design/fixtures/form.js";
 import type { Step as ToolStep } from "@design/fixtures/tools.js";
 
 /** A tool call and what it opens to (design/fixtures/tools.js, components §6 tool row details). */
-export type { Tool } from "@design/fixtures/tools.js";
+export type { TodoItem, Tool } from "@design/fixtures/tools.js";
 export interface Step extends ToolStep {
+  /** Stable ABP item id so expansion state survives parallel updates and older-page prepends. */
+  id?: string;
   source?: { session: string; epoch: number; item: string; rev: number };
   background?: string;
   agentCard?: boolean;
@@ -17,8 +19,28 @@ export interface Step extends ToolStep {
   kind?: string;
   failed?: boolean;
   waiting?: boolean;
-  current?: boolean;
+  /** An in-flight tool call shown in place with live shimmer, elapsed clock and expandable output. */
+  running?: boolean;
+  /** When the running tool call started (for its inline elapsed timer). */
+  since?: string;
+  /** Streaming text on a thinking summary or running step. */
+  live?: boolean;
 }
+/** A single process item (tool call, thinking summary/block, commentary, or created session). */
+export type ProcessItem = Step | { tool: "commentary"; id?: string; text: string; live?: boolean };
+/** A user message steered into an already-running turn, rendered at its true chronological position. */
+export interface SteeredMessage {
+  id: string;
+  from: Turn["from"];
+  text: string;
+  attachments?: Attachment[];
+}
+/** One item inside a turn, preserved in real chronological order (`pos`). */
+export type TurnEntry =
+  | { kind: "process"; item: ProcessItem }
+  | { kind: "reply"; id?: string; block: Block; live?: boolean }
+  | { kind: "receipt"; receipt: Receipt }
+  | { kind: "user"; message: SteeredMessage };
 /** A plan the agent wrote (Markdown); `revised` when a later version replaced it after you asked for changes. */
 export interface Plan {
   title: string;
@@ -56,8 +78,12 @@ export interface Turn {
   attachments?: Attachment[];
   /** The agent's own commands that leave a line rather than a message: /compact, /clear, /goal. */
   command?: "compact" | "clear" | "goal";
-  steps?: (Step | { tool: "commentary"; text: string; live?: boolean })[];
-  /** Seconds the turn took; absent while it is still going. */
+  steps?: ProcessItem[];
+  /** True chronological entries for ABP turns (process items, receipts, steered messages, replies, errors). */
+  entries?: TurnEntry[];
+  /** True only when the turn reached a real terminal state with no open interactions. */
+  terminal?: boolean;
+  /** Seconds the turn took; set only when the turn is terminal. */
   took?: number;
   reply?: Block[];
   changes?: Change[];

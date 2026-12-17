@@ -72,7 +72,10 @@ extension SessionProjector {
             let field = "content.\(index)"
             switch content {
             case .command(let cmd):
-                let rawOut = cmd.output?.text ?? ""
+                let baseOut = cmd.output?.text ?? ""
+                let rawOut =
+                    (streamed?.field == .output && call.status == .running)
+                    ? (baseOut + (streamed?.text ?? "")) : baseOut
                 let lines = rawOut.isEmpty ? [] : rawOut.components(separatedBy: "\n")
                 parts.append(
                     .command(
@@ -110,9 +113,9 @@ extension SessionProjector {
                 let projected = entries.enumerated().map { idx, entry in
                     TimelineTodoEntry(
                         id: entry.id ?? "\(partID)-todo-\(idx)",
-                        text: entry.status.normalized == .inProgress ? (entry.activeText ?? entry.text) : entry.text,
-                        completed: entry.status.normalized == .completed,
-                        inProgress: entry.status.normalized == .inProgress
+                        text: entry.text,
+                        status: mapTodoStatus(entry.status),
+                        activeText: entry.activeText
                     )
                 }
                 parts.append(.todo(id: partID, entries: projected))
@@ -137,9 +140,13 @@ extension SessionProjector {
             }
         }
 
+        let hasCommandPart = parts.contains {
+            if case .command = $0 { return true }
+            return false
+        }
         if let output = call.output, !output.text.isEmpty {
             let text =
-                (streamed?.field == .output) ? (output.text + (streamed?.text ?? "")) : output.text
+                (streamed?.field == .output && !hasCommandPart) ? (output.text + (streamed?.text ?? "")) : output.text
             parts.append(
                 .text(
                     id: "\(item.id)-output",
@@ -147,6 +154,16 @@ extension SessionProjector {
                     totalBytes: output.bytes,
                     isTruncated: output.truncated != nil,
                     contentField: output.truncated == .bridge ? "output" : ""
+                )
+            )
+        } else if !hasCommandPart, streamed?.field == .output, let liveOutput = streamed?.text, !liveOutput.isEmpty {
+            parts.append(
+                .text(
+                    id: "\(item.id)-output",
+                    lines: liveOutput.components(separatedBy: "\n"),
+                    totalBytes: nil,
+                    isTruncated: false,
+                    contentField: ""
                 )
             )
         }
@@ -162,6 +179,7 @@ extension SessionProjector {
             kind: mapToolKind(call.kind),
             title: call.title,
             status: mapToolStatus(call.status),
+            startedAtISO: (call.startedAt ?? item.createdAt).rawValue,
             durationMs: call.durationMs,
             addedCount: partial ? 0 : totalAdd,
             removedCount: partial ? 0 : totalDel,
@@ -316,6 +334,17 @@ extension SessionProjector {
         return object?.split(whereSeparator: \.isNewline).first.map(String.init)
     }
 
+    internal static func mapTodoStatus(_ status: TodoEntry.Status) -> TimelineTodoEntry.Status {
+        switch status.normalized {
+        case .inProgress: return .inProgress
+        case .completed: return .completed
+        case .failed: return .failed
+        case .skipped: return .skipped
+        case .cancelled: return .cancelled
+        default: return .pending
+        }
+    }
+
     private static func mapToolKind(_ kind: ToolKind) -> TimelineToolCall.Kind {
         switch kind.normalized {
         case .read: return .read
@@ -326,6 +355,7 @@ extension SessionProjector {
         case .think: return .think
         case .fetch: return .fetch
         case .task: return .task
+        case .todo: return .todo
         default: return .other
         }
     }

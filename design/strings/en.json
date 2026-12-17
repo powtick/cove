@@ -1,10 +1,6 @@
 {
   "$description": "English string table. Shared by the desktop renderer and the mobile App. Keys match zh.json one to one (lint H15). Sentences with variables go in whole, with {name} placeholders.",
   "mobileFlow": {
-    "read": "Read {n} files",
-    "search": "Searched {n} times",
-    "fetch": "Fetched {n} pages",
-    "web_search": "Searched the web {n} times",
     "expand": "Expand",
     "collapse": "Collapse",
     "summary": "{agent} wants to run {command}",
@@ -934,12 +930,24 @@
     "withObject": "{verb} {object}"
   },
   "process": {
-    "read": "Read {n} files",
-    "search": "Searched {n} times",
-    "fetch": "Fetched {n} pages",
-    "web_search": "Searched the web {n} times",
     "failed": "Failed",
     "waiting": "Waiting"
+  },
+  "steps": {
+    "title": "Steps",
+    "doneCount": "{done} / {total} done",
+    "stepOf": "Step {current} / {total}",
+    "cleared": "Cleared steps",
+    "expand": "Expand steps",
+    "collapse": "Collapse steps",
+    "status": {
+      "in_progress": "In progress",
+      "completed": "Completed",
+      "pending": "Pending",
+      "failed": "Failed",
+      "skipped": "Skipped",
+      "cancelled": "Cancelled"
+    }
   },
   "tool": {
     "exit": "Exit code {code}",

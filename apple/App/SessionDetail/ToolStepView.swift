@@ -2,12 +2,11 @@ import CoveKit
 import SwiftUI
 
 /// A turn's steps, folded behind “Worked for 2m 14s ›” once the turn ends (`components.md` §6); the running turn
-/// lists them one by one.
+/// lists them one by one in real chronological order without merging.
 struct TurnStepsView: View {
     let turnID: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let steps: [TurnStep]
-    let exceptions: [TurnStep]
     let showsDuration: Bool
     let isLive: Bool
     let durationSeconds: Double?
@@ -18,6 +17,10 @@ struct TurnStepsView: View {
 
     private var isTurnExpanded: Bool {
         isLive || durationSeconds == nil || expandedTurns.contains(turnID)
+    }
+
+    private var visibleSteps: [TurnStep] {
+        isTurnExpanded ? steps : steps.filter(\.staysVisible)
     }
 
     var body: some View {
@@ -31,21 +34,8 @@ struct TurnStepsView: View {
                 }
             }
 
-            ForEach(isTurnExpanded ? steps : exceptions) { step in
+            ForEach(visibleSteps) { step in
                 switch step {
-                case .batch(let calls):
-                    let expanded = expandedSteps.contains(step.id)
-                    StepRowButton(isExpanded: expanded) {
-                        toggle(step.id, in: &expandedSteps)
-                    } label: {
-                        Text(ToolLabels.batch(calls)).foregroundStyle(CoveTheme.Colors.text2)
-                    }
-                    if expanded {
-                        ForEach(calls) { call in tool(call) }
-                            .padding(.leading, CoveTheme.Space.s2)
-                            // motion: Tool row, thinking expanding / collapsing
-                            .transition(.opacity)
-                    }
                 case .commentary(_, let text, let streaming):
                     if !text.isEmpty {
                         ChatMarkdownView(markdown: text, streaming: streaming)
@@ -72,10 +62,14 @@ struct TurnStepsView: View {
                     .buttonStyle(.cove)
                 case .tool(let call):
                     tool(call)
-                case .thinking(let id, let text, let durationMs):
+                case .thinking(let id, let text, let isSummary, let durationMs, let streaming, let startedAtISO):
                     ThinkingStepView(
                         text: text,
+                        isSummary: isSummary,
                         durationMs: durationMs,
+                        isStreaming: streaming,
+                        isRunning: isLive && durationMs == nil,
+                        startedAtISO: startedAtISO,
                         isExpanded: expandedSteps.contains(id),
                         onToggle: { toggle(id, in: &expandedSteps) }
                     )
@@ -134,34 +128,75 @@ struct StepRowButton<Label: View>: View {
     }
 }
 
-/// Thinking as a step (components §6), laid out like a tool row: icon, “Thought for 12s” in `text3`, the arrow at the
-/// end; opened in place, a 2pt `hair` rule on the left and the thinking as Markdown in `subheadline` `text2`.
+/// Thinking as a step (components §6):
+/// - Visible thinking summaries (`isSummary && !text.isEmpty`) render directly inline in the chronological stream.
+/// - Raw reasoning (`!isSummary && !text.isEmpty`) opens in place behind a 2pt `hair` rule.
+/// - Redacted/empty reasoning renders a quiet row, shimmering with elapsed time while actively thinking.
 struct ThinkingStepView: View {
     let text: String
+    let isSummary: Bool
     let durationMs: Int?
+    let isStreaming: Bool
+    let isRunning: Bool
+    let startedAtISO: String?
     let isExpanded: Bool
     let onToggle: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if text.isEmpty {
-                Text(title)
-                    .font(CoveTheme.Typography.body)
-                    .foregroundStyle(CoveTheme.Colors.text3)
-                    .frame(minHeight: CoveTheme.Size.hit)
+            if isSummary && !text.isEmpty {
+                ChatMarkdownView(markdown: text, streaming: isStreaming, tier: .thinking)
+                    .padding(.leading, CoveTheme.Space.s1Half)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(CoveTheme.Colors.hair)
+                            .frame(width: CoveTheme.Size.thinkingRule)
+                    }
+                    .padding(.vertical, CoveTheme.Space.tight)
+            } else if text.isEmpty {
+                if isRunning, let since = startedAtISO {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        HStack(spacing: CoveTheme.Space.s1) {
+                            Text(title).coveShimmer()
+                            Text(TimeFormatter.runTimer(sinceISO: since, now: context.date))
+                                .font(CoveTheme.Typography.footnote)
+                                .monospacedDigit()
+                                .foregroundStyle(CoveTheme.Colors.text3)
+                        }
+                        .font(CoveTheme.Typography.body)
+                        .frame(minHeight: CoveTheme.Size.hit, alignment: .leading)
+                    }
+                } else {
+                    Text(title)
+                        .font(CoveTheme.Typography.body)
+                        .foregroundStyle(CoveTheme.Colors.text3)
+                        .frame(minHeight: CoveTheme.Size.hit)
+                }
             } else {
                 StepRowButton(isExpanded: isExpanded, action: onToggle) {
                     HStack(spacing: CoveTheme.Space.s1) {
                         Image(systemName: "brain")
                             .foregroundStyle(CoveTheme.Colors.text3)
                             .frame(width: CoveTheme.Size.icon)
-                        Text(title).foregroundStyle(CoveTheme.Colors.text3)
+                        if isRunning {
+                            Text(title).coveShimmer()
+                        } else {
+                            Text(title).foregroundStyle(CoveTheme.Colors.text3)
+                        }
                         Spacer(minLength: CoveTheme.Space.tight)
+                        if isRunning, let since = startedAtISO {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                Text(TimeFormatter.runTimer(sinceISO: since, now: context.date))
+                                    .font(CoveTheme.Typography.footnote)
+                                    .monospacedDigit()
+                                    .foregroundStyle(CoveTheme.Colors.text3)
+                            }
+                        }
                     }
                 }
             }
-            if isExpanded && !text.isEmpty {
-                ChatMarkdownView(markdown: text, tier: .thinking)
+            if !isSummary && isExpanded && !text.isEmpty {
+                ChatMarkdownView(markdown: text, streaming: isStreaming, tier: .thinking)
                     .padding(.leading, CoveTheme.Space.s1Half)
                     .overlay(alignment: .leading) {
                         Rectangle()
@@ -176,7 +211,7 @@ struct ThinkingStepView: View {
     }
 
     private var title: String {
-        guard let durationMs else { return String(localized: "Thought") }
+        guard let durationMs else { return isRunning ? String(localized: "Thinking") : String(localized: "Thought") }
         return String(localized: "Thought for \(CoveCopy.duration(seconds: Double(durationMs) / 1000))")
     }
 }
@@ -190,19 +225,46 @@ struct ToolStepRowView: View {
     let onOpenToolReader: () -> Void
     let onOpenSession: (String) -> Void
 
+    private var isRunning: Bool {
+        step.status == .running && !step.waitingForAnswer
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepRowButton(isExpanded: isExpanded, action: onToggle) {
                 HStack(spacing: CoveTheme.Space.s1) {
                     Image(systemName: iconName)
-                        .foregroundStyle(step.status == .failed ? CoveTheme.Colors.err : CoveTheme.Colors.text3)
+                        .foregroundStyle(
+                            step.status == .failed
+                                ? CoveTheme.Colors.err
+                                : isRunning ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3
+                        )
                         .frame(width: CoveTheme.Size.icon)
-                    Text(step.title)
-                        .foregroundStyle(CoveTheme.Colors.text2)
-                        .truncationMode(.middle)
+                    if isRunning {
+                        Text(step.title)
+                            .truncationMode(.middle)
+                            .coveShimmer()
+                    } else {
+                        Text(step.title)
+                            .foregroundStyle(CoveTheme.Colors.text2)
+                            .truncationMode(.middle)
+                    }
                     Spacer(minLength: CoveTheme.Space.tight)
                     if step.waitingForAnswer || step.status == .pending {
-                        Text("Waiting").font(CoveTheme.Typography.footnote)
+                        Text("Waiting")
+                            .font(CoveTheme.Typography.footnote)
+                            .foregroundStyle(CoveTheme.Colors.text3)
+                    } else if step.status == .failed {
+                        Text("Failed")
+                            .font(CoveTheme.Typography.footnote)
+                            .foregroundStyle(CoveTheme.Colors.err)
+                    } else if isRunning, let since = step.startedAtISO {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(TimeFormatter.runTimer(sinceISO: since, now: context.date))
+                                .font(CoveTheme.Typography.footnote)
+                                .monospacedDigit()
+                                .foregroundStyle(CoveTheme.Colors.text3)
+                        }
                     } else if step.addedCount > 0 || step.removedCount > 0 {
                         DiffCountsBadge(added: step.addedCount, removed: step.removedCount)
                     } else if let ms = step.durationMs {
@@ -247,7 +309,7 @@ struct ToolStepRowView: View {
         case .search, .webSearch: "magnifyingglass"
         case .fetch: "globe"
         case .mcp: "powerplug"
-        case .task: "checklist"
+        case .task, .todo: "checklist"
         case .other: "wrench"
         }
     }
@@ -384,15 +446,29 @@ struct ToolPartView: View {
             }
 
         case .todo(_, let entries):
-            VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-                ForEach(entries) { entry in
-                    HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
-                        Image(systemName: entry.completed ? "checkmark.circle.fill" : "circle")
-                            .font(CoveTheme.Typography.footnote)
-                            .foregroundStyle(entry.completed ? CoveTheme.Colors.ok : CoveTheme.Colors.text3)
-                        Text(entry.text)
-                            .font(CoveTheme.Typography.subheadline)
-                            .foregroundStyle(entry.completed ? CoveTheme.Colors.text3 : CoveTheme.Colors.text)
+            if entries.isEmpty {
+                Text("Cleared steps")
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+            } else {
+                VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                    ForEach(entries) { entry in
+                        HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
+                            Image(systemName: todoIcon(entry.status))
+                                .font(CoveTheme.Typography.footnote)
+                                .foregroundStyle(todoColor(entry.status))
+                            Text(entry.text)
+                                .font(
+                                    entry.status == .inProgress
+                                        ? CoveTheme.Typography.subheadlineMedium : CoveTheme.Typography.subheadline
+                                )
+                                .foregroundStyle(todoTextColor(entry.status))
+                            Spacer(minLength: CoveTheme.Space.tight)
+                            Text(todoStatusLabel(entry.status))
+                                .font(CoveTheme.Typography.footnote)
+                                .foregroundStyle(
+                                    entry.status == .failed ? CoveTheme.Colors.err : CoveTheme.Colors.text3)
+                        }
                     }
                 }
             }
@@ -454,5 +530,44 @@ struct ToolPartView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.cove)
+    }
+}
+
+func todoIcon(_ status: TimelineTodoEntry.Status) -> String {
+    switch status {
+    case .completed: "checkmark.circle.fill"
+    case .inProgress: "circle.inset.filled"
+    case .failed: "xmark.circle"
+    case .skipped, .cancelled: "minus.circle"
+    case .pending: "circle"
+    }
+}
+
+func todoColor(_ status: TimelineTodoEntry.Status) -> Color {
+    switch status {
+    case .completed: CoveTheme.Colors.ok
+    case .inProgress: CoveTheme.Colors.text
+    case .failed: CoveTheme.Colors.err
+    case .skipped, .cancelled, .pending: CoveTheme.Colors.text3
+    }
+}
+
+func todoTextColor(_ status: TimelineTodoEntry.Status) -> Color {
+    switch status {
+    case .inProgress: CoveTheme.Colors.text
+    case .failed: CoveTheme.Colors.err
+    case .completed: CoveTheme.Colors.text2
+    case .skipped, .cancelled, .pending: CoveTheme.Colors.text3
+    }
+}
+
+func todoStatusLabel(_ status: TimelineTodoEntry.Status) -> String {
+    switch status {
+    case .completed: String(localized: "Completed")
+    case .inProgress: String(localized: "In progress")
+    case .failed: String(localized: "Failed")
+    case .skipped: String(localized: "Skipped")
+    case .cancelled: String(localized: "Cancelled")
+    case .pending: String(localized: "Pending")
     }
 }

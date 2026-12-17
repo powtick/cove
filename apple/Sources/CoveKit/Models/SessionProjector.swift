@@ -307,17 +307,36 @@ public enum SessionProjector {
             by: \.turn
         )
 
+        let openInteractionTurns = Set(snapshot.interactions.filter(\.state.isOpen).map(\.turn))
         return snapshot.turns.map { turn in
             let rawItems = itemsByTurn[turn.id] ?? []
             var projectedItems: [TimelineItem] = []
             var inputID = turn.input
             var emittedInteractionIDs: Set<String> = []
             var hasUserMessage = false
+            let hasOpenInteraction = openInteractionTurns.contains(turn.id)
+            let projectedStatus = projectTurnStatus(turn.status, ended: turn.endedAt != nil)
+            let isTerminal =
+                !hasOpenInteraction
+                && (projectedStatus == .completed || projectedStatus == .interrupted
+                    || projectedStatus == .failed || (projectedStatus == .unknown && turn.endedAt != nil))
 
-            for item in rawItems {
+            let lastProcessIndex = rawItems.lastIndex { item in
+                if creationsByItem[item.id]?.isEmpty == false { return true }
+                guard item.hidden != true else { return false }
+                switch item.body {
+                case .toolCall, .reasoning: return true
+                case .agentMessage(let message):
+                    return message.delivery != .async && message.phase == .commentary
+                default: return false
+                }
+            }
+
+            for (index, item) in rawItems.enumerated() {
                 if inputID == nil, item.hidden != true, case .userMessage(let message) = item.body {
                     inputID = message.inputID
                 }
+                let nextVisibleAt = rawItems[(index + 1)...].first { $0.hidden != true }?.createdAt
                 let projected =
                     item.hidden == true
                     ? nil
@@ -331,7 +350,9 @@ public enum SessionProjector {
                         deviceNames: deviceNames,
                         agentName: agentName,
                         localDeviceID: localDeviceID,
-                        emittedInteractionIDs: &emittedInteractionIDs
+                        emittedInteractionIDs: &emittedInteractionIDs,
+                        beforeLastProcess: lastProcessIndex.map { index < $0 } ?? false,
+                        reasoningEndISO: nextVisibleAt?.rawValue ?? (isTerminal ? turn.endedAt?.rawValue : nil)
                     )
                 if case .userMessage = projected {
                     hasUserMessage = true
@@ -350,11 +371,18 @@ public enum SessionProjector {
             }
 
             let durationSeconds: Double?
-            if let ended = turn.endedAt,
-                let startDate = TimeFormatter.parseISO8601(turn.startedAt.rawValue),
-                let endDate = TimeFormatter.parseISO8601(ended.rawValue)
-            {
-                durationSeconds = max(0, endDate.timeIntervalSince(startDate))
+            if isTerminal {
+                if let durationMs = turn.durationMs {
+                    durationSeconds = max(0, Double(durationMs) / 1000)
+                } else if let endISO = turn.endedAt?.rawValue ?? rawItems.last?.updatedAt?.rawValue
+                    ?? rawItems.last?.createdAt.rawValue,
+                    let startDate = TimeFormatter.parseISO8601(turn.startedAt.rawValue),
+                    let endDate = TimeFormatter.parseISO8601(endISO)
+                {
+                    durationSeconds = max(0, endDate.timeIntervalSince(startDate))
+                } else {
+                    durationSeconds = 0
+                }
             } else {
                 durationSeconds = nil
             }
@@ -363,7 +391,7 @@ public enum SessionProjector {
                 id: turn.id,
                 inputID: hasUserMessage ? inputID : nil,
                 position: turn.pos,
-                status: projectTurnStatus(turn.status, ended: turn.endedAt != nil),
+                status: projectedStatus,
                 startedAtISO: turn.startedAt.rawValue,
                 endedAtISO: turn.endedAt?.rawValue,
                 durationSeconds: durationSeconds,
@@ -371,9 +399,10 @@ public enum SessionProjector {
                 hasUserMessage: hasUserMessage,
                 interruptionRequested: turn.interrupt != nil,
                 interruptedBy: operatorPeer(turn.interrupt, titles: sessionTitles),
-                activity: turn.endedAt == nil
+                activity: !isTerminal
                     ? currentActivity(
-                        rawItems.filter { $0.hidden != true }, waiting: waiting, interactions: interactionsByID) : nil
+                        rawItems.filter { $0.hidden != true }, waiting: waiting, interactions: interactionsByID) : nil,
+                hasOpenInteraction: hasOpenInteraction
             )
         }
     }
@@ -399,7 +428,9 @@ public enum SessionProjector {
         deviceNames: [String: String],
         agentName: String,
         localDeviceID: String?,
-        emittedInteractionIDs: inout Set<String>
+        emittedInteractionIDs: inout Set<String>,
+        beforeLastProcess: Bool = false,
+        reasoningEndISO: String? = nil
     ) -> TimelineItem? {
         switch item.body {
         case .userMessage(let message):
@@ -433,12 +464,37 @@ public enum SessionProjector {
             let combined =
                 (streamed?.field == .text) ? (message.text + (streamed?.text ?? "")) : message.text
             let live = !item.final || streamed != nil
-            if message.phase == .commentary { return .commentary(id: item.id, text: combined, isStreaming: live) }
+            if message.delivery == .async {
+                return .agentMessage(id: item.id, text: combined, isStreaming: live)
+            }
+            if message.phase == .commentary || (message.phase == nil && beforeLastProcess) {
+                return .commentary(id: item.id, text: combined, isStreaming: live)
+            }
             return .agentMessage(id: item.id, text: combined, isStreaming: live)
 
         case .reasoning(let reasoning):
-            let text = reasoning.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return .reasoning(id: item.id, text: text, durationMs: reasoning.durationMs)
+            let raw =
+                (streamed?.field == .text) ? ((reasoning.text ?? "") + (streamed?.text ?? "")) : (reasoning.text ?? "")
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let inferredMs: Int?
+            if let durationMs = reasoning.durationMs {
+                inferredMs = durationMs
+            } else if let endISO = reasoningEndISO,
+                let startDate = TimeFormatter.parseISO8601(item.createdAt.rawValue),
+                let endDate = TimeFormatter.parseISO8601(endISO)
+            {
+                inferredMs = max(0, Int(round(endDate.timeIntervalSince(startDate) * 1000)))
+            } else {
+                inferredMs = nil
+            }
+            return .reasoning(
+                id: item.id,
+                text: text,
+                isSummary: reasoning.summary,
+                durationMs: inferredMs,
+                isStreaming: !item.final || streamed != nil,
+                startedAtISO: item.createdAt.rawValue
+            )
 
         case .toolCall(let call):
             let projected = projectToolCall(

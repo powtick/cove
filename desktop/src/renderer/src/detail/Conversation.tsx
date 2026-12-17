@@ -1,17 +1,18 @@
 import { Bot, Check, Copy, Eraser, GitFork, Goal, Minimize2, Square, Undo2 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { WakeLine } from "../background/Rows";
 import { Presence } from "../ui/Presence";
 import "../styles/conversation.css";
 import { switchFailureText } from "../../../shared/switch-failure";
 import { live as hubLive } from "../data/live";
 import { useSwitchError } from "../data/outbox";
+import { pinnedStep } from "../data/process";
 import { historyActions, type SessionCaps } from "../data/timeline";
 import { useT } from "../i18n";
 import { Markdown } from "../md/Markdown";
 import { type Attention, clockTime, type Session, sampleStep, type Translate } from "../shared";
 import { useStore } from "../store";
-import type { Receipt, Transcript, Turn } from "../transcript";
+import type { ProcessItem, Receipt, Transcript, Turn, TurnEntry } from "../transcript";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { useCopied } from "../ui/useCopied";
@@ -19,9 +20,10 @@ import { BlockView } from "./Blocks";
 import { ErrorCard } from "./ErrorCard";
 import { useExtras } from "./extras";
 import { useHistory } from "./History";
+import { useOpened } from "./opened";
 import { Letter } from "./Peers";
 import { turnKey } from "./reading";
-import { FoldedSteps, StepList } from "./ToolSteps";
+import { FoldToggle, foldKeyOf, ProcessItemView, stepKeyOf } from "./ToolSteps";
 import { WorkingLine } from "./WorkingLine";
 import { YourMessage } from "./YourMessage";
 
@@ -90,7 +92,7 @@ export function Conversation({
       {transcript.forked && <ForkedFrom id={transcript.forked} />}
       {transcript.turns.slice(history.from).map((turn, offset) => {
         const i = history.from + offset;
-        const liveTurn = i === last && attention === "working" && turn.took === undefined;
+        const liveTurn = turn.terminal !== undefined ? !turn.terminal : turn.live === true || (i === last && attention === "working" && turn.took === undefined);
         return (
           <Fragment key={turn.key ?? i}>
             {errorsAt(i)}
@@ -180,6 +182,136 @@ function ForkedFrom({ id }: { id: string }) {
   );
 }
 
+type TurnSegment =
+  | { kind: "fold"; key: string; items: { at: number; item: ProcessItem }[] }
+  | { kind: "pinned"; at: number; item: ProcessItem }
+  | { kind: "receipt"; receipt: Receipt }
+  | { kind: "user"; message: NonNullable<Extract<TurnEntry, { kind: "user" }>["message"]> }
+  | { kind: "reply"; index: number; id?: string | undefined; block: NonNullable<Turn["reply"]>[number]; live?: boolean | undefined };
+
+function entriesOf(turn: Turn): TurnEntry[] {
+  if (turn.entries) return turn.entries;
+  const list: TurnEntry[] = [];
+  for (const item of turn.steps ?? []) list.push({ kind: "process", item });
+  for (const receipt of turn.receipts ?? []) list.push({ kind: "receipt", receipt });
+  for (const block of turn.reply ?? []) list.push({ kind: "reply", block });
+  return list;
+}
+
+function segmentsOf(entries: readonly TurnEntry[]): { segments: TurnSegment[]; firstFoldKey: string | undefined; lastReplyIndex: number } {
+  const segments: TurnSegment[] = [];
+  let processIndex = 0;
+  let replyIndex = 0;
+  let firstFoldKey: string | undefined;
+  let lastReplyIndex = -1;
+  for (const entry of entries) {
+    if (entry.kind === "process") {
+      const at = processIndex++;
+      if (pinnedStep(entry.item)) {
+        segments.push({ kind: "pinned", at, item: entry.item });
+      } else {
+        const prev = segments.at(-1);
+        if (prev?.kind === "fold") {
+          prev.items.push({ at, item: entry.item });
+        } else {
+          const key = entry.item.id ? `fold:${entry.item.id}` : `fold:${at}`;
+          firstFoldKey ??= key;
+          segments.push({ kind: "fold", key, items: [{ at, item: entry.item }] });
+        }
+      }
+      continue;
+    }
+    if (entry.kind === "receipt") {
+      segments.push({ kind: "receipt", receipt: entry.receipt });
+      continue;
+    }
+    if (entry.kind === "user") {
+      segments.push({ kind: "user", message: entry.message });
+      continue;
+    }
+    lastReplyIndex = replyIndex;
+    segments.push({ kind: "reply", index: replyIndex++, id: entry.id, block: entry.block, live: entry.live });
+  }
+  return { segments, firstFoldKey, lastReplyIndex };
+}
+
+function SegmentView({
+  seg,
+  session,
+  index,
+  turn,
+  turnIds,
+  canFold,
+  foldKey,
+  foldOpen,
+  firstFoldKey,
+  tookRef,
+  lastReplyIndex,
+  hasTail,
+  onRetry,
+}: {
+  seg: TurnSegment;
+  session: Session;
+  index: number;
+  turn: Turn;
+  turnIds: readonly string[] | undefined;
+  canFold: boolean;
+  foldKey: string;
+  foldOpen: boolean;
+  firstFoldKey: string | undefined;
+  tookRef: React.RefObject<HTMLButtonElement | null>;
+  lastReplyIndex: number;
+  hasTail: boolean;
+  onRetry?: (() => void) | undefined;
+}) {
+  const id = session.id;
+  if (seg.kind === "fold") {
+    const rows = seg.items.map(({ at, item }) => <ProcessItemView key={stepKeyOf(id, index, turn, item, at)} id={id} index={index} turn={turn} step={item} at={at} />);
+    if (!canFold) return <div className="flex flex-col">{rows}</div>;
+    return (
+      <div className="flex flex-col">
+        {seg.key === firstFoldKey && turn.took !== undefined && <FoldToggle foldKey={foldKey} took={turn.took} buttonRef={tookRef} />}
+        <Presence className="step-detail">{foldOpen && rows}</Presence>
+      </div>
+    );
+  }
+  if (seg.kind === "pinned") return <ProcessItemView id={id} index={index} turn={turn} step={seg.item} at={seg.at} />;
+  if (seg.kind === "receipt") return <ReceiptLine session={session} receipt={seg.receipt} />;
+  if (seg.kind === "user") {
+    const steeredTurn: Turn = {
+      key: seg.message.id,
+      from: seg.message.from,
+      text: seg.message.text,
+      ...(seg.message.attachments ? { attachments: seg.message.attachments } : {}),
+    };
+    return (
+      <div data-prompt="" data-steered="">
+        {seg.message.from.kind === "letter" ? (
+          <Letter turn={steeredTurn} anchor={`letter:${seg.message.id}`} />
+        ) : (
+          <YourMessage session={session} index={index} turn={steeredTurn} actions={false} canRewind={false} canFork={false} turnIds={turnIds} />
+        )}
+      </div>
+    );
+  }
+  return <BlockView session={session} block={seg.block} live={seg.live} onRetry={!hasTail && seg.index === lastReplyIndex ? onRetry : undefined} />;
+}
+
+function segmentKey(seg: TurnSegment, id: string, index: number, turn: Turn): string {
+  switch (seg.kind) {
+    case "fold":
+      return seg.key;
+    case "pinned":
+      return stepKeyOf(id, index, turn, seg.item, seg.at);
+    case "receipt":
+      return seg.receipt.id;
+    case "user":
+      return seg.message.id;
+    case "reply":
+      return seg.id ?? `reply-${seg.index}`;
+  }
+}
+
 function TurnView({
   session,
   index,
@@ -202,20 +334,34 @@ function TurnView({
   onRetry?: (() => void) | undefined;
 }) {
   const id = session.id;
+  const foldKey = foldKeyOf(id, index, turn);
+  const foldOpen = useOpened((s) => s.open[foldKey] === true);
+  const toggleFold = useOpened((s) => s.toggle);
+  const turnRef = useRef<HTMLDivElement>(null);
+  const tookRef = useRef<HTMLButtonElement>(null);
+  const entries = entriesOf(turn);
+  const { segments, firstFoldKey, lastReplyIndex } = segmentsOf(entries);
+  const canFold = !live && turn.took !== undefined && firstFoldKey !== undefined;
   const reply = turn.reply ?? [];
   const hasCopyableReply = reply.some((b) => "md" in b || "plan" in b);
   const hasTail = Boolean((turn.stream && live) || turn.ops?.length || turn.stopped);
-  const tail = (
-    <>
-      {turn.stream && live && <Markdown text={turn.stream} live />}
-      {turn.ops?.map((op) => (
-        <OpLine key={op.at + op.what} op={op} />
-      ))}
-      {turn.stopped && <StoppedLine stopped={turn.stopped} />}
-    </>
-  );
+
+  useEffect(() => {
+    const node = turnRef.current;
+    if (!node || !canFold || !foldOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]")) return;
+      e.preventDefault();
+      toggleFold(foldKey);
+      tookRef.current?.focus({ preventScroll: true });
+    };
+    node.addEventListener("keydown", onKey);
+    return () => node.removeEventListener("keydown", onKey);
+  }, [canFold, foldOpen, foldKey, toggleFold]);
+
   return (
-    <div className="turn-blocks relative flex flex-col gap-2">
+    <div ref={turnRef} className="turn-blocks group/reply relative flex flex-col gap-2">
       {turn.wake && <WakeLine wake={turn.wake} />}
       {turn.command ? (
         <CommandLine turn={turn} />
@@ -230,22 +376,30 @@ function TurnView({
           </div>
         )
       )}
-      {turn.steps && turn.steps.length > 0 && (live || turn.took === undefined ? <StepList id={id} index={index} turn={turn} /> : <FoldedSteps id={id} index={index} turn={turn} took={turn.took} />)}
-      {turn.receipts?.map((r) => (
-        <ReceiptLine key={r.id} session={session} receipt={r} />
+      {segments.map((seg) => (
+        <SegmentView
+          key={segmentKey(seg, id, index, turn)}
+          seg={seg}
+          session={session}
+          index={index}
+          turn={turn}
+          turnIds={turnIds}
+          canFold={canFold}
+          foldKey={foldKey}
+          foldOpen={foldOpen}
+          firstFoldKey={firstFoldKey}
+          tookRef={tookRef}
+          lastReplyIndex={lastReplyIndex}
+          hasTail={hasTail}
+          onRetry={onRetry}
+        />
       ))}
-      {reply.length > 0 ? (
-        <div className="group/reply flex flex-col gap-2">
-          {reply.map((block, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: fixed content.
-            <BlockView key={i} session={session} block={block} onRetry={!hasTail && i === reply.length - 1 ? onRetry : undefined} />
-          ))}
-          {tail}
-          {!live && hasCopyableReply && <CopyReply turn={turn} />}
-        </div>
-      ) : (
-        tail
-      )}
+      {turn.stream && live && <Markdown text={turn.stream} live />}
+      {turn.ops?.map((op) => (
+        <OpLine key={op.at + op.what} op={op} />
+      ))}
+      {turn.stopped && <StoppedLine stopped={turn.stopped} />}
+      {!live && hasCopyableReply && <CopyReply turn={turn} />}
     </div>
   );
 }

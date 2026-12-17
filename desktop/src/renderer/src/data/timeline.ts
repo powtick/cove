@@ -21,7 +21,7 @@ import {
 import { CoveActorSchema, letterText, type ServiceSwitchReceipt } from "@cove/backend/ops";
 import { addCreations, agentPlan, backgroundStep, createdAfter, sessionWork, wakeLine } from "../background/projection";
 import type { Work } from "../background/state";
-import type { Block, Step, Transcript, Turn } from "../conversation";
+import type { Block, ProcessItem, Receipt, SteeredMessage, Step, Transcript, Turn, TurnEntry } from "../conversation";
 import { configItemOf } from "./config-pills";
 import { cardOf } from "./interaction-card";
 import { interruptTurnOf } from "./interrupts";
@@ -193,15 +193,20 @@ function agentCommandOf(body: KnownItemBody): "compact" | "clear" | undefined {
   return body.type === "boundary" && body.kind === "clear" ? "clear" : undefined;
 }
 
+type DraftEntry =
+  | { kind: "process"; item: ProcessItem }
+  | { kind: "reply"; id?: string; block: Block; live?: boolean; unphased?: boolean }
+  | { kind: "receipt"; receipt: Receipt }
+  | { kind: "user"; message: SteeredMessage };
+
 /** A turn on screen being built from the items after one message. */
 interface Draft {
   turn: Turn;
   abp: string;
   /** Every ABP turn its items came in (where the cards answered meanwhile leave their receipts). */
   turns: Set<string>;
-  /** Its tool calls and its thinking, in the order they came. */
-  steps: NonNullable<Turn["steps"]>;
-  reply: Block[];
+  /** All entries in real ABP item chronological order (`pos`). */
+  entries: DraftEntry[];
   /** Thinking the record gives no length for: it lasts until the next thing the agent did. */
   thinking?: { step: Step; at: string } | undefined;
 }
@@ -209,67 +214,184 @@ interface Draft {
 const msBetween = (from: string, to: string): number => Math.max(0, Date.parse(to) - Date.parse(from));
 
 /** A new draft for the turn on screen that `item` starts. */
-const draftOf = (turn: Turn, item: Pick<Item, "turn" | "id">): Draft => ({ turn: { key: item.id, ...turn }, abp: item.turn, turns: new Set([item.turn]), steps: [], reply: [] });
+const draftOf = (turn: Turn, item: Pick<Item, "turn" | "id">): Draft => ({ turn: { key: item.id, ...turn }, abp: item.turn, turns: new Set([item.turn]), entries: [] });
 
 function stoppedOf(abp: AbpTurn | undefined, ctx: TimelineContext): Pick<Turn, "stopped"> {
   if (abp?.status === "interrupted") return { stopped: "interrupted" };
   return abp?.status === "unknown" && ctx.interruptedHere?.(abp.id) ? { stopped: "unconfirmed" } : {};
 }
 
-function settle(d: Draft, abp: AbpTurn | undefined, ctx: TimelineContext, lastItem: Item | undefined): Turn {
-  const running = abp?.status === "running";
-  // Thinking last in a turn that ended lasted until it ended; in one still going, it goes on (“Thinking”).
-  if (d.thinking && !running && abp?.ended_at) d.thinking.step.ms = msBetween(d.thinking.at, abp.ended_at);
-  const end = abp?.ended_at ?? lastItem?.updated_at ?? lastItem?.created_at;
-  const took = abp?.duration_ms ?? (abp && end ? msBetween(abp.started_at, end) : undefined);
-  const last = lastItem && knownItemBody(lastItem.body);
-  const commentary = last?.type === "agent_message" && last.phase === "commentary";
-  const stream = running && !commentary && lastItem ? ctx.streams?.[lastItem.id] : undefined;
+/** True only when the ABP turn reached a terminal state and has no open interactions. */
+function isTurnTerminal(abp: AbpTurn | undefined, turns: ReadonlySet<string>, openTurns: ReadonlySet<string>): boolean {
+  if (!abp) return false;
+  for (const id of turns) if (openTurns.has(id)) return false;
+  if (abp.status === "completed" || abp.status === "interrupted" || abp.status === "failed") return true;
+  return abp.status === "unknown" && abp.ended_at !== undefined;
+}
+
+function streamedText(stored: string, stream: string | undefined): string {
+  if (!stream) return stored;
+  return stored ? `${stored}${stream}` : stream;
+}
+
+function finalizeEntries(draftEntries: readonly DraftEntry[]) {
+  const lastProcess = draftEntries.findLastIndex((e) => e.kind === "process");
+  const entries: TurnEntry[] = [];
+  const steps: ProcessItem[] = [];
+  const reply: Block[] = [];
+  const receipts: Receipt[] = [];
+  for (const [i, entry] of draftEntries.entries()) {
+    if (entry.kind === "reply" && entry.unphased && i < lastProcess && "md" in entry.block) {
+      const commentary: ProcessItem = { tool: "commentary", ...(entry.id ? { id: entry.id } : {}), text: entry.block.md, ...(entry.live ? { live: true } : {}) };
+      entries.push({ kind: "process", item: commentary });
+      steps.push(commentary);
+      continue;
+    }
+    if (entry.kind === "process") {
+      entries.push(entry);
+      steps.push(entry.item);
+    } else if (entry.kind === "reply") {
+      const { unphased: _u, ...clean } = entry;
+      entries.push(clean);
+      reply.push(entry.block);
+    } else if (entry.kind === "receipt") {
+      entries.push(entry);
+      receipts.push(entry.receipt);
+    } else {
+      entries.push(entry);
+    }
+  }
+  return { entries, steps, reply, receipts };
+}
+
+function turnDurationMs(abp: AbpTurn | undefined, lastItem: Item | undefined): number | undefined {
+  if (!abp) return undefined;
+  if (abp.duration_ms !== undefined) return abp.duration_ms;
+  const end = abp.ended_at ?? lastItem?.updated_at ?? lastItem?.created_at;
+  return end ? msBetween(abp.started_at, end) : undefined;
+}
+
+function settle(d: Draft, abp: AbpTurn | undefined, openTurns: ReadonlySet<string>, ctx: TimelineContext, lastItem: Item | undefined): Turn {
+  const terminal = isTurnTerminal(abp, d.turns, openTurns);
+  if (d.thinking) {
+    if (terminal && abp?.ended_at) d.thinking.step.ms = msBetween(d.thinking.at, abp.ended_at);
+    else if (!terminal) {
+      d.thinking.step.running = true;
+      d.thinking.step.since = d.thinking.at;
+    }
+  }
+  const took = terminal ? turnDurationMs(abp, lastItem) : undefined;
+  const { entries, steps, reply, receipts } = finalizeEntries(d.entries);
   return {
     ...d.turn,
-    ...(d.steps.length > 0 ? { steps: d.steps } : {}),
-    ...(d.reply.length > 0 ? { reply: d.reply } : {}),
-    ...(running ? { live: true } : took === undefined ? {} : { took: Math.max(0, Math.round(took / 1000)) }),
+    terminal,
+    ...(entries.length > 0 ? { entries } : {}),
+    ...(steps.length > 0 ? { steps } : {}),
+    ...(reply.length > 0 ? { reply } : {}),
+    ...(receipts.length > 0 ? { receipts } : {}),
+    ...(!terminal ? { live: true } : took === undefined ? {} : { took: Math.max(0, Math.round(took / 1000)) }),
     ...stoppedOf(abp, ctx),
-    ...(stream ? { stream } : {}),
   };
 }
 
+interface AddItemDeps {
+  source: Step["source"];
+  waiting: ReturnType<typeof awaitingInteraction>;
+  work: Work | undefined;
+  interactions: ReadonlyMap<string, Interaction>;
+  emittedInteractions: Set<string>;
+  ctx: TimelineContext;
+}
+
+function addToolCall(d: Draft, body: Body<"tool_call">, item: Item, deps: AddItemDeps, stream?: string): void {
+  const isWaiting = deps.waiting(item, body);
+  const isRunning = body.status === "running" && !isWaiting && body.error === undefined;
+  const base = stepOf(body, deps.source, item.id, stream);
+  const step = backgroundStep(
+    deps.work,
+    {
+      ...base,
+      ...(isWaiting && { waiting: true }),
+      ...(isRunning && !deps.work?.calls.has(item.id) && { running: true, since: body.started_at ?? item.created_at }),
+    },
+    item,
+    body,
+  );
+  d.entries.push({ kind: "process", item: step });
+}
+
+function addAgentMessage(d: Draft, body: Body<"agent_message">, item: Item, stream?: string): void {
+  const text = streamedText(body.text, stream);
+  const live = !item.final || Boolean(stream);
+  if (body.delivery === "async") {
+    d.entries.push({ kind: "reply", id: item.id, block: { md: text }, ...(live ? { live: true } : {}) });
+    return;
+  }
+  if (body.phase === "commentary") {
+    d.entries.push({ kind: "process", item: { tool: "commentary", id: item.id, text, ...(live ? { live: true } : {}) } });
+    return;
+  }
+  d.entries.push({
+    kind: "reply",
+    id: item.id,
+    block: { md: text },
+    ...(live ? { live: true } : {}),
+    ...(body.phase === undefined ? { unphased: true } : {}),
+  });
+}
+
+function addReasoning(d: Draft, body: Body<"reasoning">, item: Item, stream?: string): void {
+  const text = streamedText(body.text ?? "", stream);
+  const live = !item.final || Boolean(stream);
+  const step: Step = {
+    id: item.id,
+    tool: "think",
+    label: "",
+    thinking: text,
+    ...(body.summary ? { summary: true } : {}),
+    ...(live ? { live: true } : {}),
+    ...(body.duration_ms === undefined ? {} : { ms: body.duration_ms }),
+  };
+  d.entries.push({ kind: "process", item: step });
+  if (body.duration_ms === undefined) d.thinking = { step, at: item.created_at };
+}
+
 /** What an item adds to the turn on screen it falls in. */
-function addItem(
-  d: Draft,
-  body: KnownItemBody,
-  item: Item,
-  { waiting, current, work, source }: { source: Step["source"]; waiting: ReturnType<typeof awaitingInteraction>; current: boolean; work: Work | undefined },
-  stream?: string,
-): void {
+function addItem(d: Draft, body: KnownItemBody, item: Item, deps: AddItemDeps, stream?: string): void {
   if (d.thinking) d.thinking.step.ms = msBetween(d.thinking.at, item.created_at);
   d.thinking = undefined;
   switch (body.type) {
     case "tool_call":
-      d.steps.push(backgroundStep(work, { ...stepOf(body, source), ...(waiting(item, body) && { waiting: true }), ...(current && !work?.calls.has(item.id) && { current }) }, item, body));
+      addToolCall(d, body, item, deps, stream);
       return;
-    case "reasoning": {
-      const step: Step = { tool: "think", label: "", ...(current && { current }), thinking: body.text ?? "", ...(body.duration_ms === undefined ? {} : { ms: body.duration_ms }) };
-      d.steps.push(step);
-      if (body.duration_ms === undefined) d.thinking = { step, at: item.created_at };
+    case "reasoning":
+      addReasoning(d, body, item, stream);
       return;
-    }
     case "agent_message":
-      if (body.phase === "commentary") d.steps.push({ tool: "commentary", text: stream ?? body.text, ...(stream ? { live: true } : {}) });
-      else d.reply.push({ md: body.text });
+      addAgentMessage(d, body, item, stream);
       return;
     case "plan_document":
-      d.reply.push({
-        plan: { title: lines(body.text)[0]?.replace(/^#+\s*/, "") ?? "", markdown: body.text, ...(body.status === "superseded" || body.status === "rejected" ? { revised: true } : {}) },
+      d.entries.push({
+        kind: "reply",
+        id: item.id,
+        block: {
+          plan: { title: lines(body.text)[0]?.replace(/^#+\s*/, "") ?? "", markdown: body.text, ...(body.status === "superseded" || body.status === "rejected" ? { revised: true } : {}) },
+        },
       });
       return;
     case "notice":
-      d.reply.push({ md: body.text });
+      d.entries.push({ kind: "reply", id: item.id, block: { md: body.text } });
       return;
     case "error":
-      d.reply.push({ error: sessionErrorOf(body) });
+      d.entries.push({ kind: "reply", id: item.id, block: { error: sessionErrorOf(body) } });
       return;
+    case "interaction": {
+      deps.emittedInteractions.add(body.interaction);
+      const interaction = deps.interactions.get(body.interaction);
+      const receipt = interaction ? receiptOf(interaction, deps.ctx) : undefined;
+      if (receipt) d.entries.push({ kind: "receipt", receipt });
+      return;
+    }
     default:
       return;
   }
@@ -284,15 +406,15 @@ function hostDevice(snapshot: SessionSnapshot, ctx: TimelineContext): { device: 
 }
 
 /**
- * The receipts of the cards settled in each turn on screen, in the order they were settled. One whose turn
- * is not on screen (an older page not read yet) waits for it rather than landing in another turn.
+ * The receipts of the cards settled in each turn on screen that had no timeline `interaction` item.
  */
-function receiptsInto(drafts: readonly Draft[], snapshot: SessionSnapshot, ctx: TimelineContext): void {
+function receiptsInto(drafts: readonly Draft[], snapshot: SessionSnapshot, ctx: TimelineContext, emitted: ReadonlySet<string>): void {
   const settled = [...snapshot.interactions].sort((a, b) => (a.resolution?.at ?? "").localeCompare(b.resolution?.at ?? ""));
   for (const interaction of settled) {
+    if (emitted.has(interaction.id)) continue;
     const receipt = receiptOf(interaction, ctx);
     const draft = drafts.findLast((d) => d.turns.has(interaction.turn));
-    if (receipt && draft) draft.turn.receipts = [...(draft.turn.receipts ?? []), receipt];
+    if (receipt && draft) draft.entries.push({ kind: "receipt", receipt });
   }
 }
 
@@ -332,9 +454,89 @@ function includeDialogTurns(done: ScreenTurn[], snapshot: SessionSnapshot, turns
   }
 }
 
+function pushCreations(draft: Draft, ids?: readonly string[]): void {
+  if (!ids?.length) return;
+  const createdSteps: ProcessItem[] = [];
+  addCreations(createdSteps, ids);
+  for (const s of createdSteps) draft.entries.push({ kind: "process", item: s });
+}
+
+function isSteeredInTurn(body: KnownItemBody, item: Item, current: ScreenTurn | undefined): body is Body<"user_message"> {
+  return body.type === "user_message" && body.delivery === "steer" && Boolean(current?.draft.turns.has(item.turn));
+}
+
+function turnStarter(
+  item: Item,
+  body: KnownItemBody,
+  current: ScreenTurn | undefined,
+  deps: { abpTurns: ReadonlyMap<string, AbpTurn>; work: Work | undefined; ctx: TimelineContext; sessionDevice: { device: string; deviceId?: string } },
+): Turn | undefined {
+  if (body.type === "user_message") return messageTurn(item, body, deps.ctx, deps.sessionDevice);
+  const source = deps.abpTurns.get(item.turn);
+  if (!source?.wake || current?.draft.turns.has(item.turn)) return undefined;
+  const wake = wakeLine(deps.work, source);
+  return wake ? { auto: true, wake, from: { kind: "you", ...deps.sessionDevice, at: source.started_at }, text: "" } : undefined;
+}
+
+interface TurnLoopDeps {
+  abpTurns: ReadonlyMap<string, AbpTurn>;
+  interactions: ReadonlyMap<string, Interaction>;
+  emittedInteractions: Set<string>;
+  created: ReadonlyMap<string, string[]>;
+  content: { session: string; epoch: number } | undefined;
+  work: Work | undefined;
+  waiting: ReturnType<typeof awaitingInteraction>;
+  ctx: TimelineContext;
+  sessionDevice: { device: string; deviceId?: string };
+  done: ScreenTurn[];
+}
+
+function appendTimelineItem(current: ScreenTurn | undefined, item: Item, deps: TurnLoopDeps): ScreenTurn | undefined {
+  const body = knownItemBody(item.body);
+  if (!body) return current;
+  if (current && isSteeredInTurn(body, item, current)) {
+    const steered = messageTurn(item, body, deps.ctx, deps.sessionDevice);
+    current.draft.entries.push({
+      kind: "user",
+      message: { id: item.id, from: steered.from, text: steered.text, ...(steered.attachments ? { attachments: steered.attachments } : {}) },
+    });
+    current.last = item;
+    return current;
+  }
+  const start = turnStarter(item, body, current, deps);
+  let active = current;
+  if (start) {
+    if (active) deps.done.push(active);
+    active = { draft: draftOf(start, item), last: item };
+  }
+  const command = agentCommandOf(body);
+  if (command) {
+    if (active?.draft.turn.command === command) return active;
+    if (active) deps.done.push(active);
+    deps.done.push({ draft: draftOf({ from: { kind: "you", ...deps.sessionDevice, at: item.created_at }, text: "", command }, item), last: item });
+    return undefined;
+  }
+  active ??= { draft: { ...draftOf({ from: { kind: "you", ...deps.sessionDevice, at: item.created_at }, text: "", auto: true }, item), turns: new Set() }, last: undefined };
+  active.draft.turns.add(item.turn);
+  const source = deps.content && { ...deps.content, item: item.id, rev: item.rev };
+  addItem(
+    active.draft,
+    body,
+    item,
+    { source, work: deps.work, waiting: deps.waiting, interactions: deps.interactions, emittedInteractions: deps.emittedInteractions, ctx: deps.ctx },
+    deps.ctx.streams?.[item.id],
+  );
+  pushCreations(active.draft, deps.created.get(item.id));
+  active.last = item;
+  return active;
+}
+
 /** The turns on screen: one per message sent, with what the agent did until the next. */
 function turnsOf(snapshot: SessionSnapshot, ctx: TimelineContext, card: Interaction | undefined, status?: SessionStatus) {
   const abpTurns = new Map(snapshot.turns.map((t) => [t.id, t]));
+  const interactions = new Map(snapshot.interactions.map((i) => [i.id, i]));
+  const openTurns = new Set(snapshot.interactions.filter((i) => interactionOpen(i.state)).map((i) => i.turn));
+  const emittedInteractions = new Set<string>();
   const visible = snapshot.items.filter((i) => !i.hidden).sort((a, b) => a.pos - b.pos);
   const created = createdAfter(visible, ctx.created);
   const session = scoped(ctx.hubId, snapshot.session.id);
@@ -342,55 +544,24 @@ function turnsOf(snapshot: SessionSnapshot, ctx: TimelineContext, card: Interact
   const work = sessionWork(snapshot, visible, card, created, { session, streams: ctx.streams, writable: ctx.writable ?? true });
   const items = visible.filter((i) => !i.parent && i.actor.kind !== "subagent");
   const waiting = awaitingInteraction(snapshot);
-  const working = currentStep(snapshot, items, waiting, status, ctx.launch);
+  const working = currentStep(snapshot, items, waiting, { status, launch: ctx.launch, streams: ctx.streams });
   const sessionDevice = hostDevice(snapshot, ctx);
   const done: ScreenTurn[] = [];
-  function startOf(item: Item, body: KnownItemBody, current: ScreenTurn | undefined): Turn | undefined {
-    if (body.type === "user_message") return messageTurn(item, body, ctx, sessionDevice);
-    const source = abpTurns.get(item.turn);
-    if (!source?.wake || current?.draft.turns.has(item.turn)) return;
-    const wake = wakeLine(work, source);
-    if (wake) return { auto: true, wake, from: { kind: "you", ...sessionDevice, at: source.started_at }, text: "" };
-  }
+  const deps: TurnLoopDeps = { abpTurns, interactions, emittedInteractions, created, content, work, waiting, ctx, sessionDevice, done };
   let current: ScreenTurn | undefined;
-  for (const item of items) {
-    const creations = created.get(item.id);
-    const body = knownItemBody(item.body);
-    if (!body) continue;
-    const start = startOf(item, body, current);
-    if (start) {
-      if (current) done.push(current);
-      current = { draft: draftOf(start, item), last: item };
-    }
-    const command = agentCommandOf(body);
-    if (command) {
-      // The /compact or /clear sent already drew the line; one the agent did on its own draws its own.
-      if (current?.draft.turn.command === command) continue;
-      if (current) done.push(current);
-      done.push({ draft: draftOf({ from: { kind: "you", ...sessionDevice, at: item.created_at }, text: "", command }, item), last: item });
-      current = undefined;
-      continue;
-    }
-    // What the agent did before any message on screen (it started on its own): a turn of its own.
-    current ??= { draft: { ...draftOf({ from: { kind: "you", ...sessionDevice, at: item.created_at }, text: "", auto: true }, item), turns: new Set() }, last: undefined };
-    current.draft.turns.add(item.turn);
-    const source = content && { ...content, item: item.id, rev: item.rev };
-    addItem(current.draft, body, item, { source, work, waiting, current: working?.item === item.id }, ctx.streams?.[item.id]);
-    addCreations(current.draft.steps, creations);
-    current.last = item;
-  }
+  for (const item of items) current = appendTimelineItem(current, item, deps);
   if (current) done.push(current);
   includeDialogTurns(done, snapshot, abpTurns, ctx);
   receiptsInto(
     done.map(({ draft }) => draft),
     snapshot,
     ctx,
+    emittedInteractions,
   );
-  // A turn on screen is running while the ABP turn of its last item is.
   return {
     working,
     work,
-    turns: done.map(({ draft, last }) => settle(draft, abpTurns.get(last?.turn ?? draft.abp), ctx, last)),
+    turns: done.map(({ draft, last }) => settle(draft, abpTurns.get(last?.turn ?? draft.abp), openTurns, ctx, last)),
     turnIds: done.map(({ draft }) => draft.abp),
   };
 }

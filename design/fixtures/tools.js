@@ -10,9 +10,10 @@ import { readToolField } from "./item-content.js";
 /** How many lines a long part shows before 「展开全部 N 行」. */
 export const PREVIEW_LINES = 20;
 
-/** @typedef {"think" | "read" | "run" | "edit" | "write" | "search" | "fetch" | "mcp" | "other" | "create"} Tool */
+/** @typedef {"think" | "read" | "run" | "edit" | "write" | "search" | "fetch" | "mcp" | "todo" | "other" | "create"} Tool */
 /** @typedef {{ path: string, from?: number, to?: number }} FileRange a file read, and which lines (all when absent) */
 /** @typedef {{ path: string, line: number, text: string }} Hit */
+/** @typedef {{ id?: string, text: string, status: string, activeText?: string }} TodoItem */
 /** @typedef {import("./diffs.js").Change} Change */
 /** @typedef {{ field: string, value: import("./item-content.js").Bounded }} OutputField */
 /** @typedef {{ pending?: OutputField[], partial?: boolean }} OutputState */
@@ -40,7 +41,9 @@ export const PREVIEW_LINES = 20;
  * @property {{ server: string, tool: string }} [mcp] mcp: which server and tool
  * @property {string} [name] other: the tool's own name
  * @property {string} [error] a failed call: the error, verbatim
+ * @property {TodoItem[]} [todos] todo: the step list snapshot written by this call
  * @property {string} [thinking] think: what the agent thought, in Markdown (components §6 “Thinking”)
+ * @property {boolean} [summary] think: true when `thinking` is a concise summary shown inline in the process stream
  * @property {string} [session] create: the session the agent started with `cove create` (components §6 “Creation”); the line names it, nothing opens under it
  */
 
@@ -50,6 +53,7 @@ export const PREVIEW_LINES = 20;
  *   | { kind: "file", path: string, lines: string[] }
  *   | { kind: "files", files: FileRange[] }
  *   | { kind: "matches", query: string, where?: string | undefined, hits: Hit[] }
+ *   | { kind: "todo", entries: TodoItem[] }
  *   | { kind: "input", entries: [string, string][] }
  *   | ({ kind: "output", lines: string[] } & OutputState)
  *   | { kind: "error", lines: string[] }
@@ -92,6 +96,10 @@ export function toolDetail(step, turn) {
       break;
     case "search":
       parts.push({ kind: "matches", query: step.query ?? "", where: step.where, hits: step.hits ?? [] });
+      break;
+    case "todo":
+      if (step.todos !== undefined) parts.push({ kind: "todo", entries: step.todos });
+      else if (step.output?.length || step.outputState) parts.push({ ...step.outputState, kind: "output", lines: step.output ?? [] });
       break;
     default: {
       if (step.input) parts.push({ kind: "input", entries: Object.entries(step.input).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]) });
