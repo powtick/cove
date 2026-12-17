@@ -30,7 +30,9 @@ MD_SHOWCASE = """((root) => { try {
     quote: !!md.querySelector('blockquote strong'),
     nested: nested ? getComputedStyle(nested).listStyleType : null,
     code: code.map((c) => ({ lang: c.dataset.lang ?? '', colored: c.querySelectorAll('pre span[style*="--shiki"]').length > 20 || c.querySelectorAll('pre span[style]').length > 20, copy: !!c.querySelector('.code-head button') })),
-    files: [...md.querySelectorAll('[data-file]')].map((f) => f.textContent.trim()),
+    files: [...md.querySelectorAll('a[data-file]')].map((f) => f.textContent.trim()),
+    inlineFiles: [...md.querySelectorAll('a[data-file]')].every((f) =>
+      f.textContent.trim() === f.dataset.file && getComputedStyle(f).textDecorationLine === 'underline' && !f.querySelector('img,svg')),
     image: (() => { const i = md.querySelector('img'); return i ? i.naturalWidth > 0 : false; })(),
     link: md.querySelector('a[href^="https://"]')?.textContent ?? null,
     hr: md.querySelectorAll('hr').length,
@@ -75,7 +77,8 @@ def showcase_ok(m, sizes, body):
         and m["code"][0]["colored"]
         and not m["code"][1]["colored"]
         and all(c["copy"] for c in m["code"])
-        and {"csv.ts", "cursor.ts", "export.test.ts", "export.md"} <= set(m["files"])
+        and {"src/export/csv.ts", "src/export/cursor.ts", "test/export.test.ts", "docs/export.md"} <= set(m["files"])
+        and m["inlineFiles"]
         and m["image"]
         and m["link"] == "Keyset Pagination"
         and m["hr"] == 1
@@ -88,12 +91,12 @@ async def desktop(browser, base: str, ok) -> None:
 
     # Q1 conversation body set like t3code, Markdown through an existing library (foundations §Type “Conversation body”): s04's summary is raw Markdown,
     # drawn as headings 20/18/16, body 15/25, two tables (narrow 4 columns, wide 11), a task list with two checked and two unchecked, quotes, a nested ordered list switching to letters,
-    # a ts code block highlighted with copy, one without a language with copy only, file paths as small blocks, images as thumbnails, links as body text; the screen holds no literal ** | > ](
+    # a ts code block highlighted with copy, one without a language with copy only, file paths as underlined text, images as thumbnails, links as body text; the screen holds no literal ** | > ](
     await pg.evaluate(f"{st}.openSession('s04')")
     await settled(pg)
     await until(pg, f"({HIGHLIGHTED})(document)")
     m = await pg.evaluate(f"{MD_SHOWCASE}(document.querySelector('main'))")
-    ok("Q1 desktop Markdown: headings 20/18/16, body 15/25, tables, tasks, quotes, nested lists, highlighted code with copy, file blocks, images, no literal markup on screen", showcase_ok(m, [20, 18, 16], "15px/25px"), m)
+    ok("Q1 desktop Markdown: headings 20/18/16, body 15/25, tables, tasks, quotes, nested lists, highlighted code with copy, inline file links, images, no literal markup on screen", showcase_ok(m, [20, 18, 16], "15px/25px"), m)
 
     # Q2 a wide table scrolls horizontally with numbers not wrapping: the 11-column table is wider than the body with a fade at the right; the narrow table doesn't scroll
     tables = await pg.evaluate(
