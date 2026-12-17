@@ -625,5 +625,6 @@
   "Previous": { "from": "card.prev" },
   "Or write your own": { "from": "card.writeOwn" },
   "This turn failed": { "from": "errors.turnFailed" },
-  "This turn failed: %@": "本轮执行失败：%@"
+  "This turn failed: %@": "本轮执行失败：%@",
+  "Couldn't continue: the process quit unexpectedly": { "from": "notify.agentExited" }
 }

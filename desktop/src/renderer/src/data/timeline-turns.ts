@@ -124,16 +124,17 @@ function sameError(a: SessionError, b: SessionError | undefined): boolean {
   return aMsg || bMsg ? aMsg === bMsg : a.code === b.code;
 }
 
-function turnFailedOf(abp: AbpTurn | undefined, terminal: boolean, reply: readonly Block[], tail: SessionError | undefined): SessionError | undefined {
+function turnFailedOf(abp: AbpTurn | undefined, terminal: boolean, reply: readonly Block[], tail: SessionError | undefined, isLast: boolean): SessionError | undefined {
   if (!terminal || abp?.status !== "failed") return undefined;
   if (reply.some((block) => "error" in block)) return undefined;
+  if (tail && !abp.error && isLast) return undefined;
   const err: SessionError = abp.error ? sessionErrorOf(abp.error) : { code: "", detail: [] };
   if (tail && sameError(err, tail)) return undefined;
   return err;
 }
 
-function settle(d: Draft, opts: { abp: AbpTurn | undefined; openTurns: ReadonlySet<string>; ctx: TimelineContext; lastItem: Item | undefined; tail: SessionError | undefined }): Turn {
-  const { abp, openTurns, ctx, lastItem, tail } = opts;
+function settle(d: Draft, opts: { abp: AbpTurn | undefined; openTurns: ReadonlySet<string>; ctx: TimelineContext; lastItem: Item | undefined; tail: SessionError | undefined; isLast: boolean }): Turn {
+  const { abp, openTurns, ctx, lastItem, tail, isLast } = opts;
   const terminal = isTurnTerminal(abp, d.turns, openTurns);
   if (d.thinking) {
     if (terminal && abp?.ended_at) d.thinking.step.ms = msBetween(d.thinking.at, abp.ended_at);
@@ -144,7 +145,7 @@ function settle(d: Draft, opts: { abp: AbpTurn | undefined; openTurns: ReadonlyS
   }
   const took = terminal ? turnDurationMs(abp, lastItem) : undefined;
   const { entries, steps, reply, receipts } = finalizeEntries(d.entries);
-  const turnFailed = turnFailedOf(abp, terminal, reply, tail);
+  const turnFailed = turnFailedOf(abp, terminal, reply, tail, isLast);
   return {
     ...d.turn,
     terminal,
@@ -448,7 +449,7 @@ export function turnsOf(snapshot: SessionSnapshot, ctx: TimelineContext, card: I
     asyncQuestions,
     abpTurns,
     openTurns,
-    turns: done.map(({ draft, last }) => settle(draft, { abp: abpTurns.get(last?.turn ?? draft.abp), openTurns, ctx, lastItem: last, tail })),
+    turns: done.map(({ draft, last }, i) => settle(draft, { abp: abpTurns.get(last?.turn ?? draft.abp), openTurns, ctx, lastItem: last, tail, isLast: i === done.length - 1 })),
     turnIds: done.map(({ draft }) => draft.abp),
   };
 }

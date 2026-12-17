@@ -55,13 +55,16 @@ extension SessionProjector {
 
         let tailShown =
             hasActiveTailError && !prelim.contains(where: { $0.showsError(name: tailName, message: tailMessage) })
-        return zip(snapshot.turns, prelim).map { abpTurn, projected in
+        let lastIndex = prelim.count - 1
+        return zip(snapshot.turns, prelim).enumerated().map { index, pair in
+            let (abpTurn, projected) = pair
             guard projected.isTerminal, projected.status == .failed,
                 !projected.items.contains(where: {
                     if case .error = $0 { return true }
                     return false
                 })
             else { return projected }
+            if tailShown, abpTurn.error == nil, index == lastIndex { return projected }
             let errName = abpTurn.error?.name ?? ""
             let errMessage = abpTurn.error?.message ?? ""
             if tailShown,

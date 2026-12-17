@@ -16,7 +16,7 @@ const DEFAULT_ERROR_PREFS = { error: true, sound: true };
 
 const tracker = (() => {
   const hubBridge = bridge()?.hub;
-  if (!hubBridge) return null;
+  if (!hubBridge || typeof hubBridge.showLocalNotice !== "function" || typeof hubBridge.withdrawLocalNotices !== "function") return null;
   return new LocalSendNoticeTracker({
     show: (notice) => hubBridge.showLocalNotice(notice),
     withdraw: (ids) => hubBridge.withdrawLocalNotices(ids),

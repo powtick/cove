@@ -210,7 +210,7 @@ async def connected_feed_errors(browser, base):
             assert await pg.locator('main [data-turn="0"] [data-copy-reply]').count() == 0, prompt
             assert await pg.locator('main [data-turn="0"] [data-error-card] button').count() == 1, prompt
             body_text = await pg.evaluate("document.body.innerText")
-            assert "usage_limit" not in body_text and QUOTA not in body_text, prompt
+            assert "usage_limit" not in body_text and QUOTA in body_text, prompt
             if command:
                 assert await pg.locator(f'main [data-turn="0"] [data-command="{command}"]').count() == 1, prompt
                 assert await pg.locator('main [data-turn="0"] [data-prompt]').count() == 0, prompt
@@ -275,7 +275,7 @@ async def error_placement(browser, base):
         assert await p.locator("main .conversation-error [data-error-card]").count() == 0
         assert await p.locator('main [data-turn="0"] [data-copy-reply]').count() == 0
         assert "usage_limit" not in await p.evaluate("document.body.innerText")
-        assert QUOTA not in await p.evaluate("document.body.innerText")
+        assert QUOTA in await p.evaluate("document.body.innerText")
         await click(p, 'main [data-turn="0"] [data-error-card] button[aria-expanded]')
         detail = await p.locator('main [data-turn="0"] [data-error-detail]').inner_text()
         assert detail.splitlines() == ["usage_limit", QUOTA], detail

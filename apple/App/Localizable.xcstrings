@@ -6322,6 +6322,16 @@
           }
         }
       }
+    },
+    "Couldn't continue: the process quit unexpectedly": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法继续：进程意外退出"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
