@@ -40,8 +40,24 @@ import {
   TurnPageSchema,
 } from "./types.js";
 
+// Refer to the named schemas so declaration emit never has to inline the entire event and session graphs.
+type BridgeSchemas = typeof STORE_LINK_SCHEMAS & {
+  readonly BridgeConfig: typeof BridgeConfigSchema;
+  readonly BridgeInput: typeof BridgeInputSchema;
+  readonly BridgeNotice: typeof BridgeNoticeSchema;
+  readonly BridgeOutput: typeof BridgeOutputSchema;
+  readonly FileCursor: typeof FileCursorSchema;
+  readonly HookRequest: typeof HookRequestSchema;
+  readonly SessionHead: typeof SessionHeadSchema;
+  readonly SessionSpec: typeof SessionSpecSchema;
+  readonly SummaryPage: typeof SummaryPageSchema;
+  readonly SummaryQuery: typeof SummaryQuerySchema;
+  readonly TerminalSpec: typeof TerminalSpecSchema;
+  readonly TurnPage: typeof TurnPageSchema;
+};
+
 /** Bridge-side data shared across languages, by name. */
-export const BRIDGE_SCHEMAS = {
+export const BRIDGE_SCHEMAS: BridgeSchemas = {
   BridgeConfig: BridgeConfigSchema,
   BridgeInput: BridgeInputSchema,
   BridgeNotice: BridgeNoticeSchema,
@@ -55,4 +71,4 @@ export const BRIDGE_SCHEMAS = {
   TerminalSpec: TerminalSpecSchema,
   TurnPage: TurnPageSchema,
   ...STORE_LINK_SCHEMAS,
-} as const;
+};
