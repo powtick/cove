@@ -10,6 +10,19 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-17
+
+### Fixed
+
+- Nodes release terminal connections on shutdown so an upgrade can restart the node while keeping
+  agent sessions alive. Reconnected sessions restore paste mode so Enter submits the message.
+- Cove waits for the full Codex prompt before pasting the first message so Codex can attach images
+  sent during startup.
+- When an agent starts or resumes, Cove keeps the first terminal output and waits for a busy agent
+  to become idle before sending queued messages.
+- On iPhone and iPad, failed and unconfirmed messages stay where you sent them. New replies and
+  the progress indicator appear below them.
+
 ## [0.1.4] - 2026-12-17
 
 ### Added
@@ -120,7 +133,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/powtick/cove/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/powtick/cove/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/powtick/cove/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/powtick/cove/compare/v0.1.1...v0.1.2
