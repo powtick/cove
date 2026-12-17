@@ -87,7 +87,7 @@ async def menus(browser, base):
     await escape()
     row = pg.locator("[data-row-key='b:mini/harbor/feat/export-csv']")
     await row.hover()
-    assert not await row.locator("[data-row-actions] button").count()
+    assert await row.locator("[data-row-actions] button").evaluate_all("bs=>bs.map(b=>b.ariaLabel)") == ["更多"]
     await row.click(button="right")
     await pg.get_by_role("menu").wait_for()
     await still(pg)

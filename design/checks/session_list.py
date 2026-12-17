@@ -215,6 +215,9 @@ async def desktop_fold_keys(browser, base):
         await pg.keyboard.press("ArrowDown")
     await cursor("ArrowDown", "s:s04")
     await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
+    # A worktree doesn't fold: → steps into its first session.
+    await cursor("ArrowRight", "s:s04")
+    await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
     await cursor("ArrowLeft", "g:mini/harbor")
     await pg.keyboard.press("Tab")
     assert await tree.evaluate("el => !el.contains(document.activeElement) && document.activeElement !== el")

@@ -265,7 +265,7 @@ export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowSta
         <Icon icon={row.primary ? GitBranch : GitFork} className="text-text3" />
         <MiddleText text={name} className="min-w-0 flex-1" tooltip={false} />
       </PlaceHint>
-      {hover && reachable && <HoverActions onNew={onNew} />}
+      {hover && <HoverActions onNew={reachable ? onNew : undefined} />}
     </div>
   );
 }

@@ -140,10 +140,9 @@ function openRow(row: NavRow | undefined, k: TreeKeys) {
   if (row.kind === "archive") {
     if (!row.open) k.setArchiveOpen(true);
     else if (rows[found + 1]?.kind === "archived") k.moveTo(found + 1);
-  } else if (foldable(row)) {
-    if (!row.expanded && !k.searching) k.setExpanded(row.key, true);
-    else if (rows[found + 1] && levelOf(rows[found + 1] as NavRow) > levelOf(row)) k.moveTo(found + 1);
-  }
+  } else if (foldable(row) && !row.expanded && !k.searching) k.setExpanded(row.key, true);
+  // An open row, or one that doesn't fold (a worktree): into its first row.
+  else if (rows[found + 1] && levelOf(rows[found + 1] as NavRow) > levelOf(row)) k.moveTo(found + 1);
 }
 
 /** ← folds an open row, and from a row inside one climbs to the row it is under. */

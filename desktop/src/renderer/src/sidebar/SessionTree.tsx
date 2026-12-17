@@ -72,9 +72,11 @@ export function SessionTree() {
     const place = sortableOf(nav, layout, row);
     if (!place || searching) return;
     const from = place.visible.indexOf(place.id);
+    // Only a step that moves records where the rows were: a stale record would replay on a later render.
+    if (from + by < 0 || from + by >= place.visible.length) return;
     settleFrom.current = rowTops(scrollRef.current);
-    if (!useLayout.getState().move(place.key, place.all, place.visible, from, from + by)) return;
-    setSaid(t("sidebar.moved", { name: nameOf(row, t), n: from + by + 1, count: place.visible.length }));
+    if (!useLayout.getState().move(place.key, place.all, place.visible, from, from + by)) settleFrom.current = null;
+    else setSaid(t("sidebar.moved", { name: nameOf(row, t), n: from + by + 1, count: place.visible.length }));
   };
 
   const keys: TreeKeys = { rows, stops, found, at: found >= 0 ? found : Math.min(lastIndex.current, rows.length - 1), cursor, searching, moveTo, activate, setExpanded, setArchiveOpen, step };

@@ -1007,7 +1007,7 @@ async def desktop(browser, base: str) -> None:
     both = ["更多", "新会话"]
     away = [("在此处新建会话", True), ("在此处打开终端", True)]
     ok(
-        "D79 list: hovering MacBook Pro's repository row and worktree row shows “…” and “New Session”, an offline repository only “…”, its worktrees nothing; “…” and right-click give the same menu;"
+        "D79 list: hovering MacBook Pro's repository row and worktree row shows “…” and “New Session”, an offline repository or worktree only “…”; “…” and right-click give the same menu;"
         "the worktree's “New Session” enters lantern · feat/plugin-api, the repository's enters harbor, the cursor at the prompt and nothing popping up; offline greys New Session, Open Terminal and Remove; a session row on hover has only “…”, and the menu's first "
         "item “New Session Here” enters lantern · feat/plugin-api with Codex",
         walked is None
@@ -1015,7 +1015,7 @@ async def desktop(browser, base: str) -> None:
         and hovered["b:mbp/lantern/feat/plugin-api"] == [["b:mbp/lantern/feat/plugin-api", both]]
         and hovered["s:s07"] == [["s:s07", ["更多"]]]
         and hovered["g:mini/harbor"] == [["g:mini/harbor", ["更多"]]]
-        and hovered["b:mini/harbor/feat/export-csv"] == []
+        and hovered["b:mini/harbor/feat/export-csv"] == [["b:mini/harbor/feat/export-csv", ["更多"]]]
         and via_more == via_right and [x["text"] for x in via_right[0]] == ["在此处新建会话", "在此处打开终端"]
         and branch_new[:2] == (["MacBook Pro", "lantern · feat/plugin-api"], "提示词") and branch_new[2].get("branch") == "mbp/lantern/feat/plugin-api" and branch_new[3] == 0
         and group_new == (["MacBook Pro", "harbor"], "提示词")
