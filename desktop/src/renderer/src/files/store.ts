@@ -208,19 +208,20 @@ function recordRead(id: string, path: string, head: Opened["head"]) {
 }
 
 /** Accept a tree entry or a link. An unreadable target leaves the current panel and draft alone. */
-export function openFile(id: string, path: string, at?: number): boolean {
+export function openFile(id: string, path: string, at?: number, anchor?: string): boolean {
   const s = sessionOf(id);
   if (!s || !reachable(id)) return false;
   const panel = panelOf(id);
   if (panel?.file?.path === path) {
     if (!panel.open) openPanel(id);
-    if (at) setFile(id, { at });
+    if (at) setFile(id, { at, mode: "source" });
+    else if (anchor) setFile(id, { anchor, mode: "preview" });
     return true;
   }
   if (remote) {
     leave(id, () => {
       if (!panel?.open) openFolders(id);
-      runDetached("files.open", remote.panel(id)?.open(path, at));
+      runDetached("files.open", remote.panel(id)?.open(path, at, anchor));
     });
     return true;
   }
@@ -242,6 +243,7 @@ export function openFile(id: string, path: string, at?: number): boolean {
         conflict: null,
         ...(got.binary ? { binary: got.binary } : {}),
         ...(at ? { at } : {}),
+        ...(anchor ? { anchor } : {}),
       },
     });
     recordRead(id, path, got.head);
@@ -252,9 +254,9 @@ export function openFile(id: string, path: string, at?: number): boolean {
 
 /**
  * A file named in the conversation (`src/retry.ts:12`, a path from the session's folder, from the home or from
- * the root): the panel opens on it, at that line.
+ * the root) or in a document (`base`: its folder): the panel opens on it, at that line or heading.
  */
-export async function openLink(id: string, link: string): Promise<boolean> {
+export async function openLink(id: string, link: string, base?: string): Promise<boolean> {
   const s = sessionOf(id);
   const root = rootOf(id);
   if (!s || !root || !reachable(id)) return false;
@@ -265,8 +267,49 @@ export async function openLink(id: string, link: string): Promise<boolean> {
     const detail = useStore.getState().detail;
     if (detail.kind !== "session" || detail.id !== id) return false;
   }
-  const target = linkedFile(link, root, home);
-  return !!target?.path && openFile(id, target.path, target.line);
+  const target = linkedFile(link, root, home, base);
+  return !!target?.path && openFile(id, target.path, target.line, target.anchor);
+}
+
+/** The largest picture a document may show from beside it (design/files.md §7). */
+const RELATED_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * A file a document uses (a Markdown picture, an HTML page's picture or style), read with the panel's own file
+ * operations and checked like any other: never a guess beside an attachment, never the network. Text for styles,
+ * a picture as data the page can show without loading anything.
+ */
+export async function relatedFile(id: string, path: string, as: "text" | "picture"): Promise<string | null> {
+  const s = sessionOf(id);
+  if (!s || !reachable(id)) return null;
+  if (!remote) return sampleFile(s.machine, path, as);
+  const ops = remote.panel(id)?.ops;
+  if (!ops) return null;
+  const got = await ops.read(path);
+  if (as === "text") return got.binary || got.page?.next ? null : (got.page?.text ?? null);
+  const blob = got.binary && "blob" in got.binary ? got.binary.blob : undefined;
+  if (!blob?.type.startsWith("image/") || blob.size > RELATED_MAX_BYTES) return null;
+  return dataUrl(blob);
+}
+
+function sampleFile(machine: string, path: string, as: "text" | "picture"): string | null {
+  const got = read(diskFor(machine), path);
+  if ("error" in got) return null;
+  if (as === "text") return got.binary ? null : (got.text ?? []).join("\n");
+  return got.binary?.mime.startsWith("image/") && got.binary.src ? got.binary.src : null;
+}
+
+function dataUrl(blob: Blob): Promise<string | null> {
+  return new Promise((done) => {
+    const reader = new FileReader();
+    reader.onload = () => done(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => done(null);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export function setView(id: string, change: Pick<Opened, "mode"> | Pick<Opened, "language">) {
+  setFile(id, change);
 }
 
 export function readMore(id: string) {

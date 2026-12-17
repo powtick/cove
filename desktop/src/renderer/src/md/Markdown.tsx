@@ -233,7 +233,9 @@ function TaskBox({ done }: { done: boolean }) {
  * trusted, and loading it by itself would send whatever its address carries to whoever serves it.
  */
 function Picture({ src, alt }: { src: string | undefined; alt: string }) {
+  const doc = useContext(LinksContext);
   const file = src && !INLINE_IMAGE.test(src) ? hrefPath(src) : null;
+  if (file && !file.startsWith("#") && doc?.picture) return <DocPicture link={file} alt={alt} load={doc.picture} />;
   if (file && !file.startsWith("#")) return <FileLink link={file}>{alt || src}</FileLink>;
   if (src && !INLINE_IMAGE.test(src)) {
     return (
@@ -243,4 +245,25 @@ function Picture({ src, alt }: { src: string | undefined; alt: string }) {
     );
   }
   return <ImagePreview name={alt} url={src} failed={!src} thumbnail={<img src={src} alt={alt} className="md-thumb" />} />;
+}
+
+/**
+ * A picture beside a document, read from the session's device through the file page (never the network): shown
+ * at its own size up to the column's width, tapped to view large. One that can't be read stays a link to its file.
+ */
+function DocPicture({ link, alt, load }: { link: string; alt: string; load: (src: string) => Promise<string | null> }) {
+  const [url, setUrl] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    load(link).then(
+      (got) => alive && setUrl(got),
+      () => alive && setUrl(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [link, load]);
+  if (url === null) return <FileLink link={link}>{alt || link}</FileLink>;
+  if (url === undefined) return <span className="md-doc-picture" data-loading="" aria-label={alt} role="img" />;
+  return <ImagePreview name={alt || link} url={url} failed={false} thumbnail={<img src={url} alt={alt} className="md-doc-picture" />} />;
 }

@@ -792,6 +792,63 @@
           "  });",
           "});"
         ]
+      },
+      "untracked": {
+        "docs/report.md": [
+          "# Weekly report",
+          "",
+          "Orders this week: **1,260**, up 12% on last week. Details by channel are in [the order export](../data/orders.csv); the retry logic is in `src/retry.ts:12`.",
+          "",
+          "## Contents",
+          "",
+          "- [Retries](#retries)",
+          "- [Flow](#flow)",
+          "- [Backoff chart](retries.md)",
+          "",
+          "## Retries",
+          "",
+          "| Attempt | Delay (ms) |",
+          "| --- | --- |",
+          "| 1 | 100 |",
+          "| 2 | 200 |",
+          "",
+          "![Backoff](backoff.png)",
+          "",
+          "## Flow",
+          "",
+          "```mermaid",
+          "flowchart LR",
+          "  hook[Webhook] --> queue[Queue] --> worker[Worker]",
+          "  worker -- retry --> queue",
+          "```",
+          "",
+          "```ts",
+          "export const maxDelay = 30_000;",
+          "```"
+        ],
+        "data/orders.csv": [
+          "channel,orders,revenue,note",
+          "Search,412,\"18,240\",steady",
+          "Feed,388,\"16,980\",\"up 20%, best week\"",
+          "Partners,236,\"9,410\",",
+          "Referral,224,\"8,760\",\"line one",
+          "line two\""
+        ],
+        "data/orders.tsv": ["channel\torders\trevenue", "Search\t412\t18240", "Feed\t388\t16980"],
+        "docs/flow.mmd": ["sequenceDiagram", "  participant W as Webhook", "  participant Q as Queue", "  W->>Q: enqueue(order)", "  Q-->>W: 202 Accepted"],
+        "site/report.html": [
+          "<!doctype html>",
+          "<html><head><title>Weekly report</title><link rel=\"stylesheet\" href=\"style.css\"></head>",
+          "<body>",
+          "<h1>Weekly report</h1>",
+          "<p>Orders: <strong>1,260</strong>. <a href=\"https://example.org/orders\">All orders</a></p>",
+          "<img src=\"../docs/backoff.png\" alt=\"Backoff\">",
+          "<img src=\"https://example.org/track.png\" alt=\"Remote\">",
+          "<script>document.body.dataset.ran = \"yes\";</script>",
+          "</body></html>"
+        ],
+        "site/style.css": ["body { font-family: system-ui; margin: 24px; }", "h1 { color: #1f62d0; }"],
+        "scripts/serve": ["#!/usr/bin/env python3", "import http.server", "", "http.server.test(port=8000)"]
       }
     }
   }

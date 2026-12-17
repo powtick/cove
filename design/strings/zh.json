@@ -1023,7 +1023,20 @@
       "D": "删除",
       "U": "未跟踪"
     },
-    "mention": "文件和文件夹"
+    "mention": "文件和文件夹",
+    "source": "源码",
+    "plainText": "纯文本",
+    "language": "语言",
+    "moreRows": "再显示 {n} 行",
+    "firstRows": "仅显示前 {n} 行",
+    "notJson": "这个文件不是有效的 JSON。",
+    "showSource": "显示源码",
+    "jsonItems": "{n} 项",
+    "jsonMore": "还有 {n} 项",
+    "fit": "适合",
+    "actualSize": "实际大小",
+    "zoomIn": "放大",
+    "zoomOut": "缩小"
   },
   "background": {
     "title": "后台",

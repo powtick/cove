@@ -13,7 +13,8 @@ Files are on the node, and clients connect only to the hub. Viewing and modifyin
 - **Phone**:
   - native preview with syntax highlighting;
   - tapping "Edit" switches to the system text view (UITextView), and tapping "Done" saves.
-- **Images, PDFs**: both clients use system preview.
+- **What the file page shows**: rendered views drawn by the client itself from what `fs/read` and `fs/download` return: Markdown, CSV and TSV tables, a JSON tree, pictures, PDF (Chromium's viewer on desktop, PDFKit on the phone), source colored by language, and HTML and Mermaid drawn in a sandbox that can reach nothing. Nothing is rendered on the node and no page is streamed; the rules are in [design/files.md §7](../../design/files.md#7-the-file-page).
+- **Opening elsewhere**: Quick Look, “Open” and download take a copy through the same download path as attachments ([design/files.md §8](../../design/files.md#8-attachments-and-opening-elsewhere)); the copy is never written back.
 - **Why these choices**:
   - CodeMirror 6 is the mainstream choice in comparable desktop products, supports per-need packaging and is small. Monaco is large and unusable on phones.
   - the phone does not run an editor inside a web view. The system text view comes with the input method, selection and find-and-replace; comparable products that let users edit files on a phone also use system text controls.
@@ -76,7 +77,7 @@ The operations below are registered in the `ops/` table, with a `_cove/` prefix 
 - **Text or binary**:
   - a null byte within the first 8 KB makes a file binary.
   - the phone shows invalid UTF-8 bytes in read-only text as replacement characters. Editable files are decoded strictly as UTF-8, and on failure editing is not entered, avoiding writing replacement characters back.
-  - binaries are not shown in the pane: images and PDFs use system preview, and the rest can only be downloaded.
+  - binaries are never shown as text: pictures and PDFs have their own views, and the rest show their name, kind and size with the open actions.
   - binaries always go through `fs/download`; content is not put in operation messages.
 - **Download relay**: the node uploads in chunks from a verified file descriptor, and the hub stages it outside the backup directory. A complete read that arrives before the first chunk can be relayed in real time; after it lands on disk, Range resume is supported. Download numbers expire and become void. Staging has concurrency slots and a per-file size limit, proactively reclaims on expiry, and the hub clears leftovers on restart.
 - **Desktop download** has the main process pop up the system save dialog. The renderer passes only the download number, domain, suggested file name and size. The main process fetches the file using that domain's credential over the pinned-public-key connection, streams it to a temporary file next to the target, and renames it only if the length matches.

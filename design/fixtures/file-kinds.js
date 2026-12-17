@@ -8,7 +8,6 @@
 /**
  * The languages the source view colors, by id, with the name the language menu shows. Names are the languages'
  * own and are not translated.
- * @type {Readonly<Record<string, string>>}
  */
 export const LANGUAGE_NAMES = Object.freeze({
   c: "C",
