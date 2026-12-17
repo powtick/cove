@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { type HubData, startHubData } from "../src/renderer/src/data/hub";
 import { useOpsState } from "../src/renderer/src/data/ops-state";
-import { isCloseConfirmed, nextDetail, nextDrawer, nextRemovals, reconcileClosings, withoutDomain } from "../src/renderer/src/data/retain";
+import { applyCloseReconcile, isCloseConfirmed, nextDetail, nextDrawer, nextRemovals, reconcileClosings, withoutDomain } from "../src/renderer/src/data/retain";
 import { EMPTY } from "../src/renderer/src/data/sync";
 import { scoped, snapshotOf } from "../src/renderer/src/data/view";
 import { enterDomain, switched } from "../src/renderer/src/domain-view";
@@ -288,6 +288,18 @@ describe("closing sessions waits for list confirmation", () => {
         domains: { ...afterReconnect.domains, [HUB_ID]: { ...entry, synced: { ...entry.synced, sessions: "listing" }, data: { ...entry.data, sessions: remainingSessions } } },
       };
       expect(isCloseConfirmed(removedListing, snapped(removedListing), firstId)).toBe(false);
+
+      // Reconciled "done" during a reset/listing leaves closing armed and applies atomically once live archived arrives.
+      const rearmed = { ...baseState, closing: { [firstId]: true as const } };
+      expect(applyCloseReconcile(rearmed, reconcileClosings(rearmed, removedListing, snapped(removedListing)))).toEqual({ closing: { [firstId]: true } });
+      expect(applyCloseReconcile(rearmed, reconcileClosings(rearmed, archivedHub, archivedSnap))).toEqual({
+        closing: {},
+        remembered: { [HUB_ID]: { detail: { kind: "empty" }, cursor: null, reader: null, archiveOpen: true } },
+        detail: { kind: "empty" },
+        page: "list",
+        reader: null,
+        cursor: null,
+      });
     } finally {
       runtime.stop();
     }

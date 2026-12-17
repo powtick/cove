@@ -4,7 +4,7 @@ import { closeSessionOnHub, interruptOnHub, renameSessionOnHub } from "./data/ac
 import { resumeSessionOnHub } from "./data/lists-state";
 import { live } from "./data/live";
 import { keep } from "./data/peers";
-import { isCloseConfirmed, reconcileClosings } from "./data/retain";
+import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data/retain";
 import { unscoped } from "./data/view";
 import { switched } from "./domain-view";
 import { entryBranch } from "./new-from";
@@ -326,23 +326,26 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
             isStillClosing: () => !!get().closing[id],
             onFailed: () => set((cur) => ({ closing: withoutClosing(cur.closing, id) })),
             onReconciledDone: () => {
-              const current = get();
-              const hub = live?.store.getState();
-              if (hub && isCloseConfirmed(hub, current.snap, id)) {
-                const patch = reconcileClosings({ ...current, closing: { ...current.closing, [id]: true } }, hub, current.snap);
-                set({
-                  closing: patch.closing,
-                  ...(patch.remembered === current.remembered ? {} : { remembered: patch.remembered }),
-                  ...(patch.detail === undefined ? {} : { detail: patch.detail, page: patch.page, reader: null }),
-                  ...(patch.cursor === undefined ? {} : { cursor: patch.cursor }),
-                });
-                return;
-              }
-              set((cur) => (cur.snap.sessions.some((x) => x.id === id) ? { closing: { ...cur.closing, [id]: true } } : cur));
+              set((current) => {
+                const hub = live?.store.getState();
+                if (hub && isCloseConfirmed(hub, current.snap, id)) {
+                  const patch = reconcileClosings({ ...current, closing: { ...current.closing, [id]: true } }, hub, current.snap);
+                  return applyCloseReconcile(current, patch);
+                }
+                // Keep closing armed even if the list is temporarily empty during a reset/relist.
+                return { closing: { ...current.closing, [id]: true } };
+              });
             },
           }).then((outcome) => {
             // Keep detail and selection until the session list confirms archiving (`data/screens.ts`).
-            if (outcome === "skipped") set((cur) => ({ closing: withoutClosing(cur.closing, id) }));
+            switch (outcome) {
+              case "accepted":
+              case "failed":
+              case "unknown":
+                return;
+              case "skipped":
+                set((cur) => ({ closing: withoutClosing(cur.closing, id) }));
+            }
           }),
         );
         record({ action: "close", session: id, machine });

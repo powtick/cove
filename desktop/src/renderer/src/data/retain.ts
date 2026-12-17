@@ -98,6 +98,15 @@ export function reconcileClosings(
   };
 }
 
+export function applyCloseReconcile(state: Pick<State, "remembered">, closed: CloseReconcile): Partial<Pick<State, "closing" | "remembered" | "detail" | "page" | "reader" | "cursor">> {
+  return {
+    closing: closed.closing,
+    ...(closed.remembered === state.remembered ? {} : { remembered: closed.remembered }),
+    ...(closed.detail === undefined ? {} : { detail: closed.detail, ...(closed.page === undefined ? {} : { page: closed.page }), reader: null }),
+    ...(closed.cursor === undefined ? {} : { cursor: closed.cursor }),
+  };
+}
+
 /** A revoked hub can be paired again. None of its old view, panels, or jump targets should reappear. */
 export function withoutDomain(state: Pick<State, "remembered" | "readers" | "receipts" | "expanded" | "trail" | "retraced" | "backTo" | "closing">, hubId: string) {
   const prefix = scoped(hubId, "");

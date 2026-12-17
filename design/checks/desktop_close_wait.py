@@ -42,8 +42,10 @@ SEED_SCRIPT = """async () => {
     's-a': makeSession('s-a', '接手 Cove 会话', '2026-12-17T10:00:00Z'),
     's-b': makeSession('s-b', 'Keep Open', '2026-12-17T10:01:00Z'),
     's-rev': makeSession('s-rev', 'Opposite Order', '2026-12-17T10:02:00Z'),
+    's-rev-ok': makeSession('s-rev-ok', 'Opposite Order Success', '2026-12-17T10:02:30Z'),
     's-err': makeSession('s-err', 'Refused Close', '2026-12-17T10:03:00Z'),
     's-unk': makeSession('s-unk', 'Unknown Close', '2026-12-17T10:04:00Z'),
+    's-unk-check': makeSession('s-unk-check', 'Unknown Checked During Reset', '2026-12-17T10:04:30Z'),
     's-other': makeSession('s-other', 'Other Session', '2026-12-17T10:05:00Z'),
     's-sw1': makeSession('s-sw1', 'Switch Away', '2026-12-17T10:06:00Z'),
     's-sw2': makeSession('s-sw2', 'Open New While Waiting', '2026-12-17T10:07:00Z'),
@@ -79,9 +81,19 @@ SEED_SCRIPT = """async () => {
   });
   const link = live.link('h-err');
   const origCmd = link.command.bind(link);
+  const origReq = link.request.bind(link);
   Object.defineProperty(link, 'ready', { get: () => true });
   const pending = {};
   const calls = [];
+  let pendingCheck = null;
+  link.request = async (method, params) => {
+    if (method === '_cove/request/get') {
+      return new Promise((resolve) => {
+        pendingCheck = (result = { state: 'done', op: 'session/close', result: {} }) => resolve(result);
+      });
+    }
+    return origReq(method, params);
+  };
   link.command = async (request, ...args) => {
     if (request.method !== 'session/close') return origCmd(request, ...args);
     const sid = request.params.session;
@@ -99,6 +111,21 @@ SEED_SCRIPT = """async () => {
       domains: {
         ...live.store.getState().domains,
         'h-err': { ...hd, data: { ...hd.data, sessions: { ...hd.data.sessions, [sid]: next } } },
+      },
+    });
+  };
+  const restoreArchived = (sid, title) => {
+    const hd = live.store.getState().domains['h-err'];
+    const base = makeSession(sid, title, ts);
+    const archived = { ...base, archived_at: ts, summary: { ...base.summary, archived_at: ts } };
+    live.store.setState({
+      domains: {
+        ...live.store.getState().domains,
+        'h-err': {
+          ...hd,
+          synced: { ...hd.synced, sessions: 'live' },
+          data: { ...hd.data, sessions: { ...hd.data.sessions, [sid]: archived } },
+        },
       },
     });
   };
@@ -121,7 +148,7 @@ SEED_SCRIPT = """async () => {
       glitches.push({ detail: s.detail, active: s.snap.sessions.map((x) => x.id) });
     }
   });
-  window.__closeTest = { useStore, useOpsState, CoveError, live, pending, calls, archive, setSync, glitches };
+  window.__closeTest = { useStore, useOpsState, CoveError, live, pending, calls, archive, restoreArchived, setSync, finishCheck: (res) => pendingCheck?.(res), glitches };
   useStore.getState().openSession('h-err/s-a');
 }"""
 
@@ -223,7 +250,7 @@ async def close_wait(browser, base):
         await pg.evaluate("window.__closeTest.useStore.getState().setModule('sessions')")
         await still(pg)
 
-        # 3. Opposite order: list archive arrives before session/close RPC settles, and late RPC failure does not leave a stale error.
+        # 3. Opposite order: list archive arrives before session/close RPC settles (both late failure and late success stay clean).
         await pg.evaluate("(() => { const st = window.__closeTest.useStore.getState(); st.openSession('h-err/s-rev'); st.close('h-err/s-rev'); })()")
         await still(pg)
         await pg.evaluate("window.__closeTest.archive('s-rev')")
@@ -234,6 +261,17 @@ async def close_wait(browser, base):
         await still(pg)
         v = await pg.evaluate(VIEW_EXPR)
         assert "h-err/s-rev" not in v["errors"] and "h-err/s-rev" not in v["unknowns"], v
+
+        await pg.evaluate("(() => { const st = window.__closeTest.useStore.getState(); st.openSession('h-err/s-rev-ok'); st.close('h-err/s-rev-ok'); })()")
+        await still(pg)
+        await pg.evaluate("window.__closeTest.archive('s-rev-ok')")
+        await still(pg)
+        v = await pg.evaluate(VIEW_EXPR)
+        assert v["detail"] == {"kind": "empty"} and v["closing"] == [] and "h-err/s-rev-ok" in v["archived"], v
+        await pg.evaluate("window.__closeTest.pending['s-rev-ok'].resolve()")
+        await still(pg)
+        v = await pg.evaluate(VIEW_EXPR)
+        assert v["detail"] == {"kind": "empty"} and v["closing"] == [] and "h-err/s-rev-ok" not in v["errors"], v
 
         # 4. Refused close keeps detail open with inline alert and allows retry via native menu command.
         await pg.evaluate("(() => { const st = window.__closeTest.useStore.getState(); st.openSession('h-err/s-err'); st.close('h-err/s-err'); })()")
@@ -268,6 +306,41 @@ async def close_wait(browser, base):
         await still(pg)
         v = await pg.evaluate(VIEW_EXPR)
         assert v["detail"] == {"kind": "empty"} and "h-err/s-unk" not in v["unknowns"], v
+
+        # 5b. M1: clicking "Check result" returning `done` while sessions are empty in reset/listing keeps closing armed until live archive arrives.
+        await pg.evaluate(
+            """() => {
+              const { live, useStore } = window.__closeTest;
+              const ts = '2026-12-17T10:04:30Z';
+              const hd = live.store.getState().domains['h-err'];
+              const s = {
+                device: 'd-1', created_by: { kind: 'device', device: 'd-1', client: 'c1' }, opened_at: ts,
+                worktree: { id: 'wt-1', path: '/tmp/cove', branch: 'main' },
+                summary: { id: 's-unk-check', title: 'Unknown Checked During Reset', agent: { id: 'codex', name: 'Codex', support: 'supported' }, workspace: { id: 'ws-1', name: 'cove', branch: 'main' }, created_at: ts, updated_at: ts, last_activity_at: ts, state: { presence: 'live', activity: 'idle', since: ts, fresh: true } },
+              };
+              live.store.setState({ domains: { ...live.store.getState().domains, 'h-err': { ...hd, synced: { ...hd.synced, sessions: 'live' }, data: { ...hd.data, sessions: { ...hd.data.sessions, 's-unk-check': s } } } } });
+              useStore.getState().openSession('h-err/s-unk-check');
+              useStore.getState().close('h-err/s-unk-check');
+            }"""
+        )
+        await still(pg)
+        await pg.evaluate("window.__closeTest.pending['s-unk-check'].reject(new window.__closeTest.CoveError('connection_lost'))")
+        await still(pg)
+        check_btn = pg.locator("[data-ops-unknown='h-err/s-unk-check'] button").first
+        await check_btn.click()
+        await still(pg)
+        # While `_cove/request/get` is in flight, sessions reset to listing/empty before the check resolves `done`.
+        await pg.evaluate("window.__closeTest.setSync('listing', true)")
+        await still(pg)
+        await pg.evaluate("window.__closeTest.finishCheck()")
+        await still(pg)
+        v = await pg.evaluate(VIEW_EXPR)
+        assert v["detail"]["id"] == "h-err/s-unk-check" and "h-err/s-unk-check" not in v["unknowns"] and v["closing"] == ["h-err/s-unk-check"], v
+        # Reconnect finishes with s-unk-check archived: must leave atomically instead of staying on the archived page.
+        await pg.evaluate("window.__closeTest.restoreArchived('s-unk-check', 'Unknown Checked During Reset')")
+        await still(pg)
+        v = await pg.evaluate(VIEW_EXPR)
+        assert v["detail"] == {"kind": "empty"} and v["cursor"] is None and v["closing"] == [] and "h-err/s-unk-check" in v["archived"], v
 
         # 6. Closing another session, switching sessions while waiting, and opening New Session while waiting.
         await pg.evaluate(

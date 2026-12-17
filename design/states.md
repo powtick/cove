@@ -21,6 +21,7 @@ Rules shared by both ends: where and how a problem is told, when a dialog is use
 | Can't reach the hub, device offline, domain unavailable | Bottom area (§2) | Retry |
 | Desktop failed to save a file | Only one row with a red icon and the reason under the file top bar, no dialog. On conflict reuse [the conflict prompt on the same row](files.md#2-file-panel-desktop) | On conflict, reload, overwrite anyway, or save as copy |
 | An action in a menu, settings, or devices failed (rename, delete, update, change avatar) | The row that started it, one sentence in place + Details | Retry |
+| Closing a session was refused or its outcome is unknown | The session stays open with its bottom-area error or “Check result” reconciliation notice; if “Check result” confirms completion while the session list is resetting or reconnecting, closing stays armed and leaves once the live list confirms archiving or removal | Check result / Retry |
 
 ## 2. Connection
 

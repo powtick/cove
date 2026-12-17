@@ -18,7 +18,7 @@ import { clock } from "./live";
 import { useNoticeCard } from "./notice-open";
 import { useOpsState } from "./ops-state";
 import { usePeers } from "./peers";
-import { nextDetail, nextDrawer, nextRemovals, reconcileClosings, withoutDomain } from "./retain";
+import { applyCloseReconcile, nextDetail, nextDrawer, nextRemovals, reconcileClosings, withoutDomain } from "./retain";
 import { loadNotifyPrefsOnHub } from "./settings-web";
 import { watchRounds } from "./update-rounds";
 import { localDevices, settingsOf, snapshotOf, unscoped } from "./view";
@@ -71,11 +71,6 @@ function initialDomainView(domain: string | null, hub: HubData, snap: ReturnType
   return isEmpty ? viewOfDomain(snap, domain) : undefined;
 }
 
-function detailPatchOf(closed: ReturnType<typeof reconcileClosings>, detail: ReturnType<typeof nextDetail>) {
-  if (closed.detail !== undefined) return { detail: closed.detail, ...(closed.page === undefined ? {} : { page: closed.page }), reader: null };
-  return detail === undefined ? {} : { detail, reader: null };
-}
-
 function show(hub: HubData, timeZone: string, seen: Set<string>): void {
   const snap = snapshotOf(hub, new Date().toISOString(), timeZone, extraArchivedOf());
   const unknownCloses = unknownCloseIds();
@@ -88,20 +83,18 @@ function show(hub: HubData, timeZone: string, seen: Set<string>): void {
     const base = {
       snap,
       removals: nextRemovals(s.removals, snap.projects),
-      closing: closed.closing,
       first: hub.started && hub.order.length === 0,
     };
-    if (s.domain !== domain) return { ...base, ...enterDomain(snap, domain, closed.remembered) };
-    const detail = closed.detail ?? nextDetail(s.detail, hub, snap);
+    if (s.domain !== domain) return { ...base, closing: closed.closing, ...enterDomain(snap, domain, closed.remembered) };
+    const fallbackDetail = closed.detail === undefined ? nextDetail(s.detail, hub, snap) : undefined;
     // The first view may have been selected before either cached list or subscription was ready.
     const initial = initialDomainView(domain, hub, snap, seen, s.detail.kind === "empty");
     return {
       ...base,
-      ...(closed.remembered === s.remembered ? {} : { remembered: closed.remembered }),
+      ...applyCloseReconcile(s, closed),
       ...initial,
       drawer: nextDrawer(s.drawer, hub),
-      ...detailPatchOf(closed, detail),
-      ...(closed.cursor === undefined ? {} : { cursor: closed.cursor }),
+      ...(fallbackDetail === undefined ? {} : { detail: fallbackDetail, reader: null }),
     };
   });
   for (const key of settledUnknowns) useOpsState.getState().clearUnknown(key);
