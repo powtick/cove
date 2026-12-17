@@ -12,16 +12,13 @@ extension DomainModel {
         }
     }
 
-    /// What the session list reads from this domain: its devices with a node (and any a project names), and its
-    /// projects in the hub's order with their primary checkout (design/components.md §1).
+    /// What the session list reads from this domain: its devices with a node (and any a project names) in the hub's
+    /// order (`device/list`, by id, so a rename moves nothing), and its projects in the hub's order with their
+    /// primary checkout (design/components.md §1).
     var navigationSource: NavigationSource {
         let workspaces = orderedWorkspaces
         let named = Set(workspaces.map(\.device))
-        let nodes = devices.values.filter { $0.node != nil || named.contains($0.id) }
-            .sorted {
-                let order = $0.name.localizedStandardCompare($1.name)
-                return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
-            }
+        let nodes = devices.values.filter { $0.node != nil || named.contains($0.id) }.sorted { $0.id < $1.id }
         var infos = nodes.map { device in
             NavigationSource.DeviceInfo(
                 id: device.id, name: device.name,

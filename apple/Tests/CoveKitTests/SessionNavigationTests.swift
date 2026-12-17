@@ -141,6 +141,19 @@ struct SessionNavigationTests {
         )
     }
 
+    @MainActor @Test func devicesKeepTheHubsOrderWhateverTheirNames() async throws {
+        let h = try await MenuHarness.connected()
+        func listed() -> [String] { h.coordinator.appStore.navigationSources.first?.devices.map(\.id) ?? [] }
+        let before = listed()
+        #expect(before.count > 1 && before == before.sorted())
+        var renamed = h.server.fixture.devices
+        renamed.sort { $0.id < $1.id }
+        // Names now sort the other way round.
+        for index in renamed.indices { renamed[index].name = String(repeating: "z", count: renamed.count - index) }
+        h.domain.replaceDevices(renamed, cursor: nil)
+        #expect(listed() == before, "a rename moves no device")
+    }
+
     @Test func aPlainTerminalIsNoConversationButItsSheetHasIt() {
         let shell = "shell"
         let tree = SessionTreeBuilder.build(
