@@ -45,7 +45,7 @@ After a download or signature failure, run the install command again with the sa
 
 ## Node system service
 
-This directory holds the system user service templates and install/uninstall scripts for `cove node`. Agents' terminals are held by herdr-core (`hc`) on the computer, outside the node service's process group, so stopping, starting or upgrading `cove node` does not affect running sessions (see [terminals.md](../docs/architecture/terminals.md)).
+This directory holds the system user service templates and install/uninstall scripts for `cove node` on macOS and Linux; Windows uses a per-user logon task managed by the binary itself. Agents' terminals are held by herdr-core (`hc`) on the computer, outside the node service's process group, so stopping, starting or upgrading `cove node` does not affect running sessions (see [terminals.md](../docs/architecture/terminals.md)).
 
 The binary bundles these scripts. `cove node service install [--node-dir <directory>] [--no-start]` installs and enables the service, and `--no-start` only installs the files. `cove node service uninstall [--node-dir <directory>]` unregisters the service and cleans up managed hooks and skills, keeping local data. Both commands prefer `--node-dir`, then read `COVE_NODE_DIR`, and default to `~/.cove/node`.
 
@@ -75,6 +75,15 @@ The binary bundles these scripts. `cove node service install [--node-dir <direct
   ```sh
   ./deploy/linux/uninstall.sh
   ```
+
+## Windows (logon task)
+
+There are no Windows release binaries or install scripts yet. On Windows x64 run a built `cove.exe` directly:
+
+- `cove node service install [--node-dir <dir>] [--no-start]` writes `<node dir>\service.ps1` and registers a per-user Task Scheduler task named `Cove Node <hash>` that runs it hidden at logon with `HOME`, `CODEX_HOME` and `COVE_NODE_DIR` set, restarts on failure after one minute and appends output to `<node dir>\logs\node.log`. It needs no administrator rights; `--no-start` only registers the task.
+- `cove node service uninstall [--node-dir <dir>]` ends and deletes the task, removes `service.ps1` and aligns the managed hooks and skills, keeping the node directory.
+- `cove node service install` expects `hc` to be installed already (`%LOCALAPPDATA%\Programs\herdr-core\hc.exe` or on `PATH`); when the first connection fails the node runs `hc server start`. No hc service check runs on Windows.
+- Local CLI and hooks use a named pipe named from the node directory; `.cove\hook.json` names a non-default node directory for hooks without `COVE_NODE_DIR`. Self-update is refused with `update_unsupported`.
 
 ## Terminal manager (hc)
 

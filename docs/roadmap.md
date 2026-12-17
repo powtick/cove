@@ -28,6 +28,7 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 - **On-device acceptance** on desktop and iPhone with Claude Code, Codex and Antigravity: the basic conversation flows, long histories, iOS backgrounding and attachments end to end; push notifications (mark size and position, banner height); agents working together on a real hub; two domains (one list across both, topologies, node join, "Update all", cross-domain notifications, colliding ids, leaving a domain); background work with all three agents; restarts with a real herdr-core.
 - **On-device client update acceptance**: verify Mac in-app updates end to end after shipping a release with the updater (download, verify, restart, DMG read-only prompt, `mac=false` release with no offer) and verify TestFlight builds on iPhone opening TestFlight from Settings → About and the pairing version gate.
 - **Model providers with real accounts**: switch from a subscription to a third-party provider and back, check the permission mode shown after both resumes, and check that the success row appears once and failure reasons survive a device switch or restart.
+- **Windows node acceptance**: end-to-end on a real Windows machine with hc: join a domain, launch Claude Code, Codex and agy, global hooks and hand-started agent adoption, service install/uninstall; decide whether Windows release binaries, an installer and in-place self-update ship.
 - **Restore from backup.**
 - **Device info** shows each agent's hook and skill state, including name conflicts.
 - **Design follow-ups**:

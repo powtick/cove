@@ -35,7 +35,8 @@ The macOS directory chooser requests the relevant system file access only when t
 - **Can modify**: files inside the home directory can be modified; outside the home directory they are read-only.
 - **Delete**: files deleted in the pane go to the trash, not deleted outright.
   - macOS moves them to the system trash;
-  - Linux follows the freedesktop specification and uses `~/.local/share/Trash`.
+  - Linux follows the freedesktop specification and uses `~/.local/share/Trash`;
+  - Windows sends files and directories to the Recycle Bin through PowerShell (`Microsoft.VisualBasic.FileIO.FileSystem`).
 - **Never openable**: the locations below cannot be listed, read or written, and always return `path_denied`.
 
   | What | macOS | Linux |

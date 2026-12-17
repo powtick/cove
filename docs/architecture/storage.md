@@ -19,7 +19,7 @@ The ABP engine and adapters on the node translate raw agent output into the unif
 
 ## Node-local files
 
-The node has no database; everything lives in `~/.cove/node/` (directory 0700, files 0600). JSON files all carry `"format": 1`, and writes go to a temporary file first then rename.
+The node has no database; everything lives in `~/.cove/node/` (directory 0700, files 0600; on Windows the modes are not applied). JSON files all carry `"format": 1`, and writes go to a temporary file first then rename. Local IPC uses `cli.sock` on Unix and a named pipe named from the node directory on Windows; the hook discovery link `.cove/hook.sock` is replaced there by `.cove/hook.json`.
 
 | File | Content | Written by | Milestone |
 |---|---|---|---|
