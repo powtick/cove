@@ -151,19 +151,26 @@ struct ChatTurnView: View {
         let hasQuestions = !message.questions.isEmpty
         if let state {
             HStack(spacing: CoveTheme.Space.tight) {
-                Image(systemName: state == .answered ? "checkmark" : "clock")
-                    .font(CoveTheme.Typography.footnote)
-                Text(
-                    state == .queued
-                        ? (hasQuestions ? String(localized: "Answer queued") : String(localized: "Reply queued"))
-                        : state == .sending
-                            ? String(localized: "Sending answer")
-                            : (hasQuestions ? String(localized: "Answered") : String(localized: "Replied"))
+                Image(
+                    systemName: state == .answered
+                        ? "checkmark" : state == .sending || state == .queued ? "clock" : "exclamationmark.circle"
                 )
+                .font(CoveTheme.Typography.footnote)
+                Group {
+                    switch state {
+                    case .queued:
+                        Text(hasQuestions ? String(localized: "Answer queued") : String(localized: "Reply queued"))
+                    case .sending: Text("Sending answer")
+                    case .answered: Text(hasQuestions ? String(localized: "Answered") : String(localized: "Replied"))
+                    case .unconfirmed: Text("Delivery unconfirmed")
+                    case .failed, .retryInQueue: Text("Couldn't send answer")
+                    }
+                }
                 .font(CoveTheme.Typography.footnote)
             }
             .foregroundStyle(CoveTheme.Colors.text3)
-        } else if !hasQuestions, let onReplyAsync {
+        }
+        if state?.allowsReply != false, !hasQuestions, let onReplyAsync {
             Button {
                 onReplyAsync(message)
             } label: {
@@ -174,7 +181,7 @@ struct ChatTurnView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.cove)
-        } else if hasQuestions, isAsyncDismissed(message.itemID), let onReopenAsync {
+        } else if state?.allowsReply != false, hasQuestions, isAsyncDismissed(message.itemID), let onReopenAsync {
             Button {
                 onReopenAsync(message.itemID)
             } label: {

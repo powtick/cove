@@ -27,6 +27,11 @@ public enum TimelineAsyncReplyState: String, Hashable, Sendable {
     case queued
     case sending
     case answered
+    case unconfirmed
+    case failed
+    case retryInQueue
+
+    public var allowsReply: Bool { self == .failed }
 }
 
 /// Non-blocking async agent message (`delivery == "async"`), with optional structured questions.

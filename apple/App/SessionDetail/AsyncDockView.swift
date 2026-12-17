@@ -68,10 +68,13 @@ private struct AsyncReplyCardView: View {
                 .foregroundStyle(CoveTheme.Colors.text2)
                 .lineLimit(2)
 
-            if model.asyncErrors[target.itemID] != nil {
-                Text("Couldn't send answer")
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.err)
+            if let error = model.asyncErrors[target.itemID] {
+                Text(
+                    error == "unconfirmed"
+                        ? String(localized: "Delivery unconfirmed") : String(localized: "Couldn't send answer")
+                )
+                .font(CoveTheme.Typography.footnote)
+                .foregroundStyle(CoveTheme.Colors.err)
             }
 
             Divider().overlay(CoveTheme.Colors.hair)
@@ -292,10 +295,13 @@ private struct AsyncQuestionCardView: View {
                 }
             }
 
-            if model.asyncErrors[message.itemID] != nil {
-                Text("Couldn't send answer")
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.err)
+            if let error = model.asyncErrors[message.itemID] {
+                Text(
+                    error == "unconfirmed"
+                        ? String(localized: "Delivery unconfirmed") : String(localized: "Couldn't send answer")
+                )
+                .font(CoveTheme.Typography.footnote)
+                .foregroundStyle(CoveTheme.Colors.err)
             }
 
             HStack(spacing: CoveTheme.Space.s1) {

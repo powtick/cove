@@ -16,7 +16,7 @@ extension SessionProjector {
         return target
     }
 
-    /// Authoritative reply states from snapshot user messages (answered) and non-failed pending inputs (queued/sending).
+    /// A delivered message wins even if a pending input still appears in the same snapshot.
     static func projectAsyncReplyStates(snapshot: SessionSnapshot?) -> [String: TimelineAsyncReplyState] {
         guard let snapshot else { return [:] }
         var states: [String: TimelineAsyncReplyState] = [:]
@@ -30,7 +30,9 @@ extension SessionProjector {
             case .delivered: states[target] = .answered
             case .queued: states[target] = .queued
             case .sending: states[target] = .sending
-            default: break
+            case .failed: states[target] = input.retryable == true ? .retryInQueue : .failed
+            case .cancelled: states[target] = .failed
+            default: states[target] = .unconfirmed
             }
         }
         return states

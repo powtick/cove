@@ -166,6 +166,101 @@ struct AsyncMessageTests {
         #expect(detail.asyncReplyState(for: item) == .queued)
     }
 
+    @Test @MainActor func aFailedSteerRestoresTheQuestionWithoutLosingDrafts() async {
+        let harness = await DetailHarness.connected()
+        let detail = harness.detail
+        let id = "async:q"
+        let pending = detail.nextAsyncInputID(for: id)
+        let draft = AsyncQuestionDraft(answers: [.init(selected: 1, text: "keep me")])
+        detail.asyncQuestions = [.init(itemID: id, text: "Where?", questions: [.init(title: "Where?")])]
+        detail.asyncQuestionDrafts[id] = draft
+        detail.draftText = "unrelated message"
+        #expect(detail.receiveAsyncReply(InputReceipt(inputID: pending, state: .sending, replayed: false), for: id))
+        #expect(detail.activeAsyncQuestion == nil)
+        detail.reconcileAsyncReplies([id: .sending])
+        #expect(detail.localAsyncReceipts[id] == nil)
+        let failed = PendingInput(
+            id: pending, rev: 2, kind: .steer, parts: [.text("A")], state: .failed,
+            createdAt: Self.ts, updatedAt: Self.ts, ext: SessionProjector.asyncReplyExt(itemID: id))
+        await detail.handleEvent(.abpEvent(.inputClosed(session: detail.sessionID, input: failed)))
+        #expect(detail.activeAsyncQuestion?.itemID == id)
+        #expect(detail.asyncErrors[id] != nil)
+        #expect(detail.asyncQuestionDrafts[id] == draft)
+        #expect(detail.nextAsyncInputID(for: id) == "async-retry:1:async:q")
+        // A late response and a duplicate event cannot overwrite the failure or advance the attempt.
+        #expect(!detail.receiveAsyncReply(InputReceipt(inputID: pending, state: .sending, replayed: true), for: id))
+        detail.closeAsyncInput(pending, for: id, cancelled: false)
+        #expect(detail.nextAsyncInputID(for: id) == "async-retry:1:async:q")
+        #expect(await detail.sendAsyncReply(to: id, text: "edited answer"))
+        #expect(await harness.server.promptInputIDs == ["async-retry:1:async:q"])
+        #expect(detail.asyncQuestionDrafts[id] == nil)
+        #expect(detail.draftText == "unrelated message")
+    }
+
+    @Test @MainActor func replayedNonDeliveryPreservesDraftAndOnlyFinalOutcomesAdvanceTheID() async {
+        let detail = await DetailHarness.connected(subscribe: false).detail
+        for state: InputState in [.unknown, .cancelled, .failed] {
+            let id = state.rawValue
+            detail.asyncReplyDrafts[id] = "my reply"
+            let inputID = detail.nextAsyncInputID(for: id)
+            #expect(!detail.receiveAsyncReply(InputReceipt(inputID: inputID, state: state, replayed: true), for: id))
+            #expect(detail.asyncReplyDrafts[id] == "my reply")
+            #expect(detail.canAnswerAsync(id) == (state != .unknown))
+            if state == .unknown {
+                #expect(detail.localAsyncReceipts[id] == .unconfirmed)
+                #expect(detail.nextAsyncInputID(for: id) == inputID)
+            } else {
+                #expect(detail.nextAsyncInputID(for: id) == "async-retry:1:" + id)
+            }
+        }
+        #expect(SessionDetailModel.isAsyncDeliveryUncertain(CoveCallError.timedOut))
+        #expect(SessionDetailModel.isAsyncDeliveryUncertain(CoveCallError.disconnected))
+    }
+
+    @Test @MainActor func aQueueFailureOrUnknownDeliveryReplacesLocalSendingAndWaitsForDelivery() async {
+        let detail = await DetailHarness.connected(subscribe: false).detail
+        let id = "async-1"
+        let inputID = detail.nextAsyncInputID(for: id)
+        var snapshot = baseSnapshot()
+        detail.asyncReplyDrafts[id] = "not lost"
+        #expect(detail.receiveAsyncReply(InputReceipt(inputID: inputID, state: .queued, replayed: false), for: id))
+        let ext = SessionProjector.asyncReplyExt(itemID: id)
+        snapshot.inputs = [
+            PendingInput(
+                id: inputID, rev: 2, kind: .prompt, parts: [.text("not lost")], state: .failed, retryable: true,
+                createdAt: Self.ts, updatedAt: Self.ts, ext: ext)
+        ]
+        detail.reconcileAsyncReplies(project(snapshot).asyncReplies)
+        #expect(detail.syncedAsyncReceipts[id] == .retryInQueue)
+        #expect(detail.localAsyncReceipts[id] == nil)
+        #expect(!detail.canAnswerAsync(id))
+        snapshot.inputs[0].state = .unknown
+        snapshot.inputs[0].retryable = nil
+        detail.reconcileAsyncReplies(project(snapshot).asyncReplies)
+        #expect(detail.syncedAsyncReceipts[id] == .unconfirmed)
+        #expect(detail.asyncReplyDrafts[id] == "not lost")
+        #expect(detail.nextAsyncInputID(for: id) == inputID)
+        snapshot.items[0].ext = ext
+        detail.reconcileAsyncReplies(project(snapshot).asyncReplies)
+        #expect(detail.syncedAsyncReceipts[id] == .answered)
+        #expect(detail.asyncReplyDrafts[id] == nil)
+        #expect(!detail.canAnswerAsync(id))
+    }
+
+    @Test func aRacingSteerAndPromptUseOnlyTheExistingReceiptForThisQuestion() throws {
+        let id = "async-2"
+        let inputID = SessionDetailModel.asyncInputID(for: id)
+        let existing = InputReceipt(
+            inputID: inputID, state: .queued, replayed: true, ext: SessionProjector.asyncReplyExt(itemID: id))
+        let error = CoveCallError.rpc(
+            CoveRPCError(
+                code: -32000, message: "different kind", data: .init(name: "idempotency_mismatch", retryable: false),
+                rawData: .object(["current": try JSONValue(encoding: existing)])))
+        #expect(SessionDetailModel.existingAsyncReceipt(error, id: inputID, target: id) == existing)
+        #expect(SessionDetailModel.existingAsyncReceipt(error, id: "another-attempt", target: id) == nil)
+        #expect(SessionDetailModel.existingAsyncReceipt(error, id: inputID, target: "another-question") == nil)
+    }
+
     @Test func steerFallsBackOnlyIfTheBridgeDidNotAcceptTheInput() {
         func rejection(_ name: String) -> CoveCallError {
             .rpc(CoveRPCError(code: -32000, message: name, data: .init(name: name, retryable: false)))

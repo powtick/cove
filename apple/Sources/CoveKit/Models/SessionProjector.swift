@@ -8,6 +8,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
     public let sendingMessages: [SendingMessageProjection]
     public let pendingCard: PendingInteractionCard?
     public let stepChecklist: StepChecklistProjection?
+    let asyncReplies: [String: TimelineAsyncReplyState]
     public let asyncQuestions: [TimelineAsyncMessage]
     public let queuedInputs: [QueuedInputProjection]
     public let hasMoreBefore: Bool
@@ -21,6 +22,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
         sendingMessages: [SendingMessageProjection] = [],
         pendingCard: PendingInteractionCard?,
         stepChecklist: StepChecklistProjection? = nil,
+        asyncReplies: [String: TimelineAsyncReplyState] = [:],
         asyncQuestions: [TimelineAsyncMessage] = [],
         queuedInputs: [QueuedInputProjection],
         hasMoreBefore: Bool,
@@ -33,6 +35,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
         self.sendingMessages = sendingMessages
         self.pendingCard = pendingCard
         self.stepChecklist = stepChecklist
+        self.asyncReplies = asyncReplies
         self.asyncQuestions = asyncQuestions
         self.queuedInputs = queuedInputs
         self.hasMoreBefore = hasMoreBefore
@@ -131,7 +134,7 @@ public enum SessionProjector {
         let asyncQuestions: [TimelineAsyncMessage] = turns.flatMap { turn in
             turn.items.compactMap { item -> TimelineAsyncMessage? in
                 guard case .asyncMessage(let message, _) = item,
-                    !message.questions.isEmpty, message.replyState == nil
+                    !message.questions.isEmpty, message.replyState?.allowsReply != false
                 else { return nil }
                 return message
             }
@@ -143,6 +146,7 @@ public enum SessionProjector {
             sendingMessages: sendingMessages,
             pendingCard: pendingCard,
             stepChecklist: stepChecklist,
+            asyncReplies: asyncReplies,
             asyncQuestions: asyncQuestions,
             queuedInputs: queuedInputs,
             hasMoreBefore: snapshot?.hasMoreBefore ?? false,

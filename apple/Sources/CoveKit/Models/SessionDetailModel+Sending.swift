@@ -314,12 +314,12 @@ extension SessionDetailModel {
     public func sendAsyncReply(to itemID: String, text: String) async -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, header.canComposePrompt, visibleComposerBlock == nil else { return false }
-        guard !submittingAsyncItems.contains(itemID), localAsyncReceipts[itemID] == nil else { return false }
+        guard !submittingAsyncItems.contains(itemID), canAnswerAsync(itemID) else { return false }
         submittingAsyncItems.insert(itemID)
         asyncErrors[itemID] = nil
         defer { submittingAsyncItems.remove(itemID) }
 
-        let inputID = Self.asyncInputID(for: itemID)
+        let inputID = nextAsyncInputID(for: itemID)
         let parts: [InputPart] = [.text(trimmed)]
         let ext = SessionProjector.asyncReplyExt(itemID: itemID)
         let promptCommand = Command.sessionPrompt(
@@ -339,25 +339,25 @@ extension SessionDetailModel {
             } else {
                 receipt = try await client.callABP(promptCommand)
             }
-            switch receipt.state {
-            case .failed, .cancelled:
-                asyncErrors[itemID] = receipt.state.rawValue
-                return false
-            case .queued:
-                localAsyncReceipts[itemID] = .queued
-            case .delivered:
-                localAsyncReceipts[itemID] = .answered
-            default:
-                localAsyncReceipts[itemID] = .sending
-            }
-            asyncReplyDrafts[itemID] = nil
-            asyncQuestionDrafts[itemID] = nil
-            if asyncReplyTarget?.itemID == itemID { asyncReplyTarget = nil }
             await refreshFromClient()
-            return true
+            return receiveAsyncReply(receipt, for: itemID)
         } catch {
-            asyncErrors[itemID] = error.localizedDescription
+            await refreshFromClient()
+            if let receipt = Self.existingAsyncReceipt(error, id: inputID, target: itemID) {
+                return receiveAsyncReply(receipt, for: itemID)
+            }
+            guard inputID == nextAsyncInputID(for: itemID), canAnswerAsync(itemID) else { return false }
+            asyncErrors[itemID] = Self.isAsyncDeliveryUncertain(error) ? "unconfirmed" : error.localizedDescription
             return false
+        }
+    }
+
+    nonisolated static func isAsyncDeliveryUncertain(_ error: any Error) -> Bool {
+        guard let error = error as? CoveCallError else { return false }
+        switch error {
+        case .timedOut, .disconnected, .decodingFailed: return true
+        case .rpc(let rpc): return ["result_unknown", "idempotency_mismatch", "timed_out"].contains(rpc.name ?? "")
+        default: return false
         }
     }
 

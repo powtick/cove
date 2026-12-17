@@ -73,6 +73,8 @@ public final class SessionDetailModel: AttachmentComposer {
     public var dismissedAsyncQuestions: Set<String> = []
     public internal(set) var submittingAsyncItems: Set<String> = []
     public internal(set) var asyncErrors: [String: String] = [:]
+    var asyncAttempts: [String: Int] = [:]
+    var syncedAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
     public internal(set) var localAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
 
     public var activePreview: HistoryActionPreview?
@@ -363,6 +365,9 @@ public final class SessionDetailModel: AttachmentComposer {
         pendingCard = synced ? projected.pendingCard : nil
         stepChecklist = projected.stepChecklist
         asyncQuestions = projected.asyncQuestions
+        if synced {
+            reconcileAsyncReplies(projected.asyncReplies)
+        }
         answers.reconcile(pendingCard)
         if failure?.action == .answer && answerFailure == nil { failure = nil }
         queuedInputs = synced ? projected.queuedInputs : []
@@ -427,6 +432,10 @@ public final class SessionDetailModel: AttachmentComposer {
 
     private func handleABPOutput(_ output: ClientOutput) async {
         switch output {
+        case .inputClosed(let sid, let input) where sid == sessionID:
+            if let target = SessionProjector.asyncReplyTarget(ext: input.ext) {
+                closeAsyncInput(input.id, for: target, cancelled: input.state == .cancelled)
+            }
         case .sessionChanged(let sid) where sid == sessionID:
             // A fresh snapshot is ready immediately. Replay waits for session/synced.
             if header.isCached {
