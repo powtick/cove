@@ -129,8 +129,8 @@ async def desktop_open_actions(browser, base):
 
 
 CASES = {
-    "D193": ("the file page shows Markdown with its pictures and file links, a CSV table, a JSON tree and a script's language from its first line; Source toggles in place", desktop_views),
-    "D194": ("an HTML file is a static page in a frame with no permissions: no script, handler, frame, base, refresh, form target, download or network address survives, and clicks inside lead nowhere", desktop_page),
-    "D196": ("a file without a view shows its name, size and the open actions, outlined; Download in the bar stages it once; no Open where no app can be asked", desktop_open_actions),
-    "D195": ("a Mermaid file and fence draw in a frame that may run only its own script, reaching nothing; a broken one says so and offers its source", desktop_diagram),
+    "D200": ("the file page shows Markdown with its pictures and file links, a CSV table, a JSON tree and a script's language from its first line; Source toggles in place", desktop_views),
+    "D201": ("an HTML file is a static page in a frame with no permissions: no script, handler, frame, base, refresh, form target, download or network address survives, and clicks inside lead nowhere", desktop_page),
+    "D203": ("a file without a view shows its name, size and the open actions, outlined; Download in the bar stages it once; no Open where no app can be asked", desktop_open_actions),
+    "D202": ("a Mermaid file and fence draw in a frame that may run only its own script, reaching nothing; a broken one says so and offers its source", desktop_diagram),
 }
