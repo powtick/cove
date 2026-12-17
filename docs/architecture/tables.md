@@ -370,6 +370,7 @@ Desktop presence is registered by in-process notification connections. They are 
 | `notification_deliveries` | `(notification_key, client_id)` | The actually assigned receiver. `previous_id` points at the id to replace, `attempted_id` records the id last attempted to APNs, with cascading deletes on both foreign keys |
 | `notification_receipts` | `key` | Dedupe digest and `session_id`, cascading with the session |
 
+- A message that failed before terminal delivery uses a request key derived from the input id and an occurrence equal to its creation timestamp. The latest revision wins on replay. An input that succeeds without a failure creates no notification row.
 - `notifications` is indexed by `(session_id, state, event_at)` and withdrawn ones by `withdrawn_at`. The desktop stream syncs only this client's valid assignments, with title, agent id and device name fetched live.
 - `cleanup_notifications` cleans withdrawn content older than `NOTIFICATIONS_KEEP_DAYS` (7 days) in batches, keeping the dedupe digest. While push is off only digests are recorded. Replay does not revive cleaned notifications, and the same session can still receive old events that were never handled.
 - The timeline advances page by page: lock the session and update the consumer cursor first, then batch-write notifications, receivers and to-dos. Later operations only update the desktop escalation to-do's deadline, with presence kept in memory.

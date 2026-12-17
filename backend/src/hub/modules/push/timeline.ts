@@ -89,7 +89,9 @@ export class PushTimeline {
   }
 
   async #skip(session: string, epoch: number, seq: number, events: EventEnvelope[]) {
-    const keys = pageNotices(this.domain, events).map((n) => n.key);
+    const keys = pageNotices(this.domain, events)
+      .filter((n) => !n.closed || n.kind !== "error")
+      .map((n) => n.key);
     await this.db.transaction(async (tx) => {
       await tx.query("update sessions set notify_epoch=$2,notify_seq=$3 where id=$1", [session, epoch, seq]);
       if (keys.length)

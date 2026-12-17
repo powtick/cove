@@ -235,7 +235,8 @@ export class PushCoordinator {
           tx,
           notices.flatMap((n) => [n.key, occurrenceReceipt(n.id)]),
         );
-        const latest = newestNotices(notices, retired);
+        // Coalesce before dropping withdrawals. A failed input can have been retried in this same page.
+        const latest = newestNotices(notices, retired).filter((n) => n.kind !== "error" || !n.closed || before.has(n.key));
         await fillReplyPreviews(tx, { session, epoch }, latest, before, replyKeys);
         if (!latest.length) return undefined;
         const keys = latest.map((n) => n.key);

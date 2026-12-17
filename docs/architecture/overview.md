@@ -35,7 +35,7 @@ A **device** is one physical device: a Mac, a Linux server, an iPhone, an iPad, 
 
 | Role | What it does | Rules |
 |---|---|---|
-| hub | Keeps all of the domain's data; handles aggregation, pairing, push and forwarding (`cove hub`) | One per domain. `cove hub setup` records the hub's device and issues a join code for its node; a direct install can join the local node at once with `--join-local`. In Docker the hub in its container and the host's node may show as two devices ([deployment.md](deployment.md#deploying-and-moving-the-hub)) |
+| hub | Keeps all of the domain's data; handles aggregation, pairing, [push](push.md#triggers-and-filtering) and forwarding (`cove hub`). It reports failures for a failed turn or an undelivered user message. Individual tool outcomes stay in the session | One per domain. `cove hub setup` records the hub's device and issues a join code for its node; a direct install can join the local node at once with `--join-local`. In Docker the hub in its container and the host's node may show as two devices ([deployment.md](deployment.md#deploying-and-moving-the-hub)) |
 | node | Runs agents: translation, terminals, I/O (`cove node`) | When removed, it ends its agents, deletes its node credential, closes its local socket and disables the user service running its PID, then exits. A device can be a node in only one domain; macOS and Linux only |
 | client | Has the Cove app installed and paired into the domain; views and drives sessions | A client on one device can be connected to several domains at once |
 
