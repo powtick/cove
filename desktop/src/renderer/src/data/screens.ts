@@ -8,7 +8,7 @@ import { APP_VERSION } from "../../../shared/version";
 import { useDevices } from "../devices/store";
 import { readDomain, saveDomain } from "../settings/preferences";
 import { setThisDevices, useSettings } from "../settings/store";
-import { currentDomain, mostUrgent, onlyDomain, type Snapshot } from "../shared";
+import { conversationsOf, currentDomain, mostUrgent, onlyDomain, type Snapshot } from "../shared";
 import { type Drawer, useStore } from "../store";
 import { applyHostChanged, refreshDomainHosts } from "./hosts";
 import type { HubData, HubDataRuntime } from "./hub";
@@ -68,7 +68,7 @@ function initialDomainView(domain: string | null, hub: HubData, snap: Snapshot, 
   const source = domain && hub.domains[domain];
   if (!domain || !source || seen.has(domain) || !source.data.cursors.sessions || !source.data.cursors.devices) return undefined;
   seen.add(domain);
-  const top = isEmpty ? mostUrgent(onlyDomain(snap, domain)) : null;
+  const top = isEmpty ? mostUrgent(conversationsOf(onlyDomain(snap, domain))) : null;
   return top ? { detail: { kind: "session" as const, id: top.id, face: "chat" as const }, cursor: `s:${top.id}` } : undefined;
 }
 

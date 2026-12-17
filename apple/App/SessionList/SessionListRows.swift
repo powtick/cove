@@ -250,7 +250,11 @@ struct PlaceDetails: Identifiable {
     var terminals: [(entry: SessionListEntry, label: String)] {
         guard let branch else {
             return repo.terminals.map { entry in
-                (entry, entry.branch == repo.primaryBranch ? entry.title : "\(entry.title) · \(entry.branch)")
+                (
+                    entry,
+                    entry.branch.isEmpty || entry.branch == repo.primaryBranch
+                        ? entry.title : "\(entry.title) · \(entry.branch)"
+                )
             }
         }
         return branch.terminals.map { ($0, $0.title) }

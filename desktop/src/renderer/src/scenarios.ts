@@ -1,4 +1,4 @@
-import { attentionOf, currentDomain, type Dataset, type Lang, loadSnapshot, markSeen, mostUrgent, onlyDomain, type Snapshot, withConnection } from "./shared";
+import { attentionOf, conversationsOf, currentDomain, type Dataset, type Lang, loadSnapshot, markSeen, mostUrgent, onlyDomain, type Snapshot, withConnection } from "./shared";
 import { ACCENTS, type ConnectionScenario, type Fresh, type State, WIDTHS, type Width } from "./state";
 
 /*
@@ -118,7 +118,7 @@ export const machineOf = (snap: Snapshot, id: string): string => [...snap.sessio
 export function freshState(dataset: Dataset, lang: Lang, connection: ConnectionScenario): Fresh {
   let snap = connected(loadSnapshot(dataset, lang), dataset, lang, connection);
   const domain = currentDomain(snap, DOMAIN_QUERY);
-  const top = mostUrgent(domain ? onlyDomain(snap, domain) : snap);
+  const top = mostUrgent(conversationsOf(domain ? onlyDomain(snap, domain) : snap));
   if (top) snap = markSeen(snap, top.id);
   return {
     dataset,

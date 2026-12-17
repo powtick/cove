@@ -1,7 +1,7 @@
 import { ArchiveRestore, Check, Copy, Folder, GitFork, PencilLine, Pin, PinOff, SquarePen, SquareTerminal, Trash2, X } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { currentPlatform } from "../platform";
-import { connectionOf, DELAY, groupKey, type NavRow, restoreNeeds, type Snapshot, type Translate, terminalsAt } from "../shared";
+import { connectionOf, DELAY, groupKey, type NavRow, restoreNeeds, type Snapshot, type Translate, terminalLabel, terminalsAt } from "../shared";
 import { shortcutLabel } from "../shortcuts";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
@@ -107,7 +107,7 @@ export function rowMenu({
       {/* Its terminals already running, opened again where they are; they are never rows of the list. */}
       {terminalsAt(s.snap, row.kind === "group" ? { repo: row.repo.key } : { branch: row.branch.key }).map((terminal) => (
         <MenuItem key={terminal.id} icon={SquareTerminal} onClick={() => s.openSession(terminal.id, "terminal")}>
-          {row.kind === "group" && terminal.branch !== branch ? `${terminal.title} · ${terminal.branch}` : terminal.title}
+          {terminalLabel(terminal, row.kind === "group" ? branch : terminal.branch)}
         </MenuItem>
       ))}
       {row.kind === "group" && (

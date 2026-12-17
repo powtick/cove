@@ -259,6 +259,17 @@ export function terminalsAt(snap, place) {
 }
 
 /**
+ * A running terminal as its checkout's menu names it: its title, and the branch it is on when that isn't the
+ * checkout's own (a repository's menu lists every checkout's; a plain folder has no branch).
+ * @param {{ title: string, branch: string }} terminal
+ * @param {string | undefined} branch the checkout's branch (a repository: its primary checkout's)
+ * @returns {string}
+ */
+export function terminalLabel(terminal, branch) {
+  return terminal.branch && terminal.branch !== branch ? `${terminal.title} · ${terminal.branch}` : terminal.title;
+}
+
+/**
  * One row of the list. Keys: `pins`; `d:<domain>`; `n:<device>`; `g:<group>` (a pinned repository moves under
  * "Pinned" with the same key, `underPins`); `b:<branch>`; `s:<session>`; `archive`; `a:<session>`. `lead`: what a folded row shows at its end,
  * the most urgent session inside (null with nothing to show). `primary`: a branch row for the primary checkout, which

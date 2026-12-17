@@ -92,6 +92,7 @@ export {
   parseLayout,
   type RepoNode,
   sortableOf,
+  terminalLabel,
   terminalsAt,
   togglePin,
 } from "@design/fixtures/navigation.js";

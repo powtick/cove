@@ -1803,9 +1803,11 @@ async def desktop(browser, base: str) -> None:
     await fresh()
     dot = lambda i: pg.evaluate(f"({RAIL}).items[{i}].dot")  # noqa: E731
     first = await dot(0)
-    ids = await pg.evaluate(f"{st}.snap.sessions.map((x) => x.id)")
-    for sid in ids:
+    ids = await pg.evaluate(f"{st}.snap.sessions.filter((x) => x.agent !== 'shell').map((x) => x.id)")
+    for sid in await pg.evaluate(f"{st}.snap.sessions.map((x) => x.id)"):
         await pg.evaluate(f"window.coveDebug.simulate('{sid}', 'running')")
+    # A plain terminal is no conversation: it never lights the sessions dot.
+    await pg.evaluate("window.coveDebug.simulate('s02', 'asking')")
     calm = await dot(0)
     await pg.evaluate(f"window.coveDebug.simulate('{ids[0]}', 'failed')")
     failed = await dot(0)
@@ -1819,7 +1821,7 @@ async def desktop(browser, base: str) -> None:
         await settled(pg)
         tasks_dot.append(await dot(1))
     ok(
-        "D39 the sessions dot (every domain): amber when a session needs action; no dot when all running; red when one errored; amber again when another needs action. Scheduled tasks: a task in any domain whose latest run failed and is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
+        "D39 the sessions dot (every domain): amber when a session needs action; no dot when all running (a plain terminal asking doesn't count); red when one errored; amber again when another needs action. Scheduled tasks: a task in any domain whose latest run failed and is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
         (first, calm, failed, asking) == ("needs_you", None, "error", "needs_you") and tasks_dot == ["error", "error", None, None],
         (first, calm, failed, asking, tasks_dot),
     )

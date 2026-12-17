@@ -12,6 +12,7 @@ import {
   orderKey,
   parseLayout,
   sortableOf,
+  terminalLabel,
   terminalsAt,
   togglePin,
 } from "../../design/fixtures/navigation.js";
@@ -119,6 +120,10 @@ describe("navigation", () => {
     expect(terminalsAt(sample, { repo: "build-01/fieldnotes" }).map((x) => x.id)).toEqual(["s13"]);
     expect(terminalsAt(sample, { branch: "mini/harbor/main" }).map((x) => x.id)).toEqual(["s02"]);
     expect(conversationsOf(sample).sessions.some((x) => x.agent === "claude")).toBe(true);
+    // A repository's menu names another checkout's branch; a plain folder has none to name.
+    expect(terminalLabel({ title: "zsh", branch: "fix/a" }, "main")).toBe("zsh · fix/a");
+    expect(terminalLabel({ title: "zsh", branch: "main" }, "main")).toBe("zsh");
+    expect(terminalLabel({ title: "zsh", branch: "" }, undefined)).toBe("zsh");
   });
 
   test("the same ids on two hubs stay two domains, two devices, two repositories and two sessions", () => {

@@ -4,7 +4,7 @@ import { useDevicesInError } from "../devices/model";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
 import { needsUpdateEntryDot, useAppUpdate } from "../settings/update";
-import { type Attention, attentionOf, buildTree, isUsable, RANK, unseenFailures } from "../shared";
+import { type Attention, attentionOf, buildTree, conversationsOf, isUsable, RANK, unseenFailures } from "../shared";
 import { type Module, useStore } from "../store";
 import { useTasks } from "../tasks/store";
 import { Icon } from "../ui/Icon";
@@ -34,7 +34,8 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const tasks = useTasks((s) => s.tasks);
   const seen = useTasks((s) => s.seen);
   const usable = (domain: string) => isUsable(snap, domain);
-  const urgent = buildTree(snap)
+  // Conversations only: a plain terminal is no session of the list (components §1).
+  const urgent = buildTree(conversationsOf(snap))
     .groups.flatMap((g) => g.branches.flatMap((b) => b.sessions))
     .filter((n) => n.attention === "needs_you" || n.attention === "error")
     .sort((a, b) => RANK[a.attention] - RANK[b.attention]);
