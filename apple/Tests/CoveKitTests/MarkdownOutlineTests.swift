@@ -63,11 +63,34 @@ import Testing
         }
     }
 
+    @Test func anchorLinksRequireADocumentAndAttachmentLinksHaveNoWorkspace() {
+        let text = "[part](#one) [guide](guide.md)"
+        let doc = MarkdownOutline.displaySource(text, streaming: false, document: true)
+        #expect(doc.contains(SessionFileLink.url(carrying: "#one")))
+        let chat = MarkdownOutline.displaySource(text, streaming: false)
+        #expect(chat.hasPrefix("part [guide]("))
+        let attachment = MarkdownOutline.displaySource(text, streaming: false, filesEnabled: false, document: true)
+        #expect(attachment == "[part](\(SessionFileLink.url(carrying: "#one"))) guide")
+    }
+
+    @Test func pictureCopiesStayWithinTheDocumentBudgetAndOutOfCode() {
+        let image = "![a](<../../images/my chart.png>)"
+        let source = "\(image) \(image) `\(image)` ![bad](file:///private/image.png)"
+        let url = "../../images/my chart.png"
+        #expect(MarkdownOutline.relativePictures(source).urls == [url])
+        let placed = MarkdownOutline.replacingPictures(source, with: [url: "data:image/png;base64,Kg=="], limit: 1)
+        #expect(placed.skipped)
+        #expect(placed.source.hasPrefix("![a](data:image/png;base64,Kg==) \(image) `\(image)`"))
+        let tooMany = (0...MarkdownOutline.maxDocumentPictures).map { "![a](\($0).png)" }.joined(separator: " ")
+        #expect(MarkdownOutline.relativePictures(tooMany).skipped)
+    }
+
     @Test func documentsReadTheirOwnPicturesAndDrawThemAsData() {
         let doc =
             "![chart](../img/chart.png) ![web](https://example.org/a.png) `![x](code.png)`\n```\n![f](fence.png)\n```\n![again](../img/chart.png) ![inline](data:image/png;base64,AA==)"
-        #expect(MarkdownOutline.relativePictures(doc) == ["../img/chart.png"])
+        #expect(MarkdownOutline.relativePictures(doc).urls == ["../img/chart.png"])
         let drawn = MarkdownOutline.replacingPictures(doc, with: ["../img/chart.png": "data:image/png;base64,Kg=="])
+            .source
         #expect(drawn.hasPrefix("![chart](data:image/png;base64,Kg==) ![web](https://example.org/a.png)"))
         #expect(
             drawn.contains("![f](fence.png)")

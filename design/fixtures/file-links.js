@@ -176,6 +176,32 @@ export function linkedFile(link, root, home, base) {
 }
 
 /**
+ * The file a document pulls in by itself (a Markdown picture, an HTML page's picture or style sheet, a style sheet's
+ * `url()`), as written there: percent escapes once, `?query` and `#fragment` dropped. Unlike a link the user taps,
+ * it stays in the session folder `root`: a path starting with `/` is from the session folder (`/img/a.png` is
+ * `root/img/a.png`), anything else from `base` (the document's or style sheet's folder), and `..` may climb only
+ * while it stays inside. Addresses (`file:`, `https:`, `//host`), `~/` and anything that leaves the folder are null.
+ * @param {string} url
+ * @param {string | undefined} root
+ * @param {string} base
+ * @returns {string | null}
+ */
+export function linkedResource(url, root, base) {
+  if (!url || url.length > 4096 || !root?.startsWith("/") || !base?.startsWith("/") || !inside(base, root)) return null;
+  const raw = url.trim().split(/[?#]/, 1)[0] ?? "";
+  if (!raw || /^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("//") || raw.startsWith("~")) return null;
+  let value;
+  try {
+    value = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  if (!safe(value) || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith("//") || value.startsWith("~")) return null;
+  const path = value.startsWith("/") ? resolve(root, value.slice(1)) : resolve(base, value);
+  return path && inside(path, root) && path !== root ? path : null;
+}
+
+/**
  * GitHub's heading anchor: lowercased, punctuation dropped (letters of any script kept), spaces to `-`; repeats get
  * `-1`, `-2`, … in document order. `seen` carries the count across one document.
  * @param {string} text

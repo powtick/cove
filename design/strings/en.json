@@ -1056,7 +1056,12 @@
     "cannotLook": "Quick Look can’t show this file.",
     "noApp": "No app on this iPhone can open this file.",
     "openPagePhone": "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run in the other app, and whatever it loads is requested from this iPhone.",
-    "downloading": "Downloading…"
+    "downloading": "Downloading…",
+    "pageFailed": "Couldn’t show this page.",
+    "resourcesSkipped": "Some pictures or styles beside it were too many or too large to show here.",
+    "picturesSkipped": "Some pictures were too many or too large to show here.",
+    "attachmentTooLarge": "This file is too large to show here. Use Quick Look, Open or Download.",
+    "notOpenedAlternative": "You can still look at it with Quick Look."
   },
   "background": {
     "title": "Background",

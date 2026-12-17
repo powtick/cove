@@ -78,7 +78,14 @@ export function Diagram({ source, title, onSource }: { source: string; title: st
         <span role="alert" className="text-small text-text select-text">
           {t("files.diagramFailed")}
         </span>
-        {onSource && <Button onClick={onSource}>{t("files.showSource")}</Button>}
+        {onSource ? (
+          <Button onClick={onSource}>{t("files.showSource")}</Button>
+        ) : (
+          // A fence in a document has no page of its own to switch to: its source shows here.
+          <pre className="m-0 w-full overflow-x-auto rounded-item bg-fill p-1 font-mono text-code text-text select-text" data-diagram-source="">
+            {source}
+          </pre>
+        )}
       </div>
     );
   return (

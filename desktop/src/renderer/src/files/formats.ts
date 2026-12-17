@@ -1,12 +1,14 @@
+import { FILE_LIMITS } from "@design/fixtures/file-kinds.js";
+
 /*
  * Reading data files for their rendered views (design/files.md §7): CSV and TSV as rows, JSON as a tree. Pure, so
  * the tests read them as the views do; the views draw at most `TABLE_PAGE` rows at a time.
  */
 
-/** Rows drawn at once; “Show more rows” adds as many again. */
-export const TABLE_PAGE = 500;
+/** Rows drawn at once; “Show more rows” adds as many again (the shared `FILE_LIMITS`). */
+export const TABLE_PAGE = FILE_LIMITS.tablePage;
 /** Rows read at all: a bigger file shows its first ones and says so. */
-export const TABLE_MAX_ROWS = 20_000;
+export const TABLE_MAX_ROWS = FILE_LIMITS.tableMaxRows;
 
 export interface Table {
   rows: string[][];

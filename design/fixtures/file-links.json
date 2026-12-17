@@ -1,5 +1,5 @@
 {
-  "$description": "File links in replies and documents (design/files.md §6), checked by desktop/test/file-links.test.ts against design/fixtures/file-links.js and by apple/Tests/CoveKitTests/SessionFileLinkTests.swift against SessionFileLink. `code`: inline code spans that are file links (`yes`) and code that is not (`no`). `hrefs`: Markdown link destinations and the link each gives (null: not a file). `resolve`: a link with the session folder `root`, the home `home` and, inside a document, the document's folder `base`, and the file, line and heading it names (null: none). `slugs`: heading texts and their anchors in one document, in order.",
+  "$description": "File links in replies and documents (design/files.md §6), checked by desktop/test/file-links.test.ts against design/fixtures/file-links.js and by apple/Tests/CoveKitTests/FileRulesTests.swift against FileLinks. `code`: inline code spans that are file links (`yes`) and code that is not (`no`). `hrefs`: Markdown link destinations and the link each gives (null: not a file). `resolve`: a link with the session folder `root`, the home `home` and, inside a document, the document's folder `base`, and the file, line and heading it names (null: none). `resources`: a picture or style a document pulls in by itself, as written, with the session folder `root` and the document's folder `base`, and the session file it reads (null: none, it stays out). `slugs`: heading texts and their anchors in one document, in order.",
   "code": {
     "yes": [
       "src/export/csv.ts",
@@ -66,25 +66,139 @@
     ["bad%zz", null]
   ],
   "resolve": [
-    { "link": "./src/retry.ts#L3", "root": "/work/app", "home": "/home/dev", "path": "/work/app/src/retry.ts", "line": 3 },
-    { "link": "~/hello.ts:11:5", "root": "/work/app", "home": "/home/dev", "path": "/home/dev/hello.ts", "line": 11 },
-    { "link": "/etc/hosts", "root": "/work/app", "home": "/home/dev", "path": "/etc/hosts", "line": 0 },
-    { "link": "dir/a.ts:4", "root": "/work/app/", "home": "/home/dev", "path": "/work/app/dir/a.ts", "line": 4 },
-    { "link": "README.md", "root": "/work/app", "home": "/home/dev", "path": "/work/app/README.md", "line": 0 },
-    { "link": "src/chart.py#L34-L40", "root": "/work/app", "home": "/home/dev", "path": "/work/app/src/chart.py", "line": 34 },
-    { "link": "docs/周报 2026.md", "root": "/work/app", "home": "/home/dev", "path": "/work/app/docs/周报 2026.md", "line": 0 },
-    { "link": "./src/../secret#L2", "root": "/work/app", "home": "/home/dev", "path": "/work/app/secret", "line": 2 },
-    { "link": "../src/chart.py#L34", "root": "/work/app", "home": "/home/dev", "base": "/work/app/docs", "path": "/work/app/src/chart.py", "line": 34 },
-    { "link": "guide.md#install", "root": "/work/app", "home": "/home/dev", "base": "/work/app/docs", "path": "/work/app/docs/guide.md", "line": 0, "anchor": "install" },
-    { "link": "#install", "root": "/work/app", "home": "/home/dev", "base": "/work/app/docs", "path": "", "line": 0, "anchor": "install" },
-    { "link": "../a.md", "root": "/work/app", "home": "/home/dev", "base": "/tmp/notes", "path": null },
-    { "link": "b/c.md", "root": "/work/app", "home": "/home/dev", "base": "/tmp/notes", "path": "/tmp/notes/b/c.md", "line": 0 },
-    { "link": "../secret", "root": "/work/app", "home": "/home/dev", "path": null },
-    { "link": "../../etc/passwd", "root": "/work/app", "home": "/home/dev", "base": "/work/app/docs", "path": null },
-    { "link": "~/../secret:3", "root": "/work/app", "home": "/home/dev", "path": null },
-    { "link": "//remote/file.ts", "root": "/work/app", "home": "/home/dev", "path": null },
-    { "link": "#L4", "root": "/work/app", "home": "/home/dev", "path": null },
-    { "link": "~/notes.md", "root": "/work/app", "path": null }
+    {
+      "link": "./src/retry.ts#L3",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": "/work/app/src/retry.ts",
+      "line": 3
+    },
+    {
+      "link": "~/hello.ts:11:5",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": "/home/dev/hello.ts",
+      "line": 11
+    },
+    {
+      "link": "/etc/hosts",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": "/etc/hosts",
+      "line": 0
+    },
+    {
+      "link": "dir/a.ts:4",
+      "root": "/work/app/",
+      "home": "/home/dev",
+      "path": "/work/app/dir/a.ts",
+      "line": 4
+    },
+    {
+      "link": "README.md",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": "/work/app/README.md",
+      "line": 0
+    },
+    {
+      "link": "src/chart.py#L34-L40",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": "/work/app/src/chart.py",
+      "line": 34
+    },
+    {
+      "link": "docs/周报 2026.md",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": "/work/app/docs/周报 2026.md",
+      "line": 0
+    },
+    {
+      "link": "./src/../secret#L2",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": "/work/app/secret",
+      "line": 2
+    },
+    {
+      "link": "../src/chart.py#L34",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "base": "/work/app/docs",
+      "path": "/work/app/src/chart.py",
+      "line": 34
+    },
+    {
+      "link": "guide.md#install",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "base": "/work/app/docs",
+      "path": "/work/app/docs/guide.md",
+      "line": 0,
+      "anchor": "install"
+    },
+    {
+      "link": "#install",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "base": "/work/app/docs",
+      "path": "",
+      "line": 0,
+      "anchor": "install"
+    },
+    {
+      "link": "../a.md",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "base": "/tmp/notes",
+      "path": null
+    },
+    {
+      "link": "b/c.md",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "base": "/tmp/notes",
+      "path": "/tmp/notes/b/c.md",
+      "line": 0
+    },
+    {
+      "link": "../secret",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": null
+    },
+    {
+      "link": "../../etc/passwd",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "link": "~/../secret:3",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": null
+    },
+    {
+      "link": "//remote/file.ts",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": null
+    },
+    {
+      "link": "#L4",
+      "root": "/work/app",
+      "home": "/home/dev",
+      "path": null
+    },
+    {
+      "link": "~/notes.md",
+      "root": "/work/app",
+      "path": null
+    }
   ],
   "slugs": [
     ["Install", "install"],
@@ -93,5 +207,169 @@
     ["API: `fetch()` & retries", "api-fetch--retries"],
     ["安装 说明", "安装-说明"],
     ["  Trimmed  ", "trimmed"]
+  ],
+  "resources": [
+    {
+      "url": "backoff.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": "/work/app/docs/backoff.png"
+    },
+    {
+      "url": "../img/chart.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": "/work/app/img/chart.png"
+    },
+    {
+      "url": "./img/a%20b.png?v=2#top",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": "/work/app/docs/img/a b.png"
+    },
+    {
+      "url": "%E5%9B%BE/%E5%91%A8%E6%8A%A5.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": "/work/app/docs/图/周报.png"
+    },
+    {
+      "url": "/img/x.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": "/work/app/img/x.png"
+    },
+    {
+      "url": "/docs/../img/x.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": "/work/app/img/x.png"
+    },
+    {
+      "url": "../../etc/hosts",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "/../etc/hosts",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "%2e%2e/%2e%2e/etc/hosts",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "..%2F..%2Fetc%2Fhosts",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "/etc/hosts",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": "/work/app/etc/hosts"
+    },
+    {
+      "url": "file:///etc/hosts",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "FILE:/etc/hosts",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "file%3A%2F%2F%2Fetc%2Fhosts",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "https://example.org/a.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "//example.org/a.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "%2F%2Fexample.org%2Fa.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "~/a.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "%7E/a.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "a\\\\b.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "a%00.png",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "%E0%A4%A",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "#grad",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "..",
+      "root": "/work/app",
+      "base": "/work/app/docs",
+      "path": null
+    },
+    {
+      "url": "a.png",
+      "root": "/work/app",
+      "base": "/elsewhere/docs",
+      "path": null
+    },
+    {
+      "url": "a.png",
+      "root": null,
+      "base": "/work/app/docs",
+      "path": null
+    }
   ]
 }

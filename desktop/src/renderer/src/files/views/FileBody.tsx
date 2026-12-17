@@ -1,6 +1,6 @@
 import { File } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type FileKind, linkedFile, parentOf } from "../../shared";
+import { type FileKind, hasSource, linkedResource, parentOf } from "../../shared";
 import { fileSize } from "../../ui/file-size";
 import { Icon } from "../../ui/Icon";
 import { Editor } from "../Editor";
@@ -26,7 +26,7 @@ export function modeOf(file: Opened, kind: FileKind): "preview" | "source" {
 /** A rendered view needs the whole text: a file read in pages (over 1 MB) shows its source only. */
 export function hasPreview(file: Opened, kind: FileKind): boolean {
   if (kind.view === "svg") return !!file.binary;
-  return !file.binary && !file.more && (kind.view === "markdown" || kind.view === "csv" || kind.view === "tsv" || kind.view === "json" || kind.view === "html" || kind.view === "mermaid");
+  return !file.binary && !file.more && hasSource(kind.view);
 }
 
 /**
@@ -53,24 +53,17 @@ export function FileBody({ id, file, kind, offline }: { id: string; file: Opened
   return <Source id={id} file={file} kind={kind} readOnly={offline || !file.editable} />;
 }
 
-/** An HTML file's page: pictures and styles beside it read from its own folder, as far as the session folder. */
+/** An HTML file's page: pictures and styles it names read from the session folder only (`linkedResource`). */
 function PageView({ id, file, text, name }: { id: string; file: Opened; text: string; name: string }) {
   const folder = parentOf(file.path) ?? "/";
   const neighbor = useCallback<Neighbor>(
     async (url, as) => {
-      const path = (() => {
-        try {
-          return decodeURIComponent(url.split(/[?#]/)[0] ?? "");
-        } catch {
-          return "";
-        }
-      })();
-      const target = path ? linkedFile(path, panelOf(id)?.root, undefined, folder) : null;
-      return target?.path ? relatedFile(id, target.path, as) : null;
+      const path = linkedResource(url, panelOf(id)?.root, folder);
+      return path ? relatedFile(id, path, as) : null;
     },
     [id, folder],
   );
-  return <HtmlView text={text} name={name} neighbor={neighbor} />;
+  return <HtmlView text={text} name={name} neighbor={neighbor} onSource={() => setView(id, { mode: "source" })} />;
 }
 
 function Source({ id, file, kind, readOnly }: { id: string; file: Opened; kind: FileKind; readOnly: boolean }) {
@@ -111,6 +104,7 @@ function SvgSource({ id, file }: { id: string; file: Opened }) {
   const src = file.binary?.src;
   useEffect(() => {
     let alive = true;
+    setText(null);
     const read = blob ? blob.text() : Promise.resolve(src ? dataText(src) : "");
     read.then(
       (got) => alive && setText(got.split(/\r?\n/)),

@@ -42,6 +42,26 @@ import Testing
         }
     }
 
+    @Test func resourcesUseTheDocumentFolderOrSessionRoot() throws {
+        let resources = try #require(try Self.fixture("file-links")["resources"] as? [[String: Any]])
+        for entry in resources {
+            let url = try #require(entry["url"] as? String)
+            let got = FileLinks.linkedResource(
+                url, root: entry["root"] as? String, base: entry["base"] as? String ?? "")
+            #expect(got == entry["path"] as? String, "\(url)")
+        }
+    }
+
+    @Test @MainActor func previewLimitsMatchTheDesktop() throws {
+        let limits = try #require(try Self.fixture("file-kinds")["limits"] as? [String: Int])
+        #expect(limits["resourceBytes"] == SessionDetailModel.relatedMaxBytes)
+        #expect(limits["resourceTotalBytes"] == FileFormats.resourceTotalBytes)
+        #expect(limits["documentPictures"] == MarkdownOutline.maxDocumentPictures)
+        #expect(limits["attachmentTextBytes"] == FileFormats.attachmentTextBytes)
+        #expect(limits["tablePage"] == FileFormats.tablePage)
+        #expect(limits["tableMaxRows"] == FileFormats.tableMaxRows)
+    }
+
     @Test func headingsAnchorAsOnGitHub() throws {
         let slugs = try #require(try Self.fixture("file-links")["slugs"] as? [[String]])
         var seen: [String: Int] = [:]

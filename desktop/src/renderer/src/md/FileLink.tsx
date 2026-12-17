@@ -15,7 +15,7 @@ export interface FileLinks {
   readonly available: boolean;
   /** Follows a link; false when it names no file it can open. */
   open(link: string): Promise<boolean>;
-  /** Inside a document: a picture beside it (a relative `src`) as data to draw, or null when it can't be shown. */
+  /** Inside a document: a picture it names (its `src` as written) as data to draw, or null when it can't be shown. */
   picture?(src: string): Promise<string | null>;
 }
 

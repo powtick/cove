@@ -3,6 +3,10 @@ import Foundation
 /// Reading data files for the file page's rendered views (design/files.md §7), the same way as the desktop's
 /// `files/formats.ts`: CSV and TSV as rows, JSON as a tree.
 public enum FileFormats {
+    /// Shared with the desktop and the isolated HTML renderer (design/fixtures/file-kinds.json).
+    public static let resourceTotalBytes = 24 * 1024 * 1024
+    public static let attachmentTextBytes = 5 * 1024 * 1024
+
     /// Rows drawn at once; “Show more rows” adds as many again.
     public static let tablePage = 500
     /// Rows read at all: a bigger file shows its first ones and says so.

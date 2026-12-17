@@ -12,7 +12,7 @@ enum FileRendering: Equatable {
 
 /// What came back from drawing.
 enum FileRendered: Equatable {
-    case page(trimmed: Bool)
+    case page(trimmed: Bool, skipped: Bool = false)
     case diagram(height: CGFloat)
     case failed
 }
@@ -82,6 +82,8 @@ struct FileRenderView: UIViewRepresentable {
     }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        coordinator.invalidate()
+        view.stopLoading()
         view.configuration.userContentController.removeAllScriptMessageHandlers()
     }
 
@@ -89,21 +91,33 @@ struct FileRenderView: UIViewRepresentable {
         var neighbor: (@MainActor (String, RelatedFileKind) async -> String?)?
         var onRendered: @MainActor (FileRendered) -> Void = { _ in }
         private var drawn: FileRendering?
-        private var pending: FileRendering?
+        private var navigation: WKNavigation?
+        private var generation = 0
+
+        func invalidate() {
+            generation += 1
+            drawn = nil
+            navigation = nil
+        }
 
         /// The shell the renderer draws into, then the drawing once it has loaded with the blocking rule in place.
         func draw(_ rendering: FileRendering, in view: WKWebView) {
             guard drawn != rendering else { return }
+            invalidate()
+            let request = generation
             drawn = rendering
-            pending = rendering
+            view.stopLoading()
+            view.isHidden = true
             WKContentRuleListStore.default().compileContentRuleList(
                 forIdentifier: "cove.file-page", encodedContentRuleList: FileRenderView.rules
-            ) { [weak view] list, _ in
-                guard let view, let list else { return }
+            ) { [weak self, weak view] list, _ in
                 MainActor.assumeIsolated {
+                    guard let self, let view, self.generation == request else { return }
+                    guard let list else { return self.onRendered(.failed) }
                     view.configuration.userContentController.removeAllContentRuleLists()
                     view.configuration.userContentController.add(list)
-                    view.loadHTMLString(Self.shell(for: rendering), baseURL: nil)
+                    self.navigation = view.loadHTMLString(Self.shell(for: rendering), baseURL: nil)
+                    if self.navigation == nil { self.onRendered(.failed) }
                 }
             }
         }
@@ -129,12 +143,14 @@ struct FileRenderView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard let rendering = pending else { return }
-            pending = nil
-            Task { await run(rendering, in: webView) }
+            guard let navigation, navigation === self.navigation, let rendering = drawn else { return }
+            self.navigation = nil
+            let request = generation
+            Task { await run(rendering, in: webView, request: request) }
         }
 
-        private func run(_ rendering: FileRendering, in view: WKWebView) async {
+        private func run(_ rendering: FileRendering, in view: WKWebView, request: Int) async {
+            guard generation == request else { return }
             let result: Any?
             do {
                 switch rendering {
@@ -148,12 +164,16 @@ struct FileRenderView: UIViewRepresentable {
                         in: nil, contentWorld: FileRenderView.world)
                 }
             } catch {
-                onRendered(.failed)
+                if generation == request { onRendered(.failed) }
                 return
             }
-            guard drawn == rendering, let values = result as? [String: Any] else { return onRendered(.failed) }
+            guard generation == request else { return }
+            guard let values = result as? [String: Any] else { return onRendered(.failed) }
+            view.isHidden = false
             switch rendering {
-            case .page: onRendered(.page(trimmed: values["trimmed"] as? Bool ?? true))
+            case .page:
+                onRendered(
+                    .page(trimmed: values["trimmed"] as? Bool ?? true, skipped: values["skipped"] as? Bool ?? false))
             case .diagram:
                 onRendered(.diagram(height: min(max(values["height"] as? CGFloat ?? 0, 16), 20_000)))
             }
@@ -196,6 +216,10 @@ struct FileDiagramView: View {
     @State private var drawn: FileRendered?
 
     var body: some View {
+        content.onChange(of: source) { drawn = nil }
+    }
+
+    @ViewBuilder private var content: some View {
         if drawn == .failed {
             VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
                 Text("Couldn’t draw this diagram.")

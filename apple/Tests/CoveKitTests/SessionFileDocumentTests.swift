@@ -249,7 +249,10 @@ struct SessionFileDocumentTests {
         try await issued("image/png", SessionDetailModel.relatedMaxBytes + 1)
         #expect(await h.detail.relatedFile("huge.png", base: base, as: .picture) == nil)
         let asked = await h.server.calls[CoveOps.fsDownload.name]?.count
-        for outside in ["../../../etc/passwd", "https://example.org/a.png", "//host/a.png", "~/a.png", ""] {
+        for outside in [
+            "../../../etc/passwd", "https://example.org/a.png", "//host/a.png", "~/a.png", "file:///etc/hosts",
+            "%2F%2Fhost/a", "%2e%2e/%2e%2e/x", "",
+        ] {
             #expect(await h.detail.relatedFile(outside, base: base, as: .picture) == nil)
         }
         #expect(await h.server.calls[CoveOps.fsDownload.name]?.count == asked)

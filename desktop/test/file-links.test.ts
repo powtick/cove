@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { codePath, hrefPath, linkedFile, slug } from "../../design/fixtures/file-links.js";
+import { codePath, hrefPath, linkedFile, linkedResource, slug } from "../../design/fixtures/file-links.js";
 import cases from "../../design/fixtures/file-links.json";
 
-// The shared cases (design/fixtures/file-links.json); the iPhone checks the same ones in SessionFileLinkTests.
+// The shared cases (design/fixtures/file-links.json); the iPhone checks the same ones in FileRulesTests.
 
 describe("file links in replies and documents", () => {
   test("inline code is a file only when it is a path on its own", () => {
@@ -20,6 +20,10 @@ describe("file links in replies and documents", () => {
       const want = c.path === null ? null : { path: c.path, line: c.line, ...(c.anchor ? { anchor: c.anchor } : {}) };
       expect([c.link, got]).toEqual([c.link, want]);
     }
+  });
+
+  test("what a document pulls in by itself stays in the session folder", () => {
+    for (const c of cases.resources) expect([c.url, linkedResource(c.url, c.root ?? undefined, c.base)]).toEqual([c.url, c.path]);
   });
 
   test("headings anchor as on GitHub, repeats numbered in order", () => {

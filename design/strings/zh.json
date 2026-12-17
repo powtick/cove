@@ -1056,7 +1056,12 @@
     "cannotLook": "快速查看无法显示这个文件。",
     "noApp": "这台 iPhone 上没有能打开这个文件的应用。",
     "openPagePhone": "只会复制这一个文件，旁边的图片和样式可能缺失。它的脚本可能在另一个应用里运行，加载的内容也会从这台 iPhone 发出请求。",
-    "downloading": "正在下载…"
+    "downloading": "正在下载…",
+    "pageFailed": "无法显示这个页面。",
+    "resourcesSkipped": "旁边的部分图片或样式过多或过大，未在此显示。",
+    "picturesSkipped": "部分图片过多或过大，未在此显示。",
+    "attachmentTooLarge": "这个文件太大，无法在此显示。请使用快速查看、打开或下载。",
+    "notOpenedAlternative": "仍可以用快速查看来查看它。"
   },
   "background": {
     "title": "后台",

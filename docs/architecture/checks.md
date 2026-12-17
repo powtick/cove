@@ -74,6 +74,8 @@ Cove's added Biome rules all live in overrides and govern only `backend/`, `desk
 
 Generated outputs registered in `scripts/generated.json` are product code for every C rule but C1. A generator entry may list some of its outputs under `vendored`: third-party bundles copied verbatim (today only the iPhone's `apple/App/FilePage/mermaid.js`), which skip C6 and C9 as well, since their comments and `void 0` are the upstream's minified code and C9's line scan can't finish on a multi-megabyte line. `check-generated.py` (G1) requires every `vendored` path to be one of the entry's own files.
 
+The iPhone file renderer bundles the desktop HTML renderer, its resource reader and the limits in `design/fixtures/file-kinds.js`. Run `bun scripts/gen-file-page.ts` after changing those sources. The generated-file check compares the committed bundle against a fresh build.
+
 | Number | What it checks | Exceptions |
 |---|---|---|
 | C0 | Exception annotation names are registered and carry reasons; the baseline only decreases | None |

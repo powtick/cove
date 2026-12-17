@@ -78,13 +78,10 @@ extension SessionDetailModel {
     /// the document's folder `base`: read with the session's own file operations, inside the session folder only,
     /// never from the network. A picture comes back as a `data:` URL, a style sheet as text; nil for anything else.
     public func relatedFile(_ url: String, base: String, as kind: RelatedFileKind) async -> String? {
-        let raw = url.prefix { $0 != "?" && $0 != "#" }
-        guard filesOnline, !raw.isEmpty, let decoded = String(raw).removingPercentEncoding,
-            FileLinks.hrefPath(decoded) != nil,
-            let link = SessionFileLink(link: decoded, root: fileRoot, home: nil, base: base),
+        guard filesOnline, !Task.isCancelled, let path = FileLinks.linkedResource(url, root: fileRoot, base: base),
             let fileTransfer, let ctx = try? await client.fileTransferContext(),
             let download = try? await client.call(
-                CoveOps.fsDownload, FsDownloadParams(session: sessionID, path: link.path)),
+                CoveOps.fsDownload, FsDownloadParams(session: sessionID, path: path)),
             download.size <= Self.relatedMaxBytes, kind == .text || download.mime.hasPrefix("image/"),
             let file = try? await fileTransfer.downloadSessionFile(
                 download: download.download, address: ctx.address, bearerToken: ctx.bearerToken,

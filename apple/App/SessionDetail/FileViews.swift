@@ -58,6 +58,7 @@ struct FileDocumentView: View {
     var picture: (@MainActor (String) async -> String?)?
     @State private var target: String?
     @State private var drawn: String?
+    @State private var skipped = false
 
     /// The document cut at its headings, each piece with its heading's GitHub anchor.
     private func sections(_ text: String) -> [(id: String, markdown: String)] {
@@ -82,22 +83,48 @@ struct FileDocumentView: View {
                 .padding(.horizontal, CoveTheme.Space.s2)
                 .padding(.vertical, CoveTheme.Space.s1)
             }
-            .onChange(of: target, initial: true) {
-                guard let target = target ?? anchor else { return }
+            .onChange(of: anchor, initial: true) {
+                if let anchor { proxy.scrollTo(anchor.lowercased(), anchor: .top) }
+            }
+            .onChange(of: target) {
+                guard let target else { return }
                 proxy.scrollTo(target.lowercased(), anchor: .top)
                 self.target = nil
             }
         }
-        .environment(\.drawsDiagrams, true)
+        .environment(\.isFileDocument, true)
+        .environment(\.sessionFilesEnabled, onLink != nil)
+        .safeAreaInset(edge: .top) {
+            if skipped { ResourceLimitNote() }
+        }
         .task(id: text) {
             drawn = nil
+            skipped = false
             guard let picture else { return }
             var data: [String: String] = [:]
-            for url in MarkdownOutline.relativePictures(text) {
-                if let got = await picture(url) { data[url] = got }
+            let pictures = MarkdownOutline.relativePictures(text)
+            var remaining = FileFormats.resourceTotalBytes
+            var limited = pictures.skipped
+            for url in pictures.urls {
                 if Task.isCancelled { return }
+                guard remaining > 0 else {
+                    limited = true
+                    break
+                }
+                if let got = await picture(url) {
+                    let size = MarkdownOutline.pictureBytes(got)
+                    guard size <= remaining else {
+                        limited = true
+                        break
+                    }
+                    remaining -= size
+                    data[url] = got
+                }
             }
-            if !data.isEmpty { drawn = MarkdownOutline.replacingPictures(text, with: data) }
+            guard !Task.isCancelled else { return }
+            let placed = MarkdownOutline.replacingPictures(text, with: data)
+            skipped = limited || placed.skipped
+            drawn = placed.source
         }
         .environment(
             \.openURL,
@@ -156,7 +183,7 @@ struct FileRenderedContent: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .html:
-            FileHTMLView(html: text, neighbor: neighbor)
+            FileHTMLView(html: text, neighbor: neighbor, onShowSource: onShowSource)
         case .mermaid:
             ScrollView {
                 FileDiagramView(source: text, onSource: onShowSource).padding(CoveTheme.Space.s2)
@@ -169,15 +196,26 @@ struct FileRenderedContent: View {
     }
 }
 
+private struct ResourceLimitNote: View {
+    var body: some View {
+        Text("Some pictures or styles beside it were too many or too large to show here.")
+            .font(CoveTheme.Typography.footnote)
+            .foregroundStyle(CoveTheme.Colors.text2)
+            .padding(.horizontal, CoveTheme.Space.s2)
+    }
+}
+
 /// An HTML file as a static page in the isolated renderer; one line says when something was left out.
 struct FileHTMLView: View {
     let html: String
     let neighbor: (@MainActor (String, RelatedFileKind) async -> String?)?
-    @State private var trimmed = false
+    let onShowSource: () -> Void
+    @State private var result: FileRendered?
 
     var body: some View {
         VStack(spacing: 0) {
-            if trimmed {
+            if case .page(_, true) = result { ResourceLimitNote() }
+            if case .page(true, _) = result {
                 Text("This preview doesn’t run scripts or load anything from the network.")
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text2)
@@ -185,10 +223,14 @@ struct FileHTMLView: View {
                     .padding(.horizontal, CoveTheme.Space.s2)
                     .padding(.vertical, CoveTheme.Space.s1)
             }
-            FileRenderView(rendering: .page(html), neighbor: neighbor) { rendered in
-                if case .page(let left) = rendered { trimmed = left } else { trimmed = true }
+            if result == .failed {
+                Text("Couldn’t show this page.").font(CoveTheme.Typography.footnote)
+                Button("Show Source", action: onShowSource).frame(minHeight: CoveTheme.Size.hit)
+            } else {
+                FileRenderView(rendering: .page(html), neighbor: neighbor) { result = $0 }
             }
         }
+        .onChange(of: html) { result = nil }
     }
 }
 
@@ -392,19 +434,29 @@ struct SafePageView: UIViewRepresentable {
 
     @MainActor final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         private var loaded: String?
+        private var requested: String?
 
         /// Loads only once the blocking rule is in place, so the page never gets a moment to reach out.
         func load(_ html: String, into view: WKWebView) {
+            guard requested != html else { return }
+            requested = html
             guard loaded != html else { return }
-            loaded = html
             WKContentRuleListStore.default().compileContentRuleList(
                 forIdentifier: "cove.file-page", encodedContentRuleList: SafePageView.rules
-            ) { [weak view] list, _ in
-                guard let view, let list else { return }
+            ) { [weak self, weak view] list, _ in
                 MainActor.assumeIsolated {
+                    guard let self, let view, self.requested == html else { return }
+                    guard let list else {
+                        self.requested = nil
+                        return
+                    }
                     view.configuration.userContentController.removeAllContentRuleLists()
                     view.configuration.userContentController.add(list)
-                    view.loadHTMLString(html, baseURL: nil)
+                    if view.loadHTMLString(html, baseURL: nil) != nil {
+                        self.loaded = html
+                    } else {
+                        self.requested = nil
+                    }
                 }
             }
         }

@@ -1,66 +1,313 @@
 {
-  "$description": "How the file page opens a file (design/files.md §7), checked by desktop/test/file-kinds.test.ts against design/fixtures/file-kinds.js and by apple/Tests/CoveKitTests/FileKindTests.swift against FileKind. Each case: the file `name`, optionally its `first` line and whether the node said `binary`, and the `view` and `language` it opens with (null: plain text). `open`: whether “Open” may hand the file to another app.",
+  "$description": "How the file page opens a file (design/files.md §7), checked by desktop/test/file-kinds.test.ts against design/fixtures/file-kinds.js and by apple/Tests/CoveKitTests/FileRulesTests.swift against FileKind. Each case: the file `name`, optionally its `first` line and whether the node said `binary`, and the `view` and `language` it opens with (null: plain text). `open`: whether “Open” may hand the file to another app. `limits`: the file page's limits, the same on both clients (`FILE_LIMITS` in file-kinds.js, `FileLimits` in CoveKit, each test compares its own with these).",
   "cases": [
-    { "name": "docs/report.md", "view": "markdown", "language": "markdown" },
-    { "name": "README.markdown", "view": "markdown", "language": "markdown" },
-    { "name": "src/chart.py", "view": "text", "language": "python" },
-    { "name": "cmd/main.go", "view": "text", "language": "go" },
-    { "name": "src/lib.rs", "view": "text", "language": "rust" },
-    { "name": "App/View.swift", "view": "text", "language": "swift" },
-    { "name": "web/index.js", "view": "text", "language": "javascript" },
-    { "name": "web/app.mjs", "view": "text", "language": "javascript" },
-    { "name": "web/App.jsx", "view": "text", "language": "jsx" },
-    { "name": "src/retry.ts", "view": "text", "language": "typescript" },
-    { "name": "src/Panel.tsx", "view": "text", "language": "tsx" },
-    { "name": "scripts/deploy.sh", "view": "text", "language": "shell" },
-    { "name": "dist/report.html", "view": "html", "language": "html" },
-    { "name": "styles/app.css", "view": "text", "language": "css" },
-    { "name": "styles/app.scss", "view": "text", "language": "scss" },
-    { "name": "config/settings.json", "view": "json", "language": "json" },
-    { "name": "deploy/app.yaml", "view": "text", "language": "yaml" },
-    { "name": ".github/workflows/ci.yml", "view": "text", "language": "yaml" },
-    { "name": "pyproject.toml", "view": "text", "language": "toml" },
-    { "name": "db/schema.sql", "view": "text", "language": "sql" },
-    { "name": "src/Main.java", "view": "text", "language": "java" },
-    { "name": "src/util.c", "view": "text", "language": "c" },
-    { "name": "src/util.h", "view": "text", "language": "c" },
-    { "name": "src/engine.cpp", "view": "text", "language": "cpp" },
-    { "name": "src/engine.hpp", "view": "text", "language": "cpp" },
-    { "name": "src/App.vue", "view": "text", "language": "vue" },
-    { "name": "Dockerfile", "view": "text", "language": "dockerfile" },
-    { "name": "Makefile", "view": "text", "language": "makefile" },
-    { "name": ".zshrc", "view": "text", "language": "shell" },
-    { "name": ".env.local", "view": "text", "language": "shell" },
-    { "name": "Gemfile", "view": "text", "language": "ruby" },
-    { "name": "package-lock.json", "view": "json", "language": "json" },
-    { "name": "bun.lock", "view": "text", "language": "json" },
-    { "name": "Cargo.lock", "view": "text", "language": "toml" },
-    { "name": "poetry.lock", "view": "text", "language": "toml" },
-    { "name": "pnpm-lock.yaml", "view": "text", "language": "yaml" },
-    { "name": "yarn.lock", "view": "text", "language": null },
-    { "name": "Gemfile.lock", "view": "text", "language": null },
-    { "name": "something.lock", "view": "text", "language": null },
-    { "name": "events.jsonl", "view": "text", "language": "json" },
-    { "name": "tsconfig.jsonc", "view": "text", "language": "json" },
-    { "name": "bin/serve", "first": "#!/usr/bin/env python3", "view": "text", "language": "python" },
-    { "name": "bin/run", "first": "#!/bin/bash -e", "view": "text", "language": "shell" },
-    { "name": "bin/tool", "first": "#!/usr/bin/env -S node --no-warnings", "view": "text", "language": "javascript" },
-    { "name": "page", "first": "<!DOCTYPE html>", "view": "html", "language": "html" },
-    { "name": "feed", "first": "<?xml version=\"1.0\"?>", "view": "text", "language": "xml" },
-    { "name": "notes.txt", "view": "text", "language": null },
-    { "name": "LICENSE", "view": "text", "language": null },
-    { "name": "data/orders.csv", "view": "csv", "language": null },
-    { "name": "data/orders.tsv", "view": "tsv", "language": null },
-    { "name": "docs/flow.mmd", "view": "mermaid", "language": null },
-    { "name": "docs/flow.mermaid", "view": "mermaid", "language": null },
-    { "name": "assets/logo.svg", "view": "svg", "language": "xml" },
-    { "name": "assets/chart.png", "view": "image", "language": null },
-    { "name": "photos/IMG_0001.HEIC", "view": "image", "language": null },
-    { "name": "docs/report.pdf", "view": "pdf", "language": null },
-    { "name": "预算.xlsx", "view": "binary", "language": null },
-    { "name": "build/app.zip", "view": "binary", "language": null },
-    { "name": "data/blob.bin", "binary": true, "view": "binary", "language": null },
-    { "name": "src/main.py", "binary": true, "view": "binary", "language": null }
+    {
+      "name": "docs/report.md",
+      "view": "markdown",
+      "language": "markdown"
+    },
+    {
+      "name": "README.markdown",
+      "view": "markdown",
+      "language": "markdown"
+    },
+    {
+      "name": "src/chart.py",
+      "view": "text",
+      "language": "python"
+    },
+    {
+      "name": "cmd/main.go",
+      "view": "text",
+      "language": "go"
+    },
+    {
+      "name": "src/lib.rs",
+      "view": "text",
+      "language": "rust"
+    },
+    {
+      "name": "App/View.swift",
+      "view": "text",
+      "language": "swift"
+    },
+    {
+      "name": "web/index.js",
+      "view": "text",
+      "language": "javascript"
+    },
+    {
+      "name": "web/app.mjs",
+      "view": "text",
+      "language": "javascript"
+    },
+    {
+      "name": "web/App.jsx",
+      "view": "text",
+      "language": "jsx"
+    },
+    {
+      "name": "src/retry.ts",
+      "view": "text",
+      "language": "typescript"
+    },
+    {
+      "name": "src/Panel.tsx",
+      "view": "text",
+      "language": "tsx"
+    },
+    {
+      "name": "scripts/deploy.sh",
+      "view": "text",
+      "language": "shell"
+    },
+    {
+      "name": "dist/report.html",
+      "view": "html",
+      "language": "html"
+    },
+    {
+      "name": "styles/app.css",
+      "view": "text",
+      "language": "css"
+    },
+    {
+      "name": "styles/app.scss",
+      "view": "text",
+      "language": "scss"
+    },
+    {
+      "name": "config/settings.json",
+      "view": "json",
+      "language": "json"
+    },
+    {
+      "name": "deploy/app.yaml",
+      "view": "text",
+      "language": "yaml"
+    },
+    {
+      "name": ".github/workflows/ci.yml",
+      "view": "text",
+      "language": "yaml"
+    },
+    {
+      "name": "pyproject.toml",
+      "view": "text",
+      "language": "toml"
+    },
+    {
+      "name": "db/schema.sql",
+      "view": "text",
+      "language": "sql"
+    },
+    {
+      "name": "src/Main.java",
+      "view": "text",
+      "language": "java"
+    },
+    {
+      "name": "src/util.c",
+      "view": "text",
+      "language": "c"
+    },
+    {
+      "name": "src/util.h",
+      "view": "text",
+      "language": "c"
+    },
+    {
+      "name": "src/engine.cpp",
+      "view": "text",
+      "language": "cpp"
+    },
+    {
+      "name": "src/engine.hpp",
+      "view": "text",
+      "language": "cpp"
+    },
+    {
+      "name": "src/App.vue",
+      "view": "text",
+      "language": "vue"
+    },
+    {
+      "name": "Dockerfile",
+      "view": "text",
+      "language": "dockerfile"
+    },
+    {
+      "name": "Makefile",
+      "view": "text",
+      "language": "makefile"
+    },
+    {
+      "name": ".zshrc",
+      "view": "text",
+      "language": "shell"
+    },
+    {
+      "name": ".env.local",
+      "view": "text",
+      "language": "shell"
+    },
+    {
+      "name": "Gemfile",
+      "view": "text",
+      "language": "ruby"
+    },
+    {
+      "name": "package-lock.json",
+      "view": "json",
+      "language": "json"
+    },
+    {
+      "name": "bun.lock",
+      "view": "text",
+      "language": "json"
+    },
+    {
+      "name": "Cargo.lock",
+      "view": "text",
+      "language": "toml"
+    },
+    {
+      "name": "poetry.lock",
+      "view": "text",
+      "language": "toml"
+    },
+    {
+      "name": "pnpm-lock.yaml",
+      "view": "text",
+      "language": "yaml"
+    },
+    {
+      "name": "yarn.lock",
+      "view": "text",
+      "language": null
+    },
+    {
+      "name": "Gemfile.lock",
+      "view": "text",
+      "language": null
+    },
+    {
+      "name": "something.lock",
+      "view": "text",
+      "language": null
+    },
+    {
+      "name": "events.jsonl",
+      "view": "text",
+      "language": "json"
+    },
+    {
+      "name": "tsconfig.jsonc",
+      "view": "text",
+      "language": "json"
+    },
+    {
+      "name": "bin/serve",
+      "first": "#!/usr/bin/env python3",
+      "view": "text",
+      "language": "python"
+    },
+    {
+      "name": "bin/run",
+      "first": "#!/bin/bash -e",
+      "view": "text",
+      "language": "shell"
+    },
+    {
+      "name": "bin/tool",
+      "first": "#!/usr/bin/env -S node --no-warnings",
+      "view": "text",
+      "language": "javascript"
+    },
+    {
+      "name": "page",
+      "first": "<!DOCTYPE html>",
+      "view": "html",
+      "language": "html"
+    },
+    {
+      "name": "feed",
+      "first": "<?xml version=\"1.0\"?>",
+      "view": "text",
+      "language": "xml"
+    },
+    {
+      "name": "notes.txt",
+      "view": "text",
+      "language": null
+    },
+    {
+      "name": "LICENSE",
+      "view": "text",
+      "language": null
+    },
+    {
+      "name": "data/orders.csv",
+      "view": "csv",
+      "language": null
+    },
+    {
+      "name": "data/orders.tsv",
+      "view": "tsv",
+      "language": null
+    },
+    {
+      "name": "docs/flow.mmd",
+      "view": "mermaid",
+      "language": null
+    },
+    {
+      "name": "docs/flow.mermaid",
+      "view": "mermaid",
+      "language": null
+    },
+    {
+      "name": "assets/logo.svg",
+      "view": "svg",
+      "language": "xml"
+    },
+    {
+      "name": "assets/chart.png",
+      "view": "image",
+      "language": null
+    },
+    {
+      "name": "photos/IMG_0001.HEIC",
+      "view": "image",
+      "language": null
+    },
+    {
+      "name": "docs/report.pdf",
+      "view": "pdf",
+      "language": null
+    },
+    {
+      "name": "预算.xlsx",
+      "view": "binary",
+      "language": null
+    },
+    {
+      "name": "build/app.zip",
+      "view": "binary",
+      "language": null
+    },
+    {
+      "name": "data/blob.bin",
+      "binary": true,
+      "view": "binary",
+      "language": null
+    },
+    {
+      "name": "src/main.py",
+      "binary": true,
+      "view": "binary",
+      "language": null
+    }
   ],
   "open": [
     ["report.pdf", true],
@@ -77,5 +324,14 @@
     ["LICENSE", false],
     ["Tool.app/", false],
     ["run.sh.", false]
-  ]
+  ],
+  "limits": {
+    "resourceBytes": 8388608,
+    "resourceTotalBytes": 25165824,
+    "pageResources": 60,
+    "documentPictures": 24,
+    "attachmentTextBytes": 5242880,
+    "tablePage": 500,
+    "tableMaxRows": 20000
+  }
 }

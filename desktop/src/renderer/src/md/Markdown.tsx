@@ -241,7 +241,7 @@ function TaskBox({ done }: { done: boolean }) {
 function Picture({ src, alt }: { src: string | undefined; alt: string }) {
   const doc = useContext(LinksContext);
   const file = src && !INLINE_IMAGE.test(src) ? hrefPath(src) : null;
-  if (file && !file.startsWith("#") && doc?.picture) return <DocPicture link={file} alt={alt} load={doc.picture} />;
+  if (src && file && !file.startsWith("#") && doc?.picture) return <DocPicture src={src} link={file} alt={alt} load={doc.picture} />;
   if (file && !file.startsWith("#")) return <FileLink link={file}>{alt || src}</FileLink>;
   if (src && !INLINE_IMAGE.test(src)) {
     return (
@@ -257,18 +257,20 @@ function Picture({ src, alt }: { src: string | undefined; alt: string }) {
  * A picture beside a document, read from the session's device through the file page (never the network): shown
  * at its own size up to the column's width, tapped to view large. One that can't be read stays a link to its file.
  */
-function DocPicture({ link, alt, load }: { link: string; alt: string; load: (src: string) => Promise<string | null> }) {
-  const [url, setUrl] = useState<string | null | undefined>(undefined);
+function DocPicture({ src, link, alt, load }: { src: string; link: string; alt: string; load: (src: string) => Promise<string | null> }) {
+  const [got, setGot] = useState<{ src: string; url: string | null } | undefined>(undefined);
   useEffect(() => {
     let alive = true;
-    load(link).then(
-      (got) => alive && setUrl(got),
-      () => alive && setUrl(null),
+    load(src).then(
+      (url) => alive && setGot({ src, url }),
+      () => alive && setGot({ src, url: null }),
     );
     return () => {
       alive = false;
     };
-  }, [link, load]);
+  }, [src, load]);
+  // Another picture never shows the last one's while it loads.
+  const url = got?.src === src ? got.url : undefined;
   if (url === null) return <FileLink link={link}>{alt || link}</FileLink>;
   if (url === undefined) return <span className="md-doc-picture" data-loading="" aria-label={alt} role="img" />;
   return <ImagePreview name={alt || link} url={url} failed={false} thumbnail={<img src={url} alt={alt} className="md-doc-picture" />} />;

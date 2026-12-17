@@ -10,7 +10,7 @@ import { parseTable, TABLE_PAGE } from "../formats";
 export function TableView({ text, separator }: { text: string; separator: "," | "\t" }) {
   const t = useT();
   const table = useMemo(() => parseTable(text, separator), [text, separator]);
-  const [shown, setShown] = useState(TABLE_PAGE);
+  const [shown, setShown] = useState<number>(TABLE_PAGE);
   const [head, ...body] = table.rows;
   const rows = body.slice(0, shown);
   const columns = Array.from({ length: table.width }, (_, i) => i);

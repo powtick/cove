@@ -34,7 +34,9 @@
       "sources": [
         "desktop/src/renderer/src/files/page-bundle.ts",
         "desktop/src/renderer/src/files/html.ts",
+        "desktop/src/renderer/src/files/resources.ts",
         "desktop/src/renderer/src/files/sandbox.ts",
+        "design/fixtures/file-kinds.js",
         "desktop/package.json",
         "scripts/gen-file-page.ts"
       ],

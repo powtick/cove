@@ -9,6 +9,7 @@ import {
   type Disk,
   diskOf,
   exceedsEditLimit,
+  FILE_LIMITS,
   FILES,
   linkedFile,
   makeT,
@@ -272,13 +273,11 @@ export async function openLink(id: string, link: string, base?: string): Promise
   return !!target?.path && openFile(id, target.path, target.line, target.anchor);
 }
 
-/** The largest picture a document may show from beside it (design/files.md §7). */
-const RELATED_MAX_BYTES = 8 * 1024 * 1024;
-
 /**
- * A file a document uses (a Markdown picture, an HTML page's picture or style), read with the panel's own file
- * operations and checked like any other: never a guess beside an attachment, never the network. Text for styles,
- * a picture as data the page can show without loading anything.
+ * A file a document uses (a Markdown picture, an HTML page's picture or style), by its session path
+ * (`linkedResource`), read with the panel's own file operations: never beside an attachment, never the network.
+ * Text for styles, a picture as data the page can show without loading anything; null when it isn't there, can't be
+ * read or is over the shared size for one file, so one missing file never takes the page with it.
  */
 export async function relatedFile(id: string, path: string, as: "text" | "picture"): Promise<string | null> {
   const s = sessionOf(id);
@@ -286,11 +285,15 @@ export async function relatedFile(id: string, path: string, as: "text" | "pictur
   if (!remote) return sampleFile(s.machine, path, as);
   const ops = remote.panel(id)?.ops;
   if (!ops) return null;
-  const got = await ops.read(path);
-  if (as === "text") return got.binary || got.page?.next ? null : (got.page?.text ?? null);
-  const blob = got.binary && "blob" in got.binary ? got.binary.blob : undefined;
-  if (!blob?.type.startsWith("image/") || blob.size > RELATED_MAX_BYTES) return null;
-  return dataUrl(blob);
+  try {
+    const got = await ops.read(path);
+    if (as === "text") return got.binary || got.page?.next ? null : (got.page?.text ?? null);
+    const blob = got.binary && "blob" in got.binary ? got.binary.blob : undefined;
+    if (!blob?.type.startsWith("image/") || blob.size > FILE_LIMITS.resourceBytes) return null;
+    return await dataUrl(blob);
+  } catch {
+    return null;
+  }
 }
 
 function sampleFile(machine: string, path: string, as: "text" | "picture"): string | null {

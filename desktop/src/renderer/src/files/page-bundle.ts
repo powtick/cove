@@ -21,11 +21,11 @@ const neighbor = async (url: string, as: "text" | "picture"): Promise<string | n
 };
 
 /** Draws `html` static in the page's frame; says whether something was left out. */
-async function page(html: string): Promise<{ trimmed: boolean }> {
+async function page(html: string): Promise<{ trimmed: boolean; skipped: boolean }> {
   const made = await staticPage(html, neighbor);
   const frame = document.getElementById("page");
   if (frame instanceof HTMLIFrameElement) frame.srcdoc = made.html;
-  return { trimmed: made.trimmed };
+  return { trimmed: made.trimmed, skipped: made.skipped };
 }
 
 /** Draws a Mermaid diagram into the page; its height, or the reason it couldn't. */

@@ -19,9 +19,6 @@ struct AttachmentFilePage: View {
         case file(AttachmentPreviewFile, size: Int)
     }
 
-    /// Text larger than this is handed to Quick Look and the open actions instead of being read.
-    private static let textMax = 5 * 1024 * 1024
-
     init(model: SessionDetailModel, attachment: TimelineAttachment) {
         self.model = model
         self.attachment = attachment
@@ -72,9 +69,12 @@ struct AttachmentFilePage: View {
             LoadingBarsView().padding(CoveTheme.Space.s2)
         case .failed:
             HStack {
-                Text(attachment.ref == nil ? "Attachment unavailable" : "Download failed")
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.text2)
+                Text(
+                    attachment.ref == nil
+                        ? LocalizedStringKey("Attachment unavailable") : LocalizedStringKey("Download failed")
+                )
+                .font(CoveTheme.Typography.footnote)
+                .foregroundStyle(CoveTheme.Colors.text2)
                 if attachment.ref != nil {
                     Button("Retry") { Task { await load() } }.frame(minHeight: CoveTheme.Size.hit)
                 }
@@ -98,7 +98,7 @@ struct AttachmentFilePage: View {
                     Text(Int64(size), format: .byteCount(style: .file))
                         .font(CoveTheme.Typography.code).foregroundStyle(CoveTheme.Colors.text2)
                     OpenActionsRow(
-                        canOpen: handOff.canOpen, look: { handOff.start(.look) }, open: { handOff.start(.open) },
+                        look: { handOff.start(.look) }, open: { handOff.start(.open) },
                         share: { handOff.start(.share) }
                     )
                     .disabled(handOff.busy != nil)
@@ -138,7 +138,6 @@ struct AttachmentFilePage: View {
                 } label: {
                     Label("Open", systemImage: "arrow.up.forward.app")
                 }
-                .disabled(!handOff.canOpen)
                 Button {
                     handOff.start(.share)
                 } label: {
@@ -163,7 +162,7 @@ struct AttachmentFilePage: View {
             let file = try await model.downloadAttachment(ref: ref)
             try Task.checkCancellation()
             let data = file.data
-            if data.count <= Self.textMax, !data.prefix(8192).contains(0),
+            if data.count <= FileFormats.attachmentTextBytes, !data.prefix(8192).contains(0),
                 let text = String(data: data, encoding: .utf8),
                 !FileKind.of(attachment.name).view.isBinaryView
             {

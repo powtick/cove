@@ -7,7 +7,6 @@ import UIKit
 /// with a generic icon: the phone can't ask for the default app) and Share. Transparent with a hair outline, the
 /// same in both appearances. Each works on a private copy that goes when the sheet closes.
 struct OpenActionsRow: View {
-    let canOpen: Bool
     let look: () -> Void
     let open: () -> Void
     let share: () -> Void
@@ -25,7 +24,6 @@ struct OpenActionsRow: View {
                     .frame(minHeight: CoveTheme.Size.hit)
             }
             .buttonStyle(OutlinedActionStyle())
-            .disabled(!canOpen)
             Button(action: share) {
                 Image(systemName: "square.and.arrow.up").frame(width: CoveTheme.Size.hit, height: CoveTheme.Size.hit)
             }
@@ -109,7 +107,7 @@ struct OpenInPresenter: UIViewRepresentable {
 
 /// Handing a copy to the iPhone (design/files.md §8): Quick Look, another app, Share. One at a time, from a private
 /// copy `fetch` downloads; while it comes the page says so with Cancel, and a cancelled one shows nothing. Quick Look
-/// says when it can't show the file; Open says when no app on the phone takes it, and an HTML file asks first.
+/// says when it can't show the file; Open says when no app on the phone takes it, and HTML or SVG asks first.
 @MainActor @Observable final class FileHandOff {
     enum Action { case look, open, share }
 
@@ -121,7 +119,8 @@ struct OpenInPresenter: UIViewRepresentable {
     var share: SharedFile?
     /// A one-line reason something didn't happen, as an alert.
     var notice: LocalizedStringResource?
-    /// An HTML file waiting for “Open” to be confirmed.
+    private(set) var restricted = false
+    /// An HTML or SVG file waiting for “Open” to be confirmed.
     var confirmPage = false
     private var task: Task<Void, Never>?
 
@@ -130,16 +129,16 @@ struct OpenInPresenter: UIViewRepresentable {
         self.fetch = fetch
     }
 
-    var canOpen: Bool { FileKind.mayOpen(name) }
-
     func start(_ action: Action, confirmed: Bool = false) {
         guard busy == nil else { return }
+        restricted = false
         if action == .open {
-            guard canOpen else {
+            guard FileKind.mayOpen(name) else {
+                restricted = true
                 notice = "Programs, installers and scripts aren’t opened from Cove."
                 return
             }
-            if !confirmed, ["html", "htm", "xhtml"].contains(FileKind.extensionOf(name)) {
+            if !confirmed, ["html", "htm", "xhtml", "svg"].contains(FileKind.extensionOf(name)) {
                 confirmPage = true
                 return
             }
@@ -185,6 +184,7 @@ private struct FileHandOffModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .onDisappear { handOff.cancel() }
             .safeAreaInset(edge: .bottom) {
                 if handOff.busy != nil {
                     HStack(spacing: CoveTheme.Space.s1) {
@@ -217,6 +217,10 @@ private struct FileHandOffModifier: ViewModifier {
                 isPresented: Binding(get: { handOff.notice != nil }, set: { if !$0 { handOff.notice = nil } })
             ) {
                 Button("OK", role: .cancel) {}
+            } message: {
+                if handOff.restricted {
+                    Text("You can still look at it with Quick Look.")
+                }
             }
     }
 }

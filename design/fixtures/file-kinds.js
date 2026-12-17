@@ -391,6 +391,24 @@ const NOT_OPENED = new Set([
   "so",
 ]);
 
+/**
+ * The file page's limits (design/files.md §7), the same on both clients: the iPhone has them in `FileLimits` and both
+ * tests compare them with `limits` in file-kinds.json. Pictures and styles a document pulls in by itself are counted
+ * in raw bytes, once per file: at most `resourceBytes` each and `resourceTotalBytes` together, at most `pageResources`
+ * for an HTML page and `documentPictures` for a Markdown document; the rest stay out, and the page says so.
+ */
+export const FILE_LIMITS = Object.freeze({
+  resourceBytes: 8 * 1024 * 1024,
+  resourceTotalBytes: 24 * 1024 * 1024,
+  pageResources: 60,
+  documentPictures: 24,
+  /** An attachment's text shown in its page; a bigger one offers Quick Look, Open and Download. */
+  attachmentTextBytes: 5 * 1024 * 1024,
+  /** Table rows drawn at once, and read at all. */
+  tablePage: 500,
+  tableMaxRows: 20_000,
+});
+
 /** Whether “Open” may hand this file to another app (an extensionless file counts as a possible program). @param {string} name */
 export function mayOpen(name) {
   // A name ending in a slash is a folder (an app bundle is one): never a file to hand over.

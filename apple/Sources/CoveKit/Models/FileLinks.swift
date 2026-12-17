@@ -148,6 +148,28 @@ public enum FileLinks {
         return Target(path: path, line: line, anchor: anchor)
     }
 
+    /// A document's own resources, unlike a link the reader taps, are always inside the session.
+    /// A leading slash means the session root. Decode once, after separating the query and fragment.
+    public static func linkedResource(_ url: String, root: String?, base: String) -> String? {
+        guard let root, root.hasPrefix("/"), base.hasPrefix("/"), inside(base, root) else {
+            return nil
+        }
+        guard let value = resourcePath(url),
+            let path = resolve(value.hasPrefix("/") ? root : base, value), inside(path, root), path != root
+        else { return nil }
+        return path
+    }
+
+    static func resourcePath(_ url: String) -> String? {
+        guard url.utf8.count <= 4096 else { return nil }
+        let raw = url.trimmingCharacters(in: .whitespacesAndNewlines).prefix { $0 != "?" && $0 != "#" }
+        guard let value = String(raw).removingPercentEncoding, safe(value),
+            !value.hasPrefix("//"), !value.hasPrefix("~"),
+            value.range(of: #"^[a-zA-Z][a-zA-Z0-9+.-]*:"#, options: .regularExpression) == nil
+        else { return nil }
+        return value
+    }
+
     /// GitHub's heading anchor: lowercased, punctuation dropped, spaces to `-`; repeats get `-1`, `-2`, … in order.
     public static func slug(_ text: String, seen: inout [String: Int]) -> String {
         let base = slug(text)

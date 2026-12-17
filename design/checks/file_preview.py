@@ -31,7 +31,11 @@ async def desktop_views(browser, base):
         await shows(p, "markdown")
         body = p.locator(f"{PANEL} [data-file-view=markdown]")
         assert await body.locator("table").count() == 1
-        assert await body.locator("img[src^='data:image/png']").count() == 1
+        # `../docs/backoff.png` and `/docs/backoff.png` are the session's docs/backoff.png; a path on the machine
+        # outside the session folder is only its words (a link), never read as a picture.
+        await body.locator("img[src^='data:image/png']").nth(1).wait_for()
+        assert await body.locator("img[src^='data:image/png']").count() == 2
+        assert await body.locator(".md-link", has_text="Elsewhere").count() == 1
         link = body.locator(".md-link", has_text="the order export")
         assert await link.locator("svg").count() == 0
         await link.click()
@@ -67,7 +71,30 @@ async def desktop_page(browser, base):
         assert await frame.get_attribute("sandbox") == "" and await frame.get_attribute("allow") == ""
         page = await frame.get_attribute("srcdoc")
         assert "color: #1f62d0" in page, page
-        assert page.count('src="data:image/png') == 1 and "<script" not in page, page
+        # `../` and `/` (the session folder) read the session's picture; the machine's own path stays its alt text.
+        assert page.count('src="data:image/png') == 2 and "<script" not in page, page
+        assert "Elsewhere" in page and "fix-retry-backoff" not in page, page
+        # A style sheet's own urls: `#grad` stays (the page's own gradient), `/docs/…` is the session's picture.
+        assert "url(#grad)" in page and 'background: url("data:image/png' in page, page
+
+        # One picture that fails to read, or a style sheet that does, is only that file missing; a picture named
+        # many times is read once, and every copy put in counts toward the page's total.
+        probe = await p.evaluate(
+            """async () => {
+              const { staticPage } = await import('/src/files/html.ts');
+              const failing = await staticPage('<link rel="stylesheet" href="s.css"><img src="a.png" alt="A"><p>kept</p>', () => Promise.reject(new Error('not_found')));
+              let reads = 0;
+              const big = 'data:image/png;base64,' + 'A'.repeat(Math.ceil((7 * 1024 * 1024) / 3) * 4);
+              const repeated = await staticPage('<img src="x.png" alt="X">'.repeat(62), async () => { reads += 1; return big; });
+              const small = await staticPage('<img src="y.png">'.repeat(62), async () => 'data:image/png;base64,QUJD');
+              return {
+                failing: failing.html.includes('kept') && failing.html.includes('A') && !failing.html.includes('<img'),
+                reads, placed: repeated.html.split(big).length - 1, skipped: repeated.skipped, trimmed: repeated.trimmed,
+                small: small.html.split('QUJD').length - 1, smallSkipped: small.skipped,
+              };
+            }"""
+        )
+        assert probe == {"failing": True, "reads": 1, "placed": 3, "skipped": True, "trimmed": True, "small": 62, "smallSkipped": False}, probe
 
         await open_file(p, "site/widgets.html")
         assert await p.locator(f"{PANEL} [data-page-trimmed]").inner_text() == "预览不运行脚本，也不加载网络内容。"

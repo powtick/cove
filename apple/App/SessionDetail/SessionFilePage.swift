@@ -159,7 +159,6 @@ struct SessionFilePage: View {
                 } label: {
                     Label("Open", systemImage: "arrow.up.forward.app")
                 }
-                .disabled(!handOff.canOpen)
                 Button {
                     handOff.start(.share)
                 } label: {
@@ -255,7 +254,7 @@ struct SessionFilePage: View {
                 Text(Int64(size), format: .byteCount(style: .file))
                     .font(CoveTheme.Typography.code).foregroundStyle(CoveTheme.Colors.text2)
                 OpenActionsRow(
-                    canOpen: handOff.canOpen, look: { handOff.start(.look) }, open: { handOff.start(.open) },
+                    look: { handOff.start(.look) }, open: { handOff.start(.open) },
                     share: { handOff.start(.share) }
                 )
                 .disabled(!online || handOff.busy != nil)
