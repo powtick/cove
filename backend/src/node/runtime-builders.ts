@@ -54,6 +54,8 @@ export interface NodeRuntimeOptions {
   readonly releasePlatform?: ReleasePlatform;
   readonly releaseArch?: ReleaseArch;
   readonly fsPlatform?: NodeFsPlatform;
+  /** The OS the node runs on (injected in tests). */
+  readonly platform?: NodeJS.Platform;
   readonly trashMover?: TrashMover;
   readonly watchFactory?: FsWatchFactory;
   readonly probeUpdateBinary?: (binPath: string, expectedVersion: string) => Promise<BinaryProbeResult>;
@@ -235,6 +237,7 @@ export function buildLauncher(deps: {
     resolveWorktreePath: (id) => deps.refs.worktrees?.findWorktree(id)?.worktree.path ?? deps.repos.getById(id)?.path,
     ...(deps.options.settingsMerger === undefined ? {} : { settingsMerger: deps.options.settingsMerger }),
     ...(deps.options.selfCommand === undefined ? {} : { selfCommand: deps.options.selfCommand }),
+    platform: deps.options.platform ?? process.platform,
     onLaunched: (session, id, subdir) => {
       const { bridge, worktrees } = deps.refs;
       const tree = worktrees?.findWorktree(id);
@@ -270,6 +273,7 @@ export function buildAgentProber(deps: {
     clock: deps.options.clock,
     scheduler: deps.options.scheduler,
     catalog: deps.catalog,
+    ...(deps.options.platform === "win32" && deps.options.baseEnv !== undefined ? { env: deps.options.baseEnv } : {}),
     readConfig: (path, format) => readAgentConfig(join(deps.options.homeDir, path), format),
     onChanged: (list) => deps.refs.control?.sendAgentsProbed(list),
     onLifecycleChanged: async (next) => {
@@ -296,6 +300,7 @@ export function buildSetupManager(deps: {
     generateId: deps.makeId,
     homeDir: deps.options.homeDir,
     ...(deps.options.baseEnv === undefined ? {} : { baseEnv: deps.options.baseEnv }),
+    platform: deps.options.platform ?? process.platform,
     onLoginHint: (hint) => {
       deps.refs.control?.sendLoginHint(hint);
     },

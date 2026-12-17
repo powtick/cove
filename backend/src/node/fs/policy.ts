@@ -36,7 +36,9 @@ export type VerifiedDirResult =
   | { readonly ok: false; readonly error: "invalid_params" | "path_denied" | "read_only_path" | "not_found"; readonly message: string };
 
 function detectPlatform(): NodeFsPlatform {
-  return process.platform === "darwin" ? "macos" : "linux";
+  if (process.platform === "darwin") return "macos";
+  if (process.platform === "win32") return "windows";
+  return "linux";
 }
 
 /**
@@ -64,7 +66,8 @@ export async function resolveCanonicalPath(rawPath: string, depth = 0): Promise<
   const parent = dirname(abs);
   if (parent === abs) return abs;
   const resolvedParent = await resolveCanonicalPath(parent, depth + 1);
-  const leaf = abs.slice(parent === "/" ? 1 : parent.length + 1);
+  const separator = parent.endsWith("/") || parent.endsWith("\\") ? 0 : 1;
+  const leaf = abs.slice(parent === "/" ? 1 : parent.length + separator);
   return normalizePosixPath(join(resolvedParent, leaf));
 }
 

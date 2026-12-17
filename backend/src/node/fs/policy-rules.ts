@@ -2,7 +2,7 @@
 // and deterministic cursor pagination shared across node `fs/*` operations.
 import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT } from "../../shared/constants.js";
 
-export type NodeFsPlatform = "macos" | "linux";
+export type NodeFsPlatform = "macos" | "linux" | "windows";
 
 const COMMON_SECRET_RELATIVE_PATHS: readonly string[] = [".ssh", ".aws", ".gnupg", ".cove/node", ".cove/hub", ".codex/auth.json", ".claude/.credentials.json"];
 
@@ -19,6 +19,15 @@ const PLATFORM_SECRET_RELATIVE_PATHS: Readonly<Record<NodeFsPlatform, readonly s
     "Library/Application Support/Microsoft Edge",
   ],
   linux: [...COMMON_SECRET_RELATIVE_PATHS, ".local/share/keyrings", ".config/google-chrome", ".config/chromium", ".mozilla", ".config/BraveSoftware/Brave-Browser", ".config/microsoft-edge"],
+  windows: [
+    ...COMMON_SECRET_RELATIVE_PATHS,
+    "AppData/Local/Microsoft/Credentials",
+    "AppData/Roaming/Microsoft/Credentials",
+    "AppData/Local/Microsoft/Vault",
+    "AppData/Local/Google/Chrome/User Data",
+    "AppData/Local/Microsoft/Edge/User Data",
+    "AppData/Roaming/Mozilla/Firefox",
+  ],
 };
 
 // Avoid asking the OS for access just to decorate a row with a Git badge.
@@ -47,8 +56,24 @@ export function normalizePosixPath(path: string): string {
   return path.slice(0, end);
 }
 
-/** True when `candidate` equals `root` or lies strictly underneath `root`. */
+function isWindowsAbsolute(path: string): boolean {
+  return /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
+}
+
+function normalizeWindowsPath(path: string): string {
+  let normalized = path.replace(/\//g, "\\").replace(/\\+$/, "");
+  if (normalized === "" || /^[A-Za-z]:$/.test(normalized)) normalized += "\\";
+  return normalized.toLowerCase();
+}
+
+/** True when `candidate` equals `root` or lies strictly underneath `root` (Windows paths compare case-insensitively). */
 export function isPathWithin(candidate: string, root: string): boolean {
+  if (isWindowsAbsolute(candidate)) {
+    if (!isWindowsAbsolute(root)) return false;
+    const normCandidate = normalizeWindowsPath(candidate);
+    const normRoot = normalizeWindowsPath(root);
+    return normRoot.endsWith("\\") ? normCandidate.startsWith(normRoot) : normCandidate === normRoot || normCandidate.startsWith(`${normRoot}\\`);
+  }
   const normCandidate = normalizePosixPath(candidate);
   const normRoot = normalizePosixPath(root);
   if (normRoot === "/") return normCandidate.startsWith("/");

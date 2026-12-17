@@ -21,7 +21,6 @@ import type { ControlLink } from "./hub-link/control.js";
 import { LinkManager } from "./hub-link/links.js";
 import type { FileOutbox } from "./hub-link/outbox.js";
 import type { ReconcileMode } from "./integrations/plan.js";
-import { reconcileAgentFiles } from "./integrations/reconcile.js";
 import type { AttachmentStager } from "./launcher/attachments.js";
 import type { NodeLauncher } from "./launcher/launcher.js";
 import type { RequestLedger } from "./requests/ledger.js";
@@ -36,6 +35,7 @@ import {
   buildOutboxAndStore,
   buildSetupManager,
   createTerminalCallbacks,
+  fileReconciler,
   type LateRefs,
   loadLocalStores,
   type NodeRuntimeOptions,
@@ -231,6 +231,7 @@ export class NodeRuntime {
       home: options.homeDir,
       facts: adapterFacts,
       version: (id) => agents.latest.find((entry) => entry.agent === id)?.version,
+      platform: options.platform ?? process.platform,
     });
     const runtime = new NodeRuntime({
       adapters: options.adapters ?? DEFAULT_AGENT_ADAPTERS,
@@ -474,24 +475,4 @@ export class NodeRuntime {
       this.#log.warn("terminal_reopen_failed", { session: terminal.session, agent, code: errorCodeForLog(error, "terminal_reopen_failed") });
     }
   }
-}
-
-function fileReconciler(options: NodeRuntimeOptions, refs: LateRefs, log: Logger) {
-  return async (mode: ReconcileMode) => {
-    const files = await reconcileAgentFiles(
-      {
-        homeDir: options.homeDir,
-        bin: options.selfCommand?.[0] ?? options.selfBin,
-        args: options.selfCommand?.slice(1),
-        nodeDir: options.nodeDir,
-        codexHome: options.baseEnv?.CODEX_HOME,
-        clock: options.clock,
-      },
-      mode,
-    );
-    for (const file of files) if (file.state === "error" || file.state === "corrupt") log.warn("agent_file_failed", { agent: file.agent, kind: file.kind, state: file.state, reason: file.reason });
-    refs.agentFiles = files;
-    refs.control?.sendAgentFiles(files);
-    return files;
-  };
 }

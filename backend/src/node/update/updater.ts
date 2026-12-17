@@ -55,7 +55,9 @@ export interface NodeUpdaterOptions {
 }
 
 function detectPlatform(): ReleasePlatform {
-  return process.platform === "darwin" ? "macos" : "linux";
+  if (process.platform === "darwin") return "macos";
+  if (process.platform === "win32") return "windows";
+  return "linux";
 }
 
 function detectArch(): ReleaseArch {
@@ -147,6 +149,8 @@ export class NodeUpdater {
   }
 
   async #runUpdate(request: UpdateRequest): Promise<UpdateStatusReport> {
+    // A running cove.exe cannot be replaced in place, and swapping it from a helper risks a half-updated binary.
+    if (this.#platform === "windows") return this.#fail(request, "update_unsupported");
     if (!this.#binPath) return this.#fail(request, "update_unsupported");
     const currentBinExists = await stat(this.#binPath)
       .then((s) => s.isFile())

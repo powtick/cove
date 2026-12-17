@@ -1,9 +1,10 @@
 // Pure ownership and file content decisions for global agent integrations.
-import { basename, isAbsolute } from "node:path";
+import { posix, win32 } from "node:path";
 import { ABP_SESSION_ENV, AGENT_ID_RE, type HookSource, type HookTarget } from "@agent-bridge/adapter";
 import { BUN_EXECUTABLE, BUN_SOURCE_FLAG } from "../../platform/process.js";
 import { NODE_DIR_ENV } from "../../shared/constants.js";
-import { shellWord } from "../../shared/shell-word.js";
+import { isAbsolutePath } from "../../shared/node-socket.js";
+import { commandWord, shellWord, windowsShellWord } from "../../shared/shell-word.js";
 import { TERMINAL_ID_ENV } from "../../shared/terminal-hosts/herdr-core.js";
 
 export type ReconcileMode = "check" | "install" | "uninstall";
@@ -36,23 +37,69 @@ function shellLiteral(token: string): string {
   return token.startsWith("\\") ? token.slice(1) : token;
 }
 
+/** Read literal words of a cmd.exe command line: double quotes group, operators and expansions are refused. */
+function windowsCommandWords(source: string): string[] | undefined {
+  if (/[\r\n\0]/.test(source)) return undefined;
+  const words: string[] = [];
+  let word = "";
+  let quoted = false;
+  let started = false;
+  for (const char of source) {
+    if (char === '"') {
+      quoted = !quoted;
+      started = true;
+      continue;
+    }
+    if (quoted) {
+      word += char;
+      continue;
+    }
+    if (char === " " || char === "\t") {
+      if (started) {
+        words.push(word);
+        word = "";
+        started = false;
+      }
+      continue;
+    }
+    if (/[;&|<>^%!]/.test(char)) return undefined;
+    word += char;
+    started = true;
+  }
+  if (quoted) return undefined;
+  if (started) words.push(word);
+  return words;
+}
+
 // Match the exact shell preamble in managed configurations, never an arbitrary wrapper.
 const prefix = `[ -n "$${ABP_SESSION_ENV}$${TERMINAL_ID_ENV}" ] || exit 0; [ -n "$${NODE_DIR_ENV}" ] || export ${NODE_DIR_ENV}=`;
 const guard = `; [ -S "$${NODE_DIR_ENV}/cli.sock" ] || exit 0; exec `;
 
-export function ownsHookCommand(command: string): boolean {
+function ownsWindowsHookCommand(command: string): boolean {
+  const words = windowsCommandWords(command.trim());
+  if (words?.at(-2) !== "hook" || !AGENT_ID_RE.test(words.at(-1) ?? "")) return false;
+  if (words.length === 3) return validHookBinary(words[0] ?? "", [], true, "win32");
+  return words.length === 5 && validHookBinary(words[0] ?? "", words.slice(1, 3), true, "win32");
+}
+
+function ownsPosixHookCommand(source: string): boolean {
+  let command = source;
   if (command.startsWith(prefix)) {
     const offset = command.lastIndexOf(guard);
     if (offset < prefix.length) return false;
     const dir = command.slice(prefix.length, offset);
     const words = commandWords(dir);
-    if (words?.length !== 1 || shellWord(words[0] ?? "") !== dir || !isAbsolute(words[0] ?? "")) return false;
+    if (words?.length !== 1 || shellWord(words[0] ?? "") !== dir || !isAbsolutePath(words[0] ?? "", "posix")) return false;
     command = command.slice(offset + guard.length);
   }
   const words = commandWords(command);
   if (words?.at(-2) !== "hook" || !AGENT_ID_RE.test(words.at(-1) ?? "")) return false;
   if (words.length === 3) return validHookBinary(words[0] ?? "", [], false);
   return words.length === 5 && validHookBinary(words[0] ?? "", words.slice(1, 3));
+}
+
+export function ownsHookCommand(command: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === "win32" ? ownsWindowsHookCommand(command) : ownsPosixHookCommand(command);
 }
 
 export interface HookFile {
@@ -63,25 +110,48 @@ export interface HookFile {
   readonly args?: readonly string[] | undefined;
 }
 
-export function hookCommand({ bin, args = [], agent }: HookFile): string {
+export function hookCommand({ bin, args = [], agent }: HookFile, platform: NodeJS.Platform = process.platform): string {
   // The fixed Bun flag is safe unquoted as an argument. In command position, name=value can be a shell assignment.
-  const prefixArgs = args.map((word) => (word === BUN_SOURCE_FLAG ? word : shellWord(word)));
-  return [shellWord(bin), ...prefixArgs, "hook", agent].join(" ");
+  const prefixArgs = args.map((word) => (word === BUN_SOURCE_FLAG ? word : commandWord(word, platform)));
+  const program = platform === "win32" ? windowsShellWord(bin) : shellWord(bin);
+  return [program, ...prefixArgs, "hook", agent].join(" ");
 }
 
-export function planHooks(file: HookFile, existing: string | undefined, mode: ReconcileMode) {
+export function planHooks(file: HookFile, existing: string | undefined, mode: ReconcileMode, platform: NodeJS.Platform = process.platform) {
   const { source, target } = file;
-  const owner = { groupName: "cove", ownsCommand: ownsHookCommand };
+  const owner = { groupName: "cove", ownsCommand: (command: string) => ownsHookCommand(command, platform) };
   if (mode === "uninstall") {
     if (existing === undefined) return { ok: true as const, value: { changed: false, after: "" } };
     return source.uninstall(existing, target, owner);
   }
-  return source.install(existing, { ...owner, command: hookCommand(file) }, target);
+  return source.install(existing, { ...owner, command: hookCommand(file, platform) }, target);
 }
 
-export function validHookBinary(bin: string, args: readonly string[] = [], absolute = true): boolean {
-  if ((absolute && !isAbsolute(bin)) || /[\r\n]/.test(bin)) return false;
-  if (args.length === 0) return basename(bin) === "cove";
+export function validHookBinary(bin: string, args: readonly string[] = [], absolute = true, platform: NodeJS.Platform = process.platform): boolean {
+  if ((absolute && !isAbsolutePath(bin, platform)) || /[\r\n]/.test(bin)) return false;
+  if (platform === "win32") {
+    const name = win32.basename(bin).toLowerCase();
+    if (args.length === 0) return name === "cove" || name === "cove.exe";
+    const [flag, script] = args;
+    return (
+      args.length === 2 &&
+      (name === BUN_EXECUTABLE || name === `${BUN_EXECUTABLE}.exe`) &&
+      flag === BUN_SOURCE_FLAG &&
+      !!script &&
+      isAbsolutePath(script, "win32") &&
+      win32.basename(script).toLowerCase() === "cli.ts" &&
+      !/[\r\n]/.test(script)
+    );
+  }
+  if (args.length === 0) return posix.basename(bin) === "cove";
   const [flag, script] = args;
-  return args.length === 2 && basename(bin) === BUN_EXECUTABLE && flag === BUN_SOURCE_FLAG && !!script && isAbsolute(script) && basename(script) === "cli.ts" && !/[\r\n]/.test(script);
+  return (
+    args.length === 2 &&
+    posix.basename(bin) === BUN_EXECUTABLE &&
+    flag === BUN_SOURCE_FLAG &&
+    !!script &&
+    isAbsolutePath(script, "posix") &&
+    posix.basename(script) === "cli.ts" &&
+    !/[\r\n]/.test(script)
+  );
 }

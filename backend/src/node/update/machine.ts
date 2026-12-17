@@ -5,7 +5,7 @@ import * as z from "zod";
 import { NODE_LOCAL_FORMAT_VERSION } from "../../shared/constants.js";
 import type { UpdateTargetState } from "../../shared/schemas/device.js";
 
-export type ReleasePlatform = "macos" | "linux";
+export type ReleasePlatform = "macos" | "linux" | "windows";
 export type ReleaseArch = "arm64" | "x64";
 
 export interface UpdateRequest {

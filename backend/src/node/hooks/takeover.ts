@@ -1,12 +1,12 @@
 // Identify the hook with its adapter, then acquire one foreground process on its own terminal.
 // The acquisition is serialized; a held permission hook never occupies the acquisition lane.
-import { basename, isAbsolute, relative } from "node:path";
+import { isAbsolute, relative } from "node:path";
 import { type AgentDefinition, type HookIdentity, transcriptAccepts } from "@agent-bridge/adapter";
 import type { Bridge } from "@agent-bridge/bridge";
 import { isJsonObject, parseJson, type Workspace } from "@agent-bridge/protocol";
 import { checkoutOf } from "../../ops/types/checkout.js";
 import { ADOPTED_ORIGIN, COVE_EXT } from "../../ops/types/session.js";
-import type { CommandRunner } from "../../platform/process.js";
+import { type CommandRunner, sameProgramName } from "../../platform/process.js";
 import { TERMINAL_HOST_TIMEOUT_MS } from "../../shared/constants.js";
 import type { CliHookRequest } from "../../shared/schemas/cli-socket.js";
 import type { AgentDescriptor } from "../agents/catalog.js";
@@ -35,11 +35,13 @@ interface TakeoverOptions {
   readonly facts: Record<string, string>;
   readonly version: (agent: string) => string | undefined;
   readonly makeId: () => string;
+  readonly platform?: NodeJS.Platform;
 }
 
 /** A shared daemon can inherit the first terminal's address and serve other terminals.
  * The short-lived hook itself may be detached, but its parents must lead through the foreground tty. */
-async function descendedFrom(runner: CommandRunner, hookPid: number, foreground: number): Promise<boolean> {
+export async function descendedFrom(runner: CommandRunner, hookPid: number, foreground: number, platform: NodeJS.Platform = process.platform): Promise<boolean> {
+  if (platform === "win32") return descendedFromWindows(runner, hookPid, foreground);
   const seen = new Set<number>();
   let pid = hookPid;
   let terminal: string | undefined;
@@ -59,6 +61,24 @@ async function descendedFrom(runner: CommandRunner, hookPid: number, foreground:
   return false;
 }
 
+/** Windows has no tty column: walk parent process ids from the hook to the foreground program. */
+async function descendedFromWindows(runner: CommandRunner, hookPid: number, foreground: number): Promise<boolean> {
+  const seen = new Set<number>();
+  let pid = hookPid;
+  while (pid > 4 && !seen.has(pid)) {
+    seen.add(pid);
+    if (!Number.isSafeInteger(pid)) return false;
+    const result = await runner.exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").ParentProcessId`], {
+      timeoutMs: TERMINAL_HOST_TIMEOUT_MS,
+    });
+    const parent = Number(result.stdout.trim());
+    if (result.exitCode !== 0 || !Number.isSafeInteger(parent) || parent <= 0) return false;
+    if (parent === foreground) return true;
+    pid = parent;
+  }
+  return false;
+}
+
 /** The most specific registered checkout or plain directory containing the agent's cwd. */
 function placeOf(scanner: WorktreeScanner, cwd: string) {
   return scanner.latest
@@ -67,7 +87,7 @@ function placeOf(scanner: WorktreeScanner, cwd: string) {
       return trees.flatMap((tree) => {
         const path = tree?.path ?? project.path;
         const subdir = relative(path, cwd);
-        return subdir === ".." || subdir.startsWith("../") || isAbsolute(subdir) ? [] : [{ project, tree, path, subdir }];
+        return subdir === ".." || subdir.startsWith("../") || subdir.startsWith("..\\") || isAbsolute(subdir) ? [] : [{ project, tree, path, subdir }];
       });
     })
     .sort((a, b) => b.path.length - a.path.length)[0];
@@ -134,8 +154,9 @@ export class TerminalTakeover {
       // If the agent replaced the root shell via exec, there is no shell to return to.
       if (fg.pid === current.pid) return;
     }
-    if (fg.program !== basename(descriptor.binary) && !descriptor.extraBinaries?.includes(fg.program)) return undefined;
-    if (!(await descendedFrom(runner, hook.hook_pid, fg.pid))) return undefined;
+    const platform = this.#options.platform ?? process.platform;
+    if (!sameProgramName(fg.program, descriptor.binary, platform) && !descriptor.extraBinaries?.some((name) => sameProgramName(fg.program, name, platform))) return undefined;
+    if (!(await descendedFrom(runner, hook.hook_pid, fg.pid, platform))) return undefined;
     return { ...current, foreground: fg };
   }
 

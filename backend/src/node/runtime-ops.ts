@@ -47,7 +47,7 @@ export function buildUpdater(deps: {
     nodeVersion: deps.options.nodeVersion,
     pendingFile: deps.paths.updatePendingFile,
     ...(deps.options.selfBin === undefined ? {} : { binPath: deps.options.selfBin }),
-    ...(deps.options.releasePlatform === undefined ? {} : { platform: deps.options.releasePlatform }),
+    ...(deps.options.releasePlatform === undefined ? (deps.options.platform === "win32" ? { platform: "windows" as const } : {}) : { platform: deps.options.releasePlatform }),
     ...(deps.options.releaseArch === undefined ? {} : { arch: deps.options.releaseArch }),
     ...(deps.options.releasePublicKeyPem === undefined ? {} : { releasePublicKeyPem: deps.options.releasePublicKeyPem }),
     http: deps.http,

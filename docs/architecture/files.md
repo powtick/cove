@@ -47,7 +47,7 @@ The macOS directory chooser requests the relevant system file access only when t
   | Cove credentials and data | `~/.cove/node` (node credential, temporary settings files at launch), the hub data directory (master key, recovery key, certificate key) | Same |
   | Agent login credentials | files where agents store logins, such as `~/.codex/auth.json` | Same, plus `~/.claude/.credentials.json` |
 
-  - the list is a per-platform constant in node code; to add another browser or agent, only add to this constant.
+  - the list is a per-platform constant in node code; to add another browser or agent, only add to this constant. Windows compares drive-letter and UNC paths case-insensitively and adds the Windows credential, vault and browser profile directories under `AppData` to the list.
   - the check first resolves the path to its real path (unwrapping symlinks too), then compares against the list and the home directory. So a link in a repository pointing at `~/.ssh` is equally unopenable.
 - **This is not a security boundary**:
   - connecting to a session means the terminal, where any file can be read and written.

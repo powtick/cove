@@ -4,6 +4,7 @@
 // serializes per-session exit/relaunch cleanup, and starts terminals through the terminal host.
 import { readdir } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
+
 import type { LaunchRequest, LaunchSpec } from "@agent-bridge/adapter";
 import type { Launcher } from "@agent-bridge/bridge";
 import type { Ext } from "@agent-bridge/protocol";
@@ -11,6 +12,7 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 import type * as z from "zod";
 import { TOML_PROFILE } from "../../ops/model-profile.js";
 import type { NODE_REQUESTS } from "../../ops/node-control.js";
+import { resolveLaunchProgram } from "../../platform/process.js";
 import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS, NODE_LOCAL_FORMAT_VERSION } from "../../shared/constants.js";
 import { ensureSecureDir, removeIfExists, SECURE_FILE_MODE, writeJsonAtomic } from "../../shared/json-file.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
@@ -44,6 +46,7 @@ export interface NodeLauncherOptions {
   readonly onLaunched?: (session: string, workspaceId: string, subdir?: string) => void;
   readonly onLiveSessionsChanged?: () => void;
   readonly beforeLaunch?: () => Promise<void>;
+  readonly platform?: NodeJS.Platform;
   readonly log?: Logger;
 }
 
@@ -64,6 +67,7 @@ export class NodeLauncher implements Launcher {
   readonly #onLaunched: NodeLauncherOptions["onLaunched"];
   readonly #onLiveSessionsChanged: (() => void) | undefined;
   readonly #beforeLaunch: (() => Promise<void>) | undefined;
+  readonly #platform: NodeJS.Platform;
   readonly #log: Logger;
 
   readonly #liveSessionCwds = new Map<string, string>();
@@ -89,6 +93,7 @@ export class NodeLauncher implements Launcher {
     this.#onLaunched = options.onLaunched;
     this.#onLiveSessionsChanged = options.onLiveSessionsChanged;
     this.#beforeLaunch = options.beforeLaunch;
+    this.#platform = options.platform ?? process.platform;
     this.#log = options.log ?? noopLogger;
   }
 
@@ -125,7 +130,7 @@ export class NodeLauncher implements Launcher {
       if (projectIds) {
         const context = this.#lastSessionContext.get(session);
         if (context?.baseCwd === target && (!context.workspaceId || projectIds.has(context.workspaceId))) count++;
-      } else if (cwd === target || cwd.startsWith(`${target}/`)) count++;
+      } else if (cwd === target || cwd.startsWith(`${target}/`) || cwd.startsWith(`${target}\\`)) count++;
     }
     return count;
   }
@@ -305,9 +310,10 @@ export class NodeLauncher implements Launcher {
     readonly launchParams: LaunchParamsResult;
     readonly envPath: string;
   }): Promise<TerminalCommandAssembly> {
+    const resolved = resolveLaunchProgram(input.spec.program, input.args, { ...this.#baseEnv, ...input.spec.env }, this.#platform);
     const command = assembleTerminalCommand({
-      program: input.spec.program,
-      args: input.args,
+      program: resolved.program,
+      args: resolved.args,
       baseEnv: this.#baseEnv,
       specEnv: input.spec.env,
       serviceEnv: input.launchParams.env,
@@ -317,6 +323,7 @@ export class NodeLauncher implements Launcher {
       writesStartupEnv: this.#terminals.capabilities.writesStartupEnv,
       ...(this.#selfCommand === undefined ? {} : { selfCommand: this.#selfCommand }),
       envPath: input.envPath,
+      platform: this.#platform,
     });
     if (!command.ok || !command.writeEnvFile) return command;
     const file: LaunchEnvFile = { format: NODE_LOCAL_FORMAT_VERSION, env: input.launchParams.env, ...(input.launchParams.scrub ? { scrub: input.launchParams.scrub } : {}) };
@@ -426,15 +433,24 @@ export class NodeLauncher implements Launcher {
       if (wtPath !== undefined) return resolve(wtPath);
       const repo = this.#repos.getById(workspaceId);
       if (repo) return resolve(repo.path);
-      if (workspaceId.startsWith("/")) return resolve(workspaceId);
+      if (workspaceId.startsWith("/") || /^[A-Za-z]:[\\/]/.test(workspaceId)) return resolve(workspaceId);
     }
     if (prevCtx !== undefined) return prevCtx.baseCwd;
     return this.#defaultCwd;
   }
 
   #deriveBaseCwd(fullCwd: string, subdir: string): string {
-    const suffix = `/${subdir.replace(/^\/+|\/+$/g, "")}`;
-    return fullCwd.endsWith(suffix) ? fullCwd.slice(0, fullCwd.length - suffix.length) || "/" : fullCwd;
+    const parts = subdir
+      .replace(/^[\\/]+|[\\/]+$/g, "")
+      .split(/[\\/]+/)
+      .filter((part) => part.length > 0 && part !== ".");
+    if (parts.length === 0) return fullCwd;
+    const sep = fullCwd.includes("\\") ? "\\" : "/";
+    for (const candidate of [sep, sep === "\\" ? "/" : "\\"]) {
+      const suffix = `${candidate}${parts.join(candidate)}`.toLowerCase();
+      if (fullCwd.toLowerCase().endsWith(suffix)) return fullCwd.slice(0, fullCwd.length - suffix.length) || candidate;
+    }
+    return fullCwd;
   }
 
   #findDescriptor(program: string): AgentDescriptor | undefined {
