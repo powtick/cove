@@ -161,7 +161,6 @@ export function showLive(runtime: HubDataRuntime): () => void {
     }
     if (s.domain !== prev.domain) {
       saveDomain(localStorage, s.domain);
-      if (s.domain && prev.domain && runtime.store.getState().domains[s.domain]?.synced.domain === "live") runtime.profile(s.domain)?.refresh();
       const target = useOpsState.getState().pendingOpen;
       if (target && unscoped(target.id)?.hub === prev.domain && useNoticeCard.getState().panel?.session === target.id) {
         useOpsState.getState().clearPendingOpen();

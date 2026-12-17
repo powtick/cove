@@ -41,7 +41,7 @@ import project_tree
 import models
 import quality
 import row_contrast
-from harness import ST, PNG, model_menu, choose_model, appeared, freeze_clock, open_desktop, OVERSIZE_FILES, ROOT, desktop_server, settled, still, written
+from harness import ST, model_menu, choose_model, appeared, freeze_clock, open_desktop, OVERSIZE_FILES, ROOT, desktop_server, settled, still, written
 from playwright.async_api import async_playwright
 from playwright.async_api import expect as expect_ui
 
@@ -161,7 +161,7 @@ TYPE_SCAN = """(() => {
   return Object.fromEntries(Object.entries(sizes).map(([k, v]) => [k, v.slice(0, 4)]));
 })()"""
 
-# The icon rail (feedback 6): its module buttons (36 square, 18 icons or the avatar, tooltip = name), their dots,
+# The icon rail (feedback 6): its module buttons (36 square, 18 icons, tooltip = name), their dots,
 # the domain mark on top (modules §1 "Domains", only with two domains or more), the marks under the hairline when the
 # sidebar is folded, and which other navigation (the sidebar) is on screen.
 RAIL = """(() => {
@@ -170,11 +170,11 @@ RAIL = """(() => {
   if (!rail) return { rail: null, sidebar: others };
   const box = (el) => el.getBoundingClientRect();
   const item = (b) => {
-    const glyph = b.querySelector('svg, [data-avatar], [data-domain-mark]');
+    const glyph = b.querySelector('svg, [data-domain-mark]');
     return {
       label: b.getAttribute('aria-label'), title: b.title, current: b.getAttribute('aria-current'),
       bg: getComputedStyle(b).backgroundColor, w: Math.round(box(b).width), h: Math.round(box(b).height),
-      icon: glyph ? Math.round(box(glyph).width) : null, avatar: b.querySelector('[data-avatar]')?.textContent ?? null,
+      icon: glyph ? Math.round(box(glyph).width) : null,
       dot: b.querySelector('.rail-dot')?.dataset.attention ?? null,
     };
   };
@@ -1835,7 +1835,7 @@ async def desktop(browser, base: str) -> None:
         seen,
     )
 
-    # D38 the icon rail switches modules (feedback 6): the domain mark on top, sessions, scheduled tasks and devices below it, at the bottom your avatar in the current domain (clicking opens settings); the current module filled sel; the sidebar's content follows, with no “‹ Settings”
+    # D38 the icon rail switches modules (feedback 6): the domain mark on top, sessions, scheduled tasks and devices below it, at the bottom the gear (clicking opens settings); the current module filled sel; the sidebar's content follows, with no “‹ Settings”
     await fresh()
     sel = await pg.evaluate(COLOR_OF.format("var(--color-sel)"))
     def rail_nav():
@@ -1861,19 +1861,19 @@ async def desktop(browser, base: str) -> None:
     after = await pg.evaluate(f"{st}.detail")
     names = [x["title"] for x in home["items"]]
     ok(
-        "D38 the icon rail is 52 wide at the far left: the domain mark (28, tooltip the domain name) on top, then sessions, scheduled tasks, devices, and settings at the bottom (your avatar in the current domain, 28, not a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / the scheduled task list (current domain only) / settings' four groups, settings having no “Back”; the session sidebar has no entries for scheduled tasks or settings; switching back to sessions returns to the same session",
+        "D38 the icon rail is 52 wide at the far left: the domain mark (28, tooltip the domain name) on top, then sessions, scheduled tasks, devices, and settings at the bottom (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / the scheduled task list (current domain only) / settings' three groups, settings having no “Back”; the session sidebar has no entries for scheduled tasks or settings; switching back to sessions returns to the same session",
         home["rail"] == {"left": 0, "width": 52}
         and home["domain"] is not None and home["domain"]["title"] == "工坊" and home["domain"]["text"] == "工" and home["domain"]["icon"] == 28
         and names == ["会话", "定时任务", "设备", "设置"]
         and all(x["w"] == x["h"] == 36 for x in [home["domain"], *home["items"]])
-        and [x["icon"] for x in home["items"]] == [18, 18, 18, 28] and home["items"][3]["avatar"] == "M"
+        and [x["icon"] for x in home["items"]] == [18, 18, 18, 18]
         and [x["current"] for x in home["items"]] == ["page", None, None, None]
         and home["items"][0]["bg"] == sel and home["items"][1]["bg"] == "rgba(0, 0, 0, 0)"
         and home["sidebar"] == ["会话"] and session_side["tree"]
         and "搜索" in session_side["buttons"] and "新会话" in session_side["buttons"]
         and not any(b in session_side["buttons"] for b in ("定时任务", "设置"))
         and tasks_rail["sidebar"] == ["定时任务"] and [x["current"] for x in tasks_rail["items"]] == [None, "page", None, None] and task_rows == 4 and task_main == "依赖巡检"
-        and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, "page"] and len(groups) == 4 and groups[0].split("\n")[-1] == "账号" and backs == 0
+        and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
         and after == before,
         (home, session_side, tasks_rail["sidebar"], task_rows, task_main, settings_rail["sidebar"], groups, backs, before, after),
     )
@@ -2074,7 +2074,7 @@ async def desktop(browser, base: str) -> None:
     await settled(pg)
     answers = [x for x in await log("answer") if x["session"] == "s01"]
     ok("D35 permission card: numbered rows Allow once / each scope / Deny; writing a sentence and pressing Return = deny with that sentence", labels[0].endswith("允许一次") and labels[-1].endswith("拒绝") and len(labels) >= 3 and [x["choice"] for x in answers] == ["deny"], (labels, answers))
-    # D42 settings has only four items (Account, General, Notifications, About), no sections: “Account” first with a small avatar of you in the current domain; domains and devices live in the devices module, settings has no red dot; pages have no explanatory small text and no text buttons at row ends; General has two groups
+    # D42 settings has only three items (General, Notifications, About), no sections; domains and devices live in the devices module, settings has no red dot; pages have no explanatory small text and no text buttons at row ends; General has two groups
     await fresh("module=settings")
     nav_info = await pg.evaluate(
         """(() => {
@@ -2083,13 +2083,12 @@ async def desktop(browser, base: str) -> None:
           const items = [...nav.querySelectorAll('[data-settings-nav]')].map(own);
           const seps = nav.querySelectorAll('hr').length;
           const dots = [...nav.querySelectorAll('[data-settings-nav]')].filter(b => b.querySelector('.dot')).map(b => [b.dataset.settingsNav, b.querySelector('.dot').dataset.result]);
-          const lead = nav.querySelector('[data-settings-nav="account"] [data-avatar]')?.dataset.avatar ?? null;
-          return { items, seps, dots, lead };
+          return { items, seps, dots };
         })()"""
     )
     # Every page: no subtitle between header and first section/body, and no footnotes.
     no_subtitles = True
-    for g in ("account", "general", "notifications", "about"):
+    for g in ("general", "notifications", "about"):
         await pg.evaluate(f"{st}.openSettings('{g}')")
         await settled(pg)
         clean = await pg.evaluate(
@@ -2117,9 +2116,8 @@ async def desktop(browser, base: str) -> None:
         })()"""
     )
     ok(
-        "D42 settings has four items: Account, General, Notifications, About, no sections, “Account” first; no domains and devices, diagnostics or activity log, and no red dot; no explanatory small text and no text buttons at row ends; General has two groups",
-        nav_info["items"] == ["账号", "通用", "通知", "关于"]
-        and nav_info["lead"] == "avatar-sm"
+        "D42 settings has three items: General, Notifications, About, no sections; no domains and devices, diagnostics or activity log, and no red dot; no explanatory small text and no text buttons at row ends; General has two groups",
+        nav_info["items"] == ["通用", "通知", "关于"]
         and nav_info["seps"] == 0
         and nav_info["dots"] == []
         and no_subtitles
@@ -2352,7 +2350,7 @@ async def desktop(browser, base: str) -> None:
     await settled(pg)
     await scan("新建定时任务")
     await fresh("module=settings")
-    for g in ("account", "general", "notifications", "about"):
+    for g in ("general", "notifications", "about"):
         await pg.evaluate(f"{st}.openSettings('{g}')")
         await settled(pg)
         await scan(f"设置 {g}")
@@ -2513,20 +2511,17 @@ async def desktop(browser, base: str) -> None:
         (there, home, lab_archive, studio_archive, lab_tasks, studio_tasks, lab_again, (await log())[sent:]),
     )
 
-    # D63 only one domain: no domain mark, ⌃⌘ does nothing; the account page's group writes no domain name
+    # D63 only one domain: no domain mark, ⌃⌘ does nothing
     await fresh("domains=1")
     single = (await pg.evaluate(RAIL))["domain"]
     await pg.keyboard.press("Control+Meta+Digit1")
     await pg.keyboard.press("Control+Meta+Digit2")
     await settled(pg)
     one_domain = await pg.evaluate(f"[{st}.domain, {st}.detail.id]")
-    await rail_nav().get_by_role("button", name="设置").click()
-    await settled(pg)
-    one_titles = await pg.evaluate("document.querySelectorAll('main section h2').length")
     ok(
-        "D63 single domain: no domain mark on the icon rail; ⌃⌘1 and ⌃⌘2 do nothing; the account page writes no domain name",
-        single is None and one_domain == ["studio", "s15"] and one_titles == 0,
-        (single, one_domain, one_titles),
+        "D63 single domain: no domain mark on the icon rail; ⌃⌘1 and ⌃⌘2 do nothing",
+        single is None and one_domain == ["studio", "s15"],
+        (single, one_domain),
     )
 
     # D64 the worst sample's 9 domains: the menu has nine rows plus “Join Domain”, long names wrap without truncating, unusable domains get a hollow dot; ⌃⌘5 goes to the unusable NAS (mark faded), ⌃⌘9 to the ninth
@@ -2548,52 +2543,6 @@ async def desktop(browser, base: str) -> None:
         and rows[5]["h"] > short and [x["name"] for x in rows if x["dot"] == "offline"] == ["NAS", rows[5]["name"], "树莓派"]
         and nas == ("nas", True) and ninth == ("edge", False),
         (rows, nas, ninth),
-    )
-
-    # D65 avatar (components §16, 2026-12-10): the icon rail's bottom is your avatar in the current domain, clicking it opens settings' “Account”; changing the name sends one profile/update,
-    #     the avatar changing its letter; changing the photo and removing it each send once; switching to another domain swaps the avatar and the account page to that domain's
-    await fresh()
-    await rail_nav().get_by_role("button", name="设置").click()
-    await settled(pg)
-    page = await pg.evaluate(
-        """(() => ({ group: window.coveDebug.state().settingsGroup, title: document.querySelector('main header h1, main h1')?.textContent.trim(),
-             big: Math.round(document.querySelector('main [data-avatar="avatar-lg"]')?.getBoundingClientRect().width ?? 0),
-             section: document.querySelector('main section h2')?.textContent.trim() ?? null }))()"""
-    )
-    sent = len(await log())
-    await pg.locator("main").get_by_role("button", name="mira").click()
-    field = pg.locator("main").get_by_role("textbox", name="名字")
-    await field.fill("米拉")
-    await field.press("Enter")
-    await settled(pg)
-    renamed = ((await log())[sent:], (await pg.evaluate(RAIL))["items"][3]["avatar"])
-    await pg.locator("main").get_by_role("button", name="头像").click()
-    await pg.locator('[role="menuitem"]').first.wait_for()
-    no_photo_menu = await pg.locator('[role="menuitem"]').all_inner_texts()
-    await pg.keyboard.press("Escape")
-    await pg.wait_for_selector("[role=menu]", state="detached")
-    sent = len(await log())
-    await pg.locator("main input[type=file]").set_input_files({"name": "me.png", "mimeType": "image/png", "buffer": PNG})
-    await pg.wait_for_selector('nav[aria-label="模块"] img[data-avatar]')
-    chose = (await log())[sent:]
-    await pg.locator("main").get_by_role("button", name="米拉").click()
-    await field.fill("unfinished")
-    await pg.keyboard.press("Control+Meta+Digit2")
-    await settled(pg)
-    lab_side = (await pg.evaluate(f"{st}.module"), await pg.locator("main").get_by_role("button", name="mchen").count(), await pg.evaluate("document.querySelector('main section h2')?.textContent.trim()"),
-                await pg.evaluate("document.querySelector('nav[aria-label=\"模块\"] [data-avatar]').tagName"))
-    await pg.locator("main").get_by_role("button", name="头像").click()
-    await pg.get_by_role("menuitem", name="移除图片").click()
-    await settled(pg)
-    removed = ((await log())[sent + len(chose):], (await pg.evaluate(RAIL))["items"][3]["avatar"])
-    ok(
-        "D65 clicking the avatar opens settings' “Account” (big avatar 64, the name row writing “mira”, the group writing the domain name “工坊”); renaming to 米拉 sends one profile/update (studio, 米拉), the icon rail's avatar becoming 米; without a photo the avatar menu has only “Choose Photo…”; choosing one sends once (photo set), the icon rail showing the image; ⌃⌘2 to 实验室: still on the account page, the name mchen, the group “实验室”, the avatar the image; removing the photo sends once (photo removed), the avatar back to M",
-        page == {"group": "account", "title": "账号", "big": 64, "section": "工坊"}
-        and renamed == ([{"action": "profile", "domain": "studio", "name": "米拉"}], "米") and no_photo_menu == ["选择图片…"]
-        and chose == [{"action": "profile", "domain": "studio", "photo": "set"}]
-        and lab_side == ("settings", 1, "实验室", "IMG") and await field.count() == 0
-        and removed == ([{"action": "profile", "domain": "lab", "photo": "removed"}], "M"),
-        (page, renamed, no_photo_menu, chose, lab_side, removed),
     )
 
     # D76 between agents (components §6 creation, mail, flows §10): in s04's second turn, below “Run cove create …” one row “↳ 创建 部署预览环境 · Antigravity · Mac mini”;

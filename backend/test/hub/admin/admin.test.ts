@@ -7,7 +7,6 @@ import { AddressLimiter } from "../../../src/hub/auth/limiter.js";
 import { pair } from "../../../src/hub/auth/pairing.js";
 import { decodeRecoveryKey } from "../../../src/hub/backup/key-bundle.js";
 import { hubDevice } from "../../../src/hub/db/repos/devices.js";
-import { readProfile } from "../../../src/hub/db/repos/profile.js";
 import { readSettings } from "../../../src/hub/db/repos/settings.js";
 import { enrollNode } from "../../../src/hub/nodes/enroll.js";
 import { parseConnectLink } from "../../../src/ops/index.js";
@@ -43,7 +42,6 @@ const setupDeps = (): SetupDeps => ({
 
 const request = (over: Partial<SetupRequest> = {}): SetupRequest => ({
   domain_name: " Home ",
-  system_user: "local-owner",
   recovery: { method: "random" },
   device: { name: "Mac mini", platform: "macos", hardware_id: "hw-mini", arch: "arm64" },
   ...over,
@@ -100,7 +98,7 @@ describe("setup", () => {
     // The random key shown once is the one in the file.
     if (keyFile === undefined || done.recovery_key === undefined) throw new Error("no recovery key");
     expect(Buffer.from(decodeRecoveryKey(keyFile).key).toString("base64url")).toBe(done.recovery_key);
-    expect(await readProfile(db)).toEqual({ name: "local-owner" });
+    expect((await db.query("select name from domain_profiles")).rows).toEqual([{ name: "Home" }]);
     const settings = await readSettings(db);
     expect(settings).toMatchObject({ name: { value: { name: "Home" } }, recovery: { value: { method: "random" } }, backup: { value: { path: "/data/backups" } } });
     const device = await hubDevice(db);
@@ -143,7 +141,7 @@ describe("setup", () => {
 
   test("again: nothing changes, no new key, no new pairing code, no token once the node is there", async () => {
     const before = keyFile;
-    const out = await setupDomain(setupDeps(), request({ domain_name: "Other", system_user: "different-installer", recovery: { method: "passphrase", passphrase: "a passphrase long enough" } }));
+    const out = await setupDomain(setupDeps(), request({ domain_name: "Other", recovery: { method: "passphrase", passphrase: "a passphrase long enough" } }));
     if (!out.ok) throw new Error(out.error);
     expect(out.value).toMatchObject({ already: true, hub_id: "hub-1" });
     expect(out.value.recovery_key).toBeUndefined();
@@ -152,7 +150,7 @@ describe("setup", () => {
     const link = parseConnectLink(out.value.link);
     expect(link.ok && link.target.code).toBeUndefined();
     expect(keyFile).toBe(before);
-    expect(await readProfile(db)).toEqual({ name: "local-owner" });
+    expect((await db.query("select name from domain_profiles")).rows).toEqual([{ name: "Home" }]);
     expect((await readSettings(db))?.name.value.name).toBe("Home");
   });
 });

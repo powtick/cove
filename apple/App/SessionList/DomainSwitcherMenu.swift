@@ -94,8 +94,13 @@ struct DomainSwitcherMenu: View {
 
 private struct DomainMark: View {
     let name: String
+    /// The first letter or digit, upper-cased (one CJK character stays as it is); "?" when there is none.
+    private var initial: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).first { $0.isLetter || $0.isNumber }
+            .map { String($0).uppercased() } ?? "?"
+    }
     var body: some View {
-        Text(verbatim: ProfileRules.initialOf(name))
+        Text(verbatim: initial)
             .font(CoveTheme.Typography.footnoteMedium)
             .foregroundStyle(CoveTheme.Colors.text)
             .frame(width: CoveTheme.Size.markLarge, height: CoveTheme.Size.markLarge)

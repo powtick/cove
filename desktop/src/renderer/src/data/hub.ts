@@ -12,7 +12,6 @@ import { runDetached } from "../../../shared/detached";
 import { type CacheBackend, DomainCache } from "./cache";
 import { call, changedOf, topicOf } from "./cove";
 import { type CoveError, DomainLink, type Hello, type LinkClock, type LinkEvent } from "./link";
-import { DomainProfile } from "./profile";
 import { type Change, type DomainData, DomainSync, EMPTY, type Synced, type SyncPhase } from "./sync";
 
 export interface DomainEntry {
@@ -23,7 +22,6 @@ export interface DomainEntry {
   /** Who this client is on that hub: from the last hello, or the cache until then. */
   readonly hello: Hello | undefined;
   readonly data: DomainData;
-  readonly profileError?: string | undefined;
   /** The cache was read (or there was none to read). */
   readonly loaded: boolean;
   /** The hub turned this App away at hello (`client_outdated`, `unsupported_version`). */
@@ -74,7 +72,6 @@ const entryOf = (view: DomainView): DomainEntry => {
 /** One domain at run time: its link, subscriptions and cache, writing into its entry of the store. */
 class Domain {
   readonly link: DomainLink;
-  readonly profile: DomainProfile;
   readonly #sync: DomainSync;
   #cache: DomainCache | undefined;
   /** The link the last `ready` came on. */
@@ -107,17 +104,6 @@ class Domain {
       version: options.version,
       emit: (event) => this.#event(event),
     });
-    this.profile = new DomainProfile({
-      hub: hubId,
-      link: this.link,
-      files: bridge,
-      current: () => this.#entry().data.account,
-      show: (account) => {
-        this.#patch((e) => ({ data: { ...e.data, account }, profileError: undefined }));
-        this.#cache?.note([{ topic: "domain", upserts: ["account"], removes: [] }]);
-      },
-      failed: (profileError) => this.#patch(() => ({ profileError })),
-    });
     this.#sync = new DomainSync(
       {
         link: this.link,
@@ -128,10 +114,7 @@ class Domain {
           // What is shown of that topic would go stale with nothing applied: start over on a new link.
           this.link.restart();
         },
-        phase: (topic, phase) => {
-          this.#patch((e) => ({ synced: { ...e.synced, [topic]: phase } }));
-          if (topic === "domain" && phase === "live") this.profile.refresh();
-        },
+        phase: (topic, phase) => this.#patch((e) => ({ synced: { ...e.synced, [topic]: phase } })),
       },
       resourcesLive,
     );
@@ -179,14 +162,12 @@ class Domain {
 
   /** The window is going: the link stops, and so does the cache's pending write. */
   stop(): void {
-    this.profile.down();
     this.link.dispose();
     this.#cache?.stop();
   }
 
   /** The domain was left: its link stops and its cache and drafts go (boundary.md “What clients cache”). */
   async forget(): Promise<void> {
-    this.profile.down();
     this.link.dispose();
     await this.#dropCache();
   }
@@ -211,7 +192,6 @@ class Domain {
     this.#cache?.note(changes);
     // The hub moved (api.md §4.3): the main process keeps the new addresses for the next connection, once.
     if (!changes.some((change) => change.topic === "domain")) return;
-    if (this.#entry().synced.domain === "live") this.profile.refresh();
     const addrs = data.domain?.addrs.join("\n");
     if (data.domain && addrs && addrs !== (this.#addrs ?? this.#entry().info.addrs.join("\n"))) {
       this.#addrs = addrs;
@@ -234,7 +214,6 @@ class Domain {
       case "ready":
         return runDetached("domain.ready", this.#ready(event.link, event.hello));
       case "down":
-        this.profile.down();
         this.#patch(() => ({ ready: false }));
         return this.#sync.down();
       case "refused":
@@ -301,7 +280,6 @@ export interface HubDataRuntime {
   readonly store: StoreApi<HubData>;
   /** A domain's link, ready or not. */
   link(hubId: string): DomainLink | undefined;
-  profile(hubId: string): DomainProfile | undefined;
   refreshDevice(hubId: string, id: string): Promise<void>;
   onFilesChanged(listener: FilesChanged): () => void;
   /** Session outputs of every domain's engine (the session page's feed). */
@@ -380,7 +358,6 @@ export function startHubData(options: HubDataOptions): HubDataRuntime {
   return {
     store,
     link: (hubId) => runtime.get(hubId)?.link,
-    profile: (hubId) => runtime.get(hubId)?.profile,
     refreshDevice: async (hubId, id) => runtime.get(hubId)?.refreshDevice(id),
     onFilesChanged: (listener) => {
       filesListeners.add(listener);

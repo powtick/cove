@@ -278,9 +278,9 @@ UNIT
 
 hub() {
   if $direct; then
-    COVE_SETUP_USER="$user" "$dir/runtime/cove" hub "$@" --data "$dir"
+    "$dir/runtime/cove" hub "$@" --data "$dir"
   else
-    docker compose -f compose.yaml exec -T -e COVE_SETUP_USER="$user" hub cove hub "$@"
+    docker compose -f compose.yaml exec -T hub cove hub "$@"
   fi
 }
 if $direct; then

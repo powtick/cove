@@ -4,7 +4,6 @@ import SwiftUI
 /// Floating bottom dock (New + Search/Settings capsule, or live Search bar) and empty states for `SessionListView`.
 struct SessionListBottomDock: View {
     @Binding var search: SessionListSearch
-    let account: DomainProfile
     var showsUpdateDot = false
     let onNewSession: () -> Void
     let onOpenSettings: () -> Void
@@ -91,7 +90,9 @@ struct SessionListBottomDock: View {
                     .accessibilityLabel("Search")
 
                     Button(action: onOpenSettings) {
-                        AvatarView(account: account)
+                        Image(systemName: "gearshape")
+                            .font(CoveTheme.Typography.body)
+                            .foregroundStyle(CoveTheme.Colors.text)
                             .overlay(alignment: .topTrailing) {
                                 if showsUpdateDot {
                                     StatusDotView(state: .waiting, size: CoveTheme.Size.dotSmall)

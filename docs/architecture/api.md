@@ -327,12 +327,10 @@ Per files.md:
 - An online macOS node reports via `Device.node.login_keychain` the latest result of checking the login keychain in the terminal. `state` is `readable` (unlocked and readable), `unreadable` (cannot open, locked or unreadable), `no_desktop` (no desktop login), `mismatch` (login session mismatch), `busy` (session mismatch with a live terminal) or `unverified` (cannot verify). On failure, `action` gives a suggestion. When the field is missing or the state unknown, readability is not inferred.
 - Device names are unique in the domain (case-insensitive): on pairing or joining with a duplicate, a suffix is added automatically (`iPhone (2)`); renaming into a duplicate returns `name_taken`. The CLI's `--on <device-name>` relies on it.
 
-### 3.5 Domain and user profile (`_cove/profile/*`, `_cove/domain/*`, `_cove/backup/*`, `_cove/update/*`, `_cove/audit/*`, `_cove/doctor/*`)
+### 3.5 Domain (`_cove/domain/*`, `_cove/backup/*`, `_cove/update/*`, `_cove/audit/*`, `_cove/doctor/*`)
 
 | Operation | Parameters → return | Errors | Who / permission | Page | M | Screen |
 |---|---|---|---|---|---|---|
-| `profile/get` | `{}` → `{ profile: { name, avatar? }, avatar_max_bytes }` | — | C·CLI | — | M7 | Account, navigation avatar |
-| `profile/update` | `{ field: "name", name }` or `{ field: "avatar", avatar? }` → `{ profile }` | `invalid_params`, `attachment_too_large { max_bytes }` | C·CLI | — | M7 | Account |
 | `domain/get` | `{}` → `{ domain, cursor }` | — | C·CLI | — | M1 | Devices (hub drawer), settings (about) |
 | `domain/rename` | `{ name }` → `{ domain }` (last write wins) | — | C·CLI | — | M1 | Devices (hub drawer) |
 | `domain/update_settings` | `{ key: "backup" \| "connection", value, version }` → `{ domain }` (replaces the whole category; sent once per control changed in the drawer) | `invalid_settings { field }`, `dir_unwritable` | C·CLI | — | M1 | Devices (hub drawer: backup, connection and messages) |
@@ -344,8 +342,6 @@ Per files.md:
 
 - When the macOS node lacks the hc job registered by Cove, it returns `scope=node`, `name=hc_service_not_registered`, `ok=false`, with the install command in `reason`. In that case `--fix` does not restart hc.
 - The macOS node checks the `scope=node`, `name=hc_gui_session` row independently. On an audit session mismatch, `reason` starts with `hc_gui_session_mismatch`, and when it cannot be verified, with `hc_gui_session_unavailable`, followed by a suggestion. Confirming inside hc that the login keychain is unreadable reports `hc_keychain_unreadable`, and a failure of the probe itself reports `hc_keychain_unavailable`. It returns `ok=true`, `reason=repaired` only when both the new core and the current holder pass the desktop audit session recheck and the login keychain is readable. Repair conditions are in [Terminal host](terminals.md#3-the-herdr-core-adapter).
-- Read `profile/get` on first connection and after switching domains. When subscribing to `domain`, start from `domain/get.cursor`, and reread the profile after receiving a change. The name is trimmed and at least one character. Change one field at a time; rename and avatar change can run in parallel.
-- Avatar upload reuses §5's `POST /files/uploads` and resumable `PATCH`, with the `ref` returned by the last chunk filled into `avatar`. The hub verifies the image signature and this domain's `avatar_max_bytes` (currently 2 MiB). Photos are read with a client credential via `GET /files/<ref>`. Sending only `{ field: "avatar" }` restores the first character of the name and the name-derived avatar color. Upload, rename and reset are independent of each other.
 - Recovery key export and restore: no operation exists; only the command line `cove hub …` on the hub device, and there is no export button in the app.
 - "Log out of domain" uses `POST /auth/logout` (§5): it logs out only on this client and deletes this domain, leaving other clients unaffected.
 
@@ -437,7 +433,7 @@ When the scheduled tasks module is off, all task operations return `module_disab
 | `sessions` | — | `session/list` | See §4.1 | See §4.1 | M1 |
 | `devices` | — | `device/list` | The whole `Device` / removed ids | Registration, rename, node online/offline, login keychain check, agent probe result changed, agent install or login starting and ending, update state changed, client pairing revoked and online/offline | M1 |
 | `device_resources` | — | Pushes the latest value of all devices once on subscription | `value: { [device]: Resources }` (only devices that changed this time) | Every sample. Nodes report every 5 seconds while a `live: true` subscription exists, otherwise every 60 seconds | M1 |
-| `domain` | — | `domain/get` | The whole `Domain` (`value`) | Domain rename, profile change, settings change, address change, backup start and end, a new version, check failure or recovery, every step of all-updates | M1 |
+| `domain` | — | `domain/get` | The whole `Domain` (`value`) | Domain rename, settings change, address change, backup start and end, a new version, check failure or recovery, every step of all-updates | M1 |
 | `worktrees` | — | `worktree/list` | The whole `Workspace` / removed ids | Changes reported by the node | M1 |
 | `services` | — | `provider/list` | The whole `Provider` / removed ids | Provider changes, and refetching models after in-group model changes | M6 |
 | `tasks` | — | `task/list` | The whole `Task` / removed ids | Changes; every run starting and ending | M4 |

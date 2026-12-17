@@ -67,15 +67,15 @@ Replicate ABP's development SQLite structure (`abp/tools/dev/src/store/schema.ts
 - One row per category, each with its own `version`, so `domain/update_settings` carries a version per category (api.md §3.5). Adding a category extends the key constraint in a new migration, `not valid` first then `validate`. Who changed it is in `audit_log`.
 - Runtime state (backup results, update progress) is not kept here, but in `backups`, `updates` / `update_targets`.
 
-#### `domain_profiles`: user profile
+#### `domain_profiles`: retained, unused
 
-One per domain. The domain-creation transaction writes initial values from the creating system user's name; `profile/get` reads, and `profile/update` writes only the chosen fields. Like other tables it records `created_at` and `updated_at`.
+Domains have no user profile any more, and no operation reads or writes this table. It stays until the next release drops it ([two-release rule](database.md#4-migrations-on-upgrade)): domain creation still writes one row from the creating system user's name so a hub rolled back to the previous release still finds it, and existing names and avatars are kept, not deleted.
 
 | Column | Type | Constraint |
 |---|---|---|
 | `only_row` | `boolean` | PK, default true, check true |
 | `name` | `text` | Required, non-empty after trimming |
-| `avatar_ref` | `text` | Nullable, FK → `files(ref)` on delete restrict; when empty, clients generate an avatar from the name |
+| `avatar_ref` | `text` | Nullable, FK → `files(ref)` on delete restrict |
 
 #### `devices`: a device (one physical machine)
 
@@ -274,7 +274,7 @@ One per domain. The domain-creation transaction writes initial values from the c
 - partial unique `(ref, session_id) where session_id is not null`; indexes `(session_id)`, `(ref)`.
 - A client with a credential can download it; the node only gets attachments used by local sessions or carried by an in-flight launch.
 - M4 adds `task_id` (§3.4).
-- Cleanup: only when an `uploads` entry expired and neither `file_uses` nor `domain_profiles.avatar_ref` references this `ref` is the `files` row and the file deleted.
+- Cleanup: only when an `uploads` entry expired and neither `file_uses` nor a retained `domain_profiles.avatar_ref` references this `ref` is the `files` row and the file deleted.
 
 #### `device_agents`: agents on a device (node probe results)
 

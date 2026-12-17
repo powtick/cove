@@ -59,7 +59,7 @@ public enum AppUpdateState: Hashable, Sendable {
         self != .none
     }
 
-    /// Whether the home screen Settings avatar capsule shows an amber dot (only when required).
+    /// Whether the home screen Settings button shows an amber dot (only when required).
     public var showsSettingsDot: Bool {
         self == .required
     }

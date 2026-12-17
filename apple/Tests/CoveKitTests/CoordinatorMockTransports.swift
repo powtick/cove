@@ -231,8 +231,6 @@ actor CoordinatorMockServer {
 
         case CoveOps.domainGet.name:
             return [ok(id, DomainGetResult(domain: fixture.domain, cursor: cursor))]
-        case CoveOps.profileGet.name:
-            return [ok(id, ProfileGetResult(profile: .init(name: "Mira"), avatarMaxBytes: 4096))]
 
         case CoveOps.deviceList.name:
             return [ok(id, DeviceListResult(items: fixture.devices, cursor: cursor))]

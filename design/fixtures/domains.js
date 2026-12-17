@@ -15,6 +15,19 @@ import { attentionOf, connectionOf } from "./attention.js";
  * @typedef {"ok" | "client_outdated" | "hub_outdated"} PairOutcome
  */
 
+/**
+ * The first character the domain mark shows: one CJK character, or a Latin letter in upper case.
+ * Leading spaces and punctuation are skipped; an empty name gives "?".
+ * @param {string} name
+ * @returns {string}
+ */
+export function initialOf(name) {
+  for (const ch of name.trim()) {
+    if (/[\p{L}\p{N}]/u.test(ch)) return ch.toLocaleUpperCase();
+  }
+  return "?";
+}
+
 /** @type {readonly PairOutcome[]} the dev panel's pairing answers, in its order */
 export const PAIR_OUTCOMES = ["ok", "client_outdated", "hub_outdated"];
 

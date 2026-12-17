@@ -2,7 +2,6 @@
 // Every op parses params with `OPS[op].params` and validates results with `OPS[op].result`.
 import { canonicalJson, interactionOpen, isJsonObject, type JsonValue, type Session, utf8Encode } from "@agent-bridge/protocol";
 import {
-  AVATAR_MAX_BYTES,
   ChangedParamsSchema,
   CONNECTION_METHODS,
   type CoveSession,
@@ -643,23 +642,6 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
         link: connectLink({ hub_id: state.domain.hub_id, addrs: state.domain.addrs, fingerprint: state.domain.fingerprint, code }),
         expires_at: isoAt(expiresAtMs),
       };
-    }
-
-    case "profile/get":
-      return { profile: state.profile, avatar_max_bytes: AVATAR_MAX_BYTES };
-    case "profile/update": {
-      const change = OPS["profile/update"].params.parse(params);
-      if (change.field === "name") state.profile = { ...state.profile, name: change.name };
-      else {
-        if (change.avatar !== undefined) {
-          const file = state.files.get(change.avatar);
-          if (file?.kind !== "image") throw new MockError("invalid_params", "An uploaded image is required.", { field: "avatar" });
-          if (file.bytes.length > AVATAR_MAX_BYTES) throw new MockError("attachment_too_large", "Avatar exceeds its limit.", { max_bytes: AVATAR_MAX_BYTES });
-        }
-        state.profile = { name: state.profile.name, ...(change.avatar && { avatar: change.avatar }) };
-      }
-      broadcastDomain(state, listeners);
-      return { profile: state.profile };
     }
 
     case "domain/get":

@@ -42,7 +42,7 @@ export {
 } from "@design/fixtures/devices.js";
 export { exampleReader } from "@design/fixtures/diff-example.js";
 export { type DiffRow, diffRows } from "@design/fixtures/diffs.js";
-export { currentDomain, type DomainDot, domainAt, domainDot, domainOfSession, isUsable, onlyDomain, othersDot, PAIR_OUTCOMES, type PairOutcome } from "@design/fixtures/domains.js";
+export { currentDomain, type DomainDot, domainAt, domainDot, domainOfSession, initialOf, isUsable, onlyDomain, othersDot, PAIR_OUTCOMES, type PairOutcome } from "@design/fixtures/domains.js";
 export {
   type Binary,
   byName,
@@ -75,7 +75,6 @@ export {
 } from "@design/fixtures/files.js";
 export { answerOf, canSubmit, type FormField, type FormValue, fieldError, initialValues, maskSecrets } from "@design/fixtures/form.js";
 export { insertMention, isCurrentMention, type Mention, type MentionRequest, mentionAt } from "@design/fixtures/mentions.js";
-export { avatarColor, initialOf, type Profile, renamed } from "@design/fixtures/profile.js";
 export { moveProject, projectOrder, stepBefore } from "@design/fixtures/project-order.js";
 export {
   asSent,

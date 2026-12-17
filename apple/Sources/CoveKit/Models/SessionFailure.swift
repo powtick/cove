@@ -44,7 +44,6 @@ public struct SessionFailure: Hashable, Sendable {
         case openFolder
         case loadBranches
         case addNode, removeNode, updateDevices
-        case readProfile, saveName, saveAvatar
     }
 
     /// Why, when it is known; an unknown reason leaves only “Couldn't + action” and the original goes to the details.
@@ -240,9 +239,6 @@ public struct SessionFailure: Hashable, Sendable {
         case .importProject: NSLocalizedString("Couldn't import the project", comment: "")
         case .openFolder: NSLocalizedString("Couldn't open the folder", comment: "")
         case .loadBranches: NSLocalizedString("Couldn't load the branches", comment: "")
-        case .readProfile: NSLocalizedString("Couldn't load the account", comment: "")
-        case .saveName: NSLocalizedString("Couldn't save the name", comment: "")
-        case .saveAvatar: NSLocalizedString("Couldn't change the photo", comment: "")
         case .addNode: NSLocalizedString("Couldn't add the node", comment: "")
         case .removeNode: NSLocalizedString("Couldn't remove the node", comment: "")
         case .updateDevices: NSLocalizedString("Couldn't update devices", comment: "")

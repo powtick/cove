@@ -306,7 +306,6 @@ public final class AppCoordinator {
     }
 
     private func selectionDidChange() {
-        if let selected = appStore.selectedDomainID { runtimes[selected]?.refreshProfile() }
         lastActionError = nil
         if let draft = newSessionModel, !draft.isCreating { draft.open(from: .home) }
     }
@@ -401,7 +400,6 @@ public final class AppCoordinator {
         if let runtime = runtimes.removeValue(forKey: domainID) {
             runtime.cancelAllRefetches()
             await runtime.client.disconnect()
-            runtime.model.account.clear()
         }
         bootstrappedDomains.remove(domainID)
         liveResourceDomainIDs.remove(domainID)

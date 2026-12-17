@@ -1,5 +1,4 @@
 // Local maintenance commands for an already running hub. This CLI never opens the hub's database.
-import { userInfo } from "node:os";
 import { resolve } from "node:path";
 import type * as z from "zod";
 
@@ -113,7 +112,6 @@ async function askSetup(env: AdminCliEnv, control: AdminCliControl, flags: Reado
   const { hostname, platform, arch, os_version, hardware_id, model } = await readNodeFacts({ nodeVersion: control.version, install });
   return {
     domain_name: domainName,
-    system_user: fromEnv(env, "COVE_SETUP_USER")?.trim() || userInfo().username,
     recovery: passphrase === undefined ? { method: "random" } : { method: "passphrase", passphrase },
     device: { name: hostname, platform, arch, os_version, hardware_id, model },
   };

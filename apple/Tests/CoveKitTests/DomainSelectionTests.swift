@@ -21,7 +21,7 @@ struct DomainSelectionTests {
         }
     }
 
-    @Test func bothSavedHubsKeepTheirConnectionsWhileOnlyTheSelectedOneReceivesEdits() async throws {
+    @Test func bothSavedHubsKeepTheirConnectionsWhileOnlyTheTargetedOneReceivesEdits() async throws {
         let fixture = try MockHubFixture.loadDefault()
         let home = try fixture.makeDomainRecord()
         let work = DomainRecord(
@@ -39,8 +39,6 @@ struct DomainSelectionTests {
         try await hubs.work.reply(
             CoveOps.domainGet.name,
             with: DomainGetResult(domain: info, cursor: .init(epoch: 1, seq: 1)))
-        try await hubs.work.reply(
-            CoveOps.profileGet.name, with: ProfileGetResult(profile: .init(name: "Kim"), avatarMaxBytes: 3072))
 
         let app = AppCoordinator(
             credentialStore: InMemoryCredentialStore(
@@ -55,23 +53,20 @@ struct DomainSelectionTests {
                 await Task.yield()
             }
         }
-        for runtime in app.runtimes.values { await runtime.profileRead?.value }
-        #expect(app.appStore.currentDomain?.account.name == "Kim")
-        #expect(app.appStore.domain(id: home.id)?.account.name == "Mira")
         #expect(app.appStore.domains.filter(\.isReachable).map(\.id) == [home.id, work.id])
-        await app.selectDomain(home.id)
-        await app.runtimes[home.id]?.profileRead?.value
-        let method = CoveOps.profileUpdate.name
-        try await hubs.home.reply(method, with: ProfileUpdateResult(profile: .init(name: "Home")))
-        await app.saveName("Home", domainID: home.id)
+        let method = CoveOps.domainRename.name
+        var renamed = fixture.domain
+        renamed.name = "Home Lab"
+        try await hubs.home.reply(method, with: DomainRenameResult(domain: renamed))
+        try await app.renameDomain(domainID: home.id, to: "Home Lab")
         #expect(await hubs.home.calls[method]?.count == 1)
         #expect(await hubs.work.calls[method] == nil)
         #expect(await hubs.work.calls[CoveOps.hello.name]?.count == 1)
         #expect(await hubs.home.calls[CoveOps.hello.name]?.count == 1)
-        #expect(app.appStore.domain(id: work.id)?.account.name == "Kim")
+        #expect(app.appStore.domain(id: work.id)?.domainInfo?.name == "Work")
         await app.leaveDomain(domainID: work.id)
         #expect(app.appStore.domains.filter(\.isReachable).map(\.id) == [home.id])
-        #expect(app.appStore.currentDomain?.account.name == "Home")
+        #expect(app.appStore.domain(id: home.id)?.domainInfo?.name == "Home Lab")
         await app.leaveDomain(domainID: home.id)
     }
 

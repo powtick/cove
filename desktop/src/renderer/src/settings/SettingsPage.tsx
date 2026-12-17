@@ -12,10 +12,8 @@ import { usePlatform } from "../platform";
 import { type Agent, STRINGS, UI_AGENTS } from "../shared";
 import { SidebarHead, type SidebarVariant } from "../sidebar/SidebarHead";
 import { SETTINGS_GROUPS, type SettingsGroup, useStore } from "../store";
-import { Avatar, useProfile } from "../ui/Avatar";
 import { Switch } from "../ui/Form";
 import { Icon } from "../ui/Icon";
-import { AccountPage } from "./Account";
 import { AppUpdate } from "./AppUpdate";
 import { DomainNoticeBanner } from "./DomainNoticeBanner";
 import { resolveLanguage, resolveTheme, SYSTEM_DARK } from "./preferences";
@@ -23,8 +21,8 @@ import { AppVersion, SettingsHeader, SettingsRow, SettingsSection, SettingsSelec
 import { type Appearance, type Language, useSettings } from "./store";
 import { hasAppUpdate, useAppUpdate } from "./update";
 
-/** Each group's line icon; Account leads with your avatar instead (components §16). */
-const ICONS: Record<Exclude<SettingsGroup, "account">, LucideIcon> = {
+/** Each group's line icon. */
+const ICONS: Record<SettingsGroup, LucideIcon> = {
   general: SlidersHorizontal,
   notifications: Bell,
   about: Info,
@@ -76,8 +74,7 @@ function SettingsNavRow({
       onKeyDown={onKeyDown}
       className={`no-drag mx-1 flex h-row items-center gap-1 rounded-row px-1 text-base text-text outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${selected ? "bg-sel" : "hover:bg-fill"}`}
     >
-      {/* The lead is as wide as Account's avatar, so every label starts at the same place. */}
-      <span className="flex w-avatar-sm shrink-0 justify-center">{icon}</span>
+      {icon}
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {dot && <span className="dot shrink-0" data-attention="needs_you" aria-hidden="true" />}
     </button>
@@ -85,7 +82,7 @@ function SettingsNavRow({
 }
 
 /**
- * The settings sidebar: the rail's avatar opens the module and the rail switches away, so nothing leads
+ * The settings sidebar: the rail's gear opens the module and the rail switches away, so nothing leads
  * back (feedback 6). “Settings”, then its groups (modules §3). ↑↓ Home End move between groups (one tab
  * stop, the focus follows the selection). The one-column layout shows it as a page.
  */
@@ -96,7 +93,6 @@ export function SettingsNav({ variant }: { variant: SidebarVariant }) {
   const { setSettingsGroup, setSidebar } = useStore.getState();
   const navRef = useRef<HTMLDivElement>(null);
   const roving = variant !== "page";
-  const profile = useProfile();
   const update = useAppUpdate();
   const aboutDot = hasAppUpdate(update);
   const aboutState = aboutDot ? t(update.required ? "conn.clientOutdated" : "settings.update.available") : null;
@@ -136,7 +132,7 @@ export function SettingsNav({ variant }: { variant: SidebarVariant }) {
           <SettingsNavRow
             key={g}
             groupKey={g}
-            icon={g === "account" ? <Avatar profile={profile} size="avatar-sm" /> : <Icon icon={ICONS[g]} className="text-text2" />}
+            icon={<Icon icon={ICONS[g]} className="text-text2" />}
             label={t(`settings.groups.${g}`)}
             state={g === "about" ? aboutState : null}
             dot={g === "about" && aboutDot}
@@ -167,7 +163,6 @@ export function SettingsMain() {
       <PageBar back={tier === "narrow" ? back : undefined} />
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         <div className="mx-auto flex max-w-page flex-col gap-3">
-          {group === "account" && <AccountPage />}
           {group === "general" && <General />}
           {group === "notifications" && <Notifications />}
           {group === "about" && <About />}

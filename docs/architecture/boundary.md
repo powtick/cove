@@ -78,7 +78,7 @@ Cache is read-only; controls are natively disabled, not shown red.
 | | Desktop | iOS |
 |---|---|---|
 | Credentials and domain list | Main process, `domains.json` encrypted with `safeStorage` (hub id, name, addresses, fingerprint, client id, credential) | Keychain, one entry per domain (this device only); the push private key is stored separately in a shared keychain group |
-| Cache (one copy per hub id) | Renderer IndexedDB: session list, devices, domains, names and avatars, services, directories, tasks, runs, list subscription cursors | SQLite under Application Support (built in), same tables; excluded from iCloud backup |
+| Cache (one copy per hub id) | Renderer IndexedDB: session list, devices, domains, services, directories, tasks, runs, list subscription cursors | SQLite under Application Support (built in), same tables; excluded from iCloud backup |
 | Local preferences | `localStorage`: drafts, reading position, expanded state, window size, selected domain, theme language, new-session defaults | `UserDefaults`: same |
 
 - The cache table schema is not a contract; clients change it themselves, and on a version mismatch wipe the whole database and refetch.

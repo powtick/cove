@@ -47,9 +47,6 @@ export const HOOK_HOLD_MAX_MS = 570 * SECOND_MS;
 export const PAIRING_CODE_TTL_MS = 10 * MINUTE_MS;
 export const JOIN_CODE_TTL_MS = 10 * MINUTE_MS;
 
-/** Maximum size of a stored profile picture, published by profile/get. */
-export const AVATAR_MAX_BYTES = 2 * MIB;
-
 /** Plain-file attachments: the size limit is a domain setting (`attachment_max_bytes`); images follow the agent's own limit. The count per message is fixed. */
 export const DEFAULT_ATTACHMENT_MAX_BYTES = 500 * MIB;
 export const MAX_ATTACHMENTS_PER_MESSAGE = 10;

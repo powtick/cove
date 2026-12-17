@@ -155,7 +155,7 @@ export async function deleteUnusedFiles(db: SqlRunner, before: Date, limit: numb
          select f.ref from files f where f.updated_at <= $1
            and not exists (select 1 from uploads u where u.ref = f.ref)
            and not exists (select 1 from file_uses fu where fu.ref = f.ref)
-           and not exists (select 1 from domain_profiles p where p.avatar_ref = f.ref)
+           and not exists (select 1 from domain_profiles p where p.avatar_ref = f.ref) -- a retained avatar (tables.md)
          order by f.ref limit $2 for update of f skip locked)
        and updated_at <= $1
        returning ref`,

@@ -14,7 +14,6 @@ const Text = z.string().min(1);
 
 export const InitialSetupSchema = z.strictObject({
   domain_name: Text,
-  system_user: z.string().trim().min(1),
   recovery: z.discriminatedUnion("method", [z.strictObject({ method: z.literal("random") }), z.strictObject({ method: z.literal("passphrase"), passphrase: z.string() })]),
   device: z.strictObject({
     name: Text,

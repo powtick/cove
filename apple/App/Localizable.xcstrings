@@ -3773,26 +3773,6 @@
         }
       }
     },
-    "Account": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账号"
-          }
-        }
-      }
-    },
-    "Avatar": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "头像"
-          }
-        }
-      }
-    },
     "iPhone": {
       "localizations": {
         "zh-Hans": {
@@ -5917,56 +5897,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "加入域"
-          }
-        }
-      }
-    },
-    "Choose Photo": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "选择照片"
-          }
-        }
-      }
-    },
-    "Remove Photo": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除照片"
-          }
-        }
-      }
-    },
-    "Couldn't load the account": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法读取账号资料"
-          }
-        }
-      }
-    },
-    "Couldn't save the name": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法保存名字"
-          }
-        }
-      }
-    },
-    "Couldn't change the photo": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法更换头像"
           }
         }
       }

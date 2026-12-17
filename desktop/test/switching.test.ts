@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { type Snapshot, withConnection } from "../../design/fixtures/attention.js";
-import { currentDomain, domainAt, domainDot, domainOfSession, isUsable, onlyDomain, othersDot, sessionsDot } from "../../design/fixtures/domains.js";
-import { AVATAR_COLORS, avatarColor, initialOf, renamed } from "../../design/fixtures/profile.js";
+import { currentDomain, domainAt, domainDot, domainOfSession, initialOf, isUsable, onlyDomain, othersDot, sessionsDot } from "../../design/fixtures/domains.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import worstJson from "../../design/fixtures/worst.json";
 
@@ -74,24 +73,11 @@ describe("one domain at a time", () => {
   });
 });
 
-describe("profile", () => {
+describe("domain mark", () => {
   test("the first character: one CJK character, a Latin letter upper-cased, punctuation skipped", () => {
     expect(initialOf("工坊")).toBe("工");
     expect(initialOf("mira")).toBe("M");
     expect(initialOf("  (lab) ")).toBe("L");
     expect(initialOf("")).toBe("?");
-  });
-
-  test("the avatar's color follows the name, the same on every run, one of the eight", () => {
-    const all = ["mira", "mchen", "陈米拉", "admin", "pi", "林间小屋的米拉"].map(avatarColor);
-    expect(all.every((n) => n >= 1 && n <= AVATAR_COLORS)).toBe(true);
-    expect(avatarColor("mira")).toBe(avatarColor(" mira "));
-    expect(new Set(all).size).toBeGreaterThan(2);
-  });
-
-  test("renaming: trimmed; empty or unchanged is no change", () => {
-    expect(renamed({ name: "mira" }, "  Mira Chen ")).toEqual({ name: "Mira Chen" });
-    expect(renamed({ name: "mira" }, "   ")).toBeNull();
-    expect(renamed({ name: "mira", photo: "x" }, "mira")).toBeNull();
   });
 });

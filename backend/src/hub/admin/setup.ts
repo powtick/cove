@@ -11,7 +11,7 @@ import { issueCode } from "../auth/one-time.js";
 import { decodeRecoveryKey, encodeRecoveryKey, passphraseRecoveryKey, type RecoveryKey, randomRecoveryKey } from "../backup/key-bundle.js";
 import { hubDevice, insertDevice } from "../db/repos/devices.js";
 import { getNode } from "../db/repos/nodes.js";
-import { insertProfile } from "../db/repos/profile.js";
+import { insertRetainedProfile } from "../db/repos/profile.js";
 import { insertSettings, readSettings } from "../db/repos/settings.js";
 import { domainName, initialSettings } from "../domain/settings.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
@@ -109,7 +109,7 @@ async function makeDomain(deps: SetupDeps, tx: SqlRunner, m: Making): Promise<{ 
   );
   const pairing = await issueCode(tx, deps, "pairing", PAIRING_CODE_TTL_MS, now);
   const join = await issueHostJoin(tx, deps, now);
-  await insertProfile(tx, m.req.system_user, now);
+  await insertRetainedProfile(tx, m.name, now);
   return { pairing: pairing.code, join: join.code };
 }
 

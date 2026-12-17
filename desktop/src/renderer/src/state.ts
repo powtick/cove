@@ -49,7 +49,6 @@ export interface ActionRecord {
     | "answer"
     | "rewind"
     | "fork"
-    | "profile"
     | "resend"
     | "delete_unsent"
     | "import_project"
@@ -112,10 +111,9 @@ export interface ActionRecord {
   files?: "restore" | "keep";
   /** answer to a form: the values sent, secrets masked. */
   values?: Record<string, unknown>;
-  /** profile and the device module: which domain, and for a profile what changed (`profile/update`, modules §3“Account”). */
+  /** The device module's: which domain, and a new name. */
   domain?: string;
   name?: string;
-  photo?: "set" | "removed";
   /** The model services' (modules §4“Model Services”): which provider, which of its models. */
   provider?: string;
   model?: string;
@@ -143,8 +141,8 @@ export type SidebarMode = "docked" | "rail" | "overlay";
  */
 export type Module = "sessions" | "tasks" | "devices" | "settings";
 
-/** Settings: four groups, Account (your profile in the current domain) first (modules §3). */
-export const SETTINGS_GROUPS = ["account", "general", "notifications", "about"] as const;
+/** Settings: three groups, all about this app (modules §3). */
+export const SETTINGS_GROUPS = ["general", "notifications", "about"] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
 /** A card's second layer in the device module's drawer (modules §4): one category of its settings. */
@@ -292,8 +290,6 @@ export interface Actions {
   openDrawer(drawer: Drawer | null): void;
   /** Switch to a domain (the rail's domain mark, ⌃⌘1–⌃⌘9, a notification): show cached lists immediately. */
   setDomain(domain: string): void;
-  /** Account: your name or photo in the current domain changed (one `profile/update`). */
-  updateProfile(change: { name: string } | { photo: string | null }): void;
   setFirst(first: boolean): void;
   setConnection(which: ConnectionScenario): void;
   /**

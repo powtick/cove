@@ -4,42 +4,11 @@ import { CursorSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { defineOp } from "./define.js";
-import {
-  AuditEntrySchema,
-  AvatarRef,
-  BackupSettingsSchema,
-  ConnectionSettingsSchema,
-  CoveProfileSchema,
-  DomainSchema,
-  Empty,
-  Id,
-  page,
-  pageParams,
-  RequestId,
-  UpdateRoundSchema,
-  Version,
-} from "./types/index.js";
+import { AuditEntrySchema, BackupSettingsSchema, ConnectionSettingsSchema, DomainSchema, Empty, Id, page, pageParams, RequestId, UpdateRoundSchema, Version } from "./types/index.js";
 
 const all = { callers: ["client", "cli"] } as const;
 
 export const DOMAIN_OPS = {
-  "profile/get": defineOp({
-    description: "Reads the domain owner's display name and optional avatar content reference.",
-    params: Empty,
-    result: z.object({ profile: CoveProfileSchema, avatar_max_bytes: z.int().positive() }),
-    ...all,
-    milestone: "M7",
-    audit: false,
-  }),
-  "profile/update": defineOp({
-    description: "Changes one profile field. Omit the avatar ref to restore the initials.",
-    params: z.discriminatedUnion("field", [z.object({ field: z.literal("name"), name: z.string().trim().min(1) }), z.object({ field: z.literal("avatar"), avatar: AvatarRef.optional() })]),
-    result: z.object({ profile: CoveProfileSchema }),
-    errors: ["attachment_too_large"],
-    ...all,
-    milestone: "M7",
-    audit: true,
-  }),
   "domain/get": defineOp({
     description: "The domain, and where to subscribe to its changes.",
     params: Empty,

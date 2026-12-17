@@ -19,7 +19,6 @@ import type { FsDownloadRegistry } from "../handlers/fs-downloads.js";
 import type { FsWatchCaller, FsWatchHub } from "../handlers/fs-watch.js";
 import { nodeCreateJoin, nodeRemove } from "../handlers/nodes.js";
 import { peerGet, peerKeys } from "../handlers/peer.js";
-import { profileGet, profileUpdate } from "../handlers/profile.js";
 import { type SessionReads, sessionRead } from "../handlers/read.js";
 import { sessionList, sessionMarkSeen } from "../handlers/sessions.js";
 import { sessionSwitchHistory, sessionSwitchService } from "../handlers/switch-service.js";
@@ -192,8 +191,6 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("audit/list", OPS["audit/list"].params, (c, p) => auditList(c.deps, p)),
   entry("update/start", OPS["update/start"].params, (c, p) => updateStart(c.deps, p)),
   entry("update/retry", OPS["update/retry"].params, (c, p) => updateRetry(c.deps, p)),
-  entry("profile/get", OPS["profile/get"].params, (c) => profileGet(c.deps)),
-  entry("profile/update", OPS["profile/update"].params, (c, p) => profileUpdate(c.deps, p)),
   entry("domain/get", OPS["domain/get"].params, (c) => domainGet(c.deps)),
   entry("domain/rename", OPS["domain/rename"].params, (c, p) => domainRename(c.deps, p)),
   entry("domain/update_settings", OPS["domain/update_settings"].params, (c, p) => domainUpdateSettings(c.deps, p)),

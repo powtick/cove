@@ -19,7 +19,7 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 - **Background work**: subagents, background tasks, monitors and schedules, as far as each agent supports them, with details, paging, stop actions and notifications.
 - **Model providers**: provider → model registration with encrypted keys, grouped model menus, switching service or model mid-session with a recorded receipt.
 - **Notifications**: APNs for iPhone and a desktop notification stream that follows presence.
-- **Devices and domains**: device topology, node join, hardware-ID merging, "Update all", several domains with per-domain state, and a per-domain name and avatar.
+- **Devices and domains**: device topology, node join, hardware-ID merging, "Update all", several domains with per-domain state.
 - **One gated release workflow** ships the signed hub and node binaries, a multi-architecture hub image and an internal iOS build at one version. It includes a notarized Mac DMG by default. Hubs fetch releases automatically, and the install scripts verify downloads with OpenSSL or OpenSSH.
 - **Backups**: daily backups of the database and data directory with an encrypted key bundle and retention.
 
@@ -43,7 +43,7 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 - **Ship the first official release** (`0.1.1`) from a green `main` commit through the protected `release` environment with `mac=false`. Check the internal iOS build on iPhone and iPad, its build number and the Mac source link in the notes, anonymous pulls of the public hub image on both architectures, and a hub install and node join with stock macOS tools.
 - **Ship the notarized Mac DMG** in the next normal release and check Gatekeeper on a fresh Apple silicon Mac.
 - **Public iOS app**: a public iOS distribution, so the iPhone app no longer has to be built from source.
-- **Hub**: write the audit record in the same short transaction as the operation's state ([operations.md](architecture/operations.md)); resume sessions of a removed device on another device (today `session/resume` returns `not_resumable`).
+- **Hub**: drop the retained `domain_profiles` table and its row written at domain creation in the release after the one that removed profiles ([tables.md](architecture/tables.md#domain_profiles-retained-unused)); write the audit record in the same short transaction as the operation's state ([operations.md](architecture/operations.md)); resume sessions of a removed device on another device (today `session/resume` returns `not_resumable`).
 
 ## Later
 
@@ -69,5 +69,4 @@ As of 2026-12-14, on the backend and on both the desktop and iPhone apps unless 
 - [2026-12-09] **herdr-core behavior to measure**: how a Cove client resizing the terminal coexists with a user's TUI on the same terminal (hc lets the last active client set the size); side effects of hc answering Claude Code's Kitty keyboard query; which `herdr.space` and `herdr.tab` labels place terminals in herdr-app spaces by directory; whether a signed-in Antigravity started by hand emits a hook Cove can attribute; memory and multi-day stability with 20 or more sessions ([terminals.md](architecture/terminals.md)).
 - [2026-12-06] **Nodes on NAS systems and software routers**: whether `cove node` (Bun single file, hc, autostart without launchd or systemd) and the three agents install and run on common NAS systems and OpenWrt-style routers.
 - [2026-12-06] **Changing the recovery key**: whether to allow replacing it on a running hub when a passphrase is forgotten or a random key may have leaked (later backups use the new key, older ones still need the old) ([storage.md](architecture/storage.md#recovery-keys)).
-- [2026-12-11] **Avatar size limit**: the hub's provisional limit is 2 MiB; both clients follow [`avatar_max_bytes`](architecture/api.md).
 - [2026-12-05] **Interface details to settle**: whether tool rows keep the "Edited N files +84 −12" summary; keeping a finished session in place while it is open; attachment entry, count limit and image compression; keeping new-session drafts and the details of the target bar; how the sidebar layers branches; whether the "done" and "error" notification toggles also push; whether SwiftUI's `.environment(\.locale)` switches language instantly on a device.

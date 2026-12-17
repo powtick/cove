@@ -13,7 +13,7 @@ import { insertClient } from "../../src/hub/db/repos/clients.js";
 import { insertCredential } from "../../src/hub/db/repos/credentials.js";
 import { insertDevice } from "../../src/hub/db/repos/devices.js";
 import { insertNode } from "../../src/hub/db/repos/nodes.js";
-import { insertProfile } from "../../src/hub/db/repos/profile.js";
+import { insertRetainedProfile } from "../../src/hub/db/repos/profile.js";
 import { claimRequest, settleRequest } from "../../src/hub/db/repos/requests.js";
 import { finishSwitch } from "../../src/hub/db/repos/session-services.js";
 import { insertSettings } from "../../src/hub/db/repos/settings.js";
@@ -92,7 +92,7 @@ function summary(id: string, device: string, client: string, host: string, archi
 }
 
 async function seedDomain(db: SqlDatabase, at: Date): Promise<void> {
-  await insertProfile(db, "Alex", at);
+  await insertRetainedProfile(db, "Alex", at);
   await insertSettings(db, initialSettings({ name: domainName, backup_path: backup.path, recovery: "random" }), at);
 }
 

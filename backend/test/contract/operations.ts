@@ -116,8 +116,6 @@ export const operationFixtures: FixtureTable = {
   "client/create_pairing": { block: "B3", params: request },
   "agent/install": { block: "B6", params: { ...request, ...owned, agent: installableAgent } },
   "agent/login": { block: "B6", params: { ...request, ...owned, agent } },
-  "profile/get": { block: "B5", params: {}, returns: { profile: { name: "Alex" } } },
-  "profile/update": { block: "B5", params: { field: "name", name: "Alex Lee" }, returns: { profile: { name: "Alex Lee" } } },
   "domain/get": { block: "B5", params: {}, returns: { domain: { hub_id: ids.hub, name: domainName } } },
   "domain/rename": { block: "B5", params: { name: "Renamed domain" }, returns: { domain: { hub_id: ids.hub, name: "Renamed domain" } } },
   "domain/update_settings": {

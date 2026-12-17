@@ -196,7 +196,6 @@ struct SessionListView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SessionListBottomDock(
                 search: $search,
-                account: domain.account,
                 showsUpdateDot: coordinator.appUpdate.state.showsSettingsDot,
                 onNewSession: { onOpenNewSession(.home) },
                 onOpenSettings: { onOpenModule(.settings) }

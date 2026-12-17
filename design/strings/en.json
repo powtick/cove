@@ -536,7 +536,6 @@
     "title": "Settings",
     "close": "Close",
     "groups": {
-      "account": "Account",
       "general": "General",
       "notifications": "Notifications",
       "about": "About"
@@ -973,16 +972,6 @@
     "whole": "Whole file",
     "in": "in {where}",
     "noHits": "No results"
-  },
-  "account": {
-    "name": "Name",
-    "avatar": "Avatar",
-    "choosePicture": "Choose Picture…",
-    "removePicture": "Remove Picture",
-    "choosePhoto": "Choose Photo",
-    "takePhoto": "Take Photo",
-    "removePhoto": "Remove Photo",
-    "you": "You"
   },
   "files": {
     "title": "Files",

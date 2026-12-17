@@ -538,7 +538,6 @@
       "title": "Settings",
       "close": "Close",
       "groups": {
-        "account": "Account",
         "general": "General",
         "notifications": "Notifications",
         "about": "About"
@@ -975,16 +974,6 @@
       "whole": "Whole file",
       "in": "in {where}",
       "noHits": "No results"
-    },
-    "account": {
-      "name": "Name",
-      "avatar": "Avatar",
-      "choosePicture": "Choose Picture…",
-      "removePicture": "Remove Picture",
-      "choosePhoto": "Choose Photo",
-      "takePhoto": "Take Photo",
-      "removePhoto": "Remove Photo",
-      "you": "You"
     },
     "files": {
       "title": "Files",
@@ -1602,7 +1591,6 @@
       "title": "设置",
       "close": "关闭",
       "groups": {
-        "account": "账号",
         "general": "通用",
         "notifications": "通知",
         "about": "关于"
@@ -2039,16 +2027,6 @@
       "whole": "全文",
       "in": "在 {where} 里",
       "noHits": "没有结果"
-    },
-    "account": {
-      "name": "名字",
-      "avatar": "头像",
-      "choosePicture": "选择图片…",
-      "removePicture": "移除图片",
-      "choosePhoto": "选择照片",
-      "takePhoto": "拍照",
-      "removePhoto": "移除照片",
-      "you": "你"
     },
     "files": {
       "title": "文件",

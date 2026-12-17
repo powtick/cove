@@ -91,7 +91,6 @@ public final class DomainModel: Identifiable {
     public private(set) var cursors: [TopicKey: Cursor] = [:]
     /// A credential is saved but could not be read this run: the domain stays, and pairing again replaces it.
     public var credentialUnreadable = false
-    public let account = DomainProfile()
     public var homeTopRow: String?
     public var archiveExpanded = false
 
@@ -184,7 +183,6 @@ public final class DomainModel: Identifiable {
     /// Hydrates cached domain topics and cursors on cold start before network connects.
     public func hydrate(from partition: CachedDomainPartition) {
         cursors = partition.cursors
-        account.restore(from: partition)
 
         if let rawDomain = partition.topicValues[TopicKey(topic: .domain)],
             let decoded = try? rawDomain.decode(as: Domain.self),
@@ -325,7 +323,6 @@ public final class DomainModel: Identifiable {
     /// Clears all cached topic data while preserving `record` metadata.
     public func clearCachedData() {
         hello = nil
-        account.clear()
         domainInfo = nil
         sessions.removeAll()
         devices.removeAll()

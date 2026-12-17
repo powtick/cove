@@ -56,7 +56,6 @@ extension DomainRuntime {
                 return current
             }
             model.replaceDomain(res.domain, cursor: res.cursor)
-            refreshProfile()
             await syncHubMetadata(res.domain)
             if let cache {
                 try await cache.saveCursor(res.cursor, for: key, hubID: model.id)

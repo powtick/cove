@@ -22,8 +22,6 @@ import {
   loadSnapshot,
   mainTarget,
   markSeen,
-  type Profile,
-  renamed,
   renameSession,
   restoreSession,
   SIZE,
@@ -391,28 +389,6 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
   };
 };
 
-/** Your profile in the current domain (modules §3“Account”): a name or a photo, one `profile/update` each time it changes. */
-const account: Part<Pick<Actions, "updateProfile">> = (set, get) => {
-  const record = recorder(set);
-  return {
-    updateProfile: (change) => {
-      const s = get();
-      const domain = s.snap.domains.find((d) => d.id === s.domain);
-      if (!domain) return;
-      const profile: Profile = domain.profile ?? { name: "" };
-      let next: Profile | null;
-      if ("name" in change) next = renamed(profile, change.name);
-      else if ((profile.photo ?? null) === change.photo) next = null;
-      else if (change.photo) next = { ...profile, photo: change.photo };
-      else next = { name: profile.name };
-      if (!next) return;
-      const saved = next;
-      set({ snap: { ...s.snap, domains: s.snap.domains.map((d) => (d.id === domain.id ? { ...d, profile: saved } : d)) } });
-      record({ action: "profile", domain: domain.id, ...("name" in change ? { name: saved.name } : { photo: change.photo ? "set" : "removed" }) });
-    },
-  };
-};
-
 export const useStore = create<Store>()((set, get, api) => {
   const start = initial();
   if (live) {
@@ -432,7 +408,7 @@ export const useStore = create<Store>()((set, get, api) => {
     sidebar: tierOf(width) === "medium" ? "rail" : "docked",
     railOpen: false,
     searchOpen: false,
-    settingsGroup: (SETTINGS_GROUPS as readonly string[]).includes(group ?? "") ? (group as SettingsGroup) : "account",
+    settingsGroup: (SETTINGS_GROUPS as readonly string[]).includes(group ?? "") ? (group as SettingsGroup) : "general",
     settingsPage: q.has("group") ? "group" : "nav",
     log: [],
     ...chrome(set, get, api),
@@ -440,7 +416,6 @@ export const useStore = create<Store>()((set, get, api) => {
     ...sessions(set, get, api),
     ...starting(set, get, api),
     ...lifecycle(set, get, api),
-    ...account(set, get, api),
   };
 });
 

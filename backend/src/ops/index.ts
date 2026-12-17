@@ -33,7 +33,6 @@ export type OpResult<N extends OpName> = z.output<(typeof OPS)[N]["result"]>;
 
 /** The `_cove` API version this build speaks: what clients send in `_cove/hello`'s `api`. */
 export {
-  AVATAR_MAX_BYTES,
   CODE_BACKOFF_BASE_MS,
   CODE_BACKOFF_MAX_MS,
   CODE_FAILURE_WINDOW_MS,

@@ -44,9 +44,8 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  */
 
 /**
- * A domain. `hub`: why it cannot be used (modules §5 “When a domain is unavailable”), absent while it can; `profile`: your name
- * and avatar in it (components §16).
- * @typedef {{ id: string, name: string, hub?: "unreachable" | "client_outdated" | "hub_outdated", profile?: import("./profile.js").Profile }} Domain
+ * A domain. `hub`: why it cannot be used (modules §5 “When a domain is unavailable”), absent while it can.
+ * @typedef {{ id: string, name: string, hub?: "unreachable" | "client_outdated" | "hub_outdated" }} Domain
  */
 /** @typedef {{ id: string, domain: string, name: string, status?: "offline" }} Machine */
 /** @typedef {"online" | "offline" | "unreachable"} Connection */

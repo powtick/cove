@@ -3,7 +3,6 @@
 import type { Capabilities, ConfigOption, EventEnvelope, HostInfo, InputPart, Interaction, Item, JsonValue, PendingInput, Session, SessionStatus, SessionSummary, Turn } from "@agent-bridge/protocol";
 import type {
   CoveActor,
-  CoveProfile,
   CoveSession,
   CoveTask,
   CoveWorkspace,
@@ -177,7 +176,6 @@ export interface MockState {
   persistDir?: string;
   persistAuth?: () => void;
   domain: Domain;
-  profile: CoveProfile;
   /** One-time pairing codes by code (a used code stays so it answers `code_invalid`). */
   pairingCodes: Map<string, MockPairingCode>;
   /** Failed pairing attempts by source address: the same wait the real hub gives (`api.md` §5.1). */

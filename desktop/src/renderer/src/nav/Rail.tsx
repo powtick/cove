@@ -1,4 +1,4 @@
-import { CalendarClock, type LucideIcon, MessagesSquare, MonitorSmartphone } from "lucide-react";
+import { CalendarClock, type LucideIcon, MessagesSquare, MonitorSmartphone, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useDevicesInError } from "../devices/model";
 import { useT } from "../i18n";
@@ -7,7 +7,6 @@ import { needsUpdateEntryDot, useAppUpdate } from "../settings/update";
 import { type Attention, attentionOf, buildTree, isUsable, RANK, unseenFailures } from "../shared";
 import { type Module, useStore } from "../store";
 import { useTasks } from "../tasks/store";
-import { Avatar, useProfile } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { DomainMark } from "./DomainMark";
 
@@ -17,7 +16,7 @@ const MARKS = 4;
 /**
  * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules.
  * With two domains or more the domain mark is on top (DomainMark); then sessions, scheduled tasks and
- * devices; your avatar in the current domain at the bottom opens settings (components §16). The current
+ * devices; the gear at the bottom opens settings. The current
  * module sits on a rounded `sel` ground. Every dot is the current domain's (the other domains' are on the
  * mark): Session carries its most urgent session (amber waiting on you before red error, the same rule as a
  * folded branch row); Scheduled Tasks a red dot while one of its tasks' last run failed and nobody has opened it;
@@ -36,7 +35,6 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const openId = useStore((s) => (s.module === "sessions" && s.detail.kind === "session" ? s.detail.id : null));
   const { setModule, openSettings, openSession } = useStore.getState();
   const domain = useStore((s) => s.domain);
-  const profile = useProfile();
   const tasks = useTasks((s) => s.tasks);
   const seen = useTasks((s) => s.seen);
   const usable = domain === null || isUsable(snap, domain);
@@ -95,9 +93,14 @@ export function Rail({ onPick }: { onPick?: () => void }) {
         </section>
       )}
       <span className="flex-1" />
-      <RailButton name={t("nav.settings")} state={settingsDot ? t("conn.clientOutdated") : null} dot={settingsDot ? "needs_you" : null} selected={module === "settings"} onClick={() => go("settings")}>
-        <Avatar profile={profile} size="avatar" />
-      </RailButton>
+      <RailButton
+        name={t("nav.settings")}
+        state={settingsDot ? t("conn.clientOutdated") : null}
+        dot={settingsDot ? "needs_you" : null}
+        selected={module === "settings"}
+        onClick={() => go("settings")}
+        icon={Settings}
+      />
     </nav>
   );
 }

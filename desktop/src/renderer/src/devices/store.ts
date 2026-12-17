@@ -314,7 +314,7 @@ export function joinSampleDomain(link: string): void {
       devices: { ...(data.devices as Devices), [hubDevice]: { name: id, platform: "linux", os: "Ubuntu 24.04", arch: "x86_64", usage: { cpu: 5, memory: [2.1, 8], disk: [40, 256] } } },
       clients: { ...(data.clients as Clients), [id]: [{ device: THIS_DEVICE, paired_at: snap.now, last_seen: snap.now }] },
     });
-    useStore.setState({ snap: { ...snap, domains: [...snap.domains, { id, name: id, profile: { name: snap.domains[0]?.profile?.name ?? id } }] } });
+    useStore.setState({ snap: { ...snap, domains: [...snap.domains, { id, name: id }] } });
   }
   useStore.getState().setDomain(id);
 }

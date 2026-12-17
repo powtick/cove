@@ -8,7 +8,6 @@ import { CoveSessionSchema, CoveWorkspaceSchema, DeviceSchema, DomainSchema, Hel
 import * as z from "zod";
 import { runDetached } from "../../../shared/detached";
 import type { Hello } from "./link";
-import { AccountSchema } from "./profile";
 import type { CachedTopic, Change, DomainData } from "./sync";
 import { CACHED, EMPTY } from "./sync";
 
@@ -41,7 +40,7 @@ export const TOPIC_FIELD = { sessions: "sessions", devices: "devices", worktrees
 
 /** The items of `topic` in `data`, by key (the domain is one item under its own name). */
 export function itemsOf(data: DomainData, topic: CachedTopic): Readonly<Record<string, unknown>> {
-  if (topic === "domain") return { ...(data.domain && { domain: data.domain }), ...(data.account && { account: data.account }) };
+  if (topic === "domain") return { ...(data.domain && { domain: data.domain }) };
   return data[TOPIC_FIELD[topic]];
 }
 
@@ -57,7 +56,7 @@ const StoredSchema = z.object({
     sessions: z.record(z.string(), CoveSessionSchema).default({}),
     devices: z.record(z.string(), DeviceSchema).default({}),
     worktrees: z.record(z.string(), CoveWorkspaceSchema).default({}),
-    domain: z.object({ domain: DomainSchema.optional(), account: AccountSchema.optional() }).default({}),
+    domain: z.object({ domain: DomainSchema.optional() }).default({}),
   }),
   cursors: z.object({ sessions: CursorSchema.optional(), devices: CursorSchema.optional(), worktrees: CursorSchema.optional(), domain: CursorSchema.optional() }),
   hello: HelloResultSchema.optional(),
@@ -79,7 +78,6 @@ export function cachedOf(stored: Stored): Cached | null {
       devices: items.devices,
       workspaces: items.worktrees,
       domain: items.domain.domain,
-      ...(items.domain.account && { account: items.domain.account }),
       cursors: kept,
     },
     hello,

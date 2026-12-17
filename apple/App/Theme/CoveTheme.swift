@@ -60,10 +60,6 @@ enum CoveTheme {
 
         static let term = adaptive(dark: 0x0B0C0E, light: 0xF7F7F8)
 
-        /// Avatar colors (tokens `avatar-1` … `avatar-8`, the same in both themes) from the Asset Catalog.
-        static func avatar(_ index: Int) -> Color { Color("avatar\(index)") }
-        static let avatarFg = Color("avatarFg")
-
         private static func adaptive(dark: UInt32, light: UInt32) -> Color {
             Color(
                 uiColor: UIColor { traits in
@@ -210,8 +206,6 @@ enum CoveTheme {
         static let cardScreenShare: CGFloat = 0.55
         static let codeHead: CGFloat = 44
         static let markdownColumn: CGFloat = 220
-        static let avatar: CGFloat = 28
-        static let avatarLarge: CGFloat = 80
         static let thinkingRule: CGFloat = 2
         static let raisedShadow: CGFloat = 2
         static let popShadow: CGFloat = 16

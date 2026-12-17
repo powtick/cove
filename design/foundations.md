@@ -99,16 +99,6 @@ Rules:
 - A domain's red dot looks only at memory and disk reaching 90%; CPU busy for a while comes down, and 90% only draws red on the card (modules §4 “States”).
 - In `tokens.json` they are `res-low`, `res-mid`; lint H12 lets `res*` through.
 
-**Avatar palette** (the other exception to “color is used only to convey meaning”, only on avatars): a photo-less avatar is the first character of the name in white, its background one of eight picked by the name (components §16).
-
-| Name | Used for |
-|---|---|
-| `avatar1` … `avatar8` | Backgrounds of photo-less avatars: blue, indigo, purple, rose, brick, copper, teal, slate grey; none in the green range (lint H12), white text ≥ 4.5:1 on all; same value in light and dark |
-| `avatarFg` | The text on avatars (white) |
-
-- Used only inside the avatar circle, never to convey state, never to color a domain; the domain mark is neutral (`fill2` background, `text` text).
-- Not drawn beside status dots, not mixed with amber or red; no dot on an avatar.
-
 ## Type
 
 On desktop, English and digits use Geist, Chinese uses the system PingFang SC, code and diffs use Geist Mono, the terminal uses JetBrains Mono (components §10); all three ship with the app and depend on no network (values in `font` in `design/tokens/tokens.json`). iPhone and iPad use the system fonts: SF Pro, PingFang SC for Chinese, SF Mono for code. Times and counts use monospaced digits.
