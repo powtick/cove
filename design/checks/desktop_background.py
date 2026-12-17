@@ -272,14 +272,35 @@ async def batch(browser, base):
         assert not await p.locator("[data-bg-wake]").count()
         await click(p, ENTRY)
         assert not await p.locator(STOP).count()
+        header = p.locator('[data-bg-group="task"] > header')
+        stop_all = header.locator("[data-stop-all] button")
+        expected_sent = 0
+        for code, reason in [
+            ("store_failed", "无法停止"),
+            ("unexpected", "无法停止"),
+            ("archived", "无法停止"),
+            ("timed_out", "无法停止"),
+            ("capability_missing", "无法全部停止：agent 不支持"),
+        ]:
+            await click(p, "[data-stop-all]")
+            expected_sent += 1
+            sent = await commands(p, "session/background_stop")
+            assert len(sent) == expected_sent and sent[-1].get("all") is True and "task" not in sent[-1]
+            assert await stop_all.is_disabled()
+            assert "正在停止" in await p.locator(POP).inner_text()
+            assert not await header.locator("[data-stop-error]").count()
+            await receive(p, {"type": "stop", "all": True, "error": code})
+            assert await header.locator("[data-stop-error] [role=status]").inner_text() == reason, code
+            await error_details(p, code)
+            assert not await stop_all.is_disabled()
+            assert await stop_all.inner_text() == "全部停止"
+            assert len(await commands(p, "session/background_stop")) == expected_sent
+        assert await header.locator("[data-stop-error] code").evaluate("el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1")
         await click(p, "[data-stop-all]")
-        assert (await commands(p, "session/background_stop"))[0]["all"]
-        assert "正在停止" in await p.locator(POP).inner_text()
-        await receive(p, {"type": "stop", "all": True, "error": "capability_missing"})
-        assert "无法全部停止" in await p.locator(POP).inner_text()
-        await error_details(p, "capability_missing")
-        assert await p.locator("[data-stop-error] code").evaluate("el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)+1")
-        await click(p, "[data-stop-all]")
+        expected_sent += 1
+        sent = await commands(p, "session/background_stop")
+        assert len(sent) == expected_sent and sent[-1].get("all") is True and "task" not in sent[-1]
+        assert not await header.locator("[data-stop-error]").count()
         await receive(p, {"type": "stop", "all": True, "status": "cancelled"})
         assert not await p.locator("[data-stop-all]").count()
         assert "1" in await p.locator(ENTRY).inner_text()
@@ -287,6 +308,25 @@ async def batch(browser, base):
         assert await p.locator("[data-readonly]").count()
         assert not await p.locator(BOX).count()
         assert await p.locator("[data-agent-scroll]:focus").count()
+
+    async with sample(browser, base, "codex", extra="&lang=en&theme=dark", width=360) as p:
+        await click(p, ENTRY)
+        header = p.locator('[data-bg-group="task"] > header')
+        stop_all = header.locator("[data-stop-all] button")
+        for code, reason in [
+            ("store_failed", "Couldn't stop"),
+            ("capability_missing", "Couldn't stop all: the agent doesn't support it"),
+        ]:
+            await click(p, "[data-stop-all]")
+            await receive(p, {"type": "stop", "all": True, "error": code})
+            assert await header.locator("[data-stop-error] [role=status]").inner_text() == reason, code
+            error = header.locator("[data-stop-error]")
+            assert code not in await error.inner_text()
+            await error.get_by_role("button", name="Details", exact=True).click()
+            await still(p)
+            assert await error.locator("code").inner_text() == code
+            assert not await stop_all.is_disabled()
+            assert await stop_all.inner_text() == "Stop All"
 
 
 async def message(browser, base):
