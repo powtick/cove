@@ -187,7 +187,7 @@ Written text, left and returned: the text and target are both there; with no tex
 
 ## 7. Closing and resuming
 
-Close: the session menu's “Close Session” / ⌘W / on iPhone swiping left to reveal “Close Session” and tapping it → 1 `session/close` → the agent process ends (interrupting this turn first when running), the agent's own records kept → the row enters “Archive”, unanswered requests are cancelled with it → on Mac the details switch to the neighboring session in the list; on iPhone back to the list. No confirmation dialog (it can be restored).
+Close: the session menu's “Close Session” / ⌘W / on iPhone swiping left to reveal “Close Session” and tapping it → 1 `session/close` → the agent process ends (interrupting this turn first when running), the agent's own records kept → the row enters “Archive”, unanswered requests are cancelled with it → on desktop the current detail and selection stay in place while closing (ignoring repeat close triggers and never hiding the row early), navigating away in the same update once the session list confirms the session is archived or removed, and staying on the session with its error or reconciliation notice if refused or the result is unknown; on iPhone back to the list. No confirmation dialog (it can be restored).
 
 The process died by itself (exiting on the terminal surface, crashing, the device restarting): likewise counted as closed, 0 requests → unanswered requests cancelled → the row enters “Archive”. While watching it the details don't switch, the bottom switches to “Closed just now · Resume session”, the row stays in place first and enters the archive only after switching to another session (inferred, to be confirmed).
 

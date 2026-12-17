@@ -257,6 +257,8 @@ export interface State {
   detail: Detail;
   renaming: string | null;
   removals: Record<string, RemovalFailure | "pending">;
+  /** Live sessions whose `session/close` is waiting on the hub or session list to confirm archiving. */
+  closing: Record<string, true>;
   reader: Reader | null;
   /** Panels to restore on returning to another session (files §1). */
   readers: Record<string, Reader | undefined>;
@@ -365,6 +367,7 @@ export type Fresh = Pick<
   | "listOffset"
   | "renaming"
   | "removals"
+  | "closing"
   | "reader"
   | "readers"
   | "receipts"

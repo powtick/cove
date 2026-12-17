@@ -158,6 +158,7 @@ function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) =
   const s = useStore.getState();
   const listShows = useStore((st) => st.sidebar === "docked");
   const { session } = found;
+  const closing = useStore((st) => !!st.closing[session.id]);
   const taskName = useTasks((st) => (session.task ? st.tasks.find((x) => x.id === session.task)?.name : undefined));
   if (!found.live)
     return (
@@ -186,7 +187,7 @@ function SessionMenu({ found, later }: { found: Found; later: (fn: () => void) =
         {t("menu.copyId")}
       </MenuItem>
       <MenuSeparator />
-      <MenuItem icon={X} danger shortcut={shortcutLabel("closeSession", currentPlatform())} onClick={() => s.close(session.id)}>
+      <MenuItem icon={X} danger disabled={closing} shortcut={shortcutLabel("closeSession", currentPlatform())} onClick={() => s.close(session.id)}>
         {t("menu.closeSession")}
       </MenuItem>
     </>

@@ -29,6 +29,7 @@ import desktop_background
 import desktop_background_states
 import desktop_error_place
 import desktop_stream_v9
+import desktop_close_wait
 import desktop_surfaces
 import desktop_process
 import diff_expand
@@ -3286,6 +3287,7 @@ CASES = {
     **desktop_background_states.CASES,
     **desktop_error_place.CASES,
     **desktop_stream_v9.CASES,
+    **desktop_close_wait.CASES,
     "D62": ("clicking a 实验室 session's notification in the 工坊 hub drawer switches to 实验室 and opens s14 only once", notice_domain),
     **desktop_surfaces.CASES,
     "D157a": ("signed out with no provider, the new session page and task form hide models and creation carries no model or effort", task_form.empty_models),

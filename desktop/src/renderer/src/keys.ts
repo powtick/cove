@@ -51,11 +51,11 @@ function search(s: Store): boolean {
   return true;
 }
 
-/** Close Session: only a live session can be closed; an archived one is already closed. */
+/** Close Session: only the live session on screen; ignore repeats while its close is in progress. */
 function closeSession(s: Store): boolean {
-  if (s.detail.kind !== "session") return false;
-  if (!s.snap.sessions.some((x) => s.detail.kind === "session" && x.id === s.detail.id)) return false;
-  s.close(s.detail.id);
+  const id = visibleLiveSession(s);
+  if (id === null) return false;
+  if (!s.closing[id]) s.close(id);
   return true;
 }
 
@@ -85,7 +85,7 @@ function showFace(s: Store, face: "chat" | "terminal"): boolean {
 }
 
 /** The selected session can remain in state behind another module or the narrow list. */
-function visibleFileSession(s: Store): string | null {
+function visibleLiveSession(s: Store): string | null {
   const d = s.detail;
   if (s.first || s.module !== "sessions" || d.kind !== "session" || (s.tier === "narrow" && s.page !== "detail")) return null;
   return s.snap.sessions.some((x) => x.id === d.id) ? d.id : null;
@@ -93,7 +93,7 @@ function visibleFileSession(s: Store): string | null {
 
 /** file panel (⌥⌘B): toggle the file panel of the session on screen. */
 function files(s: Store): boolean {
-  const id = visibleFileSession(s);
+  const id = visibleLiveSession(s);
   if (id === null) return false;
   togglePanel(id);
   return true;
@@ -101,7 +101,7 @@ function files(s: Store): boolean {
 
 /** Save File (⌘S): save changes or check an outstanding receipt in the open panel. */
 function save(s: Store): boolean {
-  const id = visibleFileSession(s);
+  const id = visibleLiveSession(s);
   if (id === null) return false;
   const p = panelOf(id);
   if (!p?.open || !canCheckOrSave(p.file)) return false;

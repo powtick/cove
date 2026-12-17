@@ -18,7 +18,7 @@ import { clock } from "./live";
 import { useNoticeCard } from "./notice-open";
 import { useOpsState } from "./ops-state";
 import { usePeers } from "./peers";
-import { nextDetail, nextDrawer, nextRemovals, withoutDomain } from "./retain";
+import { nextDetail, nextDrawer, nextRemovals, reconcileClosings, withoutDomain } from "./retain";
 import { loadNotifyPrefsOnHub } from "./settings-web";
 import { watchRounds } from "./update-rounds";
 import { localDevices, settingsOf, snapshotOf, unscoped } from "./view";
@@ -57,23 +57,54 @@ function extraArchivedOf(): Record<string, CoveSession[]> {
   return out;
 }
 
+function unknownCloseIds(): string[] {
+  const { unknowns } = useOpsState.getState();
+  return Object.entries(unknowns)
+    .filter(([, op]) => op.op === "session/close")
+    .map(([key]) => key);
+}
+
+function initialDomainView(domain: string | null, hub: HubData, snap: ReturnType<typeof snapshotOf>, seen: Set<string>, isEmpty: boolean) {
+  const source = domain && hub.domains[domain];
+  if (!domain || !source || seen.has(domain) || !source.data.cursors.sessions || !source.data.cursors.devices) return undefined;
+  seen.add(domain);
+  return isEmpty ? viewOfDomain(snap, domain) : undefined;
+}
+
+function detailPatchOf(closed: ReturnType<typeof reconcileClosings>, detail: ReturnType<typeof nextDetail>) {
+  if (closed.detail !== undefined) return { detail: closed.detail, ...(closed.page === undefined ? {} : { page: closed.page }), reader: null };
+  return detail === undefined ? {} : { detail, reader: null };
+}
+
 function show(hub: HubData, timeZone: string, seen: Set<string>): void {
   const snap = snapshotOf(hub, new Date().toISOString(), timeZone, extraArchivedOf());
+  const unknownCloses = unknownCloseIds();
+  let settledUnknowns: readonly string[] = [];
   useStore.setState((s) => {
+    const closed = reconcileClosings(s, hub, snap, unknownCloses);
+    settledUnknowns = closed.settledUnknowns;
     // One domain at a time from the start (modules §1“Domain”): the one chosen while it is there, else the first.
     const domain = currentDomain(snap, s.domain ?? (hub.started ? readDomain(localStorage) : null));
-    const base = { snap, removals: nextRemovals(s.removals, snap.projects), first: hub.started && hub.order.length === 0 };
-    if (s.domain !== domain) return { ...base, ...enterDomain(snap, domain, s.remembered) };
-    const detail = nextDetail(s.detail, hub, snap);
+    const base = {
+      snap,
+      removals: nextRemovals(s.removals, snap.projects),
+      closing: closed.closing,
+      first: hub.started && hub.order.length === 0,
+    };
+    if (s.domain !== domain) return { ...base, ...enterDomain(snap, domain, closed.remembered) };
+    const detail = closed.detail ?? nextDetail(s.detail, hub, snap);
     // The first view may have been selected before either cached list or subscription was ready.
-    const source = domain && hub.domains[domain];
-    let initial: ReturnType<typeof viewOfDomain> | undefined;
-    if (domain && source && !seen.has(domain) && source.data.cursors.sessions && source.data.cursors.devices) {
-      seen.add(domain);
-      if (s.detail.kind === "empty") initial = viewOfDomain(snap, domain);
-    }
-    return { ...base, ...initial, drawer: nextDrawer(s.drawer, hub), ...(detail === undefined ? {} : { detail, reader: null }) };
+    const initial = initialDomainView(domain, hub, snap, seen, s.detail.kind === "empty");
+    return {
+      ...base,
+      ...(closed.remembered === s.remembered ? {} : { remembered: closed.remembered }),
+      ...initial,
+      drawer: nextDrawer(s.drawer, hub),
+      ...detailPatchOf(closed, detail),
+      ...(closed.cursor === undefined ? {} : { cursor: closed.cursor }),
+    };
   });
+  for (const key of settledUnknowns) useOpsState.getState().clearUnknown(key);
   tryOpenPending();
   setThisDevices(localDevices(hub));
   useSettings.setState((s) => ({ data: settingsOf(hub, s.data, APP_VERSION) }));
