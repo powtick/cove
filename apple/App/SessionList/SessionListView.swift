@@ -36,7 +36,9 @@ struct SessionListView: View {
         .toolbar {
             // A restored list can start below its lazy header without ever creating that row.
             if !visibleRows.isEmpty, !visibleRows.contains(HomeListRow.header.id) {
-                ToolbarItem(placement: .topBarTrailing) { moreMenu }
+                ToolbarItem(placement: .topBarTrailing) {
+                    HomeMoreMenu(coordinator: coordinator, onOpenModule: onOpenModule)
+                }
             }
         }
         .sheet(item: $place) { details in
@@ -261,6 +263,9 @@ struct SessionListView: View {
             insets.trailing = CoveTheme.Space.s1
         case .row(.session):
             insets.leading += CoveTheme.Space.indent
+        case .row(.device):
+            // The device slot keeps its gap above the row, outside the row's touch area.
+            insets.top = CoveTheme.Size.device - CoveTheme.Size.hit
         case .row(.archive):
             insets.top = CoveTheme.Space.s2
         case .row:
@@ -279,7 +284,7 @@ struct SessionListView: View {
                     .font(CoveTheme.Typography.largeTitle)
                     .foregroundStyle(CoveTheme.Colors.text)
                 Spacer()
-                moreMenu
+                HomeMoreMenu(coordinator: coordinator, onOpenModule: onOpenModule)
             }
         case .empty:
             SessionListEmptyView(searchQuery: search.query) { onOpenNewSession(.home) }
@@ -287,10 +292,11 @@ struct SessionListView: View {
             navRow(item)
                 .simultaneousGesture(dragGesture(for: item, nav: nav, navRows: navRows))
                 .accessibilityActions {
-                    if let up = ListReorder.step(item, by: -1, nav: nav, layout: layout) {
+                    // Search lists only matches: nothing moves until it ends.
+                    if search.query.isEmpty, let up = ListReorder.step(item, by: -1, nav: nav, layout: layout) {
                         Button("Move Up") { step(item, to: up, nav: nav) }
                     }
-                    if let down = ListReorder.step(item, by: 1, nav: nav, layout: layout) {
+                    if search.query.isEmpty, let down = ListReorder.step(item, by: 1, nav: nav, layout: layout) {
                         Button("Move Down") { step(item, to: down, nav: nav) }
                     }
                 }
@@ -351,47 +357,6 @@ struct SessionListView: View {
         }
     }
 
-    /// More (…): Devices, Scheduled Tasks, then Settings; red when a domain has a device error or an unseen failed
-    /// run, amber when the app needs an update. The item with the problem names it as the menu's subtitle.
-    private var moreMenu: some View {
-        let updateDot = coordinator.appUpdate.state.showsSettingsDot
-        let red = coordinator.hasDeviceModuleError || coordinator.hasFailedScheduledTask
-        return Menu {
-            Button {
-                onOpenModule(.devices)
-            } label: {
-                Label("Devices", systemImage: "macbook.and.iphone")
-                if coordinator.hasDeviceModuleError { Text("Device error") }
-            }
-            Button {
-                onOpenModule(.tasks)
-            } label: {
-                Label("Scheduled Tasks", systemImage: "calendar.badge.clock")
-                if coordinator.hasFailedScheduledTask { Text("A task run failed") }
-            }
-            Divider()
-            Button {
-                onOpenModule(.settings)
-            } label: {
-                Label("Settings", systemImage: "gearshape")
-                if updateDot { Text("App update required") }
-            }
-        } label: {
-            Image(systemName: "ellipsis")
-                .font(CoveTheme.Typography.body)
-                .foregroundStyle(CoveTheme.Colors.text)
-                .coveIconFrame(CoveTheme.Size.hit)
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay { Circle().strokeBorder(CoveTheme.Colors.glassEdge, lineWidth: CoveTheme.Size.hairline) }
-                .overlay(alignment: .topTrailing) {
-                    if red || updateDot {
-                        StatusDotView(state: red ? .error : .waiting, size: CoveTheme.Size.dotSmall)
-                    }
-                }
-        }
-        .accessibilityLabel("More")
-    }
-
     // MARK: Reordering
 
     private func dragGesture(for row: NavigationRow, nav: SessionNavigation, navRows: [NavigationRow]) -> some Gesture {
@@ -447,9 +412,10 @@ struct SessionListView: View {
     {
         if let lift = reorder.lift {
             let ids = Set(lift.spans[lift.from])
+            let lifted = rows.filter { ids.contains($0.id) }
             VStack(spacing: 0) {
-                ForEach(rows.filter { ids.contains($0.id) }) { row in
-                    navRowBody(row).padding(insets(for: row))
+                ForEach(lifted) { row in
+                    navRowBody(row).padding(liftedInsets(row, first: row.id == lifted.first?.id))
                 }
             }
             .background(CoveTheme.Colors.surface, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.row))
@@ -458,6 +424,13 @@ struct SessionListView: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
+    }
+
+    /// A lifted row's insets: the block starts at its first row's content, the gaps between its rows kept.
+    private func liftedInsets(_ row: HomeListRow, first: Bool) -> EdgeInsets {
+        var inset = insets(for: row)
+        if first { inset.top = 0 }
+        return inset
     }
 
     @ViewBuilder private func navRowBody(_ row: HomeListRow) -> some View {

@@ -69,7 +69,8 @@ struct SectionCaptionRow: View {
     }
 }
 
-/// A device: its hardware mark and name, the chevron after the name, “Offline” at the end when its node is away.
+/// A device: its hardware mark and name, the chevron after the name, “Offline” at the end when its node is away. The
+/// row is as tall as a repository's; the list puts the rest of its `device` slot above it.
 struct DeviceRow: View {
     let device: NavDevice
     let expanded: Bool
@@ -77,7 +78,6 @@ struct DeviceRow: View {
     let toggle: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var icon = CoveTheme.Size.mark
-    @ScaledMetric(relativeTo: .body) private var slot = CoveTheme.Size.device
 
     var body: some View {
         Button(action: toggle) {
@@ -99,7 +99,7 @@ struct DeviceRow: View {
             }
             .font(CoveTheme.Typography.bodyMedium)
             .foregroundStyle(CoveTheme.Colors.text)
-            .frame(maxWidth: .infinity, minHeight: slot, alignment: .bottomLeading)
+            .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.coveListRow)

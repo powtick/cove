@@ -21,7 +21,7 @@ final class ListReorder {
     }
 
     /// The coordinate space rows report their frames in: the list's own.
-    static let space = "home-list"
+    nonisolated static let space = "home-list"
     /// How close to the list's top or bottom edge the finger scrolls it.
     static let edge: CGFloat = 44
 
