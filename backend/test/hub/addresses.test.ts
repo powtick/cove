@@ -246,7 +246,7 @@ test("pair waits for a Docker host when every address is loopback, but direct in
   const { run } = await addressHub(cleanup, "docker", addrs);
   const dir = run.paths.root;
   expect(JSON.parse((await adminCli(dir, "pair", "--json")).output).error).toBe("setup_not_done");
-  const initial = { domain_name: "Home", system_user: "owner", device: { name: "Container", platform: "linux" }, recovery: { method: "random" } };
+  const initial = { domain_name: "Home", device: { name: "Container", platform: "linux" }, recovery: { method: "random" } };
   await callUnixRpc(run.paths.adminSocket, { op: "setup", params: { initial } });
   const setup = await adminCli(dir, "setup");
   const blocked = await adminCli(dir, "pair");
@@ -269,7 +269,7 @@ test("only the Docker setup credential reports host routes, including after rest
   await using cleanup = new AsyncDisposableStack();
   const { run, db, config, scheduler } = await addressHub(cleanup, "docker");
   expect(run.hub.addrs).toEqual(["127.0.0.1:8111"]);
-  const initial = { domain_name: "Home", system_user: "owner", device: { name: "Container", platform: "linux", hardware_id: "shared" }, recovery: { method: "random" } };
+  const initial = { domain_name: "Home", device: { name: "Container", platform: "linux", hardware_id: "shared" }, recovery: { method: "random" } };
   const setup = JSON.parse(await callUnixRpc(run.paths.adminSocket, { op: "setup", params: { initial } }));
   expect(setup.ok).toBe(true);
   expect((await adminCli(run.paths.root, "pair")).code).toBe(5);
