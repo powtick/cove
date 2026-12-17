@@ -253,6 +253,144 @@ describe("turns and items", () => {
   });
 });
 
+describe("background commands in exec cells", () => {
+  const failed = "Script failed\nWall time 0.1 seconds\nOutput:\n";
+  const completed = "Script completed\nWall time 0.1 seconds\nOutput:\n";
+  const rejected = 'Script error:\nexec_command failed: CreateProcess { message: "Rejected(\\"`/bin/zsh -lc \'echo denied\'` rejected: blocked by policy\\")" }';
+  const cell = (...commands: string[]) => {
+    const calls = commands.map((cmd) => `tools.exec_command(${JSON.stringify({ cmd, yield_time_ms: 100 })})`);
+    const input = calls.length === 1 ? `await ${calls[0]}` : `await Promise.all([${calls.join(", ")}])`;
+    const log = meta(new Log()).event({ type: "task_started", turn_id: "t1" }).line("response_item", { type: "custom_tool_call", name: "exec", call_id: "c1", input });
+    for (const [i, command] of commands.entries()) log.hook("PreToolUse", { turn_id: "t1", tool_name: "Bash", tool_input: { command }, tool_use_id: `exec-${i + 1}` });
+    return log;
+  };
+  const finish = (log: Log, blocks: string[], via = "exec") => {
+    const output = blocks.map((text) => ({ type: "input_text", text }));
+    if (via === "wait") {
+      log
+        .line("response_item", { type: "custom_tool_call_output", call_id: "c1", output: [{ type: "input_text", text: "Script running with cell ID 1\nWall time 0.1 seconds\nOutput:\n" }] })
+        .line("response_item", { type: "function_call", name: "wait", call_id: "w1", arguments: '{"cell_id":"1"}' })
+        .line("response_item", { type: "function_call_output", call_id: "w1", output });
+    } else log.line("response_item", { type: "custom_tool_call_output", call_id: "c1", output });
+    log.event({ type: "task_complete", turn_id: "t1" });
+    return decode(log.records);
+  };
+  const completeCommand = (log: Log, id: string, command: string, exitCode = 0, output = "done") =>
+    log.event({
+      type: "item_completed",
+      turn_id: "t1",
+      item: { type: "CommandExecution", id, command: ["/bin/sh", "-lc", command], status: exitCode ? "failed" : "completed", aggregated_output: output, exit_code: exitCode },
+    });
+
+  test.each(["exec", "wait"])("a launch rejected at %s leaves a failed call and no background task on replay", (via) => {
+    const log = cell("echo denied");
+    const snap = finish(log, [failed, rejected], via);
+    expect(snap.items).toMatchObject([{ id: "c1", final: true, body: { status: "failed", error: rejected, content: [{ command: "echo denied" }] } }]);
+    expect(snap.items[0]!.body).not.toHaveProperty("background");
+    expect(snap.session.state.background).toBeUndefined();
+    expect(decode(log.turn("t2", "next", "ok").records).session.state.background).toBeUndefined();
+  });
+
+  test.each(["exec", "wait"])("a parallel rejection at %s keeps the other command until its late result", (via) => {
+    const log = cell("echo denied", "cat gate");
+    const snap = finish(log, [failed, '{"session_id":123}\n', rejected], via);
+    expect(snap.session.state.background).toMatchObject({ count: 1, tasks: [{ id: "exec-2", command: "cat gate", status: "running" }] });
+    expect(snap.items[0]!.body).toMatchObject({ status: "failed", background: true });
+    const done = decode(completeCommand(log, "exec-2", "cat gate").records);
+    expect(done.session.state.background).toMatchObject({ count: 0, tasks: [], ended: [{ id: "exec-2", status: "completed", last_line: "done" }] });
+    expect(done.items[0]!.body).toMatchObject({ status: "failed", error: expect.stringContaining(rejected) });
+  });
+
+  test("a late nonzero exit belongs to the running sibling and preserves the launch error", () => {
+    const log = cell("cat gate", "echo denied");
+    const error = rejected.replaceAll("`", "");
+    expect(finish(log, [failed, error]).session.state.background?.tasks).toMatchObject([{ id: "exec-1" }]);
+    const done = decode(completeCommand(log, "exec-1", "cat gate", 2).records);
+    expect(done.session.state.background?.ended).toMatchObject([{ id: "exec-1", status: "failed", exit_code: 2 }]);
+    expect(done.items[0]!.body).toMatchObject({ status: "failed", error });
+  });
+
+  test("a rejection without a unique matching launch keeps potentially live commands", () => {
+    for (const commands of [["echo denied", "echo denied"], ["echo", "cat gate"], ["cat gate"]]) {
+      const snap = finish(cell(...commands), [failed, rejected]);
+      expect(snap.session.state.background?.tasks?.map((t) => t.command)).toEqual(commands);
+    }
+  });
+
+  test("a rejection without a readable command identifies only a sole pending launch", () => {
+    const brief = 'Script error:\nexec_command failed: CreateProcess { message: "Rejected(...)" }';
+    expect(finish(cell("ls"), [failed, rejected.replace("'echo denied'", "ls")]).session.state.background).toBeUndefined();
+    expect(finish(cell("echo denied"), [failed, brief]).session.state.background).toBeUndefined();
+    expect(finish(cell("cat gate", "echo denied"), [failed, brief]).session.state.background?.count).toBe(2);
+    const partial = cell("cat gate", "echo denied");
+    partial.records.pop(); // No PreToolUse for the second call in a partial rollout.
+    expect(finish(partial, [failed, brief]).session.state.background?.tasks).toMatchObject([{ id: "exec-1" }]);
+  });
+
+  test("a missing hook for a computed command keeps the matching live command until its result", () => {
+    const input = 'const build = () => "echo denied"; await Promise.all([tools.exec_command({cmd:"echo denied"}), tools.exec_command({cmd:build()})])';
+    const log = meta(new Log())
+      .event({ type: "task_started", turn_id: "t1" })
+      .line("response_item", { type: "custom_tool_call", name: "exec", call_id: "c1", input })
+      .hook("PreToolUse", { turn_id: "t1", tool_name: "Bash", tool_input: { command: "echo denied" }, tool_use_id: "exec-1" });
+    expect(finish(log, [failed, rejected]).session.state.background?.tasks).toMatchObject([{ id: "exec-1", status: "running" }]);
+    const done = decode(completeCommand(log, "exec-1", "echo denied").records);
+    expect(done.session.state.background).toMatchObject({ count: 0, ended: [{ id: "exec-1", status: "completed" }] });
+    expect(done.items[0]!.body).toMatchObject({ status: "failed", error: rejected });
+  });
+
+  test("extra hooks from another command cannot cover a missing duplicate launch", () => {
+    const input = 'for (let i = 0; i < 2; i++) await tools.exec_command({cmd:"pwd"}); await Promise.all([tools.exec_command({cmd:"echo denied"}), tools.exec_command({cmd:"echo denied"})])';
+    const log = meta(new Log()).event({ type: "task_started", turn_id: "t1" }).line("response_item", { type: "custom_tool_call", name: "exec", call_id: "c1", input });
+    for (const id of ["exec-1", "exec-2"]) {
+      log.hook("PreToolUse", { turn_id: "t1", tool_name: "Bash", tool_input: { command: "pwd" }, tool_use_id: id });
+      completeCommand(log, id, "pwd");
+    }
+    log.hook("PreToolUse", { turn_id: "t1", tool_name: "Bash", tool_input: { command: "echo denied" }, tool_use_id: "exec-3" });
+    expect(finish(log, [failed, rejected]).session.state.background?.tasks).toMatchObject([{ id: "exec-3", status: "running" }]);
+  });
+
+  test("a nested shell argument in the rejected command cannot identify its sibling", () => {
+    const command = "sh -c 'cat gate' && echo done";
+    const nested = rejected.replace("'echo denied'", `"${command}"`);
+    const snap = finish(cell("cat gate", command), [failed, nested]);
+    expect(snap.session.state.background?.tasks?.map((t) => t.id)).toContain("exec-1");
+  });
+
+  test("printed rejection text, script exceptions and other tool errors leave yielded work alone", () => {
+    for (const blocks of [
+      [completed, rejected],
+      ["Script failed", rejected],
+      [failed + rejected],
+      [failed, rejected, "Script error:\nTypeError: bad input"],
+      [failed, `stdout\n${rejected}`],
+      [failed, "Script error:\nexec_command failed: timed out"],
+      [failed, 'Script error:\nexec_command failed: CreateProcess { message: "other failure" }'],
+      [failed, "Script error:\napply_patch verification failed: missing file"],
+    ]) {
+      const snap = finish(cell("echo denied"), blocks);
+      expect(snap.session.state.background).toMatchObject({ count: 1, tasks: [{ id: "exec-1", status: "running" }] });
+    }
+  });
+
+  test("a successful wait keeps both commands until their own results, even in reverse order", () => {
+    const log = cell("cat a", "cat b");
+    const snap = finish(log, [completed], "wait");
+    expect(snap.session.state.background?.tasks?.map((t) => t.id)).toEqual(["exec-1", "exec-2"]);
+    expect(decode(completeCommand(log, "exec-2", "cat b").records).session.state.background).toMatchObject({ count: 1, tasks: [{ id: "exec-1" }] });
+    expect(decode(completeCommand(log, "exec-1", "cat a").records).session.state.background?.count).toBe(0);
+  });
+
+  test("a sibling's nonzero exit and output do not hide a yielded command or lose the failure when it finishes", () => {
+    const log = cell("cat gate", "cat missing");
+    completeCommand(log, "exec-2", "cat missing", 1, rejected);
+    const snap = finish(log, [completed, rejected]);
+    expect(snap.session.state.background).toMatchObject({ count: 1, tasks: [{ id: "exec-1", status: "running" }] });
+    expect(snap.items[0]!.body).toMatchObject({ status: "failed", error: "exit code 1" });
+    expect(decode(completeCommand(log, "exec-1", "cat gate").records).items[0]!.body).toMatchObject({ status: "failed", error: "exit code 1" });
+  });
+});
+
 describe("rewinds", () => {
   test("a new segment that keeps a prefix of the thread: the turns from its end on are gone", () => {
     const log = meta(new Log()).turn("t1", "one", "one").turn("t2", "two", "two");

@@ -90,7 +90,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.7";
+export const DECODER_VERSION = "1.1.8";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -166,6 +166,7 @@ interface ToolState {
   calls: CellCall[];
   /** Nested tool calls by their own id (`exec-…`), in order. */
   inner: Map<string, Command>;
+  scriptFailed?: boolean;
   diffs: ToolDiff[];
   patchFailure?: string;
   locations: string[];
@@ -1253,6 +1254,7 @@ class CodexDecoder implements Decoder {
       tool.status = "cancelled";
       tool.error = result.text;
     } else if (result.state === "failed" || rejectedPatch) {
+      tool.scriptFailed = true;
       tool.status = "failed";
       tool.error = shorten(result.text.trim() || "the script failed", 500);
     } else {
@@ -1261,7 +1263,18 @@ class CodexDecoder implements Decoder {
       if (failed) tool.error = `exit code ${failed.exit_code}`;
     }
     if (tool.output === undefined && (tool.inner.size === 0 || (tool.kind === "edit" && tool.status === "failed"))) tool.output = trimEnd(result.text);
-    // Commands still running after the cell ended went on in the background.
+    // Rejection supplies no execution id. Hook order cannot distinguish parallel calls, and a partial rollout can omit a hook.
+    if (result.rejectedLaunch) {
+      const { command } = result.rejectedLaunch;
+      // Count computed calls too. Repeated calls elsewhere can also mask a missing duplicate in the total.
+      const calls = tool.calls.filter((c) => c.tool === "exec_command");
+      const observed = [...tool.inner.values()].filter((c) => c.tool === "Bash");
+      const matches = command === undefined ? observed : observed.filter((c) => c.command === command);
+      const missingDuplicate = command !== undefined && calls.filter((c) => c.cmd === command).length > matches.length;
+      const pending = matches.filter((c) => !c.done);
+      if (pending.length === 1 && observed.length >= calls.length && !missingDuplicate) pending[0]!.done = true;
+    }
+    // All other unfinished commands may still be running, even when the script failed.
     for (const [inner, command] of tool.inner) {
       if (command.done || result.state === "aborted" || (command.tool !== undefined && command.tool !== "Bash")) continue;
       tool.background = true;
@@ -1577,12 +1590,11 @@ class CodexDecoder implements Decoder {
       })
     )
       tool.ended_at = at;
-    // A cell that already ended (the command went on in the background), or a command of its own: its status is the command's.
+    // A late command failure can fail its cell, but a sibling's result cannot undo a failure or replace the script's own error.
     if (tool.status !== "running" && tool.status !== "pending") {
-      const failed = done.exit_code !== undefined && done.exit_code !== 0;
-      if (tool.status === "completed" || tool.status === "failed") {
-        tool.status = failed ? "failed" : "completed";
-        if (failed) tool.error = `exit code ${done.exit_code}`;
+      if (!tool.scriptFailed && (tool.status === "completed" || tool.status === "failed") && (done.exit_code ?? 0) !== 0) {
+        tool.status = "failed";
+        tool.error = `exit code ${done.exit_code}`;
       }
     } else if (tool.name === "exec_command") {
       tool.status = str(item.status) === "failed" || (done.exit_code ?? 0) !== 0 ? "failed" : "completed";
