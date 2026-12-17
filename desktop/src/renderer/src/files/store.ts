@@ -26,7 +26,7 @@ import {
 } from "../shared";
 import { recordAction, useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
-import { canCheckOrSave, isDirty, newPanel, type Opened, type Panel, panelOf, setFile, setPanel, useFiles } from "./panels";
+import { canCheckOrSave, type FileProblem, isDirty, newPanel, type Opened, type Panel, panelOf, setFile, setPanel, useFiles } from "./panels";
 import { RemotePanels } from "./remote";
 
 /*
@@ -451,11 +451,11 @@ export async function stageFile(id: string, path: string): Promise<HandOff | nul
 }
 
 /** A failed hand-off says so under the bar; the next one starting clears it. */
-export function handOffFailed(id: string, path: string, failed: boolean) {
+export function handOffFailed(id: string, path: string, problem: FileProblem | null) {
   const file = panelOf(id)?.file;
   if (file?.path !== path) return;
-  if (failed) setFile(id, { saveError: "errors.downloadFailed" });
-  else if (file.saveError === "errors.downloadFailed") setFile(id, { saveError: null });
+  if (problem) setFile(id, { saveError: problem });
+  else if (file.saveError === "errors.downloadFailed" || file.saveError === "files.openFailed") setFile(id, { saveError: null });
 }
 
 /** Watch the session directory without creating the preview disk during render. */

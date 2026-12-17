@@ -103,7 +103,7 @@ function AttachmentRow({ item }: { item: Attachment }) {
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-1 px-1 py-tight">{content}</span>
       )}
-      {item.ref && item.hubId && <OpenActions target={target} download={false} onFailed={setFailed} />}
+      {item.ref && item.hubId && <OpenActions target={target} download={false} onFailed={(problem) => setFailed(!!problem)} />}
     </div>
   );
 }

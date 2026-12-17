@@ -2,10 +2,12 @@ import { ChevronDown, Download, Eye, SquareArrowOutUpRight } from "lucide-react"
 import type { AppChoice, FileApps } from "../../../shared/bridge";
 import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
+import { bridge } from "../platform/electron";
 import { mayOpen } from "../shared";
 import { DropMenu, MenuGroup, MenuItem } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { cancelHandOff, canQuickLook, type HandOffTarget, handOff, type Transfer, useFileApps, useTransfer } from "./handoff";
+import type { FileProblem } from "./panels";
 
 /*
  * The open actions (design/files.md §8), the same on an attachment row, the file page's bar and the page of a file
@@ -18,23 +20,29 @@ import { cancelHandOff, canQuickLook, type HandOffTarget, handOff, type Transfer
 const OUTLINE = "no-drag flex h-button shrink-0 items-center rounded-item border border-hair text-small text-text outline-none";
 const FOCUS = "outline-none focus-visible:inset-ring focus-visible:inset-ring-ring";
 
+/** What Launch Services couldn't tell: no names, no icons, only the default app. */
+const UNKNOWN_APPS: FileApps = { kind: null, icon: null, default: null, others: [] };
+
 function AppIcon({ app }: { app: AppChoice | null | undefined }) {
   if (app?.icon) return <img src={app.icon} alt="" className="size-icon shrink-0" draggable={false} />;
   return <Icon icon={SquareArrowOutUpRight} className="text-text2" />;
 }
 
-export function OpenActions({ target, download = true, onFailed }: { target: HandOffTarget; download?: boolean; onFailed?: (failed: boolean) => void }) {
+export function OpenActions({ target, download = true, onFailed }: { target: HandOffTarget; download?: boolean; onFailed?: (problem: FileProblem | null) => void }) {
   const t = useT();
-  const apps = useFileApps(target.name);
+  const asked = useFileApps(target.name);
+  // A Mac that couldn't say which apps take the file still opens it in its default app, with a plain icon.
+  const apps = asked === null && bridge()?.os === "darwin" ? UNKNOWN_APPS : asked;
   const busy = useTransfer(target.key);
   const run = (kind: Transfer["kind"], app: string | null = null) => {
     if (busy) return;
-    onFailed?.(false);
+    onFailed?.(null);
+    const problem: FileProblem = kind === "open" ? "files.openFailed" : "errors.downloadFailed";
     runDetached(
       `files.${kind}`,
       handOff(kind, target, app).then(
-        (ok) => onFailed?.(!ok),
-        () => onFailed?.(true),
+        (ok) => onFailed?.(ok ? null : problem),
+        () => onFailed?.(problem),
       ),
     );
   };
@@ -102,6 +110,13 @@ function OpenButton({ name, apps, onOpen }: { name: string; apps: FileApps; onOp
       ))}
     </MenuGroup>
   );
+  if (apps === UNKNOWN_APPS)
+    return (
+      <button type="button" onClick={() => onOpen(null)} className={`${OUTLINE} ${FOCUS} gap-tight px-1 hover:bg-fill`} data-open="unknown">
+        <AppIcon app={null} />
+        {t("files.open")}
+      </button>
+    );
   if (!apps.default)
     return (
       <DropMenu label={t("files.openWithMore")} align="end" className={`${OUTLINE} gap-tight px-1 hover:bg-fill`} trigger={<span data-open="choose">{t("files.openWithMore")}</span>} menu={menu} />

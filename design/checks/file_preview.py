@@ -1,6 +1,6 @@
 """Desktop file page views (files.md §7): rendered views, source and language, and what a page or diagram may never do."""
 
-from file_session import PANEL, session
+from file_session import PANEL, TREE, session, writes
 
 ROOT = "/Users/mira/code/harbor.worktrees/feat-export-csv"
 BODY = f"{PANEL} [data-file-view], {PANEL} [data-language-bar]"
@@ -151,10 +151,40 @@ async def desktop_attachments(browser, base):
         assert await p.locator("[data-attachment-page]").count() == 0
 
 
+async def desktop_doc_links(browser, base):
+    async with session(browser, base, sid="s04") as p:
+        await open_file(p, "docs/report.md")
+        await shows(p, "markdown")
+        source = p.get_by_role("button", name="源码", exact=True)
+        await source.click()
+        await p.locator(f"{PANEL} .cm-content").click()
+        await p.keyboard.type("draft ")
+        await source.click()
+        await shows(p, "markdown")
+        link = p.locator(f"{PANEL} [data-file-view=markdown] .md-link", has_text="the order export")
+        # A document's link leaves an unsaved draft only after asking; Esc stays, with the draft.
+        await link.click()
+        dialog = p.locator("[data-confirm]")
+        await dialog.wait_for()
+        await p.keyboard.press("Escape")
+        await dialog.wait_for(state="detached")
+        file = await p.evaluate(FILE)
+        assert file["path"] == ROOT + "/docs/report.md" and "draft " in "\n".join(file["text"]), file["path"]
+        await link.click()
+        await p.get_by_role("button", name="不保存").click()
+        await shows(p, "table")
+        assert (await p.evaluate(FILE))["path"] == ROOT + "/data/orders.csv"
+        assert not await writes(p)
+        # Back is the folder, where the file was opened from.
+        await p.get_by_role("button", name="返回文件夹").click()
+        await p.locator(TREE).wait_for()
+
+
 CASES = {
     "D200": ("the file page shows Markdown with its pictures and file links, a CSV table, a JSON tree and a script's language from its first line; Source toggles in place", desktop_views),
     "D201": ("an HTML file is a static page in a frame with no permissions: no script, handler, frame, base, refresh, form target, download or network address survives, and clicks inside lead nowhere", desktop_page),
     "D203": ("a file without a view shows its name, size and the open actions, outlined; Download in the bar stages it once; no Open where no app can be asked", desktop_open_actions),
     "D204": ("a message's pictures stay above its body and its files come after it as rows; a file's name opens its read-only page with the same views", desktop_attachments),
+    "D205": ("a document's link asks before leaving an unsaved draft and keeps it on Esc; after it, Back returns to the folder", desktop_doc_links),
     "D202": ("a Mermaid file and fence draw in a frame that may run only its own script, reaching nothing; a broken one says so and offers its source", desktop_diagram),
 }

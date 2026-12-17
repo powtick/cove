@@ -4,7 +4,7 @@ import type { Binary, Disk, Entry, Hunk, Language, write } from "../shared";
 
 type WriteFailure = Extract<ReturnType<typeof write>, { error: string }>;
 type FileError = Exclude<WriteFailure["error"], "file_changed"> | "host_unreachable" | "saveFailed" | "saveUnknown" | "downloadFailed" | "readFailed";
-export type FileProblem = `errors.${FileError}` | "detail.fileUnavailable" | "files.trashFailed" | "files.watchFailed" | "files.gitFailed";
+export type FileProblem = `errors.${FileError}` | "detail.fileUnavailable" | "files.trashFailed" | "files.watchFailed" | "files.gitFailed" | "files.openFailed";
 
 /** The file open in a session's panel. */
 export interface Opened {
