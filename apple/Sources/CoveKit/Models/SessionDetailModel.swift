@@ -75,35 +75,6 @@ public final class SessionDetailModel: AttachmentComposer {
     public internal(set) var asyncErrors: [String: String] = [:]
     public internal(set) var localAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
 
-    public var activeAsyncQuestion: TimelineAsyncMessage? {
-        asyncQuestions.last { q in
-            q.replyState == nil && localAsyncReceipts[q.itemID] == nil && !dismissedAsyncQuestions.contains(q.itemID)
-        }
-    }
-
-    public func asyncReplyState(for message: TimelineAsyncMessage) -> TimelineAsyncReplyState? {
-        message.replyState ?? localAsyncReceipts[message.itemID]
-    }
-
-    public func openAsyncReply(_ message: TimelineAsyncMessage) {
-        asyncReplyTarget = message
-        asyncErrors[message.itemID] = nil
-    }
-
-    public func closeAsyncReply() {
-        asyncReplyTarget = nil
-    }
-
-    public func dismissAsyncQuestion(_ itemID: String) {
-        dismissedAsyncQuestions.insert(itemID)
-        asyncErrors[itemID] = nil
-    }
-
-    public func reopenAsyncQuestion(_ itemID: String) {
-        dismissedAsyncQuestions.remove(itemID)
-        asyncQuestionDrafts[itemID]?.folded = false
-    }
-
     public var activePreview: HistoryActionPreview?
     /// The rewind preview's “Undo file changes too” switch; on by default when the agent can put files back.
     public var rewindRestoresFiles = false
@@ -148,6 +119,8 @@ public final class SessionDetailModel: AttachmentComposer {
     /// The silent period ended with messages held and one more connection attempt is under way.
     internal var heldLastTry = false
     let noticeGate = ComposerNoticeGate()
+    @ObservationIgnored var onLocalSendFailed: ((String, String) -> Void)?
+    @ObservationIgnored var onLocalSendCleared: ((String) -> Void)?
 
     internal struct HeldMessage {
         let bubble: SendingMessageProjection
@@ -340,6 +313,7 @@ public final class SessionDetailModel: AttachmentComposer {
             switches.messageIDs = messages
             for input in snapshot.inputs { switches.merge(input.ext, inputID: input.id) }
             let settled = tracked.union(confirmed)
+            for id in unsent.keys where settled.contains(id) { onLocalSendCleared?(id) }
             localSendingMessages.removeAll { settled.contains($0.id) }
             localQueue.removeAll { settled.contains($0.bubble.id) }
             heldMessages.removeAll { settled.contains($0.bubble.id) }

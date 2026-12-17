@@ -19,6 +19,18 @@ export interface NoticeTarget {
   readonly root_agent?: string;
 }
 
+/** A local system notification raised by the sending client when a message definitively failed before bridge acceptance. */
+export interface LocalSendNotice {
+  readonly id: string;
+  readonly hub_id: string;
+  readonly session: string;
+  readonly title: string;
+  readonly device: string;
+  readonly agent?: string;
+  readonly body: string;
+  readonly sound: boolean;
+}
+
 /** A domain this app has joined, as the renderer sees it: no credential. */
 export interface DomainInfo {
   readonly hub_id: string;
@@ -127,6 +139,10 @@ export interface HubBridge {
    * domain's GET /notify and shows its notifications, window or not; off: it drops the stream and them.
    */
   setPush(hubId: string, on: boolean, timing: PushTiming): void;
+  /** Shows a local send-failure system notification (deduplicated by `notice.id`), never including prompt text. */
+  showLocalNotice(notice: LocalSendNotice): void;
+  /** Withdraws previously posted local send-failure system notifications by id. */
+  withdrawLocalNotices(ids: readonly string[]): void;
   /**
    * The hub said why it is closing the connection `link` (`_cove/connection/closing`, api.md §4.3), which only
    * the renderer's ABP engine can read. `credential_revoked`: the credential is dead, so the main process drops
@@ -228,6 +244,8 @@ export const CHANNEL = {
   hubSend: "cove:hub-send",
   hubAddrs: "cove:hub-addrs",
   hubPush: "cove:hub-push",
+  hubLocalNoticeShow: "cove:hub-local-notice-show",
+  hubLocalNoticeWithdraw: "cove:hub-local-notice-withdraw",
   hubClosing: "cove:hub-closing",
   hubDrop: "cove:hub-drop",
   hubFrame: "cove:hub-frame",

@@ -623,5 +623,7 @@
   "Reply queued": { "from": "async.replyQueued" },
   "Replied": { "from": "async.replied" },
   "Previous": { "from": "card.prev" },
-  "Or write your own": { "from": "card.writeOwn" }
+  "Or write your own": { "from": "card.writeOwn" },
+  "This turn failed": { "from": "errors.turnFailed" },
+  "This turn failed: %@": "本轮执行失败：%@"
 }

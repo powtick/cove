@@ -39,17 +39,29 @@
             check("Deploy")
         }
 
-        @Test func preservesHubSentenceAndBackgroundFailureAndHandlesTruncatedPayloads() {
+        @Test func suppressesBackgroundErrorsAndHandlesTurnFailureAndTruncatedPayloads() {
             var content = PushBody(title: "Reply", device: "Node", preview: "Sent to example.com.")
             #expect(
                 NotificationDisplay(kind: .done, content: content)
                     == .show(title: "Reply · Node", body: "Sent to example.com."))
-            content.preview = "Build"
-            #expect(NotificationDisplay(kind: .error, content: content) == .show(title: "Reply · Node", body: "Build"))
-            content.background = .init(task: "b", kind: "task")
+            content.preview = "Upstream returned 503"
             #expect(
                 NotificationDisplay(kind: .error, content: content)
-                    == .show(title: "Reply · Node", body: "“Build” failed"))
+                    == .show(title: "Reply · Node", body: "Upstream returned 503"))
+            content.preview = nil
+            #expect(
+                NotificationDisplay(kind: .error, content: content)
+                    == .show(title: "Reply · Node", body: "This turn failed"))
+            content.preview = "the agent exited"
+            #expect(
+                NotificationDisplay(kind: .error, content: content)
+                    == .show(title: "Reply · Node", body: "Couldn't continue: the process quit unexpectedly"))
+            content.preview = "Build"
+            content.background = .init(task: "b", kind: "task")
+            #expect(NotificationDisplay(kind: .error, content: content) == nil)
+            #expect(
+                NotificationDisplay(kind: .pending, content: content)
+                    == .show(title: "Reply · Node", body: "Build"))
             content = .init(title: "", device: "")
             for kind in PushKind.allCases {
                 let key = "COVE_PUSH_" + kind.rawValue.uppercased()

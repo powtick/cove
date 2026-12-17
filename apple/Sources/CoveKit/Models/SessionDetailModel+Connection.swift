@@ -95,7 +95,7 @@ extension SessionDetailModel {
         for message in held {
             markUnsent(
                 message.bubble, retry: message.request, failure: failure,
-                originalAttachments: message.originalAttachments)
+                originalAttachments: message.originalAttachments, confirmedLocalFailure: true)
         }
     }
 

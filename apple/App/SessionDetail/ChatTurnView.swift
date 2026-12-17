@@ -112,12 +112,18 @@ struct ChatTurnView: View {
                     }
 
                 case .error(_, let name, let message):
-                    // states.md §1: the agent's own words only go to the details.
                     ErrorCardView(
-                        sentence: SessionFailure(action: .continueSession, reason: nil).sentence,
+                        sentence: SessionProjector.turnFailureSentence(name: name, message: message),
                         details: SessionProjector.errorDetails(name: name, message: message)
                     )
                 }
+            }
+
+            if let failure = turn.turnFailure {
+                ErrorCardView(
+                    sentence: SessionProjector.turnFailureSentence(name: failure.name, message: failure.message),
+                    details: SessionProjector.errorDetails(name: failure.name, message: failure.message)
+                )
             }
 
             // flows“Interrupt”: the result is written where the turn stopped, like a receipt.

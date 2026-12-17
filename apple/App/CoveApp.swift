@@ -15,6 +15,7 @@ struct CoveApp: App {
                     await coordinator.start()
                 }
                 .onChange(of: scenePhase) { oldPhase, newPhase in
+                    coordinator.setAppActive(newPhase == .active)
                     guard newPhase == .active, oldPhase != .active else { return }
                     Task { await coordinator.resumeOnForeground() }
                 }

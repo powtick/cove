@@ -19,6 +19,7 @@ import { observeInteraction } from "./interaction-send";
 import { interrupting } from "./interrupts";
 import { NO_LAUNCH } from "./launch";
 import { background, feed, live } from "./live";
+import { initLocalSendNotices, withdrawLocalSendNoticesForSession } from "./local-send-web";
 import { useInputActions, useInputSwitches, useOutgoing } from "./outbox";
 import { type Creation, creationsOf, loadCreated, madeBy, usePeers } from "./peers";
 import { lookingAt, usePresence } from "./presence";
@@ -109,6 +110,7 @@ export function retrySessionFeed(): void {
 export function followDetail(): () => void {
   const f = feed;
   if (!f) return () => undefined;
+  initLocalSendNotices();
   let seen = "";
   const follow = () => {
     const s = useStore.getState();
@@ -120,6 +122,7 @@ export function followDetail(): () => void {
     f.open(key.hub, key.id, s.detail.face === "terminal" || (session !== undefined && !hasChat(session.agent)));
     // Finished while the person looks at it: seen (the list's dot goes out with the hub's next push).
     const looking = lookingAt(s, usePresence.getState(), live?.store.getState()) === id;
+    if (looking) withdrawLocalSendNoticesForSession(id);
     if (session && looking && s.snap.sessions.includes(session) && attentionOf(session) === "done" && seen !== `${session.id}@${session.since}`) {
       seen = `${session.id}@${session.since}`;
       markSeenOnHub(session.id, s.snap.now > session.since ? s.snap.now : session.since);

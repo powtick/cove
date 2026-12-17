@@ -8,9 +8,24 @@ import UserNotifications
 @MainActor
 final class PushNotifications: NSObject, UIApplicationDelegate, ObservableObject, UNUserNotificationCenterDelegate {
     // Silent updates can arrive before the first window exists.
-    lazy var coordinator = AppCoordinator.makeLive(localDeviceLabel: UIDevice.current.name)
+    lazy var coordinator = makeCoordinator()
+
+    private func makeCoordinator() -> AppCoordinator {
+        let value = AppCoordinator.makeLive(localDeviceLabel: UIDevice.current.name)
+        value.onLocalSendNotice = { notice in
+            Task { try? await Self.deliverLocalSendNotice(notice) }
+        }
+        value.onWithdrawLocalSendNotices = { ids in
+            let center = UNUserNotificationCenter.current()
+            center.removeDeliveredNotifications(withIdentifiers: ids)
+            center.removePendingNotificationRequests(withIdentifiers: ids)
+        }
+        return value
+    }
+
     @Published private(set) var token: Data?
     @Published var opened: Data?
+    @Published var openedLocalSession: ScopedSessionID?
 
     func application(
         _ application: UIApplication,
@@ -114,16 +129,33 @@ final class PushNotifications: NSObject, UIApplicationDelegate, ObservableObject
         try await UNUserNotificationCenter.current().add(request)
     }
 
+    nonisolated private static func deliverLocalSendNotice(_ notice: LocalSendNotice) async throws {
+        let content = UNMutableNotificationContent()
+        let display = NotificationDisplay.show(title: notice.formattedTitle, body: notice.body, agent: notice.agent)
+        guard display.apply(to: content, session: notice.sessionID) else { return }
+        content.userInfo = ["cove_local": ["domain": notice.domainID, "session": notice.sessionID]]
+        if notice.sound { content.sound = .default }
+        let request = UNNotificationRequest(identifier: notice.id, content: content, trigger: nil)
+        try await UNUserNotificationCenter.current().add(request)
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping @Sendable () -> Void
     ) {
-        let payload =
-            response.actionIdentifier == UNNotificationDefaultActionIdentifier
-            ? PushMessage.envelope(response.notification.request.content.userInfo) : nil
+        let userInfo = response.notification.request.content.userInfo
+        let isDefault = response.actionIdentifier == UNNotificationDefaultActionIdentifier
+        let payload = isDefault ? PushMessage.envelope(userInfo) : nil
+        let localTarget: ScopedSessionID? =
+            isDefault
+            ? (userInfo["cove_local"] as? [String: String]).flatMap { info in
+                guard let domain = info["domain"], let session = info["session"] else { return nil }
+                return ScopedSessionID(domainID: domain, sessionID: session)
+            } : nil
         Task { @MainActor in
             if let payload { opened = payload }
+            if let localTarget { openedLocalSession = localTarget }
             completionHandler()
         }
     }
@@ -161,6 +193,15 @@ struct NotificationRouting: ViewModifier {
                 guard !Task.isCancelled, payload == notifications.opened else { return }
                 if let destination { open(destination) }
                 notifications.opened = nil
+            }
+            .task(id: coordinator.isBootstrapped ? notifications.openedLocalSession : nil) {
+                guard coordinator.isBootstrapped, let target = notifications.openedLocalSession else { return }
+                if coordinator.appStore.selectedDomainID != target.domainID {
+                    await coordinator.selectDomain(target.domainID)
+                }
+                guard !Task.isCancelled, target == notifications.openedLocalSession else { return }
+                open(target)
+                notifications.openedLocalSession = nil
             }
     }
 }

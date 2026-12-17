@@ -106,6 +106,8 @@
     "removeProjectReason": "无法移除项目：{reason}",
     "cannotRemoveProject": "无法移除项目",
     "cannotContinue": "无法继续",
+    "turnFailed": "本轮执行失败",
+    "turnFailedReason": "本轮执行失败：{reason}",
     "details": "详情",
     "unknownTask": "无法停止：它已不在后台列表里",
     "taskNotStoppable": "无法停止：它已结束或不能单独停止",

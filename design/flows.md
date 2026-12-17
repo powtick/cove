@@ -129,6 +129,8 @@ Late replies are written back to their original session and request, not into th
 
 **While a question is open.** A blocking request takes priority over an optional question. Resolve the request to return to the optional question with its draft intact. The ordinary message field remains available while the optional question is open.
 
+**When a send fails.** The failed bubble keeps the reason and any available retry action. Returning to the session clears the local alert. An uncertain result can be reconciled without sending the message again.
+
 ## 1. Handling a session that needs you (Mac)
 
 The sidebar shows a needs-you dot at the end of the row → tap that row → the bottom is a permission card, the full command readable, the focus on “Allow once” → press ↩, or tap “Allow once” → 1 `interaction/respond` → the card leaves, the original turn keeps “Allowed once · Mac · 08:55” → the focus stays in this session.

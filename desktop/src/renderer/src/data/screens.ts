@@ -19,6 +19,7 @@ import { useNoticeCard } from "./notice-open";
 import { useOpsState } from "./ops-state";
 import { usePeers } from "./peers";
 import { nextDetail, nextDrawer, nextRemovals, withoutDomain } from "./retain";
+import { loadNotifyPrefsOnHub } from "./settings-web";
 import { watchRounds } from "./update-rounds";
 import { localDevices, settingsOf, snapshotOf, unscoped } from "./view";
 
@@ -106,6 +107,7 @@ export function showLive(runtime: HubDataRuntime): () => void {
         readySeen.add(hubId);
         runDetached("archive.initial", loadArchiveForHub(hubId, false));
         runDetached("hosts.list", refreshDomainHosts(runtime, hubId));
+        if (hub.domains[hubId]?.hello?.modules.includes("push")) runDetached("notify.prefs", loadNotifyPrefsOnHub(hubId));
       } else if (!ready) readySeen.delete(hubId);
     }
   };

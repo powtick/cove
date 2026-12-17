@@ -106,6 +106,8 @@
     "removeProjectReason": "Couldn’t remove project: {reason}",
     "cannotRemoveProject": "Couldn’t remove project",
     "cannotContinue": "Couldn't continue",
+    "turnFailed": "This turn failed",
+    "turnFailedReason": "This turn failed: {reason}",
     "details": "Details",
     "unknownTask": "Couldn't stop: it's no longer in the background list",
     "taskNotStoppable": "Couldn't stop: it has ended or can't be stopped on its own",

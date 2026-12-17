@@ -100,6 +100,8 @@ describe("what a notification says (components §13)", () => {
     expect(noticeText(item("c", { kind: "error", preview: "rate limited\nretry after 30 s" }), NOTICE_STRINGS).body).toBe("rate limited");
     expect(noticeText(item("exit", { kind: "error", preview: "the agent exited" }), NOTICE_STRINGS).body).toBe("无法继续：进程意外退出");
     expect(noticeText(item("exit", { kind: "error", preview: "the agent exited" }), strings.en).body).toBe("Couldn't continue: the process quit unexpectedly");
+    expect(noticeText(item("err-empty", { kind: "error" }), NOTICE_STRINGS).body).toBe("本轮执行失败");
+    expect(noticeText(item("err-empty", { kind: "error" }), strings.en).body).toBe("This turn failed");
     expect(noticeText(item("d", { kind: "done" }), NOTICE_STRINGS).body).toBe("已完成");
     expect(firstSentence("Fixed it. Tests pass too")).toBe("Fixed it.");
     expect(firstSentence("bumped to v1.2 and released")).toBe("bumped to v1.2 and released");
@@ -212,22 +214,58 @@ describe("one /notify per domain while its hub has push on", () => {
     ]);
   });
 
-  test("sync and posted clicks carry the exact outer agent, even with identical titles or no preview", async () => {
+  test("sync and posted suppress background/subagent error alerts while keeping pending background locators", async () => {
     const t = await setup();
     t.hub.setPush(HUB, true);
     const link = await t.nth(1);
     const background = { task: "inner", kind: "subagent", root_agent: "outer" };
-    link.event("sync", { items: [item("ask", { background, interaction: "i", occurrence: "o" })] });
-    link.event("posted", item("failure", { kind: "error", background: { ...background, root_agent: "other" }, preview: "review" }));
-    link.event("posted", item("only-session", { kind: "error", background: { task: "review", kind: "shell" }, preview: "review" }));
-    for (const id of ["ask", "failure", "only-session"]) t.os.up.get(id)?.open();
+    link.event("sync", {
+      items: [item("ask", { background, interaction: "i", occurrence: "o" }), item("bg-sync-err", { kind: "error", background: { ...background, root_agent: "other" }, preview: "review" })],
+    });
+    link.event("posted", item("bg-posted-err", { kind: "error", background: { task: "review", kind: "shell" }, preview: "build failed" }));
+    link.event("posted", item("turn-err", { kind: "error", preview: "provider timeout" }));
+    expect(t.os.ids()).toEqual(["ask", "turn-err"]);
+    for (const id of ["ask", "turn-err"]) t.os.up.get(id)?.open();
     expect(t.notices.opened).toEqual([
       { hub_id: HUB, session: "s1", interaction: "i", root_agent: "outer" },
-      { hub_id: HUB, session: "s1", root_agent: "other" },
       { hub_id: HUB, session: "s1" },
     ]);
-    expect(noticeText(item("failure", { kind: "error", background, preview: "review" }), NOTICE_STRINGS).body).toBe("「review」已失败");
     expect(noticeText(item("q", { background, preview: "continue?" }), NOTICE_STRINGS).body).toBe("continue?");
+  });
+
+  test("local send-failure notices deduplicate per input, honor sound, open the session, and withdraw cleanly", async () => {
+    const t = await setup();
+    const notice = {
+      id: `local:send:${HUB}:inp-1`,
+      hub_id: HUB,
+      session: "s1",
+      title: "修复登录",
+      device: "Mac mini",
+      agent: "codex",
+      body: "没发出：Mac mini 离线",
+      sound: true,
+    };
+    t.hub.showLocalNotice(notice);
+    t.hub.showLocalNotice(notice);
+    expect(t.os.ids()).toEqual([notice.id]);
+    expect(t.os.log).toEqual([`show ${notice.id}`]);
+    expect(t.os.up.get(notice.id)?.notice).toEqual({
+      id: notice.id,
+      group: "s1",
+      title: "修复登录 · Mac mini",
+      body: "没发出：Mac mini 离线",
+      icon: icons.marks.codex,
+      silent: false,
+    });
+    t.os.up.get(notice.id)?.open();
+    expect(t.notices.opened).toEqual([{ hub_id: HUB, session: "s1" }]);
+    t.hub.withdrawLocalNotices([notice.id]);
+    expect(t.os.ids()).toEqual([]);
+    // Silent local notice when sound preference is off; cleared when leaving domain.
+    t.hub.showLocalNotice({ ...notice, id: `local:send:${HUB}:inp-2`, sound: false });
+    expect(t.os.up.get(`local:send:${HUB}:inp-2`)?.notice.silent).toBe(true);
+    await t.hub.leave(HUB);
+    expect(t.os.ids()).toEqual([]);
   });
 
   test("the window going (or reloading) keeps the stream; push off closes it and what it showed", async () => {

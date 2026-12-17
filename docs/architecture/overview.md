@@ -119,7 +119,7 @@ The two clients are equally complete (the mobile app is not a remote control), a
   - **API calls** all follow `ops/`: the desktop imports the zod definitions from `@cove/backend/ops` by package name, and the Swift types and call table are generated from it (see [operations.md](operations.md#2-operation-table-ops)). Both clients receive the agent ID, device ID and reasons in `agent_unavailable` error data. Model-switch errors and history receipts share [`ServiceSwitchReason`](api.md#15-fields-the-gateway-writes-into-ext_cove); card cancel reasons use `InteractionCancelReason`, which `ops/` takes from ABP's known values; on iPhone both are generated Swift types. Limits both clients share come from [`SHARED_CONSTANTS`](api.md#2-version-negotiation-and-connection-setup).
   - **Design tokens and strings**: the design tokens (color, type size, spacing) generate the desktop's CSS variables, and the iOS theme implements the same tokens in Swift; the string tables generate both clients' localization resources separately (`scripts/generated.json`).
   - **Design spec**: one shared spec, with platform differences in their own subsections.
-- **Push notifications**: see [push.md](push.md).
+- - **Local delivery alerts** belong to the sending device before bridge acceptance. After acceptance the hub owns notification delivery. Both paths respect the session in view and the notification preferences for that domain. See [push notifications](push.md).
 
 ## Where data lives
 

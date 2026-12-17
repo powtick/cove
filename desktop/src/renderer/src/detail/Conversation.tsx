@@ -1,39 +1,35 @@
-import { Bot, Check, Clock, Copy, Eraser, GitFork, Goal, Minimize2, Reply, Square, Undo2 } from "lucide-react";
+import { Bot, Check, Copy, Eraser, GitFork, Goal, Minimize2, Square, Undo2 } from "lucide-react";
 import { Fragment, useEffect, useRef } from "react";
 import { WakeLine } from "../background/Rows";
 import { Presence } from "../ui/Presence";
 import "../styles/conversation.css";
 import { switchFailureText } from "../../../shared/switch-failure";
-import { asyncKey, useAsyncState } from "../data/async-replies";
 import { live as hubLive } from "../data/live";
 import { useSwitchError } from "../data/outbox";
-import { pinnedStep } from "../data/process";
 import { historyActions, type SessionCaps } from "../data/timeline";
 import { useT } from "../i18n";
 import { Markdown } from "../md/Markdown";
-import { type Attention, clockTime, type Session, sampleStep, type Translate } from "../shared";
+import { type Attention, clockTime, type Session, sampleStep } from "../shared";
 import { useStore } from "../store";
-import type { AsyncMessageInfo, ProcessItem, Receipt, Transcript, Turn, TurnEntry } from "../transcript";
+import type { Transcript, Turn } from "../transcript";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { useCopied } from "../ui/useCopied";
-import { BlockView } from "./Blocks";
 import { ErrorCard } from "./ErrorCard";
 import { useExtras } from "./extras";
 import { useHistory } from "./History";
 import { useOpened } from "./opened";
 import { Letter } from "./Peers";
 import { turnKey } from "./reading";
-import { FoldToggle, foldKeyOf, ProcessItemView, stepKeyOf } from "./ToolSteps";
+import { foldKeyOf } from "./ToolSteps";
+import { entriesOf, SegmentView, segmentKey, segmentsOf } from "./TurnSegments";
 import { WorkingLine } from "./WorkingLine";
 import { YourMessage } from "./YourMessage";
 
 /*
  * The conversation (components §6): one centered column. Your messages are bubbles on the right; the
- * agent's reply is plain text. A finished turn's tool calls fold into one line “Worked for 2m 14s ›”,
- * and a turn that changed files ends with a change card. While working, the last line says what is
- * happening and for how long, a highlight sweeping across its words; the dot does not spin. A failure
- * renders an error card where it happened inside its turn, or at the end as a fallback (states.md §1).
+ * agent's reply is plain text. A finished turn's process folds into one line “Worked for 2m 14s ›”,
+ * while replies, async messages, and turn failures remain outside the fold (states.md §1).
  */
 
 function failuresByTurn(list: Transcript["switchFailures"]): Map<number, NonNullable<Transcript["switchFailures"]>> {
@@ -184,205 +180,6 @@ function ForkedFrom({ id }: { id: string }) {
   );
 }
 
-type TurnSegment =
-  | { kind: "fold"; key: string; items: { at: number; item: ProcessItem }[] }
-  | { kind: "pinned"; at: number; item: ProcessItem }
-  | { kind: "receipt"; receipt: Receipt }
-  | { kind: "user"; message: NonNullable<Extract<TurnEntry, { kind: "user" }>["message"]> }
-  | { kind: "reply"; index: number; id?: string | undefined; block: NonNullable<Turn["reply"]>[number]; live?: boolean | undefined; async?: AsyncMessageInfo | undefined };
-
-function entriesOf(turn: Turn): TurnEntry[] {
-  if (turn.entries) return turn.entries;
-  const list: TurnEntry[] = [];
-  for (const item of turn.steps ?? []) list.push({ kind: "process", item });
-  for (const receipt of turn.receipts ?? []) list.push({ kind: "receipt", receipt });
-  for (const block of turn.reply ?? []) list.push({ kind: "reply", block });
-  return list;
-}
-
-function segmentsOf(entries: readonly TurnEntry[]): { segments: TurnSegment[]; firstFoldKey: string | undefined; lastReplyIndex: number } {
-  const segments: TurnSegment[] = [];
-  let processIndex = 0;
-  let replyIndex = 0;
-  let firstFoldKey: string | undefined;
-  let lastReplyIndex = -1;
-  for (const entry of entries) {
-    if (entry.kind === "process") {
-      const at = processIndex++;
-      if (pinnedStep(entry.item)) {
-        segments.push({ kind: "pinned", at, item: entry.item });
-      } else {
-        const prev = segments.at(-1);
-        if (prev?.kind === "fold") {
-          prev.items.push({ at, item: entry.item });
-        } else {
-          const key = entry.item.id ? `fold:${entry.item.id}` : `fold:${at}`;
-          firstFoldKey ??= key;
-          segments.push({ kind: "fold", key, items: [{ at, item: entry.item }] });
-        }
-      }
-      continue;
-    }
-    if (entry.kind === "receipt") {
-      segments.push({ kind: "receipt", receipt: entry.receipt });
-      continue;
-    }
-    if (entry.kind === "user") {
-      segments.push({ kind: "user", message: entry.message });
-      continue;
-    }
-    lastReplyIndex = replyIndex;
-    segments.push({ kind: "reply", index: replyIndex++, id: entry.id, block: entry.block, live: entry.live, async: entry.async });
-  }
-  return { segments, firstFoldKey, lastReplyIndex };
-}
-
-function AsyncMessageFooter({ session, info, interactive }: { session: Session; info: AsyncMessageInfo; interactive: boolean }) {
-  const t = useT();
-  const k = asyncKey(session.id, info.itemId);
-  const localReceipt = useAsyncState((s) => s.localReceipts[k]);
-  const dismissed = useAsyncState((s) => s.dismissed[k] === true);
-  const openReply = useAsyncState((s) => s.openReply);
-  const reopenQuestion = useAsyncState((s) => s.reopenQuestion);
-  const state = info.replyState ?? localReceipt;
-  const hasQuestions = Boolean(info.questions?.length);
-
-  if (state === "queued") {
-    return (
-      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="queued">
-        <Icon icon={Clock} className="size-icon-sm" />
-        <span>{t(hasQuestions ? "async.queued" : "async.replyQueued")}</span>
-      </div>
-    );
-  }
-  if (state === "sending") {
-    return (
-      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="sending">
-        <Icon icon={Clock} className="size-icon-sm" />
-        <span>{t("async.sending")}</span>
-      </div>
-    );
-  }
-  if (state === "answered") {
-    return (
-      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="answered">
-        <Icon icon={Check} className="size-icon-sm" />
-        <span>{t(hasQuestions ? "async.answered" : "async.replied")}</span>
-      </div>
-    );
-  }
-  if (!interactive) return null;
-  if (!hasQuestions) {
-    return (
-      <button
-        type="button"
-        data-async-reply={info.itemId}
-        onClick={() => openReply(session.id, info.itemId, info.text)}
-        className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
-      >
-        <Icon icon={Reply} className="size-icon-sm" />
-        <span>{t("async.reply")}</span>
-      </button>
-    );
-  }
-  if (!dismissed) return null;
-  return (
-    <button
-      type="button"
-      data-async-reopen={info.itemId}
-      onClick={() => reopenQuestion(session.id, info.itemId)}
-      className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
-    >
-      <Icon icon={Reply} className="size-icon-sm" />
-      <span>{t("async.answer")}</span>
-    </button>
-  );
-}
-
-function SegmentView({
-  seg,
-  session,
-  index,
-  turn,
-  turnIds,
-  canFold,
-  foldKey,
-  foldOpen,
-  firstFoldKey,
-  tookRef,
-  lastReplyIndex,
-  hasTail,
-  canReplyAsync,
-  onRetry,
-}: {
-  seg: TurnSegment;
-  session: Session;
-  index: number;
-  turn: Turn;
-  turnIds: readonly string[] | undefined;
-  canFold: boolean;
-  foldKey: string;
-  foldOpen: boolean;
-  firstFoldKey: string | undefined;
-  tookRef: React.RefObject<HTMLButtonElement | null>;
-  lastReplyIndex: number;
-  hasTail: boolean;
-  canReplyAsync: boolean;
-  onRetry?: (() => void) | undefined;
-}) {
-  const id = session.id;
-  if (seg.kind === "fold") {
-    const rows = seg.items.map(({ at, item }) => <ProcessItemView key={stepKeyOf(id, index, turn, item, at)} id={id} index={index} turn={turn} step={item} at={at} />);
-    if (!canFold) return <div className="flex flex-col">{rows}</div>;
-    return (
-      <div className="flex flex-col">
-        {seg.key === firstFoldKey && turn.took !== undefined && <FoldToggle foldKey={foldKey} took={turn.took} buttonRef={tookRef} />}
-        <Presence className="step-detail">{foldOpen && rows}</Presence>
-      </div>
-    );
-  }
-  if (seg.kind === "pinned") return <ProcessItemView id={id} index={index} turn={turn} step={seg.item} at={seg.at} />;
-  if (seg.kind === "receipt") return <ReceiptLine session={session} receipt={seg.receipt} />;
-  if (seg.kind === "user") {
-    const steeredTurn: Turn = {
-      key: seg.message.id,
-      from: seg.message.from,
-      text: seg.message.text,
-      ...(seg.message.attachments ? { attachments: seg.message.attachments } : {}),
-    };
-    return (
-      <div data-prompt="" data-steered="">
-        {seg.message.from.kind === "letter" ? (
-          <Letter turn={steeredTurn} anchor={`letter:${seg.message.id}`} />
-        ) : (
-          <YourMessage session={session} index={index} turn={steeredTurn} actions={false} canRewind={false} canFork={false} turnIds={turnIds} />
-        )}
-      </div>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-tight" data-async-message={seg.async ? seg.async.itemId : undefined}>
-      <BlockView session={session} block={seg.block} live={seg.live} onRetry={!hasTail && seg.index === lastReplyIndex ? onRetry : undefined} />
-      {seg.async && <AsyncMessageFooter session={session} info={seg.async} interactive={canReplyAsync} />}
-    </div>
-  );
-}
-
-function segmentKey(seg: TurnSegment, id: string, index: number, turn: Turn): string {
-  switch (seg.kind) {
-    case "fold":
-      return seg.key;
-    case "pinned":
-      return stepKeyOf(id, index, turn, seg.item, seg.at);
-    case "receipt":
-      return seg.receipt.id;
-    case "user":
-      return seg.message.id;
-    case "reply":
-      return seg.id ?? `reply-${seg.index}`;
-  }
-}
-
 function TurnView({
   session,
   index,
@@ -417,7 +214,7 @@ function TurnView({
   const canFold = !live && turn.took !== undefined && firstFoldKey !== undefined;
   const reply = turn.reply ?? [];
   const hasCopyableReply = reply.some((b) => "md" in b || "plan" in b);
-  const hasTail = Boolean((turn.stream && live) || turn.ops?.length || turn.stopped);
+  const hasTail = Boolean((turn.stream && live) || turn.ops?.length || turn.stopped || turn.turnFailed);
 
   useEffect(() => {
     const node = turnRef.current;
@@ -472,6 +269,7 @@ function TurnView({
       {turn.ops?.map((op) => (
         <OpLine key={op.at + op.what} op={op} />
       ))}
+      {turn.turnFailed && <ErrorCard session={session} error={turn.turnFailed} onRetry={onRetry} />}
       {turn.stopped && <StoppedLine stopped={turn.stopped} />}
       {!live && hasCopyableReply && <CopyReply turn={turn} />}
     </div>
@@ -485,85 +283,6 @@ function StoppedLine({ stopped }: { stopped: NonNullable<Turn["stopped"]> }) {
     <div className="flex items-center gap-1 text-caption text-text3" data-stopped={stopped}>
       <Icon icon={Square} className="size-icon-sm" />
       <span className="min-w-0 truncate">{t(stopped === "interrupted" ? "detail.interrupted" : "detail.interruptUnconfirmed")}</span>
-    </div>
-  );
-}
-
-/** What a receipt says was decided, as the card it settled said it. */
-function receiptWhat(t: Translate, what: Receipt["what"]): string {
-  switch (what.kind) {
-    case "allowedOnce":
-      return t("detail.allowedOnce");
-    case "allowedScope":
-      return t("detail.allowedScope", { scope: what.scope });
-    case "denied":
-      return what.note ? t("card.deniedWith", { note: what.note }) : t("detail.denied");
-    case "answered":
-      return t("detail.answered", { choice: what.choice });
-    case "answeredInTerminal":
-      return t("card.answered");
-    case "answeredMany":
-      return t("detail.answeredMany", { n: what.n });
-    case "notAnswered":
-      return t("card.notAnswered");
-    case "filled":
-      return t("form.filled", { title: what.title });
-    case "changesRequested":
-      return t("detail.changesRequested");
-    case "cancelled":
-      return what.reason ? t(`card.cancellation.${what.reason}`) : t("card.cancelled");
-  }
-}
-
-/** Where a receipt says it was decided; null when it is not known (the line has no source then), NUL where a session's title goes. */
-function receiptWhere(t: Translate, by: Receipt["by"], agent: Session["agent"]): string | null {
-  switch (by.kind) {
-    case "device":
-      // A device no longer in the domain has no name to give: another device, as when none was stamped.
-      if (!by.device) return t("card.byOtherDevice");
-      return by.notification ? t("card.byNotification", { device: by.device }) : by.device;
-    case "otherDevice":
-      return t("card.byOtherDevice");
-    case "terminal":
-      return t("detail.terminal");
-    case "agent":
-      return t(`agent.${agent}`);
-    case "timeout":
-      return t("card.byTimeout");
-    case "session":
-      return "\u0000";
-    case "unknown":
-      return null;
-  }
-}
-
-/**
- * A card's receipt in the turn it came in (components §6 receipts): what was decided · where · when. Where is
- * the end that decided it; another session's agent is its title, which opens it.
- */
-function ReceiptLine({ session, receipt }: { session: Session; receipt: Receipt }) {
-  const t = useT();
-  const zone = useStore((s) => s.snap.time_zone);
-  const open = useStore((s) => s.openSession);
-  const by = receipt.by;
-  const from = useStore((s) => (by.kind === "session" ? (s.snap.sessions.find((x) => x.id === by.session) ?? s.snap.archived.find((x) => x.id === by.session)) : undefined));
-  const what = receiptWhat(t, receipt.what);
-  const time = clockTime(receipt.at, zone);
-  const where = receiptWhere(t, by, session.agent);
-  const text = receipt.what.kind === "cancelled" ? what : where === null ? t("card.receiptAt", { choice: what, time }) : t("detail.receipt", { choice: what, device: where, time });
-  const [before, after] = text.split("\u0000");
-  return (
-    <div className="flex items-center gap-1 text-caption text-text3" data-receipt={receipt.id}>
-      <Icon icon={Check} className="size-icon-sm" />
-      <span className="min-w-0 truncate">
-        {before}
-        {after !== undefined && (
-          <button type="button" disabled={!from} onClick={() => from && open(from.id)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
-            {from?.title ?? t("card.byOtherDevice")}
-          </button>
-        )}
-        {after}
-      </span>
     </div>
   );
 }
@@ -596,10 +315,7 @@ function CommandLine({ turn }: { turn: Turn }) {
   );
 }
 
-/**
- * What another session's agent did to this one (components §6 changed by another session): who, what, when; the name opens it.
- * Too long for the column it wraps, never cut: what changed and when stay readable.
- */
+/** What another session's agent did to this one (components §6 changed by another session). */
 function OpLine({ op }: { op: { session: string; at: string; what: string } }) {
   const t = useT();
   const zone = useStore((s) => s.snap.time_zone);

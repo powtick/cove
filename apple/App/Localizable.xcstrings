@@ -6302,6 +6302,26 @@
           }
         }
       }
+    },
+    "This turn failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本轮执行失败"
+          }
+        }
+      }
+    },
+    "This turn failed: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本轮执行失败：%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

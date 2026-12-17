@@ -326,69 +326,6 @@ public struct TimelineReceipt: Identifiable, Hashable, Sendable {
     }
 }
 
-/// One structured question carried on a non-blocking async agent message (`delivery == "async"`).
-public struct TimelineAsyncQuestion: Hashable, Sendable {
-    public let title: String
-    public let options: [String]
-
-    public init(title: String, options: [String] = []) {
-        self.title = title
-        self.options = options
-    }
-}
-
-/// Delivery state of a user reply/answer to an async message across all clients.
-public enum TimelineAsyncReplyState: String, Hashable, Sendable {
-    case queued
-    case sending
-    case answered
-}
-
-/// Non-blocking async agent message (`delivery == "async"`), with optional structured questions.
-public struct TimelineAsyncMessage: Identifiable, Hashable, Sendable {
-    public var id: String { itemID }
-    public let itemID: String
-    public let text: String
-    public let questions: [TimelineAsyncQuestion]
-    public let replyState: TimelineAsyncReplyState?
-
-    public init(
-        itemID: String,
-        text: String,
-        questions: [TimelineAsyncQuestion] = [],
-        replyState: TimelineAsyncReplyState? = nil
-    ) {
-        self.itemID = itemID
-        self.text = text
-        self.questions = questions
-        self.replyState = replyState
-    }
-}
-
-/// Draft answer for one question inside an async question card (never touches the main composer draft).
-public struct AsyncAnswerDraft: Hashable, Sendable {
-    public var selected: Int?
-    public var text: String
-
-    public init(selected: Int? = nil, text: String = "") {
-        self.selected = selected
-        self.text = text
-    }
-}
-
-/// Draft state for a non-blocking async question card, preserved across Later / blocking cards.
-public struct AsyncQuestionDraft: Hashable, Sendable {
-    public var index: Int
-    public var folded: Bool
-    public var answers: [AsyncAnswerDraft]
-
-    public init(index: Int = 0, folded: Bool = false, answers: [AsyncAnswerDraft] = []) {
-        self.index = index
-        self.folded = folded
-        self.answers = answers
-    }
-}
-
 /// One rendered item inside a ``TimelineTurn``.
 public enum TimelineItem: Identifiable, Hashable, Sendable {
     case userMessage(
@@ -454,6 +391,8 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
     public let interruptedBy: SessionPeer?
     public let activity: TurnActivity?
     public let hasOpenInteraction: Bool
+    /// Terminal failed turn without an inline `.error` item or matching tail error card; shown outside the fold.
+    public let turnFailure: TimelineTurnFailure?
     public var interruptionUnconfirmed: Bool { status == .unknown && interruptionRequested }
 
     /// True only when the turn reached a real terminal state with no open interactions.
@@ -495,7 +434,8 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         interruptionRequested: Bool = false,
         interruptedBy: SessionPeer? = nil,
         activity: TurnActivity? = nil,
-        hasOpenInteraction: Bool = false
+        hasOpenInteraction: Bool = false,
+        turnFailure: TimelineTurnFailure? = nil
     ) {
         self.id = id
         self.inputID = inputID
@@ -510,6 +450,7 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         self.interruptedBy = interruptedBy
         self.activity = activity
         self.hasOpenInteraction = hasOpenInteraction
+        self.turnFailure = turnFailure
     }
 
     /// The turn still being written: stays live until it reaches a real terminal state with no open interactions,
@@ -525,61 +466,5 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
             guard case .error(_, let itemName, let itemMessage) = item else { return false }
             return message.isEmpty ? (itemMessage.isEmpty && itemName == name) : itemMessage == message
         }
-    }
-}
-
-/// User message currently being delivered to the agent (or waiting on initial session startup),
-/// rendered directly in the conversation timeline rather than stacked in the composer queue strip.
-public struct SendingMessageProjection: Identifiable, Hashable, Sendable {
-    public static func scrollID(for id: String) -> String { "input-\(id)" }
-    public var scrollID: String { Self.scrollID(for: id) }
-    public let id: String
-    public let text: String
-    public let attachments: [TimelineAttachment]
-    public let timestampISO: String
-    /// A retry is valid only for this version of the input holding up the queue.
-    public let retryRevision: Int?
-    public let failure: SessionFailure?
-
-    public init(
-        id: String,
-        text: String,
-        attachments: [TimelineAttachment] = [],
-        timestampISO: String = "",
-        retryRevision: Int? = nil,
-        failure: SessionFailure? = nil
-    ) {
-        self.id = id
-        self.text = text
-        self.attachments = attachments
-        self.timestampISO = timestampISO
-        self.retryRevision = retryRevision
-        self.failure = failure
-    }
-
-    public func withFailure(_ failure: SessionFailure?) -> SendingMessageProjection {
-        SendingMessageProjection(
-            id: id, text: text, attachments: attachments, timestampISO: timestampISO, retryRevision: retryRevision,
-            failure: failure)
-    }
-}
-
-/// Pending queued message rendered above the composer (`components.md` §7).
-public struct QueuedInputProjection: Identifiable, Hashable, Sendable {
-    public let id: String
-    public let text: String
-    public let attachmentCount: Int
-    public let canSteer: Bool
-
-    public init(
-        id: String,
-        text: String,
-        attachmentCount: Int = 0,
-        canSteer: Bool = false
-    ) {
-        self.id = id
-        self.text = text
-        self.attachmentCount = attachmentCount
-        self.canSteer = canSteer
     }
 }

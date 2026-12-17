@@ -109,6 +109,8 @@ export interface Turn {
   unsent?: { code: string; id?: string; detail?: string; revision?: number; canRetry?: boolean; retrying?: boolean };
   /** How an interrupt ended it (flows §4): “This turn was interrupted”, or “Couldn't confirm the interrupt” when the agent could not say. */
   stopped?: "interrupted" | "unconfirmed";
+  /** Terminal failed turn without an inline error item or matching tail error card; shown outside the process fold. */
+  turnFailed?: SessionError;
   /** The cards answered during the turn, one line each (components §6 receipts). */
   receipts?: Receipt[];
 }
