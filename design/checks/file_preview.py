@@ -77,6 +77,8 @@ async def desktop_page(browser, base):
         for gone in ["example.org", "<script", "onload", "onerror", "javascript:", "<iframe", "<object", "<base", "refresh", "prefetch", "@import", "srcset", "action=", " download", "<a href"]:
             assert gone not in lower, (gone, page)
         assert 'url("data:image/png' in page, page
+        # Pictures that were left out leave their alt text, never a broken picture.
+        assert "<img" not in lower and "<image" not in lower and "Missing" in page and "Remote set" in page, page
         await p.locator(f"{PANEL} [data-file-view=html] iframe").content_frame.get_by_text("Leave").click()
         assert await p.title() == title
         assert await p.locator(f"{PANEL} [data-file-view=html] iframe").get_attribute("srcdoc") == page

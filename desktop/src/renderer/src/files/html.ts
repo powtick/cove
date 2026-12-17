@@ -65,17 +65,32 @@ async function localCss(css: string, neighbor: Neighbor, budget: Budget): Promis
   return out;
 }
 
-async function localPicture(el: Element, attr: string, neighbor: Neighbor, budget: Budget) {
+/** A picture made local: true when it has one (already data, or read from beside the page). */
+async function localPicture(el: Element, attr: string, neighbor: Neighbor, budget: Budget): Promise<boolean> {
   const url = el.getAttribute(attr)?.trim() ?? "";
-  if (isDataPicture(url)) return;
+  if (isDataPicture(url)) return true;
   el.removeAttribute(attr);
-  if (!isRelative(url) || !budget.take()) {
-    if (url) budget.trimmed = true;
-    return;
+  if (!url) return false;
+  const data = isRelative(url) && budget.take() ? await neighbor(url, "picture") : null;
+  if (data) {
+    el.setAttribute(attr, data);
+    return true;
   }
-  const data = await neighbor(url, "picture");
-  if (data) el.setAttribute(attr, data);
-  else budget.trimmed = true;
+  budget.trimmed = true;
+  return false;
+}
+
+/** Every picture element made local; the ones that kept a picture, with the attribute that holds it. */
+async function localPictures(doc: Document, neighbor: Neighbor, budget: Budget): Promise<Map<Element, string>> {
+  const kept = new Map<Element, string>();
+  for (const el of doc.querySelectorAll("img, input[type=image], video[poster], image")) {
+    const attr = el.localName === "video" ? "poster" : el.localName === "image" ? "href" : "src";
+    if (await localPicture(el, attr, neighbor, budget)) kept.set(el, attr);
+    // A picture left out leaves its words, not a broken picture: the alt text in its place, or nothing.
+    else if (el.localName === "img") el.replaceWith(el.getAttribute("alt") ?? "");
+    else if (el.localName === "image") el.remove();
+  }
+  return kept;
 }
 
 async function localStyleSheet(link: Element, doc: Document, neighbor: Neighbor, budget: Budget) {
@@ -118,12 +133,7 @@ export async function staticPage(html: string, neighbor: Neighbor): Promise<Stat
   for (const link of doc.querySelectorAll("link")) await localStyleSheet(link, doc, neighbor, budget);
   for (const style of doc.querySelectorAll("style")) style.textContent = await localCss(style.textContent ?? "", neighbor, budget);
   for (const el of doc.querySelectorAll("[style]")) el.setAttribute("style", await localCss(el.getAttribute("style") ?? "", neighbor, budget));
-  const kept = new Map<Element, string>();
-  for (const el of doc.querySelectorAll("img[src], input[type=image][src], video[poster], image[href]")) {
-    const attr = el.hasAttribute("poster") ? "poster" : el.hasAttribute("src") ? "src" : "href";
-    await localPicture(el, attr, neighbor, budget);
-    kept.set(el, attr);
-  }
+  const kept = await localPictures(doc, neighbor, budget);
   for (const el of doc.querySelectorAll("*")) stripAttributes(el, kept.get(el), budget);
   const head = doc.head ?? doc.documentElement.insertBefore(doc.createElement("head"), doc.body);
   head.insertAdjacentHTML("afterbegin", `${policyMeta(PAGE_POLICY)}<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>`);
