@@ -42,8 +42,8 @@ agents:
     mark: ⚠️
     note: "`TaskCreate` and `TaskUpdate` (or `TodoWrite`), recorded; declared for a session only once its records show the tool (the user's setup turns it on, D49)."
   codex:
-    mark: ❌
-    note: 0.167 offers the model no to-do tool.
+    mark: ⚠️
+    note: "A native `update_plan` acknowledged by the agent enables this capability. Some models lack the tool, including the 0.177.4 recording."
   agy:
     mark: ⚠️
     note: "A successful main-agent `update_steps` call supplies the complete list and enables this capability."

@@ -52,6 +52,7 @@ import {
   type Resolution,
   rawRecordText,
   type SubagentInfo,
+  type TodoEntry,
   type ToolContent,
   type ToolKind,
   type ToolStatus,
@@ -83,6 +84,7 @@ import {
   parseApplyPatch,
   patchFiles,
   permissionPreset,
+  planEntries,
   rolloutName,
   shorten,
   str,
@@ -168,6 +170,7 @@ interface ToolState {
   /** Nested tool calls by their own id (`exec-…`), in order. */
   inner: Map<string, Command>;
   scriptFailed?: boolean;
+  todos?: TodoEntry[];
   diffs: ToolDiff[];
   patchFailure?: string;
   locations: string[];
@@ -1311,6 +1314,10 @@ class CodexDecoder implements Decoder {
         if (cell !== undefined) tool.output = cell;
         return;
       }
+      case "update_plan": {
+        this.#showTool(this.#newTool(id, name, args, turn, actor, record, at, "todo", "Update steps", parent));
+        return;
+      }
       case "request_user_input": {
         const tool = this.#newTool(id, name, args, turn, actor, record, at, "question", "Ask a question", parent);
         const questions = this.#questions(args);
@@ -1367,7 +1374,19 @@ class CodexDecoder implements Decoder {
     tool.ended_at = at;
     tool.output = text;
     if (tool.name === "request_user_input") this.#answered(tool.interaction, text, at);
+    if (tool.name === "update_plan") {
+      // Rollouts carry the native acknowledgement as text, including rejections in plan mode.
+      if (text.trim() !== "Plan updated") tool.status = "failed";
+      else {
+        const entries = planEntries(obj(tool.input)?.plan);
+        if (entries) tool.todos = entries;
+      }
+    }
     this.#showTool(tool);
+    if (tool.todos && tool.status === "completed" && !tool.parent && tool.actor.kind === "agent") {
+      this.#core.out.fact("todo_tool", "seen");
+      this.#core.emit({ type: "session_updated", patch: { todos: { entries: tool.todos, item: tool.id, turn: tool.turn, updated_at: at } } });
+    }
   }
 
   // ------------------------------------------------------------------ item_completed
@@ -1692,6 +1711,7 @@ class CodexDecoder implements Decoder {
     const final = status !== "running" && status !== "pending";
     const failure = status === "failed" ? (tool.error ?? tool.patchFailure) : tool.error;
     const content: ToolContent[] = [];
+    if (tool.todos) content.push({ type: "todo", entries: tool.todos });
     for (const command of tool.inner.values()) {
       if (command.command === undefined) continue;
       content.push({

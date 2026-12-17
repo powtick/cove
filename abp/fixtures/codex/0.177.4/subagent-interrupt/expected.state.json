@@ -225,7 +225,7 @@
       {
         "capability": "session.todos@1",
         "reasons": [
-          "not_supported_by_agent"
+          "condition_failed"
         ]
       },
       {

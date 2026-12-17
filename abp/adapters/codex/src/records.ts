@@ -12,7 +12,7 @@
  * hooks, with ids of their own.
  */
 import { optionId, parseAgentVersion, versionInRange } from "@agent-bridge/adapter";
-import { type InteractionOption, isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
+import { type InteractionOption, isJsonObject, type JsonObject, type JsonValue, type TodoEntry } from "@agent-bridge/protocol";
 
 /** How the decoder treats each kind of record. */
 export type Handling = "decoded" | "settings" | "ignored";
@@ -101,6 +101,21 @@ export const arr = (value: JsonValue | undefined): JsonValue[] => (Array.isArray
 /** Text cut to `max` characters with `…`. */
 export function shorten(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+/** The checklist supplied to update_plan is a complete replacement, including an empty list. */
+export function planEntries(value: JsonValue | undefined): TodoEntry[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const entries: TodoEntry[] = [];
+  for (const entry of value) {
+    const fields = obj(entry);
+    const text = str(fields?.step)?.trim();
+    const status = str(fields?.status);
+    if (!text || !status) return undefined;
+    const active = str(fields?.active_text);
+    entries.push({ text, status, ...(active && { active_text: active }) });
+  }
+  return entries;
 }
 
 /** A delivery may ask several questions. The message remains readable if its structure is incomplete. */

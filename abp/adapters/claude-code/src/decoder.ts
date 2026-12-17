@@ -96,7 +96,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.10";
+export const DECODER_VERSION = "1.3.11";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -176,6 +176,7 @@ interface ToolState {
   /** The large output the agent saved to a file of its own, as read so far, and its size. */
   saved?: { text: string; bytes: number; size?: number };
   result?: JsonValue;
+  todos?: TodoEntry[];
   error?: string | undefined;
   interaction?: string;
   subagent?: SubagentInfo;
@@ -1132,8 +1133,11 @@ class ClaudeDecoder implements Decoder {
   /** Shows a tool call (or updates it), unless it still waits for its record line. */
   #showTool(tool: ToolState): void {
     if (tool.heldUntil !== undefined) return;
+    // Commit a task mutation once. The same result may arrive from the hook and the transcript.
+    const entries = tool.status === "completed" && !tool.todos && !tool.parent && tool.actor.kind === "agent" && TODO_TOOLS.has(tool.name) ? this.#todoEntriesFor(tool) : undefined;
+    if (entries) tool.todos = entries;
     this.#core.put(this.#toolItem(tool));
-    if (TODO_TOOLS.has(tool.name)) this.#todoList(tool);
+    if (entries) this.#core.emit({ type: "session_updated", patch: { todos: { entries, item: tool.id, turn: tool.turn, updated_at: tool.ended_at ?? tool.started_at } } });
   }
 
   /** Notes the record a call was read from, once. */
@@ -1176,7 +1180,7 @@ class ClaudeDecoder implements Decoder {
     const content = tool.result !== undefined || tool.name === "Bash" ? toolContent(tool.name, tool.input, tool.result, scope, full) : [];
     const locations = toolLocations(tool.name, tool.input, scope);
     const mcp = mcpName(tool.name);
-    const todos = TODO_TOOLS.has(tool.name) ? this.#todoEntriesFor(tool) : undefined;
+    const todos = tool.todos;
     const body = {
       type: "tool_call",
       call_id: tool.id,
@@ -1328,44 +1332,37 @@ class ClaudeDecoder implements Decoder {
   // ------------------------------------------------------------------ to-dos
 
   #todoEntriesFor(tool: ToolState): TodoEntry[] | undefined {
-    if (tool.name === "TodoWrite") return todoWriteEntries(tool.input) ?? [];
+    if (tool.name === "TodoWrite") return todoWriteEntries(tool.input);
     return this.#taskListAfter(tool);
   }
 
   /** The task list after a `TaskCreate` or `TaskUpdate` call (the tools change one entry at a time). */
-  #taskListAfter(tool: ToolState): TodoEntry[] {
+  #taskListAfter(tool: ToolState): TodoEntry[] | undefined {
     const input = obj(tool.input) ?? {};
     const result = obj(tool.result);
     if (tool.name === "TaskCreate") {
       const created = obj(result?.task);
       const id = str(created?.id);
       const text = str(input.subject) ?? str(created?.subject);
-      if (id !== undefined && text !== undefined && !this.#tasks.has(id)) {
+      if (id === undefined || !text?.trim()) return undefined;
+      if (!this.#tasks.has(id)) {
         this.#tasks.set(id, { id, text, status: "pending", ...(str(input.activeForm) ? { active_text: str(input.activeForm)! } : {}) });
       }
     } else if (tool.name === "TaskUpdate") {
       const id = str(input.taskId) ?? str(result?.taskId);
       const known = id === undefined ? undefined : this.#tasks.get(id);
-      if (id !== undefined && known) {
-        const status = str(input.status) ?? str(obj(result?.statusChange)?.to);
-        if (status === "deleted") this.#tasks.delete(id);
-        else
-          this.#tasks.set(id, {
-            ...known,
-            ...(status === undefined ? {} : { status: todoStatus(status) }),
-            ...(str(input.subject) ? { text: str(input.subject)! } : {}),
-            ...(str(input.activeForm) ? { active_text: str(input.activeForm)! } : {}),
-          });
-      }
+      if (id === undefined || !known) return undefined;
+      const status = str(input.status) ?? str(obj(result?.statusChange)?.to);
+      if (status === "deleted") this.#tasks.delete(id);
+      else
+        this.#tasks.set(id, {
+          ...known,
+          ...(status === undefined ? {} : { status: todoStatus(status) }),
+          ...(str(input.subject) ? { text: str(input.subject)! } : {}),
+          ...(str(input.activeForm) ? { active_text: str(input.activeForm)! } : {}),
+        });
     }
     return [...this.#tasks.values()];
-  }
-
-  #todoList(tool: ToolState): void {
-    if (tool.status !== "completed") return;
-    const entries = this.#todoEntriesFor(tool);
-    if (entries === undefined) return;
-    this.#core.emit({ type: "session_updated", patch: { todos: { entries, item: tool.id, updated_at: tool.ended_at ?? tool.started_at } } });
   }
 
   // ------------------------------------------------------------------ interactions

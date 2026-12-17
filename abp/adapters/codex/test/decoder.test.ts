@@ -1049,3 +1049,27 @@ test("terminate leaves both terminals active until native command completions", 
   expect(after.ended!.map((t) => t.status)).toEqual(["cancelled", "cancelled"]);
   expect(after.ended!.map((t) => t.exit_code).sort()).toEqual([-1, 137]);
 });
+
+test("a successful native update_plan exposes its steps without starting plan approval", () => {
+  const log = meta(new Log()).event({ type: "task_started", turn_id: "turn" });
+  const step = { step: "Check", status: "in_progress" };
+  const call = (id: string, plan: unknown) => log.line("response_item", { type: "function_call", name: "update_plan", call_id: id, arguments: JSON.stringify({ plan }) });
+  const result = (id: string, output = "Plan updated") => log.line("response_item", { type: "function_call_output", call_id: id, output });
+  call("first", [step]);
+  expect(decode(log.records).session.todos).toBeUndefined();
+  result("first");
+  const first = decode(log.records).session.todos!;
+  expect(first).toMatchObject({ turn: "turn", item: "first", entries: [{ text: "Check", status: "in_progress" }] });
+  call("bad", []);
+  result("bad", "Plan updates disabled in plan mode");
+  call("broken", [{}]);
+  result("broken");
+  const snap = decode(log.records);
+  expect(snap.session.todos).toEqual(first);
+  expect(snap.items.find((i) => i.id === "first")?.body).toMatchObject({ kind: "todo", status: "completed", content: [{ type: "todo", entries: first.entries }] });
+  expect(snap.items.find((i) => i.id === "bad")?.body).toMatchObject({ status: "failed" });
+  expect(snap.interactions).toHaveLength(0);
+  call("clear", []);
+  result("clear");
+  expect(decode(log.records).session.todos?.entries).toEqual([]);
+});

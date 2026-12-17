@@ -89,6 +89,7 @@ export const codex = defineAgent({
     "terminal.input@1": { requires: ["terminal.write"] },
     // Read from the agent.
     "session.status@1": { requires: [] },
+    "session.todos@1": { requires: ["transcript"], when: [{ fact: "todo_tool", in: ["seen"] }] },
     // Typed into the agent.
     "session.prompt@1": { requires: ["terminal.write", "input:prompt"] },
     // The bridge's queue: a turn's end is known from the record and the Stop hook.

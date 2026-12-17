@@ -240,7 +240,7 @@ Unknown values count as `running` while the item is not final, and as `unknown` 
 - A tool call that updates the to-do list is decoded as `kind: "todo"`, with a `todo` content block.
 - `Session.todos` always holds the latest list, whatever history is paged in, and changes through `session_updated`. It is a `TodoList` ([`schema/TodoList.json`](../../schema/TodoList.json)): the `entries`, the `item` they came from, the owning `turn` for turn-scoped lists, and `updated_at`.
 - Each `TodoEntry` has `text`, `status` (`pending`, `in_progress`, `completed`, `cancelled`, `failed`, `skipped`; unknown values count as `pending`), `active_text` (how to say it while in progress: "Running the tests") and an `id` when the agent gives one. Without ids, a client compares entries by text and by how often the text occurs.
-- Claude Code can declare the capability when the user's setup turns on its to-do tool. In agy, a successful `update_steps` replaces the entire list, including an empty list. A failed update, a malformed list or a child agent's list leaves the main list intact. Codex 0.167 offers its model no to-do tool (D64).
+- Claude Code can declare the capability when the user's setup turns on its to-do tool. In agy, a successful `update_steps` replaces the entire list, including an empty list. A failed update, a malformed list or a child agent's list leaves the main list intact. Codex exposes a checklist only when its model successfully invokes `update_plan`. The plan menu itself provides no steps.
 
 **Plans**: a plan written in plan mode is a `plan_document` item. When the user must approve it, there is also a `plan_approval` interaction ([interactions.md](interactions.md)).
 
