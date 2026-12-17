@@ -6492,6 +6492,66 @@
           }
         }
       }
+    },
+    "Couldn’t draw this diagram.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法绘制这张图。"
+          }
+        }
+      }
+    },
+    "Quick Look can’t show this file.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速查看无法显示这个文件。"
+          }
+        }
+      }
+    },
+    "No app on this iPhone can open this file.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 上没有能打开这个文件的应用。"
+          }
+        }
+      }
+    },
+    "Open “%@” in another app?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在其他应用中打开“%@”？"
+          }
+        }
+      }
+    },
+    "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run in the other app, and whatever it loads is requested from this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只会复制这一个文件，旁边的图片和样式可能缺失。它的脚本可能在另一个应用里运行，加载的内容也会从这台 iPhone 发出请求。"
+          }
+        }
+      }
+    },
+    "Downloading…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

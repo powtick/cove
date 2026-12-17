@@ -337,6 +337,47 @@ public enum MarkdownOutline {
 }
 
 extension MarkdownOutline {
+    /// The most pictures one document reads from beside it.
+    public static let maxDocumentPictures = 24
+
+    /// A document's pictures beside it (`![…](../img/a.png)`), outside code, each once, at most
+    /// ``maxDocumentPictures``: what the file page reads from the device before drawing it.
+    public static func relativePictures(_ source: String) -> [String] {
+        var found: [String] = []
+        forEachLine(source) { line, inFence in
+            guard !inFence, line.contains("!["), let pattern = imagePattern else { return }
+            let spans = codeSpans(in: line)
+            let ns = line as NSString
+            for match in pattern.matches(in: line, range: NSRange(location: 0, length: ns.length))
+            where !spans.contains(where: { NSIntersectionRange($0, match.range).length > 0 }) {
+                let url = ns.substring(with: match.range(at: 2))
+                if !url.lowercased().hasPrefix("data:"), FileLinks.hrefPath(url) != nil, !found.contains(url) {
+                    found.append(url)
+                }
+            }
+        }
+        return Array(found.prefix(maxDocumentPictures))
+    }
+
+    /// The document with each picture in `data` (by its URL as written) drawn from that `data:` URL instead.
+    public static func replacingPictures(_ source: String, with data: [String: String]) -> String {
+        guard !data.isEmpty, let pattern = imagePattern else { return source }
+        var out: [String] = []
+        forEachLine(source) { line, inFence in
+            guard !inFence, line.contains("![") else { return out.append(line) }
+            let ns = line as NSString
+            let result = NSMutableString(string: line)
+            for match in pattern.matches(in: line, range: NSRange(location: 0, length: ns.length)).reversed() {
+                let url = ns.substring(with: match.range(at: 2))
+                guard let picture = data[url] else { continue }
+                let alt = ns.substring(with: match.range(at: 1))
+                result.replaceCharacters(in: match.range, with: "![\(alt)](\(picture))")
+            }
+            out.append(result as String)
+        }
+        return out.joined(separator: "\n")
+    }
+
     static let maxHighlightBytes = 16 * 1024
 
     /// Highlight only complete, named fences. Bound the main-actor HTML import even for generated or minified files.

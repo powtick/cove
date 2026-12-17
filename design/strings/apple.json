@@ -642,5 +642,13 @@
   "Couldn’t open this file.": { "from": "files.openFailed" },
   "Programs, installers and scripts aren’t opened from Cove.": { "from": "files.notOpened" },
   "Attachment": { "from": "files.attachment" },
-  "More": { "from": "files.more" }
+  "More": { "from": "files.more" },
+  "Couldn’t draw this diagram.": { "from": "files.diagramFailed" },
+  "Quick Look can’t show this file.": { "from": "files.cannotLook" },
+  "No app on this iPhone can open this file.": { "from": "files.noApp" },
+  "Open “%@” in another app?": { "from": "files.openPageTitle", "args": ["name"] },
+  "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run in the other app, and whatever it loads is requested from this iPhone.": {
+    "from": "files.openPagePhone"
+  },
+  "Downloading…": { "from": "files.downloading" }
 }

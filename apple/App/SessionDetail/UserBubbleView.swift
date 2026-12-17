@@ -97,7 +97,9 @@ private enum BubbleWidth {
 /// A message's files after its body (design/files.md §8): one outlined group, a row each with the file's icon, name
 /// and size and Quick Look; the row opens the copy sent with the message. Each attachment once (by `ref`).
 struct AttachmentFileRows: View {
+    @Environment(\.openAttachmentPage) private var openPage
     let attachments: [TimelineAttachment]
+    /// The eye: the system's preview of the copy.
     let onOpen: (TimelineAttachment) -> Void
 
     var body: some View {
@@ -116,41 +118,48 @@ struct AttachmentFileRows: View {
     }
 
     private func row(_ file: TimelineAttachment) -> some View {
-        Button {
-            onOpen(file)
-        } label: {
-            HStack(spacing: CoveTheme.Space.s1) {
-                Image(systemName: "doc")
-                    .font(CoveTheme.Typography.title2)
-                    .foregroundStyle(CoveTheme.Colors.text3)
-                    .frame(width: CoveTheme.Size.hit)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: file.name)
-                        .font(CoveTheme.Typography.subheadlineSemibold)
-                        .foregroundStyle(CoveTheme.Colors.text)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let size = file.sizeBytes {
-                        Text(size, format: .byteCount(style: .file))
-                            .font(CoveTheme.Typography.footnote)
-                            .foregroundStyle(CoveTheme.Colors.text3)
+        HStack(spacing: CoveTheme.Space.s1) {
+            Button {
+                openPage?(file)
+            } label: {
+                HStack(spacing: CoveTheme.Space.s1) {
+                    Image(systemName: "doc")
+                        .font(CoveTheme.Typography.title2)
+                        .foregroundStyle(CoveTheme.Colors.text3)
+                        .frame(width: CoveTheme.Size.hit)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(verbatim: file.name)
+                            .font(CoveTheme.Typography.subheadlineSemibold)
+                            .foregroundStyle(CoveTheme.Colors.text)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        if let size = file.sizeBytes {
+                            Text(size, format: .byteCount(style: .file))
+                                .font(CoveTheme.Typography.footnote)
+                                .foregroundStyle(CoveTheme.Colors.text3)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.cove)
+            .disabled(file.ref == nil || openPage == nil)
+            .accessibilityLabel(Text(verbatim: file.name))
+            Button {
+                onOpen(file)
+            } label: {
                 Image(systemName: "eye")
                     .foregroundStyle(CoveTheme.Colors.text2)
                     .frame(width: CoveTheme.Size.hit, height: CoveTheme.Size.hit)
                     .overlay(Capsule().strokeBorder(CoveTheme.Colors.hair, lineWidth: CoveTheme.Size.hairline * 2))
-                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, CoveTheme.Space.s1)
-            .padding(.vertical, CoveTheme.Space.tight)
-            .contentShape(Rectangle())
+            .buttonStyle(.cove)
+            .disabled(file.ref == nil)
+            .accessibilityLabel(Text("Quick Look"))
         }
-        .buttonStyle(.cove)
-        .disabled(file.ref == nil)
-        .accessibilityLabel(Text(verbatim: file.name))
-        .accessibilityHint(Text("Quick Look"))
+        .padding(.horizontal, CoveTheme.Space.s1)
+        .padding(.vertical, CoveTheme.Space.tight)
     }
 }
 

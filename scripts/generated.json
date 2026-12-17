@@ -30,6 +30,20 @@
       "outputs": ["backend/src/ops/generated/schema/", "backend/src/ops/generated/exit-codes.json", "apple/Sources/CoveKit/Generated/CoveOps.swift"]
     },
     {
+      "name": "iPhone file page renderer",
+      "sources": [
+        "desktop/src/renderer/src/files/page-bundle.ts",
+        "desktop/src/renderer/src/files/html.ts",
+        "desktop/src/renderer/src/files/sandbox.ts",
+        "desktop/package.json",
+        "scripts/gen-file-page.ts"
+      ],
+      "generate": ["bun", "scripts/gen-file-page.ts"],
+      "check": ["bun", "scripts/gen-file-page.ts", "--check"],
+      "outputs": ["apple/App/FilePage/page.js", "apple/App/FilePage/mermaid.js"],
+      "vendored": ["apple/App/FilePage/mermaid.js"]
+    },
+    {
       "name": "CoveKit Swift types (ABP's Swift generator)",
       "sources": ["backend/src/ops/generated/schema/*.json"],
       "generate": ["bun", "run", "abp:codegen", "--schema", "../backend/src/ops/generated/schema", "--out", "../apple/Sources/CoveKit/Generated/Types", "--module", "CoveKit"],

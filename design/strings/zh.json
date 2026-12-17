@@ -1052,7 +1052,11 @@
     "openPageConfirm": "打开",
     "cancel": "取消",
     "attachment": "附件",
-    "more": "更多"
+    "more": "更多",
+    "cannotLook": "快速查看无法显示这个文件。",
+    "noApp": "这台 iPhone 上没有能打开这个文件的应用。",
+    "openPagePhone": "只会复制这一个文件，旁边的图片和样式可能缺失。它的脚本可能在另一个应用里运行，加载的内容也会从这台 iPhone 发出请求。",
+    "downloading": "正在下载…"
   },
   "background": {
     "title": "后台",

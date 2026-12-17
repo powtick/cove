@@ -69,6 +69,8 @@ struct QuickLookSheet: View {
 /// Presents the system's “Open in” sheet for a private copy while `file` is set, and clears it when the sheet goes.
 struct OpenInPresenter: UIViewRepresentable {
     @Binding var file: SharedFile?
+    /// No app on the phone takes the file.
+    var unavailable: () -> Void = {}
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> UIView { UIView() }
@@ -82,6 +84,7 @@ struct OpenInPresenter: UIViewRepresentable {
         context.coordinator.controller = controller
         if !controller.presentOpenInMenu(from: view.bounds, in: view, animated: true) {
             context.coordinator.done()
+            unavailable()
         }
     }
 
@@ -101,5 +104,119 @@ struct OpenInPresenter: UIViewRepresentable {
         ) {
             MainActor.assumeIsolated { done() }
         }
+    }
+}
+
+/// Handing a copy to the iPhone (design/files.md §8): Quick Look, another app, Share. One at a time, from a private
+/// copy `fetch` downloads; while it comes the page says so with Cancel, and a cancelled one shows nothing. Quick Look
+/// says when it can't show the file; Open says when no app on the phone takes it, and an HTML file asks first.
+@MainActor @Observable final class FileHandOff {
+    enum Action { case look, open, share }
+
+    let name: String
+    private let fetch: @MainActor () async -> AttachmentPreviewFile?
+    private(set) var busy: Action?
+    var look: SharedFile?
+    var openIn: SharedFile?
+    var share: SharedFile?
+    /// A one-line reason something didn't happen, as an alert.
+    var notice: LocalizedStringResource?
+    /// An HTML file waiting for “Open” to be confirmed.
+    var confirmPage = false
+    private var task: Task<Void, Never>?
+
+    init(name: String, fetch: @escaping @MainActor () async -> AttachmentPreviewFile?) {
+        self.name = name
+        self.fetch = fetch
+    }
+
+    var canOpen: Bool { FileKind.mayOpen(name) }
+
+    func start(_ action: Action, confirmed: Bool = false) {
+        guard busy == nil else { return }
+        if action == .open {
+            guard canOpen else {
+                notice = "Programs, installers and scripts aren’t opened from Cove."
+                return
+            }
+            if !confirmed, ["html", "htm", "xhtml"].contains(FileKind.extensionOf(name)) {
+                confirmPage = true
+                return
+            }
+        }
+        busy = action
+        task = Task {
+            let copy = await fetch()
+            defer { if !Task.isCancelled { busy = nil } }
+            guard !Task.isCancelled else { return }
+            guard let copy else {
+                notice = "Couldn't download the file"
+                return
+            }
+            switch action {
+            case .look:
+                if QLPreviewController.canPreview(copy.url as NSURL) {
+                    look = SharedFile(file: copy)
+                } else {
+                    notice = "Quick Look can’t show this file."
+                }
+            case .open: openIn = SharedFile(file: copy)
+            case .share: share = SharedFile(file: copy)
+            }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+        busy = nil
+    }
+}
+
+extension View {
+    /// The sheets, the “Open in” menu, the alerts and the progress line of a file's hand-offs.
+    func fileHandOff(_ handOff: FileHandOff) -> some View {
+        modifier(FileHandOffModifier(handOff: handOff))
+    }
+}
+
+private struct FileHandOffModifier: ViewModifier {
+    @Bindable var handOff: FileHandOff
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom) {
+                if handOff.busy != nil {
+                    HStack(spacing: CoveTheme.Space.s1) {
+                        LoadingBarsView()
+                        Text("Downloading…").font(CoveTheme.Typography.footnote).foregroundStyle(CoveTheme.Colors.text2)
+                        Spacer(minLength: 0)
+                        Button("Cancel") { handOff.cancel() }.frame(minHeight: CoveTheme.Size.hit)
+                    }
+                    .padding(.horizontal, CoveTheme.Space.s2)
+                    .background(CoveTheme.Colors.win)
+                }
+            }
+            .sheet(item: $handOff.look) { QuickLookSheet(file: $0.file) }
+            .sheet(item: $handOff.share) { SharedFileSheet(file: $0.file) }
+            .background(
+                OpenInPresenter(file: $handOff.openIn) { handOff.notice = "No app on this iPhone can open this file." }
+            )
+            .alert(
+                Text("Open “\(handOff.name)” in another app?"), isPresented: $handOff.confirmPage
+            ) {
+                Button("Open") { handOff.start(.open, confirmed: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(
+                    "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run in the other app, and whatever it loads is requested from this iPhone."
+                )
+            }
+            .alert(
+                Text(handOff.notice ?? "Couldn't download the file"),
+                isPresented: Binding(get: { handOff.notice != nil }, set: { if !$0 { handOff.notice = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            }
     }
 }

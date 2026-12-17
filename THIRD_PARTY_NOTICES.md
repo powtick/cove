@@ -475,6 +475,7 @@ be newer than the versions listed here. Its test-only dependency swift-snapshot-
 | swift-cmark (`cmark-gfm`, `cmark-gfm-extensions`), required by MarkdownUI `from: "0.4.0"` | 0.9.0 at the time of writing | BSD 2-Clause, with MIT-licensed parts ([swift-cmark](#swift-cmark)) | [swiftlang/swift-cmark](https://github.com/swiftlang/swift-cmark) |
 | HighlightSwift | 1.2.0 | [MIT](#mit-license) | [appstefan/HighlightSwift](https://github.com/appstefan/HighlightSwift) |
 | highlight.js, bundled in HighlightSwift as `highlight.min.js` | 11.12.0 | BSD 3-Clause, with a NOTICE ([highlight.js (BSD 3-Clause)](#highlightjs-bsd-3-clause)) | [highlightjs/highlight.js](https://github.com/highlightjs/highlight.js) |
+| `@mermaid-js/tiny`, copied into the app as `apple/App/FilePage/mermaid.js` by `scripts/gen-file-page.ts` (the file page's diagrams); it bundles Mermaid with DOMPurify, lodash-es, d3 and the packages named in its `THIRD_PARTY_NOTICES` | 12.4.1 | MIT (bundled parts: Apache 2.0 or MPL 2.0, MIT, ISC) | [github.com/mermaid-js/mermaid](https://github.com/mermaid-js/mermaid) |
 
 ## Design assets
 

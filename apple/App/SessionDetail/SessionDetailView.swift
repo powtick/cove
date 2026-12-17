@@ -19,6 +19,7 @@ struct SessionDetailView: View {
     @State private var readerDestination: SessionReaderDestination?
     @State private var thumbnails = AttachmentThumbnails()
     @State private var previewAttachment: TimelineAttachment?
+    @State private var attachmentPage: TimelineAttachment?
     @State private var isRenamingTitle = false
     @State private var copiedID = false
     @ScaledMetric(relativeTo: .headline) private var markSize = CoveTheme.Size.mark
@@ -27,6 +28,16 @@ struct SessionDetailView: View {
     @ScaledMetric(relativeTo: .body) private var chatLine = CoveTheme.Chat.lineHeight
     @State private var pageHeights: SessionPageHeights?
     @State private var pageWidth: CGFloat = 0
+
+    private var openAttachment: ConversationAction<TimelineAttachment> {
+        ConversationAction { attachmentPage = $0 }
+    }
+
+    private var openToolFile: ConversationAction<(path: String, line: Int?)> {
+        ConversationAction { target in
+            if let link = model.toolFile(target.path, line: target.line) { linkedFile = link }
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -115,6 +126,9 @@ struct SessionDetailView: View {
         .navigationDestination(item: $linkedFile) { link in
             SessionFilePage(model: model, link: link)
         }
+        .navigationDestination(item: $attachmentPage) { AttachmentFilePage(model: model, attachment: $0) }
+        .environment(\.openAttachmentPage, openAttachment)
+        .environment(\.openSessionFile, model.filesOnline ? openToolFile : nil)
         .environment(
             \.openURL,
             OpenURLAction { url in

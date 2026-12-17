@@ -3,19 +3,64 @@ import SwiftUI
 import UIKit
 import WebKit
 
+/// An action the conversation hands down, compared by whether it is there: its closure only pushes a page.
+struct ConversationAction<Value>: Equatable {
+    let run: (Value) -> Void
+    func callAsFunction(_ value: Value) { run(value) }
+    static func == (lhs: Self, rhs: Self) -> Bool { true }
+}
+
+extension EnvironmentValues {
+    /// Opens a file of this session at a line (a tool row's path, design/files.md §6); nil while files are out of reach.
+    @Entry var openSessionFile: ConversationAction<(path: String, line: Int?)>?
+    /// Opens a message's attachment as its own read-only file page (design/files.md §8).
+    @Entry var openAttachmentPage: ConversationAction<TimelineAttachment>?
+}
+
+/// A path in a tool row: the row's own type and color, underlined, opening the file page at its line. A deleted
+/// file, or one out of reach, is only its words.
+struct FilePathButton: View {
+    @Environment(\.openSessionFile) private var open
+    let path: String
+    var line: Int?
+    var deleted = false
+    var font = CoveTheme.Typography.codeBold
+    var color = CoveTheme.Colors.text2
+
+    private var label: String { line.map { "\(path):\($0)" } ?? path }
+
+    var body: some View {
+        if let open, !deleted {
+            Button {
+                open((path, line))
+            } label: {
+                Text(verbatim: label).font(font).foregroundStyle(color).underline(color: CoveTheme.Colors.hair)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isLink)
+        } else {
+            Text(verbatim: label).font(font).foregroundStyle(color).strikethrough(deleted)
+        }
+    }
+}
+
 /// The file page's rendered views (design/files.md §7): a Markdown document, a CSV or TSV table, a JSON tree and a
 /// static HTML or SVG page. Each draws from the text the page already read; none reaches anything else.
 
-/// A Markdown file as a document, typeset as the conversation. Its links go through `onLink` with the link as
-/// written: a heading (`#install`) scrolls here, anything else opens from the document's own folder.
+/// A Markdown file as a document, typeset as the conversation, its Mermaid fences drawn. Its links go through
+/// `onLink` with the link as written: a heading (`#install`) scrolls here, anything else opens from the document's own
+/// folder. Pictures beside it come through `picture` as data; without one (an attachment) they stay links.
 struct FileDocumentView: View {
     let text: String
     let anchor: String?
-    let onLink: (String) -> Void
+    let onLink: ((String) -> Void)?
+    var picture: (@MainActor (String) async -> String?)?
     @State private var target: String?
+    @State private var drawn: String?
 
     /// The document cut at its headings, each piece with its heading's GitHub anchor.
-    private var sections: [(id: String, markdown: String)] {
+    private func sections(_ text: String) -> [(id: String, markdown: String)] {
         var seen: [String: Int] = [:]
         let headings = MarkdownOutline.tableOfContents(text)
         return MarkdownOutline.sections(text).map { section in
@@ -30,7 +75,7 @@ struct FileDocumentView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(sections, id: \.id) { section in
+                    ForEach(sections(drawn ?? text), id: \.id) { section in
                         ChatMarkdownView(markdown: section.markdown).id(section.id)
                     }
                 }
@@ -43,6 +88,17 @@ struct FileDocumentView: View {
                 self.target = nil
             }
         }
+        .environment(\.drawsDiagrams, true)
+        .task(id: text) {
+            drawn = nil
+            guard let picture else { return }
+            var data: [String: String] = [:]
+            for url in MarkdownOutline.relativePictures(text) {
+                if let got = await picture(url) { data[url] = got }
+                if Task.isCancelled { return }
+            }
+            if !data.isEmpty { drawn = MarkdownOutline.replacingPictures(text, with: data) }
+        }
         .environment(
             \.openURL,
             OpenURLAction { url in
@@ -52,11 +108,115 @@ struct FileDocumentView: View {
                 }
                 if link.hasPrefix("#") {
                     target = String(link.dropFirst())
-                } else {
+                } else if let onLink {
                     onLink(link)
+                } else {
+                    return .discarded
                 }
                 return .handled
             })
+    }
+}
+
+/// A file's rendered view by its kind (design/files.md §7), the same for a session file and an attachment. `onLink`
+/// and `neighbor` are the document's folder: nil for an attachment, which has none, so nothing beside it is read.
+struct FileRenderedContent: View {
+    /// A document's pictures, read the way its page reads them.
+    private static func pictures(_ read: @escaping @MainActor (String, RelatedFileKind) async -> String?)
+        -> @MainActor (String) async -> String?
+    {
+        { url in await read(url, .picture) }
+    }
+
+    let text: String
+    let kind: FileKind
+    var anchor: String?
+    var onLink: ((String) -> Void)?
+    var neighbor: (@MainActor (String, RelatedFileKind) async -> String?)?
+    let onShowSource: () -> Void
+
+    var body: some View {
+        switch kind.view {
+        case .markdown:
+            FileDocumentView(
+                text: text, anchor: anchor, onLink: onLink,
+                picture: neighbor.map(Self.pictures))
+        case .csv, .tsv:
+            FileTableView(table: FileFormats.table(text, separator: kind.view == .csv ? "," : "\t"))
+        case .json:
+            if let value = FileFormats.json(text) {
+                FileJSONView(value: value)
+            } else {
+                VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
+                    Text("This file isn’t valid JSON.").font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text2)
+                    Button("Show Source", action: onShowSource).frame(minHeight: CoveTheme.Size.hit)
+                }
+                .padding(CoveTheme.Space.s2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        case .html:
+            FileHTMLView(html: text, neighbor: neighbor)
+        case .mermaid:
+            ScrollView {
+                FileDiagramView(source: text, onSource: onShowSource).padding(CoveTheme.Space.s2)
+            }
+        case .svg:
+            SafePageView(html: SafePageView.picture(svg: text))
+        default:
+            FileSourceView(text: text, language: kind.language)
+        }
+    }
+}
+
+/// An HTML file as a static page in the isolated renderer; one line says when something was left out.
+struct FileHTMLView: View {
+    let html: String
+    let neighbor: (@MainActor (String, RelatedFileKind) async -> String?)?
+    @State private var trimmed = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if trimmed {
+                Text("This preview doesn’t run scripts or load anything from the network.")
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, CoveTheme.Space.s2)
+                    .padding(.vertical, CoveTheme.Space.s1)
+            }
+            FileRenderView(rendering: .page(html), neighbor: neighbor) { rendered in
+                if case .page(let left) = rendered { trimmed = left } else { trimmed = true }
+            }
+        }
+    }
+}
+
+/// Read-only source with line numbers, colored line by line in its language (an attachment's text).
+struct FileSourceView: View {
+    let text: String
+    let language: String?
+
+    var body: some View {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                ForEach(lines.indices, id: \.self) { index in
+                    HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
+                        Text(verbatim: String(index + 1))
+                            .foregroundStyle(CoveTheme.Colors.text3)
+                            .frame(minWidth: CoveTheme.Size.hit, alignment: .trailing)
+                        SyntaxText(code: lines[index], language: language, streaming: false)
+                            .foregroundStyle(CoveTheme.Colors.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+            .font(CoveTheme.Typography.code)
+            .textSelection(.enabled)
+            .padding(.trailing, CoveTheme.Space.s2)
+            .padding(.vertical, CoveTheme.Space.s1)
+        }
     }
 }
 

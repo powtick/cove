@@ -1054,7 +1054,11 @@
       "openPageConfirm": "Open",
       "cancel": "Cancel",
       "attachment": "Attachment",
-      "more": "More"
+      "more": "More",
+      "cannotLook": "Quick Look can’t show this file.",
+      "noApp": "No app on this iPhone can open this file.",
+      "openPagePhone": "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run in the other app, and whatever it loads is requested from this iPhone.",
+      "downloading": "Downloading…"
     },
     "background": {
       "title": "Background",
@@ -2147,7 +2151,11 @@
       "openPageConfirm": "打开",
       "cancel": "取消",
       "attachment": "附件",
-      "more": "更多"
+      "more": "更多",
+      "cannotLook": "快速查看无法显示这个文件。",
+      "noApp": "这台 iPhone 上没有能打开这个文件的应用。",
+      "openPagePhone": "只会复制这一个文件，旁边的图片和样式可能缺失。它的脚本可能在另一个应用里运行，加载的内容也会从这台 iPhone 发出请求。",
+      "downloading": "正在下载…"
     },
     "background": {
       "title": "后台",

@@ -33,12 +33,11 @@ struct UnifiedDiffView: View {
         let displayed = maxLines.map { Array(diff.lines.prefix($0)) } ?? diff.lines
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CoveTheme.Space.s1) {
-                Text(diff.path)
-                    .font(CoveTheme.Typography.codeBold)
-                    .foregroundStyle(CoveTheme.Colors.text)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .strikethrough(diff.changeKind == "delete")
+                FilePathButton(
+                    path: diff.path, deleted: diff.changeKind == "delete", color: CoveTheme.Colors.text
+                )
+                .lineLimit(1)
+                .truncationMode(.middle)
                 Spacer(minLength: 0)
                 if !fetching {
                     if diff.isTruncated {

@@ -106,9 +106,7 @@ struct ToolPartView: View {
                     ForEach(isFullPage ? items : Array(items.prefix(Self.previewLineLimit))) { item in
                         VStack(alignment: .leading, spacing: 0) {
                             if let path = item.path {
-                                Text(item.line.map { "\(path):\($0)" } ?? path)
-                                    .font(CoveTheme.Typography.codeBold)
-                                    .foregroundStyle(CoveTheme.Colors.text2)
+                                FilePathButton(path: path, line: item.line)
                             } else if let title = item.title {
                                 Text(title)
                                     .font(CoveTheme.Typography.footnoteMedium)

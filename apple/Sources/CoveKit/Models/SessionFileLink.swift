@@ -9,9 +9,9 @@ public struct SessionFileLink: Hashable, Sendable {
     public let anchor: String?
     public var name: String { (path as NSString).lastPathComponent }
 
-    public init(remotePath: String) {
+    public init(remotePath: String, line: Int? = nil) {
         path = remotePath
-        line = nil
+        self.line = line.flatMap { $0 > 0 ? $0 : nil }
         anchor = nil
     }
 
@@ -65,7 +65,38 @@ public struct SessionFileText: Sendable {
     }
 }
 
+/// What a document reads from beside it (design/files.md §7): a style sheet's text, or a picture as data.
+public enum RelatedFileKind: Sendable {
+    case text, picture
+}
+
 extension SessionDetailModel {
+    /// The most one file beside a document may weigh.
+    public static let relatedMaxBytes = 8 * 1024 * 1024
+
+    /// A file a document uses (a Markdown picture, an HTML page's picture or style sheet), named by `url` relative to
+    /// the document's folder `base`: read with the session's own file operations, inside the session folder only,
+    /// never from the network. A picture comes back as a `data:` URL, a style sheet as text; nil for anything else.
+    public func relatedFile(_ url: String, base: String, as kind: RelatedFileKind) async -> String? {
+        let raw = url.prefix { $0 != "?" && $0 != "#" }
+        guard filesOnline, !raw.isEmpty, let decoded = String(raw).removingPercentEncoding,
+            FileLinks.hrefPath(decoded) != nil,
+            let link = SessionFileLink(link: decoded, root: fileRoot, home: nil, base: base),
+            let fileTransfer, let ctx = try? await client.fileTransferContext(),
+            let download = try? await client.call(
+                CoveOps.fsDownload, FsDownloadParams(session: sessionID, path: link.path)),
+            download.size <= Self.relatedMaxBytes, kind == .text || download.mime.hasPrefix("image/"),
+            let file = try? await fileTransfer.downloadSessionFile(
+                download: download.download, address: ctx.address, bearerToken: ctx.bearerToken,
+                pinnedFingerprint: ctx.fingerprint),
+            file.data.count == download.size
+        else { return nil }
+        switch kind {
+        case .text: return String(data: file.data, encoding: .utf8)
+        case .picture: return "data:\(download.mime);base64,\(file.data.base64EncodedString())"
+        }
+    }
+
     func downloadFile(_ link: SessionFileLink) async throws -> AttachmentPreviewFile {
         guard let fileTransfer, let ctx = try await client.fileTransferContext() else {
             throw FileTransferError.noAddresses
@@ -81,6 +112,17 @@ extension SessionDetailModel {
 }
 
 extension SessionDetailModel {
+    /// The file a tool row names (a read's or write's file, a search hit, a diff's file), at its line: as written
+    /// when absolute, else from the session folder. Nil while files are out of reach.
+    public func toolFile(_ path: String, line: Int?) -> SessionFileLink? {
+        guard filesOnline, !path.isEmpty else { return nil }
+        if path.hasPrefix("/") { return SessionFileLink(remotePath: path, line: line) }
+        guard let target = FileLinks.linkedFile(path, root: fileRoot, home: nil), !target.path.isEmpty else {
+            return nil
+        }
+        return SessionFileLink(remotePath: target.path, line: line)
+    }
+
     public var fileRoot: String? {
         let session = domainModel.sessions[sessionID]
         if let path = session?.worktree?.path ?? header.worktreePath { return path }

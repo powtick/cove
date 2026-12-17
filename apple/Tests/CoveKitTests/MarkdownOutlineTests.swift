@@ -63,6 +63,17 @@ import Testing
         }
     }
 
+    @Test func documentsReadTheirOwnPicturesAndDrawThemAsData() {
+        let doc =
+            "![chart](../img/chart.png) ![web](https://example.org/a.png) `![x](code.png)`\n```\n![f](fence.png)\n```\n![again](../img/chart.png) ![inline](data:image/png;base64,AA==)"
+        #expect(MarkdownOutline.relativePictures(doc) == ["../img/chart.png"])
+        let drawn = MarkdownOutline.replacingPictures(doc, with: ["../img/chart.png": "data:image/png;base64,Kg=="])
+        #expect(drawn.hasPrefix("![chart](data:image/png;base64,Kg==) ![web](https://example.org/a.png)"))
+        #expect(
+            drawn.contains("![f](fence.png)")
+                && drawn.hasSuffix("![again](data:image/png;base64,Kg==) ![inline](data:image/png;base64,AA==)"))
+    }
+
     @Test func fileLinksUseRemoteRootsWithAnOptionalLineNumber() throws {
         let src = try #require(SessionFileLink(link: "src/retry.ts:34", root: "/work"))
         #expect(src.path == "/work/src/retry.ts" && src.line == 34)

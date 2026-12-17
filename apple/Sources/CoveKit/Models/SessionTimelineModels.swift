@@ -227,6 +227,17 @@ extension TimelineToolPart {
     }
 }
 
+/// A file a tool call touches (`locations`), at a line when it names one: the tool row links it to the file page.
+public struct TimelineFileLocation: Hashable, Sendable {
+    public let path: String
+    public let line: Int?
+
+    public init(path: String, line: Int?) {
+        self.path = path
+        self.line = line
+    }
+}
+
 /// One tool execution item inside a conversation turn.
 public struct TimelineToolCall: Identifiable, Hashable, Sendable {
     public enum Kind: String, Hashable, Sendable {
@@ -266,6 +277,8 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
     public let addedCount: Int
     public let removedCount: Int
     public let parts: [TimelineToolPart]
+    /// The file a read or write works on (its first location), for the link in the expanded row.
+    public let location: TimelineFileLocation?
 
     public init(
         id: String,
@@ -277,8 +290,9 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
         durationMs: Int? = nil,
         addedCount: Int = 0,
         removedCount: Int = 0,
-        parts: [TimelineToolPart] = [], waitingForAnswer: Bool = false
+        parts: [TimelineToolPart] = [], waitingForAnswer: Bool = false, location: TimelineFileLocation? = nil
     ) {
+        self.location = location
         self.id = id
         self.callID = callID
         self.waitingForAnswer = waitingForAnswer

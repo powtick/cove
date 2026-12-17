@@ -5,6 +5,8 @@ import UIKit
 
 extension EnvironmentValues {
     @Entry var sessionFilesEnabled = true
+    /// A Markdown document on the file page draws its Mermaid fences as diagrams; the conversation shows them as code.
+    @Entry var drawsDiagrams = false
 }
 
 /// The conversation's Markdown (`design/foundations.md` §Type “Conversation body”): parsed and laid out by
@@ -12,6 +14,7 @@ extension EnvironmentValues {
 /// Images from the network are links, never loaded; a fence still open while streaming is drawn closed.
 struct ChatMarkdownView: View {
     @Environment(\.sessionFilesEnabled) private var filesEnabled
+    @Environment(\.drawsDiagrams) private var drawsDiagrams
     let markdown: String
     var streaming = false
     /// Thinking opens in `subheadline`, `text2`; replies are `chat` in `prose`.
@@ -104,8 +107,15 @@ struct ChatMarkdownView: View {
                 .markdownMargin(top: 0, bottom: CoveTheme.Chat.blockGap)
             }
             .codeBlock { configuration in
-                ChatCodeBlock(language: configuration.language, code: configuration.content, streaming: streaming)
-                    .markdownMargin(top: 0, bottom: CoveTheme.Chat.blockGap)
+                Group {
+                    if drawsDiagrams, configuration.language?.lowercased() == "mermaid" {
+                        FileDiagramView(source: configuration.content)
+                    } else {
+                        ChatCodeBlock(
+                            language: configuration.language, code: configuration.content, streaming: streaming)
+                    }
+                }
+                .markdownMargin(top: 0, bottom: CoveTheme.Chat.blockGap)
             }
             .table { configuration in
                 ChatTable(label: configuration.label)
