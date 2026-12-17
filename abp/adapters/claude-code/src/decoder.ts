@@ -1332,7 +1332,11 @@ class ClaudeDecoder implements Decoder {
   // ------------------------------------------------------------------ to-dos
 
   #todoEntriesFor(tool: ToolState): TodoEntry[] | undefined {
-    if (tool.name === "TodoWrite") return todoWriteEntries(tool.input);
+    if (tool.name === "TodoWrite") {
+      const entries = todoWriteEntries(tool.input);
+      if (entries) this.#tasks.clear();
+      return entries;
+    }
     return this.#taskListAfter(tool);
   }
 

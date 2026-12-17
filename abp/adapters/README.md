@@ -15,6 +15,8 @@ For file edits, use the [diff blocks](../spec/protocol/timeline.md#tool-calls) o
 
 The Claude Code decoder identifies stopped tasks from task notifications with an id or successful `TaskStop` results. A group stop marker has no task id. The decoder treats it, API routing metadata and model-only context attachments as bookkeeping.
 
+A successful Claude Code `TodoWrite` replaces the entire task list. A later `TaskUpdate` for an ID from the replaced list cannot bring it back. Failed or invalid writes leave existing tasks alone.
+
 Claude Code reports `Session.context.window_tokens` when the main prompt’s hook gives its context window size and its recorded reply gives token usage. Either one can arrive first.
 
 Claude Code reports an API failure that stops the agent in [`Session.state.error`](../spec/protocol/sessions.md#the-state-model). A quota or credit limit has the name `usage_limit`. Other rate limits use `rate_limited`. The message preserves the agent's explanation, including any reset time it gives, even when the full text appears only during a retry.

@@ -982,6 +982,9 @@ test("pending or failed Claude task edits do not mutate the next successful list
       { id: "2", text: "Test", status: "pending" },
     ],
   });
+  call("d1", "TaskUpdate", { taskId: "1", status: "completed" }, {});
+  expect(decode(records).session.todos).toMatchObject({ item: "d1", entries: [{ id: "1", status: "completed" }, { id: "2" }] });
   call("e", "TodoWrite", { todos: [] }, {});
+  call("f", "TaskUpdate", { taskId: "2", status: "completed" }, {});
   expect(decode(records).session.todos).toMatchObject({ item: "e", entries: [] });
 });
