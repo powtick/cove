@@ -146,6 +146,47 @@ struct SessionNavigationTests {
         #expect(back.domains[0].devices[0].repos.map(\.id) == ["work::node::notes", "work::node::harbor"])
     }
 
+    @Test func aDeviceOrDomainHiddenByItsPinsKeepsItsSlotWhileSiblingsMove() throws {
+        func source(_ domain: String, devices: [String]) -> NavigationSource {
+            NavigationSource(
+                id: domain, name: domain,
+                devices: devices.map { .init(id: $0, name: $0, hardware: .desktop, online: true) },
+                projects: devices.map { device in
+                    NavigationSource.ProjectInfo(
+                        header: RepositoryGroup(
+                            id: "\(domain)::\(device)::p", domainID: domain, deviceID: device, deviceName: device,
+                            workspaceID: "p", repoName: "p", branches: []),
+                        primaryWorktreeID: nil, primaryBranch: nil, path: "", worktreePaths: [:])
+                })
+        }
+        let sources = [
+            source("a", devices: ["m1", "m2", "m3"]), source("b", devices: ["m1"]), source("c", devices: ["m1"]),
+        ]
+        let tree = SessionTreeBuilder.build(sessions: [], worktrees: [])
+        func nav(_ layout: NavigationLayout) -> SessionNavigation {
+            SessionNavigation.build(sources: sources, tree: tree, layout: layout)
+        }
+        func move(_ row: String, to target: Int, in layout: NavigationLayout) throws -> NavigationLayout {
+            let built = nav(layout)
+            let rows = NavigationRow.rows(built, expanded: [:], archiveOpen: false, searching: false)
+            let place = try #require(rows.first { $0.id == row }?.place(in: built, layout: layout))
+            return try #require(layout.moving(place, to: target))
+        }
+        // m3 first, then every repository of m1 pinned: m2 moves ahead of m3, and m1 comes back between them.
+        var layout = try move("n:a::m3", to: 0, in: NavigationLayout())
+        layout = layout.togglingPin("a::m1::p")
+        #expect(nav(layout).domains[0].devices.map(\.id) == ["a::m3", "a::m2"])
+        layout = try move("n:a::m2", to: 0, in: layout)
+        layout = layout.togglingPin("a::m1::p")
+        #expect(nav(layout).domains[0].devices.map(\.id) == ["a::m2", "a::m1", "a::m3"])
+        // A domain with nothing to list keeps its slot too, and so does a saved domain not joined now.
+        layout = NavigationLayout(pins: ["b::m1::p"], orders: ["domains": ["gone", "a", "b", "c"]])
+        #expect(nav(layout).order == ["a", "b", "c"] && nav(layout).domains.map(\.id) == ["a", "c"])
+        layout = try move("d:c", to: 0, in: layout).togglingPin("b::m1::p")
+        #expect(layout.orders["domains"] == ["gone", "c", "b", "a"])
+        #expect(nav(layout).domains.map(\.id) == ["c", "b", "a"])
+    }
+
     @Test func aMoveKeepsHiddenItemsInTheirSlots() throws {
         let layout = NavigationLayout(pins: ["b"], orders: [:])
         let place = NavigationPlace(key: .repos("d"), id: "c", all: ["a", "b", "c", "d"], visible: ["a", "c", "d"])

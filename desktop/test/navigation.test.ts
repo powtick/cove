@@ -131,6 +131,25 @@ describe("navigation", () => {
     expect(layout.pins).toEqual(["build-01/fieldnotes", "studio/tidepool"]);
   });
 
+  test("a device or domain hidden by its pins, or not seen now, keeps its slot while its siblings move", () => {
+    const pinned = togglePin(emptyLayout(), "studio/tidepool");
+    const nav = navigation(sample, pinned);
+    const buildTwo = navRows(nav, { expanded: {}, archiveOpen: false, searching: false }).find((r) => r.key === "n:build-02")!;
+    const place = sortableOf(nav, pinned, buildTwo)!;
+    expect(place).toEqual({ key: "devices/lab", id: "build-02", all: ["studio", "build-01", "build-02"], visible: ["build-01", "build-02"] });
+    const moved = moveItem(pinned, place.key, place.all, place.visible, 1, 0)!;
+    expect(moved.orders["devices/lab"]).toEqual(["studio", "build-02", "build-01"]);
+    expect(navigation(sample, togglePin(moved, "studio/tidepool")).domains[1]?.devices.map((d) => d.key)).toEqual(["studio", "build-02", "build-01"]);
+    // A domain whose every repository is pinned is still counted among the domains.
+    const studio = navigation(sample, emptyLayout()).domains[0]!.devices.flatMap((d) => d.order);
+    const hidden = studio.reduce((layout, group) => togglePin(layout, group), emptyLayout());
+    const without = navigation(sample, hidden);
+    expect([without.domains.map((d) => d.key), without.order]).toEqual([["lab"], ["studio", "lab"]]);
+    // A saved id the client doesn't see now (a hub still connecting) keeps its slot.
+    const saved = { ...emptyLayout(), orders: { domains: ["gone", "studio", "lab"] } };
+    expect(moveItem(saved, "domains", ["studio", "lab"], ["studio", "lab"], 1, 0)?.orders["domains"]).toEqual(["gone", "lab", "studio"]);
+  });
+
   test("the primary checkout can move below a worktree and then has its own row; every level moves only among its siblings", () => {
     const nav = navigation(sample, emptyLayout());
     const rows = navRows(nav, { expanded: {}, archiveOpen: false, searching: false });

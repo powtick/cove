@@ -108,6 +108,8 @@ public struct NavDomain: Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
     public let devices: [NavDevice]
+    /// Every device in this client's order, those hidden while their repositories are all pinned included.
+    public let order: [String]
 }
 
 /// The session list across every joined domain (design/components.md §1): Pinned, then each domain's devices,
@@ -116,6 +118,8 @@ public struct SessionNavigation: Hashable, Sendable {
     public let pinned: [NavRepo]
     public let domains: [NavDomain]
     public let archived: [SessionListEntry]
+    /// Every domain in this client's order, those with nothing to list included.
+    public let order: [String]
 
     public static func build(
         sources: [NavigationSource], tree: MergedSessionTree, layout: NavigationLayout, query: String = ""
@@ -164,16 +168,17 @@ public struct SessionNavigation: Hashable, Sendable {
                     : !device.repos.isEmpty
             }
             return NavDomain(
-                id: source.id, name: source.name, devices: layout.ordered(.devices(source.id), shown, id: \.id))
+                id: source.id, name: source.name, devices: layout.ordered(.devices(source.id), shown, id: \.id),
+                order: layout.ordered(.devices(source.id), devices, id: \.id).map(\.id))
         }
         let pinned = layout.pins.compactMap { everyRepo[$0] }.compactMap { repo in
             repo.matching(needle, place: [repo.domainName, repo.deviceName])
         }
         let archived = needle.isEmpty ? tree.archived : tree.archived.filter { $0.matches(query: needle) }
+        let ordered = layout.ordered(.domains, domains, id: \.id)
         return SessionNavigation(
-            pinned: pinned,
-            domains: layout.ordered(.domains, domains.filter { !$0.devices.isEmpty }, id: \.id),
-            archived: archived)
+            pinned: pinned, domains: ordered.filter { !$0.devices.isEmpty }, archived: archived,
+            order: ordered.map(\.id))
     }
 
     /// The folds with the rows above a session unfolded (Pinned or its domain and device, and its repository), so a
@@ -342,11 +347,12 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
         let place: NavigationPlace?
         switch self {
         case .domain(let domain, _, _):
-            let ids = nav.domains.map(\.id)
-            place = NavigationPlace(key: .domains, id: domain.id, all: ids, visible: ids)
+            place = NavigationPlace(key: .domains, id: domain.id, all: nav.order, visible: nav.domains.map(\.id))
         case .device(let device, _, _):
-            let ids = nav.domains.first { $0.id == device.domainID }?.devices.map(\.id) ?? []
-            place = NavigationPlace(key: .devices(device.domainID), id: device.id, all: ids, visible: ids)
+            place = nav.domains.first { $0.id == device.domainID }.map {
+                NavigationPlace(
+                    key: .devices(device.domainID), id: device.id, all: $0.order, visible: $0.devices.map(\.id))
+            }
         case .repo(let repo, _, let underPins):
             if underPins {
                 place = NavigationPlace(key: .pins, id: repo.id, all: layout.pins, visible: nav.pinned.map(\.id))

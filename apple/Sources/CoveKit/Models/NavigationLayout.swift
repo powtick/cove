@@ -36,7 +36,8 @@ public struct NavigationLayout: Codable, Equatable, Sendable {
     }
 
     /// Moves one item among its visible siblings; `all` is the whole group in its current order, hidden items (a
-    /// repository shown under Pinned) included, so they keep their slots. Nil when nothing moves.
+    /// repository shown under Pinned, a device whose repositories are all pinned) included, so they keep their slots,
+    /// as do saved ids the client doesn't see now (a domain still connecting). Nil when nothing moves.
     public func moving(_ place: NavigationPlace, to target: Int) -> NavigationLayout? {
         let visible = place.visible
         guard let from = visible.firstIndex(of: place.id), from != target, visible.indices.contains(target),
@@ -45,8 +46,10 @@ public struct NavigationLayout: Codable, Equatable, Sendable {
         var moved = visible
         moved.insert(moved.remove(at: from), at: target)
         let shown = Set(visible)
+        let saved = place.key == .pins ? pins : orders[place.key.rawValue] ?? []
+        let known = Set(saved)
         var next = moved.makeIterator()
-        let all = place.all.map { shown.contains($0) ? next.next() ?? $0 : $0 }
+        let all = (saved + place.all.filter { !known.contains($0) }).map { shown.contains($0) ? next.next() ?? $0 : $0 }
         var layout = self
         if place.key == .pins { layout.pins = all } else { layout.orders[place.key.rawValue] = all }
         return layout

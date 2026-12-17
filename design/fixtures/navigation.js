@@ -82,7 +82,9 @@ export function inOrder(layout, key, items, id) {
 
 /**
  * Moves one item among its visible siblings. `all` is the whole group in its current order, items hidden from view (a
- * repository shown under "Pinned") included: they keep their slots, so unpinning one puts it back where it was.
+ * repository shown under "Pinned", a device whose repositories are all pinned) included: they keep their slots, so
+ * unpinning one puts it back where it was. Ids the saved order has that the client doesn't see now (a domain still
+ * connecting, a device not loaded yet) keep their slots too.
  * @param {Layout} layout
  * @param {string} key
  * @param {readonly string[]} all
@@ -99,8 +101,11 @@ export function moveItem(layout, key, all, visible, from, to) {
   if (item === undefined) return null;
   moved.splice(to, 0, item);
   const shown = new Set(visible);
+  const saved = key === orderKey.pins() ? layout.pins : (layout.orders[key] ?? []);
+  const known = new Set(saved);
+  const full = [...saved, ...all.filter((id) => !known.has(id))];
   let i = 0;
-  const next = all.map((id) => (shown.has(id) ? (moved[i++] ?? id) : id));
+  const next = full.map((id) => (shown.has(id) ? (moved[i++] ?? id) : id));
   if (key === orderKey.pins()) return { ...layout, pins: next };
   return { ...layout, orders: { ...layout.orders, [key]: next } };
 }
@@ -149,8 +154,15 @@ export function hardwareOf(machine) {
  * pinned ones included, so a move among the shown ones keeps the pinned ones' slots.
  * @typedef {{ key: string, machine: Machine, repos: RepoNode[], order: string[] }} DeviceNode
  */
-/** @typedef {{ key: string, domain: Domain, devices: DeviceNode[] }} DomainNode */
-/** @typedef {{ pinned: RepoNode[], domains: DomainNode[], archived: SessionNode[] }} Navigation */
+/**
+ * `order`: every device of the domain in this client's order, those hidden while their repositories are all pinned
+ * included, so a move among the others keeps their slots.
+ * @typedef {{ key: string, domain: Domain, devices: DeviceNode[], order: string[] }} DomainNode
+ */
+/**
+ * `order`: every domain in this client's order, those with nothing to list included.
+ * @typedef {{ pinned: RepoNode[], domains: DomainNode[], archived: SessionNode[], order: string[] }} Navigation
+ */
 
 /**
  * The list's tree in this client's order. `tree` is the snapshot's (filtered while searching): every device stays,
@@ -184,24 +196,30 @@ export function navigationOf(snap, tree, layout, searching = false) {
 
   /** @type {DomainNode[]} */
   const domains = [];
-  for (const domain of inOrder(layout, orderKey.domains(), snap.domains, (d) => d.id)) {
+  const domainOrder = inOrder(layout, orderKey.domains(), snap.domains, (d) => d.id);
+  for (const domain of domainOrder) {
     /** @type {DeviceNode[]} */
     const devices = [];
-    const machines = snap.machines.filter((m) => m.domain === domain.id);
-    for (const machine of inOrder(layout, orderKey.devices(domain.id), machines, (m) => m.id)) {
+    const machines = inOrder(
+      layout,
+      orderKey.devices(domain.id),
+      snap.machines.filter((m) => m.domain === domain.id),
+      (m) => m.id,
+    );
+    for (const machine of machines) {
       const all = inOrder(layout, orderKey.repos(machine.id), groupsOn.get(machine.id) ?? [], (g) => g.key);
       const local = all.filter((g) => !pinned.has(g.key));
       if ((all.length > 0 || searching) && local.length === 0) continue;
       devices.push({ key: machine.id, machine, repos: local.map(repo), order: all.map((g) => g.key) });
     }
-    if (devices.length > 0) domains.push({ key: domain.id, domain, devices });
+    if (devices.length > 0) domains.push({ key: domain.id, domain, devices, order: machines.map((m) => m.id) });
   }
   const byKey = new Map(tree.groups.map((g) => [g.key, g]));
   const pins = layout.pins.flatMap((key) => {
     const g = byKey.get(key);
     return g ? [repo(g)] : [];
   });
-  return { pinned: pins, domains, archived: tree.archived };
+  return { pinned: pins, domains, archived: tree.archived, order: domainOrder.map((d) => d.id) };
 }
 
 /**
@@ -311,13 +329,10 @@ export function sortableOf(nav, layout, row) {
   /** @type {{ key: string, id: string, all: string[], visible: string[] } | null} */
   let place = null;
   if (row.kind === "domain") {
-    place = { key: orderKey.domains(), id: row.node.key, all: nav.domains.map((d) => d.key), visible: nav.domains.map((d) => d.key) };
+    place = { key: orderKey.domains(), id: row.node.key, all: nav.order, visible: nav.domains.map((d) => d.key) };
   } else if (row.kind === "device") {
     const domain = nav.domains.find((d) => d.devices.some((x) => x.key === row.node.key));
-    if (domain) {
-      const ids = domain.devices.map((d) => d.key);
-      place = { key: orderKey.devices(domain.key), id: row.node.key, all: ids, visible: ids };
-    }
+    if (domain) place = { key: orderKey.devices(domain.key), id: row.node.key, all: domain.order, visible: domain.devices.map((d) => d.key) };
   } else if (row.kind === "group") {
     if (row.underPins) {
       const ids = nav.pinned.map((r) => r.key);
