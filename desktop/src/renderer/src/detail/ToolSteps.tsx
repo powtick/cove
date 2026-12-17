@@ -4,7 +4,7 @@ import { reportDetached, runDetached } from "../../../shared/detached";
 import { Glyph } from "../background/Item";
 import { BackgroundStep } from "../background/Rows";
 import { live } from "../data/live";
-import { failedStep, type ProcessRow, sections } from "../data/process";
+import { failedStep, type ProcessRow } from "../data/process";
 import { itemContent, itemContentLimit } from "../data/session-actions";
 import { useT } from "../i18n";
 import { Markdown } from "../md/Markdown";
@@ -24,11 +24,12 @@ import { TodoPartView } from "./TodoStatus";
 import { useClock } from "./WorkingLine";
 
 /*
- * A turn's tool calls (components §6): one line each, never merged, folded into “Worked for 2m 14s ›” once
- * the turn reaches a terminal state; a line opens to what the tool read, ran or changed (design/fixtures/tools.js).
+ * A turn's tool calls and thinking (components §6): one line each inside an open process group (ProcessBlocks.tsx),
+ * folded into “Worked for 2m 14s ›” once the turn reaches a terminal state; a line opens to what the tool read, ran or
+ * changed (design/fixtures/tools.js).
  */
 
-const TOOL_ICON: Record<Exclude<Tool, "think" | "create">, LucideIcon> = {
+export const TOOL_ICON: Record<Exclude<Tool, "think" | "create">, LucideIcon> = {
   read: FileText,
   run: SquareTerminal,
   edit: PencilLine,
@@ -66,41 +67,13 @@ export function FoldToggle({ foldKey, took, buttonRef }: { foldKey: string; took
   );
 }
 
-/** “Worked for 2m 14s ›”: opens to the turn's tool lines. Open or not is kept per session (opened.ts). */
-export function FoldedSteps({ id, index, turn, took }: { id: string; index: number; turn: Turn; took: number }) {
-  const key = foldKeyOf(id, index, turn);
-  const open = useOpened((s) => s.open[key] === true);
-  return (
-    <div className="flex flex-col">
-      <FoldToggle foldKey={key} took={took} />
-      <StepList id={id} index={index} turn={turn} expanded={open} />
-    </div>
-  );
-}
-
 type StepContext = { id: string; index: number; turn: Turn };
-
-export function StepList({ expanded, ...ctx }: StepContext & { expanded?: boolean }) {
-  return (
-    <div className="flex flex-col">
-      {sections(ctx.turn.steps ?? []).map((section) => {
-        const rows = section.rows.map((row) => <ProcessLine key={stepKeyOf(ctx.id, ctx.index, ctx.turn, row.step, row.at)} {...ctx} row={row} />);
-        if (section.fixed || expanded === undefined) return <Fragment key={section.at}>{rows}</Fragment>;
-        return (
-          <Presence key={section.at} className="step-detail">
-            {expanded && rows}
-          </Presence>
-        );
-      })}
-    </div>
-  );
-}
 
 export function ProcessItemView({ id, index, turn, step, at }: StepContext & { step: ProcessItem; at: number }) {
   return <ProcessLine id={id} index={index} turn={turn} row={{ at, step }} />;
 }
 
-function ProcessLine({ row, ...ctx }: StepContext & { row: ProcessRow }) {
+export function ProcessLine({ row, ...ctx }: StepContext & { row: ProcessRow }) {
   const { at, step } = row;
   if (step.tool === "commentary")
     return (
@@ -111,7 +84,7 @@ function ProcessLine({ row, ...ctx }: StepContext & { row: ProcessRow }) {
   return <StepLine {...ctx} at={at} step={step} />;
 }
 
-function StepClock({ since }: { since: string }) {
+export function StepClock({ since }: { since: string }) {
   const now = useClock(true);
   return <span className="shrink-0 text-caption text-text3 tabular-nums">{runTimer(since, now)}</span>;
 }

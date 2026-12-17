@@ -246,7 +246,7 @@ function TurnView({
           </div>
         )
       )}
-      {segments.map((seg) => (
+      {segments.map((seg, i) => (
         <SegmentView
           key={segmentKey(seg, id, index, turn)}
           seg={seg}
@@ -254,6 +254,7 @@ function TurnView({
           index={index}
           turn={turn}
           turnIds={turnIds}
+          current={live && i === segments.length - 1 && !turn.stream}
           canFold={canFold}
           foldKey={foldKey}
           foldOpen={foldOpen}

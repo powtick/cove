@@ -6342,6 +6342,182 @@
           }
         }
       }
+    },
+    "read %lld files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取 %lld 个文件"
+          }
+        }
+      }
+    },
+    "read 1 file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取 1 个文件"
+          }
+        }
+      }
+    },
+    "edited %lld files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改 %lld 个文件"
+          }
+        }
+      }
+    },
+    "edited 1 file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改 1 个文件"
+          }
+        }
+      }
+    },
+    "ran %lld commands": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行 %lld 条命令"
+          }
+        }
+      }
+    },
+    "ran 1 command": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行 1 条命令"
+          }
+        }
+      }
+    },
+    "searched %lld times": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索 %lld 次"
+          }
+        }
+      }
+    },
+    "searched once": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索 1 次"
+          }
+        }
+      }
+    },
+    "opened %lld pages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 %lld 个网页"
+          }
+        }
+      }
+    },
+    "opened 1 page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 1 个网页"
+          }
+        }
+      }
+    },
+    "used %lld tools": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调用 %lld 个工具"
+          }
+        }
+      }
+    },
+    "used 1 tool": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调用 1 个工具"
+          }
+        }
+      }
+    },
+    "thought %lld times": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "思考 %lld 次"
+          }
+        }
+      }
+    },
+    "thought once": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "思考 1 次"
+          }
+        }
+      }
+    },
+    "process.group.sep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "，"
+          }
+        }
+      }
+    },
+    "%@ failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 失败"
+          }
+        }
+      }
+    },
+    "%@ failed: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 失败：%2$@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

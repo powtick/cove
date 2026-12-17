@@ -627,5 +627,22 @@
   "Or write your own": { "from": "card.writeOwn" },
   "This turn failed": { "from": "errors.turnFailed" },
   "This turn failed: %@": "本轮执行失败：%@",
-  "Couldn't continue: the process quit unexpectedly": { "from": "notify.agentExited" }
+  "Couldn't continue: the process quit unexpectedly": { "from": "notify.agentExited" },
+  "read %lld files": { "from": "process.group.read", "args": ["n"] },
+  "read 1 file": { "from": "process.group.readOne" },
+  "edited %lld files": { "from": "process.group.edit", "args": ["n"] },
+  "edited 1 file": { "from": "process.group.editOne" },
+  "ran %lld commands": { "from": "process.group.run", "args": ["n"] },
+  "ran 1 command": { "from": "process.group.runOne" },
+  "searched %lld times": { "from": "process.group.search", "args": ["n"] },
+  "searched once": { "from": "process.group.searchOne" },
+  "opened %lld pages": { "from": "process.group.fetch", "args": ["n"] },
+  "opened 1 page": { "from": "process.group.fetchOne" },
+  "used %lld tools": { "from": "process.group.tool", "args": ["n"] },
+  "used 1 tool": { "from": "process.group.toolOne" },
+  "thought %lld times": { "from": "process.group.thought", "args": ["n"] },
+  "thought once": { "from": "process.group.thoughtOne" },
+  "process.group.sep": { "from": "process.group.sep" },
+  "%@ failed": { "from": "process.group.failed", "args": ["title"] },
+  "%@ failed: %@": { "from": "process.group.failedWith", "args": ["title", "reason"] }
 }

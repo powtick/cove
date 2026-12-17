@@ -3,7 +3,7 @@
 import asyncio
 import json
 
-from harness import ROOT, open_desktop, settled, still
+from harness import ROOT, open_desktop, open_groups, settled, still
 from projects import ST
 
 
@@ -42,6 +42,9 @@ async def fold(browser, base):
     took = pg.locator("[data-took]")
     await took.click()
     await expect(pg, (".step-detail", "height", 150), (".step-detail", "opacity", 100))
+    # A process group opens like a tool row.
+    await pg.locator("main [data-group]").first.click()
+    await expect(pg, (".step-detail", "height", 150), (".step-detail", "opacity", 100))
     tool = pg.locator('[data-step="s01/0/0"]')
     await tool.focus()
     await pg.keyboard.press("Enter")
@@ -62,6 +65,7 @@ async def fold(browser, base):
     await still(pg)
     await pg.locator("[data-took]").last.click()
     await still(pg)
+    await open_groups(pg)
     think = pg.locator("button[data-think]").first
     await think.focus()
     await pg.keyboard.press("Space")

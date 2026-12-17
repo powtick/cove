@@ -1,12 +1,14 @@
 import CoveKit
 import SwiftUI
 
-/// A turn's steps, folded behind “Worked for 2m 14s ›” once the turn ends (`components.md` §6); the running turn
-/// lists them one by one in real chronological order without merging.
+/// A turn's process run, folded behind “Worked for 2m 14s ›” once the turn ends (`components.md` §6). Commentary
+/// stands alone; the tool calls and thinking between two commentaries draw as one process group line.
 struct TurnStepsView: View {
     let turnID: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let steps: [TurnStep]
+    @Environment(\.prepareStepToggle) private var prepareToggle
+    @Environment(BackgroundModel.self) private var background: BackgroundModel?
+    let blocks: [TurnBlock]
     let showsDuration: Bool
     let isLive: Bool
     let durationSeconds: Double?
@@ -15,91 +17,157 @@ struct TurnStepsView: View {
     let onOpenToolReader: (TimelineToolCall) -> Void
     let onOpenSession: (String) -> Void
 
-    private var isTurnExpanded: Bool {
-        isLive || durationSeconds == nil || expandedTurns.contains(turnID)
-    }
-
-    private var visibleSteps: [TurnStep] {
-        isTurnExpanded ? steps : steps.filter(\.staysVisible)
-    }
-
     var body: some View {
+        // Rows capture these locals, never `self`: SwiftUI compares what every row's closures capture on each update, and
+        // a captured view would bring the whole run with it (O(rows × steps) per streamed event in a long turn).
+        let isTurnExpanded = isLive || durationSeconds == nil || expandedTurns.contains(turnID)
+        let row = StepRowContext(
+            isLive: isLive, expanded: expandedSteps, background: background,
+            toggle: Self.toggler($expandedSteps, prepare: prepareToggle, reduceMotion: reduceMotion),
+            openTool: onOpenToolReader, openSession: onOpenSession)
+        let toggleTurn = Self.toggler($expandedTurns, prepare: prepareToggle, reduceMotion: reduceMotion)
+        let turnID = turnID
+        let visible = isTurnExpanded ? blocks : blocks.filter(\.staysVisible)
+        let firstID = blocks.first?.id
+        let lastID = blocks.last?.id
+        let flushTop = !showsDuration || isLive
         VStack(alignment: .leading, spacing: 0) {
             if showsDuration, !isLive, let duration = durationSeconds {
                 StepRowButton(isExpanded: isTurnExpanded) {
-                    toggle(turnID, in: &expandedTurns)
+                    toggleTurn(turnID)
                 } label: {
                     Text(String(localized: "Worked for \(CoveCopy.duration(seconds: duration))"))
                         .foregroundStyle(CoveTheme.Colors.text3)
                 }
             }
 
-            ForEach(visibleSteps) { step in
-                switch step {
-                case .commentary(_, let text, let streaming):
-                    if !text.isEmpty {
-                        ChatMarkdownView(markdown: text, streaming: streaming)
-                            .padding(
-                                .top, step.id == steps.first?.id && (!showsDuration || isLive) ? 0 : CoveTheme.Space.s2
-                            )
-                            .padding(.bottom, step.id == steps.last?.id ? 0 : CoveTheme.Space.s2)
-                    }
-                case .created(let row):
-                    Button {
-                        onOpenSession(row.peer.id)
-                    } label: {
-                        HStack(spacing: CoveTheme.Space.s1) {
-                            Image(systemName: "arrow.turn.down.right")
-                            Text("Created \(row.peer.title)")
-                                .foregroundStyle(CoveTheme.Colors.text)
-                            Text(verbatim: "· \(row.agent) · \(row.device)")
-                        }
-                        .foregroundStyle(CoveTheme.Colors.text2)
-                        .font(CoveTheme.Typography.subheadline)
-                        .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.cove)
-                case .tool(let call):
-                    tool(call)
-                case .thinking(let id, let text, let isSummary, let durationMs, let streaming, let startedAtISO):
-                    ThinkingStepView(
-                        text: text,
-                        isSummary: isSummary,
-                        durationMs: durationMs,
-                        isStreaming: streaming,
-                        isRunning: isLive && durationMs == nil,
-                        startedAtISO: startedAtISO,
-                        isExpanded: expandedSteps.contains(id),
-                        onToggle: { toggle(id, in: &expandedSteps) }
-                    )
-                }
+            ForEach(visible) { block in
+                TurnBlockView(
+                    block: block, row: row,
+                    topPadding: block.id == firstID && flushTop ? 0 : CoveTheme.Space.s2,
+                    bottomPadding: block.id == lastID ? 0 : CoveTheme.Space.s2)
             }
         }
     }
 
-    @Environment(BackgroundModel.self) private var background: BackgroundModel?
-
-    @ViewBuilder
-    private func tool(_ call: TimelineToolCall) -> some View {
-        if let background, let id = call.backgroundID, let entry = background.work[id] {
-            BackgroundRow(entry: entry, inList: false)
-        } else {
-            ToolStepRowView(
-                step: call, isExpanded: expandedSteps.contains(call.id),
-                onToggle: { toggle(call.id, in: &expandedSteps) },
-                onOpenToolReader: { onOpenToolReader(call) }, onOpenSession: onOpenSession)
+    private static func toggler(
+        _ set: Binding<Set<String>>, prepare: PrepareStepToggle, reduceMotion: Bool
+    ) -> (String) -> Void {
+        { id in
+            let closing = set.wrappedValue.contains(id)
+            prepare.perform(closing)
+            // motion: Tool row, thinking expanding / collapsing
+            withAnimation(
+                reduceMotion ? nil : .smooth(duration: closing ? CoveTheme.Motion.quick : CoveTheme.Motion.fast)
+            ) {
+                if closing { set.wrappedValue.remove(id) } else { set.wrappedValue.insert(id) }
+            }
         }
     }
+}
 
-    @Environment(\.prepareStepToggle) private var prepareToggle
-    private func toggle(_ id: String, in set: inout Set<String>) {
-        let closing = set.contains(id)
-        prepareToggle.perform(closing)
-        // motion: Tool row, thinking expanding / collapsing
-        withAnimation(reduceMotion ? nil : .smooth(duration: closing ? CoveTheme.Motion.quick : CoveTheme.Motion.fast))
-        {
-            if closing { set.remove(id) } else { set.insert(id) }
+/// What a step row needs from its turn, passed by value so no row holds the run's other steps.
+private struct StepRowContext {
+    let isLive: Bool
+    let expanded: Set<String>
+    let background: BackgroundModel?
+    let toggle: (String) -> Void
+    let openTool: (TimelineToolCall) -> Void
+    let openSession: (String) -> Void
+}
+
+/// One block of a run: a standalone step, or a process group whose steps are built only while it is open.
+private struct TurnBlockView: View {
+    let block: TurnBlock
+    let row: StepRowContext
+    let topPadding: CGFloat
+    let bottomPadding: CGFloat
+
+    var body: some View {
+        let row = self.row
+        switch block {
+        case .step(let step):
+            TurnStepView(step: step, row: row, topPadding: topPadding, bottomPadding: bottomPadding)
+        case .group(let group):
+            let isOpen = row.expanded.contains(group.id)
+            let toggle = row.toggle
+            let id = group.id
+            VStack(alignment: .leading, spacing: 0) {
+                ProcessGroupRow(
+                    summary: group.summary, isCurrent: row.isLive && group.isLast, isExpanded: isOpen,
+                    onToggle: { toggle(id) })
+                if isOpen {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(group.steps) { step in
+                            TurnStepView(step: step, row: row, topPadding: 0, bottomPadding: 0)
+                        }
+                    }
+                    .padding(.leading, CoveTheme.Space.s2)
+                    // motion: Tool row, thinking expanding / collapsing
+                    .transition(.opacity)
+                }
+            }
+        }
+    }
+}
+
+/// One step on its own line: commentary, a creation, a tool call or thinking.
+private struct TurnStepView: View {
+    let step: TurnStep
+    let row: StepRowContext
+    let topPadding: CGFloat
+    let bottomPadding: CGFloat
+
+    var body: some View {
+        let row = self.row
+        switch step {
+        case .commentary(_, let text, let streaming):
+            if !text.isEmpty {
+                ChatMarkdownView(markdown: text, streaming: streaming)
+                    .padding(.top, topPadding)
+                    .padding(.bottom, bottomPadding)
+            }
+        case .created(let created):
+            let open = row.openSession
+            let peerID = created.peer.id
+            Button {
+                open(peerID)
+            } label: {
+                HStack(spacing: CoveTheme.Space.s1) {
+                    Image(systemName: "arrow.turn.down.right")
+                    Text("Created \(created.peer.title)")
+                        .foregroundStyle(CoveTheme.Colors.text)
+                    Text(verbatim: "· \(created.agent) · \(created.device)")
+                }
+                .foregroundStyle(CoveTheme.Colors.text2)
+                .font(CoveTheme.Typography.subheadline)
+                .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.cove)
+        case .tool(let call):
+            if let background = row.background, let id = call.backgroundID, let entry = background.work[id] {
+                BackgroundRow(entry: entry, inList: false)
+            } else {
+                let toggle = row.toggle
+                let openTool = row.openTool
+                ToolStepRowView(
+                    step: call, isExpanded: row.expanded.contains(call.id),
+                    onToggle: { toggle(call.id) },
+                    onOpenToolReader: { openTool(call) }, onOpenSession: row.openSession)
+            }
+        case .thinking(let id, let text, let isSummary, let durationMs, let streaming, let startedAtISO):
+            let toggle = row.toggle
+            ThinkingStepView(
+                text: text,
+                isSummary: isSummary,
+                durationMs: durationMs,
+                isStreaming: streaming,
+                isRunning: row.isLive && durationMs == nil,
+                startedAtISO: startedAtISO,
+                isExpanded: row.expanded.contains(id),
+                onToggle: { toggle(id) }
+            )
         }
     }
 }
@@ -174,27 +242,9 @@ struct ThinkingStepView: View {
                         .frame(minHeight: CoveTheme.Size.hit)
                 }
             } else {
-                StepRowButton(isExpanded: isExpanded, action: onToggle) {
-                    HStack(spacing: CoveTheme.Space.s1) {
-                        Image(systemName: "brain")
-                            .foregroundStyle(CoveTheme.Colors.text3)
-                            .frame(width: CoveTheme.Size.icon)
-                        if isRunning {
-                            Text(title).coveShimmer()
-                        } else {
-                            Text(title).foregroundStyle(CoveTheme.Colors.text3)
-                        }
-                        Spacer(minLength: CoveTheme.Space.tight)
-                        if isRunning, let since = startedAtISO {
-                            TimelineView(.periodic(from: .now, by: 1)) { context in
-                                Text(TimeFormatter.runTimer(sinceISO: since, now: context.date))
-                                    .font(CoveTheme.Typography.footnote)
-                                    .monospacedDigit()
-                                    .foregroundStyle(CoveTheme.Colors.text3)
-                            }
-                        }
-                    }
-                }
+                // The label is built here so the button's closure holds only it, not this view's text.
+                let label = ThinkingLabel(title: title, isRunning: isRunning, startedAtISO: startedAtISO)
+                StepRowButton(isExpanded: isExpanded, action: onToggle) { label }
             }
             if !isSummary && isExpanded && !text.isEmpty {
                 ChatMarkdownView(markdown: text, streaming: isStreaming, tier: .thinking)
@@ -211,9 +261,43 @@ struct ThinkingStepView: View {
         }
     }
 
-    private var title: String {
-        guard let durationMs else { return isRunning ? String(localized: "Thinking") : String(localized: "Thought") }
-        return String(localized: "Thought for \(CoveCopy.duration(seconds: Double(durationMs) / 1000))")
+    private var title: String { CoveCopy.thinking(durationMs: durationMs, isRunning: isRunning) }
+}
+
+private struct ThinkingLabel: View {
+    let title: String
+    let isRunning: Bool
+    let startedAtISO: String?
+
+    var body: some View {
+        HStack(spacing: CoveTheme.Space.s1) {
+            Image(systemName: "brain")
+                .foregroundStyle(CoveTheme.Colors.text3)
+                .frame(width: CoveTheme.Size.icon)
+            if isRunning {
+                Text(title).coveShimmer()
+            } else {
+                Text(title).foregroundStyle(CoveTheme.Colors.text3)
+            }
+            Spacer(minLength: CoveTheme.Space.tight)
+            if isRunning, let since = startedAtISO {
+                RunTimer(sinceISO: since)
+            }
+        }
+    }
+}
+
+/// A running step's elapsed time, ticking every second.
+struct RunTimer: View {
+    let sinceISO: String
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text(TimeFormatter.runTimer(sinceISO: sinceISO, now: context.date))
+                .font(CoveTheme.Typography.footnote)
+                .monospacedDigit()
+                .foregroundStyle(CoveTheme.Colors.text3)
+        }
     }
 }
 
@@ -231,49 +315,21 @@ struct ToolStepRowView: View {
     }
 
     var body: some View {
+        // Closures below hold only these values, not `self` with the call's output.
+        let label = ToolStepLabel(
+            icon: Self.icon(step.kind), title: step.title, isRunning: isRunning, failed: step.status == .failed,
+            waiting: step.waitingForAnswer || step.status == .pending, startedAtISO: step.startedAtISO,
+            added: step.addedCount, removed: step.removedCount, durationMs: step.durationMs)
+        let openTool = onOpenToolReader
+        let openSession = onOpenSession
+        let itemID = step.id
+        let loadDiff: ((TimelineDiff) async throws -> TimelineDiff)? = model.flatMap { model in
+            guard model.canReadItemContent else { return nil }
+            return { try await model.fullDiff($0, itemID: itemID) }
+        }
         VStack(alignment: .leading, spacing: 0) {
-            StepRowButton(isExpanded: isExpanded, action: onToggle) {
-                HStack(spacing: CoveTheme.Space.s1) {
-                    Image(systemName: iconName)
-                        .foregroundStyle(isRunning ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
-                        .frame(width: CoveTheme.Size.icon)
-                        .overlay(alignment: .bottomTrailing) {
-                            if step.status == .failed { ToolStatusDot(dot: .error) }
-                        }
-                        .accessibilityHidden(true)
-                    if isRunning {
-                        Text(step.title)
-                            .truncationMode(.middle)
-                            .coveShimmer()
-                    } else {
-                        Text(step.title)
-                            .foregroundStyle(CoveTheme.Colors.text2)
-                            .truncationMode(.middle)
-                    }
-                    Spacer(minLength: CoveTheme.Space.tight)
-                    if step.waitingForAnswer || step.status == .pending {
-                        Text("Waiting")
-                            .font(CoveTheme.Typography.footnote)
-                            .foregroundStyle(CoveTheme.Colors.text3)
-                    } else if isRunning, let since = step.startedAtISO {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text(TimeFormatter.runTimer(sinceISO: since, now: context.date))
-                                .font(CoveTheme.Typography.footnote)
-                                .monospacedDigit()
-                                .foregroundStyle(CoveTheme.Colors.text3)
-                        }
-                    } else if step.status != .failed && (step.addedCount > 0 || step.removedCount > 0) {
-                        DiffCountsBadge(added: step.addedCount, removed: step.removedCount)
-                    } else if let ms = step.durationMs {
-                        Text(CoveCopy.toolDuration(ms: ms))
-                            .font(CoveTheme.Typography.footnote)
-                            .monospacedDigit()
-                            .foregroundStyle(CoveTheme.Colors.text3)
-                    }
-                }
-            }
-
-            .accessibilityValue(step.status == .failed ? Text("Failed") : Text(verbatim: ""))
+            StepRowButton(isExpanded: isExpanded, action: onToggle) { label }
+                .accessibilityValue(step.status == .failed ? Text("Failed") : Text(verbatim: ""))
 
             if isExpanded && !step.parts.isEmpty {
                 VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
@@ -281,12 +337,9 @@ struct ToolStepRowView: View {
                         ToolPartView(
                             part: part,
                             isFullPage: false,
-                            onOpenFullTool: onOpenToolReader,
-                            onOpenSession: onOpenSession,
-                            loadDiff: model.flatMap { model in
-                                guard model.canReadItemContent else { return nil }
-                                return { try await model.fullDiff($0, itemID: step.id) }
-                            }
+                            onOpenFullTool: openTool,
+                            onOpenSession: openSession,
+                            loadDiff: loadDiff
                         )
                     }
                 }
@@ -298,8 +351,8 @@ struct ToolStepRowView: View {
         }
     }
 
-    private var iconName: String {
-        switch step.kind {
+    static func icon(_ kind: TimelineToolCall.Kind) -> String {
+        switch kind {
         case .read: "doc.text"
         case .edit: "pencil"
         case .write: "doc.badge.plus"
@@ -310,6 +363,54 @@ struct ToolStepRowView: View {
         case .mcp: "powerplug"
         case .task, .todo: "checklist"
         case .other: "wrench"
+        }
+    }
+}
+
+private struct ToolStepLabel: View {
+    let icon: String
+    let title: String
+    let isRunning: Bool
+    let failed: Bool
+    let waiting: Bool
+    let startedAtISO: String?
+    let added: Int
+    let removed: Int
+    let durationMs: Int?
+
+    var body: some View {
+        HStack(spacing: CoveTheme.Space.s1) {
+            Image(systemName: icon)
+                .foregroundStyle(isRunning ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
+                .frame(width: CoveTheme.Size.icon)
+                .overlay(alignment: .bottomTrailing) {
+                    if failed { ToolStatusDot(dot: .error) }
+                }
+                .accessibilityHidden(true)
+            if isRunning {
+                Text(title)
+                    .truncationMode(.middle)
+                    .coveShimmer()
+            } else {
+                Text(title)
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .truncationMode(.middle)
+            }
+            Spacer(minLength: CoveTheme.Space.tight)
+            if waiting {
+                Text("Waiting")
+                    .font(CoveTheme.Typography.footnote)
+                    .foregroundStyle(CoveTheme.Colors.text3)
+            } else if isRunning, let since = startedAtISO {
+                RunTimer(sinceISO: since)
+            } else if !failed && (added > 0 || removed > 0) {
+                DiffCountsBadge(added: added, removed: removed)
+            } else if let durationMs {
+                Text(CoveCopy.toolDuration(ms: durationMs))
+                    .font(CoveTheme.Typography.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(CoveTheme.Colors.text3)
+            }
         }
     }
 }

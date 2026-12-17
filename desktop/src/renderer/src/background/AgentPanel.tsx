@@ -8,7 +8,7 @@ import { PendingCard } from "../detail/Cards";
 import { ComposerBox, SendButton } from "../detail/ComposerBox";
 import { agentDraftKey } from "../detail/drafts";
 import { ErrorCard } from "../detail/ErrorCard";
-import { FoldedSteps, StepList } from "../detail/ToolSteps";
+import { FoldedSteps, StepList } from "../detail/ProcessBlocks";
 import { FirstMessage } from "../detail/YourMessage";
 import { useT } from "../i18n";
 import { Markdown } from "../md/Markdown";

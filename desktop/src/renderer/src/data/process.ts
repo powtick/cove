@@ -1,6 +1,8 @@
-// Process items in chronological order. Every tool call keeps its own row; running calls update in place.
+// Process items in chronological order: the tool calls and thinking between two standalone items form a process group
+// (components §6); running calls update in place.
 import type { Item, SessionSnapshot, SessionStatus } from "@agent-bridge/protocol";
 import { interactionOpen, knownItemBody } from "@agent-bridge/protocol";
+import type { Translate } from "@design/strings/format.js";
 import { agentOf } from "../../../shared/agents";
 import type { ProcessItem, Step, Transcript } from "../conversation";
 import { awaitingPrompt, type Launch } from "./launch";
@@ -29,6 +31,110 @@ export function sections(steps: readonly ProcessItem[]): ProcessSection[] {
     section.rows.push({ at, step });
   }
   return result;
+}
+
+export type GroupCategory = "read" | "edit" | "run" | "search" | "fetch" | "tool";
+export type GroupCount = { category: GroupCategory; n: number };
+/** Calls by category in the order each first appeared, and thoughts counted apart. */
+export type Tally = { counts: GroupCount[]; thoughts: number };
+/** A process group's line (components §6 Process group): every step's tally, and the latest step with the ones before it. */
+export type GroupSummary = { all: Tally; beforeCurrent: Tally; current: Step };
+
+/** A run of process items as drawn: a standalone item, or the tool calls and thinking between two standalone items. */
+export type ProcessBlock = { kind: "item"; row: ProcessRow } | { kind: "group"; rows: { at: number; step: Step }[]; summary: GroupSummary };
+
+/** Tool calls and thinking join a group; commentary, creations, background work and still-actionable calls stand alone. */
+const joinsGroup = (item: ProcessItem): item is Step => item.tool !== "commentary" && item.tool !== "create" && !item.background && !pinnedStep(item);
+
+/** The ABP kind decides the category; samples without one fall back to how the step is drawn. */
+function categoryOf(step: Step): GroupCategory {
+  if (step.tool === "mcp") return "tool";
+  switch (step.kind ?? step.tool) {
+    case "read":
+      return "read";
+    case "edit":
+    case "delete":
+    case "move":
+    case "write":
+      return "edit";
+    case "execute":
+    case "run":
+      return "run";
+    case "search":
+    case "web_search":
+      return "search";
+    case "fetch":
+      return "fetch";
+    default:
+      return "tool";
+  }
+}
+
+function tally(steps: readonly Step[]): Tally {
+  const counts: GroupCount[] = [];
+  let thoughts = 0;
+  for (const step of steps) {
+    if (step.tool === "think") {
+      thoughts++;
+      continue;
+    }
+    const category = categoryOf(step);
+    const count = counts.find((c) => c.category === category);
+    if (count) count.n++;
+    else counts.push({ category, n: 1 });
+  }
+  return { counts, thoughts };
+}
+
+/** Split a fold's items at each standalone item. A single tool call between two of them keeps its own row. */
+export function blocksOf(rows: readonly ProcessRow[]): ProcessBlock[] {
+  const blocks: ProcessBlock[] = [];
+  let pending: { at: number; step: Step }[] = [];
+  const flush = () => {
+    const [first] = pending;
+    if (!first) return;
+    if (pending.length === 1 && first.step.tool !== "think") blocks.push({ kind: "item", row: first });
+    else {
+      const steps = pending.map((r) => r.step);
+      blocks.push({ kind: "group", rows: pending, summary: { all: tally(steps), beforeCurrent: tally(steps.slice(0, -1)), current: steps.at(-1) ?? first.step } });
+    }
+    pending = [];
+  };
+  for (const row of rows) {
+    if (joinsGroup(row.step)) pending.push({ at: row.at, step: row.step });
+    else {
+      flush();
+      blocks.push({ kind: "item", row });
+    }
+  }
+  flush();
+  return blocks;
+}
+
+const GROUP_KEY: Record<GroupCategory, [many: string, one: string]> = {
+  read: ["process.group.read", "process.group.readOne"],
+  edit: ["process.group.edit", "process.group.editOne"],
+  run: ["process.group.run", "process.group.runOne"],
+  search: ["process.group.search", "process.group.searchOne"],
+  fetch: ["process.group.fetch", "process.group.fetchOne"],
+  tool: ["process.group.tool", "process.group.toolOne"],
+};
+
+/** “read 5 files, ran 2 commands, thought 3 times”, lower case: a line that starts with it capitalizes it. */
+export function groupCounts(t: Translate, tally: Tally): string {
+  const parts = tally.counts.map(({ category, n }) => {
+    const [many, one] = GROUP_KEY[category];
+    return n === 1 ? t(one) : t(many, { n });
+  });
+  if (tally.thoughts) parts.push(tally.thoughts === 1 ? t("process.group.thoughtOne") : t("process.group.thought", { n: tally.thoughts }));
+  return parts.join(t("process.group.sep"));
+}
+
+export const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+export function stepFailure(t: Translate, title: string, step: Step): string {
+  const reason = step.error?.split("\n").find((line) => line.trim()) ?? (step.exit ? t("tool.exit", { code: step.exit }) : undefined);
+  return reason ? t("process.group.failedWith", { title, reason }) : t("process.group.failed", { title });
 }
 
 /** An interaction can point at an item id or call id, or the tool can point at the interaction. */
