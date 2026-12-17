@@ -1,5 +1,6 @@
 """Background list updates, open details after completion, and single-stop refusals."""
 from desktop_background import ENTRY, POP, ROWS, click, error_details, ids, key, receive, sample, snapshot
+from harness import open_groups
 
 
 async def updates(browser, base):
@@ -24,6 +25,7 @@ async def updates(browser, base):
         assert not await p.locator("button[data-bg-wake]").count()
         assert "bun test exited" in await p.locator("[data-bg-wake]").inner_text()
         await click(p, "[data-took]")
+        await open_groups(p)
         assert not await p.locator('[data-bg-tool="failed"]').count()
         assert await p.locator("[data-step]").count()
 

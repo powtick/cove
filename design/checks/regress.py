@@ -30,6 +30,7 @@ import desktop_background
 import desktop_background_states
 import desktop_error_place
 import desktop_stream_v9
+import desktop_process_groups
 import desktop_close_wait
 import desktop_surfaces
 import desktop_process
@@ -42,7 +43,7 @@ import project_tree
 import models
 import quality
 import row_contrast
-from harness import ST, PNG, model_menu, choose_model, appeared, freeze_clock, open_desktop, OVERSIZE_FILES, ROOT, desktop_server, settled, still, written
+from harness import ST, PNG, model_menu, choose_model, appeared, freeze_clock, open_desktop, open_groups, OVERSIZE_FILES, ROOT, desktop_server, settled, still, written
 from playwright.async_api import async_playwright
 from playwright.async_api import expect as expect_ui
 
@@ -1548,6 +1549,7 @@ async def desktop(browser, base: str) -> None:
     await settled(pg)
     for fold in await pg.locator("main button[aria-expanded=false]:has-text('用时')").all():
         await fold.click()
+    await open_groups(pg)
     await pg.locator("[data-step='s01/0/4']").click()
     await settled(pg)
     nums = await pg.evaluate("[...document.querySelector(\"[data-detail='s01/0/4'] .diff-scroll\").children].slice(0, 6).map(r => r.children[0].textContent)")
@@ -1657,6 +1659,7 @@ async def desktop(browser, base: str) -> None:
             if await fold.count() == 0:
                 break
             await fold.first.click()
+        await open_groups(pg)
 
     async def expand(key: str) -> str:
         row = pg.locator(f"[data-step='{key}']")
@@ -2617,6 +2620,7 @@ async def desktop(browser, base: str) -> None:
         await settled(pg)
         await pg.evaluate("[...document.querySelectorAll('main button[aria-expanded=false]')].filter((b) => b.textContent.includes('用时')).forEach((b) => b.click())")
         await settled(pg)
+        await open_groups(pg)
         await pg.evaluate("document.querySelector(\"main [data-created='s15']\")?.scrollIntoView({ block: 'center' })")
         await still(pg)
         top = await pg.evaluate(view_top, created_sel)
@@ -2717,6 +2721,7 @@ async def desktop(browser, base: str) -> None:
     await pg.evaluate(f"{st}.openSession('s04')")
     await pg.locator("main [data-turn='1']").get_by_role("button", name=re.compile("用时")).click()
     await settled(pg)
+    await open_groups(pg)
     summary = pg.locator("main [data-think]").first
     await summary.click()
     thought = await pg.locator("main [data-think]").evaluate_all("""els => els.map(e => [
@@ -3295,6 +3300,7 @@ CASES = {
     **desktop_background_states.CASES,
     **desktop_error_place.CASES,
     **desktop_stream_v9.CASES,
+    **desktop_process_groups.CASES,
     **desktop_close_wait.CASES,
     "D62": ("clicking a 实验室 session's notification in the 工坊 hub drawer switches to 实验室 and opens s14 only once", notice_domain),
     **desktop_surfaces.CASES,
@@ -3318,7 +3324,7 @@ CASES = {
     "D130": ("cards and the composer get their shadow by focus, form fields are outlined only when focused, spacing 4 and 16", desktop_layout.cards),
     "D137": ("at 400, 360, 680 and 1280 wide the session's body and bottom area align left and right, the conversation doesn't scroll horizontally", desktop_layout.column),
     "D138": ("the rewind and fork preview line leaves the turn gap of 40, the copy button not covering the preview line on hover or keyboard focus", desktop_layout.preview),
-    "D131": ("consecutive reads are broken by process messages, failures and permission waits sit on their own, expanding keeps the detail, the current step written once", desktop_process.process),
+    "D131": ("tool calls between process messages fold into closed process groups that open to them in order, failures fold with the turn and carry their dot only on their own row, permission waits sit on their own, the current step written once", desktop_process.process),
     "D132": ("Worked for, tools and thinking expand and collapse without shifting, switching directly with Reduce Motion", desktop_motion.fold),
     "D133": ("the two-width sidebar, menus, dialogs and scrim, and the round back-to-bottom button all enter and leave in their set durations", desktop_motion.panels),
     "D134": ("the bottom card answering elsewhere, appearing, erroring and the two halves of the narrow strip all move; typing and Reduce Motion don't", desktop_motion.bottom),

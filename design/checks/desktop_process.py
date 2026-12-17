@@ -1,6 +1,7 @@
-"""Every tool call keeps its own chronological row; failed tools fold with the turn and only actionable items stay pinned."""
+"""Tool calls between two commentaries draw as one process group that opens to them in order; failed tools fold with
+the turn, only their own row carries the dot, and only actionable items stay pinned."""
 
-from harness import open_desktop, still
+from harness import open_desktop, open_groups, still
 from projects import ST
 
 
@@ -16,6 +17,12 @@ async def process(browser, base):
     took = pg.locator("[data-took]")
     await took.click()
     await still(pg)
+    # Closed groups build none of their rows: only the commentary between them and the pinned card show.
+    assert await rows.evaluate_all(text) == ["文档里的权限说明一致。我再核对入口和配置。", *pinned], await rows.evaluate_all(text)
+    groups = pg.locator("[data-turn] [data-group]")
+    assert await groups.count() == 2
+    assert not await groups.locator("[data-bg-dot]").count()
+    await open_groups(pg)
     order = await rows.evaluate_all(text)
     expected = [
         "读取 api.md",

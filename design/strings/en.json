@@ -933,7 +933,26 @@
   },
   "process": {
     "failed": "Failed",
-    "waiting": "Waiting"
+    "waiting": "Waiting",
+    "group": {
+      "read": "read {n} files",
+      "readOne": "read 1 file",
+      "edit": "edited {n} files",
+      "editOne": "edited 1 file",
+      "run": "ran {n} commands",
+      "runOne": "ran 1 command",
+      "search": "searched {n} times",
+      "searchOne": "searched once",
+      "fetch": "opened {n} pages",
+      "fetchOne": "opened 1 page",
+      "tool": "used {n} tools",
+      "toolOne": "used 1 tool",
+      "thought": "thought {n} times",
+      "thoughtOne": "thought once",
+      "sep": ", ",
+      "failed": "{title} failed",
+      "failedWith": "{title} failed: {reason}"
+    }
   },
   "steps": {
     "title": "Steps",

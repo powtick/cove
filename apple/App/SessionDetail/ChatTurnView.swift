@@ -39,6 +39,9 @@ struct ChatTurnView: View {
     }
 
     var body: some View {
+        // Closures handed to rows use these copies, not `self`, which would bring the turn's items with them.
+        let openReader = onOpenReader
+        let openSession = onOpenSession
         VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
             let steps = stepCache.groups(for: turn)
             let firstStepID = steps.firstID
@@ -53,22 +56,21 @@ struct ChatTurnView: View {
                             .bottom, item.id == turn.items.last?.id ? 0 : CoveTheme.Size.replyGap - CoveTheme.Space.s2)
 
                 case .created, .toolCall, .reasoning, .commentary:
-                    if let group = steps.groups[item.id],
+                    if let blocks = steps.blocks[item.id],
                         item.id == firstStepID || live || turn.durationSeconds == nil
-                            || expandedTurns.contains(turn.id) || group.contains(where: \.staysVisible)
+                            || expandedTurns.contains(turn.id) || blocks.contains(where: \.staysVisible)
                     {
                         TurnStepsView(
                             turnID: turn.id,
-                            steps: group,
+                            blocks: blocks,
+                            activity: turn.activity,
                             showsDuration: item.id == firstStepID,
                             isLive: live,
                             durationSeconds: turn.durationSeconds,
                             expandedTurns: $expandedTurns,
                             expandedSteps: $expandedSteps,
-                            onOpenToolReader: { step in
-                                onOpenReader(.tool(step: step))
-                            },
-                            onOpenSession: onOpenSession
+                            onOpenToolReader: { openReader(.tool(step: $0)) },
+                            onOpenSession: openSession
                         )
                     }
 
@@ -149,6 +151,7 @@ struct ChatTurnView: View {
     private func asyncFooterView(_ message: TimelineAsyncMessage) -> some View {
         let state = asyncReplyState(message)
         let hasQuestions = !message.questions.isEmpty
+        let dismissed = isAsyncDismissed(message.itemID)
         if let state {
             HStack(spacing: CoveTheme.Space.tight) {
                 Image(
@@ -170,9 +173,9 @@ struct ChatTurnView: View {
             }
             .foregroundStyle(CoveTheme.Colors.text3)
         }
-        if state?.allowsReply != false, !hasQuestions, let onReplyAsync {
+        if state?.allowsReply != false, !hasQuestions, let reply = onReplyAsync {
             Button {
-                onReplyAsync(message)
+                reply(message)
             } label: {
                 Label("Reply", systemImage: "arrowshape.turn.up.left")
                     .font(CoveTheme.Typography.footnoteMedium)
@@ -181,9 +184,10 @@ struct ChatTurnView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.cove)
-        } else if state?.allowsReply != false, hasQuestions, isAsyncDismissed(message.itemID), let onReopenAsync {
+        } else if state?.allowsReply != false, hasQuestions, dismissed, let reopen = onReopenAsync {
+            let itemID = message.itemID
             Button {
-                onReopenAsync(message.itemID)
+                reopen(itemID)
             } label: {
                 Label("Answer", systemImage: "arrowshape.turn.up.left")
                     .font(CoveTheme.Typography.footnoteMedium)
@@ -203,6 +207,8 @@ struct ChatTurnView: View {
         timestampISO: String
     ) -> some View {
         let clock = TimeFormatter.clockTime(iso: timestampISO)
+        let openSession = onOpenSession
+        let openTask = onOpenTask
         switch origin {
         case .agent(let sessionID, let label):
             VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
@@ -211,7 +217,7 @@ struct ChatTurnView: View {
                         .font(CoveTheme.Typography.footnote)
                     if let sessionID {
                         Button(label ?? sessionID) {
-                            onOpenSession(sessionID)
+                            openSession(sessionID)
                         }
                         .font(CoveTheme.Typography.footnoteMedium)
                         .frame(minHeight: CoveTheme.Size.hit)
@@ -250,7 +256,7 @@ struct ChatTurnView: View {
             VStack(alignment: .trailing, spacing: CoveTheme.Space.tight) {
                 if case .task(let taskID, let name) = origin {
                     Button {
-                        onOpenTask(taskID)
+                        openTask(taskID)
                     } label: {
                         Label(
                             String(localized: "Scheduled task \"\(name ?? taskID)\""),
@@ -299,6 +305,8 @@ struct ChatTurnView: View {
         } else {
             let toc = MarkdownOutline.tableOfContents(markdown)
             let showAll = expandedPlanTOCs.contains(id)
+            let tocs = $expandedPlanTOCs
+            let openReader = onOpenReader
             let visibleTOC = showAll ? toc : Array(toc.prefix(6))
 
             VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
@@ -327,9 +335,9 @@ struct ChatTurnView: View {
                     if toc.count > 6 {
                         Button {
                             if showAll {
-                                expandedPlanTOCs.remove(id)
+                                tocs.wrappedValue.remove(id)
                             } else {
-                                expandedPlanTOCs.insert(id)
+                                tocs.wrappedValue.insert(id)
                             }
                         } label: {
                             Text(
@@ -344,7 +352,7 @@ struct ChatTurnView: View {
                     }
                     Spacer()
                     Button {
-                        onOpenReader(.plan(title: title, markdown: markdown))
+                        openReader(.plan(title: title, markdown: markdown))
                     } label: {
                         HStack(spacing: CoveTheme.Space.tight) {
                             Text("Read in full")

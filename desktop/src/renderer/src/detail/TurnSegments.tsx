@@ -12,6 +12,7 @@ import { Icon } from "../ui/Icon";
 import { Presence } from "../ui/Presence";
 import { BlockView } from "./Blocks";
 import { Letter } from "./Peers";
+import { ProcessBlocks } from "./ProcessBlocks";
 import { FoldToggle, ProcessItemView, stepKeyOf } from "./ToolSteps";
 import { YourMessage } from "./YourMessage";
 
@@ -155,6 +156,7 @@ export function SegmentView({
   index,
   turn,
   turnIds,
+  current,
   canFold,
   foldKey,
   foldOpen,
@@ -170,6 +172,8 @@ export function SegmentView({
   index: number;
   turn: Turn;
   turnIds: readonly string[] | undefined;
+  /** This segment ends a running turn, so its last process group shows the current step. */
+  current: boolean;
   canFold: boolean;
   foldKey: string;
   foldOpen: boolean;
@@ -182,7 +186,7 @@ export function SegmentView({
 }) {
   const id = session.id;
   if (seg.kind === "fold") {
-    const rows = seg.items.map(({ at, item }) => <ProcessItemView key={stepKeyOf(id, index, turn, item, at)} id={id} index={index} turn={turn} step={item} at={at} />);
+    const rows = <ProcessBlocks id={id} index={index} turn={turn} rows={seg.items.map(({ at, item }) => ({ at, step: item }))} live={current} />;
     if (!canFold) return <div className="flex flex-col">{rows}</div>;
     return (
       <div className="flex flex-col">

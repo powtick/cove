@@ -110,6 +110,16 @@ async def still(page) -> None:
     await page.wait_for_function(ANIMATIONS_DONE)
 
 
+async def open_groups(page) -> None:
+    """Open every closed process group on screen: their rows are built only while open (components §6 Process group)."""
+    closed = page.locator("main [data-group][aria-expanded=false]")
+    for _ in range(50):
+        if not await closed.count():
+            return
+        await closed.first.click()
+        await still(page)
+
+
 # A region whose text is the same in two consecutive frames and not empty: whoever was writing into it
 # (xterm.js renders the output it was handed in chunks of its own) has stopped.
 TEXT_SETTLED = """async (selector) => {
