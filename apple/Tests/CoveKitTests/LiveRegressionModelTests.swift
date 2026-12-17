@@ -206,9 +206,9 @@ struct LiveRegressionModelTests {
         ]
         #expect(project(snapshot).canResumeFirstQueuedInput)
 
-        // A delivery pause is resolved by retrying its message, never from the queue.
+        // A final failure with no retryable input leaves the queue itself available to resume.
         let reasons: [(QueuePaused.Reason, SessionQueuePause)] = [
-            (.sendFailed, .awaitsResend), (.deliveryUnknown, .awaitsResend), (.restarted, .paused),
+            (.sendFailed, .paused), (.deliveryUnknown, .awaitsResend), (.restarted, .paused),
             (.exited, .paused), (.init(rawValue: "_later"), .paused),
         ]
         for (reason, said) in reasons {

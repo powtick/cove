@@ -46,8 +46,8 @@ struct ComposerTopRows: View {
             .accessibilityHidden(true)
     }
 
-    private var canEditQueue: Bool {
-        model.header.canComposePrompt && model.visibleComposerBlock == nil && model.header.capabilities.canEditQueue
+    private var canManageQueue: Bool {
+        model.header.canComposePrompt && model.visibleComposerBlock == nil && model.header.capabilities.canResumeQueue
     }
 
     private func goalRow(_ goal: String) -> some View {
@@ -81,7 +81,7 @@ struct ComposerTopRows: View {
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
-            if canEditQueue {
+            if canManageQueue {
                 if model.canResumeFirstQueuedInput && item.id == model.queuedInputs.first?.id && !model.awaitingResend {
                     smallButton("Send") {
                         Task {
@@ -91,7 +91,7 @@ struct ComposerTopRows: View {
                         }
                     }
                     .disabled(resuming)
-                } else if item.canSteer && !model.awaitingResend {
+                } else if model.header.capabilities.canEditQueue && item.canSteer && !model.awaitingResend {
                     smallButton("Steer Now") {
                         Task { await model.steerQueuedInput(id: item.id) }
                     }
@@ -110,7 +110,7 @@ struct ComposerTopRows: View {
         .font(CoveTheme.Typography.subheadline)
         .foregroundStyle(CoveTheme.Colors.text2)
         .padding(.leading, CoveTheme.Space.s2)
-        .padding(.trailing, canEditQueue ? 0 : CoveTheme.Space.tight)
+        .padding(.trailing, canManageQueue ? 0 : CoveTheme.Space.tight)
         .frame(minHeight: CoveTheme.Size.hit)
     }
 

@@ -110,7 +110,7 @@ extension SessionDetailModel {
 
     public func canResend(_ message: SendingMessageProjection) -> Bool {
         guard header.canSendPrompt, !isSending, message.failure != nil else { return false }
-        if message.retryRevision != nil { return header.capabilities.canEditQueue }
+        if message.retryRevision != nil { return header.capabilities.canResumeQueue }
         return unsent[message.id]?.retry != nil && header.queuePause != .awaitsResend
     }
 
@@ -329,7 +329,7 @@ extension SessionDetailModel {
 
         do {
             let receipt: InputReceipt
-            if header.isWorking && header.capabilities.canSteer {
+            if header.isWorking && header.capabilities.canSteer && header.queuePause == nil {
                 do {
                     receipt = try await client.callABP(steerCommand)
                 } catch {

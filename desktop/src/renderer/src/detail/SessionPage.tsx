@@ -179,6 +179,11 @@ function isTurnStopped(transcript: Transcript, session: Session, problem: Proble
   return !problem && attentionOf(session) === "error" && lastBlock !== undefined && "error" in lastBlock;
 }
 
+// A paused queue accepts prompts but refuses steering, including retries of a failed steer.
+function asyncReplyCaps(timeline: ReturnType<typeof useTimeline>) {
+  return timeline?.queuePaused ? { ...timeline.caps, steer: false } : timeline?.caps;
+}
+
 function SessionBottom({
   toEnd,
   found,
@@ -231,7 +236,7 @@ function SessionBottom({
         hasBlockingCard={Boolean(card)}
         canCompose={!problem && timeline?.promptBlocked === undefined}
         working={work ? work.state.activity === "working" : session.phase === "running"}
-        caps={timeline?.caps}
+        caps={asyncReplyCaps(timeline)}
       />
       <StepChecklist key={session.id} checklist={transcript.steps} hasCard={Boolean(card)} />
       <div className="composer-block flex shrink-0 flex-col rounded-composer bg-surface">

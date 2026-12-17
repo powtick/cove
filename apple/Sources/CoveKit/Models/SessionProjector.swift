@@ -209,6 +209,7 @@ public enum SessionProjector {
         let capabilities = SessionCapabilitiesSummary(
             hasChat: hasChat,
             promptRestriction: promptRestriction,
+            canResumeQueue: caps["session.queue@1"] != nil,
             canEditQueue: caps["session.queue_edit@1"] != nil,
             canSteer: caps["session.steering@1"] != nil,
             canRewind: caps["session.rewind@1"] != nil,
@@ -267,7 +268,7 @@ public enum SessionProjector {
             errorName: sessionState?.error?.name,
             errorMessage: sessionState?.error?.message,
             goalText: abpSession?.activeGoalText,
-            queuePause: queuePause(abpSession?.queuePaused),
+            queuePause: queuePause(abpSession?.queuePaused, inputs: snapshot?.inputs ?? []),
             configOptions: configOptions,
             slashCommands: slashCommands,
             capabilities: capabilities,
@@ -275,11 +276,17 @@ public enum SessionProjector {
         )
     }
 
-    private static func queuePause(_ pause: QueuePaused?) -> SessionQueuePause? {
-        switch pause?.reason {
-        case nil: nil
-        case .sendFailed, .deliveryUnknown: .awaitsResend
-        default: .paused
+    private static func queuePause(_ pause: QueuePaused?, inputs: [PendingInput]) -> SessionQueuePause? {
+        guard let pause else { return nil }
+        switch pause.reason {
+        case .sendFailed:
+            // A final steer failure has no pending input to retry. Only the queue can be resumed.
+            return pause.inputID == nil ? .paused : .awaitsResend
+        case .deliveryUnknown:
+            // Steering is tracked on the original message. Resuming followers never resends that input.
+            let steer = inputs.contains { $0.id == pause.inputID && $0.kind == .steer }
+            return steer ? .paused : .awaitsResend
+        default: return .paused
         }
     }
 

@@ -261,6 +261,34 @@ struct AsyncMessageTests {
         #expect(SessionDetailModel.existingAsyncReceipt(error, id: inputID, target: "another-question") == nil)
     }
 
+    @Test func followersCanResumeAfterAFailedOrUnconfirmedSteerWithoutResendingIt() {
+        var snapshot = baseSnapshot()
+        snapshot.inputs = [
+            PendingInput(
+                id: "follow", rev: 1, kind: .prompt, parts: [.text("next")], state: .queued,
+                position: 1, createdAt: Self.ts, updatedAt: Self.ts)
+        ]
+        snapshot.session.queuePaused = .init(reason: .sendFailed)
+        let failed = project(snapshot)
+        #expect(failed.canResumeFirstQueuedInput)
+        #expect(failed.header.capabilities.canResumeQueue)
+        #expect(!failed.header.capabilities.canEditQueue)
+        snapshot.inputs.append(
+            PendingInput(
+                id: "held", rev: 2, kind: .steer, parts: [.text("earlier")], state: .unknown,
+                createdAt: Self.ts, updatedAt: Self.ts, ext: SessionProjector.asyncReplyExt(itemID: "async-1")))
+        snapshot.session.queuePaused = .init(inputID: "held", reason: .deliveryUnknown)
+        let unknown = project(snapshot)
+        #expect(unknown.canResumeFirstQueuedInput)
+        #expect(unknown.asyncReplies["async-1"] == .unconfirmed)
+        #expect(unknown.queuedInputs.map(\.id) == ["follow"])
+        snapshot.inputs[1].kind = .prompt
+        snapshot.inputs[1].state = .failed
+        snapshot.inputs[1].retryable = true
+        snapshot.session.queuePaused = .init(inputID: "held", reason: .sendFailed)
+        #expect(!project(snapshot).canResumeFirstQueuedInput)
+    }
+
     @Test func steerFallsBackOnlyIfTheBridgeDidNotAcceptTheInput() {
         func rejection(_ name: String) -> CoveCallError {
             .rpc(CoveRPCError(code: -32000, message: name, data: .init(name: name, retryable: false)))
