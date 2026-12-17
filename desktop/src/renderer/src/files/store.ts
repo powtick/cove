@@ -266,7 +266,7 @@ export async function openLink(id: string, link: string): Promise<boolean> {
     if (detail.kind !== "session" || detail.id !== id) return false;
   }
   const target = linkedFile(link, root, home);
-  return target !== null && openFile(id, target.path, target.line);
+  return !!target?.path && openFile(id, target.path, target.line);
 }
 
 export function readMore(id: string) {

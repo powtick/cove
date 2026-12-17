@@ -13,7 +13,6 @@ import {
   gitStatus,
   hunkHeader,
   lineMarks,
-  linkedFile,
   list,
   read,
   search,
@@ -52,17 +51,6 @@ describe("the sample disk", () => {
     expect(sessionRoot(disk, snap, session("s01"))).toBe(fix);
     expect(sessionRoot(disk, snap, session("s04"))).toBe("/Users/mira/code/harbor.worktrees/feat-export-csv");
     expect(sessionRoot(diskOf(data, snap, "build-01"), snap, session("s12"))).toBe("/home/mira/code/fieldnotes");
-  });
-
-  test("links start at the checkout, home or root and keep the requested line", () => {
-    const home = mini().home;
-    expect(linkedFile("./src/retry.ts#L3", fix, home)).toEqual({ path: `${fix}/src/retry.ts`, line: 3 });
-    expect(linkedFile("~/hello.ts:11:5", fix, home)).toEqual({ path: `${home}/hello.ts`, line: 11 });
-    expect(linkedFile("/etc/hosts", fix, home)).toEqual({ path: "/etc/hosts", line: 0 });
-    expect(linkedFile("dir/a.ts:4", `${fix}/`, home)).toEqual({ path: `${fix}/dir/a.ts`, line: 4 });
-    for (const link of ["../secret", "./src/../secret#L2", "~/../secret:3", "//remote/file.ts", "#L4"]) {
-      expect(linkedFile(link, fix, home)).toBeNull();
-    }
   });
 
   test("new checkouts keep edits and deletions in the existing ones", () => {

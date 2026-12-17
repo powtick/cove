@@ -80,11 +80,13 @@ Rules:
 | Name | Used for |
 |---|---|
 | `gitAdd` | Added (A), untracked (U): file names and letters, the marks on added lines in the editor (green, ≥ 4.5:1 on both `win` and `side` in both themes) |
-| `gitMod` | Modified (M): file names and letters, the marks on modified lines in the editor (blue, likewise ≥ 4.5:1; blue is used only here in the whole interface) |
+| `gitMod` | Modified (M): file names and letters, the marks on modified lines in the editor (blue, likewise ≥ 4.5:1; besides `link`, the only blue in the interface) |
 | `text3` | Deleted (D): file name struck through, the letter; a small triangle where something was deleted in the editor |
 
 - Used only for the file panel's tree, the file page, and editor marks, meaning nothing else; a folder with changes only gets a small `text3` dot, not colored.
 - `gitAdd`, `gitMod`, like `ok*`, are semantic colors; lint H12 lets `git*` through.
+
+**Links** (§Type “Links”): `link` is the color of links in text, web and file links alike (≥ 4.5:1 on `win` in both themes); it is the only other blue and means only that the words lead somewhere.
 
 **Three-tier resource usage colors** (the exception to “amber only for needs-you, green only for success” above): CPU, memory, and disk usage are colored in three tiers.
 
@@ -157,7 +159,7 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 | Inline code | Monospaced, same size as surrounding text, `fill2` background, `item` corner radius | Same |
 | Code blocks | `code`, shiki highlighting (`syn*`); a `code-head`-high header row: language name on the left (`caption` `text3`), copy on the right ([states.md §8](states.md#8-copy)); with no language the header has only copy; `fill` background, `hair2` thin border, `card` corner radius; horizontal scrolling | 13pt, syntax highlighting, colors the same `syn*` set as desktop (one set each for light and dark, following appearance); header ≥ 44 high: language name, “Wrap”, copy; horizontal scrolling by default, “Wrap” toggled per block |
 | Tables | Header 600 with a `hair` line below, `hair2` between rows; cells 12 left and right, 6 above and below, first and last columns flush with the body; horizontal scrolling when too wide | Columns share the width and wrap when they fit; horizontal scrolling only when they don't, column width capped at 220, fading at the right |
-| Links | Body color, no underline, underlined on hover; paths pointing at files become tappable chips: file icon + file name (`fill` background, `item` corner radius), opening in the file panel | Same, underlined when pressed; a file chip opens the file page |
+| Links | `link` color with a thin underline (the underline at 45% of the color, full under the pointer); web links and file links look the same and carry no icon. A file link keeps its words as written: a link's title, or a path in inline code in monospace; it opens in the file panel ([files.md §6](files.md#6-file-links)) | Same; a file link opens the file page |
 | Separators, images | Separators `hair`, 20 above and below; images are thumbnails, tapped to view large ([states.md §5](states.md#5-dialogs)); only images carried by the reply itself are drawn (`data:`), web images are written as links (the image's description, or the address when there is none) and never loaded: reply content is untrusted and auto-loading would leak data carried in the address | Same |
 
 - Bold is 600; no italics (`*italics*` is typeset upright as usual). `**Chinese**` touching Chinese punctuation and mixed Chinese-English text break per CommonMark plus CJK rules (`remark-cjk-friendly`), so raw `**`, `|`, `>` never appear on screen.

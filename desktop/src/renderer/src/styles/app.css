@@ -371,12 +371,37 @@ main[data-scrolled] > .title-bar {
 .md em {
   font-style: normal;
 }
+/* Links, web and file alike: the link color with a thin underline, no icon (foundations §Type “Links”). */
 .md a {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--color-link) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.md a:hover {
+  text-decoration-color: currentColor;
+}
+.md a[aria-disabled] {
+  cursor: default;
+}
+/* A path in a tool line: its own color and type, underlined under the pointer or focus. */
+.path-link {
   color: inherit;
   text-decoration: none;
 }
-.md a:hover {
+.path-link:hover:not([aria-disabled]),
+.path-link:focus-visible {
   text-decoration: underline;
+  text-underline-offset: 0.22em;
+  outline: none;
+}
+.path-link[aria-disabled] {
+  cursor: default;
+}
+.md-link-code {
+  font-family: var(--font-mono);
+  font-size: inherit;
 }
 .md :where(ul, ol) {
   padding-left: calc(var(--spacing) * 2.5);
@@ -452,16 +477,6 @@ main[data-scrolled] > .title-bar {
   background: var(--color-fill2);
   font-family: var(--font-mono);
   font-size: inherit;
-}
-.md-file {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 0.5);
-  padding: 0 calc(var(--spacing) * 0.75);
-  border-radius: var(--radius-item);
-  background: var(--color-fill);
-  color: var(--color-text);
-  vertical-align: baseline;
 }
 .md hr {
   height: 1px;

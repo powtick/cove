@@ -15,7 +15,7 @@ COLOR_PAIRS = (
     ("sidebar · normal, file panel", "side", "text text2 text3 git-add git-mod", "mark-fg"),
     ("session and task sidebar · hover", "side fill", "text text2", "mark-fg text3"),
     ("session and task sidebar · selected", "side sel", "text text2", "mark-fg text3"),
-    ("conversation, file names", "win", "text text2 text3 prose git-add git-mod", "mark-fg"),
+    ("conversation, file names", "win", "text text2 text3 prose link git-add git-mod", "mark-fg"),
     ("bubbles and inline code", "win fill2", "prose", ""),
     ("code blocks", "win fill", "text text3 syn-keyword syn-string syn-constant syn-comment syn-function", ""),
     ("bottom area", "win glass", "text text2 text3", ""),

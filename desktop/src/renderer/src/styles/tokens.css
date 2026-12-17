@@ -29,6 +29,7 @@
   --color-glass: rgba(36, 37, 41, 0.72);
   --color-glass-edge: rgba(255, 255, 255, 0.08);
   --color-menu-glass: rgba(40, 41, 46, 0.80);
+  --color-link: #86AEF5;
   --color-term: #17191d;
   --color-avatar-1: #3A68C8;
   --color-avatar-2: #5A4FC8;
@@ -303,6 +304,7 @@
   --color-glass: rgba(250, 250, 251, 0.72);
   --color-glass-edge: rgba(12, 16, 24, 0.08);
   --color-menu-glass: rgba(255, 255, 255, 0.80);
+  --color-link: #2160C4;
   --color-term: #ffffff;
   --color-avatar-1: #3A68C8;
   --color-avatar-2: #5A4FC8;

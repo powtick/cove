@@ -47,6 +47,7 @@ enum CoveTheme {
         static let ok = adaptive(dark: 0x5BC88A, light: 0x1F8A4C)
         static let gitAdd = adaptive(dark: 0x5BC88A, light: 0x1B7A44)
         static let gitMod = adaptive(dark: 0x6AA7F8, light: 0x2864C9)
+        static let link = adaptive(dark: 0x86AEF5, light: 0x2160C4)
         static let diffAdd = adaptive(dark: 0x5BC88A, light: 0x1F8A4C)
         static let diffAddBg = adaptiveAlpha(dark: 0x5BC88A, darkAlpha: 0.12, light: 0x1F8A4C, lightAlpha: 0.10)
         static let diffDel = adaptive(dark: 0xF2685A, light: 0xD0392B)

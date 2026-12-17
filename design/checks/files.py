@@ -15,7 +15,8 @@ async def folder_title(p, name):
 
 async def desktop_link(browser, base):
     async with session(browser, base, sid="s06", query="flow=s06") as p:
-        chip = p.locator("main .md-file").first
+        chip = p.locator("main .md-link").first
+        assert await chip.locator("svg").count() == 0
         await chip.click()
         content = await p.locator(f"{PANEL} {EDITOR}").inner_text()
         file = await p.evaluate("window.coveDebug.files().panels.s06.file")

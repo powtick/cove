@@ -1,0 +1,29 @@
+import { describe, expect, test } from "bun:test";
+import { codePath, hrefPath, linkedFile, slug } from "../../design/fixtures/file-links.js";
+import cases from "../../design/fixtures/file-links.json";
+
+// The shared cases (design/fixtures/file-links.json); the iPhone checks the same ones in SessionFileLinkTests.
+
+describe("file links in replies and documents", () => {
+  test("inline code is a file only when it is a path on its own", () => {
+    for (const text of cases.code.yes) expect([text, codePath(text)]).toEqual([text, text]);
+    for (const text of cases.code.no) expect([text, codePath(text)]).toEqual([text, null]);
+  });
+
+  test("Markdown destinations are files unless they name another scheme or host", () => {
+    for (const [href, link] of cases.hrefs) expect([href, hrefPath(href ?? "")]).toEqual([href, link ?? null]);
+  });
+
+  test("links resolve from the document, the session folder or the home, and stay inside", () => {
+    for (const c of cases.resolve) {
+      const got = linkedFile(c.link, c.root, c.home, c.base);
+      const want = c.path === null ? null : { path: c.path, line: c.line, ...(c.anchor ? { anchor: c.anchor } : {}) };
+      expect([c.link, got]).toEqual([c.link, want]);
+    }
+  });
+
+  test("headings anchor as on GitHub, repeats numbered in order", () => {
+    const seen = new Map<string, number>();
+    for (const [text, anchor] of cases.slugs) expect([text, slug(text ?? "", seen)]).toEqual([text, anchor]);
+  });
+});

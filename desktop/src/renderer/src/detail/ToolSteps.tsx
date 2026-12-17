@@ -7,6 +7,7 @@ import { live } from "../data/live";
 import { failedStep, type ProcessRow, sections } from "../data/process";
 import { itemContent, itemContentLimit } from "../data/session-actions";
 import { useT } from "../i18n";
+import { FileLink } from "../md/FileLink";
 import { Markdown } from "../md/Markdown";
 import { machineOf } from "../scenarios";
 import { completePart, duration, exampleReader, isLong, type Part, partLines, preview, runTimer, toolDetail, toolTime } from "../shared";
@@ -356,7 +357,9 @@ function PartView({ part }: { part: Part }) {
       return (
         <div className="overflow-hidden rounded-item ring-1 ring-hair">
           <div className="flex h-hit items-center gap-1 border-b border-hair px-2 text-caption text-text2">
-            <MiddleText className="flex-1 font-mono" text={part.path} />
+            <FileLink link={part.path} plain className="flex min-w-0 flex-1">
+              <MiddleText className="flex-1 font-mono" text={part.path} tooltip={false} />
+            </FileLink>
           </div>
           <div ref={fadeWhileMore} className="tool-scroll overflow-x-auto py-tight font-mono text-code text-text2 select-text">
             {part.lines.map((line, i) => (
@@ -376,7 +379,9 @@ function PartView({ part }: { part: Part }) {
         <ul className="m-0 flex flex-col p-0">
           {part.files.map((f) => (
             <li key={f.path} className="flex h-row items-center gap-1">
-              <span className="min-w-0 truncate font-mono text-code text-text2">{f.path}</span>
+              <FileLink link={f.from ? `${f.path}:${f.from}` : f.path} plain className="min-w-0 truncate font-mono text-code text-text2">
+                {f.path}
+              </FileLink>
               <span className="shrink-0 text-caption text-text3">{f.from !== undefined && f.to !== undefined ? t("tool.lines", { from: f.from, to: f.to }) : t("tool.whole")}</span>
             </li>
           ))}
@@ -396,9 +401,9 @@ function PartView({ part }: { part: Part }) {
               {part.hits.map((h, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: a fixed list.
                 <div key={i}>
-                  <span className="text-text3">
+                  <FileLink link={`${h.path}:${h.line}`} plain className="text-text3">
                     {h.path}:{h.line}
-                  </span>
+                  </FileLink>
                   {"  "}
                   <span className="text-text2">{h.text.trim()}</span>
                 </div>

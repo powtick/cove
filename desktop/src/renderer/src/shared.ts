@@ -43,6 +43,8 @@ export {
 export { exampleReader } from "@design/fixtures/diff-example.js";
 export { type DiffRow, diffRows } from "@design/fixtures/diffs.js";
 export { currentDomain, type DomainDot, domainAt, domainDot, domainOfSession, isUsable, onlyDomain, othersDot, PAIR_OUTCOMES, type PairOutcome } from "@design/fixtures/domains.js";
+export { extensionOf, fileKind, hasSource, type Kind as FileKind, LANGUAGE_NAMES, type Language, languageOf, mayOpen, type View as ViewKind } from "@design/fixtures/file-kinds.js";
+export { codePath, hrefPath, linkedFile, slug } from "@design/fixtures/file-links.js";
 export {
   type Binary,
   byName,
@@ -59,7 +61,6 @@ export {
   hunkHeader,
   inHome,
   lineMarks,
-  linkedFile,
   list,
   nameOf,
   parentOf,
