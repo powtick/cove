@@ -77,6 +77,10 @@ struct ProcessGroupTests {
         #expect(current.failure == nil)
         #expect(line.summary.beforeCurrent.counts == [.init(category: .read, count: 2)])
         #expect(line.summary.beforeCurrent.thoughts == 1)
+        // The earlier counts drop a category whose only call is the current one.
+        let lone = try group(
+            try #require(TurnBlock.blocks(of: [thought("r"), tool("x", .execute)], lastItemID: "x").first))
+        #expect(lone.summary.beforeCurrent == ProcessSummary.Tally([thought("r")]))
         #expect(line.summary.all.counts == [.init(category: .read, count: 2), .init(category: .run, count: 1)])
     }
 
@@ -86,7 +90,8 @@ struct ProcessGroupTests {
             return try group(try #require(TurnBlock.blocks(of: steps, lastItemID: "t2").first)).summary.current?
                 .failure
         }
-        #expect(try failure([.error(id: "e", message: "command not found\nmore")]) == .message("command not found"))
+        #expect(
+            try failure([.error(id: "e", message: "\n  \ncommand not found\nmore")]) == .message("command not found"))
         let command = TimelineToolPart.command(
             id: "c", command: "bun test", exitCode: 2, durationMs: 10, lines: [], totalBytes: nil,
             isTruncated: false, contentField: "content.0")

@@ -52,11 +52,11 @@ public enum TurnBlock: Identifiable, Hashable, Sendable {
         var blocks: [TurnBlock] = []
         var pending: [TurnStep] = []
         func flush() {
-            guard let first = pending.first else { return }
+            guard let first = pending.first, let last = pending.last else { return }
             if pending.count == 1, case .tool = first {
                 blocks.append(.step(first))
             } else {
-                blocks.append(.group(ProcessGroup(steps: pending, isLast: pending.last?.id == lastItemID)))
+                blocks.append(.group(ProcessGroup(first: first, steps: pending, isLast: last.id == lastItemID)))
             }
             pending = []
         }
@@ -81,8 +81,8 @@ public struct ProcessGroup: Identifiable, Hashable, Sendable {
     /// The turn's latest item belongs to this group, so while the turn runs its line shows the current step.
     public let isLast: Bool
 
-    init(steps: [TurnStep], isLast: Bool) {
-        id = "group-\(steps.first?.id ?? "")"
+    init(first: TurnStep, steps: [TurnStep], isLast: Bool) {
+        id = "group-\(first.id)"
         self.steps = steps
         summary = ProcessSummary(steps)
         self.isLast = isLast
@@ -119,6 +119,7 @@ public struct ProcessSummary: Hashable, Sendable {
 
     /// The latest step. `kind` is nil for thinking, whose `title` is empty.
     public struct Current: Hashable, Sendable {
+        public let id: String
         public let kind: TimelineToolCall.Kind?
         public let title: String
         public let isRunning: Bool
@@ -132,7 +133,7 @@ public struct ProcessSummary: Hashable, Sendable {
         public let counts: [Count]
         public let thoughts: Int
 
-        init(_ steps: some Collection<TurnStep>) {
+        init(_ steps: [TurnStep]) {
             var order: [Category] = []
             var tally: [Category: Int] = [:]
             var thoughts = 0
@@ -149,6 +150,26 @@ public struct ProcessSummary: Hashable, Sendable {
             counts = order.map { Count(category: $0, count: tally[$0] ?? 0) }
             self.thoughts = thoughts
         }
+
+        private init(counts: [Count], thoughts: Int) {
+            self.counts = counts
+            self.thoughts = thoughts
+        }
+
+        /// The same tally without one of its steps.
+        func removing(_ step: TurnStep) -> Tally {
+            switch step {
+            case .tool(let call):
+                let category = Category(call.kind)
+                let counts = counts.compactMap { count in
+                    count.category != category
+                        ? count : count.count > 1 ? Count(category: category, count: count.count - 1) : nil
+                }
+                return Tally(counts: counts, thoughts: thoughts)
+            case .thinking: return Tally(counts: counts, thoughts: thoughts - 1)
+            case .commentary, .created: return self
+            }
+        }
     }
 
     /// Every step of the group, for its finished line.
@@ -159,7 +180,7 @@ public struct ProcessSummary: Hashable, Sendable {
 
     init(_ steps: [TurnStep]) {
         all = Tally(steps)
-        beforeCurrent = Tally(steps.dropLast())
+        beforeCurrent = steps.last.map(all.removing) ?? all
         current = steps.last.flatMap(Current.init)
     }
 }
@@ -169,12 +190,14 @@ extension ProcessSummary.Current {
         switch step {
         case .tool(let call):
             self.init(
-                kind: call.kind, title: call.title, isRunning: call.status == .running && !call.waitingForAnswer,
+                id: call.id, kind: call.kind, title: call.title,
+                isRunning: call.status == .running && !call.waitingForAnswer,
                 startedAtISO: call.startedAtISO, durationMs: call.durationMs,
                 failure: call.status == .failed ? ProcessSummary.Failure(call.parts) : nil)
-        case .thinking(_, _, _, let durationMs, _, let startedAtISO):
+        case .thinking(let id, _, _, let durationMs, _, let startedAtISO):
             self.init(
-                kind: nil, title: "", isRunning: durationMs == nil, startedAtISO: startedAtISO, durationMs: durationMs,
+                id: id, kind: nil, title: "", isRunning: durationMs == nil, startedAtISO: startedAtISO,
+                durationMs: durationMs,
                 failure: nil)
         case .commentary, .created:
             return nil
@@ -183,13 +206,15 @@ extension ProcessSummary.Current {
 }
 
 extension ProcessSummary.Failure {
-    /// The first line of the call's error, else its non-zero exit code.
+    /// The first non-empty line of the call's error, else its non-zero exit code.
     init(_ parts: [TimelineToolPart]) {
         for part in parts {
             if case .error(_, let message) = part,
-                let line = message.split(whereSeparator: \.isNewline).first.map(String.init), !line.isEmpty
+                let line = message.split(whereSeparator: \.isNewline).first(where: {
+                    !$0.allSatisfy(\.isWhitespace)
+                })
             {
-                self = .message(line)
+                self = .message(String(line))
                 return
             }
         }

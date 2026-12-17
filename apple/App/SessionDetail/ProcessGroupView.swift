@@ -1,24 +1,30 @@
 import CoveKit
 import SwiftUI
 
-/// A process group's line (components §6 “Process group”). While it holds the running turn's latest step it shows that
-/// step, then what came before it; otherwise only the counts. A failed step's reason shows only while it is the latest.
+/// A process group's line (components §6 “Process group”). While the running turn's latest step in it is running, or
+/// has just failed, the line leads with that step, then counts what came before; otherwise it is only the counts.
 struct ProcessGroupRow: View {
     let summary: ProcessSummary
     let isCurrent: Bool
+    /// The running turn's activity, which names what the running step works on.
+    let activity: TurnActivity?
     let isExpanded: Bool
     let onToggle: () -> Void
 
     var body: some View {
+        let lead = summary.current.flatMap { current in
+            isCurrent && (current.isRunning || current.failure != nil) ? current : nil
+        }
         let label = ProcessGroupLabel(
-            current: isCurrent ? summary.current : nil,
-            counts: CoveCopy.processCounts(isCurrent ? summary.beforeCurrent : summary.all))
+            current: lead, activity: activity,
+            counts: CoveCopy.processCounts(lead == nil ? summary.all : summary.beforeCurrent))
         StepRowButton(isExpanded: isExpanded, action: onToggle) { label }
     }
 }
 
 private struct ProcessGroupLabel: View {
     let current: ProcessSummary.Current?
+    let activity: TurnActivity?
     let counts: String
 
     var body: some View {
@@ -28,7 +34,7 @@ private struct ProcessGroupLabel: View {
                     .foregroundStyle(current.isRunning ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
                     .frame(width: CoveTheme.Size.icon)
                     .accessibilityHidden(true)
-                CurrentStepText(current: current)
+                CurrentStepText(current: current, activity: activity)
                     .layoutPriority(1)
                 if current.isRunning, current.failure == nil, let since = current.startedAtISO {
                     RunTimer(sinceISO: since)
@@ -47,23 +53,22 @@ private struct ProcessGroupLabel: View {
 
 private struct CurrentStepText: View {
     let current: ProcessSummary.Current
+    let activity: TurnActivity?
 
     var body: some View {
-        let title =
-            current.kind == nil
-            ? CoveCopy.thinking(durationMs: current.durationMs, isRunning: current.isRunning) : current.title
         if let failure = current.failure {
-            Text(verbatim: CoveCopy.stepFailure(title: title, failure))
+            Text(verbatim: CoveCopy.stepFailure(title: current.title, failure))
                 .foregroundStyle(CoveTheme.Colors.err)
                 .truncationMode(.tail)
-        } else if current.isRunning {
-            Text(verbatim: title)
+        } else {
+            // “Running bun test”, as the Working row words it (components §6 “Working”).
+            let progress =
+                current.kind == nil
+                ? String(localized: "Thinking")
+                : activity.flatMap { $0.id == current.id ? ToolLabels.progress($0) : nil } ?? current.title
+            Text(verbatim: progress)
                 .truncationMode(.middle)
                 .coveShimmer()
-        } else {
-            Text(verbatim: title)
-                .foregroundStyle(CoveTheme.Colors.text2)
-                .truncationMode(.middle)
         }
     }
 }

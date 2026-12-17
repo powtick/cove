@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcessItem, Step } from "../src/renderer/src/conversation";
-import { blocksOf, groupCounts, type ProcessBlock, type ProcessRow, sentenceCase, stepFailure } from "../src/renderer/src/data/process";
+import { blocksOf, groupCounts, type ProcessBlock, type ProcessRow, sentenceCase, stepFailure, stepProgress } from "../src/renderer/src/data/process";
 import { makeT, STRINGS } from "../src/renderer/src/shared";
 
 const rows = (items: ProcessItem[]): ProcessRow[] => items.map((step, at) => ({ at, step }));
@@ -40,6 +40,7 @@ describe("process groups (components §6 Process group)", () => {
       thoughts: 2,
     });
     expect(first.summary.current.id).toBe("t3");
+    expect(group(blocksOf(rows([thought("r"), tool("x", "execute")]))[0]).summary.beforeCurrent).toEqual({ counts: [], thoughts: 1 });
     expect(first.summary.beforeCurrent).toEqual({
       counts: [
         { category: "read", n: 1 },
@@ -82,5 +83,16 @@ describe("process groups (components §6 Process group)", () => {
     expect(stepFailure(t, "bun test", tool("x", "execute", { error: "command not found\nmore", failed: true }))).toBe("bun test failed: command not found");
     expect(stepFailure(t, "bun test", tool("x", "execute", { exit: 2 }))).toBe("bun test failed: Exit code 2");
     expect(stepFailure(t, "bun test", tool("x", "execute", { failed: true }))).toBe("bun test failed");
+    expect(stepFailure(t, "bun test", tool("x", "execute", { error: "\n  \nboom" }))).toBe("bun test failed: boom");
+  });
+
+  test("a running step reads as the Working row words it", () => {
+    const zh = makeT(STRINGS.zh);
+    expect(stepProgress(zh, tool("x", "execute", { command: "bun test" }))).toBe("正在运行 bun test");
+    expect(stepProgress(zh, tool("x", "read", { files: [{ path: "src/data/a.ts" }] }))).toBe("正在读 a.ts");
+    expect(stepProgress(zh, thought("r"))).toBe("正在思考");
+    // Without structured input the call's own title names it.
+    expect(stepProgress(zh, tool("x", "other", { label: "deploy · list_targets" }))).toBe("正在处理 deploy · list_targets");
+    expect(stepProgress(makeT(STRINGS.en), tool("x", "execute", { command: "bun test" }))).toBe("Running bun test");
   });
 });

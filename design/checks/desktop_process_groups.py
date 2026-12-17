@@ -45,7 +45,9 @@ SEED = """async (items) => {
     const pos = i + 2;
     if (kind === 'note') return item(args[0], pos, { type: 'agent_message', text: args[1], phase: 'commentary' });
     if (kind === 'think') return item(args[0], pos, { type: 'reasoning', text: args[1], summary: true, duration_ms: 3000 });
-    return tool(args[0], pos, args[1], args[2], args[3], args[4] ?? {});
+    const path = '/tmp/cove/' + args[1].split(' ').at(-1);
+    const extra = args[2] === 'read' ? { locations: [{ path: { path } }] } : { content: [{ type: 'command', command: args[1], output: { text: '' } }] };
+    return tool(args[0], pos, args[1], args[2], args[3], { ...extra, ...(args[4] ?? {}) });
   });
   const done = items.done === true;
   feed.store.setState({
@@ -97,10 +99,16 @@ async def process_groups(browser, base):
         assert await main.locator("[data-step], [data-think]").count() == 0
         assert await main.locator("[data-commentary]").count() == 1
 
-        # The next step starts: the failure leaves the line, which now leads with the running read.
+        # The next step starts: the failure leaves the line, which now leads with the running read, worded as Working.
         await seed(pg, [*failed, ["tool", "t-3", "Read b.ts", "read", "running"]])
         text = await line.inner_text()
-        assert "失败" not in text and "Read b.ts" in text and "读取 1 个文件，运行 1 条命令，思考 1 次" in text, text
+        assert "失败" not in text and "正在读 b.ts" in text and "读取 1 个文件，运行 1 条命令，思考 1 次" in text, text
+
+        # Between steps, while the turn still runs, the line is only the counts.
+        await seed(pg, [*failed, ["tool", "t-3", "Read b.ts", "read", "completed"]])
+        text = await line.inner_text()
+        assert text.startswith("读取 2 个文件，运行 1 条命令，思考 1 次") and await line.get_attribute("data-current") is None, text
+        await seed(pg, [*failed, ["tool", "t-3", "Read b.ts", "read", "running"]])
 
         # Opening lists the steps in their original order; only the failed call's own row is marked.
         await click(pg, "main [data-group]")

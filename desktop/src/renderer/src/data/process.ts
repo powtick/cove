@@ -2,7 +2,7 @@
 // (components §6); running calls update in place.
 import type { Item, SessionSnapshot, SessionStatus } from "@agent-bridge/protocol";
 import { interactionOpen, knownItemBody } from "@agent-bridge/protocol";
-import type { Translate } from "@design/strings/format.js";
+import { type Translate, workingText } from "@design/strings/format.js";
 import { agentOf } from "../../../shared/agents";
 import type { ProcessItem, Step, Transcript } from "../conversation";
 import { awaitingPrompt, type Launch } from "./launch";
@@ -18,7 +18,7 @@ export const pinnedStep = (s: ProcessItem) => s.tool !== "commentary" && Boolean
 export type ProcessRow = { at: number; step: ProcessItem };
 export type ProcessSection = { at: number; fixed: boolean; rows: ProcessRow[] };
 
-/** Split at each always-visible step without merging consecutive tool calls or hiding running calls. */
+/** Split at each always-visible step; `blocksOf` groups the rest. */
 export function sections(steps: readonly ProcessItem[]): ProcessSection[] {
   const result: ProcessSection[] = [];
   for (const [at, step] of steps.entries()) {
@@ -41,7 +41,8 @@ export type Tally = { counts: GroupCount[]; thoughts: number };
 export type GroupSummary = { all: Tally; beforeCurrent: Tally; current: Step };
 
 /** A run of process items as drawn: a standalone item, or the tool calls and thinking between two standalone items. */
-export type ProcessBlock = { kind: "item"; row: ProcessRow } | { kind: "group"; rows: { at: number; step: Step }[]; summary: GroupSummary };
+type StepRow = { at: number; step: Step };
+export type ProcessBlock = { kind: "item"; row: ProcessRow } | { kind: "group"; first: StepRow; rows: StepRow[]; summary: GroupSummary };
 
 /** Tool calls and thinking join a group; commentary, creations, background work and still-actionable calls stand alone. */
 const joinsGroup = (item: ProcessItem): item is Step => item.tool !== "commentary" && item.tool !== "create" && !item.background && !pinnedStep(item);
@@ -86,17 +87,25 @@ function tally(steps: readonly Step[]): Tally {
   return { counts, thoughts };
 }
 
+/** The same tally without one of its steps. */
+function removing(all: Tally, step: Step): Tally {
+  if (step.tool === "think") return { ...all, thoughts: all.thoughts - 1 };
+  const category = categoryOf(step);
+  return { ...all, counts: all.counts.flatMap((c) => (c.category !== category ? [c] : c.n > 1 ? [{ category, n: c.n - 1 }] : [])) };
+}
+
 /** Split a fold's items at each standalone item. A single tool call between two of them keeps its own row. */
 export function blocksOf(rows: readonly ProcessRow[]): ProcessBlock[] {
   const blocks: ProcessBlock[] = [];
-  let pending: { at: number; step: Step }[] = [];
+  let pending: StepRow[] = [];
   const flush = () => {
-    const [first] = pending;
-    if (!first) return;
+    const first = pending[0];
+    const last = pending.at(-1);
+    if (!first || !last) return;
     if (pending.length === 1 && first.step.tool !== "think") blocks.push({ kind: "item", row: first });
     else {
-      const steps = pending.map((r) => r.step);
-      blocks.push({ kind: "group", rows: pending, summary: { all: tally(steps), beforeCurrent: tally(steps.slice(0, -1)), current: steps.at(-1) ?? first.step } });
+      const all = tally(pending.map((r) => r.step));
+      blocks.push({ kind: "group", first, rows: pending, summary: { all, beforeCurrent: removing(all, last.step), current: last.step } });
     }
     pending = [];
   };
@@ -131,6 +140,35 @@ export function groupCounts(t: Translate, tally: Tally): string {
 }
 
 export const sentenceCase = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+const basename = (path: string | undefined) => path?.split(/[/\\]/).at(-1) || undefined;
+
+/** What a step works on, from its structured input: the command, the file, the query or the URL. */
+function objectOf(step: Step): string | undefined {
+  switch (step.tool) {
+    case "run":
+      return step.command;
+    case "read":
+      return basename(step.files?.[0]?.path);
+    case "edit":
+    case "write":
+      return basename(step.path ?? step.edits?.[0]?.path);
+    case "search":
+      return step.query;
+    case "fetch":
+      return typeof step.input?.url === "string" ? step.input.url : undefined;
+    default:
+      return undefined;
+  }
+}
+
+const WORKING_KIND: Partial<Record<Step["tool"], string>> = { run: "execute", read: "read", edit: "edit", write: "edit", search: "search", fetch: "fetch", todo: "todo" };
+
+/** A running step as the Working row words it: “Running bun test”, “Reading a.ts”, “Thinking” (components §6 “Working”). */
+export function stepProgress(t: Translate, step: Step): string {
+  if (step.tool === "think") return t("detail.thinking");
+  return workingText(t, { kind: step.kind ?? WORKING_KIND[step.tool] ?? "other", object: objectOf(step) ?? step.label });
+}
 
 export function stepFailure(t: Translate, title: string, step: Step): string {
   const reason = step.error?.split("\n").find((line) => line.trim()) ?? (step.exit ? t("tool.exit", { code: step.exit }) : undefined);

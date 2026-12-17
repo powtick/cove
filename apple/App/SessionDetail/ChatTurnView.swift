@@ -63,6 +63,7 @@ struct ChatTurnView: View {
                         TurnStepsView(
                             turnID: turn.id,
                             blocks: blocks,
+                            activity: turn.activity,
                             showsDuration: item.id == firstStepID,
                             isLive: live,
                             durationSeconds: turn.durationSeconds,
