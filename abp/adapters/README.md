@@ -27,7 +27,7 @@ The Claude Code launch settings merger accepts a product-owned `stagedDirectory`
 
 Claude Code can record a steer as a `queued_command` with a string or with text and image blocks. Both forms confirm delivery to the running turn. The adapter removes [paired paste delimiters](claude-code/README.md#decoding-decoderts) even when they wrap the entire steer, so the enqueue and the message match the same input. It keeps the images on the message and ignores image markers and staged paths when matching the input.
 
-Codex can display a startup draft that treats pasted image paths as plain text. The [screen rules](codex/README.md#sources) recognize the loading banner with or without its animated logo. The bridge keeps the first prompt queued even if Codex reports idle. Once the full prompt is ready, the adapter pastes each image path separately and waits for all the image markers before pressing Enter.
+Codex can display a startup draft that treats pasted image paths as plain text. The [screen rules](codex/README.md#sources) recognize the loading banner with or without its animated logo. The bridge keeps the first prompt queued even if Codex reports idle. The model status line marks the end of the draft even when a service tier follows the effort and the shortcut footer is absent. Once the full prompt is ready, the adapter pastes each image path separately and waits for all the image markers before pressing Enter.
 
 Codex marks a verified patch rejection as a failed edit even if the surrounding script catches the error and exits successfully.
 

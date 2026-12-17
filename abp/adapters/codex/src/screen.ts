@@ -33,8 +33,8 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { effortOfLabel, hasAdvancedReasoning, modelOfLabel, presetOfLabel } from "./records.js";
 
-/** Version of the screen rules. */
-export const SCREEN_RULES = "4";
+/** Screen rules version 5 recognizes the lowercase service tiers shown by Codex 0.177.4. */
+export const SCREEN_RULES = "5";
 
 /**
  * Codex's dialogs: `›` marks the selected row, which a hot key (`(y)`) or
@@ -223,8 +223,8 @@ function findDialog(lines: readonly ScreenLine[]): Found | undefined {
 }
 
 const BANNER = /^\s*│?\s*>_ OpenAI Codex \(v([^ )]+)\)\s*│?\s*$/;
-/** The status line under the input box: `GPT-6-Luna low · /path · <title>`, and `Plan mode` at its end. */
-const STATUS = /^\s{2}(\S.*?)\s+(minimal|low|medium|high|xhigh|max|ultra|default)(?:\s+(?:Fast|Flex|Priority))?\s+·\s+\S/;
+/** `GPT-6.3-Astra max fast · /path · <title>`. Limit the optional tier to known names to avoid matching transcript prose. */
+const STATUS = /^\s{2}(\S.*?)\s+(minimal|low|medium|high|xhigh|max|ultra|default)(?:\s+(?:[Ff]ast|[Ff]lex|[Pp]riority|ultrafast|low latency))?\s+·\s+\S/;
 /** The footer lines under the status line. */
 const FOOTER = /\? for shortcuts|tab to queue message|esc again to edit previous message|Browsing transcript|esc to interrupt\)|ctrl \+ c again|for agents/;
 
