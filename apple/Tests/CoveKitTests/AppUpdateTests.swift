@@ -49,16 +49,6 @@ private actor StubInfoHTTPTransport: HTTPTransport {
     }
 }
 
-private struct IdleWebSocketTransport: WebSocketTransport {
-    func connect(
-        url: URL,
-        bearerToken: String,
-        pinnedFingerprint: Fingerprint
-    ) async throws -> any WebSocketConnection {
-        throw HubAuthError.unreachable("unused in test")
-    }
-}
-
 private func infoResponse(
     hubID: String = "hub-a",
     domainName: String = "Workshop",

@@ -2,6 +2,17 @@ import AgentBridgeKit
 import CoveKit
 import Foundation
 
+/// For coordinator tests that never connect to a hub.
+struct IdleWebSocketTransport: WebSocketTransport {
+    func connect(
+        url: URL,
+        bearerToken: String,
+        pinnedFingerprint: Fingerprint
+    ) async throws -> any WebSocketConnection {
+        throw HubAuthError.unreachable("unused in test")
+    }
+}
+
 /// Immutable stream continuation + actor-isolated mock server; thread-safe across Sendable boundaries.
 private final class CoordinatorMockConnection: WebSocketConnection, @unchecked Sendable {
     let events: AsyncStream<TransportEvent>

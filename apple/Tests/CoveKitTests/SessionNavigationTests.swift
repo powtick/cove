@@ -273,7 +273,7 @@ struct SessionNavigationTests {
     @MainActor @Test func theCoordinatorTakesALayoutAtOnceAndWritesItInOrder() async {
         let store = LocalConfigStore.inMemory()
         let coordinator = AppCoordinator(
-            credentialStore: InMemoryCredentialStore(), configStore: store, wsTransport: URLSessionWebSocketTransport())
+            credentialStore: InMemoryCredentialStore(), configStore: store, wsTransport: IdleWebSocketTransport())
         coordinator.setNavigationLayout(NavigationLayout().togglingPin("a"))
         coordinator.setNavigationLayout(NavigationLayout().togglingPin("b"))
         #expect(coordinator.navigationLayout.pins == ["b"])
