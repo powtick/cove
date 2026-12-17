@@ -35,10 +35,21 @@ export interface SteeredMessage {
   text: string;
   attachments?: Attachment[];
 }
+export interface AsyncQuestionItem {
+  readonly title: string;
+  readonly options?: readonly string[];
+}
+export type AsyncReplyState = "queued" | "sending" | "answered";
+export interface AsyncMessageInfo {
+  readonly itemId: string;
+  readonly text: string;
+  readonly questions?: readonly AsyncQuestionItem[];
+  readonly replyState?: AsyncReplyState;
+}
 /** One item inside a turn, preserved in real chronological order (`pos`). */
 export type TurnEntry =
   | { kind: "process"; item: ProcessItem }
-  | { kind: "reply"; id?: string; block: Block; live?: boolean }
+  | { kind: "reply"; id?: string; block: Block; live?: boolean; async?: AsyncMessageInfo }
   | { kind: "receipt"; receipt: Receipt }
   | { kind: "user"; message: SteeredMessage };
 /** A plan the agent wrote (Markdown); `revised` when a later version replaced it after you asked for changes. */
@@ -186,6 +197,8 @@ export interface Transcript {
   pending?: Card;
   /** Latest active step checklist docked above the composer, independent of pagination and plan approval. */
   steps?: StepChecklist | undefined;
+  /** Unsettled non-blocking async questions from `delivery: "async"` agent messages. */
+  asyncQuestions?: readonly AsyncMessageInfo[] | undefined;
   startupBlocked?: boolean;
   working?: { kind: string; object?: string; since: string; item?: string };
   error?: SessionError;

@@ -21,6 +21,7 @@ import type { Transcript } from "../transcript";
 import { Button, Select, Stop, Switch } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { Presence } from "../ui/Presence";
+import { AsyncDock } from "./AsyncDock";
 import { PendingCard } from "./Cards";
 import { ModelPicker } from "./Choices";
 import { Composer } from "./Composer";
@@ -231,6 +232,14 @@ function SessionBottom({
           {pending}
         </Presence>
       )}
+      <AsyncDock
+        session={session}
+        questions={transcript.asyncQuestions}
+        hasBlockingCard={Boolean(card)}
+        canCompose={!problem && timeline?.promptBlocked === undefined}
+        working={work ? work.state.activity === "working" : session.phase === "running"}
+        caps={timeline?.caps}
+      />
       <StepChecklist key={session.id} checklist={transcript.steps} hasCard={Boolean(card)} />
       <div className="composer-block flex shrink-0 flex-col rounded-composer bg-surface">
         {(transcript.goal || entry) && (

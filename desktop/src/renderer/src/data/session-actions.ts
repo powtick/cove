@@ -6,6 +6,7 @@
 import {
   type Answer,
   type CommandParams,
+  type Ext,
   ForkPreviewSchema,
   type InputPart,
   type InputReceipt,
@@ -109,24 +110,30 @@ export async function sendPrompt(
   runtime: HubDataRuntime,
   sessionKey: string,
   parts: readonly InputPart[],
-  options: { whenBusy?: "queue" | "reject"; inputId?: string; ids?: IdGenerator } = {},
+  options: { whenBusy?: "queue" | "reject"; inputId?: string; ids?: IdGenerator; ext?: Ext } = {},
 ): Promise<InputReceipt> {
   const { id, link } = readyLinkFor(runtime, sessionKey);
   const inputId = options.inputId ?? (options.ids ?? DEFAULT_IDS).next();
   const raw = await link.command({
     method: "session/prompt",
-    params: { session: id, input_id: inputId, parts: [...parts], ...(options.whenBusy ? { when_busy: options.whenBusy } : {}) },
+    params: {
+      session: id,
+      input_id: inputId,
+      parts: [...parts],
+      ...(options.whenBusy ? { when_busy: options.whenBusy } : {}),
+      ...(options.ext ? { ext: options.ext } : {}),
+    },
   });
   return expectSchema(InputReceiptSchema, raw, "session/prompt");
 }
 
 /** `session/steer`: injects input into the running turn. */
-export async function steerPrompt(runtime: HubDataRuntime, sessionKey: string, parts: readonly InputPart[], options: { inputId?: string; ids?: IdGenerator } = {}): Promise<InputReceipt> {
+export async function steerPrompt(runtime: HubDataRuntime, sessionKey: string, parts: readonly InputPart[], options: { inputId?: string; ids?: IdGenerator; ext?: Ext } = {}): Promise<InputReceipt> {
   const { id, link } = readyLinkFor(runtime, sessionKey);
   const inputId = options.inputId ?? (options.ids ?? DEFAULT_IDS).next();
   const raw = await link.command({
     method: "session/steer",
-    params: { session: id, input_id: inputId, parts: [...parts] },
+    params: { session: id, input_id: inputId, parts: [...parts], ...(options.ext ? { ext: options.ext } : {}) },
   });
   return expectSchema(InputReceiptSchema, raw, "session/steer");
 }

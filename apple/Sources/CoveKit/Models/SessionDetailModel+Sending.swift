@@ -302,4 +302,63 @@ extension SessionDetailModel {
         }
     }
 
+    /// Sends a non-blocking reply or answer to an async agent message (`delivery == "async"`) without touching
+    /// the main composer draft (`draftText`). Uses `session/steer` when working + steering-capable (falling back
+    /// to `session/prompt`), tagged with `ext._cove_async.reply_to` for cross-client receipt deduplication.
+    @discardableResult
+    public func sendAsyncReply(to itemID: String, text: String) async -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, header.canComposePrompt, visibleComposerBlock == nil else { return false }
+        guard !submittingAsyncItems.contains(itemID) else { return false }
+        submittingAsyncItems.insert(itemID)
+        asyncErrors[itemID] = nil
+        defer { submittingAsyncItems.remove(itemID) }
+
+        let inputID = UUIDv7.generate()
+        let parts: [InputPart] = [.text(trimmed)]
+        let ext = SessionProjector.asyncReplyExt(itemID: itemID)
+        let promptCommand = Command.sessionPrompt(
+            .init(session: sessionID, inputID: inputID, parts: parts, whenBusy: .queue, ext: ext))
+        let steerCommand = Command.sessionSteer(
+            .init(session: sessionID, inputID: inputID, parts: parts, ext: ext))
+
+        do {
+            let receipt: InputReceipt
+            if header.isWorking && header.capabilities.canSteer {
+                do {
+                    receipt = try await client.callABP(steerCommand)
+                } catch {
+                    guard Self.isSteerFallbackError(error) else { throw error }
+                    receipt = try await client.callABP(promptCommand)
+                }
+            } else {
+                receipt = try await client.callABP(promptCommand)
+            }
+            switch receipt.state {
+            case .failed, .cancelled:
+                asyncErrors[itemID] = receipt.state.rawValue
+                return false
+            case .queued:
+                localAsyncReceipts[itemID] = .queued
+            case .delivered:
+                localAsyncReceipts[itemID] = .answered
+            default:
+                localAsyncReceipts[itemID] = .sending
+            }
+            asyncReplyDrafts[itemID] = nil
+            asyncQuestionDrafts[itemID] = nil
+            if asyncReplyTarget?.itemID == itemID { asyncReplyTarget = nil }
+            await refreshFromClient()
+            return true
+        } catch {
+            asyncErrors[itemID] = error.localizedDescription
+            return false
+        }
+    }
+
+    private static func isSteerFallbackError(_ error: any Error) -> Bool {
+        guard case CoveCallError.rpc(let rpc) = error, let name = rpc.name else { return false }
+        return ["not_running", "idle", "no_running_turn", "unsupported", "method_not_found"].contains(name)
+    }
+
 }

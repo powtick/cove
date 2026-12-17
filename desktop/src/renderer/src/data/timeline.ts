@@ -21,7 +21,8 @@ import {
 import { CoveActorSchema, letterText, type ServiceSwitchReceipt } from "@cove/backend/ops";
 import { addCreations, agentPlan, backgroundStep, createdAfter, sessionWork, wakeLine } from "../background/projection";
 import type { Work } from "../background/state";
-import type { Block, ProcessItem, Receipt, SteeredMessage, Step, Transcript, Turn, TurnEntry } from "../conversation";
+import type { AsyncMessageInfo, AsyncReplyState, Block, ProcessItem, Receipt, SteeredMessage, Step, Transcript, Turn, TurnEntry } from "../conversation";
+import { asyncReplyStatesOf } from "./async-replies";
 import { configItemOf } from "./config-pills";
 import { cardOf } from "./interaction-card";
 import { interruptTurnOf } from "./interrupts";
@@ -196,7 +197,7 @@ function agentCommandOf(body: KnownItemBody): "compact" | "clear" | undefined {
 
 type DraftEntry =
   | { kind: "process"; item: ProcessItem }
-  | { kind: "reply"; id?: string; block: Block; live?: boolean; unphased?: boolean }
+  | { kind: "reply"; id?: string; block: Block; live?: boolean; unphased?: boolean; async?: AsyncMessageInfo }
   | { kind: "receipt"; receipt: Receipt }
   | { kind: "user"; message: SteeredMessage };
 
@@ -301,6 +302,8 @@ interface AddItemDeps {
   work: Work | undefined;
   interactions: ReadonlyMap<string, Interaction>;
   emittedInteractions: Set<string>;
+  asyncReplies: ReadonlyMap<string, AsyncReplyState>;
+  asyncQuestions: AsyncMessageInfo[];
   ctx: TimelineContext;
 }
 
@@ -321,11 +324,20 @@ function addToolCall(d: Draft, body: Body<"tool_call">, item: Item, deps: AddIte
   d.entries.push({ kind: "process", item: step });
 }
 
-function addAgentMessage(d: Draft, body: Body<"agent_message">, item: Item, stream?: string): void {
+function addAgentMessage(d: Draft, body: Body<"agent_message">, item: Item, deps: AddItemDeps, stream?: string): void {
   const text = streamedText(body.text, stream);
   const live = !item.final || Boolean(stream);
   if (body.delivery === "async") {
-    d.entries.push({ kind: "reply", id: item.id, block: { md: text }, ...(live ? { live: true } : {}) });
+    const replyState = deps.asyncReplies.get(item.id);
+    const questions = body.questions?.length ? body.questions.map((q) => (q.options ? { title: q.title, options: q.options } : { title: q.title })) : undefined;
+    const info: AsyncMessageInfo = {
+      itemId: item.id,
+      text,
+      ...(questions ? { questions } : {}),
+      ...(replyState ? { replyState } : {}),
+    };
+    if (questions && !replyState) deps.asyncQuestions.push(info);
+    d.entries.push({ kind: "reply", id: item.id, block: { md: text }, ...(live ? { live: true } : {}), async: info });
     return;
   }
   if (body.phase === "commentary") {
@@ -369,7 +381,7 @@ function addItem(d: Draft, body: KnownItemBody, item: Item, deps: AddItemDeps, s
       addReasoning(d, body, item, stream);
       return;
     case "agent_message":
-      addAgentMessage(d, body, item, stream);
+      addAgentMessage(d, body, item, deps, stream);
       return;
     case "plan_document":
       d.entries.push({
@@ -483,6 +495,8 @@ interface TurnLoopDeps {
   abpTurns: ReadonlyMap<string, AbpTurn>;
   interactions: ReadonlyMap<string, Interaction>;
   emittedInteractions: Set<string>;
+  asyncReplies: ReadonlyMap<string, AsyncReplyState>;
+  asyncQuestions: AsyncMessageInfo[];
   created: ReadonlyMap<string, string[]>;
   content: { session: string; epoch: number } | undefined;
   work: Work | undefined;
@@ -524,7 +538,16 @@ function appendTimelineItem(current: ScreenTurn | undefined, item: Item, deps: T
     active.draft,
     body,
     item,
-    { source, work: deps.work, waiting: deps.waiting, interactions: deps.interactions, emittedInteractions: deps.emittedInteractions, ctx: deps.ctx },
+    {
+      source,
+      work: deps.work,
+      waiting: deps.waiting,
+      interactions: deps.interactions,
+      emittedInteractions: deps.emittedInteractions,
+      asyncReplies: deps.asyncReplies,
+      asyncQuestions: deps.asyncQuestions,
+      ctx: deps.ctx,
+    },
     deps.ctx.streams?.[item.id],
   );
   pushCreations(active.draft, deps.created.get(item.id));
@@ -538,6 +561,8 @@ function turnsOf(snapshot: SessionSnapshot, ctx: TimelineContext, card: Interact
   const interactions = new Map(snapshot.interactions.map((i) => [i.id, i]));
   const openTurns = new Set(snapshot.interactions.filter((i) => interactionOpen(i.state)).map((i) => i.turn));
   const emittedInteractions = new Set<string>();
+  const asyncReplies = asyncReplyStatesOf(snapshot);
+  const asyncQuestions: AsyncMessageInfo[] = [];
   const visible = snapshot.items.filter((i) => !i.hidden).sort((a, b) => a.pos - b.pos);
   const created = createdAfter(visible, ctx.created);
   const session = scoped(ctx.hubId, snapshot.session.id);
@@ -548,7 +573,7 @@ function turnsOf(snapshot: SessionSnapshot, ctx: TimelineContext, card: Interact
   const working = currentStep(snapshot, items, waiting, { status, launch: ctx.launch, streams: ctx.streams });
   const sessionDevice = hostDevice(snapshot, ctx);
   const done: ScreenTurn[] = [];
-  const deps: TurnLoopDeps = { abpTurns, interactions, emittedInteractions, created, content, work, waiting, ctx, sessionDevice, done };
+  const deps: TurnLoopDeps = { abpTurns, interactions, emittedInteractions, asyncReplies, asyncQuestions, created, content, work, waiting, ctx, sessionDevice, done };
   let current: ScreenTurn | undefined;
   for (const item of items) current = appendTimelineItem(current, item, deps);
   if (current) done.push(current);
@@ -562,6 +587,7 @@ function turnsOf(snapshot: SessionSnapshot, ctx: TimelineContext, card: Interact
   return {
     working,
     work,
+    asyncQuestions,
     turns: done.map(({ draft, last }) => settle(draft, abpTurns.get(last?.turn ?? draft.abp), openTurns, ctx, last)),
     turnIds: done.map(({ draft }) => draft.abp),
   };
@@ -577,7 +603,7 @@ function pendingCard(card: Interaction, snapshot: SessionSnapshot, work: Work | 
 export function timelineOf(snapshot: SessionSnapshot, ctx: TimelineContext, status?: SessionStatus): Timeline {
   const { session } = snapshot;
   const card = ctx.writable === false ? undefined : snapshot.interactions.find((i) => interactionOpen(i.state) && cardOf(i, snapshot) !== undefined);
-  const { turns: baseTurns, turnIds, working, work } = turnsOf(snapshot, ctx, card, status);
+  const { turns: baseTurns, turnIds, working, work, asyncQuestions } = turnsOf(snapshot, ctx, card, status);
   const config = (session.config ?? []).map(configItemOf);
   const { turns, pendingInputs, deliveredWork } = withPending(snapshot, ctx, baseTurns, turnIds, status);
   const switchFailures = switchLines(snapshot, turns, config, ctx.switches, ctx.inputSwitches);
@@ -602,6 +628,7 @@ export function timelineOf(snapshot: SessionSnapshot, ctx: TimelineContext, stat
     ...(switchFailures.length && { switchFailures }),
     ...(pending ? { pending } : {}),
     ...(steps ? { steps } : {}),
+    ...(asyncQuestions.length > 0 ? { asyncQuestions } : {}),
     ...(session.state.startup_blocked ? { startupBlocked: true } : {}),
     ...(step ? { working: step } : {}),
     ...(error ? { error } : {}),

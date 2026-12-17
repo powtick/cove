@@ -610,5 +610,18 @@
   "In progress": { "from": "steps.status.in_progress" },
   "Pending": { "from": "steps.status.pending" },
   "Skipped": { "from": "steps.status.skipped" },
-  "Cancelled": { "from": "steps.status.cancelled" }
+  "Cancelled": { "from": "steps.status.cancelled" },
+  "Reply": { "from": "async.reply" },
+  "Write a reply": { "from": "async.replyPlaceholder" },
+  "Question · Answer anytime": { "from": "async.questionKind" },
+  "Later": { "from": "async.later" },
+  "Answer": { "from": "async.answer" },
+  "Answer queued": { "from": "async.queued" },
+  "Answered": { "from": "async.answered" },
+  "Sending answer": { "from": "async.sending" },
+  "Couldn't send answer": { "from": "async.sendFailed" },
+  "Reply queued": { "from": "async.replyQueued" },
+  "Replied": { "from": "async.replied" },
+  "Previous": { "from": "card.prev" },
+  "Or write your own": { "from": "card.writeOwn" }
 }

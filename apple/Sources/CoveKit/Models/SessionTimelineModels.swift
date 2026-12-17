@@ -326,6 +326,69 @@ public struct TimelineReceipt: Identifiable, Hashable, Sendable {
     }
 }
 
+/// One structured question carried on a non-blocking async agent message (`delivery == "async"`).
+public struct TimelineAsyncQuestion: Hashable, Sendable {
+    public let title: String
+    public let options: [String]
+
+    public init(title: String, options: [String] = []) {
+        self.title = title
+        self.options = options
+    }
+}
+
+/// Delivery state of a user reply/answer to an async message across all clients.
+public enum TimelineAsyncReplyState: String, Hashable, Sendable {
+    case queued
+    case sending
+    case answered
+}
+
+/// Non-blocking async agent message (`delivery == "async"`), with optional structured questions.
+public struct TimelineAsyncMessage: Identifiable, Hashable, Sendable {
+    public var id: String { itemID }
+    public let itemID: String
+    public let text: String
+    public let questions: [TimelineAsyncQuestion]
+    public let replyState: TimelineAsyncReplyState?
+
+    public init(
+        itemID: String,
+        text: String,
+        questions: [TimelineAsyncQuestion] = [],
+        replyState: TimelineAsyncReplyState? = nil
+    ) {
+        self.itemID = itemID
+        self.text = text
+        self.questions = questions
+        self.replyState = replyState
+    }
+}
+
+/// Draft answer for one question inside an async question card (never touches the main composer draft).
+public struct AsyncAnswerDraft: Hashable, Sendable {
+    public var selected: Int?
+    public var text: String
+
+    public init(selected: Int? = nil, text: String = "") {
+        self.selected = selected
+        self.text = text
+    }
+}
+
+/// Draft state for a non-blocking async question card, preserved across Later / blocking cards.
+public struct AsyncQuestionDraft: Hashable, Sendable {
+    public var index: Int
+    public var folded: Bool
+    public var answers: [AsyncAnswerDraft]
+
+    public init(index: Int = 0, folded: Bool = false, answers: [AsyncAnswerDraft] = []) {
+        self.index = index
+        self.folded = folded
+        self.answers = answers
+    }
+}
+
 /// One rendered item inside a ``TimelineTurn``.
 public enum TimelineItem: Identifiable, Hashable, Sendable {
     case userMessage(
@@ -337,6 +400,7 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
     )
     case commentary(id: String, text: String, isStreaming: Bool)
     case agentMessage(id: String, text: String, isStreaming: Bool)
+    case asyncMessage(TimelineAsyncMessage, isStreaming: Bool)
     case reasoning(
         id: String, text: String, isSummary: Bool, durationMs: Int?, isStreaming: Bool, startedAtISO: String?)
     case created(SessionCreation)
@@ -357,6 +421,7 @@ public enum TimelineItem: Identifiable, Hashable, Sendable {
             .error(let id, _, _):
             return id
         case .created(let creation): return "created-\(creation.peer.id)"
+        case .asyncMessage(let message, _): return message.id
         case .toolCall(let call):
             return call.id
         case .receipt(let receipt):

@@ -8,6 +8,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
     public let sendingMessages: [SendingMessageProjection]
     public let pendingCard: PendingInteractionCard?
     public let stepChecklist: StepChecklistProjection?
+    public let asyncQuestions: [TimelineAsyncMessage]
     public let queuedInputs: [QueuedInputProjection]
     public let hasMoreBefore: Bool
     public let beforeCursor: String?
@@ -20,6 +21,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
         sendingMessages: [SendingMessageProjection] = [],
         pendingCard: PendingInteractionCard?,
         stepChecklist: StepChecklistProjection? = nil,
+        asyncQuestions: [TimelineAsyncMessage] = [],
         queuedInputs: [QueuedInputProjection],
         hasMoreBefore: Bool,
         beforeCursor: String?,
@@ -31,6 +33,7 @@ public struct ProjectedSessionDetail: Hashable, Sendable {
         self.sendingMessages = sendingMessages
         self.pendingCard = pendingCard
         self.stepChecklist = stepChecklist
+        self.asyncQuestions = asyncQuestions
         self.queuedInputs = queuedInputs
         self.hasMoreBefore = hasMoreBefore
         self.beforeCursor = beforeCursor
@@ -85,11 +88,13 @@ public enum SessionProjector {
         let index = background?.index ?? snapshot.map { BackgroundIndex(BackgroundSnapshot($0)) }
         // Locate each creation once on the complete timeline before splitting it by parent.
         let creationsByItem = creationsAfterItems(creations, items: snapshot?.items ?? [])
+        let asyncReplies = projectAsyncReplyStates(snapshot: snapshot)
         let turns = projectTurns(
             backgroundCalls: index?.calls ?? [:],
             creationsByItem: creationsByItem,
             snapshot: snapshot,
             interactionsByID: interactionsByID,
+            asyncReplies: asyncReplies,
             streamedTexts: streamedTexts,
             sessionTitles: sessionTitles,
             taskNames: taskNames,
@@ -122,6 +127,14 @@ public enum SessionProjector {
         )
 
         let stepChecklist = snapshot.flatMap(projectStepChecklist(snapshot:))
+        let asyncQuestions: [TimelineAsyncMessage] = turns.flatMap { turn in
+            turn.items.compactMap { item -> TimelineAsyncMessage? in
+                guard case .asyncMessage(let message, _) = item,
+                    !message.questions.isEmpty, message.replyState == nil
+                else { return nil }
+                return message
+            }
+        }
 
         return ProjectedSessionDetail(
             header: header,
@@ -129,6 +142,7 @@ public enum SessionProjector {
             sendingMessages: sendingMessages,
             pendingCard: pendingCard,
             stepChecklist: stepChecklist,
+            asyncQuestions: asyncQuestions,
             queuedInputs: queuedInputs,
             hasMoreBefore: snapshot?.hasMoreBefore ?? false,
             beforeCursor: snapshot?.before,
@@ -295,6 +309,7 @@ public enum SessionProjector {
         creationsByItem: [String: [SessionCreation]],
         snapshot: SessionSnapshot?,
         interactionsByID: [String: Interaction],
+        asyncReplies: [String: TimelineAsyncReplyState] = [:],
         streamedTexts: [String: StreamedText],
         sessionTitles: [String: String],
         taskNames: [String: String],
@@ -358,7 +373,8 @@ public enum SessionProjector {
                         localDeviceID: localDeviceID,
                         emittedInteractionIDs: &emittedInteractionIDs,
                         beforeLastProcess: lastProcessIndex.map { index < $0 } ?? false,
-                        reasoningEndISO: nextVisibleAt?.rawValue ?? (isTerminal ? turn.endedAt?.rawValue : nil)
+                        reasoningEndISO: nextVisibleAt?.rawValue ?? (isTerminal ? turn.endedAt?.rawValue : nil),
+                        asyncReplies: asyncReplies
                     )
                 if case .userMessage = projected {
                     hasUserMessage = true
@@ -436,7 +452,8 @@ public enum SessionProjector {
         localDeviceID: String?,
         emittedInteractionIDs: inout Set<String>,
         beforeLastProcess: Bool = false,
-        reasoningEndISO: String? = nil
+        reasoningEndISO: String? = nil,
+        asyncReplies: [String: TimelineAsyncReplyState] = [:]
     ) -> TimelineItem? {
         switch item.body {
         case .userMessage(let message):
@@ -471,7 +488,18 @@ public enum SessionProjector {
                 (streamed?.field == .text) ? (message.text + (streamed?.text ?? "")) : message.text
             let live = !item.final || streamed != nil
             if message.delivery == .async {
-                return .agentMessage(id: item.id, text: combined, isStreaming: live)
+                let questions = (message.questions ?? []).map {
+                    TimelineAsyncQuestion(title: $0.title, options: $0.options ?? [])
+                }
+                return .asyncMessage(
+                    TimelineAsyncMessage(
+                        itemID: item.id,
+                        text: combined,
+                        questions: questions,
+                        replyState: asyncReplies[item.id]
+                    ),
+                    isStreaming: live
+                )
             }
             if message.phase == .commentary || (message.phase == nil && beforeLastProcess) {
                 return .commentary(id: item.id, text: combined, isStreaming: live)

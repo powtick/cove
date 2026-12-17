@@ -236,10 +236,11 @@ struct MessageOriginTests {
             case .commentary: return "commentary"
             case .toolCall: return "tool"
             case .agentMessage: return "reply"
+            case .asyncMessage: return "async"
             default: return "other"
             }
         }
-        #expect(kinds == ["commentary", "tool", "reply", "commentary", "tool", "reply", "reply"])
+        #expect(kinds == ["commentary", "tool", "async", "commentary", "tool", "reply", "reply"])
     }
 
     @Test func aDeviceIsNamedOnlyWhenItIsNotTheOneReading() throws {

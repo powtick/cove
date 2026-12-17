@@ -10,6 +10,9 @@ import type { Agent, Lang, Session } from "./shared";
 /** The sample conversations (design/fixtures/transcripts*.json). The product gets these from the hub. */
 
 export type {
+  AsyncMessageInfo,
+  AsyncQuestionItem,
+  AsyncReplyState,
   Attachment,
   Block,
   Card,

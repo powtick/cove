@@ -41,6 +41,7 @@ public final class SessionDetailModel: AttachmentComposer {
     public internal(set) var sendingMessages: [SendingMessageProjection] = []
     public internal(set) var pendingCard: PendingInteractionCard?
     public internal(set) var stepChecklist: StepChecklistProjection?
+    public internal(set) var asyncQuestions: [TimelineAsyncMessage] = []
     public internal(set) var queuedInputs: [QueuedInputProjection] = []
     public internal(set) var canResumeFirstQueuedInput = false
     public internal(set) var latestSentInputID: String?
@@ -65,6 +66,44 @@ public final class SessionDetailModel: AttachmentComposer {
     @ObservationIgnored public var readingPosition: SessionReadingPosition?
     public var expandedSteps: Set<String> = []
     public var expandedTurns: Set<String> = []
+    /// Non-blocking async reply & question state, strictly separate from `draftText`.
+    public var asyncReplyTarget: TimelineAsyncMessage?
+    public var asyncReplyDrafts: [String: String] = [:]
+    public var asyncQuestionDrafts: [String: AsyncQuestionDraft] = [:]
+    public var dismissedAsyncQuestions: Set<String> = []
+    public internal(set) var submittingAsyncItems: Set<String> = []
+    public internal(set) var asyncErrors: [String: String] = [:]
+    public internal(set) var localAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
+
+    public var activeAsyncQuestion: TimelineAsyncMessage? {
+        asyncQuestions.last { q in
+            q.replyState == nil && localAsyncReceipts[q.itemID] == nil && !dismissedAsyncQuestions.contains(q.itemID)
+        }
+    }
+
+    public func asyncReplyState(for message: TimelineAsyncMessage) -> TimelineAsyncReplyState? {
+        message.replyState ?? localAsyncReceipts[message.itemID]
+    }
+
+    public func openAsyncReply(_ message: TimelineAsyncMessage) {
+        asyncReplyTarget = message
+        asyncErrors[message.itemID] = nil
+    }
+
+    public func closeAsyncReply() {
+        asyncReplyTarget = nil
+    }
+
+    public func dismissAsyncQuestion(_ itemID: String) {
+        dismissedAsyncQuestions.insert(itemID)
+        asyncErrors[itemID] = nil
+    }
+
+    public func reopenAsyncQuestion(_ itemID: String) {
+        dismissedAsyncQuestions.remove(itemID)
+        asyncQuestionDrafts[itemID]?.folded = false
+    }
+
     public var activePreview: HistoryActionPreview?
     /// The rewind preview's “Undo file changes too” switch; on by default when the agent can put files back.
     public var rewindRestoresFiles = false
@@ -349,6 +388,7 @@ public final class SessionDetailModel: AttachmentComposer {
         sendingMessages = projected.sendingMessages
         pendingCard = synced ? projected.pendingCard : nil
         stepChecklist = projected.stepChecklist
+        asyncQuestions = projected.asyncQuestions
         answers.reconcile(pendingCard)
         if failure?.action == .answer && answerFailure == nil { failure = nil }
         queuedInputs = synced ? projected.queuedInputs : []

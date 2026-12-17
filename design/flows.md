@@ -127,6 +127,8 @@ Late replies are written back to their original session and request, not into th
 
 **Following a checklist.** Scroll up during a run and the current step stays above the composer. Collapse the list to keep just the current step visible. Finishing the list removes it and leaves the turn running until the agent finishes.
 
+**While a question is open.** A blocking request takes priority over an optional question. Resolve the request to return to the optional question with its draft intact. The ordinary message field remains available while the optional question is open.
+
 ## 1. Handling a session that needs you (Mac)
 
 The sidebar shows a needs-you dot at the end of the row → tap that row → the bottom is a permission card, the full command readable, the focus on “Allow once” → press ↩, or tap “Allow once” → 1 `interaction/respond` → the card leaves, the original turn keeps “Allowed once · Mac · 08:55” → the focus stays in this session.

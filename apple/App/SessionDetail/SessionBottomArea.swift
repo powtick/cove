@@ -345,6 +345,8 @@ struct SessionBottomArea: View {
                         : AnyTransition.asymmetric(insertion: CardMotion.appear, removal: CardMotion.dismiss))
         }
 
+        AsyncDockView(model: model, hasBlockingCard: visibleCard != nil)
+
         if let checklist = model.stepChecklist {
             StepChecklistView(
                 checklist: checklist,

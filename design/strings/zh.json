@@ -949,6 +949,19 @@
       "cancelled": "已取消"
     }
   },
+  "async": {
+    "reply": "回复",
+    "replyPlaceholder": "写下回复",
+    "questionKind": "提问 · 可稍后回答",
+    "later": "稍后",
+    "answer": "回答",
+    "queued": "回答已排队",
+    "answered": "已回答",
+    "sending": "正在发送回答",
+    "sendFailed": "回答未能发出",
+    "replyQueued": "回复已排队",
+    "replied": "已回复"
+  },
   "tool": {
     "exit": "退出码 {code}",
     "partial": "内容不完整",

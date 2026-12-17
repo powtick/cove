@@ -19,6 +19,10 @@ struct ChatTurnView: View {
     var switches: [String: ModelSwitchLine] = [:]
     var locatingReceipt: String?
     var onReceiptPosition: ((String, CGFloat) -> Void)?
+    var asyncReplyState: (TimelineAsyncMessage) -> TimelineAsyncReplyState? = { $0.replyState }
+    var isAsyncDismissed: (String) -> Bool = { _ in false }
+    var onReplyAsync: ((TimelineAsyncMessage) -> Void)?
+    var onReopenAsync: ((String) -> Void)?
 
     @State private var stepCache = StepCache()
 
@@ -73,6 +77,14 @@ struct ChatTurnView: View {
                         ChatMarkdownView(markdown: text, streaming: isStreaming)
                     }
 
+                case .asyncMessage(let message, let isStreaming):
+                    VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                        if !message.text.isEmpty {
+                            ChatMarkdownView(markdown: message.text, streaming: isStreaming)
+                        }
+                        asyncFooterView(message)
+                    }
+
                 case .planDocument(let id, let title, let markdown, let revised):
                     planBlockView(id: id, title: title, markdown: markdown, revised: revised)
 
@@ -124,6 +136,49 @@ struct ChatTurnView: View {
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func asyncFooterView(_ message: TimelineAsyncMessage) -> some View {
+        let state = asyncReplyState(message)
+        let hasQuestions = !message.questions.isEmpty
+        if let state {
+            HStack(spacing: CoveTheme.Space.tight) {
+                Image(systemName: state == .answered ? "checkmark" : "clock")
+                    .font(CoveTheme.Typography.footnote)
+                Text(
+                    state == .queued
+                        ? (hasQuestions ? String(localized: "Answer queued") : String(localized: "Reply queued"))
+                        : state == .sending
+                            ? String(localized: "Sending answer")
+                            : (hasQuestions ? String(localized: "Answered") : String(localized: "Replied"))
+                )
+                .font(CoveTheme.Typography.footnote)
+            }
+            .foregroundStyle(CoveTheme.Colors.text3)
+        } else if !hasQuestions, let onReplyAsync {
+            Button {
+                onReplyAsync(message)
+            } label: {
+                Label("Reply", systemImage: "arrowshape.turn.up.left")
+                    .font(CoveTheme.Typography.footnoteMedium)
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .frame(minHeight: CoveTheme.Size.hit)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.cove)
+        } else if hasQuestions, isAsyncDismissed(message.itemID), let onReopenAsync {
+            Button {
+                onReopenAsync(message.itemID)
+            } label: {
+                Label("Answer", systemImage: "arrowshape.turn.up.left")
+                    .font(CoveTheme.Typography.footnoteMedium)
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .frame(minHeight: CoveTheme.Size.hit)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.cove)
         }
     }
 

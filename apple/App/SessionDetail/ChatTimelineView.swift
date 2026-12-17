@@ -73,7 +73,11 @@ struct ChatTimelineView: View {
                 guard locatingReceipt == id else { return }
                 locatingReceipt = nil
                 scrollPosition.scrollTo(y: max(0, y - CoveTheme.Space.s2))
-            }
+            },
+            asyncReplyState: { model.asyncReplyState(for: $0) },
+            isAsyncDismissed: { model.dismissedAsyncQuestions.contains($0) },
+            onReplyAsync: !blocked && model.header.canComposePrompt ? { model.openAsyncReply($0) } : nil,
+            onReopenAsync: !blocked && model.header.canComposePrompt ? { model.reopenAsyncQuestion($0) } : nil
         )
         .opacity(isTurnDimmedByPreview(index: index) ? CoveTheme.Opacity.dimmed : 1)
         if let preview = model.activePreview, preview.anchorTurnID == turn.id {

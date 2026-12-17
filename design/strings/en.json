@@ -949,6 +949,19 @@
       "cancelled": "Cancelled"
     }
   },
+  "async": {
+    "reply": "Reply",
+    "replyPlaceholder": "Write a reply",
+    "questionKind": "Question · Answer anytime",
+    "later": "Later",
+    "answer": "Answer",
+    "queued": "Answer queued",
+    "answered": "Answered",
+    "sending": "Sending answer",
+    "sendFailed": "Couldn't send answer",
+    "replyQueued": "Reply queued",
+    "replied": "Replied"
+  },
   "tool": {
     "exit": "Exit code {code}",
     "partial": "Partial content",

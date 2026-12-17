@@ -1,9 +1,10 @@
-import { Bot, Check, Copy, Eraser, GitFork, Goal, Minimize2, Square, Undo2 } from "lucide-react";
+import { Bot, Check, Clock, Copy, Eraser, GitFork, Goal, Minimize2, Reply, Square, Undo2 } from "lucide-react";
 import { Fragment, useEffect, useRef } from "react";
 import { WakeLine } from "../background/Rows";
 import { Presence } from "../ui/Presence";
 import "../styles/conversation.css";
 import { switchFailureText } from "../../../shared/switch-failure";
+import { asyncKey, useAsyncState } from "../data/async-replies";
 import { live as hubLive } from "../data/live";
 import { useSwitchError } from "../data/outbox";
 import { pinnedStep } from "../data/process";
@@ -12,7 +13,7 @@ import { useT } from "../i18n";
 import { Markdown } from "../md/Markdown";
 import { type Attention, clockTime, type Session, sampleStep, type Translate } from "../shared";
 import { useStore } from "../store";
-import type { ProcessItem, Receipt, Transcript, Turn, TurnEntry } from "../transcript";
+import type { AsyncMessageInfo, ProcessItem, Receipt, Transcript, Turn, TurnEntry } from "../transcript";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { useCopied } from "../ui/useCopied";
@@ -102,6 +103,7 @@ export function Conversation({
                 index={i}
                 turn={turn}
                 live={liveTurn}
+                canReplyAsync={live && online && !preview}
                 actions={turn.unsent ? live && !preview : live && online && !liveTurn && !preview && !turn.sending}
                 canRewind={canRewind(i)}
                 canFork={canFork(i)}
@@ -187,7 +189,7 @@ type TurnSegment =
   | { kind: "pinned"; at: number; item: ProcessItem }
   | { kind: "receipt"; receipt: Receipt }
   | { kind: "user"; message: NonNullable<Extract<TurnEntry, { kind: "user" }>["message"]> }
-  | { kind: "reply"; index: number; id?: string | undefined; block: NonNullable<Turn["reply"]>[number]; live?: boolean | undefined };
+  | { kind: "reply"; index: number; id?: string | undefined; block: NonNullable<Turn["reply"]>[number]; live?: boolean | undefined; async?: AsyncMessageInfo | undefined };
 
 function entriesOf(turn: Turn): TurnEntry[] {
   if (turn.entries) return turn.entries;
@@ -230,9 +232,71 @@ function segmentsOf(entries: readonly TurnEntry[]): { segments: TurnSegment[]; f
       continue;
     }
     lastReplyIndex = replyIndex;
-    segments.push({ kind: "reply", index: replyIndex++, id: entry.id, block: entry.block, live: entry.live });
+    segments.push({ kind: "reply", index: replyIndex++, id: entry.id, block: entry.block, live: entry.live, async: entry.async });
   }
   return { segments, firstFoldKey, lastReplyIndex };
+}
+
+function AsyncMessageFooter({ session, info, interactive }: { session: Session; info: AsyncMessageInfo; interactive: boolean }) {
+  const t = useT();
+  const k = asyncKey(session.id, info.itemId);
+  const localReceipt = useAsyncState((s) => s.localReceipts[k]);
+  const dismissed = useAsyncState((s) => s.dismissed[k] === true);
+  const openReply = useAsyncState((s) => s.openReply);
+  const reopenQuestion = useAsyncState((s) => s.reopenQuestion);
+  const state = info.replyState ?? localReceipt;
+  const hasQuestions = Boolean(info.questions?.length);
+
+  if (state === "queued") {
+    return (
+      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="queued">
+        <Icon icon={Clock} className="size-icon-sm" />
+        <span>{t(hasQuestions ? "async.queued" : "async.replyQueued")}</span>
+      </div>
+    );
+  }
+  if (state === "sending") {
+    return (
+      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="sending">
+        <Icon icon={Clock} className="size-icon-sm" />
+        <span>{t("async.sending")}</span>
+      </div>
+    );
+  }
+  if (state === "answered") {
+    return (
+      <div className="flex items-center gap-tight text-caption text-text3" data-async-status="answered">
+        <Icon icon={Check} className="size-icon-sm" />
+        <span>{t(hasQuestions ? "async.answered" : "async.replied")}</span>
+      </div>
+    );
+  }
+  if (!interactive) return null;
+  if (!hasQuestions) {
+    return (
+      <button
+        type="button"
+        data-async-reply={info.itemId}
+        onClick={() => openReply(session.id, info.itemId, info.text)}
+        className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
+      >
+        <Icon icon={Reply} className="size-icon-sm" />
+        <span>{t("async.reply")}</span>
+      </button>
+    );
+  }
+  if (!dismissed) return null;
+  return (
+    <button
+      type="button"
+      data-async-reopen={info.itemId}
+      onClick={() => reopenQuestion(session.id, info.itemId)}
+      className="flex h-row items-center gap-tight self-start rounded-item px-1 text-caption text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
+    >
+      <Icon icon={Reply} className="size-icon-sm" />
+      <span>{t("async.answer")}</span>
+    </button>
+  );
 }
 
 function SegmentView({
@@ -248,6 +312,7 @@ function SegmentView({
   tookRef,
   lastReplyIndex,
   hasTail,
+  canReplyAsync,
   onRetry,
 }: {
   seg: TurnSegment;
@@ -262,6 +327,7 @@ function SegmentView({
   tookRef: React.RefObject<HTMLButtonElement | null>;
   lastReplyIndex: number;
   hasTail: boolean;
+  canReplyAsync: boolean;
   onRetry?: (() => void) | undefined;
 }) {
   const id = session.id;
@@ -294,7 +360,12 @@ function SegmentView({
       </div>
     );
   }
-  return <BlockView session={session} block={seg.block} live={seg.live} onRetry={!hasTail && seg.index === lastReplyIndex ? onRetry : undefined} />;
+  return (
+    <div className="flex flex-col gap-tight" data-async-message={seg.async ? seg.async.itemId : undefined}>
+      <BlockView session={session} block={seg.block} live={seg.live} onRetry={!hasTail && seg.index === lastReplyIndex ? onRetry : undefined} />
+      {seg.async && <AsyncMessageFooter session={session} info={seg.async} interactive={canReplyAsync} />}
+    </div>
+  );
 }
 
 function segmentKey(seg: TurnSegment, id: string, index: number, turn: Turn): string {
@@ -317,6 +388,7 @@ function TurnView({
   index,
   turn,
   live,
+  canReplyAsync,
   actions,
   canRewind,
   canFork,
@@ -327,6 +399,7 @@ function TurnView({
   index: number;
   turn: Turn;
   live: boolean;
+  canReplyAsync: boolean;
   actions: boolean;
   canRewind: boolean;
   canFork: boolean;
@@ -391,6 +464,7 @@ function TurnView({
           tookRef={tookRef}
           lastReplyIndex={lastReplyIndex}
           hasTail={hasTail}
+          canReplyAsync={canReplyAsync}
           onRetry={onRetry}
         />
       ))}
