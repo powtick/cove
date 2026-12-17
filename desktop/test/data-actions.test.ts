@@ -114,7 +114,13 @@ describe("D2b session write actions", () => {
 
     const steerReceipt = await h.run(steerPrompt(h.runtime, key, [{ type: "text", text: "change direction" }], { ids: h.ids }));
     expect(steerReceipt.state).toBe("delivered");
-    expect(h.view()?.transcript.turns.some((t) => t.text === "change direction")).toBe(true);
+    // Steering adds a message at its place in the running turn, without starting another turn.
+    const steered = () =>
+      h
+        .view()
+        ?.transcript.turns.at(-1)
+        ?.entries?.flatMap((entry) => (entry.kind === "user" ? [entry.message.text] : []));
+    expect(steered()?.slice(-1)).toEqual(["change direction"]);
 
     const q2 = await h.run(sendPrompt(h.runtime, key, [{ type: "text", text: "run now please" }], { whenBusy: "queue", ids: h.ids }));
     expect(q2.state).toBe("queued");
@@ -124,7 +130,7 @@ describe("D2b session write actions", () => {
     expect(h.view()?.pendingInputs.some((i) => i.id === q2.input_id)).toBe(false);
     const item = h.feed.store.getState().snapshot?.items.find((i) => i.body.type === "user_message" && i.body.input_id === q2.input_id);
     expect(item).toMatchObject({ turn, body: { delivery: "steer", text: "run now please" } });
-    expect(h.view()?.transcript.turns.some((t) => t.text === "run now please")).toBe(true);
+    expect(steered()?.slice(-2)).toEqual(["change direction", "run now please"]);
 
     // Put session back into working via a permission prompt or interrupt a running turn.
     const workingRec = h.wire.hub.state.sessions.get(S.working);
