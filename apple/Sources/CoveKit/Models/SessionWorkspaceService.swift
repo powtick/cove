@@ -226,18 +226,6 @@ public enum SessionWorkspaceService {
         try await client.callABPVoid(.sessionClose(params))
     }
 
-    /// Renames a session from the home screen list (`session/set_meta`).
-    public static func renameSession(client: DomainClient, sessionID: String, title: String) async throws {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let params = SessionSetMetaParams(
-            session: sessionID,
-            title: .value(trimmed),
-            idempotencyKey: UUIDv7.generate()
-        )
-        try await client.callABPVoid(.sessionSetMeta(params))
-    }
-
     /// Resumes an archived session directly from the list; returns `false` if location selection is required first.
     public static func quickResumeSession(
         client: DomainClient,

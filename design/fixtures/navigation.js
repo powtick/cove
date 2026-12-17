@@ -72,7 +72,7 @@ export const orderKey = {
  * @param {(item: T) => string} id
  * @returns {T[]}
  */
-export function inOrder(layout, key, items, id) {
+function inOrder(layout, key, items, id) {
   const order = key === orderKey.pins() ? layout.pins : (layout.orders[key] ?? []);
   const rank = new Map(order.map((x, i) => [x, i]));
   return items

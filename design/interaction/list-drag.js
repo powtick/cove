@@ -4,7 +4,8 @@
  * and every visible row under it (a domain's devices, a repository's worktrees and sessions, folded children
  * staying folded). The block moves only among its siblings. A press arms; after a few pixels of travel the whole
  * block lifts and follows the pointer, and the siblings between its slot and the one under it slide by its height.
- * Release drops it there; Esc, leaving the list, losing the pointer or the window cancels. Near the list's top and
+ * Release drops it there; outside the list the block goes back to its own slot (releasing there moves nothing); Esc,
+ * losing the pointer or the window cancels. Near the list's top and
  * bottom edges the list scrolls. Hosts give block positions in unshifted scroll coordinates, virtual rows outside
  * the view included; nothing here changes the model until the drop.
  * @typedef {import("./list-slots.js").Block} Block
@@ -15,7 +16,7 @@ import { clampLift, slotOf } from "./list-slots.js";
 /**
  * Arms a drag on a press. `onLift` once it lifts; `onOffset` with the block's travel on every move (cheap: a style);
  * `onSlot` when the slot under it changes; `onEnd` once with the slot it lands in (`from` when cancelled).
- * @param {{ scroll: HTMLElement, pointerId: number, startX: number, startY: number, threshold: number, blocks: readonly Block[],
+ * @param {{ scroll: HTMLElement, pointerId: number, startY: number, threshold: number, blocks: readonly Block[],
  *   from: number, onLift: () => void, onOffset: (px: number) => void, onSlot: (slot: number) => void, onEnd: (slot: number) => void }} options
  */
 export function armListDrag({ scroll, pointerId, startY, threshold, blocks, from, onLift, onOffset, onSlot, onEnd }) {

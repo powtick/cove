@@ -17,20 +17,6 @@ extension AppCoordinator {
         }
     }
 
-    /// Renames a session inline from the list.
-    public func renameSession(_ scopedID: ScopedSessionID, to title: String) async {
-        guard let client = client(for: scopedID.domainID) else { return }
-        do {
-            try await SessionWorkspaceService.renameSession(
-                client: client,
-                sessionID: scopedID.sessionID,
-                title: title
-            )
-        } catch {
-            if appStore.selectedDomainID == scopedID.domainID { lastActionError = error.localizedDescription }
-        }
-    }
-
     /// Restores an archived session from the list; returns `false` if location must be picked in detail view
     /// or if the hub returned `result_unknown` (surfaced via ``unknownRequest`` without replaying).
     public func quickResumeSession(_ scopedID: ScopedSessionID) async -> Bool {

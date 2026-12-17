@@ -77,7 +77,6 @@ export function useListDrag({
     armListDrag({
       scroll,
       pointerId: e.pointerId,
-      startX: e.clientX,
       startY: e.clientY,
       threshold: DRAG_THRESHOLD,
       blocks,
