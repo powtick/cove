@@ -10,6 +10,32 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-18
+
+### Added
+
+- On Mac and iPhone, the file page previews Markdown, CSV and TSV tables, JSON, pictures, PDFs,
+  Mermaid diagrams and static HTML, each with its source. On Mac you can open a file with Quick
+  Look or in this Mac's apps. On iPhone you can open it in another app or share it.
+- File paths in messages and tool rows are links that open the file page. Attachments sit after
+  the message body.
+
+### Changed
+
+- The session list on Mac and iPhone shows every joined domain at once, grouped by domain,
+  device, repository and worktree, with an optional Pinned section on top. The domain switcher is
+  gone, and search covers every domain.
+- Plain terminals no longer appear in the session list. Reopen one from its repository or worktree.
+- Domains no longer have a user name or avatar, and Settings no longer has an Account page.
+- Tool calls and thinking between two progress updates fold into one line that counts them, such
+  as "Read 5 files, ran 2 commands, thought 3 times". While a step runs, the line shows it first.
+  If a step fails, its reason shows there until the next step starts. Open the line to see each
+  step in order.
+
+### Fixed
+
+- On iPhone, long turns no longer freeze the app or get it closed by the system.
+
 ## [0.1.6] - 2026-12-17
 
 ### Added
@@ -156,7 +182,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/powtick/cove/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/powtick/cove/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/powtick/cove/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/powtick/cove/compare/v0.1.3...v0.1.4
