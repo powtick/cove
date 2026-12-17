@@ -1,0 +1,52 @@
+/* Reordering the session list (design/components.md §1 “Order and pins”, design/interaction/list-drag.js and list-slots.js). */
+
+/* The lifted block: every row of it rides one offset over the list. */
+.tree-scroll [data-lift] {
+  z-index: 2;
+  pointer-events: none;
+  transform: translateY(calc(var(--row-start) + var(--lift, 0px)));
+}
+
+/* Its raised surface sits inside the rows' own inset, so nothing in it moves sideways. */
+.tree-scroll [data-lift]::before {
+  content: "";
+  position: absolute;
+  inset: 0 var(--spacing-tight);
+  z-index: -1;
+  background: var(--color-surface);
+}
+
+.tree-scroll [data-lift="first"]::before {
+  border-top-left-radius: var(--radius-row);
+  border-top-right-radius: var(--radius-row);
+}
+
+.tree-scroll [data-lift="last"]::before {
+  border-bottom-left-radius: var(--radius-row);
+  border-bottom-right-radius: var(--radius-row);
+}
+
+.tree-scroll [data-lift="only"]::before {
+  border-radius: var(--radius-row);
+}
+
+.tree-scroll [data-lift="last"]::before,
+.tree-scroll [data-lift="only"]::before {
+  box-shadow: var(--shadow-xs);
+}
+
+[data-list-sorting],
+[data-list-sorting] * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.tree-scroll[data-list-sorting] [data-row-actions] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tree-scroll[data-list-sorting] [role="none"]:not([data-lift]) {
+    transition: transform var(--duration-fast) var(--ease-out); /* motion: Reordering the session list (desktop sidebar) */
+  }
+}

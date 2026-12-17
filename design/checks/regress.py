@@ -36,8 +36,7 @@ import diff_expand
 import desktop_rows
 import desktop_terminal
 import project_import
-import project_drag
-import project_tree
+import session_list
 import models
 import quality
 import row_contrast
@@ -117,32 +116,6 @@ OP_LINE = """(sel) => {
   };
 }"""
 
-# Where each level of the sidebar starts, how big and heavy its text is, and whether any hairline
-# runs down the tree (a guide line).
-TREE_LEVELS = """(() => {
-  const tree = document.getElementById('session-tree');
-  const repo = tree.querySelector('[role=treeitem][aria-level="1"]');
-  const branch = [...tree.querySelectorAll('[role=treeitem][aria-level="2"][aria-expanded="true"]')][0];
-  const session = tree.querySelector('[role=treeitem][aria-level="3"]');
-  const look = (el) => { const cs = getComputedStyle(el); return { size: parseFloat(cs.fontSize), weight: Number(cs.fontWeight), color: cs.color }; };
-  const turned = (svg) => { const cs = getComputedStyle(svg); return cs.transform !== 'none' || (cs.rotate || 'none') !== 'none'; };
-  const icon = (row) => { const svg = row.querySelector('svg'); return { name: [...svg.classList].find((c) => c.startsWith('lucide-')), turned: turned(svg) }; };
-  const collapsed = tree.querySelector('[role=treeitem][aria-level="2"][aria-expanded="false"]');
-  const text = (row) => { const w = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, { acceptNode: (n) => n.textContent.trim() ? 1 : 3 }); const n = w.nextNode(); const r = document.createRange(); r.selectNodeContents(n); return { el: n.parentElement, x: r.getBoundingClientRect().left }; };
-  const left = (el) => Math.round(el.getBoundingClientRect().left);
-  const lines = [...tree.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.width <= 1.5 && r.height >= 16; }).length;
-  return {
-    repo: { x: left(repo.querySelector('svg')), folder: left(repo.querySelector('.lucide-folder')), ...look(text(repo).el), icon: icon(repo) },
-    branch: { x: left(branch.querySelector('svg')), ...look(text(branch).el), icon: icon(branch), height: Math.round(branch.getBoundingClientRect().height) },
-    collapsed: collapsed && icon(collapsed),
-    branchName: Math.round(text(branch).x),
-    session: { x: left(session.querySelector('.mark')), ...look(text(session).el), height: Math.round(session.getBoundingClientRect().height) },
-    sessionColors: [...new Set([...tree.querySelectorAll('[role=treeitem][aria-level="3"]')].map((row) => look(text(row).el).color))],
-    branchIcons: document.querySelectorAll('#root .lucide-git-branch, #root .lucide-git-branch-plus, #root .lucide-folder-git-2').length,
-    lines,
-  };
-})()"""
-
 # Font sizes of every visible piece of text in the window (the terminal face keeps its own), with a few samples each.
 TYPE_SCAN = """(() => {
   const sizes = {};
@@ -162,15 +135,14 @@ TYPE_SCAN = """(() => {
 })()"""
 
 # The icon rail (feedback 6): its module buttons (36 square, 18 icons, tooltip = name), their dots,
-# the domain mark on top (modules §1 "Domains", only with two domains or more), the marks under the hairline when the
-# sidebar is folded, and which other navigation (the sidebar) is on screen.
+# the marks under the hairline when the sidebar is folded, and which other navigation (the sidebar) is on screen.
 RAIL = """(() => {
   const rail = document.querySelector('nav[aria-label="模块"]');
   const others = [...document.querySelectorAll('nav')].filter((n) => n !== rail).map((n) => n.getAttribute('aria-label'));
   if (!rail) return { rail: null, sidebar: others };
   const box = (el) => el.getBoundingClientRect();
   const item = (b) => {
-    const glyph = b.querySelector('svg, [data-domain-mark]');
+    const glyph = b.querySelector('svg');
     return {
       label: b.getAttribute('aria-label'), title: b.title, current: b.getAttribute('aria-current'),
       bg: getComputedStyle(b).backgroundColor, w: Math.round(box(b).width), h: Math.round(box(b).height),
@@ -179,12 +151,11 @@ RAIL = """(() => {
     };
   };
   const buttons = [...rail.querySelectorAll('button')].filter((b) => !b.closest('section'));
-  const domain = buttons.find((b) => b.querySelector('[data-domain-mark]'));
   const marks = [...rail.querySelectorAll('section button')];
   return {
     rail: { left: Math.round(box(rail).left), width: Math.round(box(rail).width) },
-    domain: domain ? { ...item(domain), text: domain.querySelector('[data-domain-mark]').textContent, faded: domain.querySelector('[data-domain-mark]').classList.contains('faded') } : null,
-    items: buttons.filter((b) => b !== domain).map(item),
+    menus: rail.querySelectorAll('[aria-haspopup="menu"]').length,
+    items: buttons.map(item),
     marks: marks.filter((b) => b.querySelector('.mark')).map((b) => ({ title: b.title, attention: b.querySelector('.rail-dot')?.dataset.attention ?? null })),
     more: marks.map((b) => b.textContent.trim()).filter((x) => x.startsWith('+')),
     sidebar: others,
@@ -251,10 +222,8 @@ CARD_LOOK = """(() => {
 })()"""
 
 
-# The header shows the project and its device even if the project name is unique (components §1).
-REPOS = """[...document.querySelectorAll('#session-tree [role=treeitem][aria-level="1"]')]
-  .map(e => [e.dataset.rowKey, e.innerText])"""
-LAB_PROJECTS = [["g:build-01/fieldnotes", "fieldnotes\nbuild-01"], ["g:studio/tidepool", "tidepool\nMac Studio"]]
+# The domains the session list shows, in order (components §1).
+DOMAIN_ROWS = "[...document.querySelectorAll('#session-tree [data-row-key^=\"d:\"]')].map((e) => e.dataset.rowKey)"
 
 
 async def notice_domain(browser, base):
@@ -267,8 +236,10 @@ async def notice_domain(browser, base):
         await still(pg)
         assert not await pg.locator(".w-notice").count()
         assert await pg.evaluate(f"{ST}.domain === 'lab' && {ST}.detail.id === 's14' && {ST}.module === 'sessions' && !{ST}.drawer")
-        assert await pg.evaluate(REPOS) == LAB_PROJECTS
-        assert (await pg.evaluate(RAIL))["domain"]["text"] == "实"
+        assert await pg.locator("#session-tree [data-row-key='s:s14'][aria-selected=true]").count() == 1
+        await pg.evaluate("document.getElementById('session-tree').scrollTop = 0")
+        await still(pg)
+        assert (await pg.evaluate(DOMAIN_ROWS))[:1] == ["d:studio"], "the list still starts with 工坊"
         assert (await pg.evaluate("window.coveDebug.log()"))[sent:] == [{"action": "open", "session": "s14", "machine": "build-01", "face": "chat"}]
 
 
@@ -307,8 +278,6 @@ async def desktop(browser, base: str) -> None:
     await settled(pg)
     snap = await pg.evaluate(f"{st}.snap")
     new_id = [s["id"] for s in snap["sessions"] if s["title"] == "新的一条"]
-    await pg.evaluate(f"{st}.setExpanded('mini/harbor/fix/retry-backoff', true)")
-    await settled(pg)
     rows = await pg.evaluate(SESSION_ROWS)
     same_branch = [s["id"] for s in snap["sessions"] if s["machine"] == "mini" and s["repo"] == "harbor" and s["branch"] == "fix/retry-backoff"]
     keys = [k for k in rows if k[2:] in same_branch]
@@ -947,7 +916,8 @@ async def desktop(browser, base: str) -> None:
         await device("MacBook Pro")
         empty = [await pg.evaluate(ns_row), await pg.evaluate(composer)]
         await fresh()
-        await pg.evaluate(f"{st}.setDomain('lab')")
+        # Working in 实验室 (its session s10 open), the sidebar's “New Session” starts there.
+        await pg.evaluate(f"{st}.openSession('s10')")
         await settled(pg)
         await pg.evaluate(f"{st}.newSession(null)")
         await settled(pg)
@@ -985,22 +955,19 @@ async def desktop(browser, base: str) -> None:
         walked or (switched, offline, back, hub, empty, agy),
     )
 
-    # D79 reaching a new session from the sidebar and the session menu (components §1, §11): hovering a project row or branch row, the row end swaps to “…” and “New Session” (the project row's device label gives way);
-    # “…” pops the same menu as right-click; the branch row's “New Session” enters that branch, the project row the main checkout, the cursor at the prompt, nothing else popping up; an offline device's project row has only “…”,
-    # and right-click has no “New Session” either (branch rows have no menu); a session row's right-click first item is “New Session Here”, entering that session's worktree and agent
+    # D79 reaching a new session from the list and the session menu (components §1, §11): hovering a repository row or worktree row, the row end swaps to “…” and “New Session”;
+    # “…” pops the same menu as right-click; the worktree's “New Session” enters that worktree, the repository's the primary checkout, the cursor at the prompt, nothing else popping up; an offline device's
+    # repository row has only “…” and its worktree rows nothing, their menus greying New Session and Open Terminal; a session row's right-click first item is “New Session Here”, entering that session's worktree and agent
     actions = "[...document.querySelectorAll('[data-row-actions]')].filter((x) => x.offsetParent).map((x) => [x.closest('[data-row-key]').dataset.rowKey, [...x.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))])"
-    tag = "(() => { const t = document.querySelector(\"[data-row-key='g:mbp/harbor'] .bg-fill\"); return t ? getComputedStyle(t).display : null; })()"
     hovered = via_more = via_right = branch_new = group_new = offline_menus = here = None
     walked = None
     try:
         await fresh("conn=machine")
         hovered = {}
-        for key in ("g:mbp/harbor", "b:mbp/lantern/feat/plugin-api", "s:s07", "g:mini/harbor", "b:mini/harbor/main", "b:mini/harbor/feat/export-csv"):
+        for key in ("g:mbp/harbor", "b:mbp/lantern/feat/plugin-api", "s:s07", "g:mini/harbor", "b:mini/harbor/feat/export-csv"):
             await pg.locator(f"[data-row-key='{key}']").hover()
             await settled(pg)
             hovered[key] = await pg.evaluate(actions)
-            if key == "g:mbp/harbor":
-                hovered["tag"] = await pg.evaluate(tag)
         row = pg.locator("[data-row-key='b:mbp/lantern/feat/plugin-api']")
         await row.click(button="right")
         await appeared(pg, "[role=menu]")
@@ -1023,7 +990,7 @@ async def desktop(browser, base: str) -> None:
         await settled(pg)
         group_new = (await pg.evaluate(ns_row), await pg.evaluate(ns_focus))
         offline_menus = {}
-        for key in ("g:mini/harbor", "b:mini/harbor/main", "b:mini/harbor/feat/export-csv"):
+        for key in ("g:mini/harbor", "b:mini/harbor/feat/export-csv"):
             await pg.locator(f"[data-row-key='{key}']").click(button="right")
             await settled(pg)
             offline_menus[key] = [(x["text"], x["off"]) for m in await pg.evaluate(ns_menus) for x in m]
@@ -1038,19 +1005,21 @@ async def desktop(browser, base: str) -> None:
     except Exception as err:  # a control the layout should have is missing: noted, the check fails instead of hanging
         walked = str(err).splitlines()[0]
     both = ["更多", "新会话"]
+    away = [("在此处新建会话", True), ("在此处打开终端", True)]
     ok(
-        "D79 sidebar: hovering MacBook Pro's project row and branch row shows “…” and “New Session” (the device label gives way), an offline project shows only “…”, branches have no actions; “…” and right-click give the same menu;"
-        "the branch row's “New Session” enters lantern · feat/plugin-api, the project row enters harbor, the cursor at the prompt and nothing popping up; offline offers no new session and greys Remove; a session row on hover has only “…”, and the menu's first item “New Session Here” enters s07's worktree and Codex",
+        "D79 list: hovering MacBook Pro's repository row and worktree row shows “…” and “New Session”, an offline repository only “…”, its worktrees nothing; “…” and right-click give the same menu;"
+        "the worktree's “New Session” enters lantern · feat/plugin-api, the repository's enters harbor, the cursor at the prompt and nothing popping up; offline greys New Session, Open Terminal and Remove; a session row on hover has only “…”, and the menu's first "
+        "item “New Session Here” enters lantern · feat/plugin-api with Codex",
         walked is None
-        and hovered["g:mbp/harbor"] == [["g:mbp/harbor", both]] and hovered["tag"] == "none"
+        and hovered["g:mbp/harbor"] == [["g:mbp/harbor", both]]
         and hovered["b:mbp/lantern/feat/plugin-api"] == [["b:mbp/lantern/feat/plugin-api", both]]
         and hovered["s:s07"] == [["s:s07", ["更多"]]]
-        and hovered["g:mini/harbor"] == [["g:mini/harbor", ["更多"]]] and hovered["b:mini/harbor/main"] == []
+        and hovered["g:mini/harbor"] == [["g:mini/harbor", ["更多"]]]
         and hovered["b:mini/harbor/feat/export-csv"] == []
-        and via_more == via_right and [x["text"] for x in via_right[0]][0] == "新会话"
+        and via_more == via_right and [x["text"] for x in via_right[0]] == ["在此处新建会话", "在此处打开终端"]
         and branch_new[:2] == (["MacBook Pro", "lantern · feat/plugin-api"], "提示词") and branch_new[2].get("branch") == "mbp/lantern/feat/plugin-api" and branch_new[3] == 0
         and group_new == (["MacBook Pro", "harbor"], "提示词")
-        and offline_menus == {"g:mini/harbor": [("移除项目", True)], "b:mini/harbor/main": [], "b:mini/harbor/feat/export-csv": []}
+        and offline_menus == {"g:mini/harbor": [*away, ("置顶仓库", False), ("移除项目", True)], "b:mini/harbor/feat/export-csv": away}
         and here == (["在此处新建会话", "在终端面打开", "重命名", "复制会话 id", "关闭会话"], ["MacBook Pro", "lantern · feat/plugin-api"], "Codex", "提示词"),
         walked or (hovered, via_right, via_more, branch_new, group_new, offline_menus, here),
     )
@@ -1079,7 +1048,7 @@ async def desktop(browser, base: str) -> None:
     )
 
     # D13 list rows for an offline device: a running session no longer shows as running (faded logo, hollow dot at the row end, title dropped to text2 once
-    # another session is open), the screen reader reads “Device offline”; an unreachable hub reads “State unknown”; its collapsed branch ends in the same ring
+    # another session is open), the screen reader reads “Device offline”; an unreachable hub reads “State unknown”; its folded repository ends in the same ring
     row = (
         "(key) => { const r = document.querySelector(`#session-tree [data-row-key=\"${key}\"]`); const m = r?.querySelector('.mark');"
         " return r && { label: r.getAttribute('aria-label'), attention: r.dataset.attention, quiet: m?.dataset.quiet !== undefined,"
@@ -1093,14 +1062,14 @@ async def desktop(browser, base: str) -> None:
         await pg.evaluate(f"{st}.openSession('s01')")
         await settled(pg)
         seen[conn] = await pg.evaluate(row, "s:s03")
-        await pg.evaluate(f"{st}.setExpanded('mini/harbor/main', false)")
+        await pg.evaluate(f"{st}.setExpanded('g:mini/harbor', false)")
         await settled(pg)
         seen[conn]["branch"] = await pg.evaluate(
-            "document.querySelector('#session-tree [data-row-key=\"b:mini/harbor/main\"] .dot')?.dataset.attention ?? null"
+            "document.querySelector('#session-tree [data-row-key=\"g:mini/harbor\"] .dot')?.dataset.attention ?? null"
         )
     off, hub = seen["machine"], seen["hub"]
     ok(
-        "D13 list rows for an offline device: a running session isn't shown as running (faded logo, hollow dot at the row end, title text2), reads “…, Device offline”; an unreachable hub reads “State unknown”; the collapsed branch ends in the same ring",
+        "D13 list rows for an offline device: a running session isn't shown as running (faded logo, hollow dot at the row end, title text2), reads “…, Device offline”; an unreachable hub reads “State unknown”; the folded repository ends in the same ring",
         off is not None
         and (off["attention"], off["quiet"], off["dot"], off["onMark"], off["dim"]) == ("idle", True, "offline", False, True)
         and off["label"].endswith("，设备离线")
@@ -1137,7 +1106,7 @@ async def desktop(browser, base: str) -> None:
         (before, on_mark, await pg.evaluate(dot)),
     )
 
-    # D16 keyboard: ↑↓ move the cursor, Return opens, ← returns to the branch and collapses it, → expands
+    # D16 keyboard: ↑↓ move the cursor, Return opens, ← returns to the repository and folds it, → unfolds
     await fresh()
     selected = "document.querySelector('#session-tree [data-cursor]')?.dataset.rowKey ?? null"
     await pg.focus("#session-tree")
@@ -1156,33 +1125,33 @@ async def desktop(browser, base: str) -> None:
     opened = await pg.evaluate(f"{st}.detail.id ?? null")
     await pg.focus("#session-tree")
     await pg.keyboard.press("ArrowLeft")
-    branch_key = await pg.evaluate(selected)
-    expanded = f"document.querySelector('#session-tree [data-row-key=\"' + {branch_key!r} + '\"]')?.getAttribute('aria-expanded')"
+    repo_key = await pg.evaluate(selected)
+    expanded = f"document.querySelector('#session-tree [data-row-key=\"' + {repo_key!r} + '\"]')?.getAttribute('aria-expanded')"
     await pg.keyboard.press("ArrowLeft")
     collapsed = await pg.evaluate(expanded)
     await pg.keyboard.press("ArrowRight")
     reopened = await pg.evaluate(expanded)
     ok(
-        "D16 keyboard: ↑↓ move, Return opens, ← returns to the branch and collapses, → expands",
-        first and second and first != second and back_up == first and opened == session_key[2:] and (branch_key or "").startswith("b:") and collapsed == "false" and reopened == "true",
-        (first, second, back_up, session_key, opened, branch_key, collapsed, reopened),
+        "D16 keyboard: ↑↓ move, Return opens, ← from a session under the primary checkout returns to its repository and folds it, → unfolds",
+        first and second and first != second and back_up == first and opened == session_key[2:] and (repo_key or "").startswith("g:") and collapsed == "false" and reopened == "true",
+        (first, second, back_up, session_key, opened, repo_key, collapsed, reopened),
     )
 
     # D17 search: the search icon in the sidebar's top row expands the search field; searching by title, repository, branch, device name keeps the tree shape, all expanded; no hits writes one line
     await fresh()
-    search_check = "D17 search: the field is normally folded, expanding only on clicking the sidebar's top search icon, the cursor inside; results keep the tree shape, all expanded, searching by device name works too, no hits writes “No results for “zzzz””"
+    search_check = "D17 search: the field is normally folded, expanding only on clicking the sidebar's top search icon, the cursor inside; results keep the tree shape across every domain, all unfolded, searching by device name works too, no hits writes “No results for “zzzz””"
     nav = pg.get_by_role("navigation", name="会话")
     search = pg.locator("#search-input")
     tree = pg.locator("#session-tree")
-    branches = tree.locator('[data-row-key^="b:"]')
+    repos = tree.locator('[data-row-key^="g:"]')
     try:
         await expect_ui(search).to_have_count(0)
         await nav.get_by_role("button", name="搜索").click()
         await expect_ui(search).to_be_focused()
         await search.fill("csv")
         await expect_ui(tree.get_by_text("导出 CSV 的分页", exact=True)).to_be_visible()
-        await expect_ui(branches.first).to_have_attribute("aria-expanded", "true")
-        await expect_ui(tree.locator('[data-row-key^="b:"]:not([aria-expanded="true"])')).to_have_count(0)
+        await expect_ui(repos.first).to_have_attribute("aria-expanded", "true")
+        await expect_ui(tree.locator('[aria-expanded="false"]')).to_have_count(0)
         await search.fill("mini")
         # This Mac mini session is not a CSV hit so it cannot pass on the previous result.
         await expect_ui(tree.get_by_text("重试退避加上抖动", exact=True)).to_be_visible()
@@ -1438,10 +1407,9 @@ async def desktop(browser, base: str) -> None:
     try:
         for dom, sid, repo in (("cloud", "w904", "release-check"), ("pi", "w905", "home-sensors")):
             await fresh(f"data=worst&domain={dom}")
-            await pg.locator(f"[data-row-key='b:w-{dom}/{repo}/main']").click(timeout=5000)
-            listed = await pg.locator(f"[data-row-key='s:{sid}']").count()
             await pg.evaluate(f"{st}.openSession('{sid}')")
             await appeared(pg, "main textarea:disabled")
+            listed = await pg.locator(f"[data-row-key='s:{sid}']").count()
             session = await pg.evaluate(composer)
             await pg.evaluate(f"{st}.newSession(null)")
             await appeared(pg, "main [data-target-row]")
@@ -1587,9 +1555,6 @@ async def desktop(browser, base: str) -> None:
 
     # D29b Run Now with the task's device offline: this run is recorded directly as “Failed: the device is offline”, not waiting for the device and not queued (2026-12-10)
     await fresh("module=tasks")
-    # The task is in 实验室: the list shows one domain at a time (modules §1 “Domains”).
-    await pg.evaluate(f"{st}.setDomain('lab')")
-    await settled(pg)
     await pg.get_by_role("navigation", name="定时任务").locator("li", has_text="夜间基准测试").click()
     await settled(pg)
     runs = pg.get_by_role("region", name="运行记录").locator("li")
@@ -1605,8 +1570,6 @@ async def desktop(browser, base: str) -> None:
 
     # D29c Run Now on a task sent to an existing session whose device is offline: likewise recorded as failed directly, the session not turned running
     await fresh("module=tasks&data=worst&conn=machine")
-    await pg.evaluate(f"{st}.setDomain('lab')")
-    await settled(pg)
     await pg.get_by_role("navigation", name="定时任务").locator("li", has_text="夜间全量回归测试").click()
     await settled(pg)
     # The sample has w049 running already; stop it first so a run that marks it running shows.
@@ -1763,48 +1726,6 @@ async def desktop(browser, base: str) -> None:
         (edit_text[:80], end_card),
     )
 
-    # D33 the sidebar's three levels indent one cell each with no guide lines; all three are 14, the level shown by weight and color (feedback 3 §2, feedback 5 §1)
-    await fresh()
-    await pg.mouse.move(900, 400)
-    tree = await pg.evaluate(TREE_LEVELS)
-    text, text2 = await pg.evaluate(COLOR_OF.format("var(--color-text)")), await pg.evaluate(COLOR_OF.format("var(--color-text2)"))
-    ok(
-        "D33 the sidebar's three levels each have their own left edge, stepping right (session marks aligned with branch names); all three are 14, repository 600 text, branch 500 text2, session 400 text (idle text2); branch rows and session rows are both 30 high; no guide lines",
-        tree["repo"]["x"] < tree["branch"]["x"] < tree["session"]["x"]
-        and abs(tree["session"]["x"] - tree["branchName"]) <= 1
-        and tree["repo"]["size"] == tree["branch"]["size"] == tree["session"]["size"] == 14
-        and (tree["repo"]["weight"], tree["branch"]["weight"], tree["session"]["weight"]) == (600, 500, 400)
-        and (tree["repo"]["color"], tree["branch"]["color"]) == (text, text2) and set(tree["sessionColors"]) == {text, text2}
-        and tree["branch"]["height"] == tree["session"]["height"] == 30
-        and tree["lines"] == 0,
-        (tree, text, text2),
-    )
-
-    # D36 the repository arrow is followed by a folder icon; a branch row has no branch icon, the arrow always first, right when collapsed and down when expanded; no branch icons anywhere else either (feedback 5 §2)
-    key = await pg.evaluate("document.querySelector('#session-tree [role=treeitem][aria-level=\"2\"][aria-expanded=\"true\"]').dataset.rowKey")
-    row = pg.locator(f'#session-tree [data-row-key="{key}"]')
-    await row.click()
-    await settled(pg)
-    turned = "(r) => { const cs = getComputedStyle(r.querySelector('svg')); return [r.getAttribute('aria-expanded'), cs.transform !== 'none' || (cs.rotate || 'none') !== 'none']; }"
-    folded = await row.evaluate(turned)
-    await row.click()
-    await settled(pg)
-    opened = await row.evaluate(turned)
-    await pg.evaluate(f"{st}.openSession('s10')")
-    await settled(pg)
-    subline = await pg.evaluate("document.querySelectorAll('#root .lucide-git-branch, #root .lucide-folder-git-2').length")
-    await fresh("module=tasks")
-    tasks = await pg.evaluate("document.querySelectorAll('#root .lucide-git-branch, #root .lucide-folder-git-2').length")
-    ok(
-        "D36 the repository row is the arrow then a plain folder icon; a branch row starts with the arrow (down when expanded, right when collapsed, turning on a click) with no branch icon; no branch icons in the sidebar, the title bar's subrow or scheduled tasks",
-        tree["repo"]["icon"] == {"name": "lucide-chevron-right", "turned": True} and tree["repo"]["x"] < tree["repo"]["folder"]
-        and tree["branch"]["icon"] == {"name": "lucide-chevron-right", "turned": True}
-        and tree["collapsed"] == {"name": "lucide-chevron-right", "turned": False}
-        and folded == ["false", False] and opened == ["true", True]
-        and tree["branchIcons"] == subline == tasks == 0,
-        (tree["repo"]["icon"], tree["branch"]["icon"], tree["collapsed"], folded, opened, tree["branchIcons"], subline, tasks),
-    )
-
     # D37 desktop interface type sizes are 12, 13, 14, 15, 18, body text, bubbles and input use 15, headings have their own 20/18/16/15
     # (foundations §Type “Conversation body”, 2026-12-10); checked screen by screen: home, session and cards, reader, scheduled tasks, devices, settings, new session page (feedback 5 §1)
     seen = {}
@@ -1835,7 +1756,7 @@ async def desktop(browser, base: str) -> None:
         seen,
     )
 
-    # D38 the icon rail switches modules (feedback 6): the domain mark on top, sessions, scheduled tasks and devices below it, at the bottom the gear (clicking opens settings); the current module filled sel; the sidebar's content follows, with no “‹ Settings”
+    # D38 the icon rail switches modules (feedback 6): sessions, scheduled tasks and devices at the top (no domain mark or menu), at the bottom the gear (clicking opens settings); the current module filled sel; the sidebar's content follows, with no “‹ Settings”
     await fresh()
     sel = await pg.evaluate(COLOR_OF.format("var(--color-sel)"))
     def rail_nav():
@@ -1861,28 +1782,28 @@ async def desktop(browser, base: str) -> None:
     after = await pg.evaluate(f"{st}.detail")
     names = [x["title"] for x in home["items"]]
     ok(
-        "D38 the icon rail is 52 wide at the far left: the domain mark (28, tooltip the domain name) on top, then sessions, scheduled tasks, devices, and settings at the bottom (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / the scheduled task list (current domain only) / settings' three groups, settings having no “Back”; the session sidebar has no entries for scheduled tasks or settings; switching back to sessions returns to the same session",
+        "D38 the icon rail is 52 wide at the far left: sessions, scheduled tasks, devices, and settings at the bottom (a gear), no domain mark or menu; 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / the scheduled task list (every domain's six) / settings' three groups, settings having no “Back”; the selected session unchanged after switching back",
         home["rail"] == {"left": 0, "width": 52}
-        and home["domain"] is not None and home["domain"]["title"] == "工坊" and home["domain"]["text"] == "工" and home["domain"]["icon"] == 28
+        and home["menus"] == 0
         and names == ["会话", "定时任务", "设备", "设置"]
-        and all(x["w"] == x["h"] == 36 for x in [home["domain"], *home["items"]])
+        and all(x["w"] == x["h"] == 36 for x in home["items"])
         and [x["icon"] for x in home["items"]] == [18, 18, 18, 18]
         and [x["current"] for x in home["items"]] == ["page", None, None, None]
         and home["items"][0]["bg"] == sel and home["items"][1]["bg"] == "rgba(0, 0, 0, 0)"
         and home["sidebar"] == ["会话"] and session_side["tree"]
         and "搜索" in session_side["buttons"] and "新会话" in session_side["buttons"]
         and not any(b in session_side["buttons"] for b in ("定时任务", "设置"))
-        and tasks_rail["sidebar"] == ["定时任务"] and [x["current"] for x in tasks_rail["items"]] == [None, "page", None, None] and task_rows == 4 and task_main == "依赖巡检"
+        and tasks_rail["sidebar"] == ["定时任务"] and [x["current"] for x in tasks_rail["items"]] == [None, "page", None, None] and task_rows == 6 and task_main == "依赖巡检"
         and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
         and after == before,
         (home, session_side, tasks_rail["sidebar"], task_rows, task_main, settings_rail["sidebar"], groups, backs, before, after),
     )
 
-    # D39 the icon rail's dots (current domain only): sessions take the most urgent (needs-action amber before error red, nothing if neither); scheduled tasks show a red dot when the latest run failed and hasn't been seen, gone once opened
+    # D39 the icon rail's dots (every joined domain): sessions take the most urgent (needs-action amber before error red, nothing if neither); scheduled tasks show a red dot when the latest run failed and hasn't been seen, gone once opened
     await fresh()
     dot = lambda i: pg.evaluate(f"({RAIL}).items[{i}].dot")  # noqa: E731
     first = await dot(0)
-    ids = await pg.evaluate(f"{st}.snap.sessions.filter((x) => {st}.snap.machines.find((m) => m.id === x.machine)?.domain === {st}.domain).map((x) => x.id)")
+    ids = await pg.evaluate(f"{st}.snap.sessions.map((x) => x.id)")
     for sid in ids:
         await pg.evaluate(f"window.coveDebug.simulate('{sid}', 'running')")
     calm = await dot(0)
@@ -1893,13 +1814,13 @@ async def desktop(browser, base: str) -> None:
     tasks_dot = [await dot(1)]
     await rail_nav().get_by_role("button", name="定时任务").click()
     side = pg.get_by_role("navigation", name="定时任务")
-    for name in ("每周集成测试", "依赖巡检"):
+    for name in ("每周集成测试", "夜间基准测试", "依赖巡检"):
         await side.get_by_role("button", name=name).click()
         await settled(pg)
         tasks_dot.append(await dot(1))
     ok(
-        "D39 the sessions dot (current domain): amber when a session needs action; no dot when all running; red when one errored; amber again when another needs action. Scheduled tasks: a task in the current domain whose latest run failed and is unseen gets a red dot, gone once seen and not relit by seeing another (failed tasks in other domains don't count here)",
-        (first, calm, failed, asking) == ("needs_you", None, "error", "needs_you") and tasks_dot == ["error", None, None],
+        "D39 the sessions dot (every domain): amber when a session needs action; no dot when all running; red when one errored; amber again when another needs action. Scheduled tasks: a task in any domain whose latest run failed and is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
+        (first, calm, failed, asking) == ("needs_you", None, "error", "needs_you") and tasks_dot == ["error", "error", None, None],
         (first, calm, failed, asking, tasks_dot),
     )
 
@@ -2264,8 +2185,7 @@ async def desktop(browser, base: str) -> None:
     edges = {}
     await fresh("")
     edges["sessions"] = await pg.evaluate(rail_edge)
-    # The modules' own cells: the domain mark above them opens a menu, not a module.
-    modules = pg.locator('nav[aria-label="模块"] .rail-item:not([aria-haspopup])')
+    modules = pg.locator('nav[aria-label="模块"] .rail-item')
     await modules.nth(1).click()
     await settled(pg)
     edges["tasks"] = await pg.evaluate(rail_edge)
@@ -2358,7 +2278,7 @@ async def desktop(browser, base: str) -> None:
     for dom in ("studio", "lab"):
         await fresh(f"module=devices&domain={dom}")
         await scan(f"设备 {dom}")
-        for card in await pg.evaluate("[...document.querySelectorAll('[data-card]')].map((c) => c.dataset.card)"):
+        for card in await pg.evaluate(f"[...document.querySelectorAll('[data-domain-frame={dom}] [data-card]')].map((c) => c.dataset.card)"):
             role, dev = card.split(":")
             for page in (None, *pages[role]):
                 target = f", page: '{page}'" if page else ""
@@ -2427,126 +2347,8 @@ async def desktop(browser, base: str) -> None:
         (d_add_bad, d_add_second, d_add_home),
     )
 
-    # D60 the domain mark and menu (modules §1 “Domains”, 2026-12-09): with two domains or more, the icon rail's top is the current domain's mark (first character, the tooltip the domain name), carrying an amber dot when another domain has sessions needing action;
-    #     opened, the menu grows to the right: all domains in join order (small mark, full name, their own dots), the current one checked, “Join Domain” below a separator; no “All”; picking one switches, sending no requests
-    DOMAIN_MENU = """(() => {
-      const m = document.querySelector('[role=menu]');
-      const own = (b) => { const c = b.cloneNode(true); c.querySelectorAll('[aria-hidden="true"], .sr-only').forEach((x) => x.remove()); return c.textContent.trim(); };
-      const item = (i) => ({ name: own(i), checked: !!i.querySelector('.lucide-check'), mark: Math.round(i.querySelector('[data-domain-mark]')?.getBoundingClientRect().width ?? 0),
-        dot: i.querySelector('.dot')?.dataset.attention ?? null, h: Math.round(i.getBoundingClientRect().height) });
-      const trigger = document.querySelector('nav[aria-label="模块"] [aria-haspopup="menu"]').getBoundingClientRect();
-      return { left: Math.round(m.getBoundingClientRect().left), from: Math.round(trigger.right), rows: [...m.querySelectorAll('[role=menuitem]')].map(item),
-        seps: m.querySelectorAll('[role=separator]').length };
-    })()"""
-    async def domain_menu():
-        await rail_nav().locator("[aria-haspopup='menu']").click()
-        await pg.locator('[role="menuitem"]').first.wait_for()
-        await still(pg)
-        return await pg.evaluate(DOMAIN_MENU)
-
-    async def pick_domain(name):
-        await pg.get_by_role("menuitem", name=name).click()
-        await pg.wait_for_selector("[role=menu]", state="detached")
-        await settled(pg)
-
-    await fresh()
-    sent = len(await log())
-    mark = (await pg.evaluate(RAIL))["domain"]
-    menu = await domain_menu()
-    await pick_domain("实验室")
-    lab = (await pg.evaluate(f"{st}.domain"), await pg.evaluate(f"{st}.detail.id"), await pg.evaluate(REPOS), (await pg.evaluate(RAIL))["domain"]["text"])
-    ok(
-        "D60 the domain mark is at the icon rail's top (“工”, tooltip “工坊”, screen reader “Domain, 工坊, Waiting in another domain”, an amber dot); the menu grows to its right: 工坊 (checked), 实验室, marks 20, their own dots, “Join Domain” below a separator, no “All”; picking 实验室 switches: the list holds only 实验室's repositories, opens its most urgent session, the mark becomes “实”, sending no requests",
-        mark["text"] == "工" and mark["title"] == "工坊" and mark["label"] == "域，工坊，别的域有待处理" and mark["dot"] == "needs_you"
-        and menu["left"] >= menu["from"] and menu["seps"] == 1
-        and [(x["name"], x["checked"], x["mark"], x["dot"]) for x in menu["rows"]] == [("工坊", True, 20, "needs_you"), ("实验室", False, 20, "needs_you"), ("加入域", False, 0, None)]
-        and lab == ("lab", "s10", LAB_PROJECTS, "实") and len(await log()) == sent,
-        (mark, menu, lab, (await log())[sent:]),
-    )
-
-    # D61 switching domains (modules §1 “Domains”, “When switching”): each domain remembers its open session, where the list is scrolled, which scheduled task is selected; search folds and clears; the module stays (candidate A); no requests sent
-    await fresh()
-    await pg.set_viewport_size({"width": 1280, "height": 520})
-    await pg.evaluate(f"{st}.openSession('s03')")
-    await settled(pg)
-    await pg.evaluate("document.getElementById('session-tree').scrollTop = 120")
-    await settled(pg)
-    sent = len(await log())
-    tree_top = "document.getElementById('session-tree').scrollTop"
-    await pg.keyboard.press("Control+Meta+Digit2")
-    await settled(pg)
-    in_view = """(() => { const t = document.getElementById('session-tree').getBoundingClientRect(), r = document.querySelector('#session-tree [data-row-key="s:s10"]')?.getBoundingClientRect();
-                 return !!r && r.top >= t.top && r.bottom <= t.bottom; })()"""
-    there = await pg.evaluate(f"[{st}.domain, {st}.detail.id, {in_view}]")
-    await pg.get_by_role("navigation", name="会话").get_by_role("button", name="搜索").click()
-    await pg.keyboard.type("csv")
-    await pg.keyboard.press("Control+Meta+Digit1")
-    await settled(pg)
-    home = await pg.evaluate(f"[{st}.domain, {st}.detail.id, {tree_top}, {st}.searchOpen, {st}.query]")
-    await pg.evaluate(f"{st}.setArchiveOpen(true)")
-    await pg.keyboard.press("Control+Meta+Digit2")
-    await settled(pg)
-    lab_archive = await pg.evaluate(f"{st}.archiveOpen")
-    await pg.keyboard.press("Control+Meta+Digit1")
-    await settled(pg)
-    studio_archive = await pg.evaluate(f"{st}.archiveOpen")
-    await rail_nav().get_by_role("button", name="定时任务").click()
-    await settled(pg)
-    await pg.keyboard.press("Control+Meta+Digit2")
-    await settled(pg)
-    tasks_side = pg.get_by_role("navigation", name="定时任务")
-    lab_tasks = (await pg.evaluate(f"{st}.module"), [x.split("\n")[0] for x in await tasks_side.locator("li button").all_inner_texts()])
-    await tasks_side.get_by_role("button", name="夜间基准测试").click()
-    await settled(pg)
-    await pg.keyboard.press("Control+Meta+Digit1")
-    await settled(pg)
-    studio_tasks = (await tasks_side.locator("li button").count(), await pg.locator("main h1").first.inner_text())
-    await pg.keyboard.press("Control+Meta+Digit2")
-    await settled(pg)
-    lab_again = await pg.locator("main h1").first.inner_text()
-    ok(
-        "D61 with 工坊 showing s03 and the list scrolled to 120, ⌃⌘2 to 实验室: opens its most urgent s10, the list stopping at the first place that reveals it; having typed in search, ⌃⌘1 back to 工坊: still s03, the list still at 120, search folded and cleared; 工坊 expanded its archive, 实验室 still folded; switching domains in scheduled tasks keeps the module, 实验室 listing only its two tasks; having picked “夜间基准测试”, back in 工坊 it's 工坊's 4 with “依赖巡检” selected, and back in 实验室 “夜间基准测试” is still selected; no requests sent all along",
-        there == ["lab", "s10", True] and home == ["studio", "s03", 120, False, ""]
-        and not lab_archive and studio_archive and lab_tasks == ("tasks", ["升级构建工具链", "夜间基准测试"]) and studio_tasks == (4, "依赖巡检") and lab_again == "夜间基准测试" and len(await log()) == sent,
-        (there, home, lab_archive, studio_archive, lab_tasks, studio_tasks, lab_again, (await log())[sent:]),
-    )
-
-    # D63 only one domain: no domain mark, ⌃⌘ does nothing
-    await fresh("domains=1")
-    single = (await pg.evaluate(RAIL))["domain"]
-    await pg.keyboard.press("Control+Meta+Digit1")
-    await pg.keyboard.press("Control+Meta+Digit2")
-    await settled(pg)
-    one_domain = await pg.evaluate(f"[{st}.domain, {st}.detail.id]")
-    ok(
-        "D63 single domain: no domain mark on the icon rail; ⌃⌘1 and ⌃⌘2 do nothing",
-        single is None and one_domain == ["studio", "s15"],
-        (single, one_domain),
-    )
-
-    # D64 the worst sample's 9 domains: the menu has nine rows plus “Join Domain”, long names wrap without truncating, unusable domains get a hollow dot; ⌃⌘5 goes to the unusable NAS (mark faded), ⌃⌘9 to the ninth
-    await fresh("data=worst")
-    worst_menu = await domain_menu()
-    await pg.keyboard.press("Escape")
-    await pg.wait_for_selector("[role=menu]", state="detached")
-    await pg.keyboard.press("Control+Meta+Digit5")
-    await settled(pg)
-    nas = (await pg.evaluate(f"{st}.domain"), (await pg.evaluate(RAIL))["domain"]["faded"])
-    await pg.keyboard.press("Control+Meta+Digit9")
-    await settled(pg)
-    ninth = (await pg.evaluate(f"{st}.domain"), (await pg.evaluate(RAIL))["domain"]["faded"])
-    rows = worst_menu["rows"]
-    short = min(x["h"] for x in rows)
-    ok(
-        "D64 nine domains: nine menu rows (full names, no truncation, long ones wrapping to two or more lines) plus “Join Domain”; the unusable NAS, cloud and Raspberry Pi get hollow dots; ⌃⌘5 goes to the NAS, the mark faded; ⌃⌘9 goes to the edge node",
-        len(rows) == 10 and rows[-1]["name"] == "加入域" and rows[1]["name"] == "远程构建与基准测试集群实验室" and rows[5]["name"].endswith("（只在发版前一周打开）")
-        and rows[5]["h"] > short and [x["name"] for x in rows if x["dot"] == "offline"] == ["NAS", rows[5]["name"], "树莓派"]
-        and nas == ("nas", True) and ninth == ("edge", False),
-        (rows, nas, ninth),
-    )
-
     # D76 between agents (components §6 creation, mail, flows §10): in s04's second turn, below “Run cove create …” one row “↳ 创建 部署预览环境 · Antigravity · Mac mini”;
-    # clicking the name enters s15 (the sidebar selection follows, the collapsed branch expands itself, one open logged), s15's first item being s04's mail “↳ 导出 CSV 的分页 10:06” + indented body (chat, prose);
+    # clicking the name enters s15 (the sidebar selection follows, the folded repository unfolds itself, one open logged), s15's first item being s04's mail “↳ 导出 CSV 的分页 10:06” + indented body (chat, prose);
     # ⌘[ returns to s04, that row still at its original height; clicking the name in the mail returns too; after switching sessions from the sidebar ⌘[ no longer returns
     await fresh()
     view_top = """(sel) => { const r = document.querySelector(sel); const v = document.querySelector('[data-scroll=conversation]');
@@ -2558,7 +2360,7 @@ async def desktop(browser, base: str) -> None:
       return { text: e.textContent, size: cs.fontSize, prose: cs.color === prose, indented: parseFloat(cs.borderLeftWidth) > 0 }; })()"""
     tool_rows = went = row_shown = opened_once = head = body = top = back = by_letter = after_list = walked = None
     try:
-        await pg.evaluate(f"{st}.setExpanded('mini/harbor/main', false)")
+        await pg.evaluate(f"{st}.setExpanded('g:mini/harbor', false)")
         await pg.evaluate(f"{st}.openSession('s04')")
         await settled(pg)
         await pg.evaluate("[...document.querySelectorAll('main button[aria-expanded=false]')].filter((b) => b.textContent.includes('用时')).forEach((b) => b.click())")
@@ -2596,7 +2398,7 @@ async def desktop(browser, base: str) -> None:
     except Exception as err:  # a row or a name is missing: noted, the check fails instead of hanging
         walked = str(err).splitlines()[0]
     ok(
-        "D76 between agents: in s04 below “Run cove create …” one row “创建 部署预览环境 · Antigravity · Mac mini”; clicking the name enters s15 (sidebar selection, branch expanded, one open logged),"
+        "D76 between agents: in s04 below “Run cove create …” one row “创建 部署预览环境 · Antigravity · Mac mini”; clicking the name enters s15 (sidebar selection, its folded repository unfolding, one open logged),"
         "its first item the mail “↳ 导出 CSV 的分页 10:06” + indented body (chat 15, prose); ⌘[ returns to s04's original reading position; clicking the name in the mail returns too; after switching sessions from the sidebar ⌘[ no longer returns",
         walked is None
         and tool_rows is not None and len(tool_rows) == 2 and "cove create" in tool_rows[0] and tool_rows[1] == "创建 部署预览环境 · Antigravity · Mac mini"
@@ -3229,6 +3031,7 @@ CASES = {
     "D153": ("light and dark task row text contrast in normal, hover, selected and paused states", row_contrast.desktop_tasks),
     "D154": ("light and dark file tree name and Git mark contrast, and editor added/removed line number contrast", row_contrast.desktop_files),
     "D189": ("one edit changing three files, the second page filled by bytes, the path truncated in the middle, the keyboard expanding each block in place from 20 lines", diff_expand.desktop),
+    **session_list.CASES,
     **pairing.CASES,
     **app_update.CASES,
     **files.CASES,
@@ -3237,7 +3040,7 @@ CASES = {
     **desktop_error_place.CASES,
     **desktop_stream_v9.CASES,
     **desktop_close_wait.CASES,
-    "D62": ("clicking a 实验室 session's notification in the 工坊 hub drawer switches to 实验室 and opens s14 only once", notice_domain),
+    "D62": ("clicking a 实验室 session's notification in the 工坊 hub drawer opens s14 once, the window working in 实验室 and the list still holding both domains", notice_domain),
     **desktop_surfaces.CASES,
     "D157a": ("signed out with no provider, the new session page and task form hide models and creation carries no model or effort", task_form.empty_models),
     "D157b": ("picking a provider and effort in the task form keeps the choice when reopening the new session page", task_form.remember_model),
@@ -3253,8 +3056,8 @@ CASES = {
     "D179": ("a failed model switch shows only the reason, history read back has no time row, the card height unchanged", desktop_commands.switch_failure),
     "D152": ("an interactive command opens a menu or points to the terminal, a refusal doesn't hold the queue head, the next message sends as usual after a model switch", desktop_commands.interactive),
     "D117": ("searching a long project name and long branch in the narrowest window keeps the query and results inside the window, selectable with the pointer", projects.narrow_search),
-    "D3": ("empty checkouts aren't listed, a branch menu has only New Session, and closing the last session collapses the branch but keeps it selectable", desktop_rows.checkouts),
-    "D128": ("the three kinds of row share one menu, empty branches hide after archiving, and Remove only affects the selected project", desktop_rows.menus),
+    "D3": ("empty checkouts aren't listed, a worktree's menu offers New Session and Open Terminal there, and closing its last session drops the worktree row but keeps the checkout", desktop_rows.checkouts),
+    "D128": ("repository, worktree and session rows open one menu by right click and by “…”, offline places grey New Session and Open Terminal, empty worktrees hide after archiving, and Remove only affects the selected project", desktop_rows.menus),
     "D129": ("session and scheduled task input, placeholder and bubbles are all 15/25, the config pill 13/18, the question gap 20 and the turn gap 40, hover and focus actions taking no height", desktop_layout.typography),
     "D130": ("cards and the composer get their shadow by focus, form fields are outlined only when focused, spacing 4 and 16", desktop_layout.cards),
     "D137": ("at 400, 360, 680 and 1280 wide the session's body and bottom area align left and right, the conversation doesn't scroll horizontally", desktop_layout.column),
@@ -3265,16 +3068,9 @@ CASES = {
     "D134": ("the bottom card answering elsewhere, appearing, erroring and the two halves of the narrow strip all move; typing and Reduce Motion don't", desktop_motion.bottom),
     "D136": ("a new session or the device going offline during Remove Project confirmation keeps the project with an in-place explanation, expanding details not covering the next row", desktop_rows.refused),
     "D135": ("reopening the sidebar, round button and Worked for mid-collapse keeps the node and reverses from the current value", desktop_motion.reverse),
-    "D192": ("every running spinner and reconnect spinner shares one phase across late mounts, branch folding, project menu, filter, virtual scroll, scheduled tasks and Reduce Motion", desktop_motion.spin_sync),
-    "D116": ("the project title always shows the collapse arrow on its left, collapsing sends no requests, searching expands", project_tree.desktop_fold),
-    "D120": ("projects take part in the tree's keyboard navigation, ← → move between levels, Return toggles expansion, Tab leaves the whole tree", project_tree.desktop_fold_keys),
+    "D192": ("every running spinner and reconnect spinner shares one phase across late mounts, repository folding, project menu, filter, virtual scroll, scheduled tasks and Reduce Motion", desktop_motion.spin_sync),
     "D115": ("back and forward enable and disable with drawers, session jumps, the single column and modules, and do nothing with nowhere to go", navigation.navigation),
-    "D114": ("dragging a project picks up only the title, the whole group giving way; across devices, Esc, dragging back and out cancel; after release the project menu order agrees", project_drag.desktop_order),
-    "D118": ("dragging to the sidebar's top and bottom edges auto-scrolls, back at the first row the whole group gives way, release moves only once", project_drag.desktop_edges),
-    "D119": ("the project's screen-reader Move Up and Move Down each shift one row, disabled at the ends out of bounds", project_tree.desktop_moves),
     "D113": ("the project menu searches as you type, selects with the keyboard, handles Backspace and two Esc, returning to the prompt", projects.desktop_search),
-    "D112": ("the imported empty folder notes sits next to same-device projects, can start a session from its title and be searched by name", project_tree.desktop_empty),
-    "D111": ("same-name clones on one device split into two groups, the second group's new session and menu pointing at the second project", project_tree.desktop_identity),
     "D110": ("a new worktree's invalid name, duplicate name and branch conflict each report only the first in turn, recovering once corrected", projects.desktop_form),
     "D81": ("after import a plain folder can still be selected, entered and have a sub-repository imported; an imported repository has no arrow and isn't imported twice", project_import.folders),
     "D56": ("first launch and Join Domain show the pairing question, the link placeholder and the hub-creation command always copyable", pairing.desktop),

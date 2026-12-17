@@ -255,7 +255,7 @@ SPIN_SAMPLE = """(selector) => new Promise(resolve => requestAnimationFrame(() =
 
 
 async def spin_sync(browser, base):
-    """Every running spinner (and the reconnect spinner) shares one clock phase across late mounts, branch folding, menus, filter, virtual scroll, tasks, and Reduce Motion."""
+    """Every running spinner (and the reconnect spinner) shares one clock phase across late mounts, repository folding, menus, filter, virtual scroll, tasks, and Reduce Motion."""
     spin_ms = json.loads((ROOT / "design/tokens/tokens.json").read_text())["duration"]["spin"]
     spinners = '.dot[data-attention="working"], .dot[data-result="running"]'
 
@@ -289,18 +289,18 @@ async def spin_sync(browser, base):
     await pg.evaluate("window.coveDebug.simulate('s02', 'running'); window.coveDebug.simulate('s04', 'running')")
     await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
 
-    # Folding a branch mounts the branch row's running spinner later (and unhovering transitions it from display:none);
+    # Folding a repository mounts its row's running spinner later (its most urgent session, s05);
     # unfolding remounts its session row later.
     await frames(pg, 6)
-    branch = pg.locator("#session-tree [data-row-key='b:mini/harbor/feat/export-csv']")
-    await branch.click()
+    repo = pg.locator("#session-tree [data-row-key='g:mbp/harbor']")
+    await repo.click()
     await frames(pg, 6)
     await pg.mouse.move(0, 0)
     await settled(pg)
-    assert await branch.locator('.dot[data-attention="working"]').count() == 1
+    assert await repo.locator('.dot[data-attention="working"]').count() == 1
     await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
     await frames(pg, 6)
-    await branch.click()
+    await repo.click()
     await pg.mouse.move(0, 0)
     await settled(pg)
     await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')

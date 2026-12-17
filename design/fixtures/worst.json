@@ -45,41 +45,49 @@
   "machines": [
     {
       "id": "m1",
+      "platform": "macos",
       "domain": "studio",
       "name": "Mac mini"
     },
     {
       "id": "m2",
+      "platform": "linux",
       "domain": "studio",
       "name": "build-server-with-a-really-long-hostname-07.internal.example"
     },
     {
       "id": "m3",
+      "platform": "macos",
       "domain": "lab",
       "name": "Mac Studio"
     },
     {
       "id": "w-home",
+      "platform": "macos",
       "domain": "home",
       "name": "iMac"
     },
     {
       "id": "w-gpu",
+      "platform": "linux",
       "domain": "gpu",
       "name": "gpu-trainer-01"
     },
     {
       "id": "w-edge",
+      "platform": "linux",
       "domain": "edge",
       "name": "edge-gateway"
     },
     {
       "id": "w-cloud",
+      "platform": "linux",
       "domain": "cloud",
       "name": "staging-runner"
     },
     {
       "id": "w-pi",
+      "platform": "linux",
       "domain": "pi",
       "name": "raspberrypi"
     }

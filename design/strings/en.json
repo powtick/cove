@@ -9,6 +9,12 @@
     "afterAnswer": "This will be sent after the answer"
   },
   "sidebar": {
+    "pinned": "Pinned",
+    "mainCheckout": "Main checkout",
+    "worktree": "Worktree",
+    "moved": "{name}, {n} of {count}",
+    "pinnedNow": "{name}, pinned",
+    "unpinnedNow": "{name}, unpinned",
     "new": "New Session",
     "search": "Search",
     "archive": "Archive",
@@ -24,6 +30,9 @@
     "loading": "Loading"
   },
   "menu": {
+    "pin": "Pin Repository",
+    "unpin": "Unpin",
+    "terminalHere": "Open Terminal Here",
     "files": "Files",
     "rename": "Rename",
     "close": "Close",
@@ -327,12 +336,13 @@
     }
   },
   "a11y": {
+    "collapsed": "{name}, collapsed",
+    "expanded": "{name}, expanded",
     "session": "{title}, {agent}, {state}",
-    "branchCollapsed": "{branch}, collapsed",
-    "branchExpanded": "{branch}, expanded",
     "close": "Close",
     "restore": "Restore",
-    "place": "{domain} · {machine}"
+    "place": "{domain} · {machine}",
+    "detail": "{name}, {detail}"
   },
   "dev": {
     "panel": "Dev panel",

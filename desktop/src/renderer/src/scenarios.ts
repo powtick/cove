@@ -56,7 +56,6 @@ export function liveState(lang: Lang): Fresh {
     backTo: null,
     connection: "sample",
     domain: null,
-    remembered: {},
     drawer: null,
   };
 }
@@ -143,7 +142,6 @@ export function freshState(dataset: Dataset, lang: Lang, connection: ConnectionS
     backTo: null,
     connection,
     domain,
-    remembered: {},
     drawer: null,
   };
 }

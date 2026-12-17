@@ -6,10 +6,9 @@ import type { CoveSession } from "@cove/backend/ops";
 import { runDetached } from "../../../shared/detached";
 import { APP_VERSION } from "../../../shared/version";
 import { useDevices } from "../devices/store";
-import { enterDomain, viewOfDomain } from "../domain-view";
 import { readDomain, saveDomain } from "../settings/preferences";
 import { setThisDevices, useSettings } from "../settings/store";
-import { currentDomain } from "../shared";
+import { currentDomain, mostUrgent, onlyDomain, type Snapshot } from "../shared";
 import { type Drawer, useStore } from "../store";
 import { applyHostChanged, refreshDomainHosts } from "./hosts";
 import type { HubData, HubDataRuntime } from "./hub";
@@ -64,11 +63,13 @@ function unknownCloseIds(): string[] {
     .map(([key]) => key);
 }
 
-function initialDomainView(domain: string | null, hub: HubData, snap: ReturnType<typeof snapshotOf>, seen: Set<string>, isEmpty: boolean) {
+/** The first view once the domain the window works in has its lists: its most urgent session, else nothing open. */
+function initialDomainView(domain: string | null, hub: HubData, snap: Snapshot, seen: Set<string>, isEmpty: boolean) {
   const source = domain && hub.domains[domain];
   if (!domain || !source || seen.has(domain) || !source.data.cursors.sessions || !source.data.cursors.devices) return undefined;
   seen.add(domain);
-  return isEmpty ? viewOfDomain(snap, domain) : undefined;
+  const top = isEmpty ? mostUrgent(onlyDomain(snap, domain)) : null;
+  return top ? { detail: { kind: "session" as const, id: top.id, face: "chat" as const }, cursor: `s:${top.id}` } : undefined;
 }
 
 function show(hub: HubData, timeZone: string, seen: Set<string>): void {
@@ -78,20 +79,20 @@ function show(hub: HubData, timeZone: string, seen: Set<string>): void {
   useStore.setState((s) => {
     const closed = reconcileClosings(s, hub, snap, unknownCloses);
     settledUnknowns = closed.settledUnknowns;
-    // One domain at a time from the start (modules §1“Domain”): the one chosen while it is there, else the first.
+    // The domain the window works in (modules §1 “Domains”): the one it was in while it is there, else the first.
     const domain = currentDomain(snap, s.domain ?? (hub.started ? readDomain(localStorage) : null));
     const base = {
       snap,
+      domain,
       removals: nextRemovals(s.removals, snap.projects),
       first: hub.started && hub.order.length === 0,
     };
-    if (s.domain !== domain) return { ...base, closing: closed.closing, ...enterDomain(snap, domain, closed.remembered) };
     const fallbackDetail = closed.detail === undefined ? nextDetail(s.detail, hub, snap) : undefined;
     // The first view may have been selected before either cached list or subscription was ready.
     const initial = initialDomainView(domain, hub, snap, seen, s.detail.kind === "empty");
     return {
       ...base,
-      ...applyCloseReconcile(s, closed),
+      ...applyCloseReconcile(closed),
       ...initial,
       drawer: nextDrawer(s.drawer, hub),
       ...(fallbackDetail === undefined ? {} : { detail: fallbackDetail, reader: null }),
@@ -167,9 +168,7 @@ export function showLive(runtime: HubDataRuntime): () => void {
         useNoticeCard.setState({ panel: null, card: null });
       }
     }
-    if (s.query !== prev.query || s.domain !== prev.domain) {
-      runDetached("session.search", runHubSearch(s.query, s.domain));
-    }
+    if (s.query !== prev.query) runDetached("session.search", runHubSearch(s.query));
     refreshCard(runtime, s.drawer, prev.drawer);
     const nextLive = viewingDevices(s);
     if (nextLive !== liveResources) {

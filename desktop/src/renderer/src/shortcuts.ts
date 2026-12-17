@@ -2,7 +2,7 @@ import { COMMANDS, type Combo, type Command, SHORTCUTS } from "../../shared/shor
 import type { Os, Platform } from "./platform";
 
 export type { Combo, Command } from "../../shared/shortcuts";
-export { domainKeyOf, shortcutLabel } from "../../shared/shortcuts";
+export { shortcutLabel } from "../../shared/shortcuts";
 
 /**
  * Key handling for the shortcut table (../../shared/shortcuts.ts). Menus write a command's shortcut at

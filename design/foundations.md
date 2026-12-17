@@ -31,7 +31,7 @@ Background, text, and separators are one slightly cool grey scale (hue in blue-g
 | `hair` / `hair2` | Separators, secondary button borders (thickness see §Spacing and sizes) |
 | `lineStrong` | Splitter hover, the connecting lines of the devices module's topology (dashed when offline or unreachable, color unchanged), the border of the selected card and of several cards of the same device lit together |
 | `ring` | The keyboard focus ring (neutral grey, not the system accent) |
-| `text` / `text2` / `text3` | Titles, interface text, sidebar session rows / secondary rows, tool rows, times, branch rows, idle session rows / disabled, device labels, offline hollow status rings (`text3` doesn't hold content that must be read, and is ≥ 4.5:1 even on `surface`; when a row is filled with `fill`, `sel`, etc., the row's `text3` changes to `text2`) |
+| `text` / `text2` / `text3` | Titles, interface text, session list device, repository and session rows / secondary rows, tool rows, times, worktree rows, idle session rows / disabled, domain captions, a repository's branch and a pinned one's place, offline hollow status rings (`text3` doesn't hold content that must be read, and is ≥ 4.5:1 even on `surface`; when a row is filled with `fill`, `sel`, etc., the row's `text3` changes to `text2`) |
 | `prose` | Conversation body (agent replies, bubbles, mail, the reader), one step lighter than `text`; titles stay `text` |
 | `accent` / `onAccent` / `accentFill` | Primary button backgrounds, the send button, the current segment of segmented controls, check marks, the number squares of selected options in question cards / the text and check marks on them (white background and black marks in dark) / lightly emphasized background (“Recommended”) |
 | `knob` | The switch knob (white in both themes) |
@@ -55,7 +55,7 @@ The primary color is black and white.
 | `systemAccent` | Desktop switch on; follows the system accent, system blue when the system gives none |
 | `systemSwitch` | iPhone switch on (iOS system green) |
 
-Status colors are only for status marks: the mark at the end of a session row (the same mark at the end of a collapsed branch row), the dots of background items, and the dots in scheduled tasks and the devices module:
+Status colors are only for status marks: the mark at the end of a session row (the same mark at the end of a folded domain, device or repository row), the dots of background items, and the dots in scheduled tasks and the devices module:
 
 | Name | Meaning |
 |---|---|
@@ -123,7 +123,7 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 
 | Style | Size/line height | Where used |
 |---|---|---|
-| largeTitle | 34/41, 700 | The home screen's large title: the current domain's name, or “Sessions” with one domain (only the home screen uses a large title) |
+| largeTitle | 34/41, 700 | The home screen's large title “Sessions” (only the home screen uses a large title) |
 | title2 | 22/28, 500 | The home screen's module rows (“Scheduled Tasks”) |
 | headline | 17/22, 600 | Titles of pushed pages and sheet top bars (centered) |
 | body | 17/22 | The home screen's branches (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the scheduled task list |
@@ -186,7 +186,7 @@ Spacing is a multiple of `space.unit` (8) in `tokens.json`, plus a half step `ti
 
 | Scene | Rule |
 |---|---|
-| Sidebar (Mac) | Width `sidebar` (draggable, `sidebar-min`–`sidebar-max`), flush; session rows and branch rows are `row` high, 0 between rows; indented level by level `indent`: the repository title leftmost (arrow + folder icon), branches one step in (arrow + branch name), sessions another step in with marks aligned to branch names; no guide lines |
+| Sidebar (Mac) | Width `sidebar` (draggable, `sidebar-min`–`sidebar-max`), flush; rows are `row` high, 0 between rows, a domain caption in a `heading` slot and a device in a `device` slot; a repository one `indent` in (chevron + folder), a worktree's branch glyph in the folder's column, every session at one shared deeper indent with its mark under the worktree's and the repository's names; no guide lines (components §1) |
 | Sidebar (iPhone list) | Row height `row` (≥ 44), growing with text, two and a half cells left and right, indented level by level `indent`; no separators, no guide lines |
 | Sidebar (iPad) | Width `list`; rows ≥ 44 |
 | Icon rail (desktop) | Width `rail`, each item `rail-item` square, icon `rail-icon` |
@@ -239,7 +239,7 @@ One name per role, values in `radius` in `tokens.json` (CSS `--radius-*`, deskto
 ## Icons and marks
 
 - General icons use SF Symbols (the desktop uses lucide), one weight (regular), sized after the font role of the text they sit in (touch uses `@ScaledMetric` to scale with the system text size, see §Type), colored after the role of the text they sit in, not colored separately.
-- **Repositories only use a plain folder icon** (desktop lucide `Folder`, SF Symbols `folder`), without branch or git elements. **Branches use no icon**: a sidebar branch row always shows an arrow where the icon would be (pointing right when collapsed, down when expanded), at the row start on both ends (the repository title likewise, with the folder icon after the arrow); the title bar's secondary row, the new session page's folder button, and a scheduled task's “Action” also only write the branch name with no icon in front. Device and folder icons stay.
+- **Repositories use a plain folder icon** (desktop lucide `Folder`, SF Symbols `folder`), without branch or git elements, after their chevron. **Branch glyphs only in the session list**: a worktree row has a branch glyph (lucide `GitFork`, SF Symbols `arrow.triangle.branch`), the primary checkout's own row (once moved below a worktree) `GitBranch`; the title bar's secondary row, the new session page's folder button, and a scheduled task's “Action” write the branch name with no icon in front. **Devices in the list use hardware marks** (`HARDWARE_MARKS` in `design/tokens/marks.js`: laptop, Mac mini, Mac Studio, server, desktop), drawn at the icon size in the current colour like the line icons; the devices module keeps its platform logos.
 - **Agent marks**: a colored circular background + a white glyph + a neutral outline, uniform in size (`size.<end>.mark`, following the title's type size when before a title). One background each: Claude Code `#D97757`, Codex `#2A2A2A` (dark `#3D3D3D`), Antigravity `#4F6BED`, terminal `#6B6B6B`.
 - **Nothing is drawn on an agent mark.** A session's status mark sits at the end of its row (components §1), in a cell `spin` wide: running the `run` spinner; needs you, error and done-unseen solid `dot` dots (`wait`, `err`, `ok`); unknown state (device offline, hub unreachable) a hollow `text3` ring of ring thickness `dot-ring`; idle (seen) draws nothing, and the agent mark drops to `opacity.idle` in its own colors (never turned grey). The same marks are used at the end of a collapsed branch row and in the scheduled task list and run history. Agent marks elsewhere (the session title bar, session pickers) carry no status mark; one standing for a session fades with it.
 - **Device icons** (the title bar's secondary row, the new session page's target bar): Mac mini, server, laptop, in SF Symbols; the devices module uses the platform logo in the next item.

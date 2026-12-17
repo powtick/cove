@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { WORKTREE_NAME_RE as OPS_NAME_RE } from "@cove/backend/ops";
-import { buildTree, createSession, type Snapshot, visibleRows } from "../../design/fixtures/attention.js";
-import { moveProject, projectOrder, stepBefore } from "../../design/fixtures/project-order.js";
+import { buildTree, createSession, type Snapshot } from "../../design/fixtures/attention.js";
+import { emptyLayout, navigation, navRows } from "../../design/fixtures/navigation.js";
 import sampleJson from "../../design/fixtures/sample.json";
 import {
   branchesOf,
@@ -208,43 +208,17 @@ describe("importing a project", () => {
     expect(groups.find((g) => g.project === target.project)?.branches.map((b) => b.sessions.map((s) => s.session.id))).toEqual([["clone"]]);
     expect(checkoutsOf(next, harbor())).toHaveLength(4);
     expect(placeOf(next, target).path).toBe("~/forks/harbor");
-    const reordered = moveProject(next, `g:mini/${target.project}`, "g:mini/harbor");
-    if (!reordered) throw new Error("expected a change in order");
-    expect(placeOf(reordered.snap, target).path).toBe("~/forks/harbor");
     const original = { machine: "mini", repo: "harbor", branch: "main" };
-    expect(placeOf(reordered.snap, original).path).toBe("~/code/harbor");
-    expect(searchTargets(reordered.snap, original, "main").map((r) => r.checked)).toEqual([false, true]);
+    expect(placeOf(next, original).path).toBe("~/code/harbor");
+    expect(searchTargets(next, original, "main").map((r) => r.checked)).toEqual([true, false]);
+    expect(searchTargets(next, target, "main").map((r) => r.checked)).toEqual([false, true]);
   });
 
   test("a plain directory's sessions sit right under the project, with no branch row", () => {
     const snap = createSession(sample, { id: "n1", machine: "mbp", repo: "notes", branch: "", agent: "claude", title: "x" });
-    const rows = visibleRows(buildTree(snap), { expanded: {}, archiveOpen: false, searching: false });
+    const rows = navRows(navigation(snap, emptyLayout()), { expanded: {}, archiveOpen: false, searching: false });
     const at = rows.findIndex((r) => r.kind === "group" && r.group.key === "mbp/notes");
     expect(rows[at + 1]?.kind).toBe("session");
     expect(rows.some((r) => r.kind === "branch" && r.group.key === "mbp/notes")).toBe(false);
-  });
-});
-
-describe("sample project order", () => {
-  const source = "g:mbp/lantern";
-  test("move a whole group, append without before, skip other devices, offline devices and no-ops", () => {
-    const moved = moveProject(sample, source, null);
-    expect(moved?.request).toEqual({ machine: "mbp", workspace: "lantern" });
-    expect(moved && projectsOn(moved.snap, "mbp").map((p) => p.name)).toEqual(["harbor", "notes", "lantern"]);
-    expect(moved?.snap.sessions).toBe(sample.sessions);
-    expect(moved?.snap.worktrees).toBe(sample.worktrees);
-    expect(moveProject(sample, source, "g:mini/harbor")).toBeNull();
-    expect(moveProject(sample, source, "g:mbp/harbor")).toBeNull();
-    const offline = { ...sample, machines: sample.machines.map((m) => ({ ...m, status: "offline" as const })) };
-    expect(moveProject(offline, source, null)).toBeNull();
-    expect(projectOrder(offline, source)).toEqual([]);
-  });
-  test("the same-device screen-reader actions move one slot without wrapping", () => {
-    const order = projectOrder(sample, source);
-    expect(stepBefore(order, source, -1)).toBeUndefined();
-    expect(stepBefore(order, source, 1)).toBe("g:mbp/notes");
-    expect(stepBefore(order, "g:mbp/harbor", 1)).toBeNull();
-    expect(stepBefore(order, "g:mbp/notes", -1)).toBe("g:mbp/harbor");
-    expect(stepBefore(order, "g:mbp/notes", 1)).toBeUndefined();
   });
 });

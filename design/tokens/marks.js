@@ -124,3 +124,40 @@ export const PLATFORM_LOGOS = {
   },
   of: { macos: "apple", ios: "apple", ipados: "apple", linux: "linux", windows: "windows" },
 };
+
+/**
+ * Hardware marks for device rows in the session list (design/components.md §1): line drawings on the 24 × 24 grid and
+ * stroke of the Lucide icons around them, in the current colour. `hardwareOf` (design/fixtures/navigation.js) picks
+ * one; the iPhone draws the matching SF Symbols (`laptopcomputer`, `macmini`, `macstudio`, `server.rack`,
+ * `desktopcomputer`). Each part is a stroked path (with its own stroke width when it has one) or a filled dot.
+ * @type {{ viewBox: string, stroke: number, marks: Record<import("../fixtures/navigation.js").Hardware, ({ d: string, width?: number } | { dot: [number, number, number] })[]> }}
+ */
+export const HARDWARE_MARKS = {
+  viewBox: "0 0 24 24",
+  stroke: 1.8,
+  marks: {
+    laptop: [
+      { d: "M3.5 16.75V5.9c0-.95.68-1.65 1.62-1.65h13.76c.94 0 1.62.7 1.62 1.65v10.85M1.5 17.25h21l-.85 1.36c-.35.57-1 .89-1.68.89H4.03a1.97 1.97 0 0 1-1.68-.89z" },
+      { d: "M10.25 5.05h3.5", width: 1.15 },
+    ],
+    mini: [
+      { d: "M2.25 12.7v3.34c0 1.07.87 1.96 1.94 1.96h15.62a1.95 1.95 0 0 0 1.94-1.96V12.7L19.6 7.3A2 2 0 0 0 17.73 6H6.27A2 2 0 0 0 4.4 7.3z" },
+      { d: "M2.6 12.15h18.8", width: 1.55 },
+      { dot: [18.25, 15.1, 0.94] },
+    ],
+    studio: [
+      { d: "M5 5h14a2.5 2.5 0 0 1 2.5 2.5v8.1a2.5 2.5 0 0 1-2.5 2.5H5a2.5 2.5 0 0 1-2.5-2.5V7.5A2.5 2.5 0 0 1 5 5z" },
+      { d: "M5.8 19.9h12.4M2.8 9h18.4M6 13.55h1m2.3 0h1", width: 1.5 },
+      { dot: [17.8, 13.55, 0.98] },
+    ],
+    server: [
+      {
+        d: "M4.35 3.4h15.3a1.9 1.9 0 0 1 1.9 1.9v3.3a1.9 1.9 0 0 1-1.9 1.9H4.35a1.9 1.9 0 0 1-1.9-1.9V5.3a1.9 1.9 0 0 1 1.9-1.9zM4.35 13.5h15.3a1.9 1.9 0 0 1 1.9 1.9v3.3a1.9 1.9 0 0 1-1.9 1.9H4.35a1.9 1.9 0 0 1-1.9-1.9v-3.3a1.9 1.9 0 0 1 1.9-1.9z",
+      },
+      { d: "M13.8 6.95h3.9m-3.9 10.1h3.9", width: 1.62 },
+      { dot: [6.4, 6.95, 1.02] },
+      { dot: [6.4, 17.05, 1.02] },
+    ],
+    desktop: [{ d: "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4" }],
+  },
+};

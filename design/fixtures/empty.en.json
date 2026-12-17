@@ -14,26 +14,31 @@
   "machines": [
     {
       "id": "mini",
+      "platform": "macos",
       "domain": "studio",
       "name": "Mac mini"
     },
     {
       "id": "mbp",
+      "platform": "macos",
       "domain": "studio",
       "name": "MacBook Pro"
     },
     {
       "id": "studio",
+      "platform": "macos",
       "domain": "lab",
       "name": "Mac Studio"
     },
     {
       "id": "build-01",
+      "platform": "linux",
       "domain": "lab",
       "name": "build-01"
     },
     {
       "id": "build-02",
+      "platform": "linux",
       "domain": "lab",
       "name": "build-02"
     }

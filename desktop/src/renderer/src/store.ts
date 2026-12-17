@@ -6,8 +6,7 @@ import { live } from "./data/live";
 import { keep } from "./data/peers";
 import { applyCloseReconcile, isCloseConfirmed, reconcileClosings } from "./data/retain";
 import { unscoped } from "./data/view";
-import { switched } from "./domain-view";
-import { entryBranch } from "./new-from";
+import { domainFrom, entryBranch } from "./new-from";
 import { activeJump, afterOpen, opening } from "./opening";
 import { registerForRestore, reimport } from "./sample-projects";
 import { connected, freshState, initial, liveState, machineOf } from "./scenarios";
@@ -122,14 +121,13 @@ const chrome: Part<
       railOpen: false,
     })),
   setSettingsGroup: (settingsGroup) => set({ settingsGroup, settingsPage: "group" }),
-  openDrawer: (drawer) => set((s) => ({ module: "devices", drawer, sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar, railOpen: false })),
+  openDrawer: (drawer, domain) =>
+    set((s) => ({ module: "devices", drawer, sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar, railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
   setDomain: (domain) => {
     const s = get();
     if (domain === s.domain || !s.snap.domains.some((d) => d.id === domain)) return;
-    const view = switched(s, domain);
-    const detail = view.detail;
-    const snap = !live && detail.kind === "session" && s.snap.sessions.some((x) => x.id === detail.id) ? markSeen(s.snap, detail.id) : s.snap;
-    set({ ...view, snap });
+    // A device drawer belongs to the domain it was opened in.
+    set({ domain, drawer: null });
   },
   setFirst: (first) => set({ first }),
   setConnection: (connection) => set((s) => ({ connection, snap: connected(s.snap, s.dataset, s.lang, connection) })),
@@ -160,7 +158,6 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       reader: s.reader,
       readers: s.readers,
       domain: s.domain,
-      remembered: s.remembered,
       drawer: s.drawer,
       trail: s.trail,
     });
@@ -241,8 +238,10 @@ const starting: Part<Pick<Actions, "newSession" | "create" | "importProject">> =
   return {
     newSession: (from) => {
       const branch = entryBranch(get().snap, from);
+      // From a row the page starts in that row's domain; from “New Session”, in the one the window works in.
+      const domain = domainFrom(get().snap, from);
       newSeq += 1;
-      set((s) => ({ ...afterOpen(s), module: "sessions", detail: { kind: "new", from, seq: newSeq } }));
+      set((s) => ({ ...afterOpen(s), module: "sessions", detail: { kind: "new", from, seq: newSeq }, ...(domain && domain !== s.domain ? { domain, drawer: null } : {}) }));
       record({ action: "new", ...(branch ? { branch } : {}) });
     },
     create: (target, prompt, selection) => {
@@ -328,7 +327,7 @@ const lifecycle: Part<Pick<Actions, "startRename" | "commitRename" | "cancelRena
                 const hub = live?.store.getState();
                 if (hub && isCloseConfirmed(hub, current.snap, id)) {
                   const patch = reconcileClosings({ ...current, closing: { ...current.closing, [id]: true } }, hub, current.snap);
-                  return applyCloseReconcile(current, patch);
+                  return applyCloseReconcile(patch);
                 }
                 // Keep closing armed even if the list is temporarily empty during a reset/relist.
                 return { closing: { ...current.closing, [id]: true } };

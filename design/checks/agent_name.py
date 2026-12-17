@@ -17,7 +17,7 @@ async def desktop(browser, base):
             row = page.locator("#session-tree [data-row-key='s:s15'][aria-selected=true]")
             assert "Antigravity" in await row.get_attribute("aria-label")
 
-            await page.evaluate(f"{ST}.setDomain('lab')")
+            await page.evaluate(f"{ST}.openSession('s10')")
             await still(page)
             await page.evaluate(f"{ST}.newSession(null)")
             label = "Agent" if lang == "en" else "agent"

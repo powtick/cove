@@ -1,21 +1,26 @@
-import { Archive, ChevronRight, Ellipsis, Folder, Monitor, SquarePen } from "lucide-react";
-import { type MouseEvent, useLayoutEffect, useRef } from "react";
+import { Archive, ChevronRight, Ellipsis, Folder, GitBranch, GitFork, Pin, SquarePen } from "lucide-react";
+import { type MouseEvent, type ReactNode, useLayoutEffect, useRef } from "react";
 import { useT } from "../i18n";
 import { AgentMark, StatusMark } from "../marks/AgentMark";
+import { HardwareMark } from "../marks/HardwareMark";
 import { rowDomId } from "../rows";
-import { type Attention, connectionOf, type Row } from "../shared";
+import { type Attention, connectionOf, DELAY, hardwareOf, type NavRow, type SessionNode } from "../shared";
 import { useStore } from "../store";
+import { HoverHint } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
 
-type RowOf<K extends Row["kind"]> = Extract<Row, { kind: K }>;
+type RowOf<K extends NavRow["kind"]> = Extract<NavRow, { kind: K }>;
 
 /*
- * Three levels, all `base` (14), each a step further in, told apart by weight, color and indent rather than
- * by size, words or lines (no guide lines, components §1):
- *   repo    semibold, text; a disclosure arrow and a plain folder icon at the left edge; a machine tag at the right
- *   branch  medium, text2; one `indent` step in, a disclosure arrow (no branch icon) and the name
- *   session regular, text; the agent's logo under the branch name, the title, its state mark at the end
+ * The session list's rows (components §1), all `base` (14) except the domain caption, told apart by weight, colour,
+ * marks and indent rather than size or guide lines:
+ *   Pinned / domain  a caption in `text3` (the pin's glyph, or a thin rule to the right edge), the chevron only when folded
+ *   device           its hardware mark and name, medium `text`; the chevron on hover or when folded; “Offline” at the end
+ *   repository       one indent step in: chevron, folder, the name medium `text` and its primary checkout's “· branch”
+ *   worktree         the folder's column: a branch glyph and the branch, `small` `text2`
+ *   session          one shared deeper inset: the agent's mark under the worktree's name, the title, its state mark
+ * Device and repository rows share size, weight and height.
  */
 
 export interface RowState {
@@ -29,66 +34,128 @@ export interface RowState {
   narrow: boolean;
 }
 
-/** A selectable row: inset from the sidebar edge, rounded highlight. Content starts 16 from the edge. */
-function rowClass(st: RowState, height: string, extra = "") {
-  const fill = st.selected ? "bg-sel" : "hover:bg-fill";
+/** A selectable row: inset from the sidebar edge, rounded highlight. */
+function rowClass(st: RowState, extra = "", hover = true) {
+  const fill = st.selected ? "bg-sel" : hover ? "hover:bg-fill" : "";
   const ring = st.menu ? "inset-ring inset-ring-ring" : st.cursor ? "group-focus-visible/tree:inset-ring group-focus-visible/tree:inset-ring-ring" : "";
-  return `group/row relative mx-1 flex ${height} items-center gap-1 rounded-row px-1 ${fill} ${ring} ${extra}`;
+  return `group/row relative mx-1 flex h-row items-center gap-1 rounded-row px-1 ${fill} ${ring} ${extra}`;
 }
 
-function attrs(row: Row, st: RowState) {
+function attrs(row: NavRow, st: RowState) {
   return { id: rowDomId(row.key), "data-row-key": row.key, "data-cursor": st.cursor ? "" : undefined };
 }
 
-/**
- * The left disclosure arrow is always visible for a foldable project. Hover swaps the tag for “…” (its context menu) and “New Session” (at its main checkout); only the menu remains when offline.
- */
-export function GroupRow({ row, st, onNew }: { row: RowOf<"group">; st: RowState; onNew: () => void }) {
+/** A folded row's end: its most urgent session's mark, in a spinner-sized box. */
+function Lead({ lead }: { lead: SessionNode | null }) {
+  return lead ? <StatusEnd attention={lead.attention} offline={lead.offline} /> : null;
+}
+
+/** The disclosure: points right when folded, down when open. */
+function Chevron({ open, className = "" }: { open: boolean; className?: string }) {
+  return <Icon icon={ChevronRight} className={`text-text3 ${open ? "rotate-90" : ""} ${className}`} />;
+}
+
+/** “Pinned”: the pin and the word, a caption like the domains'; tapping folds it. */
+export function PinsRow({ row, st }: { row: RowOf<"pins">; st: RowState }) {
   const t = useT();
-  const { group } = row;
-  const place = t("a11y.place", { domain: group.domain.name, machine: group.machine.name });
-  const reachable = useStore((s) => connectionOf(s.snap, group.machine.id) === "online");
-  const hover = !st.narrow;
-  const expanded = useStore((s) => s.expanded[row.key] !== false);
-  const searching = useStore((s) => !!s.query.trim());
-  const foldable = group.branches.length > 0;
-  const label = (
+  const name = t("sidebar.pinned");
+  return (
+    <div className="flex h-full flex-col justify-end">
+      {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
+      <div
+        {...attrs(row, st)}
+        role="treeitem"
+        aria-level={1}
+        aria-expanded={row.expanded}
+        aria-selected="false"
+        aria-label={t(row.expanded ? "a11y.expanded" : "a11y.collapsed", { name })}
+        className={rowClass(st, "text-small font-semibold text-text3", false)}
+      >
+        <Icon icon={Pin} className="rotate-30" />
+        <span className="min-w-0 truncate">{name}</span>
+        <Chevron open={row.expanded} />
+        <span className="flex-1" />
+        <Lead lead={row.lead} />
+      </div>
+    </div>
+  );
+}
+
+/** A domain: its name as a caption with a thin rule to the right edge; folded, a chevron and its most urgent mark. */
+export function DomainRow({ row, st }: { row: RowOf<"domain">; st: RowState }) {
+  const t = useT();
+  const { domain } = row.node;
+  return (
+    <div className="flex h-full flex-col justify-end">
+      {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
+      <div
+        {...attrs(row, st)}
+        data-domain={domain.id}
+        role="treeitem"
+        aria-level={1}
+        aria-expanded={row.expanded}
+        aria-selected="false"
+        aria-label={t(row.expanded ? "a11y.expanded" : "a11y.collapsed", { name: domain.name })}
+        className={rowClass(st, "text-small font-semibold text-text3", false)}
+      >
+        <span className="min-w-0 truncate">{domain.name}</span>
+        {!row.expanded && <Chevron open={false} />}
+        <span aria-hidden="true" className="h-px min-w-1 flex-1 bg-hair" />
+        <Lead lead={row.lead} />
+      </div>
+    </div>
+  );
+}
+
+/** A device: its hardware mark and name; the chevron shows on hover and while folded; “Offline” when it is. */
+export function DeviceRow({ row, st }: { row: RowOf<"device">; st: RowState }) {
+  const t = useT();
+  const { machine } = row.node;
+  const foldable = row.node.repos.length > 0;
+  const offline = machine.status === "offline";
+  const name = offline ? t("a11y.detail", { name: machine.name, detail: t("devices.offline") }) : machine.name;
+  return (
+    <div className="flex h-full flex-col justify-end">
+      {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
+      <div
+        {...attrs(row, st)}
+        data-device={machine.id}
+        role="treeitem"
+        aria-level={2}
+        aria-expanded={foldable ? row.expanded : undefined}
+        aria-selected="false"
+        aria-label={foldable ? t(row.expanded ? "a11y.expanded" : "a11y.collapsed", { name }) : name}
+        className={rowClass(st, "text-base font-medium text-text", foldable)}
+      >
+        <HardwareMark hardware={hardwareOf(machine)} className="text-text2" />
+        <MiddleText text={machine.name} keep={6} className="min-w-0 shrink" tooltip={false} />
+        {foldable && <Chevron open={row.expanded} className={row.expanded && !st.narrow ? "invisible group-hover/row:visible" : ""} />}
+        <span className="flex-1" />
+        {offline && <span className="shrink-0 text-caption font-normal text-text3">{t("devices.offline")}</span>}
+        <Lead lead={row.lead} />
+      </div>
+    </div>
+  );
+}
+
+/** Where a checkout is, on hover: what it is, its repository and branch, its domain and device, its path. */
+function PlaceHint({ kind, title, place, path, grow = true, children }: { kind: "main" | "worktree"; title: string; place: string; path: string; grow?: boolean; children: ReactNode }) {
+  const t = useT();
+  const hint = (
     <>
-      <Icon icon={Folder} className="text-text2" />
-      <MiddleText text={group.repo} keep={6} className="min-w-0 flex-1" tooltip={false} />
-      <span className={`flex h-tag max-w-2/5 min-w-0 shrink-0 items-center gap-tight rounded-tag bg-fill px-tight text-caption font-normal text-text3 ${hover ? "group-hover/row:hidden" : ""}`}>
-        <Icon icon={Monitor} className="size-icon-sm" />
-        <MiddleText text={group.machine.name} keep={6} />
+      <span className="flex items-center gap-tight text-text3">
+        <Icon icon={kind === "main" ? Folder : GitFork} className="size-icon-sm" />
+        {t(kind === "main" ? "sidebar.mainCheckout" : "sidebar.worktree")}
       </span>
+      <strong className="font-semibold text-text">{title}</strong>
+      <span>{place}</span>
+      {path && <span className="font-mono">{path}</span>}
     </>
   );
   return (
-    // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
-    <div
-      {...attrs(row, st)}
-      data-project-header=""
-      role="treeitem"
-      aria-level={1}
-      aria-expanded={group.branches.length ? searching || expanded : undefined}
-      aria-selected="false"
-      aria-label={`${group.repo}, ${place}`}
-      className={`group/row mx-1 flex h-group items-end rounded-row px-1 pb-1 ${st.cursor ? "group-focus-visible/tree:inset-ring group-focus-visible/tree:inset-ring-ring" : ""}`}
-    >
-      <span className="flex min-w-0 flex-1 items-center gap-1 text-base font-semibold text-text">
-        {foldable ? (
-          <button type="button" tabIndex={-1} aria-label={group.repo} aria-expanded={searching || expanded} className="flex min-w-0 flex-1 items-center gap-1 text-left outline-none">
-            <Icon icon={ChevronRight} className={`text-text3 ${searching || expanded ? "rotate-90" : ""}`} />
-            {label}
-          </button>
-        ) : (
-          <>
-            <span className="w-icon shrink-0" aria-hidden="true" />
-            {label}
-          </>
-        )}
-        {hover && <HoverActions {...(reachable && { onNew })} />}
-      </span>
-    </div>
+    <HoverHint delay={DELAY.hint} hint={hint} className={`flex min-w-0 items-center gap-1 ${grow ? "flex-1" : "shrink"}`}>
+      {children}
+    </HoverHint>
   );
 }
 
@@ -100,7 +167,7 @@ function openRowMenu(e: MouseEvent<HTMLButtonElement>) {
 }
 
 /** A row's hover buttons (components §1): “…”, the same menu as a right click, and “New Session” there (§11). */
-function HoverActions({ onNew }: { onNew?: () => void }) {
+function HoverActions({ onNew }: { onNew?: (() => void) | undefined }) {
   const t = useT();
   const button = "flex size-hit shrink-0 items-center justify-center rounded-item text-text3 outline-none hover:text-text";
   return (
@@ -126,35 +193,78 @@ function HoverActions({ onNew }: { onNew?: () => void }) {
   );
 }
 
-/**
- * Branch: one step in from its repo.
- * A collapsed branch shows its most urgent session's state mark at its end; nothing when all are idle.
- * Hover swaps the end for “…” and “New Session” on this branch
- * (components §1); not on a device out of reach, and the one-column layout has no hover controls.
- */
-export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowState; onNew: () => void }) {
+/** “Domain · device”: where a repository is (a pinned one says it at its end). */
+function usePlace(machine: { domain: string; name: string }) {
   const t = useT();
-  const { branch, expanded } = row;
-  const reachable = useStore((s) => connectionOf(s.snap, branch.worktree.machine) === "online");
-  const lead = branch.lead;
-  const name = branch.worktree.branch;
-  const hoverSwap = !st.narrow && reachable;
-  const end = expanded || !lead || (lead.attention === "idle" && !lead.offline) ? null : <StatusEnd attention={lead.attention} offline={lead.offline} />;
+  const domain = useStore((s) => s.snap.domains.find((d) => d.id === machine.domain)?.name ?? machine.domain);
+  return t("a11y.place", { domain, machine: machine.name });
+}
+
+/**
+ * A repository, one indent step in: the chevron, the folder, its name and the branch its primary checkout is on
+ * (“harbor · main”); under “Pinned” its domain and device at the end. Folded, its most urgent session's mark. Hover
+ * swaps the end for “…” and “New Session”; only “…” while its device is out of reach.
+ */
+export function GroupRow({ row, st, path, onNew }: { row: RowOf<"group">; st: RowState; path: string; onNew: () => void }) {
+  const t = useT();
+  const { group, repo } = row;
+  const place = usePlace(group.machine);
+  const reachable = useStore((s) => connectionOf(s.snap, group.machine.id) === "online");
+  const hover = !st.narrow;
+  const foldable = repo.branches.length > 0;
+  const title = repo.mainBranch ? `${group.repo} · ${repo.mainBranch}` : group.repo;
+  const offline = reachable ? "" : ` · ${t("devices.offline")}`;
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
     <div
       {...attrs(row, st)}
+      data-project-header=""
+      data-pinned={row.underPins ? "" : undefined}
       role="treeitem"
-      aria-level={2}
-      aria-expanded={expanded}
-      aria-selected={st.selected}
-      aria-label={t(expanded ? "a11y.branchExpanded" : "a11y.branchCollapsed", { branch: name })}
-      className={rowClass(st, "h-branch", "text-base font-medium text-text2 hover:text-text")}
+      aria-level={row.underPins ? 2 : 3}
+      aria-expanded={foldable ? row.expanded : undefined}
+      aria-selected="false"
+      aria-label={t("a11y.detail", { name: title, detail: place })}
+      className={rowClass(st, "text-base font-medium text-text", false)}
     >
-      <Icon icon={ChevronRight} className={`ml-indent text-text3 ${expanded ? "rotate-90" : ""}`} />
-      <MiddleText text={name} className="flex-1" />
-      {end && <span className={`flex shrink-0 items-center ${hoverSwap ? "group-hover/row:hidden" : ""}`}>{end}</span>}
-      {hoverSwap && <HoverActions onNew={onNew} />}
+      <span className="w-indent shrink-0" aria-hidden="true" />
+      {foldable ? <Chevron open={row.expanded} /> : <span className="w-icon shrink-0" aria-hidden="true" />}
+      <PlaceHint kind="main" title={title} place={place + offline} path={path} grow={false}>
+        <Icon icon={Folder} className="text-text2" />
+        <MiddleText text={group.repo} keep={6} className={`min-w-0 ${row.underPins ? "max-w-3/5 shrink-0" : "shrink"}`} tooltip={false} />
+        {repo.mainBranch && <span className="min-w-0 shrink-4 truncate text-caption font-normal text-text3">· {repo.mainBranch}</span>}
+      </PlaceHint>
+      <span className="flex-1" />
+      <span className={`flex min-w-0 shrink-2 items-center gap-1 ${hover ? "group-hover/row:hidden" : ""}`}>
+        {row.underPins && <span className="min-w-0 truncate text-caption font-normal text-text3">{place}</span>}
+        <Lead lead={row.lead} />
+      </span>
+      {hover && <HoverActions onNew={reachable ? onNew : undefined} />}
+    </div>
+  );
+}
+
+/**
+ * A worktree (or the primary checkout, once moved below one): a branch glyph in the folder's column and the branch
+ * name. Its sessions follow, always shown. Hover: “…” and “New Session” on it.
+ */
+export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowState; onNew: () => void }) {
+  const t = useT();
+  const { branch, group } = row;
+  const place = usePlace(group.machine);
+  const reachable = useStore((s) => connectionOf(s.snap, group.machine.id) === "online");
+  const name = branch.worktree.branch;
+  const hover = !st.narrow;
+  return (
+    // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
+    <div {...attrs(row, st)} role="treeitem" aria-level={row.repo.pinned ? 3 : 4} aria-selected="false" aria-label={`${group.repo} · ${name}`} className={rowClass(st, "text-small text-text2", false)}>
+      <span className="w-indent shrink-0" aria-hidden="true" />
+      <span className="w-icon shrink-0" aria-hidden="true" />
+      <PlaceHint kind={row.primary ? "main" : "worktree"} title={`${group.repo} · ${name}`} place={reachable ? place : `${place} · ${t("devices.offline")}`} path={branch.worktree.path}>
+        <Icon icon={row.primary ? GitBranch : GitFork} className="text-text3" />
+        <MiddleText text={name} className="min-w-0 flex-1" tooltip={false} />
+      </PlaceHint>
+      {hover && reachable && <HoverActions onNew={onNew} />}
     </div>
   );
 }
@@ -169,9 +279,10 @@ function StatusEnd({ attention, offline }: { attention: Attention; offline?: boo
 }
 
 /**
- * Session: the main line. Logo under the branch name, title, its state mark at the end (no time, components §1). A seen
- * session's logo fades, keeping its colors, and its title steps back to text2 when unselected. Out of reach the state is unknown: a hollow
- * dot, read as “Device offline” when it is the machine, “State unknown” when the hub.
+ * Session: one shared inset, the agent's logo lined up with the worktree's and the repository's names, the title,
+ * its state mark at the end (no time, components §1). A seen session's logo fades, keeping its colors, and its title
+ * steps back to text2 when unselected. Out of reach the state is unknown: a hollow dot, read as “Device offline” when
+ * it is the machine, “State unknown” when the hub.
  */
 export function SessionRow({ row, st }: { row: RowOf<"session">; st: RowState }) {
   const t = useT();
@@ -185,13 +296,14 @@ export function SessionRow({ row, st }: { row: RowOf<"session">; st: RowState })
       {...attrs(row, st)}
       data-attention={attention}
       role="treeitem"
-      aria-level={3}
+      aria-level={(row.repo.pinned ? 3 : 4) + (row.headed ? 1 : 0)}
       aria-selected={st.selected}
       aria-label={t("a11y.session", { title: session.title || t("detail.untitled"), agent: t(`agent.${session.agent}`), state })}
-      className={rowClass(st, "h-row", "text-base")}
+      className={rowClass(st, "text-base")}
     >
-      {/* The branch icon's column, one step in: the logo lines up with the branch name. */}
-      <span className="ml-indent w-icon shrink-0" aria-hidden="true" />
+      <span className="w-indent shrink-0" aria-hidden="true" />
+      <span className="w-icon shrink-0" aria-hidden="true" />
+      <span className="w-icon shrink-0" aria-hidden="true" />
       <AgentMark agent={session.agent} attention={attention} />
       {renaming ? (
         <RenameField id={session.id} title={session.title} />
@@ -218,7 +330,7 @@ export function ArchiveRow({ row, st }: { row: RowOf<"archive">; st: RowState })
   return (
     <div className="flex h-full flex-col justify-end">
       {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
-      <div {...attrs(row, st)} role="treeitem" aria-level={1} aria-expanded={row.open} aria-selected="false" className={rowClass(st, "h-branch", "text-base font-semibold text-text")}>
+      <div {...attrs(row, st)} role="treeitem" aria-level={1} aria-expanded={row.open} aria-selected="false" className={rowClass(st, "text-base font-semibold text-text")}>
         <span className="relative flex size-icon shrink-0 text-text2">
           <Icon icon={Archive} className={st.narrow ? "" : "group-hover/row:hidden group-data-cursor/row:hidden"} />
           {!st.narrow && <Icon icon={ChevronRight} className={`absolute inset-0 hidden group-hover/row:block group-data-cursor/row:block ${row.open ? "rotate-90" : ""}`} />}
@@ -243,7 +355,7 @@ export function ArchivedRow({ row, st }: { row: RowOf<"archived">; st: RowState 
       aria-level={2}
       aria-selected={st.selected}
       aria-label={t("a11y.session", { title: session.title || t("detail.untitled"), agent: t(`agent.${session.agent}`), state: t("state.idle") })}
-      className={rowClass(st, "h-row", "text-base")}
+      className={rowClass(st, "text-base")}
     >
       <span className="ml-indent flex shrink-0">
         <AgentMark agent={session.agent} attention="idle" />

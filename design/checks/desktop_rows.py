@@ -1,4 +1,4 @@
-"""The three sidebar levels use the same menus via a right click and the hover button."""
+"""Repository, worktree and session rows open the same menu by a right click and by the hover button."""
 
 from harness import open_desktop, still
 from projects import ST
@@ -12,7 +12,7 @@ async def checkouts(browser, base):
         row = pg.locator("[data-row-key='b:mini/harbor/feat/export-csv']")
         await row.click(button="right")
         await pg.get_by_role("menu").wait_for()
-        assert await pg.get_by_role("menuitem").all_text_contents() == ["新会话"]
+        assert await pg.get_by_role("menuitem").all_text_contents() == ["在此处新建会话", "在此处打开终端"]
         await pg.keyboard.press("Escape")
         await still(pg)
         before = await pg.evaluate(f"{ST}.snap.worktrees")
@@ -63,9 +63,8 @@ async def menus(browser, base):
     await still(pg)
 
     for key, first, last in [
-        ("g:mbp/harbor", "新会话", "移除项目"),
-        ("b:mbp/lantern/feat/plugin-api", "新会话", None),
-        ("b:mbp/harbor/main", "新会话", None),
+        ("g:mbp/harbor", "在此处新建会话", "移除项目"),
+        ("b:mbp/lantern/feat/plugin-api", "在此处新建会话", None),
         ("s:s07", "在此处新建会话", "关闭会话"),
     ]:
         right = await show(key, False)
@@ -78,19 +77,22 @@ async def menus(browser, base):
             if key.startswith("g:"):
                 assert more[-1][1]
         else:
-            assert len(more) == 1 and not more[0][-1]
+            assert [x[0] for x in more] == ["在此处新建会话", "在此处打开终端"] and not any(x[-1] for x in more), more
     assert not await pg.evaluate(log)
     await pg.evaluate(f"{ST}.setConnection('machine')")
     await still(pg)
-    assert await show("g:mini/harbor", True, offline=True) == [["移除项目", True, True]]
+    away = [["在此处新建会话", True, False], ["在此处打开终端", True, False]]
+    assert await show("g:mini/harbor", True, offline=True) == [*away, ["置顶仓库", False, False], ["移除项目", True, True]]
     await escape()
-    for name in ("main", "feat/export-csv"):
-        row = pg.locator(f"[data-row-key='b:mini/harbor/{name}']")
-        await row.hover()
-        assert not await row.locator("[data-row-actions] button").count()
-        await row.click(button="right")
-        await still(pg)
-        assert not await pg.get_by_role("menu").count()
+    row = pg.locator("[data-row-key='b:mini/harbor/feat/export-csv']")
+    await row.hover()
+    assert not await row.locator("[data-row-actions] button").count()
+    await row.click(button="right")
+    await pg.get_by_role("menu").wait_for()
+    await still(pg)
+    assert await pg.get_by_role("menuitem").evaluate_all("""items => items.map(i =>
+      [i.textContent.trim(), i.matches('[aria-disabled=true], [data-disabled]'), i.classList.contains('text-err')])""") == away
+    await escape()
     await pg.evaluate(f"{ST}.setConnection('sample')")
     await still(pg)
     folder = """e=>e.querySelector('.lucide-folder').getBoundingClientRect().left"""
@@ -156,7 +158,7 @@ async def menus(browser, base):
     await pg.evaluate(f"{ST}.restore('s04')")
     await still(pg)
     assert await pg.locator(f"[data-row-key='b:{clean}']").is_visible()
-    assert await show("b:" + clean, False) == [["新会话", False, False]]
+    assert await show("b:" + clean, False) == [["在此处新建会话", False, False], ["在此处打开终端", False, False]]
     assert not pg.errors, pg.errors
     await pg.close()
 

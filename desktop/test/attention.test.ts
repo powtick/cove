@@ -5,7 +5,6 @@ import {
   closeSession,
   connectionOf,
   createSession,
-  defaultExpanded,
   filterTree,
   markSeen,
   mostUrgent,
@@ -13,7 +12,6 @@ import {
   restoreSession,
   type Snapshot,
   setPhase,
-  visibleRows,
   withConnection,
 } from "../../design/fixtures/attention.js";
 import sampleJson from "../../design/fixtures/sample.json";
@@ -73,15 +71,10 @@ describe("attention", () => {
     expect(tree(markSeen(sample, "s04")).find((s) => s.session.id === "s04")?.attention).toBe("idle");
   });
 
-  test("all-idle branches start collapsed; search expands everything", () => {
-    const rows = visibleRows(buildTree(sample), { expanded: {}, archiveOpen: false, searching: false });
-    const branch = (name: string) => rows.find((r) => r.kind === "branch" && r.branch.worktree.branch === name);
-    expect(branch("docs/getting-started")).toMatchObject({ expanded: false });
-    expect(branch("feat/plugin-api")).toMatchObject({ expanded: true });
-    expect(rows.at(-1)).toMatchObject({ kind: "archive", count: 5, open: false });
+  test("search keeps the tree's shape: a repository or device hit keeps its group, a branch hit its branch", () => {
     const found = filterTree(buildTree(sample), "plugin");
     expect(found.groups.map((g) => g.key)).toEqual(["mbp/lantern"]);
-    expect(visibleRows(found, { expanded: {}, archiveOpen: false, searching: true }).filter((r) => r.kind === "session")).toHaveLength(1);
+    expect(found.groups.flatMap((g) => g.branches.flatMap((b) => b.sessions))).toHaveLength(1);
     expect(filterTree(buildTree(sample), "no such thing").groups).toHaveLength(0);
   });
 
@@ -189,10 +182,6 @@ describe("connection and restore", () => {
     expect(nodes.find((n) => n.session.id === "s10")?.offline).toBeUndefined();
     // What opens first skips the machine nobody can reach.
     expect(mostUrgent(down)?.machine).not.toBe("mini");
-    const branch = buildTree(down)
-      .groups.flatMap((g) => g.branches)
-      .find((b) => b.sessions.some((n) => n.session.id === "s01"));
-    expect(branch && defaultExpanded(branch)).toBe(true);
   });
 
   test("restoring: ready, a fresh checkout, or the user picks a place", () => {

@@ -11,6 +11,12 @@
       "afterAnswer": "This will be sent after the answer"
     },
     "sidebar": {
+      "pinned": "Pinned",
+      "mainCheckout": "Main checkout",
+      "worktree": "Worktree",
+      "moved": "{name}, {n} of {count}",
+      "pinnedNow": "{name}, pinned",
+      "unpinnedNow": "{name}, unpinned",
       "new": "New Session",
       "search": "Search",
       "archive": "Archive",
@@ -26,6 +32,9 @@
       "loading": "Loading"
     },
     "menu": {
+      "pin": "Pin Repository",
+      "unpin": "Unpin",
+      "terminalHere": "Open Terminal Here",
       "files": "Files",
       "rename": "Rename",
       "close": "Close",
@@ -329,12 +338,13 @@
       }
     },
     "a11y": {
+      "collapsed": "{name}, collapsed",
+      "expanded": "{name}, expanded",
       "session": "{title}, {agent}, {state}",
-      "branchCollapsed": "{branch}, collapsed",
-      "branchExpanded": "{branch}, expanded",
       "close": "Close",
       "restore": "Restore",
-      "place": "{domain} · {machine}"
+      "place": "{domain} · {machine}",
+      "detail": "{name}, {detail}"
     },
     "dev": {
       "panel": "Dev panel",
@@ -1064,6 +1074,12 @@
       "afterAnswer": "这条会排在回答之后发出"
     },
     "sidebar": {
+      "pinned": "置顶",
+      "mainCheckout": "主工作目录",
+      "worktree": "工作树",
+      "moved": "{name}，第 {n} 项，共 {count} 项",
+      "pinnedNow": "{name}，已置顶",
+      "unpinnedNow": "{name}，已取消置顶",
       "new": "新会话",
       "search": "搜索",
       "archive": "归档",
@@ -1079,6 +1095,9 @@
       "loading": "正在加载"
     },
     "menu": {
+      "pin": "置顶仓库",
+      "unpin": "取消置顶",
+      "terminalHere": "在此处打开终端",
       "files": "文件",
       "rename": "重命名",
       "close": "关闭",
@@ -1382,12 +1401,13 @@
       }
     },
     "a11y": {
+      "collapsed": "{name}，已收起",
+      "expanded": "{name}，已展开",
       "session": "{title}，{agent}，{state}",
-      "branchCollapsed": "{branch}，已收起",
-      "branchExpanded": "{branch}，已展开",
       "close": "关闭",
       "restore": "恢复",
-      "place": "{domain} · {machine}"
+      "place": "{domain} · {machine}",
+      "detail": "{name}，{detail}"
     },
     "dev": {
       "panel": "开发面板",

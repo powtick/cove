@@ -15,7 +15,7 @@ import tokens from "@design/tokens/tokens.json";
 import strings from "../../shared/strings.json";
 
 export { ansiRuns, stripAnsi } from "@design/fixtures/ansi.js";
-export type { Attention, BranchNode, GroupNode, InterruptResult, Phase, Row, Session, SessionNode, Snapshot, Tree } from "@design/fixtures/attention.js";
+export type { Attention, BranchNode, GroupNode, InterruptResult, Phase, Session, SessionNode, Snapshot, Tree } from "@design/fixtures/attention.js";
 export * from "@design/fixtures/attention.js";
 export {
   agentsSummary,
@@ -42,7 +42,7 @@ export {
 } from "@design/fixtures/devices.js";
 export { exampleReader } from "@design/fixtures/diff-example.js";
 export { type DiffRow, diffRows } from "@design/fixtures/diffs.js";
-export { currentDomain, type DomainDot, domainAt, domainDot, domainOfSession, initialOf, isUsable, onlyDomain, othersDot, PAIR_OUTCOMES, type PairOutcome } from "@design/fixtures/domains.js";
+export { currentDomain, domainOfSession, isUsable, onlyDomain, PAIR_OUTCOMES, type PairOutcome } from "@design/fixtures/domains.js";
 export {
   type Binary,
   byName,
@@ -75,7 +75,24 @@ export {
 } from "@design/fixtures/files.js";
 export { answerOf, canSubmit, type FormField, type FormValue, fieldError, initialValues, maskSecrets } from "@design/fixtures/form.js";
 export { insertMention, isCurrentMention, type Mention, type MentionRequest, mentionAt } from "@design/fixtures/mentions.js";
-export { moveProject, projectOrder, stepBefore } from "@design/fixtures/project-order.js";
+export {
+  emptyLayout,
+  type Hardware,
+  hardwareOf,
+  LAYOUT_STORE,
+  type Layout,
+  moveItem,
+  type Navigation,
+  type NavRow,
+  navigation,
+  navigationOf,
+  navRows,
+  orderKey,
+  parseLayout,
+  type RepoNode,
+  sortableOf,
+  togglePin,
+} from "@design/fixtures/navigation.js";
 export {
   asSent,
   blankModel,
@@ -123,7 +140,7 @@ export {
 export * from "@design/fixtures/targets.js";
 export { completePart, isLong, type Part, partLines, preview, sampleStep, toolDetail } from "@design/fixtures/tools.js";
 export { aroundSlot, clockTime, duration, errorSentence, fill, type Lang, makeT, relativeTime, runTimer, type Translate, toolTime, workingText } from "@design/strings/format.js";
-export { AGENT_LOGOS, type Agent, LOGO, LOGO_STROKE, PLATFORM_LOGOS, type Platform } from "@design/tokens/marks.js";
+export { AGENT_LOGOS, type Agent, HARDWARE_MARKS, LOGO, LOGO_STROKE, PLATFORM_LOGOS, type Platform } from "@design/tokens/marks.js";
 export { modelCheck, readConfig } from "../../shared/model-forms";
 
 export type Dataset = "demo" | "worst" | "empty";
@@ -181,3 +198,5 @@ export const TOUCH = tokens.size.touch;
 export const BREAKPOINT = tokens.breakpoint;
 export const ICON_STROKE = tokens.stroke.icon;
 export const DELAY = tokens.delay;
+export const DURATION = tokens.duration;
+export const EASE = tokens.ease;

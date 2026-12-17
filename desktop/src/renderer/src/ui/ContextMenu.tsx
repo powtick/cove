@@ -180,6 +180,22 @@ export function SubMenu({
   );
 }
 
+/**
+ * What a menu is about, above its items (a repository's or worktree's menu: its name, where it is): not an item, so
+ * the keyboard skips it. The path is its tooltip.
+ */
+export function MenuCaption({ icon, title, detail, path }: { icon: LucideIcon; title: string; detail: string; path?: string | undefined }) {
+  return (
+    <div data-menu-caption="" title={path} className="flex flex-col gap-tight px-1 py-tight select-none">
+      <span className="flex min-w-0 items-center gap-1 font-semibold text-text">
+        <Icon icon={icon} className="text-text3" />
+        <span className="min-w-0 truncate">{title}</span>
+      </span>
+      <span className="min-w-0 truncate text-caption text-text3">{detail}</span>
+    </div>
+  );
+}
+
 export function MenuSeparator() {
   return <Base.Separator className="mx-1 my-tight h-px bg-hair" />;
 }
@@ -199,17 +215,14 @@ export const POPUP = "menu-popup flex min-w-menu flex-col rounded-menu p-menu-pa
 
 /**
  * A menu that drops from a button (title menu, new-session target chips). Same surface and items as
- * the context menu; opens below the button (or, from the rail, to its right) and flips when there is no
- * room. Every menu is at most `min(menu-max, 50vh)` tall and scrolls inside past that; `fit`: its labels
+ * the context menu; opens below the button and flips when there is no room. Every menu is at most `min(menu-max, 50vh)` tall and scrolls inside past that; `fit`: its labels
  * wrap at `dialog` width.
  */
 export function DropMenu({
   trigger,
   triggerRef,
   label,
-  title,
   menu,
-  side = "bottom",
   align = "start",
   fit = false,
   className = "",
@@ -222,10 +235,7 @@ export function DropMenu({
   trigger: ReactNode;
   triggerRef?: RefObject<HTMLButtonElement | null> | undefined;
   label: string;
-  /** The tooltip, when it is not the label (the domain mark: the domain's name). */
-  title?: string;
   menu: ReactNode;
-  side?: "bottom" | "right";
   align?: "start" | "end";
   fit?: boolean;
   className?: string;
@@ -250,11 +260,11 @@ export function DropMenu({
         if (!open) onClosed?.();
       }}
     >
-      <Menu.Trigger ref={triggerRef} aria-label={label} title={title} disabled={disabled} className={`no-drag outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${className}`}>
+      <Menu.Trigger ref={triggerRef} aria-label={label} disabled={disabled} className={`no-drag outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${className}`}>
         {trigger}
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner className="z-50 outline-none" side={side} align={align} sideOffset={4} collisionPadding={EDGE}>
+        <Menu.Positioner className="z-50 outline-none" side="bottom" align={align} sideOffset={4} collisionPadding={EDGE}>
           <Menu.Popup className={`${POPUP} ${fit ? "max-w-dialog" : ""}`} {...(finalFocus ? { finalFocus: () => finalFocus() ?? true } : {})}>
             <div className="menu-scroll">{menu}</div>
           </Menu.Popup>

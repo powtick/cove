@@ -10,8 +10,8 @@ import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
 import { currentPlatform } from "./platform";
-import { attentionOf, domainAt, hasChat, isMultiDomain } from "./shared";
-import { type Command, commandOf, domainKeyOf } from "./shortcuts";
+import { attentionOf, hasChat } from "./shared";
+import { type Command, commandOf } from "./shortcuts";
 import { SEARCH_ID } from "./sidebar/SearchRow";
 import { TREE_ID } from "./sidebar/SessionTree";
 import { type Store, useStore } from "./store";
@@ -193,19 +193,8 @@ function onEscape(): boolean {
   return false;
 }
 
-/** ⌃⌘N: straight to the n-th domain, with two domains or more without opening the menu. */
-function switchDomain(n: number): boolean {
-  const s = useStore.getState();
-  const id = isMultiDomain(s.snap) ? domainAt(s.snap, n) : null;
-  if (!id || id === s.domain) return false;
-  s.setDomain(id);
-  return true;
-}
-
-/** One window-wide key: ⌃⌘N to a domain, else a shortcut from the table, else Esc. True when it was taken. */
+/** One window-wide key: a shortcut from the table, else Esc. True when it was taken. */
 function onWindowKey(e: KeyboardEvent): boolean {
-  const n = domainKeyOf(e, currentPlatform().os);
-  if (n !== null) return switchDomain(n);
   const command = commandOf(e, currentPlatform());
   if (command) return runOnce(command) || command === "back" || command === "forward";
   if (e.key !== "Escape") return false;
@@ -215,7 +204,7 @@ function onWindowKey(e: KeyboardEvent): boolean {
   return onEscape();
 }
 
-/** Window-wide shortcuts from the shortcut table, ⌃⌘1–⌃⌘9 for the domains, and Esc to put away the overlay sidebar or go back. */
+/** Window-wide shortcuts from the shortcut table, and Esc to put away the overlay sidebar or go back. */
 export function useGlobalKeys() {
   useEffect(() => {
     // Capture whether a menu was open before Base UI closes and unmounts it on the same Esc press.

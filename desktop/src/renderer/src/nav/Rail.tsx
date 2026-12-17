@@ -8,20 +8,17 @@ import { type Attention, attentionOf, buildTree, isUsable, RANK, unseenFailures 
 import { type Module, useStore } from "../store";
 import { useTasks } from "../tasks/store";
 import { Icon } from "../ui/Icon";
-import { DomainMark } from "./DomainMark";
 
 /** How many sessions the folded rail shows as marks before it says “+N”. */
 const MARKS = 4;
 
 /**
- * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules.
- * With two domains or more the domain mark is on top (DomainMark); then sessions, scheduled tasks and
- * devices; the gear at the bottom opens settings. The current
- * module sits on a rounded `sel` ground. Every dot is the current domain's (the other domains' are on the
- * mark): Session carries its most urgent session (amber waiting on you before red error, the same rule as a
- * folded branch row); Scheduled Tasks a red dot while one of its tasks' last run failed and nobody has opened it;
- * Devices a red dot while the domain's devices are in error (modules §4“status”). A domain that cannot be used
- * lights none (its states are not known). With the sidebar folded away and
+ * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules: sessions,
+ * scheduled tasks and devices; the gear at the bottom opens settings. The current module sits on a rounded `sel`
+ * ground. Every dot covers every joined domain: Sessions carries the most urgent session (amber waiting on you before
+ * red error, the same rule as a folded row); Scheduled Tasks a red dot while a task's last run failed and nobody has
+ * opened it; Devices a red dot while a domain's devices are in error (modules §4“status”). A domain that cannot be
+ * used lights none (its states are not known). With the sidebar folded away and
  * the sessions module on screen, the sessions waiting on you or in error follow under a hairline as their
  * own logos, each with its dot at the top right (one click opens one), so nothing that needs you hides. The window controls' row is above it:
  * the rail starts under that row, and a hairline down its right edge parts it from the sidebar.
@@ -34,18 +31,17 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const snap = useStore((s) => s.snap);
   const openId = useStore((s) => (s.module === "sessions" && s.detail.kind === "session" ? s.detail.id : null));
   const { setModule, openSettings, openSession } = useStore.getState();
-  const domain = useStore((s) => s.domain);
   const tasks = useTasks((s) => s.tasks);
   const seen = useTasks((s) => s.seen);
-  const usable = domain === null || isUsable(snap, domain);
-  const urgent = buildTree(snap, { domain })
+  const usable = (domain: string) => isUsable(snap, domain);
+  const urgent = buildTree(snap)
     .groups.flatMap((g) => g.branches.flatMap((b) => b.sessions))
     .filter((n) => n.attention === "needs_you" || n.attention === "error")
     .sort((a, b) => RANK[a.attention] - RANK[b.attention]);
   const sessionsDot: Attention | null = urgent[0]?.attention ?? null;
-  const failed = usable && unseenFailures(tasks, seen).some((task) => task.domain === domain);
+  const failed = unseenFailures(tasks, seen).some((task) => usable(task.domain));
   const devicesRed = useDevicesInError();
-  const deviceError = usable && domain !== null && devicesRed.has(domain);
+  const deviceError = [...devicesRed].some(usable);
   const settingsDot = needsUpdateEntryDot(useAppUpdate());
   const folded = module === "sessions" && tier !== "narrow" && sidebar !== "docked";
   const go = (to: Module) => {
@@ -59,7 +55,6 @@ export function Rail({ onPick }: { onPick?: () => void }) {
       {/* The rail's edge: a hairline from under the window controls' row down, so the rail and the sidebar read as two columns. */}
       <span data-rail-edge aria-hidden="true" className="pointer-events-none absolute top-bar right-0 bottom-0 w-px bg-hair" />
       <div className="flex flex-col items-center gap-tight">
-        <DomainMark />
         <RailButton
           icon={MessagesSquare}
           name={t("nav.sessions")}

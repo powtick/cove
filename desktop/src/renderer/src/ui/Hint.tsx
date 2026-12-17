@@ -21,3 +21,24 @@ export function Hint({ hint, className = "", children }: { hint: string; classNa
     </Tooltip.Root>
   );
 }
+
+/**
+ * What a list row's words say on a resting pointer, after `delay` (the place hint, components §1): a richer
+ * tooltip under them, in the same surface. The words stay unfocusable; the row they sit in takes the keyboard.
+ */
+export function HoverHint({ delay, hint, className = "", children }: { delay: number; hint: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger delay={delay} render={<span />} className={className}>
+        {children}
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Positioner className="z-50" side="bottom" align="start" sideOffset={SIZE.tight} collisionPadding={SIZE["menu-gap"]}>
+          <Tooltip.Popup data-place-hint="" className="flex max-w-content flex-col gap-tight rounded-item bg-surface px-1 py-tight text-caption wrap-anywhere text-text2 shadow-pop">
+            {hint}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}

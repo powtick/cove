@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { accelerator, COMMANDS, domainKeyOf, type Host, SHORTCUTS, shortcutLabel } from "../src/shared/shortcuts";
+import { accelerator, COMMANDS, type Host, SHORTCUTS, shortcutLabel } from "../src/shared/shortcuts";
 
 describe("shortcut table", () => {
   test("no two commands share a combo on the same host", () => {
@@ -34,38 +34,5 @@ describe("shortcut table", () => {
     expect(shortcutLabel("files", { host: "electron", os: "mac" })).toBe("⌥⌘B");
     expect(shortcutLabel("files", { host: "browser", os: "mac" })).toBe("⌥B");
     expect(shortcutLabel("saveFile", { host: "browser", os: "mac" })).toBe("⌥S");
-  });
-});
-
-describe("domain keys", () => {
-  const press = (code: string, keys: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean } = {}) => ({
-    code,
-    ctrlKey: !!keys.ctrl,
-    metaKey: !!keys.meta,
-    altKey: !!keys.alt,
-    shiftKey: !!keys.shift,
-  });
-
-  test("⌃⌘1–⌃⌘9 are the first nine domains on a Mac", () => {
-    expect(domainKeyOf(press("Digit1", { ctrl: true, meta: true }), "mac")).toBe(1);
-    expect(domainKeyOf(press("Digit9", { ctrl: true, meta: true }), "mac")).toBe(9);
-    expect(domainKeyOf(press("Digit0", { ctrl: true, meta: true }), "mac")).toBeNull();
-  });
-
-  test("they leave the modules, the faces and the system's screenshots alone", () => {
-    expect(domainKeyOf(press("Digit1", { meta: true }), "mac")).toBeNull();
-    expect(domainKeyOf(press("Digit1", { meta: true, alt: true }), "mac")).toBeNull();
-    expect(domainKeyOf(press("Digit3", { meta: true, shift: true }), "mac")).toBeNull();
-    expect(domainKeyOf(press("Digit1", { ctrl: true, meta: true, shift: true }), "mac")).toBeNull();
-    expect(domainKeyOf(press("Digit1", { ctrl: true, meta: true }), "other")).toBeNull();
-  });
-
-  test("no key in the shortcut table switches a domain", () => {
-    for (const host of ["electron", "browser"] as Host[]) {
-      for (const c of COMMANDS) {
-        const combo = SHORTCUTS[c][host];
-        if (combo) expect(domainKeyOf(press(combo.code, { meta: !!combo.mod, alt: !!combo.alt, shift: !!combo.shift }), "mac")).toBeNull();
-      }
-    }
   });
 });

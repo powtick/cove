@@ -163,8 +163,8 @@
   --spacing-source: 104px;
   --spacing-time: 80px;
   --spacing-gutter: 40px;
-  --spacing-domain-mark: 28px;
-  --spacing-domain-mark-sm: 20px;
+  --spacing-heading: 40px;
+  --spacing-device: 38px;
   --spacing-menu-max: 320px;
   --spacing-menu-gap: 8px;
   --spacing-fade: 24px;
@@ -210,6 +210,8 @@
   --delay-grace-restart: 30000ms;
   --delay-copied: 1500ms;
   --delay-update: 2500ms;
+  --delay-hint: 400ms;
+  --delay-lift: 260ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -374,7 +376,8 @@
   --spacing-hero: 72px;
   --spacing-thumb: 56px;
   --spacing-file: 220px;
-  --spacing-domain-mark-sm: 24px;
+  --spacing-heading: 52px;
+  --spacing-device: 52px;
   --spacing-fade: 24px;
   --spacing-fade-list: 16px;
   --spacing-code-head: 44px;

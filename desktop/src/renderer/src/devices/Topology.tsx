@@ -7,7 +7,7 @@ import { Button } from "../ui/Form";
 import { Card } from "./Cards";
 
 /*
- * The current domain's graph (modules §4): nodes | the hub | clients, each card wired to the hub with a thin
+ * A domain's graph (modules §4): nodes | the hub | clients, each card wired to the hub with a thin
  * `lineStrong` line that never crosses a card. The sizes step down with the canvas's width (not the
  * window's, the drawer takes its share): the `topology-*` tokens and breakpoints. Narrower than
  * `topology-s` the hub stands above the two columns. The wires are measured from the cards as laid out,
@@ -150,13 +150,13 @@ export function Topology({ domain, graph, out, width }: { domain: string; graph:
       selected={selectedKey === `${c.role}:${c.device.id}`}
       lit={lit === c.device.id}
       onLit={setLit}
-      onOpen={() => openDrawer({ kind: "card", role: c.role, id: c.device.id })}
+      onOpen={() => openDrawer({ kind: "card", role: c.role, id: c.device.id }, domain)}
     />
   );
   const center = hub ? card(hub, 0) : null;
   const column = (role: "node" | "client", list: readonly RoleCard[]) => (
     <div data-column={role} className={`flex min-w-0 flex-col gap-1 ${tier === "stack" ? "flex-1 pl-spine" : ""}`}>
-      <ColumnHead role={role} n={list.length} out={out} width={tier === "stack" ? "w-full" : role === "node" ? size.node : size.client} />
+      <ColumnHead domain={domain} role={role} n={list.length} out={out} width={tier === "stack" ? "w-full" : role === "node" ? size.node : size.client} />
       {list.map(card)}
     </div>
   );
@@ -197,7 +197,7 @@ export function Topology({ domain, graph, out, width }: { domain: string; graph:
 }
 
 /** A column's head: “Node 3” and ＋ Add (“Client 2” and + Pair); not while the hub is out of reach. */
-function ColumnHead({ role, n, out, width }: { role: "node" | "client"; n: number; out: boolean; width: string }) {
+function ColumnHead({ domain, role, n, out, width }: { domain: string; role: "node" | "client"; n: number; out: boolean; width: string }) {
   const t = useT();
   const openDrawer = useStore((s) => s.openDrawer);
   return (
@@ -206,7 +206,7 @@ function ColumnHead({ role, n, out, width }: { role: "node" | "client"; n: numbe
         {t(role === "node" ? "devices.nodes" : "devices.clients")} <span className="text-text3 tabular-nums">{n}</span>
       </h3>
       <span data-column-add={role} className="contents narrow:[&>button]:px-1">
-        <Button tone="ghost" icon={Plus} disabled={out} onClick={() => openDrawer({ kind: role === "node" ? "addNode" : "pairClient" } satisfies Drawer)}>
+        <Button tone="ghost" icon={Plus} disabled={out} onClick={() => openDrawer({ kind: role === "node" ? "addNode" : "pairClient" } satisfies Drawer, domain)}>
           {t(role === "node" ? "devices.add" : "devices.pair")}
         </Button>
       </span>

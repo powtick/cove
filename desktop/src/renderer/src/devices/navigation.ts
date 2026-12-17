@@ -5,13 +5,13 @@ import { type Drawer, useStore } from "../store";
  * second layer back to the first, the first closes it; the focus goes back to what opened that layer.
  */
 
-/** Where the focus lands when `drawer` closes: its card, or the button that opened it. */
-function openerOf(drawer: Drawer): string {
+/** Where the focus lands when `drawer` closes: its card, or the button that opened it (in the drawer's domain). */
+function openerOf(drawer: Drawer, domain: string | null): string {
   if (drawer.kind === "card") return `[data-card="${drawer.role}:${drawer.id}"]`;
-  if (drawer.kind === "addNode") return "[data-column-add='node'] button";
-  if (drawer.kind === "pairClient") return "[data-column-add='client'] button";
-  // Join Domain is on the page with one domain and in the rail's domain mark menu with several: whichever is there.
-  return "[data-join-domain] button, button:has([data-domain-mark='rail'])";
+  const frame = `[data-domain-frame="${domain ?? ""}"]`;
+  if (drawer.kind === "addNode") return `${frame} [data-column-add='node'] button`;
+  if (drawer.kind === "pairClient") return `${frame} [data-column-add='client'] button`;
+  return "[data-join-domain] button";
 }
 
 const focusSoon = (selector: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus());
@@ -27,6 +27,6 @@ export function drawerBack(): boolean {
     return true;
   }
   s.openDrawer(null);
-  focusSoon(openerOf(d));
+  focusSoon(openerOf(d, s.domain));
   return true;
 }

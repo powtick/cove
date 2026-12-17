@@ -118,7 +118,7 @@ function runLiveStop(stop: Stop): boolean {
   return true;
 }
 
-/** Drops one domain from the preview snapshot: the window goes over to the first left; with none left, to the first launch. */
+/** Drops one domain from the preview snapshot: its rows leave the list, a session of it on screen closes; with none left, the first launch. */
 function leavePreviewDomain(domain: string): void {
   const main = useStore.getState();
   const gone = new Set(main.snap.machines.filter((m) => m.domain === domain).map((m) => m.id));
@@ -130,13 +130,10 @@ function leavePreviewDomain(domain: string): void {
     sessions: main.snap.sessions.filter((x) => !gone.has(x.machine)),
     archived: main.snap.archived.filter((x) => !gone.has(x.machine)),
   };
-  const { [domain]: _left, ...remembered } = main.remembered;
   const next = currentDomain(snap, main.domain === domain ? null : main.domain);
-  useStore.setState({ snap, remembered, drawer: null, first: snap.domains.length === 0, ...(next ? {} : { domain: null, detail: { kind: "empty" as const } }) });
-  if (next && next !== main.domain) {
-    useStore.setState({ domain: null });
-    useStore.getState().setDomain(next);
-  }
+  const { detail } = main;
+  const gonePage = detail.kind === "session" && ![...snap.sessions, ...snap.archived].some((x) => x.id === detail.id);
+  useStore.setState({ snap, drawer: null, first: snap.domains.length === 0, domain: next, ...(gonePage || !next ? { detail: { kind: "empty" as const } } : {}) });
 }
 
 /** Adding a device: the code a drawer shows, its ten minutes, and (dev panel) a device joining with it. */

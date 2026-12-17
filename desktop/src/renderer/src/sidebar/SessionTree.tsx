@@ -1,48 +1,50 @@
-import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
-import { ArchiveRestore, Check, Copy, PencilLine, SquarePen, SquareTerminal, Trash2, X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { defaultRangeExtractor, type Range, useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
+import { type CSSProperties, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import "@design/interaction/list-drag.css";
 import { runDetached } from "../../../shared/detached";
 import { hasMoreArchive, loadArchiveForReadyDomains, useListsState } from "../data/lists-state";
 import { live } from "../data/live";
 import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
-import { currentPlatform } from "../platform";
 import { rowDomId, useRows } from "../rows";
-import { connectionOf, DELAY, groupRowKey, type Row, restoreNeeds, SIZE, type Snapshot, TOUCH, type Translate } from "../shared";
-import { shortcutLabel } from "../shortcuts";
+import { type NavRow, SIZE, sortableOf, TOUCH } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
-import { ContextMenu, type MenuActions, MenuItem, MenuSeparator } from "../ui/ContextMenu";
+import { ContextMenu } from "../ui/ContextMenu";
+import { useLayout } from "./layout";
 import { ProjectFailure } from "./ProjectFailure";
-import { beginReorder, ProjectMoves, type ProjectPreview } from "./ProjectOrder";
-import { ArchivedRow, ArchiveRow, BranchRow, GroupRow, type RowState, SessionRow } from "./Rows";
-import { askRemoveProject, canRemoveProject } from "./remove-project";
+import { pathOf, rowMenu, useRowMenu } from "./RowMenu";
+import { ArchivedRow, ArchiveRow, BranchRow, DeviceRow, DomainRow, GroupRow, PinsRow, type RowState, SessionRow } from "./Rows";
+import { type DragView, liftOf, rowTops, useListDrag, useSettle } from "./tree-drag";
+import { foldable, nameOf, type TreeKeys, treeKeys } from "./tree-keys";
 
 export const TREE_ID = "session-tree";
 
 /**
- * The session tree: repo → branch → session, then the archive. Virtualized; one context menu for
- * the whole list; keyboard: ↑↓ move, Enter opens or toggles, ← → collapse and expand. The order is
- * the opening order and never moves under the pointer (design/fixtures/attention.js).
+ * The session list (components §1): Pinned, then each domain's devices, repositories, worktrees and sessions, then the
+ * archive. Virtualized; one context menu for the whole list. Keyboard: ↑↓ move, Enter opens or folds, ← → fold, unfold
+ * and climb, ⌥↑ ⌥↓ move the row among its siblings. A row dragged with the mouse moves with everything under it, only
+ * among its siblings; the order and pins are this window's own (layout.ts).
  */
 export function SessionTree() {
   const t = useT();
-  const { rows, searching, searchLoading } = useRows();
+  const { nav, rows, searching, searchLoading } = useRows();
+  const layout = useLayout((s) => s.layout);
   const narrow = useStore((s) => s.tier === "narrow");
   const cursor = useStore((s) => s.cursor);
   const openId = useStore((s) => (s.module === "sessions" && s.detail.kind === "session" ? s.detail.id : null));
   const query = useStore((s) => s.query);
   const archiveOpen = useStore((s) => s.archiveOpen);
-  const domain = useStore((s) => s.domain);
   const archiveState = useListsState((s) => s.archive);
-  const moreArchive = live !== null && archiveOpen && !searching && hasMoreArchive(archiveState, domain);
-  const archiveLoading = Object.entries(archiveState).some(([id, e]) => (domain === null || id === domain) && e.loading);
+  const moreArchive = live !== null && archiveOpen && !searching && hasMoreArchive(archiveState);
+  const archiveLoading = Object.values(archiveState).some((e) => e.loading);
   const { setCursor, setExpanded, setArchiveOpen, openSession, newSession } = useStore.getState();
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [preview, setPreview] = useState<ProjectPreview | null>(null);
-  const displayed = preview?.rows ?? rows;
-  const { virtualizer, heightOf } = useTreeScroll(displayed, narrow, openId, domain, scrollRef);
+  const settleFrom = useSettle(scrollRef);
+  const [said, setSaid] = useState("");
+  const [drag, setDrag] = useState<DragView | null>(null);
+  const { virtualizer, heightOf } = useTreeScroll(rows, narrow, openId, scrollRef, drag);
   useEffect(() => edgeFades(scrollRef.current), []);
 
   // Where the cursor is; if its row went away (closed, filtered out), the row now at the same place.
@@ -59,45 +61,39 @@ export function SessionTree() {
     virtualizer.scrollToIndex(index, { align: "auto" });
   };
 
-  const activate = (row: Row) => {
+  const activate = (row: NavRow) => {
     if (row.kind === "session" || row.kind === "archived") openSession(row.node.session.id);
-    else if (row.kind === "group" && !searching && row.group.branches.length) setExpanded(row.key, useStore.getState().expanded[row.key] === false);
-    else if (row.kind === "branch" && !searching) setExpanded(row.branch.key, !row.expanded);
     else if (row.kind === "archive") setArchiveOpen(!row.open);
+    else if (foldable(row) && !searching) setExpanded(row.key, !row.expanded);
   };
 
-  const keys: TreeKeys = { rows, stops, found, at: found >= 0 ? found : Math.min(lastIndex.current, rows.length - 1), cursor, searching, moveTo, activate, setExpanded, setArchiveOpen };
-
-  // Context menu: one for the list; the row under the pointer decides what is in it.
-  const [menuKey, setMenuKey] = useState<string | null>(null);
-  const removing = useStore((s) => !!menuKey && s.removals[menuKey] === "pending");
-  const closing = useStore((s) => !!menuKey && menuKey.startsWith("s:") && !!s.closing[menuKey.slice(2)]);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const menuActions = useRef<MenuActions | null>(null);
-  /** Things that take the focus or change the row (rename field, remove project) start once the menu has fully closed. */
-  const afterClose = useRef<(() => void) | null>(null);
-  const menuRow = menuKey ? rows.find((r) => r.key === menuKey) : undefined;
-
-  const canOpenMenu = (target: Element | null) => {
-    const key = target?.closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
-    const row = key ? rows.find((r) => r.key === key) : undefined;
-    if (!row || !hasMenu(row)) return false;
-    setMenuKey(row.key);
-    setCopied(false);
-    return true;
+  /** Moves a row's item one step among its siblings (⌥↑ ⌥↓, the screen reader's actions) and says where it went. */
+  const step = (row: NavRow, by: number) => {
+    const place = sortableOf(nav, layout, row);
+    if (!place || searching) return;
+    const from = place.visible.indexOf(place.id);
+    settleFrom.current = rowTops(scrollRef.current);
+    if (!useLayout.getState().move(place.key, place.all, place.visible, from, from + by)) return;
+    setSaid(t("sidebar.moved", { name: nameOf(row, t), n: from + by + 1, count: place.visible.length }));
   };
 
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => menuActions.current?.close(), DELAY.copied);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const keys: TreeKeys = { rows, stops, found, at: found >= 0 ? found : Math.min(lastIndex.current, rows.length - 1), cursor, searching, moveTo, activate, setExpanded, setArchiveOpen, step };
 
-  const state = (row: Row): RowState => ({
+  const menu = useRowMenu(rows, drag !== null);
+
+  const pin = (group: string, name: string) => {
+    const pinned = !useLayout.getState().layout.pins.includes(group);
+    useLayout.getState().togglePin(group);
+    if (pinned) setExpanded("pins", true);
+    setSaid(t(pinned ? "sidebar.pinnedNow" : "sidebar.unpinnedNow", { name }));
+  };
+
+  const beginDrag = useListDrag({ rows, nav, layout, searching, virtualizer, settleFrom, setDrag, say: setSaid, t });
+
+  const state = (row: NavRow): RowState => ({
     cursor: row.key === cursor,
     selected: (row.kind === "session" || row.kind === "archived") && row.node.session.id === openId,
-    menu: menuOpen && row.key === menuKey,
+    menu: menu.open && row.key === menu.key,
     narrow,
   });
 
@@ -105,17 +101,11 @@ export function SessionTree() {
     <>
       <ContextMenu
         className="flex min-h-0 flex-1 flex-col"
-        canOpen={canOpenMenu}
-        actions={menuActions}
-        onOpenChange={(open) => {
-          setMenuOpen(open);
-        }}
-        onClosed={() => {
-          const next = afterClose.current;
-          afterClose.current = null;
-          if (next) setTimeout(next, 0);
-        }}
-        menu={rowMenu({ row: menuRow, t, copied, setCopied, afterClose, removing, closing })}
+        canOpen={menu.canOpen}
+        actions={menu.actions}
+        onOpenChange={menu.setOpen}
+        onClosed={menu.closed}
+        menu={rowMenu({ row: menu.row, t, copied: menu.copied, setCopied: menu.setCopied, afterClose: menu.afterClose, removing: menu.removing, closing: menu.closing, pin })}
       >
         <div
           ref={scrollRef}
@@ -124,7 +114,7 @@ export function SessionTree() {
           tabIndex={0}
           aria-label={t("sidebar.sessions")}
           aria-activedescendant={found >= 0 ? rowDomId(cursor ?? "") : undefined}
-          onPointerDown={(e) => beginReorder(e, rows, (row, i) => virtualizer.measurementsCache[i]?.size ?? heightOf(row), setPreview)}
+          onPointerDown={beginDrag}
           className="group/tree tree-scroll relative min-h-0 flex-1 overflow-y-auto outline-none"
           onKeyDown={(e) => treeKeys(e, keys)}
           onFocus={(e) => {
@@ -137,8 +127,8 @@ export function SessionTree() {
             const key = (e.target as Element).closest<HTMLElement>("[data-row-key]")?.dataset.rowKey;
             const index = key ? rows.findIndex((r) => r.key === key) : -1;
             const row = rows[index];
-            if (row?.kind === "group") e.currentTarget.focus({ preventScroll: true });
             if (!row) return;
+            if (row.kind !== "session" && row.kind !== "archived") e.currentTarget.focus({ preventScroll: true });
             setCursor(row.key);
             activate(row);
           }}
@@ -148,14 +138,25 @@ export function SessionTree() {
           ) : (
             <>
               <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-                <VirtualRows measure={virtualizer.measureElement} items={virtualizer.getVirtualItems()} rows={displayed} source={preview?.source} state={state} onNew={newSession} />
+                <VirtualRows
+                  measure={virtualizer.measureElement}
+                  items={virtualizer.getVirtualItems()}
+                  rows={rows}
+                  drag={drag}
+                  height={heightOf}
+                  state={state}
+                  onNew={newSession}
+                  pathOf={(row) => pathOf(useStore.getState().snap, row)}
+                  moves={(row) => (searching ? null : sortableOf(nav, layout, row))}
+                  step={step}
+                />
               </div>
               {moreArchive && (
                 <div className="px-2 pb-2">
                   <button
                     type="button"
                     disabled={archiveLoading}
-                    onClick={() => runDetached("archive.more", loadArchiveForReadyDomains(domain, true))}
+                    onClick={() => runDetached("archive.more", loadArchiveForReadyDomains(true))}
                     className="flex h-hit w-full items-center justify-center rounded-row text-small text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring disabled:opacity-40"
                   >
                     {t(archiveLoading ? "sidebar.loading" : "sidebar.loadMore")}
@@ -166,23 +167,36 @@ export function SessionTree() {
           )}
         </div>
       </ContextMenu>
+      <span role="status" className="sr-only">
+        {said}
+      </span>
     </>
   );
 }
 
-/** Where each domain's list was scrolled, for switching back to it (modules §1“Domain”); the tree is keyed by domain. */
-const offsets = new Map<string, number>();
-live?.onDropped((hubId) => offsets.delete(hubId));
-
 /**
- * The virtualizer, and what has to come into view: the open session (the window opens on the most
- * urgent one, which may be far down, and the rail, search, a notification or a task open others),
- * the archive when it is opened, and a row being renamed from elsewhere. Not in the one-column
- * layout, where the list comes back to where it was left.
+ * The virtualizer, and what has to come into view: the open session (the window opens on the most urgent one, which
+ * may be far down, and the rail, search, a notification or a task open others), the archive when it is opened, and a
+ * row being renamed from elsewhere. Not in the one-column layout, where the list comes back to where it was left.
+ * While a block is lifted its rows stay drawn wherever it travels.
  */
-function useTreeScroll(rows: Row[], narrow: boolean, openId: string | null, domain: string | null, scrollRef: RefObject<HTMLDivElement | null>) {
+function useTreeScroll(rows: NavRow[], narrow: boolean, openId: string | null, scrollRef: RefObject<HTMLDivElement | null>, drag: DragView | null) {
   const size = narrow ? TOUCH : SIZE;
-  const heightOf = (row: Row | undefined) => (row?.kind === "group" || row?.kind === "archive" ? size.group : row?.kind === "branch" ? size.branch : size.row);
+  const heightOf = (row: NavRow | undefined) => {
+    switch (row?.kind) {
+      case "pins":
+      case "domain":
+        return size.heading;
+      case "device":
+        return size.device;
+      case "archive":
+        return size.group;
+      default:
+        return size.row;
+    }
+  };
+  const lifted = useRef<DragView | null>(null);
+  lifted.current = drag;
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -190,25 +204,30 @@ function useTreeScroll(rows: Row[], narrow: boolean, openId: string | null, doma
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 8,
     paddingEnd: 16,
-    initialOffset: () => (domain === null ? useStore.getState().listOffset : (offsets.get(domain) ?? 0)),
+    initialOffset: () => useStore.getState().listOffset,
+    rangeExtractor: (range: Range) => {
+      const shown = defaultRangeExtractor(range);
+      const lift = lifted.current?.lift;
+      if (!lift) return shown;
+      const all = new Set(shown);
+      for (let i = lift[0]; i <= lift[1]; i++) all.add(i);
+      return [...all].sort((a, b) => a - b);
+    },
   });
 
   // Row heights change with the layout tier.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the tier changes
   useLayoutEffect(() => virtualizer.measure(), [narrow]);
 
-  // Remember the scroll position for the one-column layout, where the list gives way to the session page,
-  // and for the domain, which another domain's list replaces.
+  // Remember the scroll position for the one-column layout, where the list gives way to the session page.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     return () => {
-      if (!el) return;
-      useStore.setState({ listOffset: el.scrollTop });
-      if (domain !== null && (!live || live.link(domain))) offsets.set(domain, el.scrollTop);
+      if (el) useStore.setState({ listOffset: el.scrollTop });
     };
-  }, [scrollRef, domain]);
+  }, [scrollRef]);
 
-  // Opening the archive (the button beside the gear) brings its rows into view.
+  // Opening the archive (the button at the sidebar's foot) brings its rows into view.
   const archiveOpen = useStore((s) => s.archiveOpen);
   const archiveIndex = rows.findIndex((r) => r.kind === "archive");
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when the archive opens
@@ -234,220 +253,95 @@ function useTreeScroll(rows: Row[], narrow: boolean, openId: string | null, doma
   return { virtualizer, heightOf };
 }
 
-/** What the keyboard needs to know about the list: its rows, the ones that take the cursor, and where the cursor is. */
-interface TreeKeys {
-  rows: Row[];
-  /** The indexes of the rows the cursor stops on. */
-  stops: number[];
-  /** The cursor's row, or -1 when its row is gone. */
-  found: number;
-  /** Where to move from: the cursor's row, or the place its row had. */
-  at: number;
-  cursor: string | null;
-  searching: boolean;
-  moveTo: (index: number | undefined) => void;
-  activate: (row: Row) => void;
-  setExpanded: (key: string, open: boolean) => void;
-  setArchiveOpen: (open: boolean) => void;
-}
-
-/** The tree's own keys; only while the tree itself has the focus and with no modifier (a row never takes the focus). */
-function treeKeys(e: KeyboardEvent<HTMLDivElement>, k: TreeKeys) {
-  if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
-  const row = k.found >= 0 ? k.rows[k.found] : undefined;
-  if (moveKeys(e.key, k)) {
-    e.preventDefault();
-    return;
-  }
-  if (e.key === "Enter") {
-    if (row) k.activate(row);
-    e.preventDefault();
-  } else if (e.key === "ArrowRight") {
-    openRow(row, k);
-    e.preventDefault();
-  } else if (e.key === "ArrowLeft") {
-    closeRow(row, k);
-    e.preventDefault();
-  }
-}
-
-/** ↑↓ Home End between the rows that take the cursor; ↑ from the first row goes up into the search field. */
-function moveKeys(key: string, k: TreeKeys): boolean {
-  const { stops, found, at } = k;
-  const next = () => stops.find((i) => i > at) ?? (found < 0 ? stops.at(-1) : undefined);
-  const prev = () => stops.findLast((i) => i < at) ?? (found < 0 ? stops[0] : undefined);
-  if (key === "ArrowDown") k.moveTo(found < 0 && k.cursor === null ? stops[0] : next());
-  else if (key === "ArrowUp") {
-    if (found >= 0 && found === stops[0]) document.getElementById("search-input")?.focus();
-    else k.moveTo(prev());
-  } else if (key === "Home") k.moveTo(stops[0]);
-  else if (key === "End") k.moveTo(stops.at(-1));
-  else return false;
-  return true;
-}
-
-/** → opens a branch or the archive, and on an open one steps into it. */
-function openRow(row: Row | undefined, k: TreeKeys) {
-  const { rows, found } = k;
-  if (row?.kind === "group" && row.group.branches.length) {
-    if (!k.searching && useStore.getState().expanded[row.key] === false) k.setExpanded(row.key, true);
-    else k.moveTo(found + 1);
-  } else if (row?.kind === "branch") {
-    if (!row.expanded) k.setExpanded(row.branch.key, true);
-    else if (rows[found + 1]?.kind === "session") k.moveTo(found + 1);
-  } else if (row?.kind === "archive") {
-    if (!row.open) k.setArchiveOpen(true);
-    else if (rows[found + 1]?.kind === "archived") k.moveTo(found + 1);
-  }
-}
-
-/** ← closes a branch or the archive, and from a row inside one goes up to its head. */
-function closeRow(row: Row | undefined, k: TreeKeys) {
-  const { rows, searching } = k;
-  if (row?.kind === "group" && !searching && row.group.branches.length) k.setExpanded(row.key, false);
-  else if (row?.kind === "branch" && row.expanded && !searching) k.setExpanded(row.branch.key, false);
-  else if (row?.kind === "archive" && row.open && !searching) k.setArchiveOpen(false);
-  else if (row?.kind === "branch" || (row?.kind === "session" && !row.branch.worktree.branch)) k.moveTo(rows.findIndex((r) => r.key === groupRowKey(row.group)));
-  else if (row?.kind === "session") k.moveTo(rows.findIndex((r) => r.key === `b:${row.branch.key}`));
-  else if (row?.kind === "archived") k.moveTo(rows.findIndex((r) => r.kind === "archive"));
-}
-
-/** Only the rows in view are drawn; the virtualizer places each one and keeps the list's height. */
+/** Only the rows in view are drawn; the virtualizer places each one, a drag lifts or slides some. */
 function VirtualRows({
   measure,
   items,
   rows,
-  source,
+  drag,
+  height,
   state,
   onNew,
+  pathOf,
+  moves,
+  step,
 }: {
   measure: (el: HTMLDivElement | null) => void;
   items: VirtualItem[];
-  rows: Row[];
-  source: string | undefined;
-  state: (row: Row) => RowState;
+  rows: NavRow[];
+  drag: DragView | null;
+  height: (row: NavRow) => number;
+  state: (row: NavRow) => RowState;
   onNew: (from: NewFrom) => void;
+  pathOf: (row: NavRow) => string;
+  moves: (row: NavRow) => { visible: string[]; id: string } | null;
+  step: (row: NavRow, by: number) => void;
 }) {
   return items.map((item) => {
     const row = rows[item.index];
     if (!row) return null;
-    const st = state(row);
+    const lift = liftOf(drag, item.index);
+    const by = drag?.shift && item.index >= drag.shift.from && item.index <= drag.shift.to ? drag.shift.by : 0;
+    // A repository's row grows with what a refused removal says under it; the others keep their height.
+    const style: CSSProperties & Record<"--row-start", string> = { height: row.kind === "group" ? undefined : height(row), "--row-start": `${item.start}px` };
+    if (!lift) style.transform = `translateY(${item.start + by}px)`;
     return (
       <div
         key={item.key}
         ref={row.kind === "group" ? measure : undefined}
         data-index={item.index}
+        data-slot={row.key}
         role="none"
-        data-project-source={row.key === source ? "" : undefined}
+        data-lift={lift}
         className="absolute top-0 left-0 w-full"
-        style={{ height: row.kind === "group" ? undefined : item.size, transform: `translateY(${item.start}px)` }}
+        style={style}
       >
-        {row.kind === "group" && <GroupRow row={row} st={st} onNew={() => onNew({ kind: "project", machine: row.group.machine.id, repo: row.group.repo, project: row.group.project })} />}
-        {row.kind === "group" && <ProjectFailure source={row.key} />}
-        {row.kind === "group" && <ProjectMoves source={row.key} name={row.group.repo} />}
-        {row.kind === "branch" && <BranchRow row={row} st={st} onNew={() => onNew({ kind: "branch", key: row.branch.key })} />}
-        {row.kind === "session" && <SessionRow row={row} st={st} />}
-        {row.kind === "archive" && <ArchiveRow row={row} st={st} />}
-        {row.kind === "archived" && <ArchivedRow row={row} st={st} />}
+        <RowBody row={row} st={state(row)} onNew={onNew} pathOf={pathOf} />
+        <Moves row={row} place={moves(row)} step={step} />
       </div>
     );
   });
 }
 
-/** The list's one context menu: what is in it depends on the row it was opened on. */
-function rowMenu({
-  row,
-  removing,
-  closing,
-  t,
-  copied,
-  setCopied,
-  afterClose,
-}: {
-  row: Row | undefined;
-  removing: boolean;
-  closing: boolean;
-  t: Translate;
-  copied: boolean;
-  setCopied: (copied: boolean) => void;
-  afterClose: RefObject<(() => void) | null>;
-}): ReactNode {
-  const s = useStore.getState();
-  if (row?.kind === "session") return sessionMenu(row.node.session.id, { t, copied, setCopied, afterClose, closing });
-  // A session whose branch is gone opens instead: its page asks where it goes back.
-  if (row?.kind === "archived")
-    return (
-      <MenuItem icon={ArchiveRestore} onClick={() => (restoreNeeds(s.snap, row.node.session.id) === "location" ? s.openSession(row.node.session.id) : s.restore(row.node.session.id))}>
-        {t("menu.restoreSession")}
-      </MenuItem>
-    );
-  if (row?.kind === "branch" && reachable(s.snap, row.branch.worktree.machine))
-    return (
-      <MenuItem icon={SquarePen} onClick={() => s.newSession({ kind: "branch", key: row.branch.key })}>
-        {t("sidebar.new")}
-      </MenuItem>
-    );
-  if (row?.kind === "group")
-    return (
-      <>
-        {reachable(s.snap, row.group.machine.id) && (
-          <MenuItem icon={SquarePen} onClick={() => s.newSession({ kind: "project", machine: row.group.machine.id, repo: row.group.repo, project: row.group.project })}>
-            {t("sidebar.new")}
-          </MenuItem>
-        )}
-        {reachable(s.snap, row.group.machine.id) && <MenuSeparator />}
-        <MenuItem icon={Trash2} danger disabled={removing || !canRemoveProject(s.snap, row.key)} onClick={() => (afterClose.current = () => askRemoveProject(t, row.key))}>
-          {t("menu.removeProject")}
-        </MenuItem>
-      </>
-    );
-  return null;
+/** One row of the list, drawn by its kind. */
+function RowBody({ row, st, onNew, pathOf }: { row: NavRow; st: RowState; onNew: (from: NewFrom) => void; pathOf: (row: NavRow) => string }) {
+  switch (row.kind) {
+    case "pins":
+      return <PinsRow row={row} st={st} />;
+    case "domain":
+      return <DomainRow row={row} st={st} />;
+    case "device":
+      return <DeviceRow row={row} st={st} />;
+    case "group":
+      return (
+        <>
+          <GroupRow row={row} st={st} path={pathOf(row)} onNew={() => onNew({ kind: "project", machine: row.group.machine.id, repo: row.group.repo, project: row.group.project })} />
+          <ProjectFailure source={row.key} />
+        </>
+      );
+    case "branch":
+      return <BranchRow row={row} st={st} onNew={() => onNew({ kind: "branch", key: row.branch.key })} />;
+    case "session":
+      return <SessionRow row={row} st={st} />;
+    case "archive":
+      return <ArchiveRow row={row} st={st} />;
+    case "archived":
+      return <ArchivedRow row={row} st={st} />;
+  }
 }
 
-/** Whether a row has a context menu: a session's, a branch's (“New Session”), a project's (start a session or remove the project); no new session on a device out of reach. */
-function hasMenu(row: Row): boolean {
-  const snap = useStore.getState().snap;
-  if (row.kind === "session" || row.kind === "archived") return true;
-  if (row.kind === "branch") return reachable(snap, row.branch.worktree.machine);
-  return row.kind === "group";
-}
-
-const reachable = (snap: Snapshot, machine: string) => connectionOf(snap, machine) === "online";
-
-/** A session's menu: a new session there, rename, open its terminal, copy its id, close it (components §5). */
-function sessionMenu(
-  id: string,
-  { t, copied, setCopied, afterClose, closing }: { t: Translate; copied: boolean; setCopied: (copied: boolean) => void; afterClose: RefObject<(() => void) | null>; closing: boolean },
-): ReactNode {
-  const s = useStore.getState();
+/** Screen-reader actions to move a row among its siblings, apart from the pointer and ⌥↑ ⌥↓. */
+function Moves({ row, place, step }: { row: NavRow; place: { visible: string[]; id: string } | null; step: (row: NavRow, by: number) => void }) {
+  const t = useT();
+  if (!place) return null;
+  const at = place.visible.indexOf(place.id);
   return (
-    <>
-      {reachable(s.snap, s.snap.sessions.find((session) => session.id === id)?.machine ?? "") && (
-        <MenuItem icon={SquarePen} onClick={() => s.newSession({ kind: "session", id })}>
-          {t("menu.newHere")}
-        </MenuItem>
-      )}
-      <MenuItem icon={SquareTerminal} onClick={() => s.openSession(id, "terminal")}>
-        {t("menu.openTerminal")}
-      </MenuItem>
-      <MenuItem icon={PencilLine} onClick={() => (afterClose.current = () => s.startRename(id))}>
-        {t("menu.rename")}
-      </MenuItem>
-      <MenuItem
-        icon={copied ? Check : Copy}
-        closeOnClick={false}
-        onClick={() => {
-          if (copied) return;
-          s.copyId(id);
-          setCopied(true);
-        }}
-      >
-        {t("menu.copyId")}
-      </MenuItem>
-      <MenuSeparator />
-      <MenuItem icon={X} danger disabled={closing} shortcut={shortcutLabel("closeSession", currentPlatform())} onClick={() => s.close(id)}>
-        {t("menu.closeSession")}
-      </MenuItem>
-    </>
+    <fieldset aria-label={nameOf(row, t)} className="sr-only">
+      {[-1, 1].map((by) => (
+        <button key={by} type="button" tabIndex={-1} disabled={at + by < 0 || at + by >= place.visible.length} onClick={() => step(row, by)}>
+          {t(by < 0 ? "sidebar.moveUp" : "sidebar.moveDown")}
+        </button>
+      ))}
+    </fieldset>
   );
 }
