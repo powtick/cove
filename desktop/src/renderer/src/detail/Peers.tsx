@@ -11,7 +11,7 @@ import { clockTime, type Session } from "../shared";
 import { type Anchor, useStore } from "../store";
 import type { Step, Turn } from "../transcript";
 import { Icon } from "../ui/Icon";
-import { Attachments } from "./Attachments";
+import { AttachmentRows, Attachments, attachmentFiles } from "./Attachments";
 
 /*
  * Other sessions in a conversation (components §6 Create, mail; flows §10): a letter another session's agent
@@ -64,12 +64,17 @@ export function Letter({ turn, anchor }: { turn: Turn; anchor: string }) {
         {from && <PeerName session={from} className="min-w-0 truncate text-text2 hover:text-text" />}
         <span className="shrink-0">{clockTime(turn.from.at, zone)}</span>
       </div>
-      {turn.attachments && (
+      {turn.attachments?.some((a) => a.image) && (
         <div className="ml-1 border-l border-hair pl-2">
           <Attachments items={turn.attachments} incoming />
         </div>
       )}
       <div className="ml-1 border-l border-hair pl-2 text-chat wrap-anywhere whitespace-pre-wrap text-prose select-text">{turn.text}</div>
+      {turn.attachments && attachmentFiles(turn.attachments).length > 0 && (
+        <div className="ml-1 flex flex-col border-l border-hair pl-2">
+          <AttachmentRows items={turn.attachments} incoming />
+        </div>
+      )}
     </div>
   );
 }

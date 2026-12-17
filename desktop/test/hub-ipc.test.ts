@@ -9,7 +9,7 @@ import { DomainStore } from "../src/main/domains";
 import { saveDownload } from "../src/main/files";
 import { HubHttpError } from "../src/main/http";
 import { Hub } from "../src/main/hub";
-import { HUB_CHANNELS, handleHubIpc, handleUpdateIpc, type IpcEvent, type IpcHost, UPDATE_CHANNELS } from "../src/main/ipc";
+import { HUB_CHANNELS, handleHubIpc, handleUpdateIpc, type IpcEvent, type IpcHost, type Opening, UPDATE_CHANNELS } from "../src/main/ipc";
 import { PinError } from "../src/main/pin";
 import { AppUpdater } from "../src/main/update";
 import { CHANNEL } from "../src/shared/bridge";
@@ -21,7 +21,7 @@ const app: IpcEvent = { senderFrame: { url: APP } };
 const stranger: IpcEvent = { senderFrame: { url: "https://example.invalid/" } };
 
 /** ipcMain as the window would drive it, and everything that comes back out of the main process. */
-function setup(chooseFile: (name: string) => Promise<string | undefined> = async () => undefined, updates?: AppUpdater) {
+function setup(chooseFile: (name: string) => Promise<string | undefined> = async () => undefined, updates?: AppUpdater, opening?: Opening) {
   const handlers = new Map<string, (event: IpcEvent, ...args: unknown[]) => unknown>();
   const ipc: IpcHost = {
     handle: (channel, listener) => handlers.set(channel, listener),
@@ -52,17 +52,17 @@ function setup(chooseFile: (name: string) => Promise<string | undefined> = async
     },
   });
   if (updates) handleUpdateIpc(ipc, updates, (url) => url === APP);
-  const previews: [string, number[]][] = [];
-  handleHubIpc(
-    ipc,
-    hub,
-    (url) => url === APP,
-    async (name, bytes) => {
-      previews.push([name, [...bytes]]);
+  const previews: string[] = [];
+  handleHubIpc(ipc, hub, (url) => url === APP, {
+    preview: async (name, write, wanted) => {
+      await write("/private/preview");
+      if (!wanted()) return false;
+      previews.push(name);
       return true;
     },
     chooseFile,
-  );
+    opening,
+  });
   /** Calls a channel the way the window would, keeping whatever it returns. */
   const call = async (channel: string, event: IpcEvent, ...args: unknown[]) => {
     const handler = handlers.get(channel);
@@ -75,12 +75,12 @@ function setup(chooseFile: (name: string) => Promise<string | undefined> = async
 }
 
 describe("hub IPC", () => {
-  test("only the allowlisted channels are handled, and preload uses exactly those plus the two it listens on", () => {
+  test("only the allowlisted channels are handled, and preload uses exactly those plus the ones it listens on", () => {
     const { handlers } = setup();
     expect([...handlers.keys()].sort()).toEqual([...HUB_CHANNELS].sort());
     const preload = readFileSync(join(import.meta.dirname, "../src/preload/index.ts"), "utf8");
     const used = new Set([...preload.matchAll(/CHANNEL\.(hub\w+)/g)].map((m) => CHANNEL[m[1] as keyof typeof CHANNEL]));
-    expect([...used].sort()).toEqual([...HUB_CHANNELS, CHANNEL.hubFrame, CHANNEL.hubState, CHANNEL.hubUploadProgress].sort());
+    expect([...used].sort()).toEqual([...HUB_CHANNELS, CHANNEL.hubFrame, CHANNEL.hubState, CHANNEL.hubUploadProgress, CHANNEL.hubFileProgress].sort());
   });
 
   test("a page that is not the app's gets nothing", async () => {
@@ -119,16 +119,118 @@ describe("hub IPC", () => {
       names.push(name);
       return names.length === 1 ? undefined : "/chosen/by/user";
     });
-    const input = { hub_id: HUB, ref: "slot", name: "archive.zip", size: 3, path: "/ignored" };
-    await expect(call(CHANNEL.hubSaveWorkspaceFile, stranger, input)).rejects.toThrow("refused");
+    const input = { hub_id: HUB, ref: "slot", source: "workspace", name: "archive.zip", size: 3, path: "/ignored" };
+    await expect(call(CHANNEL.hubSaveFile, stranger, input)).rejects.toThrow("refused");
     await call(CHANNEL.hubPair, app, LINK);
-    for (const name of ["../unsafe", "/a", "..", "."]) expect(await call(CHANNEL.hubSaveWorkspaceFile, app, { ...input, name })).toMatchObject({ ok: false });
+    for (const name of ["../unsafe", "/a", "..", "."]) expect(await call(CHANNEL.hubSaveFile, app, { ...input, name })).toMatchObject({ ok: false });
     expect(names).toEqual([]);
-    expect(await call(CHANNEL.hubSaveWorkspaceFile, app, input)).toEqual({ ok: true, value: false });
+    expect(await call(CHANNEL.hubSaveFile, app, input)).toEqual({ ok: true, value: false });
     expect(net.calls.some((s) => s.startsWith("workspace"))).toBe(false);
-    expect(await call(CHANNEL.hubSaveWorkspaceFile, app, input)).toEqual({ ok: true, value: true });
+    expect(await call(CHANNEL.hubSaveFile, app, input)).toEqual({ ok: true, value: true });
     expect(names).toEqual(["archive.zip", "archive.zip"]);
     expect(net.calls.at(-1)).toBe(`workspace a:1 ${SECRET} slot`);
+  });
+
+  test("opening in another app goes through the opener only, an HTML file after its warning", async () => {
+    const asked: string[] = [];
+    const opened: [string, string | null][] = [];
+    let confirm = false;
+    const opening: Opening = {
+      apps: async (name) => ({ kind: name, icon: null, default: null, others: [] }),
+      open: async (name, app, write) => {
+        await write("/private/copy");
+        opened.push([name, app]);
+        return true;
+      },
+      confirmPage: async (name) => {
+        asked.push(name);
+        return confirm;
+      },
+    };
+    const { call, net } = setup(undefined, undefined, opening);
+    const input = { hub_id: HUB, ref: "ref-1", name: "report.pdf", size: 3, app: null };
+    await expect(call(CHANNEL.hubOpenFile, stranger, input)).rejects.toThrow("refused");
+    await expect(call(CHANNEL.hubFileApps, stranger, "report.pdf")).rejects.toThrow("refused");
+    expect(await call(CHANNEL.hubFileApps, app, "report.pdf")).toEqual({ kind: "report.pdf", icon: null, default: null, others: [] });
+    expect(await call(CHANNEL.hubFileApps, app, "")).toBeNull();
+    await call(CHANNEL.hubPair, app, LINK);
+    for (const bad of [
+      { ...input, name: "../x.pdf" },
+      { ...input, size: -1 },
+      { ...input, app: "" },
+      { ...input, task: "not-a-uuid" },
+    ])
+      expect(await call(CHANNEL.hubOpenFile, app, bad)).toEqual({ ok: false, error: { name: "bad_input" } });
+    expect(await call(CHANNEL.hubOpenFile, app, input)).toEqual({ ok: true, value: true });
+    expect(net.calls.at(-1)).toBe(`download a:1 ${SECRET} ref-1`);
+    const page = { ...input, name: "site.html", app: "/Applications/Browser.app" };
+    expect(await call(CHANNEL.hubOpenFile, app, page)).toEqual({ ok: true, value: false });
+    expect(await call(CHANNEL.hubOpenFile, app, { ...input, name: "chart.SVG" })).toEqual({ ok: true, value: false });
+    confirm = true;
+    expect(await call(CHANNEL.hubOpenFile, app, page)).toEqual({ ok: true, value: true });
+    expect(asked).toEqual(["site.html", "chart.SVG", "site.html"]);
+    expect(opened).toEqual([
+      ["report.pdf", null],
+      ["site.html", "/Applications/Browser.app"],
+    ]);
+  });
+
+  test("a stop that arrives early, mid-way or after the copy arrived means nothing opens", async () => {
+    const opened: string[] = [];
+    let stopNow: (() => Promise<unknown>) | undefined;
+    const opening: Opening = {
+      apps: async () => null,
+      open: async (name, _app, write, wanted) => {
+        await write("/private/copy");
+        await stopNow?.();
+        if (!wanted()) return false;
+        opened.push(name);
+        return true;
+      },
+      confirmPage: async () => true,
+    };
+    const { call, net } = setup(undefined, undefined, opening);
+    await call(CHANNEL.hubPair, app, LINK);
+    const early = crypto.randomUUID();
+    await call(CHANNEL.hubFileCancel, app, early);
+    const input = { hub_id: HUB, ref: "ref-1", name: "report.pdf", size: 3, app: null };
+    const downloads = () => net.calls.filter((c) => c.startsWith("download")).length;
+    const before = downloads();
+    expect(await call(CHANNEL.hubOpenFile, app, { ...input, task: early })).toEqual({ ok: true, value: false });
+    expect(downloads()).toBe(before);
+    const late = crypto.randomUUID();
+    stopNow = () => call(CHANNEL.hubFileCancel, app, late);
+    expect(await call(CHANNEL.hubOpenFile, app, { ...input, task: late })).toEqual({ ok: true, value: false });
+    expect(downloads()).toBe(before + 1);
+    stopNow = undefined;
+    expect(await call(CHANNEL.hubOpenFile, app, { ...input, task: crypto.randomUUID() })).toEqual({ ok: true, value: true });
+    expect(opened).toEqual(["report.pdf"]);
+    const look = crypto.randomUUID();
+    await call(CHANNEL.hubFileCancel, app, look);
+    expect(await call(CHANNEL.hubPreviewFile, app, { ...input, task: look })).toEqual({ ok: true, value: false });
+  });
+
+  test("without an opener nothing is opened and no apps are listed", async () => {
+    const { call, net } = setup();
+    await call(CHANNEL.hubPair, app, LINK);
+    expect(await call(CHANNEL.hubFileApps, app, "report.pdf")).toBeNull();
+    expect(await call(CHANNEL.hubOpenFile, app, { hub_id: HUB, ref: "ref-1", name: "report.pdf", size: 3, app: null })).toEqual({ ok: true, value: false });
+    expect(net.calls.some((c) => c.startsWith("download"))).toBe(false);
+  });
+
+  test("a copy whose size its message didn't say is checked against the answer's length instead", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "cove-save-"));
+    const answer = (chunks: string[], length?: string) => Object.assign(Readable.from(chunks.map((c) => Buffer.from(c))), { headers: length === undefined ? {} : { "content-length": length } });
+    try {
+      await saveDownload(answer(["abc"]), { path: join(dir, "unknown.bin"), size: 0 });
+      expect(await readFile(join(dir, "unknown.bin"), "utf8")).toBe("abc");
+      await saveDownload(answer(["abcd"], "4"), { path: join(dir, "header.bin"), size: 0 });
+      await expect(saveDownload(answer(["ab"], "4"), { path: join(dir, "short.bin"), size: 0 })).rejects.toThrow();
+      await expect(saveDownload(answer(["abcd"], "4"), { path: join(dir, "disagree.bin"), size: 5 })).rejects.toThrow();
+      expect((await readdir(dir)).sort()).toEqual(["header.bin", "unknown.bin"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test("a workspace download only replaces the chosen file after every byte arrives", async () => {
@@ -146,15 +248,16 @@ describe("hub IPC", () => {
     }
   });
 
-  test("Quick Look previews only downloaded bytes from a joined domain", async () => {
+  test("Quick Look previews only a streamed copy from a joined domain", async () => {
     const { call, previews, net } = setup();
-    const input = { hub_id: HUB, ref: "ref-1", name: "report.csv" };
+    const input = { hub_id: HUB, ref: "ref-1", name: "report.csv", size: 3 };
     await expect(call(CHANNEL.hubPreviewFile, stranger, input)).rejects.toThrow("refused");
     expect(await call(CHANNEL.hubPreviewFile, app, input)).toMatchObject({ ok: false });
     await call(CHANNEL.hubPair, app, LINK);
     expect(await call(CHANNEL.hubPreviewFile, app, { ...input, ref: "" })).toMatchObject({ ok: false });
     expect(await call(CHANNEL.hubPreviewFile, app, input)).toEqual({ ok: true, value: true });
-    expect(previews).toEqual([["report.csv", [1, 2, 3]]]);
+    expect(previews).toEqual(["report.csv"]);
+    expect(await call(CHANNEL.hubPreviewFile, app, { ...input, size: undefined })).toMatchObject({ ok: false });
     expect(await call(CHANNEL.hubPreviewFile, app, { ...input, source: "workspace", ref: ".." })).toMatchObject({ ok: false });
     expect(await call(CHANNEL.hubPreviewFile, app, { ...input, source: "workspace", ref: "slot" })).toEqual({ ok: true, value: true });
     expect(net.calls.at(-1)).toBe(`workspace a:1 ${SECRET} slot`);

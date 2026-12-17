@@ -8,12 +8,19 @@ import UniformTypeIdentifiers
 struct SessionFilePage: View {
     @State private var file: SessionFileDocument
     @State private var confirmDiscard = false
-    @State private var share: SharedFile?
+    @State private var handOff: FileHandOff
+    /// Preview or source, as switched in the menu; nil: the preview, or the source when opened at a line.
+    @State private var showSource: Bool?
+    /// The language picked in the menu (`.some(nil)`: plain text); nil: the one the file's name says.
+    @State private var pickedLanguage: String??
+    @State private var next: SessionFileLink?
     @State private var pageWidth: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var textButtonWidth = NavigationTitleWidth.textButtonBase
 
     init(model: SessionDetailModel, link: SessionFileLink) {
-        _file = State(initialValue: SessionFileDocument(session: model, link: link))
+        let file = SessionFileDocument(session: model, link: link)
+        _file = State(initialValue: file)
+        _handOff = State(initialValue: FileHandOff(name: link.name) { await file.download() })
     }
 
     private var online: Bool { file.session.filesOnline }
@@ -29,6 +36,18 @@ struct SessionFilePage: View {
         guard let type = UTType(filenameExtension: (file.link.name as NSString).pathExtension) else { return false }
         return type.conforms(to: .image) || type.conforms(to: .pdf)
     }
+    /// How the page shows this file (design/files.md §7), by the shared rules.
+    private var kind: FileKind {
+        FileKind.of(file.link.name, first: file.text?.lines.first, binary: file.binarySize != nil)
+    }
+    /// A rendered view needs the whole text: a file read in pages shows its source.
+    private var rendered: Bool {
+        file.text != nil && !file.hasMore && [.markdown, .csv, .tsv, .json, .html, .mermaid, .svg].contains(kind.view)
+    }
+    private var sourceShown: Bool { !rendered || (showSource ?? (file.link.line != nil)) }
+    private var language: String? { pickedLanguage ?? kind.language }
+    /// The folder the file is in: where its document links and pictures start.
+    private var folder: String { (file.link.path as NSString).deletingLastPathComponent }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,7 +59,17 @@ struct SessionFilePage: View {
             if file.editing {
                 editor
             } else if let content = file.text {
-                SessionFilePreview(file: file, text: content)
+                if sourceShown {
+                    SessionFilePreview(file: file, text: content, language: language)
+                } else {
+                    FileRenderedContent(
+                        text: content.lines.joined(separator: "\n"), kind: kind, anchor: file.link.anchor,
+                        onLink: { link in
+                            Task { if let target = await file.session.replyFile(link, base: folder) { next = target } }
+                        },
+                        neighbor: { url, kind in await file.session.relatedFile(url, base: folder, as: kind) },
+                        onShowSource: { showSource = true })
+                }
             } else if let size = file.binarySize {
                 binary(size: size)
             } else if file.loading {
@@ -71,19 +100,23 @@ struct SessionFilePage: View {
                     Button("Done") { Task { await file.save() } }
                         .disabled(!file.canSave)
                 }
-            } else if file.editable {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit") { file.edit() }.disabled(!online || busy)
+            } else {
+                if file.editable {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Edit") { file.edit() }.disabled(!online || busy)
+                    }
                 }
+                ToolbarItem(placement: .topBarTrailing) { pageMenu }
             }
         }
+        .navigationDestination(item: $next) { SessionFilePage(model: file.session, link: $0) }
+        .fileHandOff(handOff)
         .alert("Discard changes?", isPresented: $confirmDiscard) {
             Button("Discard", role: .destructive) { Task { await file.discard() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Unsaved changes will be lost")
         }
-        .sheet(item: $share) { SharedFileSheet(file: $0.file) }
         .task(id: online) {
             guard online else { return }
             await file.reload()
@@ -94,6 +127,49 @@ struct SessionFilePage: View {
         .onChange(of: file.session.fileSessionWorking) { _, running in
             if !running { Task { await file.refreshDiff() } }
         }
+    }
+
+    /// The page's menu (design/files.md §7, §8): Source and the language, then Quick Look, Open and Share.
+    private var pageMenu: some View {
+        Menu {
+            if rendered {
+                Toggle(isOn: Binding(get: { sourceShown }, set: { showSource = $0 })) {
+                    Label("Source", systemImage: "chevron.left.forwardslash.chevron.right")
+                }
+            }
+            if file.text != nil && sourceShown {
+                Picker(
+                    selection: Binding(get: { language ?? "" }, set: { pickedLanguage = .some($0.isEmpty ? nil : $0) })
+                ) {
+                    Text("Plain Text").tag("")
+                    ForEach(FileKind.languages, id: \.self) { Text(verbatim: FileKind.languageName($0)).tag($0) }
+                } label: {
+                    Label("Language", systemImage: "textformat")
+                }
+                .pickerStyle(.menu)
+            }
+            Section {
+                Button {
+                    handOff.start(.look)
+                } label: {
+                    Label("Quick Look", systemImage: "eye")
+                }
+                Button {
+                    handOff.start(.open)
+                } label: {
+                    Label("Open", systemImage: "arrow.up.forward.app")
+                }
+                Button {
+                    handOff.start(.share)
+                } label: {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                }
+            }
+            .disabled(!online || handOff.busy != nil)
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel(Text("More"))
     }
 
     private var editor: some View {
@@ -143,7 +219,7 @@ struct SessionFilePage: View {
                 Button("Retry") {
                     Task {
                         if failure == .download {
-                            if quickLook { _ = await file.download() } else { await downloadAndShare() }
+                            if quickLook { _ = await file.download() } else { handOff.start(.share) }
                         } else if file.hasMore {
                             await file.readMore()
                         } else {
@@ -177,33 +253,25 @@ struct SessionFilePage: View {
                 Text(verbatim: file.link.name).font(CoveTheme.Typography.body)
                 Text(Int64(size), format: .byteCount(style: .file))
                     .font(CoveTheme.Typography.code).foregroundStyle(CoveTheme.Colors.text2)
+                OpenActionsRow(
+                    look: { handOff.start(.look) }, open: { handOff.start(.open) },
+                    share: { handOff.start(.share) }
+                )
+                .disabled(!online || handOff.busy != nil)
                 Spacer()
-                Button {
-                    Task { await downloadAndShare() }
-                } label: {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit)
-                        .background(CoveTheme.Colors.accent, in: Capsule())
-                        .foregroundStyle(CoveTheme.Colors.win)
-                }
-                .buttonStyle(.covePill)
-                .disabled(!online || file.downloading)
             }
             .padding(CoveTheme.Space.s2)
         }
     }
 
-    private func downloadAndShare() async {
-        if let preview = await file.download() { share = SharedFile(file: preview) }
-    }
 }
 
-private struct SharedFile: Identifiable {
+struct SharedFile: Identifiable {
     let file: AttachmentPreviewFile
     var id: URL { file.url }
 }
 
-private struct SharedFileSheet: UIViewControllerRepresentable {
+struct SharedFileSheet: UIViewControllerRepresentable {
     let file: AttachmentPreviewFile
     func makeUIViewController(context: Context) -> UIActivityViewController {
         UIActivityViewController(activityItems: [file.url], applicationActivities: nil)

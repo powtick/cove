@@ -1,10 +1,10 @@
 import { create } from "zustand";
 import type { TextPage, WorkspaceBinary } from "../data/session-file";
-import type { Binary, Disk, Entry, Hunk, write } from "../shared";
+import type { Binary, Disk, Entry, Hunk, Language, write } from "../shared";
 
 type WriteFailure = Extract<ReturnType<typeof write>, { error: string }>;
 type FileError = Exclude<WriteFailure["error"], "file_changed"> | "host_unreachable" | "saveFailed" | "saveUnknown" | "downloadFailed" | "readFailed";
-export type FileProblem = `errors.${FileError}` | "detail.fileUnavailable" | "files.trashFailed" | "files.watchFailed" | "files.gitFailed";
+export type FileProblem = `errors.${FileError}` | "detail.fileUnavailable" | "files.trashFailed" | "files.watchFailed" | "files.gitFailed" | "files.openFailed";
 
 /** The file open in a session's panel. */
 export interface Opened {
@@ -31,6 +31,12 @@ export interface Opened {
   diff: number | null;
   /** Opened from a link to a line (`src/retry.ts:12`): the editor starts there. */
   at?: number;
+  /** Opened from a link to a heading (`guide.md#install`): the Markdown preview starts there. */
+  anchor?: string | undefined;
+  /** A file with a rendered view shows it or its source (files.md §7); absent: the view, or the source when opened at a line. */
+  mode?: "preview" | "source";
+  /** The language chosen in the menu; absent: the one its name and first line say. */
+  language?: Language | null;
 }
 
 export interface RemoteTree {

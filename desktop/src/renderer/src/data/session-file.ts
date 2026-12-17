@@ -1,7 +1,7 @@
 // File operations stay on the session's device. The only absolute paths a renderer resolves
 // are paths on that node. Downloads cross the same pinned connection as attachments.
 import { OPS, type OpResult, opMethod, SHARED_CONSTANTS } from "@cove/backend/ops";
-import type { HubBridge } from "../../../shared/bridge";
+import type { HandOff, HubBridge } from "../../../shared/bridge";
 import type { Entry, Mention } from "../shared";
 import { call, PAGE_LIMIT } from "./cove";
 import { browseFoldersOp } from "./create-ops";
@@ -169,14 +169,12 @@ export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenera
       const page = await textPages(first, read);
       return { version, editable: editable && !page.next, page };
     },
-    async saveBinary(path: string, binary: WorkspaceBinary, now: number, save: HubBridge["saveWorkspaceFile"]) {
-      const cached = binary.staged;
-      const { download: ref, size } = cached && cached.expires > now ? { download: cached.ref, size: binary.size } : await prepare(path);
+    /** The file staged on the hub for a copy on this computer: the one already staged while it lasts, or a new one. */
+    async stage(path: string, binary: WorkspaceBinary | undefined, now: number): Promise<HandOff> {
+      const cached = binary?.staged;
+      const { download: ref, size } = cached && binary && cached.expires > now ? { download: cached.ref, size: binary.size } : await prepare(path);
       ready();
-      const name = path.slice(path.lastIndexOf("/") + 1);
-      const result = await save({ hub_id: hubId, ref, size, name });
-      if (!result.ok) throw new CoveError(result.error.name);
-      return result.value;
+      return { hub_id: hubId, ref, size, source: "workspace", name: path.slice(path.lastIndexOf("/") + 1) };
     },
     async write(path: string, text: string, base: string | null) {
       const requestId = ids.next();

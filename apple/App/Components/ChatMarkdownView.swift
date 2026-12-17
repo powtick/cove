@@ -5,6 +5,8 @@ import UIKit
 
 extension EnvironmentValues {
     @Entry var sessionFilesEnabled = true
+    /// A Markdown document on the file page draws its Mermaid fences as diagrams; the conversation shows them as code.
+    @Entry var isFileDocument = false
 }
 
 /// The conversation's Markdown (`design/foundations.md` §Type “Conversation body”): parsed and laid out by
@@ -12,6 +14,7 @@ extension EnvironmentValues {
 /// Images from the network are links, never loaded; a fence still open while streaming is drawn closed.
 struct ChatMarkdownView: View {
     @Environment(\.sessionFilesEnabled) private var filesEnabled
+    @Environment(\.isFileDocument) private var isFileDocument
     let markdown: String
     var streaming = false
     /// Thinking opens in `subheadline`, `text2`; replies are `chat` in `prose`.
@@ -26,11 +29,14 @@ struct ChatMarkdownView: View {
     @ScaledMetric(relativeTo: .subheadline) private var thinkingSize = CoveTheme.Chat.thinking
 
     var body: some View {
-        Markdown(MarkdownOutline.displaySource(markdown, streaming: streaming, filesEnabled: filesEnabled))
-            .markdownTheme(theme)
-            .markdownImageProvider(DataImageProvider())
-            .markdownInlineImageProvider(DataInlineImageProvider())
-            .textSelection(.enabled)
+        Markdown(
+            MarkdownOutline.displaySource(
+                markdown, streaming: streaming, filesEnabled: filesEnabled, document: isFileDocument)
+        )
+        .markdownTheme(theme)
+        .markdownImageProvider(DataImageProvider())
+        .markdownInlineImageProvider(DataInlineImageProvider())
+        .textSelection(.enabled)
     }
 
     private var baseSize: CGFloat { tier == .chat ? chatSize : thinkingSize }
@@ -51,7 +57,10 @@ struct ChatMarkdownView: View {
             }
             .strong { FontWeight(.semibold) }
             .emphasis { FontStyle(.normal) }
-            .link { ForegroundColor(color) }
+            .link {
+                ForegroundColor(CoveTheme.Colors.link)
+                UnderlineStyle(.init(pattern: .solid, color: CoveTheme.Colors.link.opacity(0.45)))
+            }
             .heading1 { configuration in
                 heading(configuration.label, size: CoveTheme.Chat.h1 / CoveTheme.Chat.size)
             }
@@ -101,8 +110,15 @@ struct ChatMarkdownView: View {
                 .markdownMargin(top: 0, bottom: CoveTheme.Chat.blockGap)
             }
             .codeBlock { configuration in
-                ChatCodeBlock(language: configuration.language, code: configuration.content, streaming: streaming)
-                    .markdownMargin(top: 0, bottom: CoveTheme.Chat.blockGap)
+                Group {
+                    if isFileDocument, configuration.language?.lowercased() == "mermaid" {
+                        FileDiagramView(source: configuration.content)
+                    } else {
+                        ChatCodeBlock(
+                            language: configuration.language, code: configuration.content, streaming: streaming)
+                    }
+                }
+                .markdownMargin(top: 0, bottom: CoveTheme.Chat.blockGap)
             }
             .table { configuration in
                 ChatTable(label: configuration.label)

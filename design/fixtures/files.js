@@ -178,19 +178,6 @@ export function sessionRoot(disk, snap, session) {
 /** Never opens: a secret under the home, resolved like the node does. @param {Disk} disk @param {string} path */
 const isDenied = (disk, path) => DENIED.some((d) => within(path, join(disk.home, d)));
 
-/** A reply names a file on the session device. Relative links cannot escape their base.
- * @param {string} link @param {string} [root] @param {string} [home] */
-export function linkedFile(link, root, home) {
-  const line = Number(/(?:#L?|:)(\d+)(?::\d+)?$/.exec(link)?.[1] ?? 0);
-  const raw = link.replace(/#.*$/, "").replace(/:\d+(?::\d+)?$/, "");
-  if (!raw || raw.startsWith("//") || raw.includes("\\") || raw.includes("\0")) return null;
-  if (raw.startsWith("/")) return { path: raw, line };
-  const base = raw.startsWith("~/") ? home : root;
-  const rel = raw.replace(/^[.~]\//, "");
-  if (!base?.startsWith("/") || !rel || rel.split("/").includes("..")) return null;
-  return { path: join(base.replace(/\/$/, ""), rel), line };
-}
-
 /** The panel may change it: in the home, not a secret. @param {Disk} disk @param {string} path */
 export const inHome = (disk, path) => within(path, disk.home) && !isDenied(disk, path);
 

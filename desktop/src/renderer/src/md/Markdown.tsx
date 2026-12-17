@@ -1,14 +1,16 @@
 import { Check, Copy } from "lucide-react";
-import { Children, Fragment, memo, type ReactNode, useEffect, useRef, useState } from "react";
+import { Children, Fragment, memo, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markdown";
 import type { ThemedToken } from "shiki/core";
 import { fadeWhileMore } from "../detail/scroll";
+import { Diagram } from "../files/views/Diagram";
 import { useT } from "../i18n";
+import { codePath, hrefPath, slug } from "../shared";
 import { IconButton } from "../ui/IconButton";
 import { ImagePreview } from "../ui/ImagePreview";
 import { useCopied } from "../ui/useCopied";
-import { closeOpen, fileLink, isFilePath, REMARK_PLUGINS } from "./dialect";
-import { FileChip } from "./FileChip";
+import { closeOpen, REMARK_PLUGINS } from "./dialect";
+import { FileLink, LinksContext } from "./FileLink";
 
 /*
  * The agent's Markdown as the conversation and the reader draw it (foundations §Type “Conversation body”): the
@@ -24,14 +26,18 @@ interface HastNode {
   data?: unknown;
 }
 
-/** Numbers the headings h1, h2, … in document order, as `headings()` does, so the contents can jump to them. */
+/**
+ * Numbers the headings h1, h2, … in document order, as `headings()` does, so the contents can jump to them, and
+ * gives each GitHub's anchor (`data-slug`), which `#heading` links in a document scroll to.
+ */
 function anchorHeadings() {
   return (tree: HastNode) => {
     let n = 0;
+    const seen = new Map<string, number>();
     const walk = (node: HastNode) => {
       if (node.type === "element" && /^h[1-6]$/.test(node.tagName ?? "")) {
         n += 1;
-        node.properties = { ...node.properties, dataHeading: `h${n}` };
+        node.properties = { ...node.properties, dataHeading: `h${n}`, dataSlug: slug(textOf(node), seen) };
       }
       for (const child of node.children ?? []) walk(child);
     };
@@ -56,25 +62,19 @@ function fenceOf(pre: HastNode | undefined): { lang: string; file: string; text:
 }
 
 const COMPONENTS: Components = {
-  pre: ({ node }) => {
-    const { lang, file, text } = fenceOf(node);
-    return <CodeBlock lang={lang} file={file} text={text} />;
-  },
+  pre: ({ node }) => <Fence node={node} />,
   code: ({ children }) => {
     const text = typeof children === "string" ? children : "";
-    return isFilePath(text) ? <FileChip path={text} /> : <code className="md-code">{children}</code>;
-  },
-  a: ({ href, children }) => {
-    const path = href && fileLink(href);
-    if (path) return <FileChip path={path} />;
-    return href ? (
-      <a href={href} target="_blank" rel="noreferrer">
-        {children}
-      </a>
+    const link = codePath(text);
+    return link ? (
+      <FileLink link={link} code>
+        {text}
+      </FileLink>
     ) : (
-      <>{children}</>
+      <code className="md-code">{children}</code>
     );
   },
+  a: ({ href, children }) => <Anchor href={href}>{children}</Anchor>,
   input: ({ checked }) => <TaskBox done={checked === true} />,
   // A task's words and code beside its box are one run, so they flow and wrap together (not one column each).
   li: ({ className, children }) => {
@@ -101,7 +101,23 @@ const REHYPE = [anchorHeadings];
 const INLINE_IMAGE = /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i;
 
 /** Links and images keep the default safe schemes; an image may also be inline data. */
-const urlTransform = (url: string, key: string) => (INLINE_IMAGE.test(url) || (key === "href" && fileLink(url)) ? url : defaultUrlTransform(url));
+const urlTransform = (url: string, key: string) => (INLINE_IMAGE.test(url) || (key === "href" && hrefPath(url)) ? url : defaultUrlTransform(url));
+
+/**
+ * A link: one to a file opens it on the session's device; `#heading` scrolls only inside a document (in the
+ * conversation it is plain words); anything else is a web link, opened by the system browser.
+ */
+function Anchor({ href, children }: { href: string | undefined; children: ReactNode }) {
+  const doc = useContext(LinksContext);
+  const link = href ? hrefPath(href) : null;
+  if (link && (!link.startsWith("#") || doc)) return <FileLink link={link}>{children}</FileLink>;
+  if (!href || link) return <>{children}</>;
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
 
 /**
  * A reply, a plan or a message in Markdown. `live`: still arriving, so an open fence is closed and a caret
@@ -117,6 +133,14 @@ export const Markdown = memo(function Markdown({ text, live = false }: { text: s
     </div>
   );
 });
+
+/** A fenced block: code, or in a document a Mermaid fence drawn as its diagram (design/files.md §7). */
+function Fence({ node }: { node: HastNode | undefined }) {
+  const doc = useContext(LinksContext);
+  const { lang, file, text } = fenceOf(node);
+  if (doc && lang === "mermaid") return <Diagram source={text} title={lang} />;
+  return <CodeBlock lang={lang} file={file} text={text} />;
+}
 
 /** A text's colored lines (null: shiki does not know the language), and which text and language they are of. */
 interface Highlighted {
@@ -210,11 +234,15 @@ function TaskBox({ done }: { done: boolean }) {
 }
 
 /**
- * An image in a reply: inline data is a thumbnail that opens the full image. One on the web is only a link
- * (its words, else its address): what an agent writes is not to be trusted, and loading it by itself would
- * send whatever its address carries to whoever serves it.
+ * An image in a reply: inline data is a thumbnail that opens the full image. One on the session's device is a link
+ * to its file. One on the web is only a link (its words, else its address): what an agent writes is not to be
+ * trusted, and loading it by itself would send whatever its address carries to whoever serves it.
  */
 function Picture({ src, alt }: { src: string | undefined; alt: string }) {
+  const doc = useContext(LinksContext);
+  const file = src && !INLINE_IMAGE.test(src) ? hrefPath(src) : null;
+  if (src && file && !file.startsWith("#") && doc?.picture) return <DocPicture src={src} link={file} alt={alt} load={doc.picture} />;
+  if (file && !file.startsWith("#")) return <FileLink link={file}>{alt || src}</FileLink>;
   if (src && !INLINE_IMAGE.test(src)) {
     return (
       <a href={src} target="_blank" rel="noreferrer">
@@ -223,4 +251,27 @@ function Picture({ src, alt }: { src: string | undefined; alt: string }) {
     );
   }
   return <ImagePreview name={alt} url={src} failed={!src} thumbnail={<img src={src} alt={alt} className="md-thumb" />} />;
+}
+
+/**
+ * A picture beside a document, read from the session's device through the file page (never the network): shown
+ * at its own size up to the column's width, tapped to view large. One that can't be read stays a link to its file.
+ */
+function DocPicture({ src, link, alt, load }: { src: string; link: string; alt: string; load: (src: string) => Promise<string | null> }) {
+  const [got, setGot] = useState<{ src: string; url: string | null } | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    load(src).then(
+      (url) => alive && setGot({ src, url }),
+      () => alive && setGot({ src, url: null }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [src, load]);
+  // Another picture never shows the last one's while it loads.
+  const url = got?.src === src ? got.url : undefined;
+  if (url === null) return <FileLink link={link}>{alt || link}</FileLink>;
+  if (url === undefined) return <span className="md-doc-picture" data-loading="" aria-label={alt} role="img" />;
+  return <ImagePreview name={alt || link} url={url} failed={false} thumbnail={<img src={url} alt={alt} className="md-doc-picture" />} />;
 }

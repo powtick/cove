@@ -275,8 +275,11 @@ struct ToolStepRowView: View {
 
             .accessibilityValue(step.status == .failed ? Text("Failed") : Text(verbatim: ""))
 
-            if isExpanded && !step.parts.isEmpty {
+            if isExpanded && (!step.parts.isEmpty || step.location != nil) {
                 VStack(alignment: .leading, spacing: CoveTheme.Space.s1) {
+                    if let location = step.location {
+                        FilePathButton(path: location.path, line: location.line)
+                    }
                     ForEach(step.parts) { part in
                         ToolPartView(
                             part: part,

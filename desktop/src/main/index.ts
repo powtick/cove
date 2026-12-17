@@ -16,6 +16,7 @@ import { isAppPage, startHub } from "./hub-app";
 import { IdleWatch } from "./idle";
 import { handleHubIpc, handleUpdateIpc } from "./ipc";
 import { logFailure } from "./log";
+import { macSystem, OpenWith } from "./open-with";
 import { PageInbox } from "./page-inbox";
 import { QuickLook } from "./preview";
 import { AppUpdater } from "./update";
@@ -29,6 +30,14 @@ let updates: AppUpdater | undefined;
 /** cove:// links and clicked notifications, for the page in the window (kept while there is none, or it loads). */
 const inbox = new PageInbox();
 const preview = new QuickLook();
+/** Other apps on this Mac for a file (design/files.md §8); none elsewhere. */
+const openWith =
+  process.platform === "darwin"
+    ? new OpenWith(
+        macSystem(shell.openPath, () => systemClock.now()),
+        () => app.getPath("downloads"),
+      )
+    : undefined;
 
 /** The computer's keyboard and mouse, told to each page the window loads while it is up (presence). */
 const idle = new IdleWatch({
@@ -112,6 +121,12 @@ function createWindow(): void {
     if (isAppPage(details.url)) return;
     details.preventDefault();
     if (/^https?:/.test(details.url)) runDetached("open_external", shell.openExternal(details.url));
+  });
+  // Frames inside the page (a file page's sandboxed HTML or diagram, a PDF) stay what they were made with: no frame
+  // is ever led to another page (design/files.md §7). `chrome-extension:` is Electron's own PDF viewer, the only
+  // extension the app has.
+  win.webContents.on("will-frame-navigate", (details) => {
+    if (!details.isMainFrame && !/^(about:(srcdoc|blank)|blob:|chrome-extension:)/.test(details.url)) details.preventDefault();
   });
   // Links opened from the page (a ⌘-click in the terminal) go to the browser or the mail app; no other scheme leaves the window.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -278,17 +293,33 @@ async function handleIpc(): Promise<void> {
   });
   handleUpdateIpc(ipcMain, updates, isAppPage);
   hub = await startHub(() => main, openNotice, updates);
-  handleHubIpc(
-    ipcMain,
-    hub,
-    isAppPage,
-    async (name, bytes) => (main && process.platform === "darwin" ? preview.show(main, name, bytes) : false),
-    async (name) => {
+  handleHubIpc(ipcMain, hub, isAppPage, {
+    preview: async (name, write, wanted) => (main && process.platform === "darwin" ? preview.show(main, name, write, wanted) : false),
+    chooseFile: async (name) => {
       if (!main) return;
       const result = await dialog.showSaveDialog(main, { defaultPath: name });
       return result.canceled ? undefined : result.filePath;
     },
-  );
+    opening: openWith && {
+      apps: (name) => openWith.apps(name),
+      open: async (name, using, write, wanted) => (await openWith.open(name, using, write, wanted)) !== false,
+      confirmPage: async (name) => {
+        if (!main) return false;
+        const s = strings[app.getLocale().startsWith("zh") ? "zh" : "en"].files;
+        const { response } = await dialog.showMessageBox(main, {
+          type: "warning",
+          message: s.openPageTitle.replace("{name}", () => name),
+          detail: s.openPageDetail,
+          buttons: [s.openPageConfirm, s.cancel],
+          defaultId: 1,
+          cancelId: 1,
+        });
+        return response === 0;
+      },
+    },
+  });
+  // A default app changed in Finder shows the next time the window comes back to the front.
+  app.on("browser-window-focus", () => openWith?.forget());
   // Waiting connections try at once, live ones check they still are.
   powerMonitor.on("resume", () => hub?.retryAll());
 }

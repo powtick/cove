@@ -26,8 +26,8 @@ struct UserBubbleView: View {
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
-            if !attachments.isEmpty {
-                AttachmentRow(attachments: attachments, onOpen: onOpenAttachment)
+            if attachments.contains(where: \.isImage) {
+                AttachmentRow(attachments: attachments.filter(\.isImage), onOpen: onOpenAttachment)
             }
             if !text.isEmpty {
                 bubble
@@ -35,6 +35,8 @@ struct UserBubbleView: View {
                         width * BubbleWidth.fraction
                     }
             }
+            AttachmentFileRows(attachments: attachments, onOpen: onOpenAttachment)
+                .containerRelativeFrame(.horizontal, alignment: .trailing) { width, _ in width * BubbleWidth.fraction }
             if let failure {
                 SendFailureRow(failure: failure, onResend: canResend ? onResend : nil)
                     // motion: Error appearing
@@ -92,7 +94,76 @@ private enum BubbleWidth {
     static let fraction: CGFloat = 0.85
 }
 
-/// Attachments above a bubble, right-aligned: thumbnails for images, file blocks for the rest.
+/// A message's files after its body (design/files.md §8): one outlined group, a row each with the file's icon, name
+/// and size and Quick Look; the row opens the copy sent with the message. Each attachment once (by `ref`).
+struct AttachmentFileRows: View {
+    @Environment(\.openAttachmentPage) private var openPage
+    let attachments: [TimelineAttachment]
+    /// The eye: the system's preview of the copy.
+    let onOpen: (TimelineAttachment) -> Void
+
+    var body: some View {
+        let files = TimelineAttachment.files(attachments)
+        if !files.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
+                    if index > 0 { Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.hairline) }
+                    row(file)
+                }
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: CoveTheme.Radius.card)
+                    .strokeBorder(CoveTheme.Colors.hair, lineWidth: CoveTheme.Size.hairline * 2))
+        }
+    }
+
+    private func row(_ file: TimelineAttachment) -> some View {
+        HStack(spacing: CoveTheme.Space.s1) {
+            Button {
+                openPage?(file)
+            } label: {
+                HStack(spacing: CoveTheme.Space.s1) {
+                    Image(systemName: "doc")
+                        .font(CoveTheme.Typography.title2)
+                        .foregroundStyle(CoveTheme.Colors.text3)
+                        .frame(width: CoveTheme.Size.hit)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(verbatim: file.name)
+                            .font(CoveTheme.Typography.subheadlineSemibold)
+                            .foregroundStyle(CoveTheme.Colors.text)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        if let size = file.sizeBytes {
+                            Text(size, format: .byteCount(style: .file))
+                                .font(CoveTheme.Typography.footnote)
+                                .foregroundStyle(CoveTheme.Colors.text3)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.cove)
+            .disabled(file.ref == nil || openPage == nil)
+            .accessibilityLabel(Text(verbatim: file.name))
+            Button {
+                onOpen(file)
+            } label: {
+                Image(systemName: "eye")
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .frame(width: CoveTheme.Size.hit, height: CoveTheme.Size.hit)
+                    .overlay(Capsule().strokeBorder(CoveTheme.Colors.hair, lineWidth: CoveTheme.Size.hairline * 2))
+            }
+            .buttonStyle(.cove)
+            .disabled(file.ref == nil)
+            .accessibilityLabel(Text("Quick Look"))
+        }
+        .padding(.horizontal, CoveTheme.Space.s1)
+        .padding(.vertical, CoveTheme.Space.tight)
+    }
+}
+
+/// A message's pictures above its bubble, right-aligned, as thumbnails.
 struct AttachmentRow: View {
     let attachments: [TimelineAttachment]
     let onOpen: (TimelineAttachment) -> Void

@@ -1,5 +1,5 @@
 import { history, historyKeymap, defaultKeymap as keys } from "@codemirror/commands";
-import { HighlightStyle, type LanguageSupport, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { type Extension, RangeSet, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, GutterMarker, gutter, keymap, lineNumbers, WidgetType } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
@@ -39,24 +39,6 @@ const THEME = EditorView.theme({
   ".cm-lineNumbers .cm-gutterElement": { paddingInline: "var(--spacing-tight) 0", minWidth: "var(--spacing-gutter)", textAlign: "right" },
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },
 });
-
-/** Which languages the editor colors, loaded the first time a file of theirs opens. Others are plain text. */
-const LANGS: Record<string, () => Promise<LanguageSupport>> = {
-  ts: () => import("@codemirror/lang-javascript").then((m) => m.javascript({ typescript: true })),
-  tsx: () => import("@codemirror/lang-javascript").then((m) => m.javascript({ typescript: true, jsx: true })),
-  js: () => import("@codemirror/lang-javascript").then((m) => m.javascript()),
-  mjs: () => import("@codemirror/lang-javascript").then((m) => m.javascript()),
-  cjs: () => import("@codemirror/lang-javascript").then((m) => m.javascript()),
-  jsx: () => import("@codemirror/lang-javascript").then((m) => m.javascript({ jsx: true })),
-  json: () => import("@codemirror/lang-json").then((m) => m.json()),
-  lock: () => import("@codemirror/lang-json").then((m) => m.json()),
-  md: () => import("@codemirror/lang-markdown").then((m) => m.markdown()),
-};
-
-export function languageOf(path: string): (() => Promise<LanguageSupport>) | undefined {
-  const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-  return LANGS[ext];
-}
 
 /** `top`: lines removed above the first one, drawn at line 1's top edge (`del` is at its line's bottom edge). */
 type StripKind = Mark["kind"] | "top";

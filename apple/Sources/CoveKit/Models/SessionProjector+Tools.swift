@@ -183,8 +183,21 @@ extension SessionProjector {
             durationMs: call.durationMs,
             addedCount: partial ? 0 : totalAdd,
             removedCount: partial ? 0 : totalDel,
-            parts: parts, waitingForAnswer: waiting
+            parts: parts, waitingForAnswer: waiting,
+            location: fileLocation(call)
         )
+    }
+
+    /// A read's or a write's file, unless its diff already names it (the diff's own header links it then).
+    static func fileLocation(_ call: ItemBody.ToolCall) -> TimelineFileLocation? {
+        guard [.read, .edit, .write].contains(mapToolKind(call.kind)), let first = call.locations?.first,
+            !first.path.path.isEmpty
+        else { return nil }
+        let diffed = (call.content ?? []).contains { content in
+            if case .diff(let diff) = content { return diff.path.path == first.path.path }
+            return false
+        }
+        return diffed ? nil : TimelineFileLocation(path: first.path.path, line: first.line)
     }
 
     static func parseDiff(id: String, edits: [ToolEdit]) -> TimelineDiff {

@@ -2,6 +2,7 @@ import { ChevronRight, NotebookText } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useT } from "../i18n";
 import { tableOfContents } from "../md/dialect";
+import { FileLink } from "../md/FileLink";
 import { Markdown } from "../md/Markdown";
 import { type DiffRow, diffRows, type Session } from "../shared";
 import { useStore } from "../store";
@@ -105,7 +106,13 @@ export function FileDiffView({ change }: { change: Change }) {
   return (
     <div className="flex flex-col">
       <div className="flex h-hit items-center gap-1 border-b border-hair px-2 text-caption text-text2">
-        <MiddleText className={`flex-1 font-mono ${change.deleted ? "line-through" : ""}`} text={change.path} />
+        {change.deleted ? (
+          <MiddleText className="flex-1 font-mono line-through" text={change.path} />
+        ) : (
+          <FileLink link={change.path} plain className="flex min-w-0 flex-1">
+            <MiddleText className="flex-1 font-mono" text={change.path} tooltip={false} />
+          </FileLink>
+        )}
         {change.partial ? <span className="shrink-0">{t("tool.partial")}</span> : !change.pending && <Counts add={change.add} del={change.del} />}
       </div>
       <DiffLines diff={change.diff} />

@@ -5,21 +5,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DiffLines } from "../detail/Blocks";
 import { useT } from "../i18n";
-import { diffHunks, type Hunk, hunkHeader, lineMarks } from "../shared";
+import { diffHunks, type Hunk, hunkHeader, type Language, lineMarks } from "../shared";
 import { IconButton } from "../ui/IconButton";
-import { baseExtensions, languageOf, openHunk, setMarks } from "./codemirror";
+import { baseExtensions, openHunk, setMarks } from "./codemirror";
+import { LANGUAGE_PACKS } from "./languages";
 import { editFile, type Opened, readMore, setDiff } from "./store";
 
 /**
  * CodeMirror over the open file. The text goes back to the panel's state on every change; the marks follow the
- * text as it is typed; the language colors arrive once its pack has loaded. A hunk opened shows its diff under
- * its lines, drawn with the tool line's renderer; Esc closes it.
+ * text as it is typed; the language colors arrive once its pack has loaded, and change with the language menu. A
+ * hunk opened shows its diff under its lines, drawn with the tool line's renderer; Esc closes it.
  */
-export function Editor({ id, file, readOnly }: { id: string; file: Opened; readOnly: boolean }) {
+export function Editor({ id, file, readOnly, language }: { id: string; file: Opened; readOnly: boolean; language: Language | null }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const editable = useRef(new Compartment());
-  const language = useRef(new Compartment());
+  const colors = useRef(new Compartment());
   const [diffHost] = useState(() => document.createElement("div"));
   const latest = useRef(file);
   latest.current = file;
@@ -42,7 +43,7 @@ export function Editor({ id, file, readOnly }: { id: string; file: Opened; readO
             },
           ),
           editable.current.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
-          language.current.of([]),
+          colors.current.of([]),
           EditorView.updateListener.of((u) => {
             if (!u.docChanged || u.state.readOnly) return;
             const value = u.state.doc.toString();
@@ -62,19 +63,31 @@ export function Editor({ id, file, readOnly }: { id: string; file: Opened; readO
     fit();
     const resized = new ResizeObserver(fit);
     resized.observe(v.scrollDOM);
-    let gone = false;
-    languageOf(file.path)?.()
-      .then((lang) => {
-        if (!gone) v.dispatch({ effects: language.current.reconfigure(lang) });
-      })
-      .catch(() => undefined);
     return () => {
-      gone = true;
       resized.disconnect();
       v.destroy();
       view.current = null;
     };
   }, [file.path]);
+
+  // The language's colors once its pack has loaded; plain text until then, and for none.
+  useEffect(() => {
+    const v = view.current;
+    if (!v) return;
+    if (!language) {
+      v.dispatch({ effects: colors.current.reconfigure([]) });
+      return;
+    }
+    let gone = false;
+    LANGUAGE_PACKS[language]()
+      .then((pack) => {
+        if (!gone) v.dispatch({ effects: colors.current.reconfigure(pack) });
+      })
+      .catch(() => undefined);
+    return () => {
+      gone = true;
+    };
+  }, [language]);
 
   const hunks = useMemo(() => file.hunks ?? (file.head ? diffHunks(file.head, file.text) : []), [file.hunks, file.head, file.text]);
   const marks = useMemo(() => lineMarks(hunks), [hunks]);

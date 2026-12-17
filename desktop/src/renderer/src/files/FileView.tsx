@@ -1,18 +1,18 @@
-import { ChevronLeft, CircleAlert, Download, File, Lock, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ChevronLeft, CircleAlert, CodeXml, File, Lock, X } from "lucide-react";
+import { useMemo } from "react";
 import { useT } from "../i18n";
 import { LightsSpacer } from "../nav/lights";
-import { gitStatus, nameOf, type Session } from "../shared";
+import { fileKind, gitStatus, nameOf, type Session } from "../shared";
 import { Button } from "../ui/Form";
-import { fileSize } from "../ui/file-size";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
 import { Presence } from "../ui/Presence";
-import { Editor } from "./Editor";
+import { OpenActions } from "./OpenActions";
 import type { FileProblem } from "./panels";
-import { closeFile, closePanel, downloadFile, isDirty, leave, type Opened, overwriteFile, reloadFile, saveCopy, saveFile, useFiles } from "./store";
+import { closeFile, closePanel, handOffFailed, isDirty, leave, type Opened, overwriteFile, reloadFile, saveCopy, saveFile, setView, stageFile, useFiles } from "./store";
 import { GIT_TONE } from "./Tree";
+import { FileBody, hasPreview, modeOf } from "./views/FileBody";
 
 export function FileAlert({ problem }: { problem: FileProblem }) {
   const t = useT();
@@ -28,9 +28,9 @@ export function FileAlert({ problem }: { problem: FileProblem }) {
  * One file (files.md §2, second level): ‹ back to the tree, its name (middle-truncated) and git's letter, a lock when it
  * can only be read (outside the home, over 1 MB), × at the end; × holds a dot while there are unsaved changes
  * (as a macOS document window) and turns back into × under the pointer. A save refused because the file
- * changed elsewhere puts one line under the bar with three ways out. Binaries are not opened as text: an image
- * fits the panel's width, a PDF shows as the system draws it, the rest is a big icon, the name, the size and
- * “Download”.
+ * changed elsewhere puts one line under the bar with three ways out. A file with a rendered view (Markdown, a table,
+ * JSON, an SVG) has “Source” in the bar to switch to its text and back (files.md §7), and every file has the open
+ * actions: Quick Look, Open in another app, Download (files.md §8).
  */
 export function FileView({ session, file, docked, offline }: { session: Session; file: Opened; docked: boolean; offline: boolean }) {
   const t = useT();
@@ -40,6 +40,12 @@ export function FileView({ session, file, docked, offline }: { session: Session;
   const git = disk ? gitStatus(disk, file.path)[file.path] : mark;
   const dirty = isDirty(file);
   const name = nameOf(file.path);
+  const first = file.text[0];
+  const kind = useMemo(() => fileKind(file.path, { first, binary: !!file.binary }), [file.path, first, file.binary]);
+  const path = file.path;
+  const size = useMemo(() => file.binary?.size ?? new TextEncoder().encode(file.saved.join("\n")).length, [file.binary, file.saved]);
+  const target = useMemo(() => ({ key: `${id}:${path}`, name, size, stage: () => stageFile(id, path) }), [name, size, id, path]);
+  const mode = modeOf(file, kind);
   const error = file.saveError && <FileAlert problem={file.saveError} />;
   return (
     <>
@@ -57,6 +63,10 @@ export function FileView({ session, file, docked, offline }: { session: Session;
           </span>
         )}
         <span className="flex-1" />
+        {hasPreview(file, kind) && <IconButton icon={CodeXml} label={t("files.source")} pressed={mode === "source"} onClick={() => setView(id, { mode: mode === "source" ? "preview" : "source" })} />}
+        <span className="contents" inert={offline}>
+          <OpenActions target={target} onFailed={(failed) => handOffFailed(id, file.path, failed)} />
+        </span>
         <CloseButton dirty={dirty} onClick={() => leave(id, () => closePanel(id))} />
       </header>
       {file.unknown ? (
@@ -74,13 +84,7 @@ export function FileView({ session, file, docked, offline }: { session: Session;
       ) : (
         <Presence className="error-in shrink-0">{error && <div className="border-b border-hair px-2 pb-1">{error}</div>}</Presence>
       )}
-      {file.binary ? (
-        <div className="contents" inert={offline}>
-          <BinaryView id={id} file={file} name={name} />
-        </div>
-      ) : (
-        <Editor key={file.path} id={id} file={file} readOnly={offline || !file.editable} />
-      )}
+      <FileBody id={id} file={file} kind={kind} offline={offline} />
     </>
   );
 }
@@ -101,46 +105,4 @@ function CloseButton({ dirty, onClick }: { dirty: boolean; onClick: () => void }
       <Icon icon={X} className={dirty ? "hidden group-hover/close:block group-focus-visible/close:block" : ""} />
     </button>
   );
-}
-
-function BinaryView({ id, file, name }: { id: string; file: Opened; name: string }) {
-  const t = useT();
-  const bin = file.binary;
-  const blob = bin?.blob;
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    if (!blob) return;
-    const src = URL.createObjectURL(blob);
-    setUrl(src);
-    return () => URL.revokeObjectURL(src);
-  }, [blob]);
-  if (!bin) return null;
-  const src = bin.src ?? (blob && url);
-  const generic = (
-    <div className="flex flex-1 flex-col items-center justify-center gap-1 px-3 text-center" data-binary="">
-      <Icon icon={File} className="size-hero text-text3" />
-      <span className="max-w-full truncate text-small font-semibold text-text">{name}</span>
-      <span className="font-mono text-caption text-text2">{fileSize(bin.size)}</span>
-      <span className="pt-1">
-        <Button onClick={() => downloadFile(id, file.path)}>
-          <Icon icon={Download} />
-          {t("files.download")}
-        </Button>
-      </span>
-    </div>
-  );
-  if (src && bin.mime.startsWith("image/"))
-    return (
-      <div className="min-h-0 flex-1 overflow-auto px-2 pb-2" data-binary="image">
-        <img src={src} alt={name} className="block h-auto max-w-full" />
-      </div>
-    );
-  if (src && bin.mime === "application/pdf")
-    return (
-      // The system's PDF viewer where the window has one; the download page where it has not.
-      <object data={src} type="application/pdf" aria-label={name} className="flex min-h-0 flex-1 flex-col" data-binary="pdf">
-        {generic}
-      </object>
-    );
-  return generic;
 }

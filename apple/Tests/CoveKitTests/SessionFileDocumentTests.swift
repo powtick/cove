@@ -120,7 +120,7 @@ struct SessionFileDocumentTests {
 
     @Test func linkedLineStopsAfterTenPagesAndScrollingCanContinue() async throws {
         let h = try await MenuHarness.connected()
-        let target = try #require(SessionFileLink(URL(string: "file:///work/huge.log#L1000000")!))
+        let target = try #require(SessionFileLink(link: "/work/huge.log#L1000000", root: "/work"))
         let file = SessionFileDocument(session: h.detail, link: target)
         let page = FsReadResult(
             contentBase64: Data("row\n".utf8), totalBytes: 8_000_000, version: old,
@@ -138,7 +138,7 @@ struct SessionFileDocumentTests {
 
     @Test func linkedLineStopsOnTheFirstPageContainingTheTarget() async throws {
         let h = try await MenuHarness.connected()
-        let target = try #require(SessionFileLink(URL(string: "file:///work/log.txt#L3")!))
+        let target = try #require(SessionFileLink(link: "/work/log.txt#L3", root: "/work"))
         let file = SessionFileDocument(session: h.detail, link: target)
         for part in ["one\ntwo", "\nthree"] {
             try await h.server.reply(
@@ -229,6 +229,51 @@ struct SessionFileDocumentTests {
         #expect(calls[CoveOps.fsGitDiff.name] == nil && calls[CoveOps.fsDownload.name] == nil)
     }
 
+    @Test func aDocumentReadsPicturesAndStylesBesideItOnlyInsideTheSessionFolder() async throws {
+        let h = try await MenuHarness.connected(httpTransport: MockUploadHTTPTransport())
+        let base = try #require(h.detail.fileRoot) + "/docs"
+        let issued = { (mime: String, size: Int) in
+            try await h.server.reply(
+                CoveOps.fsDownload.name,
+                with: FsDownloadResult(
+                    download: "handle", size: size, mime: mime, expiresAt: Timestamp(rawValue: "2026-01-01T00:00:00Z")))
+        }
+        try await issued("image/png", 1)
+        #expect(
+            await h.detail.relatedFile("../img/a%20b.png?v=2", base: base, as: .picture) == "data:image/png;base64,Kg=="
+        )
+        try await issued("text/css", 1)
+        #expect(await h.detail.relatedFile("style.css", base: base, as: .text) == "*")
+        try await issued("text/html", 1)
+        #expect(await h.detail.relatedFile("page.html", base: base, as: .picture) == nil)
+        try await issued("image/png", SessionDetailModel.relatedMaxBytes + 1)
+        #expect(await h.detail.relatedFile("huge.png", base: base, as: .picture) == nil)
+        let asked = await h.server.calls[CoveOps.fsDownload.name]?.count
+        for outside in [
+            "../../../etc/passwd", "https://example.org/a.png", "//host/a.png", "~/a.png", "file:///etc/hosts",
+            "%2F%2Fhost/a", "%2e%2e/%2e%2e/x", "",
+        ] {
+            #expect(await h.detail.relatedFile(outside, base: base, as: .picture) == nil)
+        }
+        #expect(await h.server.calls[CoveOps.fsDownload.name]?.count == asked)
+    }
+
+    @Test func textHandOffUsesACompleteSavedCopy() async throws {
+        let h = try await MenuHarness.connected(httpTransport: MockUploadHTTPTransport())
+        let doc = SessionFileDocument(session: h.detail, link: SessionFileLink(remotePath: "/report.md"))
+        try await source(h, "*", version: old)
+        await doc.reload()
+        try await h.server.reply(
+            CoveOps.fsDownload.name,
+            with: FsDownloadResult(
+                download: "handle", size: 1, mime: "text/markdown",
+                expiresAt: Timestamp(rawValue: "2026-01-01T00:00:00Z")))
+        let copy = try #require(await doc.download())
+        #expect(copy.url.lastPathComponent == "report.md")
+        #expect(try Data(contentsOf: copy.url) == Data([42]))
+        #expect(!doc.downloading && doc.preview == nil)
+    }
+
     @Test func shareUsesTheIssuedHandleAndReusesTheTemporaryFile() async throws {
         let h = try await MenuHarness.connected(httpTransport: MockUploadHTTPTransport())
         let file = SessionFileDocument(session: h.detail, link: SessionFileLink(remotePath: "/a.pdf"))
@@ -242,7 +287,11 @@ struct SessionFileDocumentTests {
                 download: "handle", size: 1, mime: "application/pdf",
                 expiresAt: Timestamp(rawValue: "2026-01-01T00:00:00Z")))
         await file.reload()
-        let first = try #require(await file.download())
+        let page = Task { await file.download() }
+        let handOff = Task { await file.download() }
+        let first = try #require(await page.value)
+        let concurrent = await handOff.value
+        #expect(first.url == concurrent?.url)
         let next = await file.download()
         #expect(first.url == next?.url && first.url.lastPathComponent == "a.pdf")
         #expect(try Data(contentsOf: first.url) == Data([42]))
@@ -262,6 +311,35 @@ struct SessionFileDocumentTests {
             guard case .diff(let file) = part else { return nil }
             return file
         }
+    }
+
+    private func toolStep(kind: ToolKind, locations: [ItemBody.ToolCall.Location], contents: [ToolContent] = [])
+        -> TimelineToolCall
+    {
+        let call = ItemBody.ToolCall(
+            callID: "call", name: "tool", kind: kind, title: "Tool", status: .completed, locations: locations,
+            content: contents)
+        let item = Item(
+            id: "t", turn: "turn", pos: 1, rev: 2, actor: .init(kind: .tool),
+            createdAt: .init(rawValue: "2026-01-01T00:00:00Z"), final: true, fallback: "Tool",
+            body: .toolCall(call), source: .init(decoder: "mock", decoderVersion: "1", channel: "transcript"))
+        return SessionProjector.projectToolCall(
+            item: item, call: call, waiting: false, streamed: nil, sessionTitles: [:])
+    }
+
+    @Test func readsAndWritesLinkTheirFileUnlessTheirDiffAlreadyDoes() async throws {
+        let read = toolStep(kind: .read, locations: [.init(path: .init(path: "src/retry.ts"), line: 12)])
+        #expect(read.location == TimelineFileLocation(path: "src/retry.ts", line: 12))
+        let edit = toolStep(
+            kind: .edit, locations: [.init(path: .init(path: "a.swift"))],
+            contents: [
+                .diff(.init(path: .init(path: "a.swift"), change: .modify, oldText: .init(text: "x\n", bytes: 2)))
+            ])
+        #expect(edit.location == nil)
+        #expect(toolStep(kind: .execute, locations: [.init(path: .init(path: "a.swift"))]).location == nil)
+        let h = try await MenuHarness.connected()
+        #expect(h.detail.toolFile("/etc/hosts", line: 3) == SessionFileLink(remotePath: "/etc/hosts", line: 3))
+        #expect(h.detail.toolFile("", line: nil) == nil)
     }
 
     @Test func truncatedToolDiffLoadsItsOwnBlockWithLineNumbers() async throws {

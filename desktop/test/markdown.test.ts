@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { closeOpen, fileLink, headings, isFilePath, parse, sessionFile, tableOfContents } from "../src/renderer/src/md/dialect";
+import { closeOpen, headings, parse, tableOfContents } from "../src/renderer/src/md/dialect";
 
 // The desktop Markdown dialect combines CommonMark, GFM and CJK emphasis rules.
 
@@ -30,19 +30,4 @@ describe("the agent's Markdown", () => {
     expect(closeOpen("text\n\n```ts\nconst x")).toBe("text\n\n```ts\nconst x\n```");
     expect(closeOpen("```\ndone\n```")).toBe("```\ndone\n```");
   });
-
-  test("file paths are told from other code", () => {
-    for (const path of ["src/export/csv.ts", "docs/export.md", "/tmp/events.csv", "./a/b.json", "src/x.ts:42"]) expect(isFilePath(path)).toBe(true);
-    for (const code of ["export.progress", "created_at, id", "pageSize", "bun run export"]) expect(isFilePath(code)).toBe(false);
-  });
-});
-
-test("session files are decoded without treating arbitrary URLs or paths as local files on this Mac", () => {
-  expect(fileLink("file:///home/user/a%20b.md#L3")).toBe("/home/user/a b.md#L3");
-  expect(fileLink("file:///tmp/README")).toBe("/tmp/README");
-  for (const unsafe of ["file://another/etc/passwd", "file:////other/file.ts", "file:///bad%00input", "file:///wrong%u", "https://example.org/file.ts", "//remote/name.txt", "javascript:alert(1)"])
-    expect(fileLink(unsafe)).toBeUndefined();
-  expect(sessionFile("/home/user/a b.md#L3", undefined)).toBe("/home/user/a b.md");
-  expect(sessionFile("src/help.ts:14", "/work/")).toBe("/work/src/help.ts");
-  expect(sessionFile("../secret", "/work")).toBeUndefined();
 });

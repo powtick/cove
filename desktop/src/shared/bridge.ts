@@ -96,6 +96,35 @@ export interface DownloadInput {
   source?: "workspace" | undefined;
 }
 
+/** A file to hand to this computer: what to download, under which name, how big (for the progress and the check). */
+export interface HandOff extends DownloadInput {
+  name: string;
+  size: number;
+  /** Names the transfer for its progress and for cancelling it (`cancelFile`). */
+  task?: string | undefined;
+}
+
+/** An app on this Mac that takes a file: its bundle path (the id when opening), its name and icon as Launch Services give them. */
+export interface AppChoice {
+  readonly path: string;
+  readonly name: string;
+  readonly icon: string | null;
+}
+
+/** What this Mac says about a kind of file (design/files.md §8): its kind's name and icon, its default app and the others. */
+export interface FileApps {
+  readonly kind: string | null;
+  readonly icon: string | null;
+  readonly default: AppChoice | null;
+  readonly others: readonly AppChoice[];
+}
+
+/**
+ * The most `downloadFile` reads into memory (an attachment drawn in the window); anything bigger goes through
+ * `saveFile`, `openFile` or `previewFile`, which stream to disk.
+ */
+export const MEMORY_DOWNLOAD_BYTES = 64 * 1024 * 1024;
+
 /** Bytes received from the domain. */
 export interface DownloadedFile {
   readonly bytes: Uint8Array;
@@ -124,9 +153,22 @@ export interface HubBridge {
   uploadFile(input: { hub_id: string; name: string; mime: string; bytes: Uint8Array }, progress?: (offset: number) => void): Promise<HubResult<UploadedFile>>;
   /** Downloads an attachment via GET /files/{ref} using the domain's sealed credential and pinned TLS socket. */
   downloadFile(input: DownloadInput): Promise<HubResult<DownloadedFile>>;
-  /** Save a staged workspace file. Only the main process sees the destination. */
-  saveWorkspaceFile(input: { hub_id: string; ref: string; name: string; size: number }): Promise<HubResult<boolean>>;
-  previewFile(input: DownloadInput & { name: string }): Promise<HubResult<boolean>>;
+  /**
+   * Saves a copy of an attachment or a staged workspace file where the system save panel says, streamed to disk.
+   * Only the main process sees the destination. False: the panel was cancelled.
+   */
+  saveFile(input: HandOff, progress?: (received: number) => void): Promise<HubResult<boolean>>;
+  /** Shows a temporary copy in Quick Look, streamed to disk like a saved one (any size); false when it can't be shown. */
+  previewFile(input: HandOff, progress?: (received: number) => void): Promise<HubResult<boolean>>;
+  /** The apps this Mac offers for a file of this name (null: none could be asked, or not a Mac). */
+  fileApps(name: string): Promise<FileApps | null>;
+  /**
+   * Hands a private copy to `app` (a path `fileApps` listed) or, null, the default app. False: not opened (a program
+   * or script, an app not listed, an HTML file whose warning was declined).
+   */
+  openFile(input: HandOff & { app: string | null }, progress?: (received: number) => void): Promise<HubResult<boolean>>;
+  /** Stops the transfer named `task` (`saveFile`, `openFile`); it then fails. */
+  cancelFile(task: string): void;
   /** Keeps a connection to the hub, reconnecting until close. */
   open(hubId: string): void;
   close(hubId: string): void;
@@ -236,8 +278,12 @@ export const CHANNEL = {
   hubLeave: "cove:hub-leave",
   hubUploadFile: "cove:hub-upload-file",
   hubUploadProgress: "cove:hub-upload-progress",
-  hubSaveWorkspaceFile: "cove:hub-save-workspace-file",
+  hubSaveFile: "cove:hub-save-file",
   hubPreviewFile: "cove:hub-preview-file",
+  hubFileApps: "cove:hub-file-apps",
+  hubOpenFile: "cove:hub-open-file",
+  hubFileProgress: "cove:hub-file-progress",
+  hubFileCancel: "cove:hub-file-cancel",
   hubDownloadFile: "cove:hub-download-file",
   hubOpen: "cove:hub-open",
   hubClose: "cove:hub-close",

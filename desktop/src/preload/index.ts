@@ -3,6 +3,21 @@ import { type Bridge, CHANNEL, type HubBridge, type LinkState, type NoticeTarget
 import { runDetached } from "../shared/detached";
 import type { IdleSample } from "../shared/presence";
 
+/** A transfer with its progress: the main process names it by `task` in each progress message. */
+async function withProgress<T>(channel: string, input: { task?: string | undefined }, progress?: (received: number) => void): Promise<T> {
+  const task = input.task;
+  if (!progress || !task) return ipcRenderer.invoke(channel, input);
+  const listener = (_event: IpcRendererEvent, id: string, received: number) => {
+    if (id === task) progress(received);
+  };
+  ipcRenderer.on(CHANNEL.hubFileProgress, listener);
+  try {
+    return await ipcRenderer.invoke(channel, input);
+  } finally {
+    ipcRenderer.off(CHANNEL.hubFileProgress, listener);
+  }
+}
+
 // The domains and their connections. Credentials stay in the main process; nothing here reads one.
 const hub: HubBridge = {
   list: () => ipcRenderer.invoke(CHANNEL.hubList),
@@ -21,8 +36,11 @@ const hub: HubBridge = {
       ipcRenderer.off(CHANNEL.hubUploadProgress, listener);
     }
   },
-  saveWorkspaceFile: (input) => ipcRenderer.invoke(CHANNEL.hubSaveWorkspaceFile, input),
-  previewFile: (input) => ipcRenderer.invoke(CHANNEL.hubPreviewFile, input),
+  saveFile: (input, progress) => withProgress(CHANNEL.hubSaveFile, input, progress),
+  previewFile: (input, progress) => withProgress(CHANNEL.hubPreviewFile, input, progress),
+  fileApps: (name) => ipcRenderer.invoke(CHANNEL.hubFileApps, name),
+  openFile: (input, progress) => withProgress(CHANNEL.hubOpenFile, input, progress),
+  cancelFile: (task) => ipcRenderer.send(CHANNEL.hubFileCancel, task),
   downloadFile: (input) => ipcRenderer.invoke(CHANNEL.hubDownloadFile, input),
   open: (hubId) => ipcRenderer.send(CHANNEL.hubOpen, hubId),
   close: (hubId) => ipcRenderer.send(CHANNEL.hubClose, hubId),

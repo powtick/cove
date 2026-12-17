@@ -81,8 +81,10 @@ public enum MarkdownOutline {
     ///   which Chinese replies hit all the time, so that punctuation moves just outside the markers;
     /// - while the reply is still streaming, a code fence it has opened but not closed yet is closed, so the
     ///   unfinished block is drawn as code and never flashes as plain text.
-    public static func displaySource(_ source: String, streaming: Bool, filesEnabled: Bool = true) -> String {
-        var text = rewriteOutsideCode(source, filesEnabled: filesEnabled)
+    public static func displaySource(
+        _ source: String, streaming: Bool, filesEnabled: Bool = true, document: Bool = false
+    ) -> String {
+        var text = rewriteOutsideCode(source, filesEnabled: filesEnabled, document: document)
         if streaming, let fence = openFence(text) {
             if !text.hasSuffix("\n") { text += "\n" }
             text += fence
@@ -173,7 +175,7 @@ public enum MarkdownOutline {
     ]
 
     /// Images and emphasis, line by line, leaving fenced code alone.
-    private static func rewriteOutsideCode(_ source: String, filesEnabled: Bool) -> String {
+    private static func rewriteOutsideCode(_ source: String, filesEnabled: Bool, document: Bool) -> String {
         guard source.contains("![") || source.contains("**") || source.contains("`") || source.contains("](") else {
             return source
         }
@@ -182,7 +184,8 @@ public enum MarkdownOutline {
             out.append(
                 inFence
                     ? line
-                    : strongNextToPunctuation(in: rewriteFiles(in: rewriteImages(in: line), enabled: filesEnabled)))
+                    : strongNextToPunctuation(
+                        in: rewriteFiles(in: rewriteImages(in: line), enabled: filesEnabled, document: document)))
         }
         return out.joined(separator: "\n")
     }
@@ -242,34 +245,40 @@ public enum MarkdownOutline {
     // MARK: - Images
 
     private static let imagePattern = try? NSRegularExpression(
-        pattern: #"!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)"#)
+        pattern: #"!\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\s*\)"#)
 
-    private static let linkPattern = try? NSRegularExpression(pattern: #"\[[^\]]*\]\(\s*<?([^\s)>]+)>?\s*\)"#)
+    private static func pictureURL(_ match: NSTextCheckingResult, in line: NSString) -> String {
+        let angled = match.range(at: 2)
+        return line.substring(with: angled.location == NSNotFound ? match.range(at: 3) : angled)
+    }
 
-    private static func rewriteFiles(in line: String, enabled: Bool) -> String {
-        guard line.contains("/"), !line.hasPrefix("    "), !line.hasPrefix("\t"), let pattern = linkPattern
+    private static let linkPattern = try? NSRegularExpression(
+        pattern: #"(?<!!)\[([^\]]*)\]\(\s*(?:<([^>]+)>|([^\s)]+))\s*\)"#)
+
+    /// File links as text links (design/files.md §6): a Markdown link to a file keeps its words, an inline code span
+    /// that is a path on its own keeps its code type; both link to `cove-file:` with the link as written. Without
+    /// files (the device out of reach) they stay plain words. Code blocks and indented code are never touched.
+    private static func rewriteFiles(in line: String, enabled: Bool, document: Bool) -> String {
+        guard line.contains("`") || line.contains("]("), !line.hasPrefix("    "), !line.hasPrefix("\t"),
+            let pattern = linkPattern
         else { return line }
         let spans = codeSpans(in: line)
         let source = line as NSString
         let links = pattern.matches(in: line, range: NSRange(location: 0, length: source.length))
         var replacements: [(NSRange, String)] = []
-        func chip(_ name: String, _ target: String) -> String {
-            let label = name.replacingOccurrences(of: "`", with: "ʼ")
-            return enabled ? "[`\(label)`](<\(target)>)" : "`\(label)`"
-        }
         for link in links where !spans.contains(where: { NSLocationInRange(link.range.location, $0) }) {
-            let target = source.substring(with: link.range(at: 1))
-            if let token = SessionFileLink.pathToken(target) {
-                replacements.append((link.range, chip(SessionPath.name(token.path), target)))
-            } else if let url = URL(string: target), let file = SessionFileLink(url) {
-                replacements.append((link.range, chip(file.name, url.absoluteString)))
-            }
+            let angled = link.range(at: 2)
+            let target = source.substring(with: angled.location != NSNotFound ? angled : link.range(at: 3))
+            guard let file = FileLinks.hrefPath(target) else { continue }
+            let title = source.substring(with: link.range(at: 1))
+            let active = file.hasPrefix("#") ? document : enabled
+            replacements.append((link.range, active ? "[\(title)](\(SessionFileLink.url(carrying: file)))" : title))
         }
-        for span in spans where !links.contains(where: { NSIntersectionRange($0.range, span).length > 0 }) {
-            let target = source.substring(with: span).trimmingCharacters(in: CharacterSet(charactersIn: "`"))
-            if let token = SessionFileLink.pathToken(target) {
-                replacements.append((span, chip(SessionPath.name(token.path), target)))
-            }
+        for span in spans where enabled && !links.contains(where: { NSIntersectionRange($0.range, span).length > 0 }) {
+            let code = source.substring(with: span)
+            let inner = code.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
+            guard let file = FileLinks.codePath(inner) else { continue }
+            replacements.append((span, "[\(code)](\(SessionFileLink.url(carrying: file)))"))
         }
         guard !replacements.isEmpty else { return line }
         let result = NSMutableString(string: line)
@@ -288,12 +297,13 @@ public enum MarkdownOutline {
         for match in pattern.matches(in: line, range: NSRange(location: 0, length: ns.length)) {
             let range = match.range
             guard !spans.contains(where: { NSIntersectionRange($0, range).length > 0 }) else { continue }
-            let url = ns.substring(with: match.range(at: 2))
+            let url = pictureURL(match, in: ns)
             let isData = url.lowercased().hasPrefix("data:")
             guard !isData || dataImage(url) == nil else { continue }
             let alt = ns.substring(with: match.range(at: 1)).trimmingCharacters(in: .whitespaces)
             result += ns.substring(with: NSRange(location: cursor, length: range.location - cursor))
-            result += isData ? alt : "[\(alt.isEmpty ? url : alt)](\(url))"
+            let target = url.contains(" ") ? "<\(url)>" : url
+            result += isData ? alt : "[\(alt.isEmpty ? url : alt)](\(target))"
             cursor = range.location + range.length
         }
         result += ns.substring(from: cursor)
@@ -337,6 +347,71 @@ public enum MarkdownOutline {
 }
 
 extension MarkdownOutline {
+    /// The most pictures one document reads from beside it.
+    public static let maxDocumentPictures = 24
+
+    /// A document's pictures beside it (`![…](../img/a.png)`), outside code, each once, at most
+    /// ``maxDocumentPictures``: what the file page reads from the device before drawing it.
+    public static func relativePictures(_ source: String) -> (urls: [String], skipped: Bool) {
+        var found: [String] = []
+        forEachLine(source) { line, inFence in
+            guard !inFence, line.contains("!["), let pattern = imagePattern else { return }
+            let spans = codeSpans(in: line)
+            let ns = line as NSString
+            for match in pattern.matches(in: line, range: NSRange(location: 0, length: ns.length))
+            where !spans.contains(where: { NSIntersectionRange($0, match.range).length > 0 }) {
+                let url = pictureURL(match, in: ns)
+                if found.count > maxDocumentPictures { return }
+                if FileLinks.resourcePath(url) != nil, !found.contains(url) {
+                    found.append(url)
+                }
+            }
+        }
+        return (Array(found.prefix(maxDocumentPictures)), found.count > maxDocumentPictures)
+    }
+
+    /// The document with each picture in `data` (by its URL as written) drawn from that `data:` URL instead.
+    public static func replacingPictures(
+        _ source: String, with data: [String: String], limit: Int = FileFormats.resourceTotalBytes
+    ) -> (source: String, skipped: Bool) {
+        guard !data.isEmpty, let pattern = imagePattern else { return (source, false) }
+        var remaining = limit
+        var skipped = false
+        let sizes = data.mapValues(pictureBytes)
+        var out: [String] = []
+        forEachLine(source) { line, inFence in
+            guard !inFence, line.contains("![") else { return out.append(line) }
+            let ns = line as NSString
+            let result = NSMutableString(string: line)
+            let spans = codeSpans(in: line)
+            var offset = 0
+            for match in pattern.matches(in: line, range: NSRange(location: 0, length: ns.length))
+            where !spans.contains(where: { NSIntersectionRange($0, match.range).length > 0 }) {
+                let url = pictureURL(match, in: ns)
+                guard let picture = data[url], let size = sizes[url] else { continue }
+                guard size <= remaining else {
+                    skipped = true
+                    continue
+                }
+                remaining -= size
+                let alt = ns.substring(with: match.range(at: 1))
+                let replacement = "![\(alt)](\(picture))"
+                let range = NSRange(location: match.range.location + offset, length: match.range.length)
+                result.replaceCharacters(in: range, with: replacement)
+                offset += replacement.utf16.count - match.range.length
+            }
+            out.append(result as String)
+        }
+        return (out.joined(separator: "\n"), skipped)
+    }
+
+    /// Raw image bytes without decoding a second copy of a base64 data URL.
+    public static func pictureBytes(_ data: String) -> Int {
+        guard let comma = data.firstIndex(of: ","), data[..<comma].hasSuffix(";base64") else { return data.utf8.count }
+        let padding = data.hasSuffix("==") ? 2 : (data.hasSuffix("=") ? 1 : 0)
+        return max(0, data[data.index(after: comma)...].utf8.count * 3 / 4 - padding)
+    }
+
     static let maxHighlightBytes = 16 * 1024
 
     /// Highlight only complete, named fences. Bound the main-actor HTML import even for generated or minified files.
@@ -344,6 +419,10 @@ extension MarkdownOutline {
         guard !streaming, !code.isEmpty, code.utf8.count <= maxHighlightBytes,
             let alias = language?.split(whereSeparator: \.isWhitespace).first?.lowercased()
         else { return nil }
-        return ["shellscript": "bash", "tsx": "typescript", "jsx": "javascript"][alias] ?? alias
+        // The file page's language keys (`FileKind`) and fence names, as the highlighter knows them.
+        return [
+            "shellscript": "bash", "shell": "bash", "tsx": "typescript", "jsx": "javascript", "html": "xml",
+            "vue": "xml", "toml": "ini",
+        ][alias] ?? alias
     }
 }

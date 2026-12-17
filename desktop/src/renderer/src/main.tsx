@@ -19,7 +19,7 @@ import { useNotifyPrefsState } from "./data/settings-web";
 import { dropDrafts } from "./detail/drafts";
 import { useExtras } from "./detail/extras";
 import { dropReadingPlaces } from "./detail/reading";
-import { changedOnDisk, useFiles } from "./files/store";
+import { changedOnDisk, openLink, useFiles } from "./files/store";
 import { navigation } from "./navigation";
 import { currentPlatform, inElectron } from "./platform";
 import { previewUpdate } from "./platform/browser";
@@ -56,6 +56,8 @@ if (!inElectron) {
       },
       settleInterrupt: (id: string, result: "interrupted" | "unknown") => useExtras.getState().settleInterrupt(id, result),
       files: () => useFiles.getState(),
+      // A file link followed in a session, as a reply's or a tool row's (files.md §6).
+      openLink: (id: string, link: string) => openLink(id, link),
       // A file changed on its device by something else (the agent): files.md §2“Changed on disk”.
       changeOnDisk: (machine: string, path: string, text: string[]) => changedOnDisk(machine, path, text),
       update: previewUpdate,

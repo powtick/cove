@@ -1,50 +1,43 @@
 import Foundation
 
-/// A Markdown destination on the remote session's device. Never resolve this path on the phone.
+/// A file on the remote session's device, named by a link in a reply or a document (design/files.md §6). Never
+/// resolve this path on the phone.
 public struct SessionFileLink: Hashable, Sendable {
     public let path: String
     public let line: Int?
+    /// A heading in a Markdown document (`guide.md#install`): its preview opens there.
+    public let anchor: String?
     public var name: String { (path as NSString).lastPathComponent }
 
-    public init(remotePath: String) {
+    public init(remotePath: String, line: Int? = nil) {
         path = remotePath
-        line = nil
+        self.line = line.flatMap { $0 > 0 ? $0 : nil }
+        anchor = nil
     }
 
-    /// The same narrow path grammar used for inline code and relative destinations on desktop.
-    static func pathToken(_ value: String) -> (path: String, line: Int?)? {
-        guard
-            let token = value.wholeMatch(
-                of: #/((?:~|\.{1,2})?\/?(?:[a-zA-Z0-9_@.-]+\/)+[a-zA-Z0-9_@.-]+\.[a-zA-Z0-9]+)(?::([0-9]+))?/#)
+    /// The file `link` (from ``FileLinks/codePath(_:)`` or ``FileLinks/hrefPath(_:)``) names, from `base` (a
+    /// document's folder) or the session folder `root`, or `~/` in `home`; nil for none (a heading alone included).
+    public init?(link: String, root: String?, home: String? = nil, base: String? = nil) {
+        guard let target = FileLinks.linkedFile(link, root: root, home: home, base: base), !target.path.isEmpty
         else { return nil }
-        let line = token.2.flatMap { Int($0) }
-        return (String(token.1), line.flatMap { $0 > 0 ? $0 : nil })
+        path = target.path
+        line = target.line > 0 ? target.line : nil
+        anchor = target.anchor
     }
 
-    public init?(_ url: URL, root: String? = nil, home: String? = nil) {
-        if url.scheme == nil {
-            guard let token = Self.pathToken(url.relativeString) else { return nil }
-            line = token.line
-            if token.path.hasPrefix("/") {
-                path = token.path
-            } else {
-                let fromHome = token.path.hasPrefix("~/")
-                guard let base = fromHome ? home : root else { return nil }
-                let relative = fromHome || token.path.hasPrefix("./") ? String(token.path.dropFirst(2)) : token.path
-                path = (base.hasSuffix("/") ? base : base + "/") + relative
-            }
-            return
-        }
-        guard url.absoluteString.hasPrefix("file:///"), url.host?.isEmpty != false,
-            url.query == nil, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-            let path = parts.percentEncodedPath.removingPercentEncoding, path.hasPrefix("/"),
-            !path.hasPrefix("//"), !path.hasSuffix("/"), !path.contains("\\"),
-            !path.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains)
-        else { return nil }
-        self.path = path
-        let fragment = (url.fragment ?? "").drop(while: { $0 == "L" })
-        let value = Int(fragment.prefix(while: \.isNumber)) ?? 0
-        line = value > 0 ? value : nil
+    /// The URL a rewritten reply links a file with: the link as written, carried whole (`cove-file:`).
+    public static let scheme = "cove-file"
+
+    /// The link a `cove-file:` URL carries, or nil for any other URL.
+    public static func carried(_ url: URL) -> String? {
+        guard url.scheme == scheme else { return nil }
+        let raw = url.absoluteString.dropFirst(scheme.count + 1)
+        return raw.removingPercentEncoding
+    }
+
+    /// A `cove-file:` URL carrying `link`.
+    public static func url(carrying link: String) -> String {
+        "\(scheme):" + (link.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
     }
 }
 
@@ -72,7 +65,35 @@ public struct SessionFileText: Sendable {
     }
 }
 
+/// What a document reads from beside it (design/files.md §7): a style sheet's text, or a picture as data.
+public enum RelatedFileKind: Sendable {
+    case text, picture
+}
+
 extension SessionDetailModel {
+    /// The most one file beside a document may weigh.
+    public static let relatedMaxBytes = 8 * 1024 * 1024
+
+    /// A file a document uses (a Markdown picture, an HTML page's picture or style sheet), named by `url` relative to
+    /// the document's folder `base`: read with the session's own file operations, inside the session folder only,
+    /// never from the network. A picture comes back as a `data:` URL, a style sheet as text; nil for anything else.
+    public func relatedFile(_ url: String, base: String, as kind: RelatedFileKind) async -> String? {
+        guard filesOnline, !Task.isCancelled, let path = FileLinks.linkedResource(url, root: fileRoot, base: base),
+            let fileTransfer, let ctx = try? await client.fileTransferContext(),
+            let download = try? await client.call(
+                CoveOps.fsDownload, FsDownloadParams(session: sessionID, path: path)),
+            download.size <= Self.relatedMaxBytes, kind == .text || download.mime.hasPrefix("image/"),
+            let file = try? await fileTransfer.downloadSessionFile(
+                download: download.download, address: ctx.address, bearerToken: ctx.bearerToken,
+                pinnedFingerprint: ctx.fingerprint),
+            file.data.count == download.size
+        else { return nil }
+        switch kind {
+        case .text: return String(data: file.data, encoding: .utf8)
+        case .picture: return "data:\(download.mime);base64,\(file.data.base64EncodedString())"
+        }
+    }
+
     func downloadFile(_ link: SessionFileLink) async throws -> AttachmentPreviewFile {
         guard let fileTransfer, let ctx = try await client.fileTransferContext() else {
             throw FileTransferError.noAddresses
@@ -88,6 +109,17 @@ extension SessionDetailModel {
 }
 
 extension SessionDetailModel {
+    /// The file a tool row names (a read's or write's file, a search hit, a diff's file), at its line: as written
+    /// when absolute, else from the session folder. Nil while files are out of reach.
+    public func toolFile(_ path: String, line: Int?) -> SessionFileLink? {
+        guard filesOnline, !path.isEmpty else { return nil }
+        if path.hasPrefix("/") { return SessionFileLink(remotePath: path, line: line) }
+        guard let target = FileLinks.linkedFile(path, root: fileRoot, home: nil), !target.path.isEmpty else {
+            return nil
+        }
+        return SessionFileLink(remotePath: target.path, line: line)
+    }
+
     public var fileRoot: String? {
         let session = domainModel.sessions[sessionID]
         if let path = session?.worktree?.path ?? header.worktreePath { return path }

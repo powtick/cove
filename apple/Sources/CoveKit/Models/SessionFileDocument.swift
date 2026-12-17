@@ -68,7 +68,8 @@ public final class SessionFileDocument {
     public private(set) var preview: AttachmentPreviewFile?
     public private(set) var loading = false
     public private(set) var saving = false
-    public private(set) var downloading = false
+    private var transfer: Task<AttachmentPreviewFile?, Never>?
+    public var downloading: Bool { transfer != nil }
     public private(set) var editing = false
     public private(set) var failure: Failure?
     public private(set) var conflictVersion: String?
@@ -149,7 +150,7 @@ public final class SessionFileDocument {
             let page = try await read(at: 0)
             guard generation == request, session.filesOnline, !Task.isCancelled else { return }
             if page.binary {
-                if version != page.version { preview = nil }
+                if version != page.version { invalidateDownload() }
                 binarySize = page.totalBytes
                 text = nil
                 original = nil
@@ -160,7 +161,7 @@ public final class SessionFileDocument {
                     page.contentBase64, eof: page.eof, editable: page.editable)
                 guard generation == request, session.filesOnline, !Task.isCancelled else { return }
                 binarySize = nil
-                preview = nil
+                invalidateDownload()
                 text = chunk.text
                 loadedBytes = page.contentBase64.count
                 suffix = chunk.suffix
@@ -207,22 +208,33 @@ public final class SessionFileDocument {
         }
     }
 
+    private func invalidateDownload() {
+        transfer?.cancel()
+        transfer = nil
+        preview = nil
+    }
+
+    /// Quick Look, Open and Share can join a preview already in flight. Cancelling one consumer
+    /// leaves the others alone. Text hand-offs always ask for the complete saved copy, never a draft.
     public func download() async -> AttachmentPreviewFile? {
-        guard session.filesOnline, binarySize != nil, !downloading else { return nil }
+        guard session.filesOnline, binarySize != nil || text != nil, !Task.isCancelled else { return nil }
         if let preview { return preview }
-        downloading = true
-        failure = nil
-        defer { downloading = false }
-        let current = version
-        do {
-            let file = try await session.downloadFile(link)
-            guard current == version, !Task.isCancelled else { return nil }
-            preview = file
-            return file
-        } catch {
-            if current == version, session.filesOnline, !Task.isCancelled { failure = .download }
-            return nil
+        let pending: Task<AttachmentPreviewFile?, Never>
+        if let transfer {
+            pending = transfer
+        } else {
+            if failure == .download { failure = nil }
+            pending = Task { [session, link] in try? await session.downloadFile(link) }
+            transfer = pending
         }
+        let copy = await pending.value
+        if transfer == pending { transfer = nil }
+        guard !pending.isCancelled, !Task.isCancelled, session.filesOnline else { return nil }
+        if binarySize != nil {
+            preview = copy
+            if copy == nil { failure = .download }
+        }
+        return copy
     }
 
     public func refreshDiff() async {
@@ -273,6 +285,7 @@ public final class SessionFileDocument {
                         text: source, baseVersion: base))
                 generation += 1
                 if path != link.path { link = SessionFileLink(remotePath: path) }
+                invalidateDownload()
                 version = result.version
                 text = SessionFileText(source)
                 original = source

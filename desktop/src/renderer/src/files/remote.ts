@@ -242,7 +242,7 @@ class ActivePanel {
     );
   }
 
-  async open(path: string, at?: number) {
+  async open(path: string, at?: number, anchor?: string) {
     const prev = panelOf(this.id)?.file;
     const request = ++this.#read;
     const current = () => {
@@ -267,6 +267,10 @@ class ActivePanel {
         more: result.page?.next,
         ...(result.binary ? { binary: result.binary } : {}),
         ...(at ? { at } : {}),
+        ...(anchor ? { anchor } : {}),
+        // Reading the same file again keeps how it is looked at.
+        ...(prev?.path === path && prev.mode ? { mode: prev.mode } : {}),
+        ...(prev?.path === path && prev.language !== undefined ? { language: prev.language } : {}),
       };
       setPanel(this.id, { file, cursor: path, error: null });
       if (!file.binary) this.#compare(file);

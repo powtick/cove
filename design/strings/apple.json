@@ -627,5 +627,31 @@
   "Or write your own": { "from": "card.writeOwn" },
   "This turn failed": { "from": "errors.turnFailed" },
   "This turn failed: %@": "本轮执行失败：%@",
-  "Couldn't continue: the process quit unexpectedly": { "from": "notify.agentExited" }
+  "Couldn't continue: the process quit unexpectedly": { "from": "notify.agentExited" },
+  "Show %lld more rows": { "from": "files.moreRows", "args": ["n"] },
+  "The first %lld rows": { "from": "files.firstRows", "args": ["n"] },
+  "%lld items": { "from": "files.jsonItems", "args": ["n"] },
+  "Source": { "from": "files.source" },
+  "Language": { "from": "files.language" },
+  "Plain Text": { "from": "files.plainText" },
+  "Quick Look": { "from": "files.quickLook" },
+  "Open": { "from": "files.open" },
+  "This preview doesn’t run scripts or load anything from the network.": { "from": "files.pageTrimmed" },
+  "This file isn’t valid JSON.": { "from": "files.notJson" },
+  "Show Source": { "from": "files.showSource" },
+  "Couldn’t open this file.": { "from": "files.openFailed" },
+  "You can still look at it with Quick Look.": { "from": "files.notOpenedAlternative" },
+  "Some pictures or styles beside it were too many or too large to show here.": { "from": "files.resourcesSkipped" },
+  "Programs, installers and scripts aren’t opened from Cove.": { "from": "files.notOpened" },
+  "Attachment": { "from": "files.attachment" },
+  "More": { "from": "files.more" },
+  "Couldn’t show this page.": { "from": "files.pageFailed" },
+  "Couldn’t draw this diagram.": { "from": "files.diagramFailed" },
+  "Quick Look can’t show this file.": { "from": "files.cannotLook" },
+  "No app on this iPhone can open this file.": { "from": "files.noApp" },
+  "Open “%@” in another app?": { "from": "files.openPageTitle", "args": ["name"] },
+  "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run in the other app, and whatever it loads is requested from this iPhone.": {
+    "from": "files.openPagePhone"
+  },
+  "Downloading…": { "from": "files.downloading" }
 }

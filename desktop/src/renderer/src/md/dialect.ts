@@ -1,4 +1,3 @@
-import { linkedFile } from "@design/fixtures/files.js";
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
@@ -67,11 +66,6 @@ export function closeOpen(markdown: string): string {
   return fences % 2 === 1 ? `${markdown}\n\`\`\`` : markdown;
 }
 
-/** A file path written in a reply (`src/export/csv.ts`, `/tmp/events.csv`): drawn as a file, not as code. */
-export function isFilePath(text: string): boolean {
-  return /^(?:~|\.{1,2})?\/?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]+(?::\d+)?$/.test(text);
-}
-
 /** The language a code fence names, as shiki knows it; unknown names stay plain text. */
 export const LANGUAGES: Record<string, string> = {
   ts: "typescript",
@@ -102,23 +96,3 @@ export const LANGUAGES: Record<string, string> = {
   md: "markdown",
   markdown: "markdown",
 };
-
-/** ABP links refer to the session host. No authorities, network paths or other URI schemes. */
-export function fileLink(href: string): string | undefined {
-  const uri = /^file:\/\/\/(?!\/)/i.test(href);
-  if (!uri && !isFilePath(href)) return undefined;
-  try {
-    const parts = uri ? new URL(href) : undefined;
-    if (parts && (parts.host || parts.search)) return undefined;
-    const path = decodeURIComponent(parts?.pathname ?? href);
-    if (!path || path.startsWith("//") || path.includes("\\") || path.includes("\0")) return undefined;
-    return path + (parts?.hash ?? "");
-  } catch {
-    return undefined;
-  }
-}
-
-/** A display path for a file chip, without its line anchor. */
-export function sessionFile(path: string, cwd: string | undefined): string | undefined {
-  return linkedFile(path, cwd, cwd)?.path;
-}
