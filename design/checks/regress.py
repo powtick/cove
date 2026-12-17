@@ -1677,10 +1677,10 @@ async def desktop(browser, base: str) -> None:
     await opened("s12")
     kinds["write"] = await expand("s12/0/0")
     # Chromium inserts a newline in innerText between the two inline pieces of a MiddleText path.
-    write_title = pg.locator("[data-detail='s12/0/0'] [title='docs/guide/02-sync.md']")
+    write_title = pg.locator("[data-detail='s12/0/0'] a[data-file='docs/guide/02-sync.md']")
     write_path = await write_title.count() == 1 and await write_title.evaluate("""el => {
-        const [head, tail] = el.children;
-        return el.textContent === el.title && head?.offsetWidth > 0 && tail?.offsetWidth > 0 &&
+        const [head, tail] = el.firstElementChild.children;
+        return el.textContent === el.title && el.title === el.dataset.file && head?.offsetWidth > 0 && tail?.offsetWidth > 0 &&
             head.getBoundingClientRect().top === tail.getBoundingClientRect().top;
     }""")
     await opened("s07")
@@ -2248,7 +2248,9 @@ async def desktop(browser, base: str) -> None:
     await pg.locator(".bottom-area textarea").press("Enter")
     await settled(pg)
     last = pg.locator("main [data-turn]").last
-    sent = (await last.locator(".relative[title='shot.png']").inner_text(), await last.locator(".relative[title='keep.png'] img").count(), await last.locator(".relative[title='remove.png']").count())
+    sent_file = last.locator("[data-attachment-rows] [data-attachment='shot.png'][data-as=file]")
+    sent = (await sent_file.inner_text(), await last.locator("[data-attachment='keep.png'][data-as=image] img").count(),
+            await last.locator("[data-attachment='remove.png']").count())
     ok("D96 a click shows the large image, right-click sends as file or image, or removes; sending keeps each choice",
        opened == 1 and choices == [["按文件发送", "移除"], ["按图片发送", "移除"], ["按文件发送", "移除"], ["按文件发送", "移除"]]
        and draft == ("shot.png\n2.0 KB", 0, 0) and sent == ("shot.png\n2.0 KB", 1, 0)
@@ -2972,7 +2974,7 @@ async def desktop(browser, base: str) -> None:
                 await settled(pg)
                 await box.press("Enter")
                 await settled(pg)
-                retried = [a["session"] for a in await log("send")] == [sid] and await pg.locator("main [data-turn] .relative[title='log.txt']").count() == 1
+                retried = [a["session"] for a in await log("send")] == [sid] and await pg.locator("main [data-turn] [data-attachment-rows] [data-attachment='log.txt'][data-as=file]").count() == 1
         upload_checks.append([locked, kept, progress, retried])
     ok("D122 uploading locks Send, Return and Queue, a failure resends from the original block, and success sends only once",
        upload_checks == [[True,True,1,False], [True,True,1,False], [True,True,0,True]], upload_checks)
@@ -2989,7 +2991,7 @@ async def desktop(browser, base: str) -> None:
     await area.locator("textarea").fill("只发文字")
     await area.locator("textarea").press("Enter")
     await settled(pg)
-    after = [await marked.count(), [a["session"] for a in await log("send")], await pg.locator("main [data-turn] :is([title='photo.png'],[title='logs.zip'])").count()]
+    after = [await marked.count(), [a["session"] for a in await log("send")], await pg.locator("main [data-turn] :is([data-attachment='photo.png'],[data-attachment='logs.zip'])").count()]
     ok("D123 oversized images and files are both marked “Too large”, text can be sent alone, the oversized blocks stay in the draft", before == [2,True] and after == [2,["s04"],0], (before, after))
 
     # D124 entering a long conversation from the loading placeholder. Sending a question checks the real bubble position; while reading old messages, outside output and queueing mustn't move the person.
