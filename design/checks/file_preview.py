@@ -128,9 +128,33 @@ async def desktop_open_actions(browser, base):
         assert ops == [ROOT + "/dist/harbor-2.4.0.tgz"], ops
 
 
+async def desktop_attachments(browser, base):
+    async with session(browser, base, sid="s08") as p:
+        turn = p.locator("main [data-turn]").first
+        bubble = await turn.locator(".rounded-bubble").first.bounding_box()
+        picture = await turn.locator('[data-attachment="滚动卡顿.png"]').bounding_box()
+        rows = turn.locator("[data-attachment-rows]")
+        box = await rows.bounding_box()
+        assert picture["y"] + picture["height"] <= bubble["y"] and bubble["y"] + bubble["height"] <= box["y"], (picture, bubble, box)
+        assert await rows.locator("[data-attachment]").evaluate_all("rows => rows.map(r => [r.dataset.attachment, r.dataset.as])") == [["performance-trace.json", "file"]]
+        assert "2.3 MB" in await rows.inner_text()
+    async with session(browser, base, sid="s15") as p:
+        row = p.locator('main [data-letter] [data-attachment="deploy.csv"]')
+        await row.locator('button[title="deploy.csv"]').click()
+        page = p.locator("[data-attachment-page]")
+        await page.locator("[data-file-view=table]").wait_for()
+        assert "附件" in await page.locator("header").inner_text()
+        assert await page.locator(".file-table tbody tr").count() == 1
+        await page.get_by_role("button", name="源码", exact=True).click()
+        assert "service,status" in await page.locator(".cm-content").inner_text()
+        await page.get_by_role("button", name="关闭").click()
+        assert await p.locator("[data-attachment-page]").count() == 0
+
+
 CASES = {
     "D200": ("the file page shows Markdown with its pictures and file links, a CSV table, a JSON tree and a script's language from its first line; Source toggles in place", desktop_views),
     "D201": ("an HTML file is a static page in a frame with no permissions: no script, handler, frame, base, refresh, form target, download or network address survives, and clicks inside lead nowhere", desktop_page),
     "D203": ("a file without a view shows its name, size and the open actions, outlined; Download in the bar stages it once; no Open where no app can be asked", desktop_open_actions),
+    "D204": ("a message's pictures stay above its body and its files come after it as rows; a file's name opens its read-only page with the same views", desktop_attachments),
     "D202": ("a Mermaid file and fence draw in a frame that may run only its own script, reaching nothing; a broken one says so and offers its source", desktop_diagram),
 }

@@ -168,6 +168,7 @@
   --spacing-hero: 64px;
   --spacing-thumb: 48px;
   --spacing-file: 200px;
+  --spacing-file-icon: 32px;
   --spacing-act: 24px;
   --spacing-notice: 360px;
   --spacing-source: 104px;
@@ -397,6 +398,7 @@
   --spacing-hero: 72px;
   --spacing-thumb: 56px;
   --spacing-file: 220px;
+  --spacing-file-icon: 36px;
   --spacing-domain-mark-sm: 24px;
   --spacing-avatar: 28px;
   --spacing-avatar-sm: 28px;

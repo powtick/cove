@@ -15,7 +15,7 @@ import { IconButton } from "../ui/IconButton";
 import { InlineError } from "../ui/InlineError";
 import { Presence } from "../ui/Presence";
 import { useCopied } from "../ui/useCopied";
-import { Attachments } from "./Attachments";
+import { AttachmentRows, Attachments } from "./Attachments";
 import { problemOf } from "./connection";
 import { useExtras } from "./extras";
 
@@ -71,6 +71,7 @@ export function YourMessage({
         </div>
         {turn.text ? unsent && actions ? <UnsentBubble session={session} turn={turn} /> : <div className={BUBBLE}>{turn.text}</div> : turn.attachments && <Attachments items={turn.attachments} />}
       </div>
+      {turn.attachments && <AttachmentRows items={turn.attachments} />}
       <Presence className="error-in max-w-full items-end gap-tight [--error-gap:var(--spacing-tight)]">{unsent && <SendFailure session={session} turn={turn} actions={actions} />}</Presence>
     </div>
   );
@@ -84,6 +85,7 @@ export function FirstMessage({ turn }: { turn: Turn }) {
     <div className="flex flex-col items-end gap-tight">
       {turn.attachments && <Attachments items={turn.attachments} />}
       {turn.text && <div className={`max-w-4/5 ${BUBBLE}`}>{turn.text}</div>}
+      {turn.attachments && <AttachmentRows items={turn.attachments} />}
     </div>
   );
 }

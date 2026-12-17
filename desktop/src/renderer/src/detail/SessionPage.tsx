@@ -7,6 +7,7 @@ import { CurrentWork, type Work } from "../background/state";
 import { useInterrupting } from "../data/interrupts";
 import { live as hubLive } from "../data/live";
 import { readOlder, retrySessionFeed, useHasOlder, useSessionFeed, useTimeline } from "../data/page";
+import { AttachmentPage } from "../files/AttachmentPage";
 import { FilePanel } from "../files/FilePanel";
 import { useT } from "../i18n";
 import { type Attention, attentionOf, canRestoreFiles, type Session } from "../shared";
@@ -384,5 +385,8 @@ function chatLayout(props: Parameters<typeof fullPage>[0] & { work: Work | undef
       interaction={props.timeline?.card}
     />
   );
-  return { panel, page: !wide && (panel || fullPage(props)), mainCard: agent?.request ? undefined : card };
+  // An attachment's file page takes the panel's place the same way (files.md §8).
+  const attachment = reader?.kind === "attachment" && !files ? reader.attachment : undefined;
+  const page = panel || (attachment && <AttachmentPage key={`${attachment.hubId ?? ""}/${attachment.ref ?? attachment.name}`} file={attachment} docked={wide} room={room} />);
+  return { panel: page, page: !wide && (page || fullPage(props)), mainCard: agent?.request ? undefined : card };
 }

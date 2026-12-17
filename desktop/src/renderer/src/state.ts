@@ -1,3 +1,4 @@
+import type { Attachment } from "./conversation";
 import type { Agent, Dataset, Lang, MarkStyle, Fresh as NewWorktree, Phase, Snapshot, Target, Theme } from "./shared";
 import { BREAKPOINT, SIZE } from "./shared";
 
@@ -7,7 +8,7 @@ import { BREAKPOINT, SIZE } from "./shared";
  */
 
 /** The panel on the chat face, replacing the conversation if they cannot fit side by side. */
-export type Reader = { kind: "plan"; id: string; anchor?: string } | { kind: "agent"; id: string; agent: string };
+export type Reader = { kind: "plan"; id: string; anchor?: string } | { kind: "agent"; id: string; agent: string } | { kind: "attachment"; id: string; attachment: Attachment };
 
 /**
  * Where “New Session” was started from (components §11 “Defaults”): a branch row, a project's title, a session's “New Session Here”;

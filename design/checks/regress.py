@@ -2725,29 +2725,33 @@ async def desktop(browser, base: str) -> None:
        and thought[1] == ["已思考 1.2 秒", None, False, -1]
        and await pg.locator("main .thinking").count() == 1, thought)
 
-    # D101 a mail's attachments share the body's indent; previewing images and files before clicking the name.
+    # D101 a mail's pictures sit between its header and body, its files after the body, all at the body's indent; a
+    # picture previews on click, a file's name opens its page beside the conversation (files.md §8).
     await fresh("theme=light")
     await pg.evaluate(f"{st}.openSession('s15')")
     letter = pg.locator("main [data-letter]")
     layout = await letter.evaluate("""e => {
       const thumb = e.querySelector('img')?.getBoundingClientRect();
-      const body = e.lastElementChild;
+      const body = e.querySelector('.text-prose');
+      const rows = e.querySelector('[data-attachment-rows]')?.getBoundingClientRect();
       const text = document.createRange();
       text.selectNodeContents(body);
       const start = text.getBoundingClientRect();
-      return !!thumb && e.firstElementChild.getBoundingClientRect().bottom < thumb.top &&
-        thumb.bottom < start.top && Math.abs(thumb.left - start.left) < 1;
+      return !!thumb && !!rows && e.firstElementChild.getBoundingClientRect().bottom < thumb.top &&
+        thumb.bottom < start.top && start.bottom < rows.top && Math.abs(thumb.left - start.left) < 1 && Math.abs(rows.left - start.left) < 1;
     }""")
     samples = []
     if layout:
-        for name in ("preview.png", "deploy.csv"):
-            await letter.get_by_role("button", name="预览 " + name).click()
-            await still(pg)
-            samples.append(await pg.get_by_role("dialog").inner_text())
-            await pg.keyboard.press("Escape")
-            await still(pg)
-    ok("D101 thumbnails and files below the mail header are left-aligned, sharing the body's indent, and preview on click",
-       layout and samples[0].strip() == "preview.png" and "preview,ready" in samples[1], (layout, samples))
+        await letter.get_by_role("button", name="预览 preview.png").click()
+        await still(pg)
+        samples.append(await pg.get_by_role("dialog").inner_text())
+        await pg.keyboard.press("Escape")
+        await still(pg)
+        await letter.locator('[data-attachment="deploy.csv"] button[title="deploy.csv"]').click()
+        await still(pg)
+        samples.append(await pg.locator("[data-attachment-page]").inner_text())
+    ok("D101 a mail's pictures sit above its body and its files after it, at the body's indent; a picture previews, a file opens its page",
+       layout and samples[0].strip() == "preview.png" and "deploy.csv" in samples[1] and "preview" in samples[1] and "ready" in samples[1], (layout, samples))
 
     # D102 scrolling a long conversation up, an earlier page loads before reaching the top; after loading the turn just viewed stays in place.
     await fresh()
