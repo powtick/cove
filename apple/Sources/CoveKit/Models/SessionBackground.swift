@@ -196,8 +196,7 @@ public struct SessionBackground: Sendable {
         }
     }
     public struct Notice: Hashable, Sendable {
-        public enum Kind: Hashable, Sendable { case error, request }
-        public let kind: Kind
+        let requestID: String
         public let item: String?
         let occurrence: String
     }
@@ -247,13 +246,8 @@ public struct SessionBackground: Sendable {
     }
 
     private var notices: [Notice] {
-        var values = index.entries.values.filter(\.failed).map {
-            Notice(kind: .error, item: $0.id, occurrence: $0.startedAt?.rawValue ?? $0.id)
-        }
-        if let r = pending {
-            values.append(Notice(kind: .request, item: r.subagent?.id, occurrence: r.occurrence))
-        }
-        return values
+        guard let pending else { return [] }
+        return [Notice(requestID: pending.id, item: pending.subagent?.id, occurrence: pending.occurrence)]
     }
 
     @discardableResult

@@ -49,7 +49,7 @@ export function SystemNotice() {
   if (!session || !(platform.preview || platform.host === "browser")) return null;
 
   const title = t("notify.title", { session: session.title, machine: machine ?? session.machine });
-  const body = banner?.category === "error" ? t("background.wake.taskFailed", { label: banner.label }) : previewBody(transcriptOf(session, lang), STRINGS[lang], t);
+  const body = previewBody(transcriptOf(session, lang), STRINGS[lang], t);
   const mark = icons.marks[session.agent];
   return (
     <a

@@ -245,12 +245,6 @@ export class SessionWork extends BackgroundIndex {
 
   notices() {
     const events = [];
-    for (const e of this.byId.values()) {
-      const key = JSON.stringify(["error", e.id, e.started_at]);
-      if (!e.failed || this.seen.has(key)) continue;
-      this.seen.add(key);
-      events.push({ category: "error", item: e.id, label: e.displayName });
-    }
     const r = this.pending;
     const key = JSON.stringify(["needs_you", r?.id, r?.occurrence]);
     if (r && !this.seen.has(key)) {
