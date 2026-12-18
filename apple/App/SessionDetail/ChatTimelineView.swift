@@ -34,6 +34,8 @@ struct ChatTimelineView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let endID = "timeline-bottom"
+    /// Arrival threshold in points for releasing a one-shot `scrollTo(y:)` point once the scroll view reaches it.
+    private static let pointReleaseTolerance: CGFloat = 1
     @State private var expandedPlanTOCs: Set<String> = []
     @State private var followsLatest = true
     @State private var foldFloor: CGFloat = 0
@@ -199,11 +201,10 @@ struct ChatTimelineView: View {
         } action: { _, hasLayout in
             guard hasLayout, hasRows, !scrollState.didLandInitialBottom else { return }
             scrollState.didLandInitialBottom = true
-            scheduleInitialBottomLanding(hasRows: hasRows)
+            scheduleInitialBottomLanding()
         }
-        // A new scroll view once the history is in: its first layout already holds the turns, so the initial
-        // anchor puts it at the end. Opened over the loading bars instead, it had to jump to an end row the lazy
-        // stack had only estimated, and landed on nothing when the real heights came in shorter.
+        // Rebuild the scroll view once history arrives so it never jumps from the loading bars to an
+        // estimated lazy end row; the first-layout hook above then lands once on the true bottom edge.
         .id(lastRowID == nil)
         .scrollPosition($scrollPosition)
         .onChange(of: hasRows) { _, hasRows in
@@ -212,7 +213,7 @@ struct ChatTimelineView: View {
             scrollPosition = ScrollPosition(idType: String.self)
         }
         .onDisappear {
-            scrollState.cancelTasks()
+            scrollState.resetForDisappear()
         }
         .onChange(of: lastRowID != nil && (model.header.isCached || !model.isSubscribing), initial: true) { _, ready in
             guard ready, !didOpen else { return }
@@ -248,7 +249,7 @@ struct ChatTimelineView: View {
         .environment(
             \.prepareStepToggle,
             PrepareStepToggle { closing in
-                scrollState.cancelInitialLanding()
+                scrollState.cancelTasks()
                 followsLatest = false
                 if scrollPosition.edge != nil {
                     scrollPosition = ScrollPosition(idType: String.self)
@@ -310,12 +311,12 @@ struct ChatTimelineView: View {
             if readingEarlier && foldFloor > 0 {
                 foldFloor = min(foldFloor, max(0, top + viewportHeight - CoveTheme.Space.s1Half))
             }
-            if let restoredTop, abs(top - restoredTop) <= 1 {
+            if let restoredTop, abs(top - restoredTop) <= Self.pointReleaseTolerance {
                 // Release the one-time point. Reapplying it after a live update would count the insets twice.
                 self.restoredTop = nil
                 scrollPosition = ScrollPosition(idType: String.self)
             }
-            if let clampedTop = scrollState.clampedTop, abs(top - clampedTop) <= 1 {
+            if let clampedTop = scrollState.clampedTop, abs(top - clampedTop) <= Self.pointReleaseTolerance {
                 scrollState.clampedTop = nil
                 scrollPosition = ScrollPosition(idType: String.self)
             }
@@ -398,9 +399,9 @@ struct ChatTimelineView: View {
         followsLatest && !scrollState.isInteracting && !isRestoringTarget
     }
 
-    private func scheduleInitialBottomLanding(hasRows: Bool) {
+    private func scheduleInitialBottomLanding() {
         scrollState.cancelInitialLanding()
-        guard hasRows, canAutoLandAtBottom else { return }
+        guard canAutoLandAtBottom else { return }
         scrollState.initialLandingTask = Task { @MainActor in
             await Task.yield()
             guard !Task.isCancelled, canAutoLandAtBottom else { return }
@@ -412,22 +413,26 @@ struct ChatTimelineView: View {
     }
 
     private func handleScrollRecovery(_ action: TimelineScrollRule.Action) {
-        guard action != .none else {
+        guard let recovery = TimelineScrollState.PendingRecovery(action) else {
             scrollState.cancelRecovery()
             return
         }
-        guard !scrollState.didRecoverBlankViewport else { return }
+        if scrollState.didRecoverBlankViewport {
+            guard scrollState.recoveryTask != nil, scrollState.pendingRecovery != recovery else { return }
+            scrollState.recoveryTask?.cancel()
+        }
         scrollState.didRecoverBlankViewport = true
-        scrollState.recoveryTask?.cancel()
+        scrollState.pendingRecovery = recovery
         scrollState.recoveryTask = Task { @MainActor in
             await Task.yield()
-            guard !Task.isCancelled, !scrollState.isInteracting, !isRestoringTarget else {
+            guard !Task.isCancelled else { return }
+            scrollState.recoveryTask = nil
+            scrollState.pendingRecovery = nil
+            guard !scrollState.isInteracting, !isRestoringTarget else {
                 scrollState.didRecoverBlankViewport = false
                 return
             }
-            switch action {
-            case .none:
-                break
+            switch recovery {
             case .scrollToBottom:
                 scrollState.clampedTop = nil
                 scrollPosition.scrollTo(edge: .bottom)

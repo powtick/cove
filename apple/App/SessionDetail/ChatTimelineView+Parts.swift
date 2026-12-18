@@ -119,10 +119,24 @@ final class TimelineRowFrames {
 /// Non-visual scroll landing and self-heal bookkeeping, kept outside SwiftUI view observation.
 @MainActor
 final class TimelineScrollState {
+    enum PendingRecovery: Equatable {
+        case scrollToBottom
+        case clamp(y: CGFloat)
+
+        init?(_ action: TimelineScrollRule.Action) {
+            switch action {
+            case .none: return nil
+            case .scrollToBottom: self = .scrollToBottom
+            case .clamp(let y): self = .clamp(y: y)
+            }
+        }
+    }
+
     var isInteracting = false
     var didLandInitialBottom = false
     var didRecoverBlankViewport = false
     var clampedTop: CGFloat?
+    var pendingRecovery: PendingRecovery?
     var initialLandingTask: Task<Void, Never>?
     var recoveryTask: Task<Void, Never>?
 
@@ -134,12 +148,19 @@ final class TimelineScrollState {
     func cancelRecovery() {
         recoveryTask?.cancel()
         recoveryTask = nil
+        pendingRecovery = nil
         didRecoverBlankViewport = false
     }
 
     func cancelTasks() {
         cancelInitialLanding()
         cancelRecovery()
+    }
+
+    func resetForDisappear() {
+        cancelTasks()
+        isInteracting = false
+        clampedTop = nil
     }
 
     func resetForEmpty() {
