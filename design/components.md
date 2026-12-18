@@ -155,7 +155,7 @@ The conversation is laid out from the top down. When the content doesn't fill th
 | agent | — | The agent's name (Claude Code) |
 | timeout | — | Timed out |
 | unknown | — | No source written: “Allowed once · 08:55” |
-| (cancelled) | — | Both ends recognize `resolution.cancel_reason` with `InteractionCancelReason`, writing “Request cancelled · Turn interrupted”, “Request cancelled · Session closed”, “Request cancelled · Device removed”, “Request cancelled · Turn ended”. Unknown or missing writes only “Request cancelled”, not inferred from the source or `resolution.default` |
+| (cancelled) | — | A question dismissed without a cancellation reason or a default decision reads “Not answered” (§8). For withdrawn requests, both clients use `resolution.cancel_reason` and `InteractionCancelReason` to show “Request cancelled · Turn interrupted”, “Request cancelled · Session closed”, “Request cancelled · Device removed” or “Request cancelled · Turn ended”. An unknown or missing reason shows only “Request cancelled”. |
 
 Each request in the same session (each occurrence) leaves one receipt; when the agent's records correct the conclusion (the `rev` grows), only its own one changes, none is added.
 
@@ -242,7 +242,7 @@ The five card kinds (question card, permission card §9, plan approval, form, co
 - Single choice: tapping a row selects it and moves to the next question, the last one submitting when selected; with only one question and single choice, tapping answers (like the permission card's “Allow once”). Paging back to an answered question, the answered row is shown selected.
 - Multiple choice: tapping toggles, every checked row shown selected, several can be selected at once; tapping again deselects. “Next” can be pressed only after checking.
 - Write your own: when the agent allows free answers (the question type carries “Other”) or the question has no options, the last row has a field; with text written, “Next” / “Submit” (or Return) takes this text as the answer to this question. When not allowed the last row has only buttons. A secret question has this field masked.
-- “Skip”: this question isn't answered, moving to the next. “Next”: the last question turns into “Submit”. ×: the whole set isn't answered, sending decline, the receipt “Not answered”, the card removed.
+- × declines the whole set. “Skip” moves past the current question. Skipping the only question or every question in a set has the same effect as ×. Both clients send `decline` without answers. Once resolved, the card leaves and the receipt reads “Not answered”. “Next” becomes “Submit” on the last question.
 - “Recommended” is a small label on `accentFill`, appearing only when the agent marks a recommendation, joined after the option text.
 - The composer at the bottom as usual, send = queue.
 - The options carry this request's occurrence. When the agent asks the next question, the old buttons no longer take effect and nothing is sent.

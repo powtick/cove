@@ -97,6 +97,7 @@ export function QuestionCard({ card, done }: { card: Extract<Card, { kind: "ques
     else advance({ ...a, skipped: false, picked: q.multi ? a.picked : text ? [] : a.picked });
   };
   const several = questions.length > 1;
+  const dismiss = () => done("decline", t("card.notAnswered"), "running", undefined, { kind: "question", action: "decline" });
   const end = (
     <>
       {several && (
@@ -106,7 +107,7 @@ export function QuestionCard({ card, done }: { card: Extract<Card, { kind: "ques
           <HeadButton icon={ChevronRight} label={t("card.next")} disabled={index >= reached} onClick={() => go(index + 1)} />
         </>
       )}
-      <HeadButton icon={X} label={t("card.dismiss")} onClick={() => done("decline", t("card.notAnswered"), "running", undefined, { kind: "question", action: "decline" })} />
+      <HeadButton icon={X} label={t("card.dismiss")} onClick={dismiss} />
     </>
   );
 
@@ -139,7 +140,7 @@ export function QuestionCard({ card, done }: { card: Extract<Card, { kind: "ques
         secret={q.secret === true}
         box={writable}
       >
-        <Button onClick={() => (direct ? finish([{ ...UNANSWERED, skipped: true }]) : advance({ ...UNANSWERED, skipped: true }))}>{t("detail.skip")}</Button>
+        <Button onClick={several ? () => advance({ ...UNANSWERED, skipped: true }) : dismiss}>{t("detail.skip")}</Button>
         {(writable || !direct) && (
           <Button primary disabled={!hasAnswer(a)} onClick={next}>
             {last ? t("detail.submit") : t("detail.next")}

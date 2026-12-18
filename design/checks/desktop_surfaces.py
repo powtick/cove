@@ -15,6 +15,21 @@ async def scene(browser, base, query, width=1280):
         await p.close()
 
 
+async def dismiss_question(browser, base):
+    for button, theme in [("跳过", "light"), ("不回答", "dark")]:
+        async with scene(browser, base, f"theme={theme}") as p:
+            await p.evaluate(f"{ST}.openSession('s10')")
+            await still(p)
+            card = p.locator(".bottom-area .ask-card")
+            await card.locator("input").fill("draft")
+            await card.get_by_role("button", name=button, exact=True).click()
+            await still(p)
+            sent = await p.evaluate("window.coveDebug.log().filter(x => x.action === 'answer')")
+            assert sent == [{"action": "answer", "session": "s10", "machine": "studio", "choice": "decline"}], sent
+            assert not await card.count()
+            assert (await p.locator("main").inner_text()).count("未回答") == 1
+
+
 async def geometry(control, host, pseudo=None):
     return await control.evaluate("""(el, [selector, pseudo]) => {
         const container = el.parentElement.closest(selector);
@@ -238,6 +253,7 @@ async def notice_layout(browser, base):
 
 
 CASES = {
+    "D35a": ("Skip and close on a single question decline once, ignore the draft and leave one Not answered receipt", dismiss_question),
     "D75": ("notifications write their body by permission, plan, question, screen confirmation, form, error and completion, leaving out the agent name and carrying the matching mark", notice_copy),
     "D188": ("in light, dark and narrow windows the app icon sits left, the row-end mark one line high, no actions, Return opens the session", notice_layout),
     "D182": ("with or without a target the background entry is concentric with the composer, the send bar and popover rows clear of the edges", composer),
