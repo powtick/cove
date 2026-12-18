@@ -20,6 +20,7 @@ struct SessionDetailView: View {
     @State private var thumbnails = AttachmentThumbnails()
     @State private var previewAttachment: TimelineAttachment?
     @State private var attachmentPage: TimelineAttachment?
+    @State private var replyText: ReplyText?
     @State private var isRenamingTitle = false
     @State private var copiedID = false
     @ScaledMetric(relativeTo: .headline) private var markSize = CoveTheme.Size.mark
@@ -127,7 +128,9 @@ struct SessionDetailView: View {
             SessionFilePage(model: model, link: link)
         }
         .navigationDestination(item: $attachmentPage) { AttachmentFilePage(model: model, attachment: $0) }
+        .sheet(item: $replyText) { ReplyTextSheet(reply: $0) }
         .environment(\.openAttachmentPage, openAttachment)
+        .environment(\.selectReplyText, ConversationAction { replyText = $0 })
         .environment(\.openSessionFile, model.filesOnline ? openToolFile : nil)
         .environment(
             \.openURL,

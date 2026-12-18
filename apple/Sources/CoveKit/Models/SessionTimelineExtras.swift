@@ -134,3 +134,20 @@ public struct QueuedInputProjection: Identifiable, Hashable, Sendable {
         self.canSteer = canSteer
     }
 }
+
+extension TimelineTurn {
+    /// The turn's reply as the agent wrote it (Markdown): its replies, async messages and plans in order, a blank line
+    /// apart; what “Copy reply” and “Select Text” take (components §6 “Reply body”), the same text desktop copies.
+    public var replyMarkdown: String {
+        items.compactMap { item -> String? in
+            switch item {
+            case .agentMessage(_, let text, _): text
+            case .asyncMessage(let message, _): message.text
+            case .planDocument(_, _, let markdown, _): markdown
+            default: nil
+            }
+        }
+        .filter { !$0.isEmpty }
+        .joined(separator: "\n\n")
+    }
+}

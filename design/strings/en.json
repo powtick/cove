@@ -265,6 +265,7 @@
     "thinking": "Thinking",
     "jumpToBottom": "Jump to bottom",
     "copyReply": "Copy reply",
+    "selectText": "Select Text",
     "replyTo": "Reply to {agent}",
     "appOutdatedComposer": "Update the app to send",
     "hubOutdatedComposer": "You can send once the hub is updated"
