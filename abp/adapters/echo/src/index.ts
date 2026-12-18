@@ -156,7 +156,10 @@ export const echo = defineAgent({
         interrupt: () => interruptSafely({ keys: ["escape"] }),
         respond: (_ctx, request) => {
           const { interaction } = request;
-          if (interaction.kind === "question") return typeLine(`answer ${JSON.stringify(request.answers ?? [])}`);
+          if (interaction.kind === "question") {
+            if (request.action === "decline" || request.action === "cancel") return typeLine(`answer ${request.action}`);
+            return typeLine(`answer ${JSON.stringify(request.answers ?? [])}`);
+          }
           if (interaction.kind === "form") return typeLine(`answer ${JSON.stringify(request.values ?? {})}`);
           const option = interaction.options.find((o) => o.id === request.option);
           const decision: HookDecision =

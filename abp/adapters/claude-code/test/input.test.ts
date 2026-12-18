@@ -365,9 +365,9 @@ describe("answering Ask on screen", () => {
     input.respond!(ctx({ screen_state: parseScreen(s) }), { interaction: interaction("question", [], { questions }), answers });
   const blue = [{ question: "q1", options: ["blue"] }];
   const other = [{ question: "q1", text: "海蓝色" }];
-  const held: HeldHook = { id: "h", identity: { event: "PermissionRequest", native_id: "n" }, payload: {}, interaction: "question-1" };
+  const held: HeldHook = { id: "h", identity: { event: "PermissionRequest", native_id: "n" }, payload: { tool_name: "AskUserQuestion" }, interaction: "question-1" };
 
-  test("a held hook takes precedence over the live picker", () => {
+  test("a held hook takes precedence over the live picker for answers", () => {
     expect(respond(single, blue).step(obs(single, { held_hooks: [held] }))).toEqual({ type: "do", actions: [{ type: "hook_reply", hook: "h", decision: { kind: "allow", answers: blue } }] });
   });
 
@@ -531,6 +531,54 @@ describe("answering Ask on screen", () => {
   };
   const second = tab("Pet", [pet.text, "  ❯ 1. Cat", "    2. Dog", "    3. Type something else", "↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"]);
   const review = tab("Submit", ["Which color do you prefer?", "→ Blue", "Which pet do you prefer?", "→ Dog", "❯ 1. Submit answers", "  2. Cancel"]);
+
+  const decline = (s: ScreenSnapshot, card = [question(single)], action: "decline" | "cancel" = "decline") =>
+    input.respond!(ctx({ screen_state: parseScreen(s) }), { interaction: interaction("question", [], { questions: card }), action });
+
+  test.each(["decline", "cancel"] as const)("%s requires the same verified picker even with a held hook", (action) => {
+    const showing = (s: ScreenSnapshot) => obs(s, { held_hooks: [held] });
+    const strategy = decline(single, undefined, action);
+    expect(acts(strategy.step(showing(single)))).toEqual(["keys:escape"]);
+    expect(strategy.step(showing(single)).type).toBe("wait");
+    expect(strategy.step(showing(screen("ready")))).toEqual({ type: "done" });
+    for (const s of [screen("ready"), changed(single, "prefer", "dislike"), changed(single, "2. Blue", "2. Green")]) {
+      expect(decline(s, undefined, action).step(showing(s))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    }
+    const draft = focus(single, "3");
+    expect(decline(draft, undefined, action).step(showing(draft))).toMatchObject({ type: "abort", abort: { reason: "input_draft" } });
+  });
+
+  test("decline escapes once on the verified active tab and waits for the picker to close", () => {
+    for (const [s, card] of [
+      [single, [question(single)]],
+      [multi, [question(multi)]],
+      [second, questions],
+    ] as const) {
+      const reply = decline(s, [...card]);
+      expect(acts(reply.step(obs(s)))).toEqual(["keys:escape"]);
+      expect(reply.step(obs(s)).type).toBe("wait");
+      expect(reply.step(obs(focus(s, "2"))).type).toBe("wait");
+      expect(reply.step(obs(screen("ready"))).type).toBe("done");
+    }
+  });
+
+  test("decline leaves an active write-in alone on any matching tab", () => {
+    for (const [s, card] of [
+      [focus(single, "3"), [question(single)]],
+      [changed(multi, "[ ] Type something else", "[✔] Type something else"), [question(multi)]],
+      [focus(second, "3"), questions],
+    ] as const) {
+      expect(decline(s, [...card]).step(obs(s))).toMatchObject({ type: "abort", abort: { reason: "input_draft" } });
+    }
+  });
+
+  test("decline sends no keys if the picker, question, choices or tab do not match", () => {
+    for (const s of [screen("ready"), tabs, changed(single, "Ask · Color", "Ask · Other"), changed(single, "prefer", "dislike"), changed(single, "2. Blue", "2. Green")]) {
+      expect(decline(s).step(obs(s))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    }
+    expect(decline(single).step(obs(focus(single, "2")))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    expect(decline(single).step(obs(single, { local_active: true }))).toMatchObject({ type: "abort", abort: { reason: "local_input" } });
+  });
 
   test("refuse repeated prompts within one question set before pressing a key", () => {
     const color = question(single);

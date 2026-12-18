@@ -550,7 +550,13 @@ describe("screen rules", () => {
     ]);
   });
 
-  test("a screen-only question yields to local typing, then records the client's answer exactly once", async () => {
+  test.each([
+    { source: "screen", action: "accept", keys: "2", outcome: "answered" },
+    { source: "screen", action: "decline", keys: "\x1b", outcome: "denied" },
+    { source: "screen", action: "cancel", keys: "\x1b", outcome: "cancelled" },
+    { source: "hook", action: "decline", keys: "\x1b", outcome: "denied" },
+    { source: "hook", action: "cancel", keys: "\x1b", outcome: "cancelled" },
+  ])("a $source question yields to local typing, then records $outcome exactly once", async ({ source, action, keys, outcome }) => {
     const frames = screens("question");
     const index = frames.findIndex((frame) => parseScreen(frame).dialog?.prompt === "Which color do you prefer?");
     const frame = frames[index]!;
@@ -558,25 +564,33 @@ describe("screen rules", () => {
     const session = await world.open({ id: "screen-question", agent: claudeCode.id, agent_version: VERSION, terminal: { writable: true, cols: frame.cols, rows: frame.rows, screen: true } });
     const phone = await world.connect("phone");
     await phone.subscribe(session);
+    const request = source === "hook" ? recordObject(raw("question").find((r) => r.label === "PermissionRequest")!) : undefined;
+    if (request) {
+      void world.hookLater(claudeCode.id, request, session);
+      await world.settle();
+    }
     await world.screen(session, frame);
     const card = () => phone.snapshot(session).interactions[0]!;
-    const answers = [{ question: "q1", options: ["blue"] }];
-    const params = () => ({ session, interaction: card().id, occurrence: card().occurrence, answers });
-    expect(card().source.channel).toBe("screen");
+    const answers = action === "accept" ? [{ question: "q1", options: ["blue"] }] : undefined;
+    const params = () => ({ session, interaction: card().id, occurrence: card().occurrence, action, answers });
+    expect(card().source.channel).toBe(source);
     await world.bridge.onLocalInput(session);
     expect(await phone.fails("interaction/respond", params())).toBe("local_input");
     expect(world.typed(session)).toBe("");
     await world.advance(2000);
-    const id = phone.send({ method: "interaction/respond", params: params() });
+    const target = params();
+    const id = phone.send({ method: "interaction/respond", params: target });
     await world.settle();
-    expect(world.typed(session)).toBe("2");
+    expect(world.typed(session)).toBe(keys);
     expect(card().state).toBe("resolving");
+    expect(world.hookAnswers).toEqual([]);
     await world.screen(session, frames.slice(index + 1).find((f) => !parseScreen(f).dialog)!);
     expect(phone.answers.get(id)?.ok).toBe(true);
-    const resolution = { outcome: "answered", by: { route: "client" }, answers };
-    expect(card()).toMatchObject({ state: "resolved", resolution });
-    expect(decode(await world.store.readRaw(session)).interactions).toMatchObject([{ state: "resolved", resolution }]);
-    expect(world.typed(session)).toBe("2");
+    expect(world.hookAnswers).toEqual(request ? [{ session, payload: request, status: 200, body: undefined }] : []);
+    const resolution = { outcome, by: { route: "client" }, ...(answers ? { answers } : {}) };
+    expect(card()).toMatchObject({ state: "resolved", occurrence: target.occurrence, resolution });
+    expect(decode(await world.store.readRaw(session)).interactions).toMatchObject([{ state: outcome === "cancelled" ? "cancelled" : "resolved", resolution }]);
+    expect(world.typed(session)).toBe(keys);
   });
 
   test("the trust screen is a dialog and a startup screen in the way", () => {

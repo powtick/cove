@@ -1,6 +1,6 @@
 /**
- * agy's screen rules and step machines on screens recorded from agy 1.5.21
- * (`test/screens/`, scrubbed copies from the fixtures).
+ * agy's screen rules and step machines on the 1.5.21 screens in
+ * `test/screens/` and the latest recorded question picker.
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -11,7 +11,7 @@ import { World } from "@agent-bridge/conformance";
 import { type AttachmentParams, type Interaction, knownEvent, type Turn } from "@agent-bridge/protocol";
 import type { ScreenSnapshot, StatusReport } from "@agent-bridge/term";
 
-import { agy, forkedFrom, input, parseScreen, rewindPlan, rewindView } from "../src/index.js";
+import { agy, forkedFrom, input, parseScreen, rewindPlan, rewindView, TESTED_VERSIONS } from "../src/index.js";
 
 const screen = (name: string): ScreenSnapshot => JSON.parse(readFileSync(join(import.meta.dir, "screens", `${name}.json`), "utf8")) as ScreenSnapshot;
 /** A recorded screen with lines changed (styles kept). */
@@ -317,6 +317,25 @@ describe("answers", () => {
     expect(feedback.last).toEqual({ type: "done", sent: { text: "Use a table instead" } });
     // The feedback goes by the option (`requires_text`), not by a capability parameter.
     expect(agy.capabilities["interaction.plan_approval@1"]).toEqual({ requires: ["screen", "terminal.write", "input:respond"] });
+  });
+
+  test.each(["decline", "cancel"] as const)("%s checks the live question and escapes once", (action) => {
+    const shown = screen("question");
+    const path = join(import.meta.dir, "../../../fixtures/agy", TESTED_VERSIONS.at(-1)!, "question/screens/002-question.json");
+    const recorded = JSON.parse(readFileSync(path, "utf8")) as ScreenSnapshot;
+    const card = interaction("question", [], { questions: parseScreen(shown).dialog!.questions! });
+    const respond = () => input.respond!(ctx(), { interaction: card, action });
+    for (const picker of [shown, recorded]) {
+      const reply = respond();
+      expect(acts(reply.step(obs(picker)))).toEqual(["keys:escape"]);
+      expect(reply.step(obs(picker)).type).toBe("wait");
+      expect(reply.step(obs(screen("ready"))).type).toBe("done");
+    }
+    for (const other of [edited("question", [/prefer/, "dislike"]), edited("question", [/2\. Blue/, "2. Green"]), screen("question-1-of-2"), screen("ready")]) {
+      expect(respond().step(obs(other))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    }
+    expect(respond().step(obs(shown, { local_active: true }))).toMatchObject({ type: "abort", abort: { reason: "local_input" } });
+    expect(respond().step(obs(edited("question", [/esc Skip/, "esc Interrupt"])))).toMatchObject({ type: "abort", abort: { reason: "capability_missing" } });
   });
 
   test("questions: an option's number; several choices toggled, then → or Enter after the last; free text after Write-in", () => {

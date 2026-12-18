@@ -11,7 +11,7 @@
  * - A permission dialog and its `PermissionRequest` hook run side by side:
  *   allowing or denying through the held hook closes the dialog (a deny
  *   through the hook does not interrupt the turn, unlike `No` on screen).
- *   Questions prefer the hook while held. Options that change more
+ *   Question answers prefer the hook while held. Options that change more
  *   than this one call (always allow, switch to auto mode) are pressed on
  *   the dialog: a hook reply never carries rule updates.
  * - Plan approval and the MCP form are answered on screen.
@@ -48,7 +48,7 @@ import {
   typeInput,
 } from "@agent-bridge/adapter";
 import type { Interaction, JsonValue } from "@agent-bridge/protocol";
-import { answerQuestions } from "./question-input.js";
+import { answerQuestions, declineQuestions } from "./question-input.js";
 import { BYPASS_CYCLE_MODES, CYCLE_MODES, EFFORT_LEVELS } from "./records.js";
 import { PICKER_TEXT } from "./screen.js";
 import { messageChild, stoppedMonitorFooter, stopTask } from "./task-input.js";
@@ -116,7 +116,8 @@ function answerForm(interaction: Interaction, values: Readonly<Record<string, Js
  * - a permission: allow once or deny through the held hook (with a reason,
  *   or edited parameters), else by the option's keys on the dialog; options
  *   that change more than this call are always pressed on the dialog;
- * - a question: through the held hook, otherwise on the live Ask picker;
+ * - a question: submit answers through the held hook or the live Ask
+ *   picker. Dismiss only with Escape on the verified picker;
  * - a plan approval, a folder trust dialog: the option's keys on screen,
  *   with the feedback typed for the option that takes one;
  * - a form: typed into the form on screen.
@@ -137,7 +138,10 @@ const respond: NonNullable<InputFactories["respond"]> = (ctx, request) => {
     }
     case "question": {
       const answers = request.answers ?? [];
-      const route = answerViaHook(interaction.id, { kind: "allow", answers: [...answers] }, answerQuestions(ctx, interaction, answers));
+      const route =
+        request.action === "decline" || request.action === "cancel"
+          ? declineQuestions(ctx, interaction)
+          : answerViaHook(interaction.id, { kind: "allow", answers: [...answers] }, answerQuestions(ctx, interaction, answers));
       return strategy((obs) => (obs.local_active ? abort("local_input", "the local user is typing") : route.step(obs)));
     }
     case "plan_approval":

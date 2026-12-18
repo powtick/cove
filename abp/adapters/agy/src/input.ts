@@ -48,6 +48,7 @@ import {
   type RewindTurn,
   refuse,
   type Step,
+  sendKeys,
   sentAsMessage,
   sequence,
   strategy,
@@ -144,6 +145,43 @@ const shownQuestion = (obs: Observation): number | undefined => {
   const m = title === undefined ? undefined : /^Question (\d+)\//.exec(title);
   return m ? Number(m[1]) : undefined;
 };
+
+/** Escape belongs to the current picker only while its Skip hint is visible. */
+function declineQuestions(ctx: InputContext, interaction: Interaction): InputStrategy {
+  const questions = interaction.questions ?? [];
+  return sequence(
+    strategy((obs) => {
+      if (obs.cancelled) return abort("cancelled");
+      if (obs.local_active) return abort("local_input", "the local user is typing");
+      const dialog = obs.screen_state?.dialog;
+      const index = shownQuestion(obs);
+      const expected = index && questions[index - 1];
+      const shown = dialog?.questions?.[0];
+      if (
+        !obs.screen ||
+        obs.screen_state?.blocker ||
+        !dialog ||
+        !expected ||
+        !shown ||
+        (ctx.screen_state && ctx.screen_state.dialog?.id !== dialog.id) ||
+        dialog.title !== `Question ${index}/${questions.length}` ||
+        flat(expected.text) !== flat(shown.text) ||
+        expected.mode !== shown.mode ||
+        !expected.options?.length ||
+        expected.options.length !== shown.options?.length ||
+        !expected.options.every((option, i) => option.id === shown.options?.[i]?.id && option.label === shown.options[i]?.label)
+      )
+        return abort("dialog_gone", "the screen no longer shows the requested question and choices");
+      const rows = obs.screen.lines.map((line) => line.trim()).filter(Boolean);
+      if (!/^↑\/↓ Navigate .*· esc Skip$/.test(rows.at(-2) ?? "") || !/^esc to cancel\b/.test(rows.at(-1) ?? "")) {
+        return abort("capability_missing", "the question has no verified Escape shortcut");
+      }
+      return { type: "done" };
+    }),
+    sendKeys(["escape"]),
+    until((obs) => !!obs.screen_state && obs.screen_state.dialog?.kind !== "question", GONE_MS, "the question stayed on screen"),
+  );
+}
 
 /**
  * Answers a question dialog, one question after the other as the screen
@@ -266,7 +304,7 @@ function reviewPlan(approve: boolean): InputStrategy {
  *   feedback as the next message;
  * - a startup screen (trust this folder, the first-run screens): the option.
  */
-const respond: NonNullable<InputFactories["respond"]> = (_ctx, request) => {
+const respond: NonNullable<InputFactories["respond"]> = (ctx, request) => {
   const { interaction } = request;
   const option = interaction.options.find((o) => o.id === request.option);
   const keys = () => answerDialogByOption({ option: request.option!, ...(request.allow_persist ? { allowPersist: true } : {}), goneTimeoutMs: GONE_MS });
@@ -277,6 +315,7 @@ const respond: NonNullable<InputFactories["respond"]> = (_ctx, request) => {
       return sequence(dialogOnScreen("permission"), sameRequest(interaction), keys());
     }
     case "question":
+      if (request.action === "decline" || request.action === "cancel") return declineQuestions(ctx, interaction);
       return answerQuestions(interaction, request.answers ?? []);
     case "plan_approval":
       if (!option) return refuse("unexpected", `no option ${request.option}`);

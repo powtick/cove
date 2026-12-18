@@ -19,7 +19,7 @@
       "type": "string"
     },
     "answers": {
-      "description": "Questions: one answer each.",
+      "description": "Give one answer per question on accept. Omit for decline or cancel.",
       "type": "array",
       "items": {
         "$ref": "Answer.json"
@@ -30,7 +30,7 @@
       "$ref": "JsonObject.json"
     },
     "action": {
-      "description": "Form: overall action. Default `accept`.",
+      "description": "Action for the whole question set or form. Default `accept`.",
       "type": "string",
       "enum": [
         "accept",

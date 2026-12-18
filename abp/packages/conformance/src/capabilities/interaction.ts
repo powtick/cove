@@ -206,6 +206,13 @@ export const interactionCases: CapabilityCase[] = [
       const [a, b] = (question.options ?? []).map((o) => o.id);
       check(a !== undefined && b !== undefined, `a question with two options: ${JSON.stringify(question)}`);
       equal(await phone.fails("interaction/respond", { session, interaction, occurrence: shown.occurrence, answers: [] }), "invalid_params", "no answer");
+      for (const action of ["decline", "cancel"] as const) {
+        equal(
+          await phone.fails("interaction/respond", { session, interaction, occurrence: shown.occurrence, action, answers: answersFor(shown) }),
+          "invalid_params",
+          "dismissal cannot submit answers",
+        );
+      }
       equal(
         await phone.fails("interaction/respond", { session, interaction, occurrence: shown.occurrence, answers: [{ question: question.id, options: [a!, b!] }] }),
         "invalid_params",
@@ -223,6 +230,33 @@ export const interactionCases: CapabilityCase[] = [
       check(typedNow.includes(`"${b}"`) || typedNow.includes(label) || keys || (await world.hookDecided(session, shown)), `the answer reached the agent: ${JSON.stringify(typedNow)}`);
     },
   }),
+
+  ...(["decline", "cancel"] as const).map((action) =>
+    define({
+      card: "interaction.question@1",
+      title: `${action} settles the whole question without answers`,
+      needs: ["deliver", "question"],
+      run: async ({ world, script }) => {
+        const session = await script.start(world);
+        const phone = await world.connect("phone");
+        await phone.subscribe(session);
+        await script.deliver!(world, session, "ask me");
+        const interaction = await script.question!(world, session, "q-1");
+        const shown = find(world, "phone", session, interaction)!;
+        const target = { session, interaction, occurrence: shown.occurrence };
+        equal(await phone.fails("interaction/respond", { ...target, action: "accept" }), "invalid_params", "accept needs answers");
+        equal(await phone.fails("interaction/respond", { ...target, action, occurrence: "old" }), "stale_request", "stale dismissal");
+        equal(await phone.fails("interaction/respond", { ...target, action, answers: [] }), "invalid_params", "omit even an empty list when dismissing");
+        equal(find(world, "phone", session, interaction), shown, "invalid responses leave the question unchanged");
+        const reply = await answerThenTake(script, world, phone, session, interaction, { ...target, action });
+        check(reply.ok, `${action} succeeded: ${JSON.stringify(reply)}`);
+        const { resolution } = reply.value as { resolution: Resolution };
+        equal([resolution.outcome, resolution.by.route, resolution.answers], [action === "decline" ? "denied" : "cancelled", "client", undefined], "resolution");
+        const card = find(world, "phone", session, interaction)!;
+        equal([card.state, card.resolution], ["resolved", resolution], "subscriber sees the same resolution");
+      },
+    }),
+  ),
 
   define({
     card: "interaction.question@1",
