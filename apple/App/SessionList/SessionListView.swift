@@ -17,8 +17,6 @@ struct SessionListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @SceneStorage("home.folds") private var foldData = Data()
     @State private var reorder = ListReorder()
-    /// True while a finger is on a row's hold-to-lift gesture; it resets on its own when the system cancels the touch.
-    @GestureState private var holding = false
     @State private var actions = ProjectActions()
     @State private var place: PlaceDetails?
     @State private var visibleRows = Set<String>()
@@ -221,11 +219,6 @@ struct SessionListView: View {
         .onChange(of: search.query) { _, _ in
             _ = reorder.end(commit: false, layout: layout, reduced: reduceMotion)
         }
-        .onChange(of: holding) { _, holding in
-            guard !holding else { return }
-            // A lifted finger has dropped the block by now (`onEnded`); one the system took returns home.
-            Task { @MainActor in _ = reorder.end(commit: false, layout: layout, reduced: reduceMotion) }
-        }
         .alert(
             "Remove project “\(actions.confirming?.repoName ?? "")”?",
             isPresented: Binding(get: { actions.confirming != nil }, set: { if !$0 { actions.confirming = nil } })
@@ -293,7 +286,29 @@ struct SessionListView: View {
                 // A lifted row's buttons are off, so the finger lifting where it pressed (or dragging back there)
                 // opens and folds nothing; the next tap works again.
                 .disabled(reorder.lift != nil)
-                .simultaneousGesture(dragGesture(for: item, nav: nav, navRows: navRows))
+                .gesture(
+                    LiftDragGesture(
+                        enabled: search.needle.isEmpty,
+                        minimumDuration: CoveTheme.Delay.lift,
+                        onBegan: {
+                            guard search.needle.isEmpty, reorder.lift == nil else { return }
+                            _ = reorder.begin(item, rows: navRows, nav: nav, layout: layout)
+                        },
+                        onChanged: { y in
+                            if reorder.lift != nil { reorder.move(to: y, reduced: reduceMotion) }
+                        },
+                        onEnded: {
+                            guard let moved = reorder.end(commit: true, layout: layout, reduced: reduceMotion) else {
+                                return
+                            }
+                            save(moved)
+                            announce(item, in: moved)
+                        },
+                        onCancelled: {
+                            _ = reorder.end(commit: false, layout: layout, reduced: reduceMotion)
+                        }
+                    )
+                )
                 .accessibilityActions {
                     // Search lists only matches: nothing moves until it ends.
                     if search.needle.isEmpty, let up = ListReorder.step(item, by: -1, nav: nav, layout: layout) {
@@ -361,24 +376,6 @@ struct SessionListView: View {
     }
 
     // MARK: Reordering
-
-    private func dragGesture(for row: NavigationRow, nav: SessionNavigation, navRows: [NavigationRow]) -> some Gesture {
-        LongPressGesture(minimumDuration: CoveTheme.Delay.lift)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(ListReorder.space)))
-            .updating($holding) { _, holding, _ in holding = true }
-            .onChanged { value in
-                guard search.needle.isEmpty, case .second(true, let drag) = value else { return }
-                if reorder.lift == nil {
-                    _ = reorder.begin(row, rows: navRows, nav: nav, layout: layout)
-                }
-                if let drag { reorder.move(to: drag.location.y, reduced: reduceMotion) }
-            }
-            .onEnded { _ in
-                guard let moved = reorder.end(commit: true, layout: layout, reduced: reduceMotion) else { return }
-                save(moved)
-                announce(row, in: moved)
-            }
-    }
 
     private func step(_ row: NavigationRow, to next: NavigationLayout) {
         // motion: Reordering the session list (iPhone, iPad)

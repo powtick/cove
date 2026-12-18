@@ -6,6 +6,10 @@ import SwiftUI
 /// slide aside as whole blocks; lifting the finger drops it there. An immediate swipe scrolls and a tap opens, as
 /// before; a touch the system cancels returns it. Slots follow `ListSlots` (the desktop's
 /// `design/interaction/list-slots.js`).
+///
+/// Row gestures must use `LiftDragGesture` (a UIKit `UILongPressGestureRecognizer` via
+/// `UIGestureRecognizerRepresentable`) rather than SwiftUI `.simultaneousGesture(LongPressGesture...)`,
+/// which blocks `List` scrolling on iOS 26+.
 @MainActor @Observable
 final class ListReorder {
     struct Lift: Equatable {
