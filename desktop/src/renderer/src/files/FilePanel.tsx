@@ -40,7 +40,7 @@ function TreeLayer({ session, panel, docked, enlarged, offline }: { session: Ses
   const close = () => leave(session.id, () => closePanel(session.id));
   return (
     <>
-      <PanelBar docked={docked} enlarged={enlarged} gap="gap-1">
+      <PanelBar docked={docked} enlarged={enlarged} loose>
         {!docked && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={close} />}
         <div className="contents" inert={offline}>
           <div className="flex min-w-0 items-center gap-tight text-small font-semibold text-text">

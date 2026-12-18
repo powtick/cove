@@ -164,6 +164,13 @@ async def desktop_memory(browser, base):
 
 async def covering(p, container):
     """The panel covers the whole window, alone: what is under it is out of sight and out of reach."""
+    # Its bar starts after the window's controls and a unit of room, whatever the bar's own gap.
+    after = await p.evaluate("""c => {
+        const h = document.querySelector(c + ' header'), s = h.firstElementChild;
+        const next = [...h.querySelectorAll('*')].find(e => !s.contains(e) && e.getBoundingClientRect().width > 0);
+        return next.getBoundingClientRect().left - s.getBoundingClientRect().right;
+    }""", container)
+    assert after == 8, after
     view = await p.evaluate("[innerWidth, innerHeight]")
     b = await box(p, container)
     assert [round(b["x"]), round(b["y"]), round(b["width"]), round(b["height"])] == [0, 0, *view], (b, view)

@@ -44,12 +44,20 @@ export function PanelFrame({ label, kind, docked, enlarged, room, children }: { 
 /**
  * The panel's top bar. Over the details area or the whole window it moves the window and starts with room for the
  * window's controls (the OS's traffic lights: all of them over the window, where they run into it over the details area).
+ * `loose`: a unit between its items (the tree's bar) rather than half of one.
  */
-export function PanelBar({ docked, enlarged, gap = "gap-tight", children }: { docked: boolean; enlarged: boolean; gap?: "gap-tight" | "gap-1"; children: ReactNode }) {
+export function PanelBar({ docked, enlarged, loose = false, children }: { docked: boolean; enlarged: boolean; loose?: boolean; children: ReactNode }) {
   const compact = use(CompactBar);
   return (
-    <header className={`flex h-bar shrink-0 items-center ${gap} ${compact ? "px-1" : "px-2"} ${docked && !enlarged ? "" : "drag"}`}>
-      {enlarged ? <WindowControls /> : !docked && <LightsSpacer />}
+    <header className={`flex h-bar shrink-0 items-center ${loose ? "gap-1" : "gap-tight"} ${compact ? "px-1" : "px-2"} ${docked && !enlarged ? "" : "drag"}`}>
+      {enlarged ? (
+        // A unit after the window's controls whatever the bar's gap, as the controls row leaves before its button.
+        <span className={`flex shrink-0 ${loose ? "" : "mr-tight"}`}>
+          <WindowControls />
+        </span>
+      ) : (
+        !docked && <LightsSpacer />
+      )}
       {children}
     </header>
   );
