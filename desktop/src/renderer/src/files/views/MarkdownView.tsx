@@ -5,7 +5,7 @@ import { Markdown } from "../../md/Markdown";
 import { FILE_LIMITS, linkedResource, parentOf } from "../../shared";
 import { type Opened, panelOf, setFile } from "../panels";
 import { Resources } from "../resources";
-import { openLink, reachable, relatedFile } from "../store";
+import { followLink, reachable, relatedFile } from "../store";
 
 /**
  * A Markdown file read as a document (design/files.md §7): the conversation's typesetting, relative links opening
@@ -44,9 +44,9 @@ export function MarkdownView({ id, file, offline }: { id: string; file: Opened; 
       open: async (link) => {
         if (link.startsWith("#")) {
           setFile(id, { anchor: link.slice(1) });
-          return true;
+          return null;
         }
-        return openLink(id, link, base);
+        return followLink(id, link, base);
       },
       picture,
     }),

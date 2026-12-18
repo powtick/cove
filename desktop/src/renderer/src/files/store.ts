@@ -27,7 +27,7 @@ import {
 } from "../shared";
 import { recordAction, useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
-import { canCheckOrSave, type FileProblem, isDirty, newPanel, type Opened, type Panel, panelOf, setFile, setPanel, useFiles } from "./panels";
+import { canCheckOrSave, type FileOpenProblem, type FileProblem, isDirty, newPanel, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, useFiles } from "./panels";
 import { RemotePanels } from "./remote";
 
 /*
@@ -209,26 +209,26 @@ function recordRead(id: string, path: string, head: Opened["head"]) {
   if (head !== null) rec("fs/git_diff", id, { path });
 }
 
-/** Accept a tree entry or a link. An unreadable target leaves the current panel and draft alone. */
-export function openFile(id: string, path: string, at?: number, anchor?: string): boolean {
+/** Accept a tree entry or a link. Returns null on success, or the failure key when unreadable. */
+export function openFile(id: string, path: string, at?: number, anchor?: string): FileOpenProblem | null {
   const s = sessionOf(id);
-  if (!s || !reachable(id)) return false;
+  if (!s || !reachable(id)) return "detail.fileUnavailable";
   const panel = panelOf(id);
   if (panel?.file?.path === path) {
     if (!panel.open) openPanel(id);
     if (at) setFile(id, { at, mode: "source" });
     else if (anchor) setFile(id, { anchor, mode: "preview" });
-    return true;
+    return null;
   }
   if (remote) {
     leave(id, () => {
       if (!panel?.open) openFolders(id);
       runDetached("files.open", remote.panel(id)?.open(path, at, anchor));
     });
-    return true;
+    return null;
   }
   const got = read(diskFor(s.machine), path);
-  if ("error" in got) return false;
+  if ("error" in got) return openProblem(got.error);
   leave(id, () => {
     if (!panel?.open) openFolders(id);
     else if (panel.file) rec("fs/unwatch", id, { path: panel.file.path });
@@ -251,27 +251,26 @@ export function openFile(id: string, path: string, at?: number, anchor?: string)
     recordRead(id, path, got.head);
     rec("fs/watch", id, { path });
   });
-  return true;
+  return null;
 }
 
-/**
- * A file named in the conversation (`src/retry.ts:12`, a path from the session's folder, from the home or from
- * the root) or in a document (`base`: its folder): the panel opens on it, at that line or heading.
- */
-export async function openLink(id: string, link: string, base?: string): Promise<boolean> {
+/** Open a file link from the conversation or a document; returns null on success or the failure key. */
+export async function followLink(id: string, link: string, base?: string): Promise<FileOpenProblem | null> {
   const s = sessionOf(id);
   const root = rootOf(id);
-  if (!s || !root || !reachable(id)) return false;
-  let home: string | undefined;
-  if (!hubLive) home = diskFor(s.machine).home;
-  else if (link.startsWith("~/")) {
-    home = panelOf(id)?.remote?.home ?? (await sessionFiles(hubLive, id, ids).home());
+  if (!s || !root || !reachable(id)) return "detail.fileUnavailable";
+  if (remote) {
+    const target = await remote.resolveLink(id, link, base);
+    if (typeof target === "string") return target;
     const detail = useStore.getState().detail;
-    if (detail.kind !== "session" || detail.id !== id) return false;
+    if (detail.kind !== "session" || detail.id !== id) return "detail.fileUnavailable";
+    return openFile(id, target.path, target.line, target.anchor);
   }
-  const target = linkedFile(link, root, home, base);
-  return !!target?.path && openFile(id, target.path, target.line, target.anchor);
+  const target = linkedFile(link, root, diskFor(s.machine).home, base);
+  return target?.path ? openFile(id, target.path, target.line, target.anchor) : "detail.fileUnavailable";
 }
+
+export const openLink = async (id: string, link: string, base?: string): Promise<boolean> => (await followLink(id, link, base)) === null;
 
 /**
  * A file a document uses (a Markdown picture, an HTML page's picture or style), by its session path
