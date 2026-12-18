@@ -251,10 +251,7 @@ struct SessionListView: View {
         case .empty:
             insets.top = CoveTheme.Space.s4
             insets.bottom = CoveTheme.Space.s4
-        case .row(.repo), .row(.branch):
-            insets.leading += CoveTheme.Space.indent
-            insets.trailing = CoveTheme.Space.s1
-        case .row(.session):
+        case .row(.repo), .row(.branch), .row(.session):
             insets.leading += CoveTheme.Space.indent
         case .row(.device):
             // The device slot keeps its gap above the row, outside the row's touch area.
