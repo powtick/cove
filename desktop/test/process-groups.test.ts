@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcessItem, Step } from "../src/renderer/src/conversation";
-import { blocksOf, groupCounts, type ProcessBlock, type ProcessRow, sentenceCase, stepFailure, stepProgress } from "../src/renderer/src/data/process";
+import { blocksOf, endsInGroup, groupCounts, type ProcessBlock, type ProcessRow, sentenceCase, stepFailure, stepProgress } from "../src/renderer/src/data/process";
 import { makeT, STRINGS } from "../src/renderer/src/shared";
 
 const rows = (items: ProcessItem[]): ProcessRow[] => items.map((step, at) => ({ at, step }));
@@ -54,6 +54,15 @@ describe("process groups (components §6 Process group)", () => {
     const summary = group(blocksOf(rows([tool("a", "read"), tool("b", "execute", { running: true }), tool("c", "read")]))[0]).summary;
     expect(summary.current.id).toBe("b");
     expect(summary.beforeCurrent).toEqual({ counts: [{ category: "read", n: 2 }], thoughts: 0 });
+  });
+
+  test("the running turn ends in a group only while its latest entry joins one", () => {
+    expect(endsInGroup({ kind: "process", item: tool("x", "execute", { running: true }) })).toBe(true);
+    expect(endsInGroup({ kind: "process", item: thought("r") })).toBe(true);
+    expect(endsInGroup({ kind: "process", item: note("c") })).toBe(false);
+    expect(endsInGroup({ kind: "process", item: tool("ask", "other", { waiting: true }) })).toBe(false);
+    expect(endsInGroup({ kind: "process", item: tool("bg", "execute", { background: "task-1" }) })).toBe(false);
+    expect(endsInGroup(undefined)).toBe(false);
   });
 
   test("creations, background work and still-actionable calls stand alone and split groups", () => {

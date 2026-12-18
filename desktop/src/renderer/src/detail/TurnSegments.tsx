@@ -3,7 +3,7 @@
 import { AlertCircle, Check, Clock, Reply } from "lucide-react";
 import type { RefObject } from "react";
 import { asyncAllowsReply, asyncKey, useAsyncState } from "../data/async-replies";
-import { joinsGroup, pinnedStep } from "../data/process";
+import { pinnedStep } from "../data/process";
 import { useT } from "../i18n";
 import { clockTime, type Session, type Translate } from "../shared";
 import { useStore } from "../store";
@@ -30,12 +30,6 @@ export function entriesOf(turn: Turn): TurnEntry[] {
   for (const receipt of turn.receipts ?? []) list.push({ kind: "receipt", receipt });
   for (const block of turn.reply ?? []) list.push({ kind: "reply", block });
   return list;
-}
-
-/** The running turn's latest entry is a tool call or thinking: its group's line, not a row below, says what happens now. */
-export function endsInGroup(turn: Turn): boolean {
-  const last = entriesOf(turn).at(-1);
-  return last?.kind === "process" && joinsGroup(last.item) && !turn.stream;
 }
 
 export function segmentsOf(entries: readonly TurnEntry[]): { segments: TurnSegment[]; firstFoldKey: string | undefined; lastReplyIndex: number } {

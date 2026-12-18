@@ -58,10 +58,7 @@ final class SessionDetailHeaderTests: XCTestCase {
             for: NSPredicate { _, _ in
                 MainActor.assumeIsolated {
                     window.layoutIfNeeded()
-                    return navBar.bounds.width > 0
-                        && self.elementFrame(identifier: "session-title", in: navBar) != nil
-                        && self.elementFrame(identifier: "session-subtitle", in: navBar) != nil
-                        && self.elementFrame(identifier: "session-files", in: navBar) != nil
+                    return navBar.bounds.width > 0 && self.barItems(in: navBar) != nil
                 }
             },
             evaluatedWith: nil
@@ -80,12 +77,9 @@ final class SessionDetailHeaderTests: XCTestCase {
         wait(for: [relaidOut], timeout: 5)
 
         let barBounds = navBar.bounds
-        let titleFrame = try XCTUnwrap(
-            elementFrame(identifier: "session-title", in: navBar), "Missing session-title in navigation bar")
-        let subtitleFrame = try XCTUnwrap(
-            elementFrame(identifier: "session-subtitle", in: navBar), "Missing session-subtitle in navigation bar")
-        let filesFrame = try XCTUnwrap(
-            elementFrame(identifier: "session-files", in: navBar), "Missing session-files in navigation bar")
+        let items = try XCTUnwrap(
+            barItems(in: navBar), "Missing the title, subtitle or Files item in the navigation bar")
+        let (titleFrame, subtitleFrame, filesFrame) = (items.title, items.subtitle, items.files)
 
         let headlineHeight = UIFont.preferredFont(forTextStyle: .headline).lineHeight
         XCTAssertGreaterThanOrEqual(
@@ -118,6 +112,8 @@ final class SessionDetailHeaderTests: XCTestCase {
         .dynamicTypeSize(.large)
 
         let host = UIHostingController(rootView: view)
+        // Measure the subtitle alone: a hosting controller in a window otherwise adds the screen's safe area.
+        host.safeAreaRegions = []
         let window = try testWindow()
         window.rootViewController = host
         window.isHidden = false
@@ -197,38 +193,23 @@ final class SessionDetailHeaderTests: XCTestCase {
         return nil
     }
 
-    private func elementFrame(identifier: String, in container: UIView) -> CGRect? {
-        if let view = findIdentifiedView(identifier, in: container) {
-            let rect = view.convert(view.bounds, to: container)
-            if !rect.isEmpty { return rect }
-        }
-        if let element = findIdentifiedAccessibilityElement(identifier, in: container),
-            let window = container.window
-        {
-            let rect = container.convert(element.accessibilityFrame, from: window.screen.coordinateSpace)
-            if !rect.isEmpty { return rect }
-        }
-        return nil
-    }
-
-    private func findIdentifiedView(_ identifier: String, in root: UIView) -> UIView? {
-        if root.accessibilityIdentifier == identifier { return root }
-        for child in root.subviews {
-            if let match = findIdentifiedView(identifier, in: child) { return match }
-        }
-        return nil
-    }
-
-    private func findIdentifiedAccessibilityElement(_ identifier: String, in root: UIView) -> UIAccessibilityElement? {
-        if let elements = root.accessibilityElements {
-            for case let element as UIAccessibilityElement in elements
-            where element.accessibilityIdentifier == identifier {
-                return element
+    /// Frames of the session bar's items in `navBar`. SwiftUI hosts each toolbar item in its own bar item view and,
+    /// since iOS 27, keeps accessibility identifiers off those views, so the items are told apart by place: the one
+    /// past the middle is Files, and of the two centered ones the title sits above the subtitle.
+    private func barItems(in navBar: UIView) -> (title: CGRect, subtitle: CGRect, files: CGRect)? {
+        var frames: [CGRect] = []
+        func walk(_ view: UIView) {
+            if String(describing: type(of: view)).hasPrefix("UIKitBarItemHost") {
+                let rect = view.convert(view.bounds, to: navBar)
+                if !rect.isEmpty { frames.append(rect) }
+                return
             }
+            view.subviews.forEach(walk)
         }
-        for child in root.subviews {
-            if let match = findIdentifiedAccessibilityElement(identifier, in: child) { return match }
-        }
-        return nil
+        walk(navBar)
+        let middle = navBar.bounds.midX
+        let centered = frames.filter { $0.minX < middle && $0.maxX > middle }.sorted { $0.minY < $1.minY }
+        guard let files = frames.first(where: { $0.minX > middle }), centered.count == 2 else { return nil }
+        return (centered[0], centered[1], files)
     }
 }

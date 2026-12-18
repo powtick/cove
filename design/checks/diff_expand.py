@@ -1,6 +1,6 @@
 """One tool call, three files. Only the first file needs item/content, in two UTF-8 pages."""
 
-from harness import ST, open_desktop, still
+from harness import ST, open_desktop, open_groups, still
 
 
 FIRST_PAGE_BYTES = 299  # Includes the multibyte title.
@@ -17,6 +17,8 @@ async def check(page, session):
     reads = "window.coveDebug.log().filter(x=>x.action==='item/content')"
     await page.evaluate(f"{ST}.openSession('{session}')")
     await still(page)
+    # The edit sits in its process group, whose rows exist only while it is open; opening it reads nothing.
+    await open_groups(page)
     row = page.locator(f'[data-step="{session}/0/0"]')
     detail = page.locator(f'[data-detail="{session}/0/0"]')
     blocks = detail.locator(".diff-scroll")

@@ -4,7 +4,7 @@ import type { Item, SessionSnapshot, SessionStatus } from "@agent-bridge/protoco
 import { interactionOpen, knownItemBody } from "@agent-bridge/protocol";
 import { type Translate, workingText } from "@design/strings/format.js";
 import { agentOf } from "../../../shared/agents";
-import type { ProcessItem, Step, Transcript } from "../conversation";
+import type { ProcessItem, Step, Transcript, TurnEntry } from "../conversation";
 import { awaitingPrompt, type Launch } from "./launch";
 import type { Body } from "./steps";
 
@@ -37,7 +37,7 @@ export type GroupCategory = "read" | "edit" | "run" | "search" | "fetch" | "tool
 export type GroupCount = { category: GroupCategory; n: number };
 /** Calls by category in the order each first appeared, and thoughts counted apart. */
 export type Tally = { counts: GroupCount[]; thoughts: number };
-/** A process group's line (components §6 Process group): every step's tally, and the latest step with the ones before it. */
+/** A process group's line (components §6 Process group): every step's tally, and the step it leads with (one still running, else the latest) with the others. */
 export type GroupSummary = { all: Tally; beforeCurrent: Tally; current: Step };
 
 /** A run of process items as drawn: a standalone item, or the tool calls and thinking between two standalone items. */
@@ -45,7 +45,7 @@ type StepRow = { at: number; step: Step };
 export type ProcessBlock = { kind: "item"; row: ProcessRow } | { kind: "group"; first: StepRow; rows: StepRow[]; summary: GroupSummary };
 
 /** Tool calls and thinking join a group; commentary, creations, background work and still-actionable calls stand alone. */
-export const joinsGroup = (item: ProcessItem): item is Step => item.tool !== "commentary" && item.tool !== "create" && !item.background && !pinnedStep(item);
+const joinsGroup = (item: ProcessItem): item is Step => item.tool !== "commentary" && item.tool !== "create" && !item.background && !pinnedStep(item);
 
 /** The ABP kind decides the category; samples without one fall back to how the step is drawn. */
 function categoryOf(step: Step): GroupCategory {
@@ -93,6 +93,9 @@ function removing(all: Tally, step: Step): Tally {
   const category = categoryOf(step);
   return { ...all, counts: all.counts.flatMap((c) => (c.category !== category ? [c] : c.n > 1 ? [{ category, n: c.n - 1 }] : [])) };
 }
+
+/** The running turn's latest entry sits in a group: that group's line, not a Working row below, says what happens now. */
+export const endsInGroup = (last: TurnEntry | undefined): boolean => last?.kind === "process" && joinsGroup(last.item);
 
 /** Split a fold's items at each standalone item: everything between two of them is one group, however short. */
 export function blocksOf(rows: readonly ProcessRow[]): ProcessBlock[] {
