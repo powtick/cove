@@ -1,0 +1,265 @@
+import Foundation
+import Testing
+
+@testable import CoveKit
+
+struct TimelineScrollRuleTests {
+    @Test func offsetPastEndScrollsToBottomWhenFollowing() {
+        // Content 5000pt, viewport 620pt, top inset 116pt -> visibleTop 5116 is past content.
+        let action = TimelineScrollRule.recoveryAction(
+            contentOffsetY: 5000,
+            contentHeight: 5000,
+            topInset: 116,
+            viewportHeight: 620,
+            followsLatest: true,
+            isInteracting: false,
+            isRestoring: false
+        )
+        #expect(action == .scrollToBottom)
+
+        // Exact boundary where visibleTop == contentHeight (zero pixels overlap).
+        let exactEdge = TimelineScrollRule.recoveryAction(
+            contentOffsetY: 5000 - 116,
+            contentHeight: 5000,
+            topInset: 116,
+            viewportHeight: 620,
+            followsLatest: true,
+            isInteracting: false,
+            isRestoring: false
+        )
+        #expect(exactEdge == .scrollToBottom)
+    }
+
+    @Test func offsetPastEndClampsIntoContentWhenNotFollowing() {
+        let action = TimelineScrollRule.recoveryAction(
+            contentOffsetY: 5200,
+            contentHeight: 5000,
+            topInset: 116,
+            viewportHeight: 620,
+            followsLatest: false,
+            isInteracting: false,
+            isRestoring: false
+        )
+        #expect(action == .clamp(y: 4380))
+    }
+
+    @Test func offsetPastTopRecoversAboveContent() {
+        let following = TimelineScrollRule.recoveryAction(
+            contentOffsetY: -800,
+            contentHeight: 5000,
+            topInset: 116,
+            viewportHeight: 620,
+            followsLatest: true,
+            isInteracting: false,
+            isRestoring: false
+        )
+        #expect(following == .scrollToBottom)
+
+        let clamped = TimelineScrollRule.recoveryAction(
+            contentOffsetY: -800,
+            contentHeight: 5000,
+            topInset: 116,
+            viewportHeight: 620,
+            followsLatest: false,
+            isInteracting: false,
+            isRestoring: false
+        )
+        #expect(clamped == .clamp(y: 0))
+    }
+
+    @Test func shortContentDoesNotLoopAtRestAndRecoversIfPastEnd() {
+        // Resting at top: visible 0..724 covers content 0..320.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: -116,
+                contentHeight: 320,
+                topInset: 116,
+                viewportHeight: 724,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+
+        // Minor composer or inset jitter within tolerance stays idle.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: -114.5,
+                contentHeight: 320,
+                topInset: 116,
+                viewportHeight: 724,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+
+        // Tiny content shorter than the tolerance itself does not trigger at rest.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: -116,
+                contentHeight: 1.5,
+                topInset: 116,
+                viewportHeight: 724,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+
+        // Short content stranded past its own height recovers.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 320,
+                contentHeight: 320,
+                topInset: 116,
+                viewportHeight: 724,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .scrollToBottom
+        )
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 320,
+                contentHeight: 320,
+                topInset: 116,
+                viewportHeight: 724,
+                followsLatest: false,
+                isInteracting: false,
+                isRestoring: false
+            ) == .clamp(y: 0)
+        )
+    }
+
+    @Test func insideContentReturnsNoAction() {
+        // At bottom resting position (visibleTop 4380, visibleBottom 5000).
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 4264,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+
+        // Small inset animation overshoot of 1.5pt at bottom does not trigger.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 4265.5,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+
+        // In the middle of history.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 1800,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: false,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+
+        // Partially past bottom but still overlapping the tail of content.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 4700,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+
+        // Tiny viewport resting at bottom does not trigger within tolerance.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 4999 - 116,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 1,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+    }
+
+    @Test func draggingReturnsNoAction() {
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 6000,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: true,
+                isInteracting: true,
+                isRestoring: false
+            ) == .none
+        )
+    }
+
+    @Test func restoringReadingPositionReturnsNoAction() {
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 6000,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: false,
+                isInteracting: false,
+                isRestoring: true
+            ) == .none
+        )
+    }
+
+    @Test func beforeLayoutReturnsNoAction() {
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 500,
+                contentHeight: 0,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 500,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 0,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: .nan,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+    }
+}

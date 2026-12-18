@@ -34,6 +34,8 @@ struct ChatTimelineView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let endID = "timeline-bottom"
+    /// Arrival threshold in points for releasing a one-shot `scrollTo(y:)` point once the scroll view reaches it.
+    private static let pointReleaseTolerance: CGFloat = 1
     @State private var expandedPlanTOCs: Set<String> = []
     @State private var followsLatest = true
     @State private var foldFloor: CGFloat = 0
@@ -45,6 +47,7 @@ struct ChatTimelineView: View {
     @State private var requestedPage = false
     @State private var scrollPosition = ScrollPosition(idType: String.self)
     @State private var measuredRows = TimelineRowFrames()
+    @State private var scrollState = TimelineScrollState()
     @State private var didOpen = false
     @State private var restoring: SessionReadingPosition?
     @State private var restoredTop: CGFloat?
@@ -142,6 +145,7 @@ struct ChatTimelineView: View {
     var body: some View {
         let rows = TimelineRows(turns: model.turns, messages: model.sendingMessages)
         let lastRowID = rows.lastRowID
+        let hasRows = lastRowID != nil
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CoveTheme.Size.turnGap) {
                 if model.isSubscribing && model.turns.isEmpty {
@@ -190,17 +194,35 @@ struct ChatTimelineView: View {
             .padding(.top, CoveTheme.Space.s1Half)
             .coordinateSpace(name: TimelineRowFrames.space)
         }
-        // A new scroll view once the history is in: its first layout already holds the turns, so the initial
-        // anchor puts it at the end. Opened over the loading bars instead, it had to jump to an end row the lazy
-        // stack had only estimated, and landed on nothing when the real heights came in shorter.
+        // Once the scroll view rebuilt with history has done its first real layout, land on the true
+        // bottom edge once instead of relying only on LazyVStack's initial height estimates.
+        .onScrollGeometryChange(for: Bool.self) { geo in
+            geo.containerSize.height > 0 && geo.contentSize.height > 0
+        } action: { _, hasLayout in
+            guard hasLayout, hasRows, !scrollState.didLandInitialBottom else { return }
+            scrollState.didLandInitialBottom = true
+            scheduleInitialBottomLanding()
+        }
+        // Rebuild the scroll view once history arrives so it never jumps from the loading bars to an
+        // estimated lazy end row; the first-layout hook above then lands once on the true bottom edge.
         .id(lastRowID == nil)
         .scrollPosition($scrollPosition)
+        .onChange(of: hasRows) { _, hasRows in
+            guard !hasRows else { return }
+            scrollState.resetForEmpty()
+            scrollPosition = ScrollPosition(idType: String.self)
+        }
+        .onDisappear {
+            scrollState.resetForDisappear()
+        }
         .onChange(of: lastRowID != nil && (model.header.isCached || !model.isSubscribing), initial: true) { _, ready in
             guard ready, !didOpen else { return }
             didOpen = true
             guard let saved = model.readingPosition, !saved.followsBottom,
                 rows.contains(where: { $0.id == saved.rowID })
             else { return }
+            scrollState.cancelTasks()
+            scrollState.clampedTop = nil
             followsLatest = false
             restoring = saved
             if let frame = measuredRows.frames[saved.rowID] {
@@ -212,6 +234,8 @@ struct ChatTimelineView: View {
         .onChange(of: model.notificationReceipt, initial: true) {
             guard let target = model.takeNotificationReceipt() else { return }
             // First materialize the lazy row, then align the receipt itself inside a long turn.
+            scrollState.cancelTasks()
+            scrollState.clampedTop = nil
             didOpen = true
             followsLatest = false
             restoring = nil
@@ -225,7 +249,11 @@ struct ChatTimelineView: View {
         .environment(
             \.prepareStepToggle,
             PrepareStepToggle { closing in
+                scrollState.cancelTasks()
                 followsLatest = false
+                if scrollPosition.edge != nil {
+                    scrollPosition = ScrollPosition(idType: String.self)
+                }
                 // A collapse near the end would otherwise clamp the offset before the row fades.
                 if closing {
                     foldFloor = max(0, measuredRows.top + viewportHeight - CoveTheme.Space.s1Half)
@@ -283,9 +311,13 @@ struct ChatTimelineView: View {
             if readingEarlier && foldFloor > 0 {
                 foldFloor = min(foldFloor, max(0, top + viewportHeight - CoveTheme.Space.s1Half))
             }
-            if let restoredTop, abs(top - restoredTop) <= 1 {
+            if let restoredTop, abs(top - restoredTop) <= Self.pointReleaseTolerance {
                 // Release the one-time point. Reapplying it after a live update would count the insets twice.
                 self.restoredTop = nil
+                scrollPosition = ScrollPosition(idType: String.self)
+            }
+            if let clampedTop = scrollState.clampedTop, abs(top - clampedTop) <= Self.pointReleaseTolerance {
+                scrollState.clampedTop = nil
                 scrollPosition = ScrollPosition(idType: String.self)
             }
             guard readingEarlier, !requestedPage, top < previous, top <= viewportHeight,
@@ -294,9 +326,26 @@ struct ChatTimelineView: View {
             requestedPage = true
             Task { await model.loadOlderHistory() }
         }
+        .onScrollGeometryChange(for: TimelineScrollRule.Action.self) { geo in
+            guard hasRows else { return .none }
+            return TimelineScrollRule.recoveryAction(
+                contentOffsetY: geo.contentOffset.y,
+                contentHeight: geo.contentSize.height,
+                topInset: geo.contentInsets.top,
+                viewportHeight: geo.containerSize.height,
+                followsLatest: followsLatest,
+                isInteracting: scrollState.isInteracting,
+                isRestoring: isRestoringTarget
+            )
+        } action: { _, action in
+            handleScrollRecovery(action)
+        }
         .onScrollPhaseChange { previous, phase, context in
+            scrollState.isInteracting = phase == .tracking || phase == .interacting || phase == .decelerating
             // Layout changes from streamed text are not a decision to read older messages.
             if phase == .interacting {
+                scrollState.cancelTasks()
+                scrollState.clampedTop = nil
                 didOpen = true
                 restoring = nil
                 restoredTop = nil
@@ -308,8 +357,21 @@ struct ChatTimelineView: View {
                 readingEarlier = false
                 let geometry = context.geometry
                 let top = geometry.contentOffset.y + geometry.contentInsets.top
-                followsLatest = top + geometry.containerSize.height >= geometry.contentSize.height - CoveTheme.Space.s2
+                let atBottom = top + geometry.containerSize.height >= geometry.contentSize.height - CoveTheme.Space.s2
+                followsLatest = atBottom
                 rememberPosition(at: top, in: rows)
+                if hasRows {
+                    let action = TimelineScrollRule.recoveryAction(
+                        contentOffsetY: geometry.contentOffset.y,
+                        contentHeight: geometry.contentSize.height,
+                        topInset: geometry.contentInsets.top,
+                        viewportHeight: geometry.containerSize.height,
+                        followsLatest: atBottom,
+                        isInteracting: false,
+                        isRestoring: isRestoringTarget
+                    )
+                    handleScrollRecovery(action)
+                }
             }
         }
         .onChange(of: model.latestSentInputID) { _, id in
@@ -328,7 +390,62 @@ struct ChatTimelineView: View {
         return activity.map(ToolLabels.progress) ?? model.header.activityDetail
     }
 
+    private var isRestoringTarget: Bool {
+        restoring != nil || restoredTop != nil || locatingReceipt != nil || model.notificationReceipt != nil
+            || (!didOpen && model.readingPosition?.followsBottom == false)
+    }
+
+    private var canAutoLandAtBottom: Bool {
+        followsLatest && !scrollState.isInteracting && !isRestoringTarget
+    }
+
+    private func scheduleInitialBottomLanding() {
+        scrollState.cancelInitialLanding()
+        guard canAutoLandAtBottom else { return }
+        scrollState.initialLandingTask = Task { @MainActor in
+            await Task.yield()
+            guard !Task.isCancelled, canAutoLandAtBottom else { return }
+            scrollPosition = ScrollPosition(idType: String.self)
+            await Task.yield()
+            guard !Task.isCancelled, canAutoLandAtBottom else { return }
+            scrollPosition.scrollTo(edge: .bottom)
+        }
+    }
+
+    private func handleScrollRecovery(_ action: TimelineScrollRule.Action) {
+        guard let recovery = TimelineScrollState.PendingRecovery(action) else {
+            scrollState.cancelRecovery()
+            return
+        }
+        if scrollState.didRecoverBlankViewport {
+            guard scrollState.recoveryTask != nil, scrollState.pendingRecovery != recovery else { return }
+            scrollState.recoveryTask?.cancel()
+        }
+        scrollState.didRecoverBlankViewport = true
+        scrollState.pendingRecovery = recovery
+        scrollState.recoveryTask = Task { @MainActor in
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            scrollState.recoveryTask = nil
+            scrollState.pendingRecovery = nil
+            guard !scrollState.isInteracting, !isRestoringTarget else {
+                scrollState.didRecoverBlankViewport = false
+                return
+            }
+            switch recovery {
+            case .scrollToBottom:
+                scrollState.clampedTop = nil
+                scrollPosition.scrollTo(edge: .bottom)
+            case .clamp(let y):
+                scrollState.clampedTop = y
+                scrollPosition.scrollTo(y: y)
+            }
+        }
+    }
+
     private func followEnd() {
+        scrollState.cancelTasks()
+        scrollState.clampedTop = nil
         locatingReceipt = nil
         didOpen = true
         restoring = nil
@@ -357,118 +474,5 @@ struct ChatTimelineView: View {
             followsBottom: followsLatest,
             turnPosition: rows.anchorTurnPosition(forRowID: id)
         )
-    }
-
-    private var liveTurnID: String? {
-        TimelineTurn.liveID(in: model.turns, isWorking: model.header.isWorking)
-    }
-
-    /// Whether the bottom area is saying the session can't send (after its delay); both read the model's one gate.
-    private var blocked: Bool {
-        model.header.isCached || model.visibleComposerBlock != nil
-    }
-
-    /// components §6: no “Rewind to Here” while running, only copy while the device is out of reach.
-    private var canRewind: Bool {
-        model.header.capabilities.canRewind && !model.header.isWorking && !blocked
-    }
-
-    private var canFork: Bool {
-        model.header.capabilities.canFork && !blocked
-    }
-
-    private func rewindAction(_ turnID: String) -> (() -> Void)? {
-        guard canRewind else { return nil }
-        return { Task { await model.previewRewind(to: turnID) } }
-    }
-
-    private func forkAction(_ turnID: String) -> (() -> Void)? {
-        guard canFork else { return nil }
-        return { Task { await model.previewFork(at: turnID) } }
-    }
-
-    @ViewBuilder
-    private var earlierMessages: some View {
-        if model.isLoadingHistory {
-            LoadingBarsView()
-        } else if model.historyFailed {
-            HStack(spacing: CoveTheme.Space.s1) {
-                Text("Couldn't load earlier messages")
-                    .fixedSize(horizontal: false, vertical: true)
-                Button {
-                    Task { await model.loadOlderHistory() }
-                } label: {
-                    Text("Retry").frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
-                }
-                .buttonStyle(.cove)
-            }
-            .font(CoveTheme.Typography.subheadline)
-            .foregroundStyle(CoveTheme.Colors.text2)
-        }
-    }
-
-    /// components §6: a fork's first line, “Forked from ‘original title’”, the title opening that session.
-    private func forkedLine(_ origin: SessionForkOrigin) -> some View {
-        let title = PeerLine.title(origin.title, id: origin.sessionID)
-        return HStack(spacing: CoveTheme.Space.tight) {
-            Image(systemName: "arrow.triangle.branch")
-                .accessibilityHidden(true)
-            PeerLine(
-                text: AttributedString(localized: "Forked from \u{201C}\(title)\u{201D}"),
-                sessionID: origin.sessionID, onOpenSession: onOpenSession
-            )
-            .lineLimit(1)
-            .truncationMode(.middle)
-        }
-        .font(CoveTheme.Typography.footnote)
-        .foregroundStyle(CoveTheme.Colors.text3)
-    }
-
-    private func isTurnDimmedByPreview(index: Int) -> Bool {
-        guard let preview = model.activePreview else { return false }
-        guard let anchorIndex = model.turns.firstIndex(where: { $0.id == preview.anchorTurnID }) else {
-            return false
-        }
-        return index > anchorIndex
-    }
-
-    private func previewDivider(_ preview: HistoryActionPreview) -> some View {
-        HStack(spacing: CoveTheme.Space.s1) {
-            Image(
-                systemName: {
-                    if case .rewind = preview { return "arrow.uturn.backward" }
-                    return "arrow.triangle.branch"
-                }()
-            )
-            .font(CoveTheme.Typography.footnote)
-            Text(
-                {
-                    if case .rewind = preview { return String(localized: "Rewind to Here") }
-                    return String(localized: "Fork from Here")
-                }()
-            )
-            .font(CoveTheme.Typography.footnoteMedium)
-            Rectangle()
-                .fill(CoveTheme.Colors.lineStrong)
-                .frame(height: CoveTheme.Size.hairline)
-        }
-        .foregroundStyle(CoveTheme.Colors.text2)
-        .padding(.vertical, CoveTheme.Space.tight)
-    }
-}
-
-private struct TimelineExtent: Equatable {
-    let height: CGFloat
-    let overflows: Bool
-}
-
-/// Content coordinates stay fixed during a drag. Only laid-out rows need tracking, outside view observation.
-final class TimelineRowFrames {
-    static let space = "timeline-row-frames"
-    var frames: [String: CGRect] = [:]
-    var top: CGFloat = 0
-
-    func firstVisible(at top: CGFloat) -> (String, CGRect)? {
-        frames.lazy.filter { $0.value.maxY > top }.min { $0.value.minY < $1.value.minY }
     }
 }
