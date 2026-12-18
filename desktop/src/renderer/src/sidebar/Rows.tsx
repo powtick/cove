@@ -9,6 +9,7 @@ import { useStore } from "../store";
 import { HoverHint } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
+import { foldable } from "./tree-keys";
 
 type RowOf<K extends NavRow["kind"]> = Extract<NavRow, { kind: K }>;
 
@@ -18,7 +19,7 @@ type RowOf<K extends NavRow["kind"]> = Extract<NavRow, { kind: K }>;
  *   Pinned / domain  a caption in `text3` (the pin's glyph, or a thin rule to the right edge), the chevron only when folded
  *   device           its hardware mark and name, medium `text`; the chevron on hover or when folded; “Offline” at the end
  *   repository       one indent step in: chevron, folder, the name medium `text` and its primary checkout's “· branch”
- *   worktree         the folder's column: a branch glyph and the branch, `small` `text2`
+ *   worktree         chevron in the repository chevron's column, branch glyph in the folder's column, the branch (`small` `text2`)
  *   session          one shared deeper inset: the agent's mark under the worktree's name, the title, its state mark
  * Device and repository rows share size, weight and height.
  */
@@ -273,8 +274,9 @@ export function GroupRow({ row, st, onNew }: { row: RowOf<"group">; st: RowState
 }
 
 /**
- * A worktree (or the primary checkout, once moved below one): a branch glyph in the folder's column and the branch
- * name. Its sessions follow, always shown. Hover: “…” and “New Session” on it.
+ * A worktree (or the primary checkout, once moved below one): a chevron in the repository chevron's column, a branch
+ * glyph in the folder's column and the branch name. Folded, its most urgent session's mark at the end. Hover swaps
+ * the end for “…” and “New Session”; only “…” while its device is out of reach.
  */
 export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowState; onNew: () => void }) {
   const t = useT();
@@ -284,6 +286,7 @@ export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowSta
   const reachable = useStore((s) => connectionOf(s.snap, group.machine.id) === "online");
   const name = branch.worktree.branch;
   const hover = !st.narrow;
+  const canFold = foldable(row);
   return (
     <PlaceHint
       kind={row.primary ? "main" : "worktree"}
@@ -298,16 +301,22 @@ export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowSta
         {...attrs(row, st)}
         role="treeitem"
         aria-level={row.repo.pinned ? 3 : 4}
+        aria-expanded={canFold ? row.expanded : undefined}
         aria-selected="false"
         aria-label={`${group.repo} · ${name}`}
         className={rowClass(st, "text-small text-text2", false)}
       >
         <span className="w-indent shrink-0" aria-hidden="true" />
-        <span className="w-icon shrink-0" aria-hidden="true" />
+        {canFold ? <Chevron open={row.expanded} /> : <span className="w-icon shrink-0" aria-hidden="true" />}
         <span ref={nameRef} className="flex min-w-0 flex-1 items-center gap-1">
           <Icon icon={row.primary ? GitBranch : GitFork} className="text-text3" />
           <MiddleText text={name} className="min-w-0 flex-1" tooltip={false} />
         </span>
+        {row.lead && (
+          <span className={`flex shrink-0 items-center justify-end ${hover ? "group-hover/row:hidden" : ""}`}>
+            <Lead lead={row.lead} />
+          </span>
+        )}
         {hover && <HoverActions onNew={reachable ? onNew : undefined} />}
       </div>
     </PlaceHint>

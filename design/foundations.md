@@ -55,11 +55,11 @@ The primary color is black and white.
 | `systemAccent` | Desktop switch on; follows the system accent, system blue when the system gives none |
 | `systemSwitch` | iPhone switch on (iOS system green) |
 
-Status colors are only for status marks: the mark at the end of a session row (the same mark at the end of a folded domain, device or repository row), the dots of background items, and the dots in scheduled tasks and the devices module:
+Status colors are only for status marks: the mark at the end of a session row (the same mark at the end of a folded domain, device, repository or worktree row), the dots of background items, and the dots in scheduled tasks and the devices module:
 
 | Name | Meaning |
 |---|---|
-| `run` | Running: a three-quarter arc turning, as bright as body text (`text`'s value), `spin` across and `dot-ring` thick; the one status that is not a dot (outside the conversation: session rows, folded domains, devices and repositories, worktrees in the new-session project menu, scheduled-task runs) |
+| `run` | Running: a three-quarter arc turning, as bright as body text (`text`'s value), `spin` across and `dot-ring` thick; the one status that is not a dot (outside the conversation: session rows, folded domains, devices, repositories and worktrees, worktrees in the new-session project menu, scheduled-task runs) |
 | `wait` | Needs you: a solid amber dot (the only warm color in the interface, used only on this dot; cards don't use amber, draw no side lines, borders, or fills; doesn't move) |
 | `err` | Error / failed / connection dropped: a solid red dot; red means failure only |
 | `ok` | Done-unseen (this turn finished and hasn't been seen): a solid green dot. Also success: the dot on the successful row in a scheduled task's run history (normal tasks in the list and successful backups draw no dot) |
@@ -67,7 +67,7 @@ Status colors are only for status marks: the mark at the end of a session row (t
 
 Rules:
 
-- Running doesn't use green. **Running must move**: outside the conversation, running is a spinner (session rows, folded domains, devices and repositories, worktrees in the new-session project menu, scheduled-task runs), one turn per `duration.spin` at constant speed, with every running spinner sharing one phase anchored to a common clock so they turn together at the same angle; the Working row (components §6) draws no spinner wherever it appears, including the new-session page's startup row, and moves only through the shimmer passing over its words (`duration.shimmer` one pass, looping at constant speed), and running background items draw no corner spinner; the amber, red and green dots don't move; with Reduce Motion everything stops, the spinner stays a still arc, and words are `text2` (motion "Running spinner", "Working shimmer").
+- Running doesn't use green. **Running must move**: outside the conversation, running is a spinner (session rows, folded domains, devices, repositories and worktrees, worktrees in the new-session project menu, scheduled-task runs), one turn per `duration.spin` at constant speed, with every running spinner sharing one phase anchored to a common clock so they turn together at the same angle; the Working row (components §6) draws no spinner wherever it appears, including the new-session page's startup row, and moves only through the shimmer passing over its words (`duration.shimmer` one pass, looping at constant speed), and running background items draw no corner spinner; the amber, red and green dots don't move; with Reduce Motion everything stops, the spinner stays a still arc, and words are `text2` (motion "Running spinner", "Working shimmer").
 - The interface writes no status words (§Copy). Distinguishable without color: VoiceOver reads the full state like “title, needs action”; when the system's “Differentiate without color” is on, the needs-you dot gets a “?” and the error dot a “!”.
 - Body and background contrast ≥ 4.5:1, large text and icons ≥ 3:1. `text3` is used only for auxiliary information, never for content that must be read.
 - With Increase Contrast on: `text2` and `text3` each get one step darker, separators darker, status dots get a `text`-colored outline, and idle marks are more opaque than `opacity.idle` (these values aren't in `tokens.json` yet, implemented per end for now, open design question).

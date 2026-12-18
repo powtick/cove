@@ -102,7 +102,15 @@ async def outline(browser, base):
         font: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, font(r)])),
         height: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, h(r)])),
         text: { device: text(rows.device).x, repo: text(rows.repo).x, branch: text(rows.branch).x, session: text(rows.session).x, main: text(rows.main).x },
-        marks: { device: left(rows.device, 'svg'), folder: left(rows.repo, '.lucide-folder'), branch: left(rows.branch, '.lucide-git-fork'), session: left(rows.session, '.mark'), main: left(rows.main, '.mark') },
+        marks: {
+          device: left(rows.device, 'svg'),
+          repoChevron: left(rows.repo, '.lucide-chevron-right'),
+          branchChevron: left(rows.branch, '.lucide-chevron-right'),
+          folder: left(rows.repo, '.lucide-folder'),
+          branch: left(rows.branch, '.lucide-git-fork'),
+          session: left(rows.session, '.mark'),
+          main: left(rows.main, '.mark'),
+        },
         icons: { domain: icons(rows.domain), device: icons(rows.device), repo: icons(rows.repo), branch: icons(rows.branch) },
         hardware: ['n:mini', 'n:mbp', 'n:studio', 'n:build-01', 'n:build-02'].map((k) => el(k).querySelector('[data-hardware]')?.dataset.hardware),
         repoText: rows.repo.innerText.replace(/\\s+/g, ' '), branchText: rows.branch.textContent.trim(),
@@ -117,11 +125,12 @@ async def outline(browser, base):
     h = look["height"]
     assert h["device"] == h["repo"] == h["branch"] == h["session"] == 30, h
     m = look["marks"]
-    # The repository steps in from its device; the worktree's glyph sits in the folder's column; every session one deeper.
-    assert m["device"] < m["folder"] == m["branch"] < m["session"] == m["main"], m
+    # The repository steps in from its device; the worktree's chevron and glyph align with the repository's; every session one deeper.
+    assert m["device"] < m["repoChevron"] == m["branchChevron"] < m["folder"] == m["branch"] < m["session"] == m["main"], m
     assert look["text"]["session"] == look["text"]["main"], look["text"]
-    assert look["icons"]["domain"] == [] and look["icons"]["device"][0] == "hardware:mini" and look["icons"]["branch"][0] == "lucide-git-fork", look["icons"]
+    assert look["icons"]["domain"] == [] and look["icons"]["device"][0] == "hardware:mini" and look["icons"]["branch"][:2] == ["lucide-chevron-right", "lucide-git-fork"], look["icons"]
     assert "lucide-folder" in look["icons"]["repo"] and "lucide-house" not in look["icons"]["repo"], look["icons"]
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "true"
     assert look["hardware"] == ["mini", "laptop", "studio", "server", "server"], look["hardware"]
     assert look["repoText"] == "harbor · main" and look["branchText"] == "feat/export-csv", (look["repoText"], look["branchText"])
     assert look["rule"] == 1 and look["lines"] == 0, (look["rule"], look["lines"])
@@ -142,15 +151,47 @@ async def outline(browser, base):
 
 
 async def desktop_fold(browser, base):
-    """Domains, devices and repositories fold on their own; folding asks nothing; search unfolds; opening reveals."""
+    """Domains, devices, repositories and worktrees fold on their own; folding asks nothing; search unfolds; opening reveals."""
     pg = await tall(browser, base)
     domain, device, repo = row(pg, "d:studio"), row(pg, "n:mbp"), row(pg, "g:mbp/lantern")
+    wt = row(pg, "b:mbp/lantern/feat/plugin-api")
+    other_wt = row(pg, "b:mini/harbor/feat/export-csv")
     chevron = ".lucide-chevron-right"
     assert not await domain.locator(chevron).count()
     assert not await device.locator(chevron).is_visible()
     await device.hover()
     assert await device.locator(chevron).is_visible()
     assert (await repo.locator(chevron).bounding_box())["x"] < (await repo.locator(".lucide-folder").bounding_box())["x"]
+    assert round((await wt.locator(chevron).bounding_box())["x"]) == round((await repo.locator(chevron).bounding_box())["x"])
+
+    # Folding a worktree hides its sessions, shows its most urgent mark at the end, and yields the end to hover actions.
+    assert await wt.get_attribute("aria-expanded") == "true"
+    await wt.click()
+    await pg.mouse.move(700, 300)
+    await still(pg)
+    assert await wt.get_attribute("aria-expanded") == "false" and not await row(pg, "s:s07").count()
+    assert await wt.locator(".dot[data-attention='needs_you']").is_visible(), "a folded worktree shows its most urgent session"
+    await wt.hover()
+    await still(pg)
+    assert not await wt.locator(".dot").is_visible(), "hover actions replace the folded worktree's mark"
+    assert await wt.locator("[data-row-actions] button").evaluate_all("bs => bs.map((b) => b.ariaLabel)") == ["更多", "新会话"]
+    await pg.mouse.move(700, 300)
+    await still(pg)
+    # Search unfolds a folded worktree and clearing puts the worktree fold back.
+    await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('plugin')")
+    await still(pg)
+    assert await keys(pg) == ["d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]
+    assert await wt.get_attribute("aria-expanded") == "true"
+    await pg.evaluate(f"{ST}.setQuery(''); {ST}.setSearchOpen(false)")
+    await still(pg)
+    assert await wt.get_attribute("aria-expanded") == "false" and not await row(pg, "s:s07").count(), "clearing search puts the worktree fold back"
+
+    # Also fold a sibling worktree elsewhere; opening s07 must leave unrelated worktrees folded.
+    await other_wt.click()
+    await pg.mouse.move(700, 300)
+    await still(pg)
+    assert await other_wt.get_attribute("aria-expanded") == "false" and await other_wt.locator(".dot[data-attention='done']").is_visible()
+
     await repo.click()
     await pg.mouse.move(700, 300)
     await still(pg)
@@ -176,19 +217,34 @@ async def desktop_fold(browser, base):
     await pg.evaluate(f"{ST}.openSession('s07')")
     await still(pg)
     assert await row(pg, "s:s07").is_visible()
-    assert [await row(pg, k).get_attribute("aria-expanded") for k in ("d:studio", "n:mbp", "g:mbp/lantern")] == ["true"] * 3
-    # A session made under a folded domain unfolds the rows above it too.
+    assert [await row(pg, k).get_attribute("aria-expanded") for k in ("d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api")] == ["true"] * 4
+    assert await other_wt.get_attribute("aria-expanded") == "false", "opening s07 unfolds only the rows above it"
+
+    # A session created inside a folded worktree (under a folded domain) unfolds the worktree and everything above it.
     await pg.evaluate(f"{ST}.setExpanded('d:studio', false)")
     await still(pg)
-    made = await pg.evaluate(f"""{ST}.create({{machine: "mini", repo: "harbor", branch: "main", agent: "claude"}}, "看看")""")
+    made = await pg.evaluate(f"""{ST}.create({{machine: "mini", repo: "harbor", branch: "feat/export-csv", agent: "claude"}}, "看看")""")
     await still(pg)
-    assert await row(pg, f"s:{made}").is_visible(), "a session made in a folded domain is in view"
+    assert await row(pg, f"s:{made}").is_visible(), "a session made in a folded worktree is in view"
+    assert await other_wt.get_attribute("aria-expanded") == "true"
+
+    # Opening a session from the folded rail unfolds its worktree too.
+    await wt.click()
+    await still(pg)
+    assert await wt.get_attribute("aria-expanded") == "false"
+    await pg.evaluate(f"{ST}.setSidebar('rail')")
+    await still(pg)
+    rail_btn = pg.locator("nav[aria-label='模块'] button[aria-label='插件接口草案']")
+    await rail_btn.click()
+    await pg.evaluate(f"{ST}.setSidebar('docked')")
+    await still(pg)
+    assert await wt.get_attribute("aria-expanded") == "true" and await row(pg, "s:s07").is_visible()
     assert not pg.errors, pg.errors
     await pg.close()
 
 
 async def desktop_fold_keys(browser, base):
-    """← folds, then climbs; → unfolds, then steps in; Return toggles; Tab leaves the whole list."""
+    """← folds, then climbs; → unfolds, then steps in; Return toggles (worktrees included); Tab leaves the whole list."""
     pg = await tall(browser, base, "theme=dark")
     tree = pg.get_by_role("tree")
     await tree.focus()
@@ -223,8 +279,22 @@ async def desktop_fold_keys(browser, base):
         await pg.keyboard.press("ArrowDown")
     await cursor("ArrowDown", "s:s04")
     await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
-    # A worktree doesn't fold: → steps into its first session.
+    # Return toggles a worktree row.
+    await cursor("Enter", "b:mini/harbor/feat/export-csv")
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
+    await cursor("Enter", "b:mini/harbor/feat/export-csv")
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "true" and await row(pg, "s:s04").is_visible()
+    # ← folds an open worktree, then climbs to its repository; → unfolds a folded worktree, then steps into its first session.
+    await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
+    await cursor("ArrowLeft", "g:mini/harbor")
+    for _ in range(2):
+        await pg.keyboard.press("ArrowDown")
+    await cursor("ArrowDown", "b:mini/harbor/feat/export-csv")
+    await cursor("ArrowRight", "b:mini/harbor/feat/export-csv")
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "true"
     await cursor("ArrowRight", "s:s04")
+    await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
     await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
     await cursor("ArrowLeft", "g:mini/harbor")
     await pg.keyboard.press("Tab")
@@ -364,6 +434,18 @@ async def levels(browser, base):
     assert await keys(pg, "b:mini/harbor/") == ["b:mini/harbor/fix/retry-backoff", "b:mini/harbor/main", "b:mini/harbor/feat/export-csv"]
     assert await row(pg, "b:mini/harbor/main").locator(".lucide-git-branch").count() == 1
     assert await row(pg, "g:mini/harbor").evaluate("(r) => r.innerText.replace(/\\s+/g, ' ')") == "harbor · main", "the repository keeps naming its primary branch"
+
+    # Dragging a folded worktree lifts only its single row and keeps it folded after the drop.
+    folded_wt = row(pg, "b:mini/harbor/feat/export-csv")
+    await folded_wt.click()
+    await still(pg)
+    assert await folded_wt.get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
+    x, _ = await lift(pg, "b:mini/harbor/feat/export-csv")
+    assert await pg.evaluate(LIFTED) == [["b:mini/harbor/feat/export-csv", "only"]]
+    await over(pg, x, "b:mini/harbor/main")
+    await drop(pg)
+    assert await keys(pg, "b:mini/harbor/") == ["b:mini/harbor/fix/retry-backoff", "b:mini/harbor/feat/export-csv", "b:mini/harbor/main"]
+    assert await folded_wt.get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
 
     x, _ = await lift(pg, "s:s14")
     await over(pg, x, "s:s12")
@@ -749,7 +831,7 @@ CASES = {
     "D111": ("same-name clones on one device split into two repositories, the second's New Session pointing at the second project", desktop_identity),
     "D112": ("the imported empty folder notes sits among its device's repositories, starts a session from its row and is found by name", desktop_empty),
     "D114": ("dragging a repository lifts its whole visible block, siblings of the same device slide by it, Esc and the device's bounds hold it, folded stays folded, saved on this client only", desktop_order),
-    "D116": ("domains, devices and repositories fold on their own without requests, search unfolds and folds back, opening a session reveals it", desktop_fold),
+    "D116": ("domains, devices, repositories and worktrees fold on their own without requests, search unfolds and folds back, opening a session reveals it", desktop_fold),
     "D118": ("near the list's top and bottom edges a lifted block scrolls the list, one release one move", desktop_edges),
     "D119": ("the screen reader's Move Up / Move Down and ⌥↑ ⌥↓ step one slot, announced, sliding fast and still with Reduce Motion", desktop_moves),
     "D120": ("← folds then climbs, → unfolds then steps in, Return toggles, Tab leaves the list", desktop_fold_keys),

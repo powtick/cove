@@ -14,7 +14,7 @@ Look first at where the focus is, then whether there is a hardware keyboard. Thi
 | The search field | Type characters | Enter the list, the search term kept | Clear the term first if there is one, press again to enter the list (leaving while empty collapses it) |
 | The session body (not typing, a card on screen) | Question card: select item N | — | — |
 | A row inside a card (↑↓ cycle between options, wrapping at the ends) | Select item N | Select this row | Same as the card it's in |
-| The session list (the list has keyboard focus) | — | Open the session at the cursor; Pinned, a domain, a device, a repository, and “Archive N” fold / unfold (↑↓ move only the cursor, → ← unfold / fold and step in or climb, ⌥↑ ⌥↓ reorder, components §1) | Cancels a drag in progress; otherwise no response, goes to the window (collapse the covering sidebar, single-column back) |
+| The session list (the list has keyboard focus) | — | Open the session at the cursor; Pinned, a domain, a device, a repository, a worktree, and “Archive N” fold / unfold (↑↓ move only the cursor, → ← unfold / fold and step in or climb, ⌥↑ ⌥↓ reorder, components §1) | Cancels a drag in progress; otherwise no response, goes to the window (collapse the covering sidebar, single-column back) |
 | The in-place rename field (a session row or the title) | Type characters | Save and return to the list | Restore the old name |
 | Other buttons (toolbar, menu items, settings rows) | — | Press this button | Close the current overlay |
 | The command table open above the composer (↑↓ select) | Type characters | Select the current command (Tab same), interactive commands go through the config menu or a hint to use the terminal | Collapse only the table, the draft unchanged |
@@ -93,7 +93,7 @@ Every action in the interface is sent once, only to the session on screen (the b
 | Import project | Each level browsed sends 1 `_cove/fs/browse`; choosing sends 1 `_cove/repo/add` | The project is appended to the end of this device's project list and selected; the session list gains one more repository row at the end of this device's repositories |
 | Reorder or pin in the session list (domains, devices, repositories, worktrees, sessions) | None: the order and pins are this client's own, kept locally (components §1 “Order and pins”) | Drops into place at once; other clients and the new session page's project menu keep their own order |
 | Close / resume | `session/close` (terminate: ends the agent process, not touching the agent's own records) / `session/resume` | The row moves to “Archive” / back to its group |
-| Fold / unfold Pinned, a domain, a device or a repository | None (local state only, no request) | The rows below appear / disappear, the current session unchanged |
+| Fold / unfold Pinned, a domain, a device, a repository or a worktree | None (local state only, no request) | The rows below appear / disappear, the current session unchanged |
 | Rename a session | `session/set_meta { title }` (`session.meta@1`; not sent when the name is unchanged or cleared, and no action record is kept) | That row or the title writes the new name at once, aligning when `session_updated` arrives; only Cove's title changes, the agent's own session isn't renamed |
 | Rename a device | `_cove/device/rename` (not sent when the name is unchanged or empty) | The new name appears in the devices module, the session list's device row, and the title's secondary row |
 | Remove node | `_cove/node/remove` (sent only after “Remove” in the confirmation dialog) | The node card disappears, unfinished sessions on it end and are archived |
@@ -271,7 +271,7 @@ Sessions on an offline device: rows still show, with a hollow ring at the row en
 
 ## 14. Session list folds
 
-Pinned, each domain, each device and each repository fold on their own; worktrees don't fold. Everything starts unfolded, and each fold is remembered for the window (desktop) or the scene (iPhone). Tapping one only folds / unfolds, without opening a session or sending a request; what was folded under it stays folded. When a session is opened (tapping a row, a notification, a creation row or mail, creating, a search result), the rows above it unfold; nothing else (another session asking, results arriving, timers, a dropped connection) changes the folds or moves rows: a session under a folded row turning needs-you only puts the needs-you dot at that row's end. While searching everything is unfolded, and clearing the search returns to the previous folds.
+Pinned, each domain, each device, each repository and each worktree fold on their own. Everything starts unfolded, and each fold is remembered for the window (desktop) or the scene (iPhone). Tapping one only folds / unfolds, without opening a session or sending a request; what was folded under it stays folded. When a session is opened (tapping a row, a notification, a creation row or mail, creating, a search result), the rows above it unfold, worktrees included; nothing else (another session asking, results arriving, timers, a dropped connection) changes the folds or moves rows: a session under a folded row turning needs-you only puts the needs-you dot at that row's end. While searching everything is unfolded, and clearing the search returns to the previous folds.
 
 ## 15. Domains in one list
 
