@@ -11,6 +11,9 @@ final class PushNotifications: NSObject, UIApplicationDelegate, ObservableObject
     lazy var coordinator = makeCoordinator()
 
     private func makeCoordinator() -> AppCoordinator {
+        #if DEBUG
+            if let fixture = DebugFixture.makeCoordinator() { return fixture }
+        #endif
         let value = AppCoordinator.makeLive(localDeviceLabel: UIDevice.current.name)
         value.onLocalSendNotice = { notice in
             Task { try? await Self.deliverLocalSendNotice(notice) }
