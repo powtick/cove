@@ -48,7 +48,7 @@ function samePrompt(lines: readonly string[], q: Question): boolean {
 
 /** Match the complete visible choice set by label. Never use a card index as a key. */
 function matches(picker: Picker, lines: string[], q: Question, editing?: string): boolean {
-  const { headerAt, footer, options, writeIns } = picker;
+  const { footer, options, writeIns, promptLines } = picker;
   const offered = q.options ?? [];
   if (!offered.length || writeIns.length > 1 || lines.slice(footer + 1).some((line) => line.trim())) return false;
   if (q.mode !== picker.dialog.questions?.[0]?.mode) return false;
@@ -56,7 +56,7 @@ function matches(picker: Picker, lines: string[], q: Question, editing?: string)
   const choices = options.filter((row) => row.number !== editing && !writeIns.includes(row) && row.label !== "Chat about this");
   if (choices.length !== offered.length || new Set(choices.map((row) => optionId(row.label))).size !== offered.length) return false;
   if (!choices.every((row) => (row.checked !== undefined) === (q.mode === "multi") && offered.some((o) => o.id === optionId(row.label) && o.label === row.label))) return false;
-  return samePrompt(lines.slice(headerAt + 1, options[0]!.row), q);
+  return samePrompt(promptLines, q);
 }
 
 /** Check the summary on the Submit tab. Some versions show no picker footer here. */

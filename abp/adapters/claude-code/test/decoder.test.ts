@@ -541,7 +541,7 @@ describe("screen rules", () => {
     const dialog = screens("permission-allow")
       .map(parseScreen)
       .find((s) => s.dialog)?.dialog;
-    expect(dialog?.rule).toBe("permission@4");
+    expect(dialog?.rule).toBe("permission@5");
     expect(dialog?.options.map((o) => [o.id, o.kind, o.persists === true, o.keys])).toEqual([
       ["yes", "allow_once", false, ["1"]],
       ["yes_and_always_allow_access_to_path_to_repo_from_this_project", "allow_always", true, ["2"]],

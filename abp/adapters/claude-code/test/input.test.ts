@@ -413,6 +413,39 @@ describe("answering Ask on screen", () => {
     expect(respond(shown, answers, [card]).step(obs(stale))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
   });
 
+  test("a quoted Ask prompt includes every wrapped line and only loses the leading quote bars", () => {
+    const shown = {
+      ...single,
+      styles: [],
+      lines: [
+        "  Ask · Display",
+        "",
+        "  │ The new map has a legend.",
+        "  │ Which color should we use for the",
+        "  │ walking route?",
+        "  ❯ 1. Red",
+        "       A warm color",
+        "    2. Blue",
+        "       A cool color",
+        "    3. Green",
+        "       Matches the parks",
+        "    4. Type something else",
+        "",
+        "  ↑/↓ to navigate · enter to select · esc to cancel",
+      ],
+    };
+    const text = "The new map has a legend. Which color should we use for the walking route?";
+    const card = { ...question(shown), text };
+    expect(parseScreen(shown).dialog?.prompt).toBe(text);
+    expect(question(shown).text).toBe(text);
+    expect(acts(respond(shown, [{ question: "q1", options: ["red"] }], [card]).step(obs(shown)))).toEqual(["keys:1"]);
+    expect(acts(respond(shown, blue, [card]).step(obs(shown)))).toEqual(["keys:2"]);
+    const split = { ...shown, lines: shown.lines.flatMap((line) => (line.includes("walking") ? ["  │ walk", "  │ ing route?"] : [line])) };
+    expect(acts(respond(split, blue, [card]).step(obs(split)))).toEqual(["keys:2"]);
+    const stale = changed(shown, "walking", "walk│ing");
+    expect(respond(stale, blue, [card]).step(obs(stale))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+  });
+
   test("multiple choices toggle only the differing boxes, then confirm the visible Submit row", () => {
     const picked = changed(multi, "[ ] Apple", "[✔] Apple");
     const reply = respond(picked, [{ question: "q1", options: ["apple", "plum"] }]);
