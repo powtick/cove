@@ -13,7 +13,7 @@ import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
 import { useLayout } from "./layout";
 import { ProjectFailure } from "./ProjectFailure";
-import { pathOf, rowMenu, useRowMenu } from "./RowMenu";
+import { rowMenu, useRowMenu } from "./RowMenu";
 import { ArchivedRow, ArchiveRow, BranchRow, DeviceRow, DomainRow, GroupRow, PinsRow, type RowState, SessionRow } from "./Rows";
 import { type DragView, liftOf, rowTops, useListDrag, useSettle } from "./tree-drag";
 import { foldable, nameOf, type TreeKeys, treeKeys } from "./tree-keys";
@@ -35,6 +35,7 @@ export function SessionTree() {
   const openId = useStore((s) => (s.module === "sessions" && s.detail.kind === "session" ? s.detail.id : null));
   const query = useStore((s) => s.query);
   const archiveOpen = useStore((s) => s.archiveOpen);
+  const renaming = useStore((s) => s.renaming !== null);
   const archiveState = useListsState((s) => s.archive);
   const moreArchive = live !== null && archiveOpen && !searching && hasMoreArchive(archiveState);
   const archiveLoading = Object.values(archiveState).some((e) => e.loading);
@@ -43,6 +44,7 @@ export function SessionTree() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const settleFrom = useSettle(scrollRef);
   const [said, setSaid] = useState("");
+  const [pressed, beginPress] = useTreePress();
   const [drag, setDrag] = useState<DragView | null>(null);
   const { virtualizer, heightOf } = useTreeScroll(rows, narrow, openId, scrollRef, drag);
   useEffect(() => edgeFades(scrollRef.current), []);
@@ -91,12 +93,14 @@ export function SessionTree() {
   };
 
   const beginDrag = useListDrag({ rows, nav, layout, searching, virtualizer, settleFrom, setDrag, say: setSaid, t });
+  const hintDisabled = pressed || drag !== null || menu.open || renaming;
 
   const state = (row: NavRow): RowState => ({
     cursor: row.key === cursor,
     selected: (row.kind === "session" || row.kind === "archived") && row.node.session.id === openId,
     menu: menu.open && row.key === menu.key,
     narrow,
+    hintDisabled,
   });
 
   return (
@@ -116,7 +120,10 @@ export function SessionTree() {
           tabIndex={0}
           aria-label={t("sidebar.sessions")}
           aria-activedescendant={found >= 0 ? rowDomId(cursor ?? "") : undefined}
-          onPointerDown={beginDrag}
+          onPointerDown={(e) => {
+            if (e.button === 0) beginPress(e.pointerId);
+            beginDrag(e);
+          }}
           className="group/tree tree-scroll relative min-h-0 flex-1 overflow-y-auto outline-none"
           onKeyDown={(e) => treeKeys(e, keys)}
           onFocus={(e) => {
@@ -148,7 +155,6 @@ export function SessionTree() {
                   height={heightOf}
                   state={state}
                   onNew={newSession}
-                  pathOf={(row) => pathOf(useStore.getState().snap, row)}
                   moves={(row) => (searching ? null : sortableOf(nav, layout, row))}
                   step={step}
                 />
@@ -174,6 +180,29 @@ export function SessionTree() {
       </span>
     </>
   );
+}
+
+/** Whether the primary pointer button is held down anywhere in the tree (suppresses place hints until release). */
+function useTreePress(): [boolean, (pointerId: number) => void] {
+  const abort = useRef<AbortController | null>(null);
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => () => abort.current?.abort(), []);
+  const begin = (pointerId: number) => {
+    abort.current?.abort();
+    const ctl = new AbortController();
+    abort.current = ctl;
+    setPressed(true);
+    const end = (ev: Event) => {
+      if (ev instanceof PointerEvent && ev.pointerId !== pointerId) return;
+      ctl.abort();
+      if (abort.current === ctl) abort.current = null;
+      setPressed(false);
+    };
+    window.addEventListener("pointerup", end, { capture: true, signal: ctl.signal });
+    window.addEventListener("pointercancel", end, { capture: true, signal: ctl.signal });
+    window.addEventListener("blur", end, { signal: ctl.signal });
+  };
+  return [pressed, begin];
 }
 
 /**
@@ -264,7 +293,6 @@ function VirtualRows({
   height,
   state,
   onNew,
-  pathOf,
   moves,
   step,
 }: {
@@ -275,7 +303,6 @@ function VirtualRows({
   height: (row: NavRow) => number;
   state: (row: NavRow) => RowState;
   onNew: (from: NewFrom) => void;
-  pathOf: (row: NavRow) => string;
   moves: (row: NavRow) => { visible: string[]; id: string } | null;
   step: (row: NavRow, by: number) => void;
 }) {
@@ -298,7 +325,7 @@ function VirtualRows({
         className="absolute top-0 left-0 w-full"
         style={style}
       >
-        <RowBody row={row} st={state(row)} onNew={onNew} pathOf={pathOf} />
+        <RowBody row={row} st={state(row)} onNew={onNew} />
         <Moves row={row} place={moves(row)} step={step} />
       </div>
     );
@@ -306,7 +333,7 @@ function VirtualRows({
 }
 
 /** One row of the list, drawn by its kind. */
-function RowBody({ row, st, onNew, pathOf }: { row: NavRow; st: RowState; onNew: (from: NewFrom) => void; pathOf: (row: NavRow) => string }) {
+function RowBody({ row, st, onNew }: { row: NavRow; st: RowState; onNew: (from: NewFrom) => void }) {
   switch (row.kind) {
     case "pins":
       return <PinsRow row={row} st={st} />;
@@ -317,7 +344,7 @@ function RowBody({ row, st, onNew, pathOf }: { row: NavRow; st: RowState; onNew:
     case "group":
       return (
         <>
-          <GroupRow row={row} st={st} path={pathOf(row)} onNew={() => onNew({ kind: "project", machine: row.group.machine.id, repo: row.group.repo, project: row.group.project })} />
+          <GroupRow row={row} st={st} onNew={() => onNew({ kind: "project", machine: row.group.machine.id, repo: row.group.repo, project: row.group.project })} />
           <ProjectFailure source={row.key} />
         </>
       );

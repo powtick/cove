@@ -2,7 +2,9 @@
 
 import json
 
-from harness import ROOT, ST, open_desktop, still
+from harness import ROOT, ST, freeze_clock, open_desktop, still
+
+HINT_MS = json.loads((ROOT / "design/tokens/tokens.json").read_text())["delay"]["hint"]
 
 FAST = f"{json.loads((ROOT / 'design/tokens/tokens.json').read_text())['duration']['fast'] / 1000:g}s"
 STORE = "cove.navigation.v1"
@@ -100,7 +102,15 @@ async def outline(browser, base):
         font: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, font(r)])),
         height: Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, h(r)])),
         text: { device: text(rows.device).x, repo: text(rows.repo).x, branch: text(rows.branch).x, session: text(rows.session).x, main: text(rows.main).x },
-        marks: { device: left(rows.device, 'svg'), folder: left(rows.repo, '.lucide-folder'), branch: left(rows.branch, '.lucide-git-fork'), session: left(rows.session, '.mark'), main: left(rows.main, '.mark') },
+        marks: {
+          device: left(rows.device, 'svg'),
+          repoChevron: left(rows.repo, '.lucide-chevron-right'),
+          branchChevron: left(rows.branch, '.lucide-chevron-right'),
+          folder: left(rows.repo, '.lucide-folder'),
+          branch: left(rows.branch, '.lucide-git-fork'),
+          session: left(rows.session, '.mark'),
+          main: left(rows.main, '.mark'),
+        },
         icons: { domain: icons(rows.domain), device: icons(rows.device), repo: icons(rows.repo), branch: icons(rows.branch) },
         hardware: ['n:mini', 'n:mbp', 'n:studio', 'n:build-01', 'n:build-02'].map((k) => el(k).querySelector('[data-hardware]')?.dataset.hardware),
         repoText: rows.repo.innerText.replace(/\\s+/g, ' '), branchText: rows.branch.textContent.trim(),
@@ -115,11 +125,12 @@ async def outline(browser, base):
     h = look["height"]
     assert h["device"] == h["repo"] == h["branch"] == h["session"] == 30, h
     m = look["marks"]
-    # The repository steps in from its device; the worktree's glyph sits in the folder's column; every session one deeper.
-    assert m["device"] < m["folder"] == m["branch"] < m["session"] == m["main"], m
+    # The repository steps in from its device; the worktree's chevron and glyph align with the repository's; every session one deeper.
+    assert m["device"] < m["repoChevron"] == m["branchChevron"] < m["folder"] == m["branch"] < m["session"] == m["main"], m
     assert look["text"]["session"] == look["text"]["main"], look["text"]
-    assert look["icons"]["domain"] == [] and look["icons"]["device"][0] == "hardware:mini" and look["icons"]["branch"][0] == "lucide-git-fork", look["icons"]
+    assert look["icons"]["domain"] == [] and look["icons"]["device"][0] == "hardware:mini" and look["icons"]["branch"][:2] == ["lucide-chevron-right", "lucide-git-fork"], look["icons"]
     assert "lucide-folder" in look["icons"]["repo"] and "lucide-house" not in look["icons"]["repo"], look["icons"]
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "true"
     assert look["hardware"] == ["mini", "laptop", "studio", "server", "server"], look["hardware"]
     assert look["repoText"] == "harbor · main" and look["branchText"] == "feat/export-csv", (look["repoText"], look["branchText"])
     assert look["rule"] == 1 and look["lines"] == 0, (look["rule"], look["lines"])
@@ -140,15 +151,47 @@ async def outline(browser, base):
 
 
 async def desktop_fold(browser, base):
-    """Domains, devices and repositories fold on their own; folding asks nothing; search unfolds; opening reveals."""
+    """Domains, devices, repositories and worktrees fold on their own; folding asks nothing; search unfolds; opening reveals."""
     pg = await tall(browser, base)
     domain, device, repo = row(pg, "d:studio"), row(pg, "n:mbp"), row(pg, "g:mbp/lantern")
+    wt = row(pg, "b:mbp/lantern/feat/plugin-api")
+    other_wt = row(pg, "b:mini/harbor/feat/export-csv")
     chevron = ".lucide-chevron-right"
     assert not await domain.locator(chevron).count()
     assert not await device.locator(chevron).is_visible()
     await device.hover()
     assert await device.locator(chevron).is_visible()
     assert (await repo.locator(chevron).bounding_box())["x"] < (await repo.locator(".lucide-folder").bounding_box())["x"]
+    assert round((await wt.locator(chevron).bounding_box())["x"]) == round((await repo.locator(chevron).bounding_box())["x"])
+
+    # Folding a worktree hides its sessions, shows its most urgent mark at the end, and yields the end to hover actions.
+    assert await wt.get_attribute("aria-expanded") == "true"
+    await wt.click()
+    await pg.mouse.move(700, 300)
+    await still(pg)
+    assert await wt.get_attribute("aria-expanded") == "false" and not await row(pg, "s:s07").count()
+    assert await wt.locator(".dot[data-attention='needs_you']").is_visible(), "a folded worktree shows its most urgent session"
+    await wt.hover()
+    await still(pg)
+    assert not await wt.locator(".dot").is_visible(), "hover actions replace the folded worktree's mark"
+    assert await wt.locator("[data-row-actions] button").evaluate_all("bs => bs.map((b) => b.ariaLabel)") == ["更多", "新会话"]
+    await pg.mouse.move(700, 300)
+    await still(pg)
+    # Search unfolds a folded worktree and clearing puts the worktree fold back.
+    await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('plugin')")
+    await still(pg)
+    assert await keys(pg) == ["d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]
+    assert await wt.get_attribute("aria-expanded") == "true"
+    await pg.evaluate(f"{ST}.setQuery(''); {ST}.setSearchOpen(false)")
+    await still(pg)
+    assert await wt.get_attribute("aria-expanded") == "false" and not await row(pg, "s:s07").count(), "clearing search puts the worktree fold back"
+
+    # Also fold a sibling worktree elsewhere; opening s07 must leave unrelated worktrees folded.
+    await other_wt.click()
+    await pg.mouse.move(700, 300)
+    await still(pg)
+    assert await other_wt.get_attribute("aria-expanded") == "false" and await other_wt.locator(".dot[data-attention='done']").is_visible()
+
     await repo.click()
     await pg.mouse.move(700, 300)
     await still(pg)
@@ -174,19 +217,34 @@ async def desktop_fold(browser, base):
     await pg.evaluate(f"{ST}.openSession('s07')")
     await still(pg)
     assert await row(pg, "s:s07").is_visible()
-    assert [await row(pg, k).get_attribute("aria-expanded") for k in ("d:studio", "n:mbp", "g:mbp/lantern")] == ["true"] * 3
-    # A session made under a folded domain unfolds the rows above it too.
+    assert [await row(pg, k).get_attribute("aria-expanded") for k in ("d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api")] == ["true"] * 4
+    assert await other_wt.get_attribute("aria-expanded") == "false", "opening s07 unfolds only the rows above it"
+
+    # A session created inside a folded worktree (under a folded domain) unfolds the worktree and everything above it.
     await pg.evaluate(f"{ST}.setExpanded('d:studio', false)")
     await still(pg)
-    made = await pg.evaluate(f"""{ST}.create({{machine: "mini", repo: "harbor", branch: "main", agent: "claude"}}, "看看")""")
+    made = await pg.evaluate(f"""{ST}.create({{machine: "mini", repo: "harbor", branch: "feat/export-csv", agent: "claude"}}, "看看")""")
     await still(pg)
-    assert await row(pg, f"s:{made}").is_visible(), "a session made in a folded domain is in view"
+    assert await row(pg, f"s:{made}").is_visible(), "a session made in a folded worktree is in view"
+    assert await other_wt.get_attribute("aria-expanded") == "true"
+
+    # Opening a session from the folded rail unfolds its worktree too.
+    await wt.click()
+    await still(pg)
+    assert await wt.get_attribute("aria-expanded") == "false"
+    await pg.evaluate(f"{ST}.setSidebar('rail')")
+    await still(pg)
+    rail_btn = pg.locator("nav[aria-label='模块'] button[aria-label='插件接口草案']")
+    await rail_btn.click()
+    await pg.evaluate(f"{ST}.setSidebar('docked')")
+    await still(pg)
+    assert await wt.get_attribute("aria-expanded") == "true" and await row(pg, "s:s07").is_visible()
     assert not pg.errors, pg.errors
     await pg.close()
 
 
 async def desktop_fold_keys(browser, base):
-    """← folds, then climbs; → unfolds, then steps in; Return toggles; Tab leaves the whole list."""
+    """← folds, then climbs; → unfolds, then steps in; Return toggles (worktrees included); Tab leaves the whole list."""
     pg = await tall(browser, base, "theme=dark")
     tree = pg.get_by_role("tree")
     await tree.focus()
@@ -221,8 +279,22 @@ async def desktop_fold_keys(browser, base):
         await pg.keyboard.press("ArrowDown")
     await cursor("ArrowDown", "s:s04")
     await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
-    # A worktree doesn't fold: → steps into its first session.
+    # Return toggles a worktree row.
+    await cursor("Enter", "b:mini/harbor/feat/export-csv")
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
+    await cursor("Enter", "b:mini/harbor/feat/export-csv")
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "true" and await row(pg, "s:s04").is_visible()
+    # ← folds an open worktree, then climbs to its repository; → unfolds a folded worktree, then steps into its first session.
+    await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
+    await cursor("ArrowLeft", "g:mini/harbor")
+    for _ in range(2):
+        await pg.keyboard.press("ArrowDown")
+    await cursor("ArrowDown", "b:mini/harbor/feat/export-csv")
+    await cursor("ArrowRight", "b:mini/harbor/feat/export-csv")
+    assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "true"
     await cursor("ArrowRight", "s:s04")
+    await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
     await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
     await cursor("ArrowLeft", "g:mini/harbor")
     await pg.keyboard.press("Tab")
@@ -363,6 +435,18 @@ async def levels(browser, base):
     assert await row(pg, "b:mini/harbor/main").locator(".lucide-git-branch").count() == 1
     assert await row(pg, "g:mini/harbor").evaluate("(r) => r.innerText.replace(/\\s+/g, ' ')") == "harbor · main", "the repository keeps naming its primary branch"
 
+    # Dragging a folded worktree lifts only its single row and keeps it folded after the drop.
+    folded_wt = row(pg, "b:mini/harbor/feat/export-csv")
+    await folded_wt.click()
+    await still(pg)
+    assert await folded_wt.get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
+    x, _ = await lift(pg, "b:mini/harbor/feat/export-csv")
+    assert await pg.evaluate(LIFTED) == [["b:mini/harbor/feat/export-csv", "only"]]
+    await over(pg, x, "b:mini/harbor/main")
+    await drop(pg)
+    assert await keys(pg, "b:mini/harbor/") == ["b:mini/harbor/fix/retry-backoff", "b:mini/harbor/feat/export-csv", "b:mini/harbor/main"]
+    assert await folded_wt.get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
+
     x, _ = await lift(pg, "s:s14")
     await over(pg, x, "s:s12")
     await drop(pg)
@@ -479,9 +563,9 @@ async def pins(browser, base):
 
 
 async def menus(browser, base):
-    """D209: a repository's or worktree's menu names the place and offers New Session and Open Terminal there; hover shows the path."""
+    """D209: a repository's or worktree's menu has no caption and no New Session Here, offering Open Terminal there and running terminals; whole-row hover shows the place hint."""
     pg = await tall(browser, base)
-    caption = "() => { const c = document.querySelector('[role=menu] [data-menu-caption]'); return c && [...[...c.children].map((e) => e.textContent.trim()), c.title]; }"
+    caption = "() => document.querySelectorAll('[role=menu] [data-menu-caption]').length"
     items = "() => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((i) => [i.textContent.trim(), i.matches('[aria-disabled=true], [data-disabled]')])"
 
     async def opened(key):
@@ -490,10 +574,10 @@ async def menus(browser, base):
         await still(pg)
         return await pg.evaluate(caption), await pg.evaluate(items)
 
-    head, listed = await opened("g:mini/harbor")
-    assert head[0] == "harbor · main" and head[1] == "工坊 · Mac mini · 主工作目录" and head[2].startswith("~/"), head
-    # Its terminal already running (zsh) is in the menu, never a row of the list.
-    assert listed == [["在此处新建会话", False], ["在此处打开终端", False], ["zsh", False], ["置顶仓库", False], ["移除项目", True]], listed
+    caps, listed = await opened("g:mini/harbor")
+    assert caps == 0, "repository menu must have no caption"
+    # Its terminal already running (zsh) is in the menu, never a row of the list; no New Session Here.
+    assert listed == [["在此处打开终端", False], ["zsh", False], ["置顶仓库", False], ["移除项目", True]], listed
     assert not await row(pg, "s:s02").count()
     await pg.get_by_role("menuitem", name="在此处打开终端").click()
     await still(pg)
@@ -504,32 +588,42 @@ async def menus(browser, base):
 
     # Another domain's checkout: its terminal opens there and the window works in that domain; a running one reopens.
     assert await pg.evaluate(f"{ST}.domain") == "studio"
-    head, listed = await opened("b:studio/tidepool/perf/virtual-list")
-    assert [x[0] for x in listed] == ["在此处新建会话", "在此处打开终端", "bun run bench"], listed
+    caps, listed = await opened("b:studio/tidepool/perf/virtual-list")
+    assert caps == 0 and [x[0] for x in listed] == ["在此处打开终端", "bun run bench"], (caps, listed)
     await pg.get_by_role("menuitem", name="在此处打开终端").click()
     await still(pg)
     made = await pg.evaluate("window.coveDebug.log().filter((x) => x.action === 'create')")
     assert len(made) == 2 and made[1]["machine"] == "studio" and await pg.evaluate(f"{ST}.domain") == "lab", made
-    head, listed = await opened("g:studio/tidepool")
-    assert sorted(x[0] for x in listed[2:4]) == ["bun run bench · perf/virtual-list", "终端 · perf/virtual-list"], listed
+    caps, listed = await opened("g:studio/tidepool")
+    assert caps == 0 and sorted(x[0] for x in listed[1:3]) == ["bun run bench · perf/virtual-list", "终端 · perf/virtual-list"], (caps, listed)
     await pg.get_by_role("menuitem", name="bun run bench · perf/virtual-list").click()
     await still(pg)
     assert await pg.evaluate(f"[{ST}.detail.id, {ST}.detail.face]") == ["s09", "terminal"]
-    head, listed = await opened("b:mbp/lantern/feat/plugin-api")
-    assert head[:2] == ["lantern · feat/plugin-api", "工坊 · MacBook Pro · 工作树"], head
-    assert [x[0] for x in listed] == ["在此处新建会话", "在此处打开终端"], listed
-    await pg.get_by_role("menuitem", name="在此处新建会话").click()
+    caps, listed = await opened("b:mbp/lantern/feat/plugin-api")
+    assert caps == 0 and [x[0] for x in listed] == ["在此处打开终端"], (caps, listed)
+    await pg.keyboard.press("Escape")
+    await still(pg)
+    # New Session on a repository or worktree row comes from the hover ✎ button, working in that row's domain.
+    wt = row(pg, "b:mbp/lantern/feat/plugin-api")
+    await wt.hover()
+    await wt.get_by_role("button", name="新会话").click()
     await still(pg)
     assert await pg.locator("main [data-target-row] button").all_text_contents() == ["MacBook Pro", "lantern · feat/plugin-api"]
     assert await pg.evaluate(f"{ST}.domain") == "studio"
-    head, listed = await opened("g:studio/tidepool")
-    await pg.get_by_role("menuitem", name="在此处新建会话").click()
+    tidepool = row(pg, "g:studio/tidepool")
+    await tidepool.hover()
+    await tidepool.get_by_role("button", name="新会话").click()
     await still(pg)
     assert await pg.evaluate(f"{ST}.domain") == "lab", "a new session from a row works in that row's domain"
+    # Session rows keep New Session Here in their menu.
+    caps, listed = await opened("s:s07")
+    assert caps == 0 and listed[0] == ["在此处新建会话", False], (caps, listed)
+    await pg.keyboard.press("Escape")
+    await still(pg)
     await pg.evaluate(f"{ST}.setConnection('machine')")
     await still(pg)
-    head, listed = await opened("g:mini/harbor")
-    assert head[1].endswith("离线") and listed[:2] == [["在此处新建会话", True], ["在此处打开终端", True]], (head, listed)
+    caps, listed = await opened("g:mini/harbor")
+    assert caps == 0 and listed == [["在此处打开终端", True], ["zsh", False], ["终端", False], ["置顶仓库", False], ["移除项目", True]], (caps, listed)
     await pg.keyboard.press("Escape")
     await still(pg)
     await pg.evaluate(f"{ST}.setConnection('sample')")
@@ -537,11 +631,111 @@ async def menus(browser, base):
     repo = row(pg, "g:mbp/harbor")
     await repo.hover()
     assert await repo.locator("[data-row-actions] button").evaluate_all("bs => bs.map((b) => b.ariaLabel)") == ["更多", "新会话"]
-    await repo.locator(".lucide-folder").hover()
+
+    # Whole-row hover hint: fires after delay.hint from a point away from the name, stays anchored under the name,
+    # and never fires while a drag is armed or lifted, while a menu is open, or while renaming.
+    await pg.mouse.move(700, 300)
+    await still(pg)
+    await freeze_clock(pg)
     hint = pg.locator("[data-place-hint]")
-    await hint.wait_for()
+
+    async def rest(x, y):
+        await pg.mouse.move(x, y, steps=2)
+        await pg.clock.run_for(HINT_MS - 1)
+        assert await hint.count() == 0, "hint appeared before delay.hint"
+        await pg.clock.run_for(1)
+        await hint.wait_for()
+
+    rbox = await repo.bounding_box()
+    folder = await repo.locator(".lucide-folder").bounding_box()
+    # A point in the empty space right of "harbor · main", outside the name span.
+    far_x = rbox["x"] + rbox["width"] - 70
+    name_right = await repo.evaluate("""(el) => {
+        const s = el.querySelector('.lucide-folder').parentElement;
+        return s.getBoundingClientRect().right;
+    }""")
+    assert far_x > name_right + 4, (far_x, name_right)
+    ry = rbox["y"] + rbox["height"] / 2
+    await rest(far_x, ry)
     said = (await hint.inner_text()).split("\n")
     assert said[:3] == ["主工作目录", "harbor · main", "工坊 · MacBook Pro"] and said[3].startswith("~/"), said
+    hbox = await hint.bounding_box()
+    assert abs(hbox["x"] - folder["x"]) <= 4 and hbox["y"] >= folder["y"], (hbox, folder)
+
+    # Drag armed (pressed, moved under threshold) closes and suppresses the hint; lifted suppresses it too.
+    await pg.mouse.down()
+    await pg.mouse.move(far_x, ry + 2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while a drag is armed"
+    await pg.mouse.move(far_x, ry + 8)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while a drag is lifted"
+    await pg.keyboard.press("Escape")
+    await pg.mouse.up()
+    await pg.mouse.move(700, 300)
+    await pg.clock.run_for(32)
+
+    # Pressing a row that cannot move (sole repo on mini) or a row's ✎ button and holding past delay.hint also suppresses the hint.
+    solo = row(pg, "g:mini/harbor")
+    sbox = await solo.bounding_box()
+    sx, sy = sbox["x"] + sbox["width"] - 70, sbox["y"] + sbox["height"] / 2
+    await pg.mouse.move(sx, sy, steps=2)
+    await pg.mouse.down()
+    await pg.mouse.move(sx, sy + 2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while pressing a non-draggable row"
+    await pg.mouse.move(700, 300)
+    await pg.mouse.up()
+    await pg.clock.run_for(32)
+
+    await pg.mouse.move(far_x, ry, steps=2)
+    pen = await repo.get_by_role("button", name="新会话").bounding_box()
+    px, py = pen["x"] + pen["width"] / 2, pen["y"] + pen["height"] / 2
+    await pg.mouse.move(px, py, steps=2)
+    await pg.mouse.down()
+    await pg.mouse.move(px, py + 2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while pressing the row's New Session button"
+    await pg.mouse.move(700, 300)
+    await pg.mouse.up()
+    await pg.clock.run_for(32)
+
+    # Open menu suppresses the hint on other rows too.
+    await repo.click(button="right")
+    await pg.clock.run_for(32)
+    await pg.get_by_role("menu").wait_for()
+    lantern = row(pg, "g:mbp/lantern")
+    lbox = await lantern.bounding_box()
+    await pg.mouse.move(lbox["x"] + lbox["width"] - 70, lbox["y"] + lbox["height"] / 2, steps=2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while a menu is open"
+    await pg.keyboard.press("Escape")
+    await pg.clock.run_for(200)
+    await pg.get_by_role("menu").wait_for(state="detached")
+    await pg.mouse.move(700, 300)
+    await pg.clock.run_for(32)
+
+    # Renaming a session suppresses the hint.
+    await pg.evaluate(f"{ST}.startRename('s05')")
+    await pg.clock.run_for(32)
+    await pg.mouse.move(far_x, ry, steps=2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while renaming"
+    await pg.evaluate(f"{ST}.cancelRename()")
+    await pg.mouse.move(700, 300)
+    await pg.clock.run_for(32)
+
+    # Worktree row: resting on its left side (away from the branch icon/name) shows the worktree hint anchored under the name.
+    branch = row(pg, "b:mbp/lantern/feat/plugin-api")
+    bbox = await branch.bounding_box()
+    fork = await branch.locator(".lucide-git-fork").bounding_box()
+    left_x = bbox["x"] + 8
+    assert left_x < fork["x"] - 4, (left_x, fork)
+    await rest(left_x, bbox["y"] + bbox["height"] / 2)
+    bsaid = (await hint.inner_text()).split("\n")
+    assert bsaid[:3] == ["工作树", "lantern · feat/plugin-api", "工坊 · MacBook Pro"] and bsaid[3].startswith("~/"), bsaid
+    bhbox = await hint.bounding_box()
+    assert abs(bhbox["x"] - fork["x"]) <= 4 and bhbox["y"] >= fork["y"], (bhbox, fork)
     assert not pg.errors, pg.errors
     await pg.close()
 
@@ -637,11 +831,11 @@ CASES = {
     "D111": ("same-name clones on one device split into two repositories, the second's New Session pointing at the second project", desktop_identity),
     "D112": ("the imported empty folder notes sits among its device's repositories, starts a session from its row and is found by name", desktop_empty),
     "D114": ("dragging a repository lifts its whole visible block, siblings of the same device slide by it, Esc and the device's bounds hold it, folded stays folded, saved on this client only", desktop_order),
-    "D116": ("domains, devices and repositories fold on their own without requests, search unfolds and folds back, opening a session reveals it", desktop_fold),
+    "D116": ("domains, devices, repositories and worktrees fold on their own without requests, search unfolds and folds back, opening a session reveals it", desktop_fold),
     "D118": ("near the list's top and bottom edges a lifted block scrolls the list, one release one move", desktop_edges),
     "D119": ("the screen reader's Move Up / Move Down and ⌥↑ ⌥↓ step one slot, announced, sliding fast and still with Reduce Motion", desktop_moves),
     "D120": ("← folds then climbs, → unfolds then steps in, Return toggles, Tab leaves the list", desktop_fold_keys),
     "D207": ("domains, devices, branches with the primary checkout, and sessions reorder among their siblings and persist", levels),
     "D208": ("pinning puts a repository under Pinned with its domain and device, hidden where it was, devices emptied by pins leave, unpinning restores the slot", pins),
-    "D209": ("repository and worktree menus name the place and offer New Session and Open Terminal there, disabled offline; hover shows the path", menus),
+    "D209": ("repository and worktree menus drop the caption and New Session Here, keeping Open Terminal there and running terminals; whole-row hover shows the place hint", menus),
 }

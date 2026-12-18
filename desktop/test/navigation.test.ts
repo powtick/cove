@@ -200,20 +200,51 @@ describe("navigation", () => {
     expect(sortableOf(nav, emptyLayout(), rows.find((r) => r.key === "s:s01")!)).toBeNull();
   });
 
-  test("folded domains, devices and repositories hide their children and show the most urgent session inside", () => {
+  test("folded domains, devices, repositories and worktrees hide their children and show the most urgent session inside", () => {
     const rows = rowsOf(sample, emptyLayout(), { "d:lab": false, "n:mini": false, "g:mbp/lantern": false });
-    const lead = (key: string) => {
-      const row = rows.find((r) => r.key === key);
+    const lead = (key: string, list: NavRow[] = rows) => {
+      const row = list.find((r) => r.key === key);
       return row && "lead" in row ? (row.lead?.session.id ?? null) : undefined;
     };
     expect(lead("d:lab")).toBe("s10");
     expect(lead("n:mini")).toBe("s15");
     expect(lead("g:mbp/lantern")).toBe("s07");
     expect(keys(rows).filter((k) => k.startsWith("s:"))).toEqual(["s:s05"]);
+    // Folded worktrees hide only their own sessions and show their most urgent session inside.
+    const branchKey = "b:mini/harbor/feat/export-csv";
+    const folded = rowsOf(sample, emptyLayout(), { [branchKey]: false, "b:studio/tidepool/perf/virtual-list": false });
+    expect(keys(folded)).toContain(branchKey);
+    expect(keys(folded)).not.toContain("s:s04");
+    expect(keys(folded)).toContain("s:s01");
+    expect(keys(folded)).not.toContain("s:s08");
+    expect(lead(branchKey, folded)).toBe("s04");
+    expect(lead("b:studio/tidepool/perf/virtual-list", folded)).toBe("s08");
+    const branchRow = folded.find((r) => r.key === branchKey);
+    expect(branchRow?.kind === "branch" && branchRow.expanded).toBe(false);
+    // Searching unfolds folded worktrees; clearing restores the fold.
+    const searched = rowsOf(sample, emptyLayout(), { [branchKey]: false }, "export-csv");
+    expect(keys(searched)).toContain("s:s04");
+    expect(searched.find((r) => r.key === branchKey)).toMatchObject({ kind: "branch", expanded: true, lead: null });
     // Nothing urgent inside: nothing at the end.
     const calm = markSeen(setPhase(setPhase(sample, "s07", "stopped"), "s06", "stopped"), "s07");
     const quiet = rowsOf(markSeen(calm, "s06"), emptyLayout(), { "g:mbp/lantern": false }).find((r) => r.key === "g:mbp/lantern");
     expect(quiet && "lead" in quiet ? quiet.lead : "missing").toBeNull();
+    const quietBranch = rowsOf(markSeen(setPhase(sample, "s04", "stopped"), "s04"), emptyLayout(), { [branchKey]: false }).find((r) => r.key === branchKey);
+    expect(quietBranch && "lead" in quietBranch ? quietBranch.lead : "missing").toBeNull();
+    // A primary checkout moved below a worktree folds on its own, and shows its sessions again if moved back to lead.
+    const moved = moveItem(
+      emptyLayout(),
+      "branches/mini/harbor",
+      ["mini/harbor/main", "mini/harbor/feat/export-csv", "mini/harbor/fix/retry-backoff"],
+      ["mini/harbor/main", "mini/harbor/feat/export-csv", "mini/harbor/fix/retry-backoff"],
+      2,
+      0,
+    )!;
+    const foldedMain = rowsOf(sample, moved, { "b:mini/harbor/main": false });
+    expect(keys(foldedMain)).toContain("b:mini/harbor/main");
+    expect(keys(foldedMain)).not.toContain("s:s03");
+    expect(lead("b:mini/harbor/main", foldedMain)).toBe("s15");
+    expect(keys(rowsOf(sample, emptyLayout(), { "b:mini/harbor/main": false }))).toContain("s:s03");
   });
 
   test("searching filters every domain and expands everything; nothing can move while searching", () => {

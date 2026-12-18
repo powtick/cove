@@ -1,5 +1,5 @@
 import { Tooltip } from "@base-ui/react/tooltip";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import { SIZE } from "../shared";
 
 /**
@@ -23,17 +23,33 @@ export function Hint({ hint, className = "", children }: { hint: string; classNa
 }
 
 /**
- * What a list row's words say on a resting pointer, after `delay` (the place hint, components §1): a richer
- * tooltip under them, in the same surface. The words stay unfocusable; the row they sit in takes the keyboard.
+ * What a list row says on a resting pointer anywhere on it, after `delay` (the place hint, components §1): a richer
+ * tooltip anchored under `anchor`, in the same surface. The trigger element stays unfocusable; the tree keeps focus.
  */
-export function HoverHint({ delay, hint, className = "", children }: { delay: number; hint: ReactNode; className?: string; children: ReactNode }) {
+export function HoverHint({
+  delay,
+  hint,
+  anchor,
+  disabled,
+  children,
+}: {
+  delay: number;
+  hint: ReactNode;
+  anchor: RefObject<Element | null>;
+  disabled: boolean;
+  children: ReactElement<{ id?: string }>;
+}) {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger delay={delay} render={<span />} className={className}>
-        {children}
-      </Tooltip.Trigger>
+    <Tooltip.Root
+      disabled={disabled}
+      onOpenChange={(open, details) => {
+        if (open && disabled) details.cancel();
+      }}
+    >
+      {/* Keep the row's rowDomId so Base UI does not overwrite it and break the tree's aria-activedescendant. */}
+      <Tooltip.Trigger delay={delay} id={children.props.id} render={children} />
       <Tooltip.Portal>
-        <Tooltip.Positioner className="z-50" side="bottom" align="start" sideOffset={SIZE.tight} collisionPadding={SIZE["menu-gap"]}>
+        <Tooltip.Positioner className="z-50" anchor={anchor} side="bottom" align="start" sideOffset={SIZE.tight} collisionPadding={SIZE["menu-gap"]}>
           <Tooltip.Popup data-place-hint="" className="flex max-w-content flex-col gap-tight rounded-item bg-surface px-1 py-tight text-caption wrap-anywhere text-text2 shadow-pop">
             {hint}
           </Tooltip.Popup>

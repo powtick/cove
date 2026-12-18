@@ -1,17 +1,17 @@
-import { ArchiveRestore, Check, Copy, Folder, GitFork, PencilLine, Pin, PinOff, SquarePen, SquareTerminal, Trash2, X } from "lucide-react";
+import { ArchiveRestore, Check, Copy, PencilLine, Pin, PinOff, SquarePen, SquareTerminal, Trash2, X } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { currentPlatform } from "../platform";
-import { connectionOf, DELAY, groupKey, type NavRow, restoreNeeds, type Snapshot, type Translate, terminalLabel, terminalsAt } from "../shared";
+import { connectionOf, DELAY, type NavRow, restoreNeeds, type Snapshot, type Translate, terminalLabel, terminalsAt } from "../shared";
 import { shortcutLabel } from "../shortcuts";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
-import { type MenuActions, MenuCaption, MenuItem, MenuSeparator } from "../ui/ContextMenu";
+import { type MenuActions, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { askRemoveProject, canRemoveProject } from "./remove-project";
 import { openTerminalAt } from "./terminal-here";
 
 /*
- * The session list's context menu (components §1 “Operations”): a repository's or worktree's caption with New Session
- * and Open Terminal there, Pin and Remove; a session's title menu; an archived session's Resume.
+ * The session list's context menu (components §1 “Operations”): a repository's or worktree's Open Terminal Here,
+ * running terminals, Pin and Remove; a session's title menu; an archived session's Resume.
  */
 
 /** The list's one context menu: the row under the pointer decides what is in it. */
@@ -46,14 +46,6 @@ export function useRowMenu(rows: NavRow[], dragging: boolean) {
   return { key, row, open, setOpen, copied, setCopied, actions, afterClose, removing, closing, canOpen, closed };
 }
 
-/** A repository's or worktree's directory: the checkout's own path, a repository's its primary checkout's (or its folder's). */
-export function pathOf(snap: Snapshot, row: NavRow): string {
-  if (row.kind === "branch") return row.branch.worktree.path;
-  if (row.kind !== "group") return "";
-  const main = snap.worktrees.find((w) => w.main && groupKey(w) === row.repo.key);
-  return main?.path ?? snap.projects?.find((p) => groupKey(p) === row.repo.key)?.path ?? "";
-}
-
 /** The list's one context menu: what is in it depends on the row it was opened on. */
 export function rowMenu({
   row,
@@ -86,21 +78,11 @@ export function rowMenu({
   if (row?.kind !== "group" && row?.kind !== "branch") return null;
   const { group } = row;
   const online = reachable(s.snap, group.machine.id);
-  const domain = s.snap.domains.find((d) => d.id === group.machine.domain)?.name ?? group.machine.domain;
-  const place = t("a11y.place", { domain, machine: group.machine.name });
-  const main = row.kind === "group" || row.primary;
   const branch = row.kind === "group" ? row.repo.mainBranch : row.branch.worktree.branch;
   const from: Extract<NewFrom, { kind: "branch" | "project" }> =
     row.kind === "group" ? { kind: "project", machine: group.machine.id, repo: group.repo, project: group.project } : { kind: "branch", key: row.branch.key };
-  const detail = [place, t(main ? "sidebar.mainCheckout" : "sidebar.worktree"), ...(online ? [] : [t("devices.offline")])].join(" · ");
-  const path = pathOf(s.snap, row);
   return (
     <>
-      <MenuCaption icon={main ? Folder : GitFork} title={branch ? `${group.repo} · ${branch}` : group.repo} detail={detail} path={path} />
-      <MenuSeparator />
-      <MenuItem icon={SquarePen} disabled={!online} onClick={() => s.newSession(from)}>
-        {t("menu.newHere")}
-      </MenuItem>
       <MenuItem icon={SquareTerminal} disabled={!online} onClick={() => openTerminalAt(from)}>
         {t("menu.terminalHere")}
       </MenuItem>

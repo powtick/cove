@@ -173,22 +173,6 @@ export function SubMenu({
   );
 }
 
-/**
- * What a menu is about, above its items (a repository's or worktree's menu: its name, where it is): not an item, so
- * the keyboard skips it. The path is its tooltip.
- */
-export function MenuCaption({ icon, title, detail, path }: { icon: LucideIcon; title: string; detail: string; path?: string | undefined }) {
-  return (
-    <div data-menu-caption="" title={path} className="flex flex-col gap-tight px-1 py-tight select-none">
-      <span className="flex min-w-0 items-center gap-1 font-semibold text-text">
-        <Icon icon={icon} className="text-text3" />
-        <span className="min-w-0 truncate">{title}</span>
-      </span>
-      <span className="min-w-0 truncate text-caption text-text3">{detail}</span>
-    </div>
-  );
-}
-
 export function MenuSeparator() {
   return <Base.Separator className="mx-1 my-tight h-px bg-hair" />;
 }

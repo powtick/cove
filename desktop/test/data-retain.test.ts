@@ -119,13 +119,13 @@ describe("two hubs in one list", () => {
           trail: [{ from: id, to: id, anchor: null }],
           retraced: null,
           backTo: null,
-          expanded: { "d:lab": false, "n:lab/m": false, "g:lab/m/project": true, "g:work/m/project": false, "d:work": false },
+          expanded: { "d:lab": false, "n:lab/m": false, "g:lab/m/project": true, "b:lab/m/project/feat": false, "g:work/m/project": false, "b:work/m/project/feat": false, "d:work": false },
           closing: { "lab/s1": true, "work/s1": true },
         },
         "lab",
       );
       expect(removed).toMatchObject({ readers: {}, receipts: {}, trail: [], closing: { "work/s1": true } });
-      expect(removed.expanded).toEqual({ "g:work/m/project": false, "d:work": false });
+      expect(removed.expanded).toEqual({ "g:work/m/project": false, "b:work/m/project/feat": false, "d:work": false });
     } finally {
       runtime.stop();
     }

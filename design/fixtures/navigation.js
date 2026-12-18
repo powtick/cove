@@ -279,7 +279,7 @@ export function terminalLabel(terminal, branch) {
  *   | { kind: "domain", key: string, node: DomainNode, expanded: boolean, lead: SessionNode | null }
  *   | { kind: "device", key: string, node: DeviceNode, expanded: boolean, lead: SessionNode | null }
  *   | { kind: "group", key: string, group: GroupNode, repo: RepoNode, expanded: boolean, lead: SessionNode | null, underPins: boolean }
- *   | { kind: "branch", key: string, group: GroupNode, repo: RepoNode, branch: BranchNode, primary: boolean }
+ *   | { kind: "branch", key: string, group: GroupNode, repo: RepoNode, branch: BranchNode, primary: boolean, expanded: boolean, lead: SessionNode | null }
  *   | { kind: "session", key: string, group: GroupNode, repo: RepoNode, branch: BranchNode, node: SessionNode, headed: boolean }
  *   | { kind: "archive", key: string, count: number, open: boolean }
  *   | { kind: "archived", key: string, node: SessionNode }} NavRow
@@ -319,7 +319,12 @@ export function navRows(nav, state) {
       const primary = repo.mainBranch !== undefined && branch.worktree.branch === repo.mainBranch;
       // A plain folder's sessions and the leading primary checkout's sit right under the repository's row.
       const headed = branch.worktree.branch !== "" && !(primary && i === 0);
-      if (headed) rows.push({ kind: "branch", key: `b:${branch.key}`, group: repo.group, repo, branch, primary });
+      const bkey = `b:${branch.key}`;
+      const branchOpen = !headed || open(bkey);
+      if (headed) {
+        rows.push({ kind: "branch", key: bkey, group: repo.group, repo, branch, primary, expanded: branchOpen, lead: branchOpen ? null : shown(branch.sessions) });
+      }
+      if (!branchOpen) continue;
       for (const node of branch.sessions) rows.push({ kind: "session", key: `s:${node.session.id}`, group: repo.group, repo, branch, node, headed });
     }
   };

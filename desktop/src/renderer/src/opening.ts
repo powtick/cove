@@ -5,7 +5,7 @@
 import { markSeenOnHub } from "./data/actions";
 import { live } from "./data/live";
 import { unscoped } from "./data/view";
-import { attentionOf, domainOfSession, groupKey, groupRowKey, markSeen, type Session } from "./shared";
+import { attentionOf, branchKey, domainOfSession, groupKey, groupRowKey, markSeen, type Session } from "./shared";
 import { useLayout } from "./sidebar/layout";
 import { canDock, type Jump, type State } from "./state";
 import { transcriptOf } from "./transcript";
@@ -18,10 +18,11 @@ function seenOnHub(session: Session, now: string): void {
   if (live && attentionOf(session) === "done") markSeenOnHub(session.id, now > session.since ? now : session.since);
 }
 
-/** Everything a session's row is under, unfolded: its domain, device and repository, or Pinned when that is where it is. */
+/** Everything a session's row is under, unfolded: its worktree, repository, and device and domain (or Pinned when pinned). */
 export function unfolded(expanded: State["expanded"], session: Session, domain: string | null | undefined): State["expanded"] {
   const under = useLayout.getState().layout.pins.includes(groupKey(session)) ? ["pins"] : [`n:${session.machine}`, ...(domain ? [`d:${domain}`] : [])];
-  return Object.fromEntries([...Object.entries(expanded), ...[groupRowKey(session), ...under].map((key) => [key, true])]);
+  const keys = [...(session.branch ? [`b:${branchKey(session)}`] : []), groupRowKey(session), ...under];
+  return Object.fromEntries([...Object.entries(expanded), ...keys.map((key) => [key, true])]);
 }
 
 /** The jump Back retraces now: the latest one, while the session it opened is the one on screen. */
