@@ -1,5 +1,5 @@
 {
-  "$description": "File links in replies and documents (design/files.md §6), checked by desktop/test/file-links.test.ts against design/fixtures/file-links.js and by apple/Tests/CoveKitTests/FileRulesTests.swift against FileLinks. `code`: inline code spans that are file links (`yes`) and code that is not (`no`). `hrefs`: Markdown link destinations and the link each gives (null: not a file). `resolve`: a link with the session folder `root`, the home `home` and, inside a document, the document's folder `base`, and the file, line and heading it names (null: none). `resources`: a picture or style a document pulls in by itself, as written, with the session folder `root` and the document's folder `base`, and the session file it reads (null: none, it stays out). `slugs`: heading texts and their anchors in one document, in order.",
+  "$description": "File links in replies and documents (design/files.md §6), checked by desktop/test/file-links.test.ts against design/fixtures/file-links.js and by apple/Tests/CoveKitTests/FileRulesTests.swift against FileLinks. `code`: inline code spans that are file links (`yes`) and code that is not (`no`). `hrefs`: Markdown link destinations and the link each gives (null: not a file). `resolve`: a link with the session folder `root`, the home `home` and, inside a document, the document's folder `base`, and the file, line and heading it names (null: none). `suffixPaths`: reply links and the relative folder path used for fallback suffix lookup (null: not eligible). `suffixMatches`: fallback suffix picks over candidate search items (`one` with `path`, `none`, or `several`). `resources`: a picture or style a document pulls in by itself, as written, with the session folder `root` and the document's folder `base`, and the session file it reads (null: none, it stays out). `slugs`: heading texts and their anchors in one document, in order.",
   "code": {
     "yes": [
       "src/export/csv.ts",
@@ -374,6 +374,82 @@
       "root": null,
       "base": "/work/app/docs",
       "path": null
+    }
+  ],
+  "suffixPaths": [
+    { "link": "event/domain/available-source.ts", "path": "event/domain/available-source.ts" },
+    { "link": "event/domain/available-source.ts:12", "path": "event/domain/available-source.ts" },
+    { "link": "event/domain/available-source.ts:12:5", "path": "event/domain/available-source.ts" },
+    { "link": "event/domain/available-source.ts#L12-L20", "path": "event/domain/available-source.ts" },
+    { "link": "docs/guide.md#install", "path": "docs/guide.md" },
+    { "link": "docs/周报 2026.md", "path": "docs/周报 2026.md" },
+    { "link": "event/domain/available-source.ts", "base": "/work/app/docs", "path": null },
+    { "link": "/event/domain/available-source.ts", "path": null },
+    { "link": "~/event/domain/available-source.ts", "path": null },
+    { "link": "./event/domain/available-source.ts", "path": null },
+    { "link": "../event/domain/available-source.ts", "path": null },
+    { "link": "file:///work/event/domain/available-source.ts", "path": null },
+    { "link": "FILE:event/domain/available-source.ts", "path": null },
+    { "link": "README.md", "path": null },
+    { "link": "#install", "path": null },
+    { "link": "event/../domain/available-source.ts", "path": null },
+    { "link": "event/./domain/available-source.ts", "path": null },
+    { "link": "event//domain/available-source.ts", "path": null }
+  ],
+  "suffixMatches": [
+    {
+      "path": "event/domain/available-source.ts",
+      "items": [{ "path": "/work/app/src/event/domain/available-source.ts", "kind": "file" }],
+      "kind": "one",
+      "match": "/work/app/src/event/domain/available-source.ts"
+    },
+    {
+      "path": "src/a.ts",
+      "items": [{ "path": "/work/app/xsrc/a.ts", "kind": "file" }],
+      "kind": "none"
+    },
+    {
+      "path": "src/a.ts",
+      "items": [{ "path": "/work/app/xsrc/a.ts", "kind": "file" }, { "path": "/work/app/packages/core/src/a.ts", "kind": "file" }],
+      "kind": "one",
+      "match": "/work/app/packages/core/src/a.ts"
+    },
+    {
+      "path": "src/a.ts",
+      "items": [{ "path": "/work/app/packages/core/src/A.ts", "kind": "file" }],
+      "kind": "none"
+    },
+    {
+      "path": "src/a.ts",
+      "items": [{ "path": "/work/app/packages/core/src/a.ts", "kind": "dir" }],
+      "kind": "none"
+    },
+    {
+      "path": "src/a.ts",
+      "items": [{ "path": "/work/app/packages/a/src/a.ts", "kind": "dir" }, { "path": "/work/app/packages/b/src/a.ts", "kind": "file" }],
+      "kind": "one",
+      "match": "/work/app/packages/b/src/a.ts"
+    },
+    {
+      "path": "event/domain/x.ts",
+      "items": [{ "path": "/work/app/packages/a/src/event/domain/x.ts", "kind": "file" }, { "path": "/work/app/packages/b/src/event/domain/x.ts", "kind": "file" }],
+      "kind": "several"
+    },
+    {
+      "path": "event/domain/x.ts",
+      "items": [{ "path": "/work/app/src/event/domain/x.ts", "kind": "file" }, { "path": "/work/app/src/event/domain/x.ts", "kind": "file" }],
+      "kind": "one",
+      "match": "/work/app/src/event/domain/x.ts"
+    },
+    {
+      "path": "src/a.ts",
+      "items": [{ "path": "src/a.ts", "kind": "file" }],
+      "kind": "none"
+    },
+    {
+      "path": "a.ts",
+      "items": [{ "path": "/work/app/src/a.ts", "kind": "file" }],
+      "kind": "none"
     }
   ]
 }

@@ -11,7 +11,6 @@ import {
   exceedsEditLimit,
   FILE_LIMITS,
   FILES,
-  linkedFile,
   makeT,
   nameOf,
   read,
@@ -27,6 +26,7 @@ import {
 } from "../shared";
 import { recordAction, useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
+import { openSampleLink } from "./link-lookup";
 import { canCheckOrSave, type FileOpenProblem, type FileProblem, isDirty, newPanel, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, useFiles } from "./panels";
 import { RemotePanels } from "./remote";
 
@@ -210,7 +210,7 @@ function recordRead(id: string, path: string, head: Opened["head"]) {
 }
 
 /** Accept a tree entry or a link. Returns null on success, or the failure key when unreadable. */
-export function openFile(id: string, path: string, at?: number, anchor?: string): FileOpenProblem | null {
+export function openFile(id: string, path: string, at?: number, anchor?: string, suffix?: string): FileOpenProblem | null {
   const s = sessionOf(id);
   if (!s || !reachable(id)) return "detail.fileUnavailable";
   const panel = panelOf(id);
@@ -223,7 +223,7 @@ export function openFile(id: string, path: string, at?: number, anchor?: string)
   if (remote) {
     leave(id, () => {
       if (!panel?.open) openFolders(id);
-      runDetached("files.open", remote.panel(id)?.open(path, at, anchor));
+      runDetached("files.open", remote.panel(id)?.open(path, at, anchor, suffix));
     });
     return null;
   }
@@ -255,19 +255,18 @@ export function openFile(id: string, path: string, at?: number, anchor?: string)
 }
 
 /** Open a file link from the conversation or a document; returns null on success or the failure key. */
-export async function followLink(id: string, link: string, base?: string): Promise<FileOpenProblem | null> {
+export async function followLink(id: string, link: string, base?: string, allowSuffix = !base): Promise<FileOpenProblem | null> {
   const s = sessionOf(id);
   const root = rootOf(id);
   if (!s || !root || !reachable(id)) return "detail.fileUnavailable";
+  const open = (path: string, line: number, anchor?: string, suffix?: string) => openFile(id, path, line, anchor, suffix);
   if (remote) {
-    const target = await remote.resolveLink(id, link, base);
+    const target = await remote.resolveLink(id, link, base, allowSuffix);
     if (typeof target === "string") return target;
     const detail = useStore.getState().detail;
-    if (detail.kind !== "session" || detail.id !== id) return "detail.fileUnavailable";
-    return openFile(id, target.path, target.line, target.anchor);
+    return detail.kind === "session" && detail.id === id ? open(target.path, target.line, target.anchor, target.suffix) : "detail.fileUnavailable";
   }
-  const target = linkedFile(link, root, diskFor(s.machine).home, base);
-  return target?.path ? openFile(id, target.path, target.line, target.anchor) : "detail.fileUnavailable";
+  return openSampleLink({ disk: diskFor(s.machine), root, link, base, allowSuffix, open, onSearch: (query) => rec("fs/search", id, { query }) });
 }
 
 export const openLink = async (id: string, link: string, base?: string): Promise<boolean> => (await followLink(id, link, base)) === null;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { codePath, hrefPath, linkedFile, linkedResource, slug } from "../../design/fixtures/file-links.js";
+import { codePath, hrefPath, linkedFile, linkedResource, pickSuffixMatch, slug, suffixPath } from "../../design/fixtures/file-links.js";
 import cases from "../../design/fixtures/file-links.json";
 
 // The shared cases (design/fixtures/file-links.json); the iPhone checks the same ones in FileRulesTests.
@@ -19,6 +19,17 @@ describe("file links in replies and documents", () => {
       const got = linkedFile(c.link, c.root, c.home, c.base);
       const want = c.path === null ? null : { path: c.path, line: c.line, ...(c.anchor ? { anchor: c.anchor } : {}) };
       expect([c.link, got]).toEqual([c.link, want]);
+    }
+  });
+
+  test("only relative folder links from a reply are eligible for suffix lookup", () => {
+    for (const c of cases.suffixPaths) expect([c.link, c.base, suffixPath(c.link, c.base)]).toEqual([c.link, c.base, c.path]);
+  });
+
+  test("suffix picks require exact-case whole segments on file candidates", () => {
+    for (const c of cases.suffixMatches) {
+      const want: ReturnType<typeof pickSuffixMatch> = c.kind === "one" ? { kind: "one", path: c.match ?? "" } : c.kind === "several" ? { kind: "several" } : { kind: "none" };
+      expect([c.path, pickSuffixMatch(c.path, c.items)]).toEqual([c.path, want]);
     }
   });
 

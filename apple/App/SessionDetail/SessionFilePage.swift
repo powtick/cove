@@ -286,6 +286,7 @@ extension SessionFileDocument.Failure {
         case .download: "Couldn't download the file"
         case .denied: "Access denied"
         case .missing: "File not found"
+        case .ambiguous: "Couldn't open the file: several files match this path"
         case .save: "Couldn't save the file"
         case .tooLarge: "Files over 1 MB can't be saved"
         case .writeDenied: "You don't have permission to save this file"

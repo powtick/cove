@@ -153,6 +153,7 @@
     "historyFailed": "无法加载更早的消息",
     "readSessionFailed": "无法加载此对话",
     "fileNotFound": "无法打开文件：文件不存在",
+    "fileAmbiguous": "无法打开文件：有多个文件符合这个路径",
     "fileDenied": "无法打开文件：这个位置受保护",
     "fileUnavailable": "无法打开文件",
     "startupBlocked": "{agent} 停在一个画面上",

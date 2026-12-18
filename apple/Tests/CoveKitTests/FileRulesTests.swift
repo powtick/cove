@@ -42,6 +42,29 @@ import Testing
         }
     }
 
+    @Test func fallbackSuffixRulesMatchTheDesktop() throws {
+        let paths = try #require(try Self.fixture("file-links")["suffixPaths"] as? [[String: Any]])
+        for entry in paths {
+            let link = try #require(entry["link"] as? String)
+            let base = entry["base"] as? String
+            #expect(FileLinks.suffixPath(link, base: base) == entry["path"] as? String, "\(link)")
+        }
+        let matches = try #require(try Self.fixture("file-links")["suffixMatches"] as? [[String: Any]])
+        for entry in matches {
+            let path = try #require(entry["path"] as? String)
+            let rawItems = try #require(entry["items"] as? [[String: String]])
+            let items = rawItems.map { FileLinks.SearchCandidate(path: $0["path"] ?? "", kind: $0["kind"] ?? "") }
+            let kind = try #require(entry["kind"] as? String)
+            let expected: FileLinks.SuffixMatch =
+                switch kind {
+                case "one": .one(try #require(entry["match"] as? String))
+                case "several": .several
+                default: .none
+                }
+            #expect(FileLinks.pickSuffixMatch(path, items: items) == expected, "\(path)")
+        }
+    }
+
     @Test func resourcesUseTheDocumentFolderOrSessionRoot() throws {
         let resources = try #require(try Self.fixture("file-links")["resources"] as? [[String: Any]])
         for entry in resources {

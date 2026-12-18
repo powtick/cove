@@ -114,8 +114,8 @@ async function setup(secondDomain = false) {
     if (!out.ok) throw out.error;
     return out.value;
   };
-  const openViaLink = async (key: string, link: string, base?: string) => {
-    const resolved = await run(panels.resolveLink(key, link, base));
+  const openViaLink = async (key: string, link: string, base?: string, allowSuffix = !base) => {
+    const resolved = await run(panels.resolveLink(key, link, base, allowSuffix));
     if (typeof resolved === "string") return { problem: resolved, panel: panelOf(key) };
     const loc = locationOf(runtime, key);
     if (!loc) throw new Error(`missing location for ${key}`);
@@ -124,7 +124,7 @@ async function setup(secondDomain = false) {
     await settleAll();
     const active = panels.panel(key);
     if (!active) throw new Error(`missing active panel for ${key}`);
-    await run(active.open(resolved.path, resolved.line || undefined, resolved.anchor));
+    await run(active.open(resolved.path, resolved.line || undefined, resolved.anchor, resolved.suffix));
     return { problem: null, resolved, panel: panelOf(key) };
   };
   cleanup = () => {
@@ -260,11 +260,11 @@ describe("live file links and read errors over MockHub", () => {
     await h.settleAll();
     expect(panelOf(wtKey)?.error).toBe("detail.fileNotFound");
 
-    // Translated copy in both languages gives three distinct one-sentence messages.
+    // Translated copy in both languages gives four distinct one-sentence messages.
     for (const table of [strings.en, strings.zh]) {
       const t = makeT(table);
-      const sentences = [t("detail.fileNotFound"), t("detail.fileDenied"), t("detail.fileUnavailable")];
-      expect(new Set(sentences).size).toBe(3);
+      const sentences = [t("detail.fileNotFound"), t("detail.fileAmbiguous"), t("detail.fileDenied"), t("detail.fileUnavailable")];
+      expect(new Set(sentences).size).toBe(4);
       for (const s of sentences) expect(s.length).toBeGreaterThan(0);
     }
 
@@ -275,5 +275,81 @@ describe("live file links and read errors over MockHub", () => {
     const sampleDenied = read(disk, `${disk.home}/.ssh/id_rsa`);
     expect("error" in sampleMissing ? openProblem(sampleMissing.error) : null).toBe("detail.fileNotFound");
     expect("error" in sampleDenied ? openProblem(sampleDenied.error) : null).toBe("detail.fileDenied");
+  });
+
+  test("reply links below the session folder fall back once to fs/search, while direct hits and non-reply links do not", async () => {
+    const h = await setup(false);
+    const key = scoped(HUB_ID, MAIN_SESSION);
+    const seed = (path: string, content: string, kind: "file" | "dir" = "file") => {
+      const base = h.first.wire.hub.state.fs.get(`${HARBOR}/README.md`)!;
+      h.first.wire.hub.state.fs.set(path, { ...base, path, kind, content });
+    };
+    const searches = () => h.first.wire.requests.filter((r) => r.method === "_cove/fs/search");
+
+    // Seed unique nested file, segment-boundary / case distractors, an outside-root file, and a doc with anchor.
+    seed(`${HARBOR}/src/event/domain/x.ts`, "export const x = 1;");
+    seed(`${HARBOR}/src/xevent/domain/x.ts`, "export const wrongSegment = 1;");
+    seed(`${HARBOR}/src/event/domain/X.ts`, "export const wrongCase = 1;");
+    seed(`${WORKTREE_ROOT}/src/event/domain/x.ts`, "export const otherRoot = 1;");
+    seed(`${HARBOR}/packages/docs/guide.md`, "# Install\nsteps");
+
+    // Existing path at the session root opens directly without calling fs/search.
+    const direct = await h.openViaLink(key, "src/retry.ts");
+    expect(direct.panel?.file?.path).toBe(`${HARBOR}/src/retry.ts`);
+    expect(searches()).toHaveLength(0);
+
+    // Reply link written from below src/ resolves once via fs/search (query without line, limit 200) and keeps :12.
+    const nested = await h.openViaLink(key, "event/domain/x.ts:12");
+    expect(nested.panel?.error).toBeNull();
+    expect(nested.panel?.file?.path).toBe(`${HARBOR}/src/event/domain/x.ts`);
+    expect(nested.panel?.file?.at).toBe(12);
+    expect(nested.panel?.file?.text).toEqual(["export const x = 1;"]);
+    expect(searches()).toHaveLength(1);
+    expect(searches()[0]?.params).toMatchObject({ query: "event/domain/x.ts", limit: 200 });
+
+    // Heading anchor is preserved across the suffix lookup too.
+    const heading = await h.openViaLink(key, "docs/guide.md#install");
+    expect(heading.panel?.file?.path).toBe(`${HARBOR}/packages/docs/guide.md`);
+    expect(heading.panel?.file?.anchor).toBe("install");
+    expect(searches()).toHaveLength(2);
+    expect(searches()[1]?.params).toMatchObject({ query: "docs/guide.md", limit: 200 });
+
+    // Non-reply links (document link with base, tool-row path with allowSuffix=false, ./ start) never call fs/search.
+    const docLink = await h.openViaLink(key, "event/domain/x.ts", `${HARBOR}/docs`);
+    expect(docLink.panel?.file?.saveError).toBe("detail.fileNotFound");
+    const toolLink = await h.openViaLink(key, "event/domain/x.ts", undefined, false);
+    expect(toolLink.panel?.file?.saveError).toBe("detail.fileNotFound");
+    const dotSlash = await h.openViaLink(key, "./event/domain/x.ts");
+    expect(dotSlash.panel?.file?.saveError).toBe("detail.fileNotFound");
+    expect(searches()).toHaveLength(2);
+
+    // Two matching files under the session root -> detail.fileAmbiguous (both with a file open and without one).
+    seed(`${HARBOR}/packages/a/event/domain/dup.ts`, "a");
+    seed(`${HARBOR}/packages/b/event/domain/dup.ts`, "b");
+    const dupWithOpen = await h.openViaLink(key, "event/domain/dup.ts");
+    expect(dupWithOpen.panel?.file?.saveError).toBe("detail.fileAmbiguous");
+    expect(searches()).toHaveLength(3);
+
+    useFiles.setState((s) => ({ panels: { ...s.panels, [key]: { ...s.panels[key]!, file: null, error: null } } }));
+    const dupEmpty = await h.openViaLink(key, "event/domain/dup.ts");
+    expect(dupEmpty.panel?.file).toBeNull();
+    expect(dupEmpty.panel?.error).toBe("detail.fileAmbiguous");
+    expect(searches()).toHaveLength(4);
+
+    // No exact-case whole-segment match -> detail.fileNotFound.
+    seed(`${HARBOR}/src/xonly/a.ts`, "wrong segment");
+    const noMatch = await h.openViaLink(key, "only/a.ts");
+    expect(noMatch.panel?.file).toBeNull();
+    expect(noMatch.panel?.error).toBe("detail.fileNotFound");
+    expect(searches()).toHaveLength(5);
+
+    // Search failure falls back cleanly to detail.fileNotFound.
+    const active = h.panels.panel(key)!;
+    active.ops.searchPaths = async () => {
+      throw new CoveError("host_unreachable");
+    };
+    const searchFailed = await h.openViaLink(key, "event/domain/x.ts");
+    expect(searchFailed.panel?.file).toBeNull();
+    expect(searchFailed.panel?.error).toBe("detail.fileNotFound");
   });
 });

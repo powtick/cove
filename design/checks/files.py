@@ -46,7 +46,8 @@ async def desktop_bare_name(browser, base):
         assert await code.count() == 1
         assert await p.locator("main a.md-link", has_text="verify.ts").count() == 0
         assert await p.locator('main [data-file="verify.ts"]').count() == 0
-    # Inline code with a folder (`src/export/csv.ts` in s04's reply) still links and opens the file,
+    # Inline code with a folder (`src/export/csv.ts` in s04's reply) opens directly without fs/search,
+    # a path written from below src/ (`db/orders.ts`) falls back once to fs/search and opens `src/db/orders.ts`,
     # while a missing file (`docs/export.md`) shows the not-found sentence rather than the generic one.
     async with session(browser, base, sid="s04") as p:
         link = p.locator('main a.md-link[data-file="src/export/csv.ts"]')
@@ -55,6 +56,14 @@ async def desktop_bare_name(browser, base):
         await p.locator(f"{PANEL} {EDITOR}").wait_for()
         file = await p.evaluate("window.coveDebug.files().panels.s04.file")
         assert file["path"].endswith("/src/export/csv.ts"), file["path"]
+        assert await log(p, "fs/search") == []
+        nested = p.locator('main a.md-link[data-file="db/orders.ts"]')
+        assert await nested.count() == 1
+        await nested.click()
+        await expect_ui(p.locator(f"{PANEL} [data-file-name]")).to_have_text("orders.ts")
+        file = await p.evaluate("window.coveDebug.files().panels.s04.file")
+        assert file["path"].endswith("/src/db/orders.ts"), file["path"]
+        assert [x["query"] for x in await log(p, "fs/search")] == ["db/orders.ts"]
         missing = p.locator('main a.md-link[data-file="docs/export.md"]')
         assert await missing.count() == 1
         await missing.click()
@@ -326,5 +335,5 @@ CASES = {
     "D149": ("leaving while offline offers only Cancel and Don't Save, shortcuts writing nothing", file_saving.offline),
     "D150": ("over the byte limit the error shows only under the file header, and saving works once corrected", file_saving.oversize),
     "D151": ("leaving with an unresolved conflict offers no save, Cancel keeping the three ways to handle it", file_saving.conflicted_leave),
-    "D216": ("a bare file name in a reply renders as plain code with no link, while a folder path opens the file and a missing link says it does not exist", desktop_bare_name),
+    "D216": ("a bare file name in a reply renders as plain code with no link, a folder path opens directly, a nested folder path resolves once by suffix, and a missing link says it does not exist", desktop_bare_name),
 }

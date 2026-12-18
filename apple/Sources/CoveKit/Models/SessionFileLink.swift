@@ -7,12 +7,15 @@ public struct SessionFileLink: Hashable, Sendable {
     public let line: Int?
     /// A heading in a Markdown document (`guide.md#install`): its preview opens there.
     public let anchor: String?
+    /// Relative folder path from a reply link, eligible for one git suffix lookup if `path` answers `not_found`.
+    public let fallbackSuffix: String?
     public var name: String { (path as NSString).lastPathComponent }
 
-    public init(remotePath: String, line: Int? = nil) {
+    public init(remotePath: String, line: Int? = nil, anchor: String? = nil) {
         path = remotePath
         self.line = line.flatMap { $0 > 0 ? $0 : nil }
-        anchor = nil
+        self.anchor = anchor
+        fallbackSuffix = nil
     }
 
     /// The file `link` (from ``FileLinks/codePath(_:)`` or ``FileLinks/hrefPath(_:)``) names, from `base` (a
@@ -23,6 +26,7 @@ public struct SessionFileLink: Hashable, Sendable {
         path = target.path
         line = target.line > 0 ? target.line : nil
         anchor = target.anchor
+        fallbackSuffix = FileLinks.suffixPath(link, base: base)
     }
 
     /// The URL a rewritten reply links a file with: the link as written, carried whole (`cove-file:`).

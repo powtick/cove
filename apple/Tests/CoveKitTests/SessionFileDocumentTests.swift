@@ -88,6 +88,100 @@ struct SessionFileDocumentTests {
         }
     }
 
+    @Test func replyLinkSuffixLookupHandlesFoundSeveralNoneAndDirectHit() async throws {
+        let h = try await MenuHarness.connected()
+        let root = try #require(h.detail.fileRoot)
+
+        // Direct hit at session root opens without calling fs/search.
+        let directLink = try #require(await h.detail.replyFile("src/retry.ts:4"))
+        let directDoc = SessionFileDocument(session: h.detail, link: directLink)
+        try await source(h, "direct", version: old)
+        await directDoc.reload()
+        #expect(directDoc.failure == nil && directDoc.link.path == "\(root)/src/retry.ts" && directDoc.link.line == 4)
+        #expect(await h.server.calls[CoveOps.fsSearch.name] == nil)
+
+        // Found: not_found at root falls back once to fs/search (limit 200, query without line/anchor) and opens unique match.
+        let nestedLink = try #require(await h.detail.replyFile("event/domain/x.ts:12"))
+        let nestedDoc = SessionFileDocument(session: h.detail, link: nestedLink)
+        await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+        try await h.server.reply(
+            CoveOps.fsSearch.name,
+            with: FsSearchResult(items: [
+                .init(path: "\(root)/src/xevent/domain/x.ts", kind: .file),
+                .init(path: "\(root)/src/event/domain/X.ts", kind: .file),
+                .init(path: "\(root)/src/event/domain/x.ts", kind: .dir),
+                .init(path: "\(root)2/src/event/domain/x.ts", kind: .file),
+                .init(path: "\(root)/src/event/domain/x.ts", kind: .file),
+            ]))
+        try await source(h, "found", version: current)
+        await nestedDoc.reload()
+        #expect(nestedDoc.failure == nil)
+        #expect(nestedDoc.link.path == "\(root)/src/event/domain/x.ts")
+        #expect(nestedDoc.link.line == 12)
+        #expect(nestedDoc.link.fallbackSuffix == nil)
+        #expect(nestedDoc.text?.lines == ["found"])
+        let firstSearch = try #require(await h.server.calls[CoveOps.fsSearch.name]?.first)
+        #expect(firstSearch["query"]?.stringValue == "event/domain/x.ts")
+        #expect(firstSearch["limit"]?.intValue == 200)
+
+        // Heading anchor is preserved across suffix lookup.
+        let anchorLink = try #require(await h.detail.replyFile("docs/guide.md#install"))
+        let anchorDoc = SessionFileDocument(session: h.detail, link: anchorLink)
+        await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+        try await h.server.reply(
+            CoveOps.fsSearch.name,
+            with: FsSearchResult(items: [.init(path: "\(root)/packages/docs/guide.md", kind: .file)]))
+        try await source(h, "# Install", version: saved)
+        await anchorDoc.reload()
+        #expect(anchorDoc.failure == nil)
+        #expect(anchorDoc.link.path == "\(root)/packages/docs/guide.md")
+        #expect(anchorDoc.link.anchor == "install")
+
+        // Several matches -> .ambiguous (no second fs/read).
+        let severalLink = try #require(await h.detail.replyFile("event/domain/dup.ts"))
+        let severalDoc = SessionFileDocument(session: h.detail, link: severalLink)
+        await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+        try await h.server.reply(
+            CoveOps.fsSearch.name,
+            with: FsSearchResult(items: [
+                .init(path: "\(root)/packages/a/event/domain/dup.ts", kind: .file),
+                .init(path: "\(root)/packages/b/event/domain/dup.ts", kind: .file),
+            ]))
+        await severalDoc.reload()
+        #expect(severalDoc.failure == .ambiguous && severalDoc.text == nil)
+
+        // No match -> .missing.
+        let noneLink = try #require(await h.detail.replyFile("event/domain/missing.ts"))
+        let noneDoc = SessionFileDocument(session: h.detail, link: noneLink)
+        await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+        try await h.server.reply(CoveOps.fsSearch.name, with: FsSearchResult(items: []))
+        await noneDoc.reload()
+        #expect(noneDoc.failure == .missing && noneDoc.text == nil)
+
+        // Search RPC error -> .missing.
+        let errLink = try #require(await h.detail.replyFile("event/domain/err.ts"))
+        let errDoc = SessionFileDocument(session: h.detail, link: errLink)
+        await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+        await h.server.reject(CoveOps.fsSearch.name, name: "host_unreachable")
+        await errDoc.reload()
+        #expect(errDoc.failure == .missing && errDoc.text == nil)
+
+        let searchCountBefore = await h.server.calls[CoveOps.fsSearch.name]?.count ?? 0
+        #expect(searchCountBefore == 5)
+
+        // Document link (with base), tool-row link, and `./` link never call fs/search.
+        let docLink = try #require(await h.detail.replyFile("event/domain/x.ts", base: "\(root)/docs"))
+        let toolLink = try #require(h.detail.toolFile("event/domain/x.ts", line: nil))
+        let dotSlashLink = try #require(await h.detail.replyFile("./event/domain/x.ts"))
+        for nonEligible in [docLink, toolLink, dotSlashLink] {
+            let doc = SessionFileDocument(session: h.detail, link: nonEligible)
+            await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+            await doc.reload()
+            #expect(doc.failure == .missing)
+        }
+        #expect(await h.server.calls[CoveOps.fsSearch.name]?.count == searchCountBefore)
+    }
+
     @Test func overwriteNeverReusesTheStaleVersion() async throws {
         let h = try await MenuHarness.connected()
         let file = try await open(h, conflict: true)

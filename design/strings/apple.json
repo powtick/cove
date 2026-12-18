@@ -17,6 +17,7 @@
   "copy": { "from": "files.copyWord" },
   "Couldn't download the file": "没能下载文件",
   "File not found": "找不到文件",
+  "Couldn't open the file: several files match this path": { "from": "detail.fileAmbiguous" },
   "Couldn't save the file": "没能保存文件",
   "Files over 1 MB can't be saved": "文件超过 1 MB，无法保存",
   "You don't have permission to save this file": "没有访问权限，无法保存文件",
