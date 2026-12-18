@@ -812,6 +812,18 @@ main[data-scrolled] > .title-bar {
   background: var(--color-ring);
 }
 
+/* While an edge is dragged the resize cursor stays wherever the pointer goes, and a frame (an HTML or PDF
+   preview) under it lets the drag go on over it instead of taking the pointer. Held by the handle itself, so
+   a handle that goes away mid-drag takes it along. */
+:root:has(.resize-handle[data-dragging]),
+:root:has(.resize-handle[data-dragging]) * {
+  cursor: col-resize;
+}
+
+:root:has(.resize-handle[data-dragging]) iframe {
+  pointer-events: none;
+}
+
 /* Agent mark: the agent's logo, never carrying state (that is at the row's end, foundations §Icons and marks). A seen
    session's logo, and one whose machine or hub is out of reach, fades in its own colors. */
 .mark {

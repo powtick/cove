@@ -116,6 +116,7 @@
   --spacing-composer: 96px;
   --spacing-content: 760px;
   --spacing-content-min: 684px;
+  --spacing-content-drag-min: 400px;
   --spacing-tag: 18px;
   --spacing-send: 28px;
   --spacing-option: 40px;
@@ -129,6 +130,7 @@
   --spacing-term-y: 18px;
   --spacing-code-x: 12px;
   --spacing-reader: 440px;
+  --spacing-reader-min: 320px;
   --spacing-reader-max: 960px;
   --spacing-resize: 16px;
   --spacing-menu-pad: 6px;
