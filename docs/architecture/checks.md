@@ -99,7 +99,7 @@ Provider and model CLI argument parsing and filtering the launch environment by 
 
 ## 4. Swift (`apple/`)
 
-Gate: `swift test` and `swift format lint --strict -r App Sources Tests Package.swift NotificationService` under `apple/`; CI's `covekit` job runs the same format check plus CoveKit's compile and tests in a Linux container.
+Gate: `swift test` and `swift format lint --strict -r App Sources Tests Package.swift NotificationService` under `apple/`; CI's `covekit` job runs the same format check plus CoveKit's compile and tests in a Linux container. For iOS view and gesture changes, also generate `Cove.xcodeproj` in `apple/` with `xcodegen generate` and run `CoveAppTests` and `CoveUITests` on a single unpaired iOS Simulator (`xcodebuild test -project Cove.xcodeproj -scheme Cove -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO -only-testing:CoveAppTests -only-testing:CoveUITests`), then shut the simulator down (`xcrun simctl shutdown $UDID`).
 
 | Rule | Tool | Exceptions |
 |---|---|---|

@@ -259,7 +259,7 @@ enum CoveTheme {
         /// Successful device badges after a round (`delay.update`, design/modules.md §4).
         static let update: TimeInterval = 2.5
         /// How long a finger rests on a session-list row before it lifts to be reordered (`delay.lift`).
-        static let lift: Double = 0.26
+        static let lift: Double = 0.5
     }
 }
 

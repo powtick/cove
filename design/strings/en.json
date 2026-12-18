@@ -15,7 +15,6 @@
     "moved": "{name}, {n} of {count}",
     "pinnedNow": "{name}, pinned",
     "unpinnedNow": "{name}, unpinned",
-    "placeHint": "Shows where it is and starts a session there",
     "new": "New Session",
     "search": "Search",
     "archive": "Archive",

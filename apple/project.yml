@@ -30,7 +30,7 @@ targets:
     type: application
     platform: iOS
     scheme:
-      testTargets: [CoveAppTests]
+      testTargets: [CoveAppTests, CoveUITests]
     supportedDestinations: [iOS]
     sources:
       - App
@@ -40,6 +40,8 @@ targets:
       - path: ../design/fixtures/background.json
         buildPhase: resources
       - path: ../design/fixtures/background-cards.json
+        buildPhase: resources
+      - path: ../tools/mock-hub/fixtures/default.json
         buildPhase: resources
     dependencies:
       - target: NotificationService
@@ -53,7 +55,7 @@ targets:
           COVE_APS_ENVIRONMENT: development
         Release:
           COVE_APS_ENVIRONMENT: production
-          EXCLUDED_SOURCE_FILE_NAMES: background.json background-cards.json
+          EXCLUDED_SOURCE_FILE_NAMES: background.json background-cards.json default.json
       base:
         PRODUCT_BUNDLE_IDENTIFIER: "$(COVE_IOS_BUNDLE_ID:default=local.cove)"
         PRODUCT_NAME: Cove
@@ -99,3 +101,15 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: "$(COVE_IOS_BUNDLE_ID:default=local.cove).tests"
+  CoveUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - Tests/CoveUITests
+    dependencies:
+      - target: Cove
+    settings:
+      base:
+        TEST_TARGET_NAME: Cove
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: "$(COVE_IOS_BUNDLE_ID:default=local.cove).uitests"

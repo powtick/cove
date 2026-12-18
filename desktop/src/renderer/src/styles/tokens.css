@@ -213,7 +213,7 @@
   --delay-copied: 1500ms;
   --delay-update: 2500ms;
   --delay-hint: 400ms;
-  --delay-lift: 260ms;
+  --delay-lift: 500ms;
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
 }
 
