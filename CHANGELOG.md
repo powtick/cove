@@ -10,6 +10,18 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-18
+
+### Changed
+
+- A file name written alone in a reply, such as `README.md`, is no longer a link. Paths with a
+  folder, such as `src/retry.ts:12`, and paths starting with `/` or `~/` still open the file.
+
+### Fixed
+
+- Opening a file that isn't there now says it doesn't exist, and opening a protected location
+  says so, instead of one message for every failure.
+
 ## [0.1.8] - 2026-12-18
 
 ### Added
@@ -207,7 +219,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/powtick/cove/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/powtick/cove/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/powtick/cove/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/powtick/cove/compare/v0.1.5...v0.1.6
