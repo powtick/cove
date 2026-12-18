@@ -1,7 +1,8 @@
 """Process groups on desktop (components §6 “Process group”): the tool calls and thinking between two commentaries
 draw as one line that is built only when opened, leads with the running turn's latest step (or its thinking between
 two steps, with no Working row below), shows a failed latest step's reason only while it is latest, never grows past
-the column and never carries a red dot."""
+the column (the counts give way, what happens now keeps its place; opened, it is the counts of every step and what
+happens now is the list's last line) and never carries a red dot."""
 
 from desktop_background import click
 from desktop_error_place import LIVE_INIT
@@ -143,6 +144,78 @@ async def process_groups(browser, base):
         await ctx.close()
 
 
+FITS = """(el) => el.scrollWidth <= el.clientWidth + 1"""
+# The width of “· …” in the counts' own type.
+DOT_ELLIPSIS = """(el) => {
+  const probe = document.createElement('span');
+  probe.textContent = '· …';
+  probe.style.position = 'absolute';
+  probe.style.whiteSpace = 'nowrap';
+  el.parentElement.appendChild(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+}"""
+
+
+async def narrow_line(browser, base):
+    ctx = await browser.new_context(viewport={"width": 560, "height": 840}, locale="zh-CN")
+    pg = await ctx.new_page()
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    await pg.add_init_script(LIVE_INIT)
+    try:
+        await pg.goto(base, wait_until="networkidle")
+        await still(pg)
+        done = [*STEPS[:3], ["tool", "t-2", "bun test", "execute", "completed"]]
+        running = [*done, ["tool", "t-3", "bun test desktop/test/layout.test.ts", "execute", "running"]]
+        await seed(pg, running)
+        main = pg.locator("main")
+        line = main.locator("[data-group]")
+        step, counts = line.locator(".shimmer"), line.locator("[data-group-counts]")
+        # Narrow, what happens now keeps its place and the counts give way; the line stays inside the column.
+        assert "正在运行 bun test desktop/test/layout.test.ts" in await step.inner_text()
+        assert await step.evaluate(FITS), await step.evaluate("(el) => [el.scrollWidth, el.clientWidth]")
+        assert not await counts.evaluate(FITS), await counts.evaluate("(el) => [el.scrollWidth, el.clientWidth]")
+        box, column = await line.bounding_box(), await main.locator("[data-turn]").bounding_box()
+        assert box["x"] + box["width"] <= column["x"] + column["width"] + 1, (box, column)
+
+        # A step wider than the line truncates itself and still leaves the counts room for “· …”.
+        await seed(pg, [*done, ["tool", "t-3", "python3 -I - <<'PY' " + "import re; " * 40, "execute", "running"]])
+        assert not await step.evaluate(FITS)
+        floor = await counts.evaluate(DOT_ELLIPSIS)
+        assert await counts.evaluate("(el) => el.clientWidth") >= floor - 1, (await counts.evaluate("(el) => el.clientWidth"), floor)
+        box = await line.bounding_box()
+        assert box["x"] + box["width"] <= column["x"] + column["width"] + 1, (box, column)
+        await seed(pg, running)
+
+        # Opened, the line is the counts of every step and the running step is the list's last line.
+        await click(pg, "main [data-group]")
+        await still(pg)
+        assert await line.inner_text() == "读取 1 个文件，运行 2 条命令，思考 1 次", await line.inner_text()
+        assert await line.locator(".shimmer, [data-group-counts]").count() == 0
+        last = main.locator("[data-group-steps] > *").last
+        assert await last.locator("[data-running]").count() + (1 if await last.get_attribute("data-running") == "" else 0) == 1
+
+        # Between two steps, opened: Thinking is the list's last line, not a Working row; closed, it leads the line again.
+        await seed(pg, [*done, ["tool", "t-3", "bun test desktop/test/layout.test.ts", "execute", "completed"]])
+        assert await line.inner_text() == "读取 1 个文件，运行 2 条命令，思考 1 次", await line.inner_text()
+        assert await main.locator("[data-group-steps] > *").last.get_attribute("data-group-gap") == ""
+        assert (await main.locator("[data-group-gap]").inner_text()).strip() == "正在思考"
+        assert await main.locator("[data-working]").count() == 0
+        await click(pg, "main [data-group]")
+        await still(pg)
+        assert (await line.inner_text()).startswith("正在思考") and await main.locator("[data-group-gap]").count() == 0
+        # With room, the counts are whole.
+        await pg.set_viewport_size({"width": 1280, "height": 840})
+        await seed(pg, running)
+        assert await counts.evaluate(FITS) and await step.evaluate(FITS)
+        assert pg.errors == [], pg.errors
+    finally:
+        await ctx.close()
+
+
 CASES = {
     "D206": ("process groups: lazy rows, the running line leading with the latest step or Thinking between steps with no Working row, inside the column, failure shown only while latest, counts once the turn ends", process_groups),
+    "D217": ("a narrow running group line keeps what happens now whole and truncates the counts, never below “· …”; opened, it shows every count and what happens now is the list's last line", narrow_line),
 }

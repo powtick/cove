@@ -1027,6 +1027,12 @@ main[data-scrolled] > .title-bar {
 /* Running, it moves (foundations §Colors “Running must move”): the working line's words carry a highlight sweeping
    left to right, and every running mark turns (the arc above). The dots never move. With reduced motion both stand
    still (the words in text2, the arc where it is). */
+/* A running process group line's counts give way to what happens now, but never below “· …”, about three
+   characters, so a step that fills the line still shows there is more (components §6 “Process group”). */
+[data-group-counts] {
+  min-width: 3ch;
+}
+
 .shimmer {
   background: linear-gradient(90deg, var(--color-text2) 35%, var(--color-text) 50%, var(--color-text2) 65%) 0 0 / 300% 100%;
   background-clip: text;

@@ -34,7 +34,7 @@ struct ChatTimelineView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let endID = "timeline-bottom"
-    /// Arrival threshold in points for releasing a one-shot `scrollTo(y:)` point once the scroll view reaches it.
+    /// Arrival threshold in points for releasing a one-shot `scrollTo(point:)` point once the scroll view reaches it.
     private static let pointReleaseTolerance: CGFloat = 1
     @State private var expandedPlanTOCs: Set<String> = []
     @State private var followsLatest = true
@@ -76,7 +76,7 @@ struct ChatTimelineView: View {
             onReceiptPosition: { id, y in
                 guard locatingReceipt == id else { return }
                 locatingReceipt = nil
-                scrollPosition.scrollTo(y: max(0, y - CoveTheme.Space.s2))
+                scrollPosition.scrollTo(point: CGPoint(x: 0, y: max(0, y - CoveTheme.Space.s2)))
             },
             asyncReplyState: { model.asyncReplyState(for: $0) },
             isAsyncDismissed: { model.dismissedAsyncQuestions.contains($0) },
@@ -195,17 +195,19 @@ struct ChatTimelineView: View {
                     .id(Self.endID)
             }
             .scrollTargetLayout()
-            .frame(minHeight: foldFloor, alignment: .top)
+            // Exactly the column's width: the conversation never scrolls sideways, only blocks inside it do.
+            .frame(maxWidth: .infinity, minHeight: foldFloor, alignment: .topLeading)
             .padding(.horizontal, CoveTheme.Space.s2)
             .padding(.top, CoveTheme.Space.s1Half)
             .coordinateSpace(name: TimelineRowFrames.space)
         }
-        // Once the scroll view rebuilt with history has done its first real layout, land on the true
-        // bottom edge once instead of relying only on LazyVStack's initial height estimates.
+        // Once the scroll view rebuilt with history has done its first real layout and its content runs past the
+        // viewport, land on the true bottom edge once instead of relying only on LazyVStack's initial height
+        // estimates. Content that fits stays top-aligned: an explicit bottom position put it under the title bar.
         .onScrollGeometryChange(for: Bool.self) { geo in
-            geo.containerSize.height > 0 && geo.contentSize.height > 0
-        } action: { _, hasLayout in
-            guard hasLayout, hasRows, !scrollState.didLandInitialBottom else { return }
+            geo.containerSize.height > 0 && geo.contentSize.height > geo.containerSize.height + 1
+        } action: { _, overflows in
+            guard overflows, hasRows, !scrollState.didLandInitialBottom else { return }
             scrollState.didLandInitialBottom = true
             scheduleInitialBottomLanding()
         }
@@ -234,7 +236,7 @@ struct ChatTimelineView: View {
             if let frame = measuredRows.frames[saved.rowID] {
                 alignRestoredRow(frame)
             } else {
-                scrollPosition.scrollTo(id: saved.rowID, anchor: .top)
+                scrollPosition.scrollTo(id: saved.rowID, anchor: .topLeading)
             }
         }
         .onChange(of: model.notificationReceipt, initial: true) {
@@ -248,7 +250,7 @@ struct ChatTimelineView: View {
             restoredTop = nil
             locatingReceipt = target.receiptID
             if measuredRows.frames[target.rowID] == nil {
-                scrollPosition.scrollTo(id: target.rowID, anchor: .top)
+                scrollPosition.scrollTo(id: target.rowID, anchor: .topLeading)
             }
         }
         // Changing the content below the tapped row must not pull the end along with it.
@@ -268,10 +270,10 @@ struct ChatTimelineView: View {
         )
         .scrollEdgeEffectStyle(.soft, for: .all)
         .background(CoveTheme.Colors.win)
-        .defaultScrollAnchor(.bottom, for: .initialOffset)
+        .defaultScrollAnchor(.bottomLeading, for: .initialOffset)
         // Keep following changes to the reply and bottom dock until a drag.
-        .defaultScrollAnchor(followsLatest ? .bottom : nil, for: .sizeChanges)
-        .defaultScrollAnchor(.top, for: .alignment)
+        .defaultScrollAnchor(followsLatest ? .bottomLeading : nil, for: .sizeChanges)
+        .defaultScrollAnchor(.topLeading, for: .alignment)
         .overlay(alignment: .bottom) {
             if !isAtEnd && contentExceedsViewport {
                 JumpToEndButton(hasNewOutput: hasNewOutput) {
@@ -307,7 +309,7 @@ struct ChatTimelineView: View {
             // A short conversation may become scrollable as the keyboard appears. An already scrolling
             // one keeps its end via the size-change anchor, without a second adjustment for the same inset.
             if followsLatest && !previous.overflows && current.overflows && current.height < previous.height {
-                scrollPosition.scrollTo(id: Self.endID, anchor: .bottom)
+                scrollPosition.scrollTo(id: Self.endID, anchor: .bottomLeading)
             }
         }
         .onScrollGeometryChange(for: CGFloat.self) { geo in
@@ -335,6 +337,8 @@ struct ChatTimelineView: View {
         .onScrollGeometryChange(for: TimelineScrollRule.Action.self) { geo in
             guard hasRows else { return .none }
             return TimelineScrollRule.recoveryAction(
+                contentOffsetX: geo.contentOffset.x,
+                leadingInset: geo.contentInsets.leading,
                 contentOffsetY: geo.contentOffset.y,
                 contentHeight: geo.contentSize.height,
                 topInset: geo.contentInsets.top,
@@ -368,6 +372,8 @@ struct ChatTimelineView: View {
                 rememberPosition(at: top, in: rows)
                 if hasRows {
                     let action = TimelineScrollRule.recoveryAction(
+                        contentOffsetX: geometry.contentOffset.x,
+                        leadingInset: geometry.contentInsets.leading,
                         contentOffsetY: geometry.contentOffset.y,
                         contentHeight: geometry.contentSize.height,
                         topInset: geometry.contentInsets.top,
@@ -454,7 +460,7 @@ struct ChatTimelineView: View {
                 scrollPosition.scrollTo(edge: .bottom)
             case .clamp(let y):
                 scrollState.clampedTop = y
-                scrollPosition.scrollTo(y: y)
+                scrollPosition.scrollTo(point: CGPoint(x: 0, y: y))
             }
         }
     }
@@ -470,7 +476,7 @@ struct ChatTimelineView: View {
         followsLatest = true
         hasNewOutput = false
         model.readingPosition = nil
-        scrollPosition.scrollTo(id: Self.endID, anchor: .bottom)
+        scrollPosition.scrollTo(id: Self.endID, anchor: .bottomLeading)
     }
 
     /// First locate the stable ID in the lazy stack, then use its measured origin to recover the clipped line.
@@ -479,7 +485,7 @@ struct ChatTimelineView: View {
         restoring = nil
         let top = max(0, frame.minY - saved.offset)
         restoredTop = top
-        scrollPosition.scrollTo(y: top)
+        scrollPosition.scrollTo(point: CGPoint(x: 0, y: top))
     }
 
     private func rememberPosition(at top: CGFloat, in rows: TimelineRows) {

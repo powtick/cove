@@ -28,6 +28,7 @@ struct ChatTurnView: View {
     var onReopenAsync: ((String) -> Void)?
 
     @State private var stepCache = StepCache()
+    @State private var replyCopied = false
 
     /// Expanding steps, scrolling and adjusting the composer leave the underlying turn unchanged.
     @MainActor private final class StepCache {
@@ -49,6 +50,7 @@ struct ChatTurnView: View {
             let steps = stepCache.groups(for: turn)
             let firstStepID = steps.firstID
             let live = isLive || !turn.isTerminal
+            let reply = ReplyText(id: turn.id, markdown: turn.replyMarkdown)
 
             ForEach(turn.items) { item in
                 switch item {
@@ -81,12 +83,14 @@ struct ChatTurnView: View {
                 case .agentMessage(_, let text, let isStreaming):
                     if !text.isEmpty {
                         ChatMarkdownView(markdown: text, streaming: isStreaming)
+                            .contextMenu { ReplyMenu(reply: reply) }
                     }
 
                 case .asyncMessage(let message, let isStreaming):
                     VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
                         if !message.text.isEmpty {
                             ChatMarkdownView(markdown: message.text, streaming: isStreaming)
+                                .contextMenu { ReplyMenu(reply: reply) }
                         }
                         asyncFooterView(message)
                     }
@@ -147,6 +151,13 @@ struct ChatTurnView: View {
                 Text("Couldn't confirm the interruption")
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
+            }
+
+            // Once the turn has ended, “Copy reply” under it, always there on a phone (desktop shows it on hover).
+            if !live, !reply.markdown.isEmpty {
+                CopyButton(text: reply.markdown, copied: $replyCopied, label: "Copy reply")
+                    // The icon, not its 44 pt hit area, lines up with the reply's left edge.
+                    .padding(.leading, -CoveTheme.Space.s1Half)
             }
         }
     }

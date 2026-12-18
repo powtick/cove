@@ -51,10 +51,11 @@ function GapStep({ gap }: { gap: GroupGap }) {
 }
 
 /**
- * One line for the tool calls and thinking between two standalone items. While the running turn is in it, the line
- * leads with what happens now (the running step, the step that just failed, or the thinking between two steps), then
- * counts the finished steps, which grow in place; otherwise it is only the counts. The line never grows past the
- * column. Its steps are built only while open.
+ * One line for the tool calls and thinking between two standalone items. While the running turn is in it and it is
+ * closed, the line leads with what happens now (the running step, the step that just failed, or the thinking between
+ * two steps), then counts the finished steps, which grow in place; otherwise it is only the counts of every step.
+ * The line never grows past the column: the counts give way, what happens now keeps its place. Its steps are built
+ * only while open, and then what happens now is the list's last line.
  */
 function GroupLine({ block, live, gap, ...ctx }: StepContext & { block: Extract<ProcessBlock, { kind: "group" }>; live: boolean; gap: GroupGap | undefined }) {
   const t = useT();
@@ -64,7 +65,8 @@ function GroupLine({ block, live, gap, ...ctx }: StepContext & { block: Extract<
   const key = `${stepKeyOf(ctx.id, ctx.index, ctx.turn, block.first.step, block.first.at)}/group`;
   const open = useOpened((s) => s.open[key] === true);
   const toggle = useOpened((s) => s.toggle);
-  const counts = groupCounts(t, step ? block.summary.beforeCurrent : block.summary.all);
+  const leads = (step || between) && !open;
+  const counts = groupCounts(t, leads && step ? block.summary.beforeCurrent : block.summary.all);
   return (
     <div className="flex flex-col">
       <button
@@ -75,11 +77,15 @@ function GroupLine({ block, live, gap, ...ctx }: StepContext & { block: Extract<
         onClick={() => toggle(key)}
         className="flex h-row max-w-full items-center gap-1 self-start rounded-item text-base text-text3 outline-none hover:text-text2 focus-visible:inset-ring focus-visible:inset-ring-ring"
       >
-        {step || between ? (
+        {leads ? (
           <>
             {step ? <CurrentStep step={current} /> : gap && <GapStep gap={gap} />}
-            {/* The counts keep their place; what happens now gives way to them. */}
-            {counts && <span className="shrink-0">· {counts}</span>}
+            {/* What happens now keeps its place; the counts take only the room it leaves, never less than “· …” (app.css). */}
+            {counts && (
+              <span className="flex-1 basis-0 truncate" data-group-counts="">
+                · {counts}
+              </span>
+            )}
           </>
         ) : (
           <span className="min-w-0 truncate">{sentenceCase(counts)}</span>
@@ -92,6 +98,11 @@ function GroupLine({ block, live, gap, ...ctx }: StepContext & { block: Extract<
             {block.rows.map((row) => (
               <ProcessLine key={stepKeyOf(ctx.id, ctx.index, ctx.turn, row.step, row.at)} {...ctx} row={row} />
             ))}
+            {between && gap && (
+              <div className="flex h-row items-center gap-1 text-base text-text3" data-group-gap="">
+                <GapStep gap={gap} />
+              </div>
+            )}
           </div>
         )}
       </Presence>

@@ -123,6 +123,43 @@ final class ChatTimelineScrollTests: XCTestCase {
         XCTAssertLessThanOrEqual(abs(visibleTop), 2, "Short conversation should remain top-aligned, got \(visibleTop)")
     }
 
+    /// The owner's screenshot (iOS 26, 0.1.9): a short conversation opened with its column 16 pt to the left and its
+    /// top under the title bar, every row still on screen, and stayed there until dragged.
+    func testShortConversationKnockedSidewaysAndUnderTheBarComesBack() throws {
+        let model = try makeDetailModel()
+        model.isSubscribing = true
+
+        let window = try hostTimeline(model: model)
+        defer { window.isHidden = true }
+
+        model.turns = [makeTurn(0, replyParagraphs: 1, replyPrefix: "Short reply")]
+        model.isSubscribing = false
+
+        waitUntil("short conversation laid out", timeout: 10) {
+            window.layoutIfNeeded()
+            guard let scrollView = self.timelineScrollView(in: window) else { return false }
+            return scrollView.contentSize.height > 20
+                && scrollView.contentSize.height < self.visibleRange(of: scrollView).viewport
+        }
+        flushMainQueue(in: window)
+
+        let scrollView = try XCTUnwrap(timelineScrollView(in: window))
+        XCTAssertLessThanOrEqual(scrollView.contentSize.width, scrollView.bounds.width + 1)
+        scrollView.setContentOffset(CGPoint(x: CoveTheme.Space.s2, y: 0), animated: false)
+        XCTAssertGreaterThan(visibleRange(of: scrollView).top, CoveTheme.Space.s2)
+        window.layoutIfNeeded()
+
+        waitUntil("short conversation back at its top and leading edge", timeout: 5) {
+            window.layoutIfNeeded()
+            guard let current = self.timelineScrollView(in: window) else { return false }
+            return abs(self.visibleRange(of: current).top) <= 2
+                && abs(current.contentOffset.x + current.adjustedContentInset.left) <= 2
+        }
+        let recovered = try XCTUnwrap(timelineScrollView(in: window))
+        XCTAssertLessThanOrEqual(abs(visibleRange(of: recovered).top), 2)
+        XCTAssertLessThanOrEqual(abs(recovered.contentOffset.x + recovered.adjustedContentInset.left), 2)
+    }
+
     func testSavedReadingPositionIsNotPulledToBottomAndStillClampsIfOffContent() throws {
         let model = try makeDetailModel()
         model.readingPosition = SessionReadingPosition(

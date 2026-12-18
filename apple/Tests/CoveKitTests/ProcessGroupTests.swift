@@ -84,6 +84,28 @@ struct ProcessGroupTests {
         #expect(line.summary.all.counts == [.init(category: .read, count: 2), .init(category: .run, count: 1)])
     }
 
+    @Test func openedTheLineIsEveryCountAndClosedWhatHappensNowLeads() throws {
+        let steps = [tool("t1"), thought("r1"), tool("t2", .execute, .running)]
+        let summary = try group(try #require(TurnBlock.blocks(of: steps, lastItemID: "t2").first)).summary
+        let current = try #require(summary.current)
+        #expect(
+            summary.line(isCurrent: true, betweenSteps: nil, isOpen: false)
+                == .step(current, counts: summary.beforeCurrent))
+        // Opened, the running step is the list's last line and the line counts every step, the running one too.
+        #expect(summary.line(isCurrent: true, betweenSteps: nil, isOpen: true) == .counts(summary.all))
+        #expect(summary.all.counts == [.init(category: .read, count: 1), .init(category: .run, count: 1)])
+        #expect(summary.line(isCurrent: false, betweenSteps: nil, isOpen: false) == .counts(summary.all))
+
+        let finished = try group(
+            try #require(TurnBlock.blocks(of: [tool("t1"), thought("r1")], lastItemID: "r1").first)
+        ).summary
+        #expect(
+            finished.line(isCurrent: true, betweenSteps: "Thinking", isOpen: false)
+                == .between("Thinking", counts: finished.all))
+        #expect(finished.line(isCurrent: true, betweenSteps: "Thinking", isOpen: true) == .counts(finished.all))
+        #expect(finished.line(isCurrent: true, betweenSteps: nil, isOpen: false) == .counts(finished.all))
+    }
+
     @Test func aCallStillRunningLeadsEvenAfterALaterParallelCallFinished() throws {
         let steps = [tool("a"), tool("b", .execute, .running), tool("c")]
         let line = try group(try #require(TurnBlock.blocks(of: steps, lastItemID: "c").first))

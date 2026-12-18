@@ -182,6 +182,25 @@ public struct ProcessSummary: Hashable, Sendable {
         beforeCurrent = lead.map(all.removing) ?? all
         current = lead.flatMap(Current.init)
     }
+
+    /// What a group's line shows (components §6 “Process group”).
+    public enum Line: Hashable, Sendable {
+        /// The running turn's latest step, running or just failed, leads; then the counts of the steps before it.
+        case step(Current, counts: Tally)
+        /// The running turn sits between two steps: its word (“Thinking”, “Interrupting”) leads; then the counts of
+        /// every step.
+        case between(String, counts: Tally)
+        /// Only the counts of every step.
+        case counts(Tally)
+    }
+
+    /// The group's line: `isCurrent` while the running turn's latest item is in it, `betweenSteps` (its word) while
+    /// that turn sits between two steps. Opened, the line is only the counts; what happens now is then in the list.
+    public func line(isCurrent: Bool, betweenSteps: String?, isOpen: Bool) -> Line {
+        guard isCurrent, !isOpen else { return .counts(all) }
+        if let current, current.isRunning || current.failure != nil { return .step(current, counts: beforeCurrent) }
+        return betweenSteps.map { .between($0, counts: all) } ?? .counts(all)
+    }
 }
 
 extension ProcessSummary.Current {
