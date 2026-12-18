@@ -15,11 +15,16 @@ import { FakeHcServer } from "./terminal-hosts/fake-hc.js";
 const fixture = join(import.meta.dir, "daemon-shutdown-fixture.ts");
 
 async function runDaemon(home: string, hc: FakeHcServer, mode: "upgrade" | "stop" | "remove" | "fail", expected: number) {
-  // Forward the child's private Unix socket to the same fake hc across daemon restarts.
+  // Forward the child's private Unix socket to the same fake hc across daemon restarts. Each forward is done
+  // once its socket has closed and the fake hc side with it: Bun calls `server.close`'s callback before the
+  // server side of its sockets closes, so the count of hc connections below waits for these instead.
+  const forwards: Promise<void>[] = [];
   const listener = createServer(async (socket) => {
-    const peer = await hc.transport.dial(hc.path);
+    const dialed = hc.transport.dial(hc.path);
+    const closed = new Promise<void>((resolve) => socket.on("close", () => resolve()));
+    forwards.push(closed.then(async () => (await dialed).close()));
+    const peer = await dialed;
     socket.on("data", (bytes) => peer.write(typeof bytes === "string" ? Buffer.from(bytes) : bytes));
-    socket.on("close", () => peer.close());
     peer.onData((bytes) => socket.write(bytes));
     peer.onClose(() => socket.end());
   });
@@ -42,6 +47,7 @@ async function runDaemon(home: string, hc: FakeHcServer, mode: "upgrade" | "stop
     expect(stdout).toContain(`daemon returned ${expected}`);
   } finally {
     await new Promise<void>((resolve) => listener.close(() => resolve()));
+    await Promise.all(forwards);
   }
   expect(hc.connections.size).toBe(0);
 }
