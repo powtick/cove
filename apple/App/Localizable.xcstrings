@@ -203,6 +203,16 @@
         }
       }
     },
+    "Couldn't open the file: several files match this path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开文件：有多个文件符合这个路径"
+          }
+        }
+      }
+    },
     "Couldn't save the file": {
       "localizations": {
         "zh-Hans": {

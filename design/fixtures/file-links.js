@@ -119,6 +119,28 @@ function resolve(dir, rel) {
 /** `path` is `dir` or inside it. @param {string} path @param {string} dir */
 const inside = (path, dir) => dir === "/" || path === dir || path.startsWith(`${dir.replace(/\/$/, "")}/`);
 
+/** @param {string} link */
+function splitLink(link) {
+  const lineMatch = LINE.exec(link);
+  const line = Number(lineMatch?.[1] ?? lineMatch?.[2] ?? 0);
+  let raw = lineMatch ? link.slice(0, lineMatch.index) : link;
+  let anchor;
+  const hash = raw.indexOf("#");
+  if (hash >= 0) {
+    anchor = raw.slice(hash + 1);
+    raw = raw.slice(0, hash);
+  }
+  return { raw, line, anchor: anchor || undefined };
+}
+
+/** @param {string} raw */
+function isRelativeFolderPath(raw) {
+  if (!raw || raw.includes("\\") || raw.includes("\0")) return false;
+  if (raw.startsWith("/") || raw.startsWith("~/") || raw.startsWith("./") || raw.startsWith("../") || /^file:/i.test(raw)) return false;
+  const parts = raw.split("/");
+  return parts.length >= 2 && parts.every((part) => !!part && part !== "." && part !== "..");
+}
+
 /**
  * The file a link names (from `codePath` or `hrefPath`), its line and its heading. A relative link starts at `base`
  * (the folder of the document it is in) or else at the session folder `root`, and may use `..` only while it stays
@@ -132,15 +154,7 @@ const inside = (path, dir) => dir === "/" || path === dir || path.startsWith(`${
  */
 export function linkedFile(link, root, home, base) {
   if (!link || link.includes("\\") || link.includes("\0")) return null;
-  const lineMatch = LINE.exec(link);
-  const line = Number(lineMatch?.[1] ?? lineMatch?.[2] ?? 0);
-  let raw = lineMatch ? link.slice(0, lineMatch.index) : link;
-  let anchor;
-  const hash = raw.indexOf("#");
-  if (hash >= 0) {
-    anchor = raw.slice(hash + 1);
-    raw = raw.slice(0, hash);
-  }
+  const { raw, line, anchor } = splitLink(link);
   const extra = anchor ? { anchor } : {};
   if (!raw) return anchor ? { path: "", line, ...extra } : null;
   if (raw.startsWith("//")) return null;
@@ -159,6 +173,40 @@ export function linkedFile(link, root, home, base) {
   const path = resolve(from, raw);
   if (!path || !inside(path, limit) || path === limit) return null;
   return { path, line, ...extra };
+}
+
+/**
+ * The relative folder path of a reply link eligible for a fallback suffix lookup (design/files.md §6),
+ * or null for document links (with `base`), bare names, explicit starts (`/`, `~/`, `./`, `../`, `file:`),
+ * or empty / `.` / `..` segments.
+ * @param {string} link
+ * @param {string} [base]
+ * @returns {string | null}
+ */
+export function suffixPath(link, base) {
+  if (base || !link || link.includes("\\") || link.includes("\0")) return null;
+  const { raw } = splitLink(link);
+  return isRelativeFolderPath(raw) ? raw : null;
+}
+
+/**
+ * Picks the unique file among `fs/search` candidates whose absolute path ends with `"/" + path`
+ * (exact case, whole path segments, `kind === "file"`).
+ * @param {string} path
+ * @param {readonly { path: string, kind: string }[]} items
+ * @returns {{ kind: "one", path: string } | { kind: "none" } | { kind: "several" }}
+ */
+export function pickSuffixMatch(path, items) {
+  if (!isRelativeFolderPath(path)) return { kind: "none" };
+  const tail = `/${path}`;
+  /** @type {string | null} */
+  let matched = null;
+  for (const item of items) {
+    if (item.kind !== "file" || !item.path.startsWith("/") || !item.path.endsWith(tail)) continue;
+    if (matched === null) matched = item.path;
+    else if (item.path !== matched) return { kind: "several" };
+  }
+  return matched === null ? { kind: "none" } : { kind: "one", path: matched };
 }
 
 /**

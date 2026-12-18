@@ -4,7 +4,7 @@ import type { Binary, Disk, Entry, Hunk, Language, write } from "../shared";
 
 type WriteFailure = Extract<ReturnType<typeof write>, { error: string }>;
 type FileError = Exclude<WriteFailure["error"], "file_changed"> | "host_unreachable" | "saveFailed" | "saveUnknown" | "downloadFailed" | "readFailed";
-export type FileOpenProblem = "detail.fileNotFound" | "detail.fileDenied" | "detail.fileUnavailable";
+export type FileOpenProblem = "detail.fileNotFound" | "detail.fileAmbiguous" | "detail.fileDenied" | "detail.fileUnavailable";
 export type FileProblem = `errors.${FileError}` | FileOpenProblem | "files.trashFailed" | "files.watchFailed" | "files.gitFailed" | "files.openFailed";
 
 /** Maps a file read or open error name to the sentence shown in the panel or beside a link. */

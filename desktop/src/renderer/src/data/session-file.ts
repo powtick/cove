@@ -111,6 +111,11 @@ export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenera
     if (!reply.ok) return;
     return new Blob([new Uint8Array(reply.value.bytes)], { type: mime });
   };
+  const prefix = root === "/" ? root : `${root}/`;
+  const searchPaths = async (query: string, limit?: number): Promise<{ path: string; kind: "dir" | "file" }[]> => {
+    const { items } = await call(ready(), "fs/search", { session, query, ...(limit === undefined ? {} : { limit }) });
+    return items.flatMap(({ path, kind }) => (path.startsWith(prefix) && (kind === "dir" || kind === "file") ? [{ path, kind: kind === "dir" ? "dir" : "file" }] : []));
+  };
   return {
     ...location,
     current,
@@ -118,10 +123,9 @@ export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenera
       ready();
       return (await browseFoldersOp(runtime, hubId, device, { limit: 1 })).path;
     },
+    searchPaths,
     async search(query: string): Promise<Mention[]> {
-      const { items } = await call(ready(), "fs/search", { session, query });
-      const prefix = root === "/" ? root : `${root}/`;
-      return items.flatMap(({ path, kind }) => (path.startsWith(prefix) && (kind === "dir" || kind === "file") ? [{ rel: path.slice(prefix.length), kind: kind === "dir" ? "dir" : "file" }] : []));
+      return (await searchPaths(query)).map(({ path, kind }) => ({ rel: path.slice(prefix.length), kind }));
     },
     async list(path: string, limit = PAGE_LIMIT): Promise<Entry[]> {
       const items = await pages((after) => call(ready(), "fs/list", { session, path, limit, after }));

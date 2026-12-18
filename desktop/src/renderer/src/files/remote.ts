@@ -7,7 +7,8 @@ import { CoveError } from "../data/link";
 import type { IdGenerator } from "../data/session-actions";
 import { locationOf, type SessionFiles, sessionFiles, UnconfirmedWrite } from "../data/session-file";
 import { unscoped } from "../data/view";
-import { copyName, linkedFile, parentOf, within } from "../shared";
+import { copyName, linkedFile, parentOf, suffixPath, within } from "../shared";
+import { readWithSuffix } from "./link-lookup";
 import { type FileOpenProblem, type FileProblem, isDirty, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, setTree, useFiles } from "./panels";
 
 interface Watch {
@@ -78,7 +79,7 @@ export class RemotePanels {
   }
 
   /** Resolves a link in a live session (relative to `base` or the session root, or `~/` via the node's home). */
-  async resolveLink(id: string, link: string, base?: string): Promise<{ path: string; line: number; anchor?: string } | FileOpenProblem> {
+  async resolveLink(id: string, link: string, base?: string, allowSuffix = !base): Promise<{ path: string; line: number; anchor?: string; suffix?: string } | FileOpenProblem> {
     const loc = locationOf(this.#runtime, id);
     if (!loc?.connection) return "detail.fileUnavailable";
     let home: string | undefined;
@@ -90,7 +91,9 @@ export class RemotePanels {
       }
     }
     const target = linkedFile(link, loc.root, home, base);
-    return target?.path ? target : "detail.fileUnavailable";
+    if (!target?.path) return "detail.fileUnavailable";
+    const suffix = allowSuffix ? suffixPath(link, base) : null;
+    return suffix ? { ...target, suffix } : target;
   }
 }
 
@@ -258,44 +261,44 @@ class ActivePanel {
     );
   }
 
-  async open(path: string, at?: number, anchor?: string) {
+  async open(path: string, at?: number, anchor?: string, suffix?: string) {
     const prev = panelOf(this.id)?.file;
     const request = ++this.#read;
     const current = () => {
       const f = panelOf(this.id)?.file;
       return !this.#closed && request === this.#read && prev?.path === f?.path && prev?.text === f?.text && prev?.version === f?.version && !f?.saving;
     };
-    try {
-      const result = await this.ops.read(path);
-      if (!current()) return;
-      const raw = result.page?.text ?? "";
-      const text = raw.split(/\r?\n/);
-      const file: Opened = {
-        path,
-        text,
-        saved: text,
-        version: result.version,
-        editable: result.editable,
-        head: null,
-        conflict: null,
-        diff: null,
-        crlf: raw.includes("\r\n"),
-        more: result.page?.next,
-        ...(result.binary ? { binary: result.binary } : {}),
-        ...(at ? { at } : {}),
-        ...(anchor ? { anchor } : {}),
-        // Reading the same file again keeps how it is looked at.
-        ...(prev?.path === path && prev.mode ? { mode: prev.mode } : {}),
-        ...(prev?.path === path && prev.language !== undefined ? { language: prev.language } : {}),
-      };
-      setPanel(this.id, { file, cursor: path, error: null });
-      if (!file.binary) this.#compare(file);
-    } catch (error) {
-      if (!current()) return;
-      const problem = readFailure(error, prev?.path === path);
+    const outcome = await readWithSuffix(this.ops, path, suffix, current);
+    if (!outcome || !current()) return;
+    if (outcome.kind !== "ok") {
+      const problem = outcome.kind === "problem" ? outcome.problem : readFailure(outcome.error, prev?.path === outcome.path);
       if (prev) setFile(this.id, { saveError: problem });
       else this.#problem(problem);
+      return;
     }
+    const { path: target, result } = outcome;
+    const raw = result.page?.text ?? "";
+    const text = raw.split(/\r?\n/);
+    const file: Opened = {
+      path: target,
+      text,
+      saved: text,
+      version: result.version,
+      editable: result.editable,
+      head: null,
+      conflict: null,
+      diff: null,
+      crlf: raw.includes("\r\n"),
+      more: result.page?.next,
+      ...(result.binary ? { binary: result.binary } : {}),
+      ...(at ? { at } : {}),
+      ...(anchor ? { anchor } : {}),
+      // Reading the same file again keeps how it is looked at.
+      ...(prev?.path === target && prev.mode ? { mode: prev.mode } : {}),
+      ...(prev?.path === target && prev.language !== undefined ? { language: prev.language } : {}),
+    };
+    setPanel(this.id, { file, cursor: target, error: null });
+    if (!file.binary) this.#compare(file);
   }
 
   reload() {

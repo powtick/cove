@@ -42,7 +42,7 @@ struct SessionTextChunk: Sendable {
 @Observable
 public final class SessionFileDocument {
     public enum Failure: Equatable, Sendable {
-        case open, download, missing, denied, save, readOnly, tooLarge, writeDenied, offline, exists
+        case open, download, missing, ambiguous, denied, save, readOnly, tooLarge, writeDenied, offline, exists
 
         init(_ error: any Error, saving: Bool = false) {
             guard case CoveCallError.rpc(let rpc) = error else {
@@ -147,7 +147,7 @@ public final class SessionFileDocument {
         failure = nil
         defer { if generation == request { loading = false } }
         do {
-            let page = try await read(at: 0)
+            guard let page = try await loadFirstPage(request) else { return }
             guard generation == request, session.filesOnline, !Task.isCancelled else { return }
             if page.binary {
                 if version != page.version { invalidateDownload() }
@@ -175,6 +175,44 @@ public final class SessionFileDocument {
             if request == generation, session.filesOnline, !Task.isCancelled { failure = Failure(error) }
             return
         }
+    }
+
+    private func loadFirstPage(_ request: Int) async throws -> FsReadResult? {
+        do {
+            return try await read(at: 0)
+        } catch {
+            guard generation == request, session.filesOnline, !Task.isCancelled else { return nil }
+            guard version == nil, let suffix = link.fallbackSuffix,
+                case CoveCallError.rpc(let rpc) = error, rpc.matches(.notFound)
+            else { throw error }
+            let match = await resolveFallbackSuffix(suffix)
+            guard generation == request, session.filesOnline, !Task.isCancelled else { return nil }
+            switch match {
+            case .one(let resolvedPath):
+                link = SessionFileLink(remotePath: resolvedPath, line: link.line, anchor: link.anchor)
+                return try await read(at: 0)
+            case .several:
+                failure = .ambiguous
+                return nil
+            case .none:
+                failure = .missing
+                return nil
+            }
+        }
+    }
+
+    private func resolveFallbackSuffix(_ suffix: String) async -> FileLinks.SuffixMatch {
+        let searchLimit = session.domainModel.constants.pageMaxLimit
+        guard
+            let result = try? await session.client.call(
+                CoveOps.fsSearch, .init(session: session.sessionID, query: suffix, limit: searchLimit))
+        else { return .none }
+        let root = session.fileRoot
+        let candidates = result.items.compactMap { item -> FileLinks.SearchCandidate? in
+            if let root, SessionPath.relative(item.path, to: root) == nil { return nil }
+            return FileLinks.SearchCandidate(path: item.path, kind: item.kind.rawValue)
+        }
+        return FileLinks.pickSuffixMatch(suffix, items: candidates)
     }
 
     private func read(at offset: Int) async throws -> FsReadResult {

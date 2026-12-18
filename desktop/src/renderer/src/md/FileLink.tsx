@@ -22,7 +22,7 @@ export interface FileLinks {
 
 export const LinksContext = createContext<FileLinks | null>(null);
 
-function useConversationLinks(): FileLinks {
+function useConversationLinks(allowSuffix: boolean): FileLinks {
   const available = useStore((s) => {
     const detail = s.detail;
     const session = detail.kind === "session" && s.snap.sessions.find((x) => x.id === detail.id);
@@ -32,7 +32,7 @@ function useConversationLinks(): FileLinks {
     available,
     open: async (link) => {
       const { detail } = useStore.getState();
-      return detail.kind === "session" ? await followLink(detail.id, link) : "detail.fileUnavailable";
+      return detail.kind === "session" ? await followLink(detail.id, link, undefined, allowSuffix) : "detail.fileUnavailable";
     },
   };
 }
@@ -46,7 +46,7 @@ function useConversationLinks(): FileLinks {
 export function FileLink({ link, code = false, plain = false, className = "", children }: { link: string; code?: boolean; plain?: boolean; className?: string; children: ReactNode }) {
   const t = useT();
   const own = useContext(LinksContext);
-  const conversation = useConversationLinks();
+  const conversation = useConversationLinks(!plain);
   const links = own ?? conversation;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FileOpenProblem | null>(null);

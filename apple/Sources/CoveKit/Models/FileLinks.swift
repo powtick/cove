@@ -10,6 +10,24 @@ public enum FileLinks {
         public let anchor: String?
     }
 
+    /// One candidate returned by `fs/search` for fallback suffix matching.
+    public struct SearchCandidate: Hashable, Sendable {
+        public let path: String
+        public let kind: String
+
+        public init(path: String, kind: String) {
+            self.path = path
+            self.kind = kind
+        }
+    }
+
+    /// Outcome of picking a unique file by path ending among `fs/search` candidates.
+    public enum SuffixMatch: Hashable, Sendable {
+        case one(String)
+        case none
+        case several
+    }
+
     /// Names that are files without an extension (when given with a folder or path start).
     private static let named: Set<String> = [
         "Dockerfile", "Containerfile", "Makefile", "GNUmakefile", "Justfile", "Gemfile", "Rakefile", "Podfile",
@@ -139,6 +157,47 @@ public enum FileLinks {
         let limit = root.map { $0.hasPrefix("/") && inside(from, $0) ? $0 : from } ?? from
         guard let path = resolve(from, raw), inside(path, limit), path != limit else { return nil }
         return Target(path: path, line: line, anchor: anchor)
+    }
+
+    private static func isRelativeFolderPath(_ raw: String) -> Bool {
+        guard !raw.isEmpty, !raw.contains("\\"), !raw.contains("\0") else { return false }
+        let lower = raw.lowercased()
+        if raw.hasPrefix("/") || raw.hasPrefix("~/") || raw.hasPrefix("./") || raw.hasPrefix("../")
+            || lower.hasPrefix("file:")
+        {
+            return false
+        }
+        let parts = raw.split(separator: "/", omittingEmptySubsequences: false)
+        return parts.count >= 2 && parts.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
+    }
+
+    /// The relative folder path of a reply link eligible for a fallback suffix lookup (design/files.md §6),
+    /// or nil for document links (with `base`), bare names, explicit starts (`/`, `~/`, `./`, `../`, `file:`),
+    /// or empty / `.` / `..` segments.
+    public static func suffixPath(_ link: String, base: String? = nil) -> String? {
+        guard base == nil || base?.isEmpty == true, !link.isEmpty, !link.contains("\\"), !link.contains("\0") else {
+            return nil
+        }
+        var raw = lineSplit(link).rest
+        if let hash = raw.firstIndex(of: "#") { raw = String(raw[..<hash]) }
+        return isRelativeFolderPath(raw) ? raw : nil
+    }
+
+    /// Picks the unique file among `fs/search` candidates whose absolute path ends with `"/" + path`
+    /// (exact case, whole path segments, `kind == "file"`).
+    public static func pickSuffixMatch(_ path: String, items: [SearchCandidate]) -> SuffixMatch {
+        guard isRelativeFolderPath(path) else { return .none }
+        let tail = "/" + path
+        var matched: String?
+        for item in items {
+            guard item.kind == "file", item.path.hasPrefix("/"), item.path.hasSuffix(tail) else { continue }
+            if let first = matched {
+                if item.path != first { return .several }
+            } else {
+                matched = item.path
+            }
+        }
+        return matched.map(SuffixMatch.one) ?? .none
     }
 
     /// A document's own resources, unlike a link the reader taps, are always inside the session.
