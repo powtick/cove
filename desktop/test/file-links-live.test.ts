@@ -1,0 +1,279 @@
+// Live-mode file links and read errors over MockHub with scoped session IDs
+// across main checkouts, worktrees, plain folders and multiple domains.
+import { afterEach, describe, expect, test } from "bun:test";
+import type { Snapshot } from "../../design/fixtures/attention.js";
+import { diskOf, type FilesData, read } from "../../design/fixtures/files.js";
+import filesJson from "../../design/fixtures/files.json";
+import sampleJson from "../../design/fixtures/sample.json";
+import { makeT } from "../../design/strings/format.js";
+import { memoryBackend } from "../src/renderer/src/data/cache";
+import { startHubData } from "../src/renderer/src/data/hub";
+import { CoveError } from "../src/renderer/src/data/link";
+import { locationOf } from "../src/renderer/src/data/session-file";
+import { scoped } from "../src/renderer/src/data/view";
+import { newPanel, openProblem, panelOf, useFiles } from "../src/renderer/src/files/panels";
+import { RemotePanels } from "../src/renderer/src/files/remote";
+import type { HubBridge, LinkState } from "../src/shared/bridge";
+import strings from "../src/shared/strings.json";
+import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
+
+const HUB_ID_2 = "hub-two";
+const MAIN_SESSION = "0190a8f0-0000-7000-8000-000000000203";
+const WORKTREE_SESSION = "0190a8f0-0000-7000-8000-000000000204";
+const HARBOR = "/home/dev/code/harbor";
+const WORKTREE_ROOT = "/home/dev/code/harbor.worktrees/feat-export-csv";
+
+function makeDomain(hubId: string, name: string) {
+  const wire = new MockWire();
+  const bridge = new MockBridge(wire, domainInfo({ hub_id: hubId, name }));
+  return { hubId, wire, bridge };
+}
+
+/** Combines one or more per-domain MockBridges into the single HubBridge the renderer consumes. */
+function multiBridge(domains: readonly ReturnType<typeof makeDomain>[]): HubBridge {
+  const byId = new Map(domains.map((d) => [d.hubId, d.bridge]));
+  const frames = new Set<(hubId: string, link: number, bytes: Uint8Array) => void>();
+  const states = new Set<(hubId: string, state: LinkState) => void>();
+  for (const d of domains) {
+    d.bridge.onFrame((_h, link, bytes) => {
+      for (const f of frames) f(d.hubId, link, bytes);
+    });
+    d.bridge.onState((_h, state) => {
+      for (const s of states) s(d.hubId, state);
+    });
+  }
+  const bridgeOf = (hubId: string) => {
+    const b = byId.get(hubId);
+    if (!b) throw new Error(`unknown hub ${hubId}`);
+    return b;
+  };
+  return {
+    list: async () => domains.map((d) => ({ ...d.bridge.info, state: d.bridge.state })),
+    pair: async () => ({ ok: false as const, error: { name: "unreachable" } }),
+    leave: async (hubId) => bridgeOf(hubId).leave(),
+    uploadFile: async (input) => bridgeOf(input.hub_id).uploadFile(input),
+    saveFile: async (input) => bridgeOf(input.hub_id).saveFile(),
+    previewFile: async (input) => bridgeOf(input.hub_id).previewFile(),
+    fileApps: async () => null,
+    openFile: async (input) => bridgeOf(input.hub_id).openFile(),
+    cancelFile: () => undefined,
+    downloadFile: async (input) => bridgeOf(input.hub_id).downloadFile(),
+    open: (hubId) => bridgeOf(hubId).open(),
+    close: (hubId) => bridgeOf(hubId).close(),
+    send: (hubId, link, bytes) => bridgeOf(hubId).send(hubId, link, bytes),
+    drop: (hubId, link) => bridgeOf(hubId).drop(hubId, link),
+    setAddrs: (hubId, addrs) => bridgeOf(hubId).setAddrs(hubId, addrs),
+    setPush: (hubId, on, timing) => bridgeOf(hubId).setPush(hubId, on, timing),
+    showLocalNotice: (notice) => domains[0]?.bridge.showLocalNotice(notice),
+    withdrawLocalNotices: (ids) => domains[0]?.bridge.withdrawLocalNotices(ids),
+    closing: (hubId, link, reason) => bridgeOf(hubId).closing(hubId, link, reason),
+    onFrame: (handler) => {
+      frames.add(handler);
+      return () => frames.delete(handler);
+    },
+    onState: (handler) => {
+      states.add(handler);
+      return () => states.delete(handler);
+    },
+  };
+}
+
+let cleanup: (() => void) | undefined;
+afterEach(() => {
+  cleanup?.();
+  cleanup = undefined;
+  useFiles.setState({ panels: {} });
+});
+
+async function setup(secondDomain = false) {
+  const first = makeDomain(HUB_ID, "Workshop");
+  const domains = secondDomain ? [first, makeDomain(HUB_ID_2, "Laboratory")] : [first];
+  const settleAll = async () => {
+    for (let i = 0; i < 6; i++) {
+      for (const d of domains) await d.wire.settle();
+    }
+  };
+  const runtime = startHubData({
+    bridge: multiBridge(domains),
+    clock: new StepClock(),
+    version: "0.1.0",
+    cache: () => memoryBackend(),
+  });
+  await runtime.refresh();
+  await settleAll();
+  let serial = 0;
+  const ids = { next: () => `link-${++serial}` };
+  const panels = new RemotePanels(runtime, ids);
+  const run = async <T>(promise: Promise<T>): Promise<T> => {
+    const settled = promise.then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    await settleAll();
+    const out = await settled;
+    if (!out.ok) throw out.error;
+    return out.value;
+  };
+  const openViaLink = async (key: string, link: string, base?: string) => {
+    const resolved = await run(panels.resolveLink(key, link, base));
+    if (typeof resolved === "string") return { problem: resolved, panel: panelOf(key) };
+    const loc = locationOf(runtime, key);
+    if (!loc) throw new Error(`missing location for ${key}`);
+    panels.show(key);
+    if (!panelOf(key)?.open) useFiles.setState((s) => ({ panels: { ...s.panels, [key]: newPanel(loc.root, true) } }));
+    await settleAll();
+    const active = panels.panel(key);
+    if (!active) throw new Error(`missing active panel for ${key}`);
+    await run(active.open(resolved.path, resolved.line || undefined, resolved.anchor));
+    return { problem: null, resolved, panel: panelOf(key) };
+  };
+  cleanup = () => {
+    panels.show(null);
+    runtime.stop();
+  };
+  return { first, second: domains[1], runtime, panels, run, settleAll, openViaLink };
+}
+
+describe("live file links and read errors over MockHub", () => {
+  test("relative, line-numbered, absolute, home, worktree, plain-folder and second-domain links still open", async () => {
+    const h = await setup(true);
+    const second = h.second!;
+    const mainKey = scoped(HUB_ID, MAIN_SESSION);
+    const wtKey = scoped(HUB_ID, WORKTREE_SESSION);
+    const secondKey = scoped(HUB_ID_2, MAIN_SESSION);
+
+    // Seed a file inside the worktree root and distinct content on the second domain.
+    const readme = h.first.wire.hub.state.fs.get(`${HARBOR}/README.md`)!;
+    h.first.wire.hub.state.fs.set(`${WORKTREE_ROOT}/README.md`, { ...readme, path: `${WORKTREE_ROOT}/README.md`, content: "worktree readme" });
+    const retry2 = second.wire.hub.state.fs.get(`${HARBOR}/src/retry.ts`)!;
+    second.wire.hub.state.fs.set(`${HARBOR}/src/retry.ts`, { ...retry2, content: "from second domain" });
+
+    // `~/…` works even before the file panel has opened and cached `home`.
+    const home = await h.openViaLink(mainKey, "~/code/harbor/README.md");
+    expect(home.problem).toBeNull();
+    expect(home.panel?.error).toBeNull();
+    expect(home.panel?.file?.path).toBe(`${HARBOR}/README.md`);
+    expect(h.first.wire.methods).toContain("_cove/fs/browse");
+
+    // Relative path, `path:line`, and absolute path on the same scoped session.
+    const rel = await h.openViaLink(mainKey, "src/retry.ts");
+    expect(rel.panel?.file?.path).toBe(`${HARBOR}/src/retry.ts`);
+    expect(rel.panel?.error).toBeNull();
+
+    const atLine = await h.openViaLink(mainKey, "src/retry.ts:2");
+    expect(atLine.panel?.file?.path).toBe(`${HARBOR}/src/retry.ts`);
+    expect(atLine.panel?.file?.at).toBe(2);
+
+    const abs = await h.openViaLink(mainKey, `${HARBOR}/README.md`);
+    expect(abs.panel?.file?.path).toBe(`${HARBOR}/README.md`);
+
+    // Worktree session resolves against its own worktree path.
+    const wt = await h.openViaLink(wtKey, "README.md");
+    expect(wt.panel?.file?.path).toBe(`${WORKTREE_ROOT}/README.md`);
+    expect(wt.panel?.file?.text).toEqual(["worktree readme"]);
+
+    // Second domain opens over its own hub connection with scoped session ID.
+    const domain2 = await h.openViaLink(secondKey, "src/retry.ts");
+    expect(domain2.panel?.file?.path).toBe(`${HARBOR}/src/retry.ts`);
+    expect(domain2.panel?.file?.text).toEqual(["from second domain"]);
+
+    // Plain directory session (without `worktree` field) falls back to `workspaces[workspace.id].path`.
+    const sessionRec = h.runtime.store.getState().domains[HUB_ID]!.data.sessions[MAIN_SESSION]!;
+    const { worktree: _dropped, ...withoutWorktree } = sessionRec;
+    h.runtime.store.setState(({ domains }) => ({
+      domains: {
+        ...domains,
+        [HUB_ID]: {
+          ...domains[HUB_ID]!,
+          data: { ...domains[HUB_ID]!.data, sessions: { ...domains[HUB_ID]!.data.sessions, [MAIN_SESSION]: withoutWorktree } },
+        },
+      },
+    }));
+    expect(locationOf(h.runtime, mainKey)?.root).toBe(HARBOR);
+    const plain = await h.openViaLink(mainKey, "src/retry.ts");
+    expect(plain.panel?.file?.path).toBe(`${HARBOR}/src/retry.ts`);
+  });
+
+  test("not_found, path_denied and general read errors each map to their own sentence", async () => {
+    const h = await setup(false);
+    const key = scoped(HUB_ID, MAIN_SESSION);
+
+    // Missing file (no file open yet) -> detail.fileNotFound.
+    const missing = await h.openViaLink(key, "src/missing.ts");
+    expect(missing.problem).toBeNull();
+    expect(missing.panel?.file).toBeNull();
+    expect(missing.panel?.error).toBe("detail.fileNotFound");
+
+    // Folder path -> node answers not_found -> detail.fileNotFound.
+    const folder = await h.openViaLink(key, "src");
+    expect(folder.panel?.file).toBeNull();
+    expect(folder.panel?.error).toBe("detail.fileNotFound");
+
+    // Protected location -> node answers path_denied -> detail.fileDenied.
+    const denied = await h.openViaLink(key, "~/.ssh/id_rsa");
+    expect(denied.panel?.file).toBeNull();
+    expect(denied.panel?.error).toBe("detail.fileDenied");
+
+    // General / unknown error -> detail.fileUnavailable.
+    const active = h.panels.panel(key)!;
+    const realRead = active.ops.read;
+    active.ops.read = async () => {
+      throw new CoveError("internal");
+    };
+    await h.run(active.open(`${HARBOR}/README.md`));
+    expect(panelOf(key)?.error).toBe("detail.fileUnavailable");
+
+    // With a file already open, not_found / path_denied still report their specific sentences under the file bar.
+    active.ops.read = realRead;
+    await h.run(active.open(`${HARBOR}/src/retry.ts`));
+    expect(panelOf(key)?.file?.path).toBe(`${HARBOR}/src/retry.ts`);
+    expect(panelOf(key)?.error).toBeNull();
+
+    await h.run(active.open(`${HARBOR}/src/missing.ts`));
+    expect(panelOf(key)?.file?.path).toBe(`${HARBOR}/src/retry.ts`);
+    expect(panelOf(key)?.file?.saveError).toBe("detail.fileNotFound");
+
+    await h.run(active.open("/home/dev/.ssh/id_rsa"));
+    expect(panelOf(key)?.file?.saveError).toBe("detail.fileDenied");
+
+    active.ops.read = async () => {
+      throw new CoveError("internal");
+    };
+    await h.run(active.open(`${HARBOR}/README.md`));
+    expect(panelOf(key)?.file?.saveError).toBe("detail.fileUnavailable");
+
+    // Reloading the currently open file on a general failure keeps errors.readFailed.
+    await h.run(active.open(`${HARBOR}/src/retry.ts`));
+    expect(panelOf(key)?.file?.saveError).toBe("errors.readFailed");
+
+    // Deleted worktree (file read and root list both answer not_found) -> detail.fileNotFound.
+    const wtKey = scoped(HUB_ID, WORKTREE_SESSION);
+    const deletedWt = await h.openViaLink(wtKey, "README.md");
+    expect(deletedWt.panel?.file).toBeNull();
+    expect(deletedWt.panel?.error).toBe("detail.fileNotFound");
+    const wtActive = h.panels.panel(wtKey)!;
+    const wtWatch = [...h.first.wire.hub.state.fsWatches.keys()].at(-1)!;
+    wtActive.ops.list = async () => {
+      throw new CoveError("not_found");
+    };
+    wtActive.changed(wtWatch);
+    await h.settleAll();
+    expect(panelOf(wtKey)?.error).toBe("detail.fileNotFound");
+
+    // Translated copy in both languages gives three distinct one-sentence messages.
+    for (const table of [strings.en, strings.zh]) {
+      const t = makeT(table);
+      const sentences = [t("detail.fileNotFound"), t("detail.fileDenied"), t("detail.fileUnavailable")];
+      expect(new Set(sentences).size).toBe(3);
+      for (const s of sentences) expect(s.length).toBeGreaterThan(0);
+    }
+
+    // Sample-disk read errors map through the same helper.
+    const filesData: FilesData = filesJson;
+    const disk = diskOf(filesData, sampleJson as Snapshot, "mini");
+    const sampleMissing = read(disk, `${disk.home}/code/harbor/does-not-exist.ts`);
+    const sampleDenied = read(disk, `${disk.home}/.ssh/id_rsa`);
+    expect("error" in sampleMissing ? openProblem(sampleMissing.error) : null).toBe("detail.fileNotFound");
+    expect("error" in sampleDenied ? openProblem(sampleDenied.error) : null).toBe("detail.fileDenied");
+  });
+});

@@ -75,6 +75,19 @@ struct SessionFileDocumentTests {
         #expect(await h.server.calls[CoveOps.fsWrite.name]?.count == 1)
     }
 
+    @Test func openFailuresSeparateMissingDeniedAndGenericErrors() async throws {
+        let h = try await MenuHarness.connected()
+        let cases: [(String, SessionFileDocument.Failure)] = [
+            ("not_found", .missing), ("path_denied", .denied), ("internal", .open),
+        ]
+        for (name, expected) in cases {
+            let file = SessionFileDocument(session: h.detail, link: link)
+            await h.server.reject(CoveOps.fsRead.name, name: name)
+            await file.reload()
+            #expect(file.failure == expected && file.text == nil, "\(name)")
+        }
+    }
+
     @Test func overwriteNeverReusesTheStaleVersion() async throws {
         let h = try await MenuHarness.connected()
         let file = try await open(h, conflict: true)

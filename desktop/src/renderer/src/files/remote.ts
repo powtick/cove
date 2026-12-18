@@ -7,8 +7,8 @@ import { CoveError } from "../data/link";
 import type { IdGenerator } from "../data/session-actions";
 import { locationOf, type SessionFiles, sessionFiles, UnconfirmedWrite } from "../data/session-file";
 import { unscoped } from "../data/view";
-import { copyName, parentOf, within } from "../shared";
-import { type FileProblem, isDirty, type Opened, type Panel, panelOf, setFile, setPanel, setTree, useFiles } from "./panels";
+import { copyName, linkedFile, parentOf, within } from "../shared";
+import { type FileOpenProblem, type FileProblem, isDirty, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, setTree, useFiles } from "./panels";
 
 interface Watch {
   id?: string;
@@ -75,6 +75,22 @@ export class RemotePanels {
 
   panel(id: string) {
     return this.#active?.id === id ? this.#active : undefined;
+  }
+
+  /** Resolves a link in a live session (relative to `base` or the session root, or `~/` via the node's home). */
+  async resolveLink(id: string, link: string, base?: string): Promise<{ path: string; line: number; anchor?: string } | FileOpenProblem> {
+    const loc = locationOf(this.#runtime, id);
+    if (!loc?.connection) return "detail.fileUnavailable";
+    let home: string | undefined;
+    if (link.startsWith("~/")) {
+      try {
+        home = panelOf(id)?.remote?.home ?? (await sessionFiles(this.#runtime, id, this.#ids, this.#download).home());
+      } catch (error) {
+        return openProblem(error instanceof CoveError ? error.name : undefined);
+      }
+    }
+    const target = linkedFile(link, loc.root, home, base);
+    return target?.path ? target : "detail.fileUnavailable";
   }
 }
 
@@ -218,7 +234,7 @@ class ActivePanel {
         if (p?.remote && path !== p.root && error instanceof CoveError && error.name === "path_denied") {
           setTree(this.id, { denied: [...p.remote.denied, path] });
           setPanel(this.id, { expanded: p.expanded.filter((d) => !within(d, path)) });
-        } else this.#problem("detail.fileUnavailable", token);
+        } else this.#problem(readFailure(error), token);
       },
     );
   }
@@ -274,11 +290,11 @@ class ActivePanel {
       };
       setPanel(this.id, { file, cursor: path, error: null });
       if (!file.binary) this.#compare(file);
-    } catch {
-      if (current()) {
-        if (prev) setFile(this.id, { saveError: "errors.readFailed" });
-        else this.#problem("detail.fileUnavailable");
-      }
+    } catch (error) {
+      if (!current()) return;
+      const problem = readFailure(error, prev?.path === path);
+      if (prev) setFile(this.id, { saveError: problem });
+      else this.#problem(problem);
     }
   }
 
@@ -360,6 +376,11 @@ class ActivePanel {
       return false;
     }
   }
+}
+
+function readFailure(error: unknown, reload = false): FileProblem {
+  const problem = openProblem(error instanceof CoveError ? error.name : undefined);
+  return reload && problem === "detail.fileUnavailable" ? "errors.readFailed" : problem;
 }
 
 function saveFailure(error: unknown, f: Opened): Partial<Opened> {

@@ -1,7 +1,8 @@
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { problemOf } from "../detail/connection";
-import { openLink } from "../files/store";
+import type { FileOpenProblem } from "../files/panels";
+import { followLink } from "../files/store";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 
@@ -13,8 +14,8 @@ import { useStore } from "../store";
 export interface FileLinks {
   /** Links can be followed now (the device is reachable). */
   readonly available: boolean;
-  /** Follows a link; false when it names no file it can open. */
-  open(link: string): Promise<boolean>;
+  /** Follows a link; null when it opened, or the failure key when it could not. */
+  open(link: string): Promise<FileOpenProblem | null>;
   /** Inside a document: a picture it names (its `src` as written) as data to draw, or null when it can't be shown. */
   picture?(src: string): Promise<string | null>;
 }
@@ -31,7 +32,7 @@ function useConversationLinks(): FileLinks {
     available,
     open: async (link) => {
       const { detail } = useStore.getState();
-      return detail.kind === "session" && (await openLink(detail.id, link));
+      return detail.kind === "session" ? await followLink(detail.id, link) : "detail.fileUnavailable";
     },
   };
 }
@@ -48,15 +49,15 @@ export function FileLink({ link, code = false, plain = false, className = "", ch
   const conversation = useConversationLinks();
   const links = own ?? conversation;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<FileOpenProblem | null>(null);
   const follow = async () => {
     if (busy || !links.available) return;
-    setError(false);
+    setError(null);
     setBusy(true);
     try {
-      setError(!(await links.open(link)));
+      setError(await links.open(link));
     } catch {
-      setError(true);
+      setError("detail.fileUnavailable");
     } finally {
       setBusy(false);
     }
@@ -80,7 +81,7 @@ export function FileLink({ link, code = false, plain = false, className = "", ch
       {error && (
         <span role="alert" className="text-caption text-err">
           {" "}
-          {t("detail.fileUnavailable")}
+          {t(error)}
         </span>
       )}
     </>

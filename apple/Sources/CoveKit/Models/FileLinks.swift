@@ -10,14 +10,7 @@ public enum FileLinks {
         public let anchor: String?
     }
 
-    /// Extensions a bare name (no `/`) must end in to count as a file.
-    private static let bare: Set<String> = Set(
-        ("md markdown mdx txt rst adoc py pyi ts tsx mts cts js jsx mjs cjs json jsonc jsonl yaml yml toml ini cfg conf env lock "
-            + "swift go rs java kt kts c h cc cpp cxx hpp hh m mm cs rb php sh bash zsh fish sql html htm css scss sass less vue svelte xml plist "
-            + "csv tsv pdf png jpg jpeg gif webp svg heic mmd mermaid ipynb proto graphql lua r dart scala diff patch gradle tf hcl "
-            + "xlsx xls docx doc pptx ppt key numbers pages zip").split(separator: " ").map(String.init))
-
-    /// Names that are files without an extension.
+    /// Names that are files without an extension (when given with a folder or path start).
     private static let named: Set<String> = [
         "Dockerfile", "Containerfile", "Makefile", "GNUmakefile", "Justfile", "Gemfile", "Rakefile", "Podfile",
         "Brewfile", "Procfile", "Vagrantfile", "LICENSE", "README", "CHANGELOG",
@@ -27,7 +20,7 @@ public enum FileLinks {
     nonisolated(unsafe) private static let linePattern = /(?::(\d+)(?::\d+)?|#L(\d+)(?:C\d+)?(?:-L?\d+(?:C\d+)?)?)$/
 
     private static func isSegment(_ segment: Substring) -> Bool {
-        guard !segment.isEmpty, segment != ".", segment != ".." else { return false }
+        guard !segment.isEmpty, !segment.allSatisfy({ $0 == "." }) else { return false }
         return segment.unicodeScalars.allSatisfy { scalar in
             CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar)
                 || CharacterSet.nonBaseCharacters.contains(scalar) || "_@.+-(),'~[]".unicodeScalars.contains(scalar)
@@ -41,7 +34,8 @@ public enum FileLinks {
         return (String(value[..<match.range.lowerBound]), number)
     }
 
-    /// An inline code span as a file link (`src/chart.py:34`, `README.md`, `~/notes/周报 2026.md`), or nil for other code.
+    /// An inline code span as a file link (`src/chart.py:34`, `./README.md`, `~/notes/周报 2026.md`), or nil for a bare
+    /// name or other code.
     public static func codePath(_ text: String) -> String? {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty, value.count <= 1024, !value.contains("://"),
@@ -53,6 +47,7 @@ public enum FileLinks {
         let parts = path.dropFirst(start.count).split(separator: "/", omittingEmptySubsequences: false)
         let last = parts.last ?? ""
         let folders = parts.dropLast()
+        guard !start.isEmpty || !folders.isEmpty else { return nil }
         for part in folders {
             if part == ".." && start != "/" { continue }
             guard part.split(separator: " ", omittingEmptySubsequences: false).allSatisfy(isSegment) else { return nil }
@@ -60,7 +55,6 @@ public enum FileLinks {
         let words = last.split(separator: " ", omittingEmptySubsequences: false)
         guard words.allSatisfy(isSegment) else { return nil }
         if path.contains(" ") {
-            if start.isEmpty && folders.isEmpty { return nil }
             if words.dropLast().contains(where: { !FileKind.extensionOf(String($0)).isEmpty }) { return nil }
             for folder in folders {
                 let folderWords = folder.split(separator: " ", omittingEmptySubsequences: false)
@@ -70,7 +64,6 @@ public enum FileLinks {
             }
         }
         let ext = FileKind.extensionOf(String(last))
-        if start.isEmpty && folders.isEmpty { return bare.contains(ext) || named.contains(String(last)) ? value : nil }
         if ext.isEmpty && !named.contains(String(last)) { return nil }
         return value
     }

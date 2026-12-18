@@ -8,20 +8,7 @@
 
 import { extensionOf } from "./file-kinds.js";
 
-/**
- * Extensions a bare name (no `/`) must end in to count as a file: `README.md` and `main.py:34` are files,
- * `console.log`, `os.path` and `example.com` are not. A path with a `/` may end in any extension.
- */
-const BARE = new Set(
-  (
-    "md markdown mdx txt rst adoc py pyi ts tsx mts cts js jsx mjs cjs json jsonc jsonl yaml yml toml ini cfg conf env lock " +
-    "swift go rs java kt kts c h cc cpp cxx hpp hh m mm cs rb php sh bash zsh fish sql html htm css scss sass less vue svelte xml plist " +
-    "csv tsv pdf png jpg jpeg gif webp svg heic mmd mermaid ipynb proto graphql lua r dart scala diff patch gradle tf hcl " +
-    "xlsx xls docx doc pptx ppt key numbers pages zip"
-  ).split(" "),
-);
-
-/** Names that are files without an extension. */
+/** Names that are files without an extension (when given with a folder or path start). */
 const NAMED = new Set([
   "Dockerfile",
   "Containerfile",
@@ -46,12 +33,12 @@ const LINE = /(?::(\d+)(?::\d+)?|#L(\d+)(?:C\d+)?(?:-L?\d+(?:C\d+)?)?)$/;
 const SEGMENT = /^[\p{L}\p{N}\p{M}_@.+\-(),'~[\]]+$/u;
 
 /** @param {string} segment */
-const isSegment = (segment) => SEGMENT.test(segment) && segment !== "." && segment !== "..";
+const isSegment = (segment) => SEGMENT.test(segment) && !/^\.+$/.test(segment);
 
 /**
- * The inline code span `text` as a file link (`src/chart.py:34`, `README.md`, `~/notes/周报 2026.md`), or null when it
- * is other code. Spaces are part of a path only when it starts as one (`/`, `~/`, `./`, `../` or a folder) and only its
- * last word has an extension, so `git add a.ts b.ts` stays code.
+ * The inline code span `text` as a file link (`src/chart.py:34`, `./README.md`, `~/notes/周报 2026.md`), or null
+ * when it is a bare name or other code. A link needs a folder or a path start (`/`, `~/`, `./`, `../`); spaces are
+ * part of a path only when only its last word has an extension, so `git add a.ts b.ts` stays code.
  * @param {string} text
  * @returns {string | null}
  */
@@ -65,6 +52,7 @@ export function codePath(text) {
   const parts = path.slice(start.length).split("/");
   const last = parts.at(-1) ?? "";
   const folders = parts.slice(0, -1);
+  if (!start && folders.length === 0) return null;
   for (const part of folders) {
     if (part === ".." && start !== "/") continue;
     if (!part.split(" ").every(isSegment)) return null;
@@ -72,11 +60,9 @@ export function codePath(text) {
   const words = last.split(" ");
   if (!words.every(isSegment)) return null;
   if (path.includes(" ")) {
-    if (!start && folders.length === 0) return null;
     if (words.slice(0, -1).some((w) => extensionOf(w) !== "") || folders.some((f) => f.split(" ").length > 1 && f.split(" ").some((w) => extensionOf(w) !== ""))) return null;
   }
   const ext = extensionOf(last);
-  if (!start && folders.length === 0) return BARE.has(ext) || NAMED.has(last) ? value : null;
   if (!ext && !NAMED.has(last)) return null;
   return value;
 }

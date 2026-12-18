@@ -46,18 +46,17 @@ import Testing
         let raw = "`src/retry.ts:34` [read](./lib/log.swift) `x/y` `README.md` [\(name)](<docs/\(name) 2026.md>)"
         let code = SessionFileLink.url(carrying: "src/retry.ts:34")
         let read = SessionFileLink.url(carrying: "./lib/log.swift")
-        let readme = SessionFileLink.url(carrying: "README.md")
         let report = SessionFileLink.url(carrying: "docs/\(name) 2026.md")
         #expect(
             MarkdownOutline.displaySource(raw, streaming: false)
-                == "[`src/retry.ts:34`](\(code)) [read](\(read)) `x/y` [`README.md`](\(readme)) [\(name)](\(report))")
+                == "[`src/retry.ts:34`](\(code)) [read](\(read)) `x/y` `README.md` [\(name)](\(report))")
         #expect(
             MarkdownOutline.displaySource(raw, streaming: false, filesEnabled: false)
                 == "`src/retry.ts:34` read `x/y` `README.md` \(name)")
         for kept in [
             "[`src/test.swift`](https://example.org/)", "```\nsrc/test.swift\n```", "    `src/a.ts`",
             "`file:///Users/me/a.swift`", "`https://example.org/test.ts`", "[read](//host/src/a.ts)",
-            "`console.log`", "`git add a.ts b.ts`",
+            "`console.log`", "`git add a.ts b.ts`", "`ToolSteps.tsx`", "`.../links.txt`",
         ] {
             #expect(MarkdownOutline.displaySource(kept, streaming: false) == kept)
         }

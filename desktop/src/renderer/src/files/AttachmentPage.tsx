@@ -80,9 +80,9 @@ function useAttachment(file: Attachment, attempt: number): Loaded | null {
 const NO_FOLDER: FileLinks = {
   available: true,
   open: async (link) => {
-    if (!link.startsWith("#")) return false;
+    if (!link.startsWith("#")) return "detail.fileUnavailable";
     document.querySelector(`[data-attachment-page] [data-slug="${CSS.escape(link.slice(1).toLowerCase())}"]`)?.scrollIntoView({ block: "start" });
-    return true;
+    return null;
   },
   picture: async () => null,
 };
