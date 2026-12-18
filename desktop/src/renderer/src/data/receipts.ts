@@ -73,6 +73,7 @@ function planWhat(i: Interaction, r: Resolution): Receipt["what"] {
 
 function whatOf(i: Interaction, r: Resolution): Receipt["what"] {
   if (r.outcome === "cancelled") {
+    if (i.kind === "question" && !r.default && r.cancel_reason === undefined) return { kind: "notAnswered" };
     const reason = InteractionCancelReasonSchema.safeParse(r.cancel_reason).data;
     if (reason) return { kind: "cancelled", reason };
     return { kind: "cancelled" };

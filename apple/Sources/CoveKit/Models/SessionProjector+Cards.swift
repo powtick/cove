@@ -186,6 +186,7 @@ extension SessionProjector {
             guard let option, option.kind.normalized != .allowOnce else { return .allowedOnce }
             return .chose([option.label])
         case .denied:
+            if interaction.kind.normalized == .question { return .notAnswered }
             return .denied(reason: reason)
         case .answered:
             if interaction.kind.normalized == .form {
@@ -203,6 +204,9 @@ extension SessionProjector {
             let text = answers.compactMap(\.text).filter { !$0.isEmpty }.joined(separator: "; ")
             return text.isEmpty ? .notAnswered : .answered(text)
         case .cancelled:
+            if interaction.kind.normalized == .question, resolution.default != true, resolution.cancelReason == nil {
+                return .notAnswered
+            }
             guard let raw = resolution.cancelReason?.rawValue, let cause = InteractionCancelReason(rawValue: raw)
             else { return .cancelled }
             return .cancelledBecause(cause)

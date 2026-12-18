@@ -114,15 +114,27 @@ struct ReceiptProjectionTests {
         #expect(typed?.decision == .answered("neither"))
     }
 
+    @Test func dismissedQuestionsAreNotAnswered() {
+        for outcome in [Resolution.Outcome.denied, .cancelled] {
+            let dismissed = receipt(
+                kind: .question,
+                resolution: Resolution(outcome: outcome, by: .init(route: .client), at: at))
+            #expect(dismissed?.decision == .notAnswered)
+        }
+        let withdrawn = receipt(
+            kind: .question,
+            resolution: Resolution(outcome: .cancelled, by: .init(route: .agent), default: true, at: at))
+        #expect(withdrawn?.decision == .cancelled)
+    }
+
     @Test func cancelledWithoutAKnownReasonNeverInfersOneFromTheRoute() {
         for reason: Resolution.CancelReason? in [nil, .init(rawValue: "future")] {
             for fallback in [true, false] {
-                let cancelled = receipt(
-                    kind: .question,
-                    resolution: Resolution(
-                        outcome: .cancelled, cancelReason: reason, by: .init(route: .client), default: fallback, at: at)
-                )
-                #expect(cancelled?.decision == .cancelled)
+                let resolution = Resolution(
+                    outcome: .cancelled, cancelReason: reason, by: .init(route: .client), default: fallback, at: at)
+                #expect(receipt(kind: .permission, resolution: resolution)?.decision == .cancelled)
+                let question = receipt(kind: .question, resolution: resolution)
+                #expect(question?.decision == (reason == nil && !fallback ? .notAnswered : .cancelled))
             }
         }
         let emptyAnswer = receipt(

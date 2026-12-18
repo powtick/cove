@@ -12,11 +12,11 @@ public struct RespondParams: Codable, Hashable, Sendable {
     public var occurrence: String
     /// Permission, plan approval, dialog: the option id.
     public var option: String?
-    /// Questions: one answer each.
+    /// Give one answer per question on accept. Omit for decline or cancel.
     public var answers: [Answer]?
     /// Form: values by field id.
     public var values: JSONObject?
-    /// Form: overall action. Default `accept`.
+    /// Action for the whole question set or form. Default `accept`.
     public var action: RespondParams.Action?
     /// Reason or feedback; dropped where the capability's `accepts_reason` is false.
     public var reason: String?
@@ -98,7 +98,7 @@ public struct RespondParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.ext, forKey: .ext)
     }
 
-    /// Form: overall action. Default `accept`.
+    /// Action for the whole question set or form. Default `accept`.
     public enum Action: String, Codable, Hashable, Sendable, CaseIterable {
         case accept
         case decline

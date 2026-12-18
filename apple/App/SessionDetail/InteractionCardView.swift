@@ -168,9 +168,7 @@ struct InteractionCardView: View {
                     .accessibilityLabel("Next question")
                 }
 
-                Button {
-                    submit(.question([], dismissed: true))
-                } label: {
+                Button(action: dismissQuestions) {
                     Image(systemName: "xmark")
                         .font(CoveTheme.Typography.footnote)
                         .foregroundStyle(CoveTheme.Colors.text2)
@@ -387,6 +385,10 @@ struct InteractionCardView: View {
                 }
 
                 secondaryButton("Skip") {
+                    if card.questions.count == 1 {
+                        dismissQuestions()
+                        return
+                    }
                     selectedOptionsByQuestion[q.id] = []
                     customTextByQuestion[q.id] = ""
                     advanceOrSubmitQuestion()
@@ -442,6 +444,10 @@ struct InteractionCardView: View {
             selectedOptionsByQuestion[question.id] = [optionID]
             advanceOrSubmitQuestion()
         }
+    }
+
+    private func dismissQuestions() {
+        submit(.question([], dismissed: true))
     }
 
     private func advanceOrSubmitQuestion() {

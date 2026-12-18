@@ -21,7 +21,7 @@ Claude Code reports `Session.context.window_tokens` when the main prompt’s hoo
 
 Claude Code reports an API failure that stops the agent in [`Session.state.error`](../spec/protocol/sessions.md#the-state-model). A quota or credit limit has the name `usage_limit`. Other rate limits use `rate_limited`. The message preserves the agent's explanation, including any reset time it gives, even when the full text appears only during a retry.
 
-Claude Code matches the navigation hints and active question tab before testing the permission prompt. Both dialogs can end in `esc to cancel` and ask “Do you want to …?”.
+Claude Code matches the navigation hints and active question tab before testing the permission prompt. Both dialogs can end in `esc to cancel` and ask “Do you want to …?”. The Ask picker supplies the full prompt across quoted or unquoted lines. The adapter checks all those lines against the question before sending keys.
 
 Claude Code reports the native English label of every mode in its Shift+Tab cycle. Products can use the same choices including bypass (`BYPASS_MODE_CHOICES`) for the launch menu.
 

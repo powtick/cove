@@ -2,7 +2,7 @@ id: interaction.question
 version: 1.0.0
 status: preview
 level: session
-summary: Answer an agent's question from a client.
+summary: Answer or dismiss an agent's question set from a client.
 
 requires: []
 
@@ -39,15 +39,18 @@ errors:
   stale_request: "`occurrence` is not the current one; nothing is answered."
   interaction_resolving: Another answer is being handed to the agent (retryable).
   already_resolved: The interaction already has a resolution; `data.current` is the one in effect.
-  invalid_params: Not exactly one answer per question, several options for a single choice, an empty required answer, or an option the question does not have; the state does not change.
+  invalid_params: Accept lacks exactly one answer per question, a choice or text is invalid, a required answer is empty, or decline or cancel includes answers. The state stays unchanged.
   unknown_interaction: No interaction with this id.
   dialog_gone: The matching question or its choices could not be confirmed on screen.
-  capability_missing: The question is beyond what the parameters declare (several options, several questions, free text); it can be answered only at the terminal.
+  input_draft: A local write-in is active on the matching picker. No key is sent.
+  capability_missing: The question exceeds the declared parameters or the adapter has no safe way to dismiss it. Use the terminal.
 
 behavior:
   - The rules of `interaction.permission@1` hold; first answer wins, `occurrence`, correction from the agent's record, the terminal first, no decision taken for the user.
   - When the hold expires and a screen route is available, the new `occurrence` stays answerable from a client. An answer to the previous occurrence gets `stale_request` without sending keys.
-  - Each question gets exactly one answer; a single choice takes one option; a required question cannot be left empty; otherwise `invalid_params`, and the state does not change.
+  - With `accept` or no action, give one answer per question. A single choice takes at most one option and a required answer cannot be empty. Success gives `answered`.
+  - Use `decline` for `denied` or `cancel` for `cancelled` on the whole set. Omit `answers` in both cases. Even an empty array gives `invalid_params`.
+  - Verify the live picker and choices before pressing Escape once. A mismatch gives `dialog_gone` without a key press. Wait for the picker to close before reporting success.
   - A question beyond what the parameters declare (several options, several questions, free text) is shown, but answerable only at the terminal; a client answer gets `capability_missing`.
   - A parameter is set to true only once the recorded scenario for it passes.
 
@@ -55,6 +58,8 @@ conformance:
   suite: packages/conformance/src/capabilities/interaction.ts
   cases:
     - one answer per question, options from the question; the answer is typed
+    - decline settles the whole question without answers
+    - cancel settles the whole question without answers
     - after the question hook expires a client can still answer the new occurrence on screen
     - a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only
   related:
@@ -69,13 +74,13 @@ scenarios:
 agents:
   claude-code:
     mark: ✅
-    note: "The open PermissionRequest hook carries all answers. Without it, verify the live picker and answer by keys, including multiple choices, several tabs and single-choice write-ins."
+    note: "Submit answers through the open PermissionRequest hook or by keys on the verified picker, including multiple choices, several tabs and single-choice write-ins. Both decline and cancel use one Escape on the verified picker even while the hook is held. When the picker closes, any held hook ends with no decision or message."
   codex:
     mark: ⚠️
-    note: "0.167.0 has a numbered plan-mode dialog with one choice per question and free text. On 0.177.3 and 0.177.4 an asynchronous question takes a normal prompt. A nested question on 0.177.4 takes a number at the terminal."
+    note: "0.167.0 has a numbered plan-mode dialog with one choice per question and free text. Escape interrupts the turn, so dismissal gives capability_missing. On 0.177.3 and 0.177.4 an asynchronous question takes a normal prompt. A nested question on 0.177.4 takes a number at the terminal."
   agy:
     mark: ✅
-    note: "Keys, one question at a time: a choice's number, several choices toggled then → or Enter, free text as `Write-in...`."
+    note: "Use a choice's number, toggle several choices then → or Enter, or enter free text as `Write-in...`. Dismiss with Escape on a verified picker showing the Skip shortcut."
 
 degradation:
   - With no answer route, questions stay visible with `client` absent from `answerable`. Clients direct the user to the terminal.
