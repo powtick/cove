@@ -75,7 +75,6 @@
   "Unpin": { "from": "menu.unpin" },
   "Device error": { "from": "devices.deviceError" },
   "A task run failed": { "from": "nav.taskFailed" },
-  "Shows where it is and starts a session there": { "from": "sidebar.placeHint" },
   "%@s": { "from": "time.dur.s", "args": ["s"] },
   "%lld cores": { "from": "devices.cores", "args": ["n"] },
   "%lld days": { "from": "devices.days", "args": ["n"] },

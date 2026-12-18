@@ -783,16 +783,6 @@
         }
       }
     },
-    "Shows where it is and starts a session there": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示所在位置，可在此新建会话"
-          }
-        }
-      }
-    },
     "%@s": {
       "localizations": {
         "zh-Hans": {

@@ -1,19 +1,23 @@
 import CoveKit
 import SwiftUI
 
-/// A destructive swipe tells List to delete one row immediately. These actions wait for a hub update, which can
-/// also change the worktree and the archive.
+/// Trailing swipe actions on home list rows: none declare `.destructive`, because `more` opens a sheet and
+/// `closeSession` / `restore` wait for a hub update instead of letting `List` delete one row immediately.
 enum HomeSwipeAction: CaseIterable {
-    case closeSession, restore
+    case more, closeSession, restore
 
+    @ViewBuilder
     func button(_ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            switch self {
-            case .closeSession: Text("Close Session")
-            case .restore: Text("Restore")
-            }
+        switch self {
+        case .more:
+            Button(action: action) { Text("More") }
+        case .closeSession:
+            Button(action: action) { Text("Close Session") }
+                .tint(CoveTheme.Colors.err)
+        case .restore:
+            Button(action: action) { Text("Restore") }
+                .tint(CoveTheme.Colors.accent)
         }
-        .tint(self == .restore ? CoveTheme.Colors.accent : CoveTheme.Colors.err)
     }
 }
 
@@ -111,8 +115,8 @@ struct DeviceRow: View {
     }
 }
 
-/// A repository one indent in: the chevron folds it; its name (folder, name and “· branch” of its primary checkout,
-/// under Pinned also where it is) opens its sheet.
+/// A repository one indent in: tapping anywhere folds it when it has rows under it (a repository with nothing under
+/// it does nothing on tap); swiping left reveals “More” to open its sheet.
 struct RepoRow: View {
     let repo: NavRepo
     let expanded: Bool
@@ -133,69 +137,16 @@ struct RepoRow: View {
         underPins && rowWidth > 0 ? min(nameWidth, rowWidth * CoveTheme.Size.pinnedNameShare) : nil
     }
 
+    private var canFold: Bool { !repo.branches.isEmpty }
+
+    private var accessibilityText: String {
+        let title = [repo.group.repoName, repo.primaryBranch].compactMap { $0 }.joined(separator: " · ")
+        return "\(title), \(repo.domainName) · \(repo.deviceName)"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-            HStack(spacing: 0) {
-                Button(action: toggle) {
-                    Image(systemName: "chevron.right")
-                        .font(CoveTheme.Typography.footnote)
-                        .foregroundStyle(CoveTheme.Colors.text3)
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
-                        .opacity(repo.branches.isEmpty ? 0 : 1)
-                        .frame(width: chevron + CoveTheme.Space.s1, height: CoveTheme.Size.hit)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.coveListRow)
-                .disabled(repo.branches.isEmpty)
-                .accessibilityLabel(expanded ? String(localized: "Collapse") : String(localized: "Expand"))
-                Button(action: details) {
-                    HStack(spacing: CoveTheme.Space.s1) {
-                        Image(systemName: "folder").foregroundStyle(CoveTheme.Colors.text2).frame(width: icon)
-                        Text(verbatim: repo.group.repoName).truncationMode(.middle).lineLimit(1)
-                            .frame(width: nameCap, alignment: .leading)
-                            .layoutPriority(1)
-                            .background {
-                                Text(verbatim: repo.group.repoName).fixedSize().hidden()
-                                    .onGeometryChange(for: CGFloat.self) {
-                                        $0.size.width
-                                    } action: {
-                                        nameWidth = $0
-                                    }
-                            }
-                        if let branch = repo.primaryBranch {
-                            Text(verbatim: "· \(branch)")
-                                .font(CoveTheme.Typography.footnote)
-                                .foregroundStyle(CoveTheme.Colors.text3)
-                                .lineLimit(1)
-                                .layoutPriority(underPins ? 0.5 : 0)
-                        }
-                        Spacer(minLength: 0)
-                        if underPins {
-                            Text(verbatim: "\(repo.domainName) · \(repo.deviceName)")
-                                .font(CoveTheme.Typography.footnote)
-                                .foregroundStyle(CoveTheme.Colors.text3)
-                                .lineLimit(1)
-                        }
-                        if !expanded, repo.lead != .none { RowStatusMark(state: repo.lead) }
-                    }
-                    .font(CoveTheme.Typography.bodyMedium)
-                    .foregroundStyle(CoveTheme.Colors.text)
-                    .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.size.width
-                    } action: {
-                        rowWidth = $0
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.coveListRow)
-                .accessibilityLabel(
-                    Text(
-                        verbatim: [repo.group.repoName, repo.primaryBranch].compactMap { $0 }.joined(separator: " · "))
-                )
-                .accessibilityValue(Text(verbatim: "\(repo.domainName) · \(repo.deviceName)"))
-                .accessibilityHint("Shows where it is and starts a session there")
-            }
+            rowContent
             if let failure {
                 Button {
                     showsFailure.toggle()
@@ -213,6 +164,71 @@ struct RepoRow: View {
         }
         .onChange(of: failure) { _, _ in showsFailure = false }
         .errorMotion(failure != nil)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            HomeSwipeAction.more.button(details)
+        }
+    }
+
+    private var rowContent: some View {
+        Group {
+            if canFold {
+                Button(action: toggle) { label }
+                    .buttonStyle(.coveListRow)
+                    .accessibilityValue(expanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
+            } else {
+                label.accessibilityElement(children: .combine)
+            }
+        }
+        .accessibilityLabel(Text(verbatim: accessibilityText))
+    }
+
+    private var label: some View {
+        HStack(spacing: 0) {
+            Image(systemName: "chevron.right")
+                .font(CoveTheme.Typography.footnote)
+                .foregroundStyle(CoveTheme.Colors.text3)
+                .rotationEffect(.degrees(expanded ? 90 : 0))
+                .opacity(canFold ? 1 : 0)
+                .frame(width: chevron + CoveTheme.Space.s1)
+            HStack(spacing: CoveTheme.Space.s1) {
+                Image(systemName: "folder").foregroundStyle(CoveTheme.Colors.text2).frame(width: icon)
+                Text(verbatim: repo.group.repoName).truncationMode(.middle).lineLimit(1)
+                    .frame(width: nameCap, alignment: .leading)
+                    .layoutPriority(1)
+                    .background {
+                        Text(verbatim: repo.group.repoName).fixedSize().hidden()
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.width
+                            } action: {
+                                nameWidth = $0
+                            }
+                    }
+                if let branch = repo.primaryBranch {
+                    Text(verbatim: "· \(branch)")
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text3)
+                        .lineLimit(1)
+                        .layoutPriority(underPins ? 0.5 : 0)
+                }
+                Spacer(minLength: 0)
+                if underPins {
+                    Text(verbatim: "\(repo.domainName) · \(repo.deviceName)")
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text3)
+                        .lineLimit(1)
+                }
+                if !expanded, repo.lead != .none { RowStatusMark(state: repo.lead) }
+            }
+            .font(CoveTheme.Typography.bodyMedium)
+            .foregroundStyle(CoveTheme.Colors.text)
+            .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                rowWidth = $0
+            }
+        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -226,150 +242,46 @@ enum ProjectFailureText {
     }
 }
 
-/// An extra worktree (or the primary checkout once moved below one): a branch glyph in the folder's column and the
-/// branch; tapping opens its sheet.
+/// An extra worktree (or the primary checkout once moved below one): chevron, branch glyph in the folder's column
+/// and the branch name; tapping anywhere folds its sessions, swiping left reveals “More” to open its sheet.
 struct WorktreeRow: View {
     let branch: NavBranch
     let repo: NavRepo
+    let expanded: Bool
+    let toggle: () -> Void
     let details: () -> Void
 
     @ScaledMetric(relativeTo: .footnote) private var chevron = CoveTheme.Size.iconSm
     @ScaledMetric(relativeTo: .body) private var icon = CoveTheme.Size.mark
 
     var body: some View {
-        Button(action: details) {
-            HStack(spacing: CoveTheme.Space.s1) {
-                Image(systemName: "arrow.triangle.branch")
+        Button(action: toggle) {
+            HStack(spacing: 0) {
+                Image(systemName: "chevron.right")
+                    .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
-                    .frame(width: icon)
-                Text(verbatim: branch.group.branch).truncationMode(.middle).lineLimit(1)
-                Spacer(minLength: 0)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .frame(width: chevron + CoveTheme.Space.s1)
+                HStack(spacing: CoveTheme.Space.s1) {
+                    Image(systemName: "arrow.triangle.branch")
+                        .foregroundStyle(CoveTheme.Colors.text3)
+                        .frame(width: icon)
+                    Text(verbatim: branch.group.branch).truncationMode(.middle).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if !expanded, branch.lead != .none { RowStatusMark(state: branch.lead) }
+                }
+                .font(CoveTheme.Typography.subheadline)
+                .foregroundStyle(CoveTheme.Colors.text2)
+                .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
             }
-            .font(CoveTheme.Typography.subheadline)
-            .foregroundStyle(CoveTheme.Colors.text2)
-            .padding(.leading, chevron + CoveTheme.Space.s1)
-            .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.coveListRow)
         .accessibilityLabel(Text(verbatim: "\(repo.group.repoName) · \(branch.group.branch)"))
-        .accessibilityHint("Shows where it is and starts a session there")
-    }
-}
-
-/// What a repository's or worktree's sheet is about.
-struct PlaceDetails: Identifiable {
-    let repo: NavRepo
-    let branch: NavBranch?
-
-    var id: String { branch.map { "b:\($0.id)" } ?? "g:\(repo.id)" }
-    var isPrimary: Bool { branch?.primary ?? true }
-    var title: String {
-        let name = branch?.group.branch ?? repo.primaryBranch
-        return [repo.group.repoName, name].compactMap { $0 }.joined(separator: " · ")
-    }
-    var path: String { branch?.path ?? repo.path }
-    /// Its running plain terminals, by title: a repository's from every checkout, the others' after their branch.
-    var terminals: [(entry: SessionListEntry, label: String)] {
-        guard let branch else {
-            return repo.terminals.map { entry in
-                (
-                    entry,
-                    entry.branch.isEmpty || entry.branch == repo.primaryBranch
-                        ? entry.title : "\(entry.title) · \(entry.branch)"
-                )
-            }
+        .accessibilityValue(expanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            HomeSwipeAction.more.button(details)
         }
-        return branch.terminals.map { ($0, $0.title) }
-    }
-}
-
-/// One bottom sheet for a repository or worktree: what and where it is, its path, New Session there and the plain
-/// terminals running there (never rows of the list); for a repository also Pin or Unpin and Remove Project
-/// (components §1 “Operations”).
-struct PlaceSheet: View {
-    let place: PlaceDetails
-    let online: Bool
-    let pinned: Bool
-    let removing: Bool
-    let newSession: () -> Void
-    let openTerminal: (ScopedSessionID) -> Void
-    let togglePin: () -> Void
-    let remove: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-                        Label(
-                            place.isPrimary ? String(localized: "Main checkout") : String(localized: "Worktree"),
-                            systemImage: place.isPrimary ? "folder" : "arrow.triangle.branch"
-                        )
-                        .font(CoveTheme.Typography.footnote)
-                        .foregroundStyle(CoveTheme.Colors.text3)
-                        Text(verbatim: place.title)
-                            .font(CoveTheme.Typography.headline)
-                            .foregroundStyle(CoveTheme.Colors.text)
-                        Text(verbatim: "\(place.repo.domainName) · \(place.repo.deviceName)")
-                            .font(CoveTheme.Typography.subheadline)
-                            .foregroundStyle(CoveTheme.Colors.text2)
-                        if !place.path.isEmpty {
-                            Text(verbatim: place.path)
-                                .font(CoveTheme.Typography.code)
-                                .foregroundStyle(CoveTheme.Colors.text2)
-                                .textSelection(.enabled)
-                        }
-                    }
-                    .padding(.vertical, CoveTheme.Space.tight)
-                }
-                Section {
-                    Button("New Session Here", systemImage: "square.and.pencil") {
-                        dismiss()
-                        newSession()
-                    }
-                    .disabled(!online)
-                    ForEach(place.terminals, id: \.entry.id) { terminal in
-                        Button {
-                            dismiss()
-                            openTerminal(terminal.entry.scopedID)
-                        } label: {
-                            Label(terminal.label, systemImage: "apple.terminal")
-                        }
-                    }
-                    if place.branch == nil {
-                        Button(pinned ? "Unpin" : "Pin Repository", systemImage: pinned ? "pin.slash" : "pin") {
-                            dismiss()
-                            togglePin()
-                        }
-                    }
-                }
-                if place.branch == nil {
-                    Section {
-                        Button("Remove Project", systemImage: "trash", role: .destructive) {
-                            dismiss()
-                            remove()
-                        }
-                        .disabled(!online || place.repo.group.hasOpenSessions || removing)
-                    }
-                }
-            }
-            .navigationTitle(place.isPrimary ? String(localized: "Main checkout") : String(localized: "Worktree"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .buttonStyle(.coveCircle)
-                    .accessibilityLabel("Close")
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
     }
 }
 

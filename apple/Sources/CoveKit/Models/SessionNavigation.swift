@@ -80,6 +80,9 @@ public struct NavBranch: Identifiable, Hashable, Sendable {
     public let sessions: [SessionListEntry]
     /// Its plain terminals, never rows: its sheet opens them.
     public let terminals: [SessionListEntry]
+
+    /// A folded worktree's end: its lead session's state.
+    public var lead: SessionDotState { NavigationRow.lead(sessions) }
 }
 
 public struct NavRepo: Identifiable, Hashable, Sendable {
@@ -196,17 +199,26 @@ public struct SessionNavigation: Hashable, Sendable {
             order: ordered.map(\.id))
     }
 
-    /// The folds with the rows above a session unfolded (Pinned or its domain and device, and its repository), so a
-    /// session opened from a notification, mail, creation or search is in view; `revealed` once it was found.
+    /// The folds with the rows above a session unfolded (Pinned or its domain and device, its repository, and its
+    /// worktree when headed), so a session opened from a notification, mail, creation or search is in view; `revealed`
+    /// once it was found.
     public func revealing(_ id: ScopedSessionID?, in expanded: [String: Bool]) -> (
         values: [String: Bool], revealed: Bool
     ) {
         guard let id else { return (expanded, false) }
         func holds(_ repo: NavRepo) -> Bool { repo.sessions.contains { $0.scopedID == id } }
+        func unfoldBranch(in repo: NavRepo, values: inout [String: Bool]) {
+            for (index, branch) in repo.branches.enumerated()
+            where branch.sessions.contains(where: { $0.scopedID == id }) {
+                if NavigationRow.isHeaded(branch, at: index) { values["b:\(branch.id)"] = true }
+                return
+            }
+        }
         var values = expanded
         if let repo = pinned.first(where: holds) {
             values["pins"] = true
             values["g:\(repo.id)"] = true
+            unfoldBranch(in: repo, values: &values)
             return (values, true)
         }
         for domain in domains {
@@ -215,6 +227,7 @@ public struct SessionNavigation: Hashable, Sendable {
                 values["d:\(domain.id)"] = true
                 values["n:\(device.id)"] = true
                 values["g:\(repo.id)"] = true
+                unfoldBranch(in: repo, values: &values)
                 return (values, true)
             }
         }
@@ -279,7 +292,7 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
     case domain(NavDomain, expanded: Bool, lead: SessionDotState)
     case device(NavDevice, expanded: Bool, lead: SessionDotState)
     case repo(NavRepo, expanded: Bool, underPins: Bool)
-    case branch(NavBranch, repo: NavRepo)
+    case branch(NavBranch, repo: NavRepo, expanded: Bool)
     /// `headed`: under its own worktree row; otherwise right under the repository's row.
     case session(SessionListEntry, branch: NavBranch, repo: NavRepo, headed: Bool)
     case archive(count: Int, open: Bool)
@@ -291,7 +304,7 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
         case .domain(let domain, _, _): "d:\(domain.id)"
         case .device(let device, _, _): "n:\(device.id)"
         case .repo(let repo, _, _): "g:\(repo.id)"
-        case .branch(let branch, _): "b:\(branch.id)"
+        case .branch(let branch, _, _): "b:\(branch.id)"
         case .session(let entry, _, _, _): "s:\(entry.scopedID.storageKey)"
         case .archive: "archive"
         case .archived(let entry): "a:\(entry.scopedID.storageKey)"
@@ -305,7 +318,7 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
         case .pins, .domain, .archive: 1
         case .device, .archived: 2
         case .repo(_, _, let underPins): underPins ? 2 : 3
-        case .branch(_, let repo): repo.pinned ? 3 : 4
+        case .branch(_, let repo, _): repo.pinned ? 3 : 4
         case .session(_, _, let repo, let headed): (repo.pinned ? 3 : 4) + (headed ? 1 : 0)
         }
     }
@@ -315,6 +328,12 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
         case .session(let entry, _, _, _), .archived(let entry): entry.scopedID
         default: nil
         }
+    }
+
+    /// Whether a checkout has its own worktree row: extra worktrees always do, and the primary checkout does once moved
+    /// below another worktree.
+    static func isHeaded(_ branch: NavBranch, at index: Int) -> Bool {
+        !branch.group.branch.isEmpty && !(branch.primary && index == 0)
     }
 
     /// The rows shown under the folds: a missing key is expanded; searching expands everything.
@@ -328,9 +347,17 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
             rows.append(.repo(repo, expanded: isOpen, underPins: underPins))
             guard isOpen else { return }
             for (index, branch) in repo.branches.enumerated() {
-                let headed = !branch.group.branch.isEmpty && !(branch.primary && index == 0)
-                if headed { rows.append(.branch(branch, repo: repo)) }
-                rows += branch.sessions.map { .session($0, branch: branch, repo: repo, headed: headed) }
+                let headed = isHeaded(branch, at: index)
+                if headed {
+                    // Listed worktrees always hold at least one conversation session (`SessionNavigation.repo`).
+                    let branchOpen = open("b:\(branch.id)")
+                    rows.append(.branch(branch, repo: repo, expanded: branchOpen))
+                    if branchOpen {
+                        rows += branch.sessions.map { .session($0, branch: branch, repo: repo, headed: true) }
+                    }
+                } else {
+                    rows += branch.sessions.map { .session($0, branch: branch, repo: repo, headed: false) }
+                }
             }
         }
         if !nav.pinned.isEmpty {
@@ -385,7 +412,7 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
                     NavigationPlace(key: .repos($0.id), id: repo.id, all: $0.order, visible: $0.repos.map(\.id))
                 }
             }
-        case .branch(let branch, let repo):
+        case .branch(let branch, let repo, _):
             let ids = repo.branches.map(\.id)
             place = NavigationPlace(key: .branches(repo.id), id: branch.id, all: ids, visible: ids)
         case .session(let entry, let branch, _, _):
@@ -403,7 +430,7 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
         if place.key.rawValue.hasPrefix("branches/") {
             let indices = rows.indices.filter { index in
                 switch rows[index] {
-                case .branch(let branch, _), .session(_, let branch, _, _): branch.id == id
+                case .branch(let branch, _, _), .session(_, let branch, _, _): branch.id == id
                 default: false
                 }
             }

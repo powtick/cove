@@ -336,10 +336,13 @@ struct SessionListView: View {
         case .repo(let repo, let expanded, let underPins):
             RepoRow(
                 repo: repo, expanded: expanded, underPins: underPins, failure: actions.failures[repo.group.id],
-                toggle: { if !repo.branches.isEmpty { toggle(row.id, open: expanded) } },
+                toggle: { toggle(row.id, open: expanded) },
                 details: { place = PlaceDetails(repo: repo, branch: nil) })
-        case .branch(let branch, let repo):
-            WorktreeRow(branch: branch, repo: repo) { place = PlaceDetails(repo: repo, branch: branch) }
+        case .branch(let branch, let repo, let expanded):
+            WorktreeRow(
+                branch: branch, repo: repo, expanded: expanded,
+                toggle: { toggle(row.id, open: expanded) },
+                details: { place = PlaceDetails(repo: repo, branch: branch) })
         case .session(let entry, _, _, _):
             SessionListRow(
                 entry: entry, isSelected: selectedSession == entry.scopedID, onOpen: { open(entry) },
@@ -397,7 +400,7 @@ struct SessionListView: View {
             case .domain(let domain, _, _): domain.name
             case .device(let device, _, _): device.name
             case .repo(let repo, _, _): repo.group.repoName
-            case .branch(let branch, _): branch.group.branch
+            case .branch(let branch, _, _): branch.group.branch
             case .session(let entry, _, _, _): entry.title
             default: ""
             }

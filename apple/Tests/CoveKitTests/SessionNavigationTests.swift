@@ -349,18 +349,80 @@ struct SessionNavigationTests {
         #expect(ListSlots.slot(blocks, from: 2, top: 55, pointer: 70) == 1)
     }
 
-    @Test func openingASessionUnfoldsTheRowsAboveIt() {
+    @Test func openingASessionUnfoldsTheRowsAboveIt() throws {
         let nav = hubs.nav()
-        let folded = ["d:work": false, "n:work::node": false, "g:work::node::harbor": false, "d:lab": false]
+        let branchKey = "b:work::node::harbor::harbor-feat"
+        let folded = [
+            "d:work": false, "n:work::node": false, "g:work::node::harbor": false, branchKey: false, "d:lab": false,
+        ]
         let opened = nav.revealing(ScopedSessionID(domainID: "work", sessionID: "s1"), in: folded)
         #expect(opened.revealed)
-        #expect(opened.values == ["d:work": true, "n:work::node": true, "g:work::node::harbor": true, "d:lab": false])
+        #expect(
+            opened.values == [
+                "d:work": true, "n:work::node": true, "g:work::node::harbor": true, branchKey: true, "d:lab": false,
+            ])
         #expect(!nav.revealing(ScopedSessionID(domainID: "gone", sessionID: "s1"), in: folded).revealed)
         let pinned = hubs.nav(NavigationLayout().togglingPin("work::node::harbor"))
         #expect(
             pinned.revealing(ScopedSessionID(domainID: "work", sessionID: "s2"), in: [:]).values == [
                 "pins": true, "g:work::node::harbor": true,
             ])
+        #expect(
+            pinned.revealing(ScopedSessionID(domainID: "work", sessionID: "s1"), in: [branchKey: false]).values == [
+                "pins": true, "g:work::node::harbor": true, branchKey: true,
+            ])
+        // When the primary checkout moves below an extra worktree it gets its own row and unfolds too.
+        let rows = NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: false)
+        let feat = try #require(rows.first { $0.id == branchKey }?.place(in: nav, layout: .init()))
+        let reordered = hubs.nav(try #require(NavigationLayout().moving(feat, to: 0)))
+        let mainKey = "b:work::node::harbor::harbor-main"
+        #expect(
+            reordered.revealing(ScopedSessionID(domainID: "work", sessionID: "s2"), in: [mainKey: false]).values == [
+                "d:work": true, "n:work::node": true, "g:work::node::harbor": true, mainKey: true,
+            ])
+    }
+
+    @Test func worktreesFoldIndependentlyShowTheirLeadAndKeepSpan() throws {
+        let sessions = [
+            homeSessionEntry("s1", "harbor", "main", domain: "work", worktree: "harbor-main", state: .none),
+            homeSessionEntry(
+                "s2", "harbor", "feat", domain: "work", worktree: "harbor-feat", state: .running,
+                opened: "2026-01-01T00:00:00Z"),
+            homeSessionEntry(
+                "s3", "harbor", "feat", domain: "work", worktree: "harbor-feat", state: .error,
+                opened: "2026-01-02T00:00:00Z"),
+        ]
+        let tree = SessionTreeBuilder.build(sessions: sessions, worktrees: [])
+        let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init())
+        let key = "b:work::node::harbor::harbor-feat"
+        let folded = NavigationRow.rows(nav, expanded: [key: false], archiveOpen: false, searching: false)
+        #expect(
+            folded.prefix(6).map(\.id) == [
+                "d:work", "n:work::node", "g:work::node::harbor", "s:work::s1", key, "g:work::node::notes",
+            ])
+        let branchRow = try #require(folded.first { $0.id == key })
+        if case .branch(let branch, _, let expanded) = branchRow {
+            #expect(!expanded)
+            #expect(branch.lead == .error)
+        } else {
+            Issue.record("expected folded worktree row")
+        }
+        // Dragging a folded worktree spans just its single row.
+        let place = try #require(branchRow.place(in: nav, layout: .init()))
+        #expect(NavigationRow.span(of: place, id: "work::node::harbor::harbor-feat", in: folded) == 4...4)
+        // Search unfolds a folded worktree.
+        let found = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: "s2")
+        #expect(
+            outline(found, expanded: [key: false], searching: true) == [
+                "d:work", "n:work::node", "g:work::node::harbor", key, "s:work::s2",
+            ])
+        // A folded worktree stays folded when its repository folds and reopens.
+        #expect(
+            !outline(nav, expanded: ["g:work::node::harbor": false, key: false]).contains(key)
+        )
+        #expect(
+            !outline(nav, expanded: ["g:work::node::harbor": true, key: false]).contains("s:work::s2")
+        )
     }
 
     @Test func hardwareComesFromTheModelTheNameOrThePlatform() {

@@ -15,7 +15,6 @@
     "moved": "{name}，第 {n} 项，共 {count} 项",
     "pinnedNow": "{name}，已置顶",
     "unpinnedNow": "{name}，已取消置顶",
-    "placeHint": "显示所在位置，可在此新建会话",
     "new": "新会话",
     "search": "搜索",
     "archive": "归档",

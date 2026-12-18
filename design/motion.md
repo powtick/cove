@@ -85,7 +85,7 @@ What the system handles says “System”. No custom animation outside this tabl
 | Menus, contextMenu | Medium | Pointer, long press | System | System | System |
 | Desktop single-column list ↔ session page | High | Pointer, keyboard | 0 (switches directly like selecting a session) | — | — |
 | iPhone list → session | High | Touch | System push | System (edge-swipe back included) | System |
-| iPhone swiping left to reveal the red item (remove project, close session) | Medium | Touch | System `swipeActions` | System | System |
+| iPhone swiping left to reveal row actions (“More” on repositories and worktrees, red “Close Session” on sessions) | Medium | Touch | System `swipeActions` | System | System |
 | On-screen keyboard coming up and going down (iPhone) | High | Touch, send | System (`.safeAreaInset` gives way with the keyboard; when a card's composer is focused the whole card moves up with it) | System | System |
 | Domain, device, repository, branch expanding / collapsing (desktop) | Medium | Pointer, Return, ← → | 0 (the arrow turns directly, the rows below appear directly without sliding in one by one; “Archive N” likewise) | 0 (rows collapse directly) | — |
 | Domain, device, repository, branch expanding / collapsing (iPhone) | Medium | Touch | System list insertion and removal (`withAnimation` toggles the expanded state, the arrow turns in the same moment; no `DisclosureGroup`, components §1) | System | System |
