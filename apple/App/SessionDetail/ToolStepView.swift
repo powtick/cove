@@ -96,16 +96,26 @@ private struct TurnBlockView: View {
             TurnStepView(step: step, row: row, topPadding: topPadding, bottomPadding: bottomPadding)
         case .group(let group):
             let isOpen = row.expanded.contains(group.id)
+            let isCurrent = row.isLive && group.isLast
             let toggle = row.toggle
             let id = group.id
             VStack(alignment: .leading, spacing: 0) {
                 ProcessGroupRow(
-                    summary: group.summary, isCurrent: row.isLive && group.isLast, activity: row.activity,
+                    summary: group.summary, isCurrent: isCurrent, activity: row.activity,
                     betweenSteps: row.betweenSteps, isExpanded: isOpen, onToggle: { toggle(id) })
                 if isOpen {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(group.steps) { step in
                             TurnStepView(step: step, row: row, topPadding: 0, bottomPadding: 0)
+                        }
+                        // What the closed line would lead with between two steps is, opened, the list's last line
+                        // (components §6).
+                        if case .between(let word, _) = group.summary.line(
+                            isCurrent: isCurrent, betweenSteps: row.betweenSteps, isOpen: false)
+                        {
+                            BetweenStepsLabel(word: word)
+                                .font(CoveTheme.Typography.body)
+                                .frame(minHeight: CoveTheme.Size.hit, alignment: .leading)
                         }
                     }
                     .padding(.leading, CoveTheme.Space.s2)

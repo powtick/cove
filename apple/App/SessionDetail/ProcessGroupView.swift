@@ -1,9 +1,10 @@
 import CoveKit
 import SwiftUI
 
-/// A process group's line (components §6 “Process group”). While the running turn is in it, the line leads with what
-/// happens now (the running step, the step that just failed, or the thinking between two steps), then counts the
-/// finished steps, which grow in place; otherwise it is only the counts.
+/// A process group's line (components §6 “Process group”). While the running turn is in it and it is closed, the line
+/// leads with what happens now (the running step, the step that just failed, or the thinking between two steps), then
+/// counts the finished steps, which grow in place and give way first when the line is too long; otherwise it is only
+/// the counts of every step. Opened, what happens now is the list's last line.
 struct ProcessGroupRow: View {
     let summary: ProcessSummary
     let isCurrent: Bool
@@ -15,55 +16,71 @@ struct ProcessGroupRow: View {
     let onToggle: () -> Void
 
     var body: some View {
-        let lead = summary.current.flatMap { current in
-            isCurrent && (current.isRunning || current.failure != nil) ? current : nil
-        }
         let label = ProcessGroupLabel(
-            current: lead, gap: isCurrent && lead == nil ? betweenSteps : nil, activity: activity,
-            counts: CoveCopy.processCounts(lead == nil ? summary.all : summary.beforeCurrent))
+            line: summary.line(isCurrent: isCurrent, betweenSteps: betweenSteps, isOpen: isExpanded),
+            activity: activity)
         StepRowButton(isExpanded: isExpanded, action: onToggle) { label }
     }
 }
 
 private struct ProcessGroupLabel: View {
-    let current: ProcessSummary.Current?
-    let gap: String?
+    let line: ProcessSummary.Line
     let activity: TurnActivity?
-    let counts: String
 
     var body: some View {
         HStack(spacing: CoveTheme.Space.s1) {
-            if let current {
+            switch line {
+            case .step(let current, let counts):
                 Image(systemName: current.kind.map(ToolStepRowView.icon) ?? "brain")
                     .foregroundStyle(current.isRunning ? CoveTheme.Colors.text2 : CoveTheme.Colors.text3)
                     .frame(width: CoveTheme.Size.icon)
                     .accessibilityHidden(true)
                 CurrentStepText(current: current, activity: activity)
+                    .layoutPriority(1)
                 if current.isRunning, current.failure == nil, let since = current.startedAtISO {
                     RunTimer(sinceISO: since)
+                        .layoutPriority(1)
                 }
-                runningCounts
-            } else if let gap {
-                Image(systemName: "brain")
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                    .frame(width: CoveTheme.Size.icon)
-                    .accessibilityHidden(true)
-                Text(verbatim: gap)
-                    .coveShimmer()
-                runningCounts
-            } else {
-                Text(verbatim: CoveCopy.sentenceCase(counts))
+                runningCounts(counts)
+            case .between(let word, let counts):
+                BetweenStepsLabel(word: word)
+                    .layoutPriority(1)
+                runningCounts(counts)
+            case .counts(let counts):
+                Text(verbatim: CoveCopy.sentenceCase(CoveCopy.processCounts(counts)))
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
         }
     }
 
-    /// The counts keep their place; what happens now gives way to them.
-    @ViewBuilder private var runningCounts: some View {
+    /// What happens now keeps its place; the counts take only the room it leaves, never less than “· …” (the hidden
+    /// copy sets that floor, so a step that fills the line still shows there is more).
+    @ViewBuilder private func runningCounts(_ tally: ProcessSummary.Tally) -> some View {
+        let counts = CoveCopy.processCounts(tally)
         if !counts.isEmpty {
-            Text(verbatim: "· \(counts)")
-                .foregroundStyle(CoveTheme.Colors.text3)
-                .layoutPriority(1)
+            ZStack(alignment: .leading) {
+                Text(verbatim: "· …").fixedSize().hidden()
+                Text(verbatim: "· \(counts)")
+                    .truncationMode(.tail)
+            }
+            .foregroundStyle(CoveTheme.Colors.text3)
+        }
+    }
+}
+
+/// The running turn between two steps: “Thinking” (“Interrupting”) leading a closed group's line, or the last line of
+/// an opened one.
+struct BetweenStepsLabel: View {
+    let word: String
+
+    var body: some View {
+        HStack(spacing: CoveTheme.Space.s1) {
+            Image(systemName: "brain")
+                .foregroundStyle(CoveTheme.Colors.text2)
+                .frame(width: CoveTheme.Size.icon)
+                .accessibilityHidden(true)
+            Text(verbatim: word)
+                .coveShimmer()
         }
     }
 }
