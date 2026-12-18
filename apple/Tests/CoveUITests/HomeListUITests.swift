@@ -76,7 +76,7 @@ final class HomeListUITests: XCTestCase {
             withNormalizedOffset: CGVector(dx: 0.3, dy: second.frame.midY / app.frame.height))
         let dragEnd = app.coordinate(
             withNormalizedOffset: CGVector(dx: 0.3, dy: (firstY - 8) / app.frame.height))
-        dragStart.press(forDuration: 0.55, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.15)
+        dragStart.press(forDuration: 0.9, thenDragTo: dragEnd, withVelocity: .slow, thenHoldForDuration: 0.15)
 
         let swapped = waitFor(timeout: 5) {
             second.exists && first.exists && second.frame.minY < first.frame.minY
@@ -90,6 +90,58 @@ final class HomeListUITests: XCTestCase {
             "The list must not scroll while holding and dragging a row"
         )
         XCTAssertEqual(second.value as? String, "Expanded", "Dragging a worktree must not fold it")
+        XCTAssertEqual(first.value as? String, "Expanded", "Dropping near a sibling worktree must not fold it")
+    }
+
+    /// Holding a liftable row for 0.9s and releasing in place must neither fold it nor open a session.
+    func testHoldAndReleaseInPlaceDoesNotFoldOrOpen() {
+        let app = launchHome()
+        let worktree = app.buttons[retryWorktreeLabel].firstMatch
+        let worktreeSession = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Add jitter to retry backoff")
+        ).firstMatch
+        let primarySession = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Audit webhook signature check")
+        ).firstMatch
+        XCTAssertTrue(worktree.waitForExistence(timeout: 5))
+        XCTAssertTrue(worktreeSession.waitForExistence(timeout: 5))
+        XCTAssertTrue(primarySession.waitForExistence(timeout: 5))
+
+        worktree.press(forDuration: 0.9)
+        XCTAssertEqual(worktree.value as? String, "Expanded", "Holding and releasing in place must not fold a worktree")
+        XCTAssertTrue(worktreeSession.exists)
+
+        // A subsequent tap still folds normally, confirming `.disabled(reorder.lift != nil)` cleared.
+        worktree.tap()
+        XCTAssertTrue(waitFor(timeout: 5) { !worktreeSession.exists })
+        worktree.tap()
+        XCTAssertTrue(worktreeSession.waitForExistence(timeout: 5))
+
+        // Holding a liftable session row (one with a sibling under main) and releasing in place must not open it.
+        primarySession.press(forDuration: 0.9)
+        XCTAssertTrue(app.buttons[harborRepoLabel].firstMatch.exists, "Holding a session row in place must not open it")
+    }
+
+    /// Dragging a lifted row within its own slot and releasing over it must return home without folding or opening.
+    func testDragWithinOriginalSlotDoesNotFoldOrOpen() {
+        let app = launchHome()
+        let first = app.buttons[retryWorktreeLabel].firstMatch
+        let second = app.buttons[exportWorktreeLabel].firstMatch
+        let exportSession = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Paginate CSV export")
+        ).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertTrue(exportSession.waitForExistence(timeout: 5))
+
+        let start = second.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        let sameSlot = start.withOffset(CGVector(dx: 0, dy: -16))
+        start.press(forDuration: 0.9, thenDragTo: sameSlot, withVelocity: .slow, thenHoldForDuration: 0.15)
+
+        XCTAssertTrue(waitFor(timeout: 5) { first.exists && second.exists && first.frame.minY < second.frame.minY })
+        XCTAssertEqual(second.value as? String, "Expanded", "Releasing in the original slot must not fold the row")
+        XCTAssertEqual(first.value as? String, "Expanded")
+        XCTAssertTrue(exportSession.exists)
     }
 
     /// Tapping anywhere on a repository row (not just the chevron) folds and unfolds it.
