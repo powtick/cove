@@ -10,6 +10,26 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-19
+
+### Added
+
+- On iPhone and iPad, a finished turn ends with a Copy Reply button that copies the whole reply.
+  Hold a reply for Copy, or Select Text to select across its paragraphs.
+
+### Changed
+
+- While a turn runs on a narrow window or a phone, its process line keeps the running step and
+  its timer whole and shortens the step counts instead. Opened, the line shows the counts of
+  every step, and the running step is in the list.
+
+### Fixed
+
+- On iPhone, a short conversation no longer opens shifted to the left with its top under the
+  title bar.
+- A relative file path in a reply that starts below the session's folder now finds the file
+  when exactly one file in the repository ends with that path.
+
 ## [0.1.9] - 2026-12-18
 
 ### Changed
@@ -219,7 +239,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/powtick/cove/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/powtick/cove/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/powtick/cove/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/powtick/cove/compare/v0.1.6...v0.1.7
