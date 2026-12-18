@@ -10,6 +10,31 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-18
+
+### Added
+
+- On Mac, the file panel and attachments can be enlarged to fill the whole window, and restored
+  to where they were.
+
+### Changed
+
+- On iPhone and iPad, tapping anywhere on a repository or worktree row folds and unfolds it.
+  Swipe the row left and tap More for its sheet: New Session Here, its terminals, Pin and Remove
+  Project. Hold a row for about half a second to reorder it.
+- On Mac, resting the pointer anywhere on a repository or worktree row shows where it is. Their
+  menus no longer repeat that or offer New Session Here; use the row's New Session button.
+- Worktree rows fold like repository rows, on Mac and iPhone.
+- While a turn runs, its process line shows what happens now, the running step or Thinking
+  between two steps, and its counts grow in place. Nothing flashes in and out below it any more,
+  a single call is a line too, and the line no longer runs past the text column.
+
+### Fixed
+
+- On iPhone and iPad, the session list scrolls again when a swipe starts on a row.
+- On iPhone, opening a conversation no longer sometimes shows an empty screen until you scroll.
+- On Mac, the file panel can be dragged wider or narrower again at ordinary window widths.
+
 ## [0.1.7] - 2026-12-18
 
 ### Added
@@ -182,7 +207,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/powtick/cove/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/powtick/cove/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/powtick/cove/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/powtick/cove/compare/v0.1.4...v0.1.5
