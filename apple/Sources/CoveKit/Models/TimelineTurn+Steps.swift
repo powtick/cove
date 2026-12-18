@@ -47,7 +47,7 @@ public enum TurnBlock: Identifiable, Hashable, Sendable {
         return step.staysVisible
     }
 
-    /// Splits a run at each standalone step. A single tool call between two of them keeps its own row.
+    /// Splits a run at each standalone step: everything between two of them is one group, however short.
     public static func blocks(of steps: [TurnStep], lastItemID: String?) -> [TurnBlock] {
         var blocks: [TurnBlock] = []
         var pending: [TurnStep] = []
@@ -86,7 +86,7 @@ public struct ProcessGroup: Identifiable, Hashable, Sendable {
     }
 }
 
-/// A process group's line: how many calls of each kind and thoughts, and its latest step.
+/// A process group's line: how many calls of each kind and thoughts, and the step it leads with.
 public struct ProcessSummary: Hashable, Sendable {
     public enum Category: Hashable, Sendable {
         case read, edit, run, search, fetch, tool
@@ -114,7 +114,7 @@ public struct ProcessSummary: Hashable, Sendable {
         case unknown
     }
 
-    /// The latest step. `kind` is nil for thinking, whose `title` is empty.
+    /// The leading step: one still running, else the latest. `kind` is nil for thinking, whose `title` is empty.
     public struct Current: Hashable, Sendable {
         public let id: String
         public let kind: TimelineToolCall.Kind?

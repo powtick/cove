@@ -144,5 +144,5 @@ async def process_groups(browser, base):
 
 
 CASES = {
-    "D206": ("process groups: lazy rows, the running line leading with the latest step, failure shown only while latest, counts once the turn ends", process_groups),
+    "D206": ("process groups: lazy rows, the running line leading with the latest step or Thinking between steps with no Working row, inside the column, failure shown only while latest, counts once the turn ends", process_groups),
 }

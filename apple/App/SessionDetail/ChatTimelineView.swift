@@ -112,7 +112,9 @@ struct ChatTimelineView: View {
             } else if model.header.isWorking, !rows.endsWithFailure {
                 let liveTurn = model.turns.last(where: { $0.id == liveTurnID })
                 let inline = liveTurn?.hasInlineRunningWork == true
-                if model.header.isStarting || (model.isInterrupting && inline)
+                // A group line that leads with its running step stays the only live line, interrupting or not.
+                let groupLine = liveTurn?.endsInProcessGroup == true
+                if model.header.isStarting || (model.isInterrupting && inline && !groupLine)
                     || (!inline && liveTurn.flatMap(betweenSteps(in:)) == nil)
                 {
                     let activity = liveTurn?.activity

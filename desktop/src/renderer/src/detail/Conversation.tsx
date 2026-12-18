@@ -6,6 +6,7 @@ import "../styles/conversation.css";
 import { switchFailureText } from "../../../shared/switch-failure";
 import { live as hubLive } from "../data/live";
 import { useSwitchError } from "../data/outbox";
+import { endsInGroup } from "../data/process";
 import { historyActions, type SessionCaps } from "../data/timeline";
 import { useT } from "../i18n";
 import { Markdown } from "../md/Markdown";
@@ -23,7 +24,7 @@ import { Letter } from "./Peers";
 import type { GroupGap } from "./ProcessBlocks";
 import { turnKey } from "./reading";
 import { foldKeyOf } from "./ToolSteps";
-import { endsInGroup, entriesOf, SegmentView, segmentKey, segmentsOf } from "./TurnSegments";
+import { entriesOf, SegmentView, segmentKey, segmentsOf } from "./TurnSegments";
 import { WorkingLine } from "./WorkingLine";
 import { YourMessage } from "./YourMessage";
 
@@ -88,7 +89,7 @@ export function Conversation({
   const showWork = (live || work?.kind === "resuming_session") && online && work !== undefined && !transcript.startupBlocked && attention !== "needs_you" && attention !== "error";
   // Between two steps of a group the running turn's group line says so; a Working row below would flash in and out.
   const lastTurn = transcript.turns[last];
-  const workInGroup = showWork && work.kind !== "resuming_session" && lastTurn !== undefined && isLive(lastTurn, last) && endsInGroup(lastTurn);
+  const workInGroup = showWork && work.kind !== "resuming_session" && lastTurn !== undefined && isLive(lastTurn, last) && !lastTurn.stream && endsInGroup(entriesOf(lastTurn).at(-1));
   return (
     <div ref={history.column} className="flex flex-col gap-2 pt-3 pb-6">
       {history.marker}
