@@ -36,8 +36,8 @@ struct ProcessGroupTests {
             tool("t3"), note("c2"), tool("t4", .edit), note("c3"), thought("r3"),
         ]
         let blocks = TurnBlock.blocks(of: steps, lastItemID: "r3")
-        // Thinking joins a group whether or not it has text; a lone call keeps its own row.
-        #expect(blocks.map(\.id) == ["c1", "group-r1", "c2", "t4", "c3", "group-r3"])
+        // Everything between two commentaries is one group, a lone call or thought too: the line never changes shape.
+        #expect(blocks.map(\.id) == ["c1", "group-r1", "c2", "group-t4", "c3", "group-r3"])
 
         let first = try group(blocks[1])
         #expect(first.steps.map(\.id) == ["r1", "t1", "t2", "r2", "t3"])
@@ -82,6 +82,33 @@ struct ProcessGroupTests {
             try #require(TurnBlock.blocks(of: [thought("r"), tool("x", .execute)], lastItemID: "x").first))
         #expect(lone.summary.beforeCurrent == ProcessSummary.Tally([thought("r")]))
         #expect(line.summary.all.counts == [.init(category: .read, count: 2), .init(category: .run, count: 1)])
+    }
+
+    @Test func aCallStillRunningLeadsEvenAfterALaterParallelCallFinished() throws {
+        let steps = [tool("a"), tool("b", .execute, .running), tool("c")]
+        let line = try group(try #require(TurnBlock.blocks(of: steps, lastItemID: "c").first))
+        #expect(line.summary.current?.id == "b")
+        #expect(line.summary.beforeCurrent.counts == [.init(category: .read, count: 2)])
+    }
+
+    @Test func theRunningTurnEndsInAGroupOnlyWhenItsLatestItemJoinsOne() {
+        func turn(_ items: [TimelineItem]) -> TimelineTurn {
+            TimelineTurn(id: "t", status: .running, startedAtISO: "2026-12-18T00:00:00.000Z", items: items)
+        }
+        let call = TimelineToolCall(
+            id: "x", callID: "x", kind: .execute, title: "bun test", status: .completed,
+            startedAtISO: "2026-12-18T00:00:00.000Z", parts: [])
+        #expect(turn([.toolCall(call)]).endsInProcessGroup)
+        #expect(
+            turn([
+                .reasoning(id: "r", text: "", isSummary: false, durationMs: 10, isStreaming: false, startedAtISO: nil)
+            ])
+            .endsInProcessGroup)
+        #expect(!turn([.toolCall(call), .commentary(id: "c", text: "Next", isStreaming: false)]).endsInProcessGroup)
+        let asking = TimelineToolCall(
+            id: "y", callID: "y", kind: .other, title: "Ask", status: .pending,
+            startedAtISO: "2026-12-18T00:00:00.000Z", parts: [])
+        #expect(!turn([.toolCall(asking)]).endsInProcessGroup)
     }
 
     @Test func aFailedLatestStepCarriesItsReason() throws {

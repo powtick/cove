@@ -1,13 +1,16 @@
 import CoveKit
 import SwiftUI
 
-/// A process group's line (components §6 “Process group”). While the running turn's latest step in it is running, or
-/// has just failed, the line leads with that step, then counts what came before; otherwise it is only the counts.
+/// A process group's line (components §6 “Process group”). While the running turn is in it, the line leads with what
+/// happens now (the running step, the step that just failed, or the thinking between two steps), then counts the
+/// finished steps, which grow in place; otherwise it is only the counts.
 struct ProcessGroupRow: View {
     let summary: ProcessSummary
     let isCurrent: Bool
     /// The running turn's activity, which names what the running step works on.
     let activity: TurnActivity?
+    /// Set while the running turn sits between two steps: what the line leads with then (“Thinking”, “Interrupting”).
+    let betweenSteps: String?
     let isExpanded: Bool
     let onToggle: () -> Void
 
@@ -16,7 +19,7 @@ struct ProcessGroupRow: View {
             isCurrent && (current.isRunning || current.failure != nil) ? current : nil
         }
         let label = ProcessGroupLabel(
-            current: lead, activity: activity,
+            current: lead, gap: isCurrent && lead == nil ? betweenSteps : nil, activity: activity,
             counts: CoveCopy.processCounts(lead == nil ? summary.all : summary.beforeCurrent))
         StepRowButton(isExpanded: isExpanded, action: onToggle) { label }
     }
@@ -24,6 +27,7 @@ struct ProcessGroupRow: View {
 
 private struct ProcessGroupLabel: View {
     let current: ProcessSummary.Current?
+    let gap: String?
     let activity: TurnActivity?
     let counts: String
 
@@ -35,18 +39,31 @@ private struct ProcessGroupLabel: View {
                     .frame(width: CoveTheme.Size.icon)
                     .accessibilityHidden(true)
                 CurrentStepText(current: current, activity: activity)
-                    .layoutPriority(1)
                 if current.isRunning, current.failure == nil, let since = current.startedAtISO {
                     RunTimer(sinceISO: since)
                 }
-                if !counts.isEmpty {
-                    Text(verbatim: "· \(counts)")
-                        .foregroundStyle(CoveTheme.Colors.text3)
-                }
+                runningCounts
+            } else if let gap {
+                Image(systemName: "brain")
+                    .foregroundStyle(CoveTheme.Colors.text2)
+                    .frame(width: CoveTheme.Size.icon)
+                    .accessibilityHidden(true)
+                Text(verbatim: gap)
+                    .coveShimmer()
+                runningCounts
             } else {
                 Text(verbatim: CoveCopy.sentenceCase(counts))
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
+        }
+    }
+
+    /// The counts keep their place; what happens now gives way to them.
+    @ViewBuilder private var runningCounts: some View {
+        if !counts.isEmpty {
+            Text(verbatim: "· \(counts)")
+                .foregroundStyle(CoveTheme.Colors.text3)
+                .layoutPriority(1)
         }
     }
 }

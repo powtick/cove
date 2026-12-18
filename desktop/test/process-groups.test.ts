@@ -29,8 +29,8 @@ describe("process groups (components §6 Process group)", () => {
         thought("r3"),
       ]),
     );
-    // Thinking always joins a group, with or without text; a lone call keeps its own row.
-    expect(ids(blocks)).toEqual(["c1", "group:r1,t1,t2,r2,t3", "c2", "t4", "c3", "group:r3"]);
+    // Everything between two commentaries is one group, a lone call or thought too: the line never changes shape.
+    expect(ids(blocks)).toEqual(["c1", "group:r1,t1,t2,r2,t3", "c2", "group:t4", "c3", "group:r3"]);
     const first = group(blocks[1]);
     expect(first.summary.all).toEqual({
       counts: [
@@ -48,6 +48,12 @@ describe("process groups (components §6 Process group)", () => {
       ],
       thoughts: 2,
     });
+  });
+
+  test("a call still running leads its group even after a later parallel call finished", () => {
+    const summary = group(blocksOf(rows([tool("a", "read"), tool("b", "execute", { running: true }), tool("c", "read")]))[0]).summary;
+    expect(summary.current.id).toBe("b");
+    expect(summary.beforeCurrent).toEqual({ counts: [{ category: "read", n: 2 }], thoughts: 0 });
   });
 
   test("creations, background work and still-actionable calls stand alone and split groups", () => {

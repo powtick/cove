@@ -6,6 +6,9 @@ import UIKit
 struct ChatTurnView: View {
     let turn: TimelineTurn
     let isLive: Bool
+    /// Set while this running turn sits between two steps of its last process group: its line says so instead of the
+    /// Working row (`ProcessGroupRow.betweenSteps`).
+    var betweenSteps: String?
     /// Rewind and fork as the long-press menu offers them right now (nil when not offered).
     let onRewind: (() -> Void)?
     let onFork: (() -> Void)?
@@ -64,6 +67,7 @@ struct ChatTurnView: View {
                             turnID: turn.id,
                             blocks: blocks,
                             activity: turn.activity,
+                            betweenSteps: betweenSteps,
                             showsDuration: item.id == firstStepID,
                             isLive: live,
                             durationSeconds: turn.durationSeconds,

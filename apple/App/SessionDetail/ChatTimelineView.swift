@@ -58,6 +58,7 @@ struct ChatTimelineView: View {
         ChatTurnView(
             turn: turn,
             isLive: !turn.isTerminal,
+            betweenSteps: betweenSteps(in: turn),
             onRewind: rewindAction(turn.id),
             onFork: forkAction(turn.id),
             expandedTurns: $model.expandedTurns,
@@ -110,7 +111,10 @@ struct ChatTimelineView: View {
                 WorkingStatusRow(detail: String(localized: "Resuming session"), sinceISO: since.ISO8601Format())
             } else if model.header.isWorking, !rows.endsWithFailure {
                 let liveTurn = model.turns.last(where: { $0.id == liveTurnID })
-                if model.isInterrupting || model.header.isStarting || liveTurn?.hasInlineRunningWork != true {
+                let inline = liveTurn?.hasInlineRunningWork == true
+                if model.header.isStarting || (model.isInterrupting && inline)
+                    || (!inline && liveTurn.flatMap(betweenSteps(in:)) == nil)
+                {
                     let activity = liveTurn?.activity
                     WorkingStatusRow(
                         detail: progressLabel(activity),
@@ -318,6 +322,16 @@ struct ChatTimelineView: View {
         .onChange(of: model.turns.last) { previous, _ in
             if previous != nil && !followsLatest { hasNewOutput = true }
         }
+    }
+
+    /// Between two steps of a running turn whose latest item sits in a process group, that group's line says what
+    /// happens now (components §6 “Process group”): a Working row under it would come and go with every step.
+    private func betweenSteps(in turn: TimelineTurn) -> String? {
+        guard turn.id == liveTurnID, turn.endsInProcessGroup, !turn.hasInlineRunningWork, model.header.isWorking,
+            !model.header.isStarting, model.resumingSince == nil, !blocked, model.pendingCard == nil,
+            !model.header.startupBlocked
+        else { return nil }
+        return model.isInterrupting ? String(localized: "Interrupting") : String(localized: "Thinking")
     }
 
     private func progressLabel(_ activity: TurnActivity?) -> String? {
