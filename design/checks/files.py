@@ -39,6 +39,23 @@ async def desktop_link(browser, base):
         assert [op["path"] for op in ops if op["action"] == "fs/unwatch"] == [file["path"]]
 
 
+async def desktop_bare_name(browser, base):
+    # A bare file name in inline code (`verify.ts` in s03's reply) stays plain code with no link.
+    async with session(browser, base, sid="s03") as p:
+        code = p.locator("main code.md-code", has_text="verify.ts")
+        assert await code.count() == 1
+        assert await p.locator("main a.md-link", has_text="verify.ts").count() == 0
+        assert await p.locator('main [data-file="verify.ts"]').count() == 0
+    # Inline code with a folder (`src/export/csv.ts` in s04's reply) still links and opens the file.
+    async with session(browser, base, sid="s04") as p:
+        link = p.locator('main a.md-link[data-file="src/export/csv.ts"]')
+        assert await link.count() == 1
+        await link.click()
+        await p.locator(f"{PANEL} {EDITOR}").wait_for()
+        file = await p.evaluate("window.coveDebug.files().panels.s04.file")
+        assert file["path"].endswith("/src/export/csv.ts"), file["path"]
+
+
 async def desktop_tree(browser, base):
     async with session(browser, base) as p:
         await p.keyboard.press("Meta+Alt+KeyB")
@@ -301,4 +318,5 @@ CASES = {
     "D149": ("leaving while offline offers only Cancel and Don't Save, shortcuts writing nothing", file_saving.offline),
     "D150": ("over the byte limit the error shows only under the file header, and saving works once corrected", file_saving.oversize),
     "D151": ("leaving with an unresolved conflict offers no save, Cancel keeping the three ways to handle it", file_saving.conflicted_leave),
+    "D216": ("a bare file name in a reply renders as plain code with no link, while inline code with a folder still opens the file", desktop_bare_name),
 }
