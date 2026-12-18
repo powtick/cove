@@ -1,5 +1,5 @@
 import { Archive, ChevronRight, Ellipsis, Folder, GitBranch, GitFork, Pin, SquarePen } from "lucide-react";
-import { type MouseEvent, type ReactNode, useLayoutEffect, useRef } from "react";
+import { type MouseEvent, type ReactElement, type RefObject, useLayoutEffect, useRef } from "react";
 import { useT } from "../i18n";
 import { AgentMark, StatusMark } from "../marks/AgentMark";
 import { HardwareMark } from "../marks/HardwareMark";
@@ -32,6 +32,8 @@ export interface RowState {
   menu: boolean;
   /** One-column layout: touch sizes, no hover-only controls. */
   narrow: boolean;
+  /** Suppress row hover hints while the pointer is pressed, a drag is lifted, a menu is open, or a session is renaming. */
+  hintDisabled: boolean;
 }
 
 /** A selectable row: inset from the sidebar edge, rounded highlight. */
@@ -138,8 +140,24 @@ export function DeviceRow({ row, st }: { row: RowOf<"device">; st: RowState }) {
   );
 }
 
-/** Where a checkout is, on hover: what it is, its repository and branch, its domain and device, its path. */
-function PlaceHint({ kind, title, place, path, grow = true, children }: { kind: "main" | "worktree"; title: string; place: string; path: string; grow?: boolean; children: ReactNode }) {
+/** Where a checkout is, on hover anywhere on the row: anchored under the name, suppressed while dragging, renaming or in a menu. */
+function PlaceHint({
+  kind,
+  title,
+  place,
+  path,
+  anchor,
+  disabled,
+  children,
+}: {
+  kind: "main" | "worktree";
+  title: string;
+  place: string;
+  path: string;
+  anchor: RefObject<Element | null>;
+  disabled: boolean;
+  children: ReactElement<{ id?: string }>;
+}) {
   const t = useT();
   const hint = (
     <>
@@ -153,7 +171,7 @@ function PlaceHint({ kind, title, place, path, grow = true, children }: { kind: 
     </>
   );
   return (
-    <HoverHint delay={DELAY.hint} hint={hint} className={`flex min-w-0 items-center gap-1 ${grow ? "flex-1" : "shrink"}`}>
+    <HoverHint delay={DELAY.hint} hint={hint} anchor={anchor} disabled={disabled}>
       {children}
     </HoverHint>
   );
@@ -207,6 +225,7 @@ function usePlace(machine: { domain: string; name: string }) {
  */
 export function GroupRow({ row, st, path, onNew }: { row: RowOf<"group">; st: RowState; path: string; onNew: () => void }) {
   const t = useT();
+  const nameRef = useRef<HTMLSpanElement>(null);
   const { group, repo } = row;
   const place = usePlace(group.machine);
   const reachable = useStore((s) => connectionOf(s.snap, group.machine.id) === "online");
@@ -215,33 +234,35 @@ export function GroupRow({ row, st, path, onNew }: { row: RowOf<"group">; st: Ro
   const title = repo.mainBranch ? `${group.repo} · ${repo.mainBranch}` : group.repo;
   const offline = reachable ? "" : ` · ${t("devices.offline")}`;
   return (
-    // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
-    <div
-      {...attrs(row, st)}
-      data-project-header=""
-      data-pinned={row.underPins ? "" : undefined}
-      role="treeitem"
-      aria-level={row.underPins ? 2 : 3}
-      aria-expanded={foldable ? row.expanded : undefined}
-      aria-selected="false"
-      aria-label={t("a11y.detail", { name: title, detail: place })}
-      className={rowClass(st, "text-base font-medium text-text", false)}
-    >
-      <span className="w-indent shrink-0" aria-hidden="true" />
-      {foldable ? <Chevron open={row.expanded} /> : <span className="w-icon shrink-0" aria-hidden="true" />}
-      <PlaceHint kind="main" title={title} place={place + offline} path={path} grow={false}>
-        <Icon icon={Folder} className="text-text2" />
-        <MiddleText text={group.repo} keep={6} className={`min-w-0 ${row.underPins ? "max-w-3/5 shrink-0" : "shrink"}`} tooltip={false} />
-        {repo.mainBranch && <span className="min-w-0 shrink-4 truncate text-caption font-normal text-text3">· {repo.mainBranch}</span>}
-      </PlaceHint>
-      {/* The end takes only the room the name and branch leave, so a pin's place gives way first (components §1). */}
-      <span className={`flex min-w-0 flex-1 items-center justify-end gap-1 ${hover ? "group-hover/row:hidden" : ""}`}>
-        {row.underPins && <span className="min-w-0 truncate text-caption font-normal text-text3">{place}</span>}
-        <Lead lead={row.lead} />
-      </span>
-      {hover && <span className="hidden flex-1 group-hover/row:block" />}
-      {hover && <HoverActions onNew={reachable ? onNew : undefined} />}
-    </div>
+    <PlaceHint kind="main" title={title} place={place + offline} path={path} anchor={nameRef} disabled={st.hintDisabled}>
+      {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
+      <div
+        {...attrs(row, st)}
+        data-project-header=""
+        data-pinned={row.underPins ? "" : undefined}
+        role="treeitem"
+        aria-level={row.underPins ? 2 : 3}
+        aria-expanded={foldable ? row.expanded : undefined}
+        aria-selected="false"
+        aria-label={t("a11y.detail", { name: title, detail: place })}
+        className={rowClass(st, "text-base font-medium text-text", false)}
+      >
+        <span className="w-indent shrink-0" aria-hidden="true" />
+        {foldable ? <Chevron open={row.expanded} /> : <span className="w-icon shrink-0" aria-hidden="true" />}
+        <span ref={nameRef} className="flex min-w-0 shrink items-center gap-1">
+          <Icon icon={Folder} className="text-text2" />
+          <MiddleText text={group.repo} keep={6} className={`min-w-0 ${row.underPins ? "max-w-3/5 shrink-0" : "shrink"}`} tooltip={false} />
+          {repo.mainBranch && <span className="min-w-0 shrink-4 truncate text-caption font-normal text-text3">· {repo.mainBranch}</span>}
+        </span>
+        {/* The end takes only the room the name and branch leave, so a pin's place gives way first (components §1). */}
+        <span className={`flex min-w-0 flex-1 items-center justify-end gap-1 ${hover ? "group-hover/row:hidden" : ""}`}>
+          {row.underPins && <span className="min-w-0 truncate text-caption font-normal text-text3">{place}</span>}
+          <Lead lead={row.lead} />
+        </span>
+        {hover && <span className="hidden flex-1 group-hover/row:block" />}
+        {hover && <HoverActions onNew={reachable ? onNew : undefined} />}
+      </div>
+    </PlaceHint>
   );
 }
 
@@ -251,22 +272,39 @@ export function GroupRow({ row, st, path, onNew }: { row: RowOf<"group">; st: Ro
  */
 export function BranchRow({ row, st, onNew }: { row: RowOf<"branch">; st: RowState; onNew: () => void }) {
   const t = useT();
+  const nameRef = useRef<HTMLSpanElement>(null);
   const { branch, group } = row;
   const place = usePlace(group.machine);
   const reachable = useStore((s) => connectionOf(s.snap, group.machine.id) === "online");
   const name = branch.worktree.branch;
   const hover = !st.narrow;
   return (
-    // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
-    <div {...attrs(row, st)} role="treeitem" aria-level={row.repo.pinned ? 3 : 4} aria-selected="false" aria-label={`${group.repo} · ${name}`} className={rowClass(st, "text-small text-text2", false)}>
-      <span className="w-indent shrink-0" aria-hidden="true" />
-      <span className="w-icon shrink-0" aria-hidden="true" />
-      <PlaceHint kind={row.primary ? "main" : "worktree"} title={`${group.repo} · ${name}`} place={reachable ? place : `${place} · ${t("devices.offline")}`} path={branch.worktree.path}>
-        <Icon icon={row.primary ? GitBranch : GitFork} className="text-text3" />
-        <MiddleText text={name} className="min-w-0 flex-1" tooltip={false} />
-      </PlaceHint>
-      {hover && <HoverActions onNew={reachable ? onNew : undefined} />}
-    </div>
+    <PlaceHint
+      kind={row.primary ? "main" : "worktree"}
+      title={`${group.repo} · ${name}`}
+      place={reachable ? place : `${place} · ${t("devices.offline")}`}
+      path={branch.worktree.path}
+      anchor={nameRef}
+      disabled={st.hintDisabled}
+    >
+      {/* biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it. */}
+      <div
+        {...attrs(row, st)}
+        role="treeitem"
+        aria-level={row.repo.pinned ? 3 : 4}
+        aria-selected="false"
+        aria-label={`${group.repo} · ${name}`}
+        className={rowClass(st, "text-small text-text2", false)}
+      >
+        <span className="w-indent shrink-0" aria-hidden="true" />
+        <span className="w-icon shrink-0" aria-hidden="true" />
+        <span ref={nameRef} className="flex min-w-0 flex-1 items-center gap-1">
+          <Icon icon={row.primary ? GitBranch : GitFork} className="text-text3" />
+          <MiddleText text={name} className="min-w-0 flex-1" tooltip={false} />
+        </span>
+        {hover && <HoverActions onNew={reachable ? onNew : undefined} />}
+      </div>
+    </PlaceHint>
   );
 }
 

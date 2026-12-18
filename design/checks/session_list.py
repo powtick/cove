@@ -2,7 +2,9 @@
 
 import json
 
-from harness import ROOT, ST, open_desktop, still
+from harness import ROOT, ST, freeze_clock, open_desktop, still
+
+HINT_MS = json.loads((ROOT / "design/tokens/tokens.json").read_text())["delay"]["hint"]
 
 FAST = f"{json.loads((ROOT / 'design/tokens/tokens.json').read_text())['duration']['fast'] / 1000:g}s"
 STORE = "cove.navigation.v1"
@@ -537,11 +539,111 @@ async def menus(browser, base):
     repo = row(pg, "g:mbp/harbor")
     await repo.hover()
     assert await repo.locator("[data-row-actions] button").evaluate_all("bs => bs.map((b) => b.ariaLabel)") == ["更多", "新会话"]
-    await repo.locator(".lucide-folder").hover()
+
+    # Whole-row hover hint: fires after delay.hint from a point away from the name, stays anchored under the name,
+    # and never fires while a drag is armed or lifted, while a menu is open, or while renaming.
+    await pg.mouse.move(700, 300)
+    await still(pg)
+    await freeze_clock(pg)
     hint = pg.locator("[data-place-hint]")
-    await hint.wait_for()
+
+    async def rest(x, y):
+        await pg.mouse.move(x, y, steps=2)
+        await pg.clock.run_for(HINT_MS - 1)
+        assert await hint.count() == 0, "hint appeared before delay.hint"
+        await pg.clock.run_for(1)
+        await hint.wait_for()
+
+    rbox = await repo.bounding_box()
+    folder = await repo.locator(".lucide-folder").bounding_box()
+    # A point in the empty space right of "harbor · main", outside the name span.
+    far_x = rbox["x"] + rbox["width"] - 70
+    name_right = await repo.evaluate("""(el) => {
+        const s = el.querySelector('.lucide-folder').parentElement;
+        return s.getBoundingClientRect().right;
+    }""")
+    assert far_x > name_right + 4, (far_x, name_right)
+    ry = rbox["y"] + rbox["height"] / 2
+    await rest(far_x, ry)
     said = (await hint.inner_text()).split("\n")
     assert said[:3] == ["主工作目录", "harbor · main", "工坊 · MacBook Pro"] and said[3].startswith("~/"), said
+    hbox = await hint.bounding_box()
+    assert abs(hbox["x"] - folder["x"]) <= 4 and hbox["y"] >= folder["y"], (hbox, folder)
+
+    # Drag armed (pressed, moved under threshold) closes and suppresses the hint; lifted suppresses it too.
+    await pg.mouse.down()
+    await pg.mouse.move(far_x, ry + 2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while a drag is armed"
+    await pg.mouse.move(far_x, ry + 8)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while a drag is lifted"
+    await pg.keyboard.press("Escape")
+    await pg.mouse.up()
+    await pg.mouse.move(700, 300)
+    await pg.clock.run_for(32)
+
+    # Pressing a row that cannot move (sole repo on mini) or a row's ✎ button and holding past delay.hint also suppresses the hint.
+    solo = row(pg, "g:mini/harbor")
+    sbox = await solo.bounding_box()
+    sx, sy = sbox["x"] + sbox["width"] - 70, sbox["y"] + sbox["height"] / 2
+    await pg.mouse.move(sx, sy, steps=2)
+    await pg.mouse.down()
+    await pg.mouse.move(sx, sy + 2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while pressing a non-draggable row"
+    await pg.mouse.move(700, 300)
+    await pg.mouse.up()
+    await pg.clock.run_for(32)
+
+    await pg.mouse.move(far_x, ry, steps=2)
+    pen = await repo.get_by_role("button", name="新会话").bounding_box()
+    px, py = pen["x"] + pen["width"] / 2, pen["y"] + pen["height"] / 2
+    await pg.mouse.move(px, py, steps=2)
+    await pg.mouse.down()
+    await pg.mouse.move(px, py + 2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while pressing the row's New Session button"
+    await pg.mouse.move(700, 300)
+    await pg.mouse.up()
+    await pg.clock.run_for(32)
+
+    # Open menu suppresses the hint on other rows too.
+    await repo.click(button="right")
+    await pg.clock.run_for(32)
+    await pg.get_by_role("menu").wait_for()
+    lantern = row(pg, "g:mbp/lantern")
+    lbox = await lantern.bounding_box()
+    await pg.mouse.move(lbox["x"] + lbox["width"] - 70, lbox["y"] + lbox["height"] / 2, steps=2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while a menu is open"
+    await pg.keyboard.press("Escape")
+    await pg.clock.run_for(200)
+    await pg.get_by_role("menu").wait_for(state="detached")
+    await pg.mouse.move(700, 300)
+    await pg.clock.run_for(32)
+
+    # Renaming a session suppresses the hint.
+    await pg.evaluate(f"{ST}.startRename('s05')")
+    await pg.clock.run_for(32)
+    await pg.mouse.move(far_x, ry, steps=2)
+    await pg.clock.run_for(HINT_MS + 100)
+    assert await hint.count() == 0, "hint must not open while renaming"
+    await pg.evaluate(f"{ST}.cancelRename()")
+    await pg.mouse.move(700, 300)
+    await pg.clock.run_for(32)
+
+    # Worktree row: resting on its left side (away from the branch icon/name) shows the worktree hint anchored under the name.
+    branch = row(pg, "b:mbp/lantern/feat/plugin-api")
+    bbox = await branch.bounding_box()
+    fork = await branch.locator(".lucide-git-fork").bounding_box()
+    left_x = bbox["x"] + 8
+    assert left_x < fork["x"] - 4, (left_x, fork)
+    await rest(left_x, bbox["y"] + bbox["height"] / 2)
+    bsaid = (await hint.inner_text()).split("\n")
+    assert bsaid[:3] == ["工作树", "lantern · feat/plugin-api", "工坊 · MacBook Pro"] and bsaid[3].startswith("~/"), bsaid
+    bhbox = await hint.bounding_box()
+    assert abs(bhbox["x"] - fork["x"]) <= 4 and bhbox["y"] >= fork["y"], (bhbox, fork)
     assert not pg.errors, pg.errors
     await pg.close()
 
