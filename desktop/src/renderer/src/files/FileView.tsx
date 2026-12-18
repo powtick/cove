@@ -1,14 +1,15 @@
 import { ChevronLeft, CircleAlert, CodeXml, File, Lock, X } from "lucide-react";
 import { useMemo } from "react";
 import { useT } from "../i18n";
-import { LightsSpacer } from "../nav/lights";
 import { fileKind, gitStatus, nameOf, type Session } from "../shared";
 import { Button } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
 import { Presence } from "../ui/Presence";
+import { setEnlarged } from "./enlarge";
 import { OpenActions } from "./OpenActions";
+import { Decoration, EnlargeButton, PanelBar } from "./PanelFrame";
 import type { FileProblem } from "./panels";
 import { closeFile, closePanel, handOffFailed, isDirty, leave, type Opened, overwriteFile, reloadFile, saveCopy, saveFile, setView, stageFile, useFiles } from "./store";
 import { GIT_TONE } from "./Tree";
@@ -26,13 +27,13 @@ export function FileAlert({ problem }: { problem: FileProblem }) {
 
 /*
  * One file (files.md §2, second level): ‹ back to the tree, its name (middle-truncated) and git's letter, a lock when it
- * can only be read (outside the home, over 1 MB), × at the end; × holds a dot while there are unsaved changes
- * (as a macOS document window) and turns back into × under the pointer. A save refused because the file
- * changed elsewhere puts one line under the bar with three ways out. A file with a rendered view (Markdown, a table,
- * JSON, an SVG) has “Source” in the bar to switch to its text and back (files.md §7), and every file has the open
- * actions: Quick Look, Open in another app, Download (files.md §8).
+ * can only be read (outside the home, over 1 MB), docked “Enlarge Preview” (files.md §1), × at the end; × holds a dot
+ * while there are unsaved changes (as a macOS document window) and turns back into × under the pointer. A save refused
+ * because the file changed elsewhere puts one line under the bar with three ways out. A file with a rendered view
+ * (Markdown, a table, JSON, an SVG) has “Source” in the bar to switch to its text and back (files.md §7), and every file
+ * has the open actions: Quick Look, Open in another app, Download (files.md §8).
  */
-export function FileView({ session, file, docked, offline }: { session: Session; file: Opened; docked: boolean; offline: boolean }) {
+export function FileView({ session, file, docked, enlarged, offline }: { session: Session; file: Opened; docked: boolean; enlarged: boolean; offline: boolean }) {
   const t = useT();
   const id = session.id;
   const disk = useFiles((s) => s.disks[session.machine]);
@@ -49,10 +50,11 @@ export function FileView({ session, file, docked, offline }: { session: Session;
   const error = file.saveError && <FileAlert problem={file.saveError} />;
   return (
     <>
-      <header className={`flex h-bar shrink-0 items-center gap-tight px-2 ${docked ? "" : "drag"}`}>
-        {!docked && <LightsSpacer />}
+      <PanelBar docked={docked} enlarged={enlarged}>
         <IconButton icon={ChevronLeft} label={t("files.backToTree")} onClick={() => closeFile(id)} />
-        <Icon icon={File} className="shrink-0 text-text3" />
+        <Decoration>
+          <Icon icon={File} className="shrink-0 text-text3" />
+        </Decoration>
         <span className={`flex min-w-0 text-small font-semibold ${git ? GIT_TONE[git] : "text-text"}`} data-file-name="">
           <MiddleText text={name} />
         </span>
@@ -67,8 +69,9 @@ export function FileView({ session, file, docked, offline }: { session: Session;
         <span className="contents" inert={offline}>
           <OpenActions target={target} onFailed={(failed) => handOffFailed(id, file.path, failed)} />
         </span>
+        {docked && <EnlargeButton enlarged={enlarged} onClick={() => setEnlarged(id, !enlarged)} />}
         <CloseButton dirty={dirty} onClick={() => leave(id, () => closePanel(id))} />
-      </header>
+      </PanelBar>
       {file.unknown ? (
         <div role="status" className="flex shrink-0 flex-wrap items-center gap-1 border-b border-hair px-2 pb-1 text-small text-text2" inert={offline || file.saving}>
           <span className="min-w-0 flex-1">{error}</span>

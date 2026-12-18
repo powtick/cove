@@ -8,6 +8,7 @@ import { useInterrupting } from "../data/interrupts";
 import { live as hubLive } from "../data/live";
 import { readOlder, retrySessionFeed, useHasOlder, useSessionFeed, useTimeline } from "../data/page";
 import { AttachmentPage } from "../files/AttachmentPage";
+import { enlargedOf } from "../files/enlarge";
 import { FilePanel } from "../files/FilePanel";
 import { useT } from "../i18n";
 import { type Attention, attentionOf, canRestoreFiles, type Session } from "../shared";
@@ -99,7 +100,7 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
   const [keepTerminal, setKeepTerminal] = useState(terminal);
   if (terminal && !keepTerminal) setKeepTerminal(true);
   const card = live && online && !preview && (timeline || attention === "needs_you") ? transcript.pending : undefined;
-  const { panel, page, mainCard } = chatLayout({ session, files, reader: terminal ? null : reader, card, transcript, online, timeline, work, wide, room });
+  const { panel, page, mainCard, enlarged, under } = chatLayout({ session, files, reader: terminal ? null : reader, card, transcript, online, timeline, work, wide, room });
   if (page)
     return (
       <div className="relative flex min-h-0 flex-1">
@@ -109,11 +110,11 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
     );
   return (
     <div className="relative flex min-h-0 flex-1">
-      <div className="relative flex min-h-0 min-w-0 flex-1">
+      <div className={`relative flex min-h-0 min-w-0 flex-1 ${under.faces.className}`} inert={under.faces.inert}>
         {keepTerminal && <TerminalFace session={session} shown={terminal} />}
         <div ref={chat} inert={terminal} className={`absolute inset-0 flex min-h-0 ${terminal ? "invisible" : ""}`}>
           {/* The column runs on under the title bar (its scrolled state blurs what passes under it). */}
-          <div className="@container -mt-bar flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className={`@container -mt-bar flex min-h-0 min-w-0 flex-1 flex-col ${under.chat.className}`} inert={under.chat.inert}>
             <div ref={scroll.ref} tabIndex={-1} className="conversation-scroll outline-none min-h-0 flex-1 overflow-y-auto pt-bar" data-scroll="conversation">
               <div className="conversation-column">
                 {showFailure && <FeedNotice phase="failed" />}
@@ -145,7 +146,7 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
           {reader?.kind === "plan" && !files && <Reader reader={reader} transcript={transcript} docked room={room} />}
         </div>
       </div>
-      {files && <FilePanel session={session} panel={files} docked room={room} offline={!online} />}
+      {files && <FilePanel session={session} panel={files} docked enlarged={enlarged} room={room} offline={!online} />}
     </div>
   );
 }
@@ -370,8 +371,13 @@ function PreviewBar({ preview, session, transcript }: { preview: Preview; sessio
   );
 }
 
+/** What an enlarged panel covers: kept exactly as it was (no reflow, no remount), but neither seen nor reached. */
+const covered = (on: boolean) => ({ className: on ? "invisible" : "", inert: on });
+
 function chatLayout(props: Parameters<typeof fullPage>[0] & { work: Work | undefined; wide: boolean; room: number }) {
   const { session, files, reader, work, wide, room, card } = props;
+  // Enlarged (files.md §1), the file panel covers both faces and an attachment the conversation beside it.
+  const enlarged = enlargedOf(wide, files, reader);
   const agent = reader?.kind === "agent" && !files ? work?.byId.get(reader.agent) : undefined;
   const panel = agent?.group === "agent" && work && (
     <AgentPanel
@@ -387,6 +393,12 @@ function chatLayout(props: Parameters<typeof fullPage>[0] & { work: Work | undef
   );
   // An attachment's file page takes the panel's place the same way (files.md §8).
   const attachment = reader?.kind === "attachment" && !files ? reader.attachment : undefined;
-  const page = panel || (attachment && <AttachmentPage key={`${attachment.hubId ?? ""}/${attachment.ref ?? attachment.name}`} file={attachment} docked={wide} room={room} />);
-  return { panel: page, page: !wide && (page || fullPage(props)), mainCard: agent?.request ? undefined : card };
+  const page = panel || (attachment && <AttachmentPage key={`${attachment.hubId ?? ""}/${attachment.ref ?? attachment.name}`} file={attachment} docked={wide} enlarged={enlarged} room={room} />);
+  return {
+    panel: page,
+    page: !wide && (page || fullPage(props)),
+    mainCard: agent?.request ? undefined : card,
+    enlarged,
+    under: { faces: covered(enlarged && !!files), chat: covered(enlarged) },
+  };
 }

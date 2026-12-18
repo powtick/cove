@@ -7,19 +7,17 @@ const WIDTH_KEY = "cove.desktop.panelWidth";
 
 function savedWidth(): number {
   const n = Number(globalThis.localStorage?.getItem(WIDTH_KEY));
-  return Number.isFinite(n) && n >= SIZE.reader && n <= SIZE["reader-max"] ? n : SIZE.reader;
+  return Number.isFinite(n) && n >= SIZE["reader-min"] && n <= SIZE["reader-max"] ? n : SIZE.reader;
 }
 
 const useWidth = create<number>()(savedWidth);
 
-/** The widest the right panel gets in a detail area `room` wide: at least `reader`, up to `reader-max` while keeping `content-min` for the conversation. */
-const panelMax = (room: number) => Math.max(SIZE.reader, Math.min(SIZE["reader-max"], room - SIZE["content-min"]));
+/** The widest the right panel gets in a detail area `room` wide: up to `reader-max` while the conversation keeps `content-drag-min`. */
+const panelMax = (room: number) => Math.max(SIZE["reader-min"], Math.min(SIZE["reader-max"], room - SIZE["content-drag-min"]));
 
-/** The panel's width, dragged or reset: between `reader` and `panelMax`. */
-function setWidth(width: number, room: number) {
-  const w = Math.round(Math.min(panelMax(room), Math.max(SIZE.reader, width)));
-  useWidth.setState(w, true);
-  globalThis.localStorage?.setItem(WIDTH_KEY, String(w));
+function remember(width: number) {
+  useWidth.setState(width, true);
+  globalThis.localStorage?.setItem(WIDTH_KEY, String(width));
 }
 
 /** The right panel's width in a detail area `room` wide (0: not measured yet): what was dragged, as far as it fits. */
@@ -28,9 +26,18 @@ export function usePanelWidth(room: number): number {
   return room ? Math.min(width, panelMax(room)) : width;
 }
 
-/** The right panel's left edge, the plan reader's too: dragged between `reader` and `panelMax`, double-click for `reader`. */
+/**
+ * The right panel's left edge (files, plan, Agent details): dragged between `reader-min` and `panelMax`, double-click
+ * for `reader`. A drag that leaves the width where it is (pressed against a limit) keeps the remembered width, so a
+ * width dragged in a wider window comes back there.
+ */
 export function PanelEdge({ room }: { room: number }) {
   const t = useT();
   const width = usePanelWidth(room);
-  return <ResizeHandle label={t("files.resize")} side="left" width={width} min={SIZE.reader} max={panelMax(room)} reset={SIZE.reader} onWidth={(w) => setWidth(w, room)} />;
+  const max = panelMax(room);
+  const drag = (w: number) => {
+    const next = Math.round(Math.min(max, Math.max(SIZE["reader-min"], w)));
+    if (next !== width) remember(next);
+  };
+  return <ResizeHandle label={t("files.resize")} side="left" width={width} min={SIZE["reader-min"]} max={max} reset={SIZE.reader} onWidth={drag} onReset={() => remember(SIZE.reader)} />;
 }

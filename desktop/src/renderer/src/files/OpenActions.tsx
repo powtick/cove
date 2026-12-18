@@ -1,4 +1,5 @@
 import { ChevronDown, Download, Eye, SquareArrowOutUpRight } from "lucide-react";
+import { use } from "react";
 import type { AppChoice, FileApps } from "../../../shared/bridge";
 import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
@@ -7,6 +8,7 @@ import { mayOpen } from "../shared";
 import { DropMenu, MenuGroup, MenuItem } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { cancelHandOff, canQuickLook, type HandOffTarget, handOff, type Transfer, useFileApps, useTransfer } from "./handoff";
+import { CompactBar } from "./PanelFrame";
 import type { FileProblem } from "./panels";
 
 /*
@@ -89,11 +91,14 @@ export function OpenActions({ target, download = true, onFailed }: { target: Han
  */
 function OpenButton({ name, apps, onOpen }: { name: string; apps: FileApps; onOpen: (app: string | null) => void }) {
   const t = useT();
+  // In a compact bar an icon says it alone; the words stay for the screen reader.
+  const compact = use(CompactBar);
+  const open = <span className={compact ? "sr-only" : undefined}>{t("files.open")}</span>;
   if (!mayOpen(name))
     return (
       <span className={`${OUTLINE} gap-tight px-1 opacity-40`} title={t("files.notOpened")} data-open="off">
         <AppIcon app={apps.default} />
-        {t("files.open")}
+        {open}
       </span>
     );
   const menu = (
@@ -114,18 +119,24 @@ function OpenButton({ name, apps, onOpen }: { name: string; apps: FileApps; onOp
     return (
       <button type="button" onClick={() => onOpen(null)} className={`${OUTLINE} ${FOCUS} gap-tight px-1 hover:bg-fill`} data-open="unknown">
         <AppIcon app={null} />
-        {t("files.open")}
+        {open}
       </button>
     );
   if (!apps.default)
     return (
-      <DropMenu label={t("files.openWithMore")} align="end" className={`${OUTLINE} gap-tight px-1 hover:bg-fill`} trigger={<span data-open="choose">{t("files.openWithMore")}</span>} menu={menu} />
+      <DropMenu
+        label={t("files.openWithMore")}
+        align="end"
+        className={`${OUTLINE} gap-tight px-1 hover:bg-fill`}
+        trigger={<span data-open="choose">{compact ? <AppIcon app={null} /> : t("files.openWithMore")}</span>}
+        menu={menu}
+      />
     );
   return (
     <span className={OUTLINE} data-open="default">
       <button type="button" title={apps.default.name} onClick={() => onOpen(null)} className={`flex h-full items-center gap-tight rounded-l-item pr-1 pl-1 hover:bg-fill ${FOCUS}`}>
         <AppIcon app={apps.default} />
-        {t("files.open")}
+        {open}
       </button>
       <span aria-hidden className="h-3 w-px shrink-0 bg-hair" />
       <DropMenu

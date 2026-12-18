@@ -5,7 +5,6 @@ import type { Attachment } from "../conversation";
 import { useT } from "../i18n";
 import { type FileLinks, LinksContext } from "../md/FileLink";
 import { Markdown } from "../md/Markdown";
-import { LightsSpacer } from "../nav/lights";
 import { bridge } from "../platform/electron";
 import { FILE_LIMITS, type FileKind, fileKind, hasSource, type Language } from "../shared";
 import { useStore } from "../store";
@@ -14,10 +13,11 @@ import { fileSize } from "../ui/file-size";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
-import { PanelEdge, usePanelWidth } from "../ui/PanelEdge";
 import { Editor } from "./Editor";
+import { setAttachmentEnlarged } from "./enlarge";
 import { type HandOffTarget, useFileApps } from "./handoff";
 import { OpenActions } from "./OpenActions";
+import { Decoration, EnlargeButton, PanelBar, PanelFrame } from "./PanelFrame";
 import type { Opened } from "./panels";
 import { Diagram } from "./views/Diagram";
 import { HtmlView } from "./views/HtmlView";
@@ -87,10 +87,9 @@ const NO_FOLDER: FileLinks = {
   picture: async () => null,
 };
 
-export function AttachmentPage({ file, docked, room = 0 }: { file: Attachment; docked: boolean; room?: number }) {
+export function AttachmentPage({ file, docked, enlarged = false, room = 0 }: { file: Attachment; docked: boolean; enlarged?: boolean; room?: number }) {
   const t = useT();
   const close = useStore((s) => s.closeReader);
-  const width = usePanelWidth(room);
   const [attempt, setAttempt] = useState(0);
   const loaded = useAttachment(file, attempt);
   const text = loaded && "text" in loaded ? loaded.text : null;
@@ -107,26 +106,24 @@ export function AttachmentPage({ file, docked, room = 0 }: { file: Attachment; d
     [file.name, file.size, file.hubId, file.ref],
   );
   return (
-    <section
-      aria-label={file.name}
-      style={docked ? { width } : undefined}
-      className={`relative flex min-h-0 min-w-0 flex-col ${docked ? "shrink-0 border-l border-hair bg-win" : "flex-1"}`}
-      data-attachment-page=""
-    >
-      {docked && <PanelEdge room={room} />}
-      <header className={`flex h-bar shrink-0 items-center gap-tight px-2 ${docked ? "" : "drag"}`}>
-        {!docked && <LightsSpacer />}
+    <PanelFrame label={file.name} kind="attachment" docked={docked} enlarged={enlarged} room={room}>
+      <PanelBar docked={docked} enlarged={enlarged}>
         {!docked && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={close} />}
-        <Icon icon={File} className="shrink-0 text-text3" />
+        <Decoration>
+          <Icon icon={File} className="shrink-0 text-text3" />
+        </Decoration>
         <span className="flex min-w-0 text-small font-semibold text-text" data-file-name="">
           <MiddleText text={file.name} />
         </span>
-        <span className="shrink-0 text-caption text-text3">{t("files.attachment")}</span>
+        <Decoration>
+          <span className="shrink-0 text-caption text-text3">{t("files.attachment")}</span>
+        </Decoration>
         <span className="flex-1" />
         {preview && <IconButton icon={CodeXml} label={t("files.source")} pressed={mode === "source"} onClick={() => setMode(mode === "source" ? "preview" : "source")} />}
         <OpenActions target={target} />
+        {docked && <EnlargeButton enlarged={enlarged} onClick={() => setAttachmentEnlarged(!enlarged)} />}
         {docked && <IconButton icon={X} label={t("a11y.close")} onClick={close} />}
-      </header>
+      </PanelBar>
       {loaded && "failed" in loaded ? (
         <div role="status" className="flex shrink-0 items-center gap-1 border-b border-hair px-2 pb-1 text-small text-text2">
           <span className="min-w-0 flex-1">{t("errors.attachment")}</span>
@@ -137,7 +134,7 @@ export function AttachmentPage({ file, docked, room = 0 }: { file: Attachment; d
       ) : (
         loaded && <AttachmentBody file={file} target={target} loaded={loaded} kind={kind} mode={preview ? mode : "source"} onSource={() => setMode("source")} />
       )}
-    </section>
+    </PanelFrame>
   );
 }
 

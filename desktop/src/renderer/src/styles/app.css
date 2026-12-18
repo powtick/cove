@@ -812,6 +812,33 @@ main[data-scrolled] > .title-bar {
   background: var(--color-ring);
 }
 
+/* While an edge is dragged the resize cursor stays wherever the pointer goes, and a frame (an HTML or PDF
+   preview) under it lets the drag go on over it instead of taking the pointer. Held by the handle itself, so
+   a handle that goes away mid-drag takes it along. */
+:root:has(.resize-handle[data-dragging]),
+:root:has(.resize-handle[data-dragging]) * {
+  cursor: col-resize;
+}
+
+:root:has(.resize-handle[data-dragging]) iframe {
+  pointer-events: none;
+}
+
+/* The file panel or an attachment enlarged (files.md §1) covers the whole window. The rest stays where it is,
+   out of sight and out of reach (nothing hidden takes a click, the focus or a screen reader), and the window
+   is what the panel is placed in. */
+.app-frame:has([data-enlarged]) {
+  contain: layout;
+}
+
+.app-frame:has([data-enlarged]) > * {
+  visibility: hidden;
+}
+
+[data-enlarged] {
+  visibility: visible;
+}
+
 /* Agent mark: the agent's logo, never carrying state (that is at the row's end, foundations §Icons and marks). A seen
    session's logo, and one whose machine or hub is out of reach, fades in its own colors. */
 .mark {

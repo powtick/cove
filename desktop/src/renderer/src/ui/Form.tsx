@@ -260,11 +260,13 @@ export function Stop({
   const cancel = useRef(onCancel);
   cancel.current = onCancel;
   useEffect(() => {
+    // Covered (inert under an enlarged panel, files.md §1) it is out of reach: it takes neither a click elsewhere nor Esc.
+    const covered = () => !ref.current || ref.current.closest("[inert]") !== null;
     const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) cancel.current();
+      if (!covered() && !ref.current?.contains(e.target as Node)) cancel.current();
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !covered()) {
         e.preventDefault();
         cancel.current();
       }

@@ -89,7 +89,8 @@ async def desktop_plan(browser, base):
         assert (await p.locator("section:has(article)").last.bounding_box())["width"] == width
         await open_tree(p)
         assert await p.evaluate(ST + ".reader") is None and not await p.locator("section article").count()
-        for frame, expected in [(1470, 470), (1440, 440), (1439, 1123), (1640, width)]:
+        # The dragged width holds at ordinary Mac widths (the conversation keeps `content-drag-min`); below docking it is the page.
+        for frame, expected in [(1470, width), (1440, width), (1439, 1123), (1640, width)]:
             await p.set_viewport_size({"width": frame, "height": 800})
             await still(p)
             actual = (await p.locator(PANEL).bounding_box())["width"]

@@ -99,7 +99,10 @@ if (typeof window !== "undefined")
     if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [data-confirm]')) return;
     const field = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
     const latest = [...transfers.values()].reverse().find((t) => !t.cancelled);
-    if (!field && latest) cancelHandOff(latest.task);
+    if (field || !latest) return;
+    // Taken: nothing further out (an enlarged panel, Back) answers the same Esc.
+    e.preventDefault();
+    cancelHandOff(latest.task);
   });
 
 /**

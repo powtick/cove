@@ -131,7 +131,7 @@ function unwatchFolders(id: string, panel: Panel) {
 export function closePanel(id: string) {
   const p = panelOf(id);
   if (!p?.open) return;
-  setPanel(id, { open: false });
+  setPanel(id, { open: false, enlarged: false });
   unwatchFolders(id, p);
   if (p.file) rec("fs/unwatch", id, { path: p.file.path });
 }

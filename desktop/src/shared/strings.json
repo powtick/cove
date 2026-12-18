@@ -1025,6 +1025,8 @@
       "showDiff": "Show changes at line {line}",
       "closeDiff": "Hide changes",
       "resize": "Resize the panel",
+      "enlarge": "Enlarge Preview",
+      "restore": "Restore Right Panel",
       "backToTree": "Back to the folder",
       "changedInside": "Changed",
       "git": {
@@ -2135,6 +2137,8 @@
       "showDiff": "看第 {line} 行的对比",
       "closeDiff": "收起对比",
       "resize": "调整面板宽度",
+      "enlarge": "放大预览",
+      "restore": "恢复右栏",
       "backToTree": "返回文件夹",
       "changedInside": "有改动",
       "git": {

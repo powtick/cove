@@ -1023,6 +1023,8 @@
     "showDiff": "Show changes at line {line}",
     "closeDiff": "Hide changes",
     "resize": "Resize the panel",
+    "enlarge": "Enlarge Preview",
+    "restore": "Restore Right Panel",
     "backToTree": "Back to the folder",
     "changedInside": "Changed",
     "git": {
