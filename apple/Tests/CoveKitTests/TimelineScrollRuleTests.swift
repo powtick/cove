@@ -107,7 +107,7 @@ struct TimelineScrollRuleTests {
             ) == .none
         )
 
-        // Short content stranded past its own height recovers.
+        // Short content stranded past its own height recovers to its top, its only place.
         #expect(
             TimelineScrollRule.recoveryAction(
                 contentOffsetY: 320,
@@ -117,7 +117,7 @@ struct TimelineScrollRuleTests {
                 followsLatest: true,
                 isInteracting: false,
                 isRestoring: false
-            ) == .scrollToBottom
+            ) == .clamp(y: 0)
         )
         #expect(
             TimelineScrollRule.recoveryAction(
@@ -129,6 +129,116 @@ struct TimelineScrollRuleTests {
                 isInteracting: false,
                 isRestoring: false
             ) == .clamp(y: 0)
+        )
+    }
+
+    @Test func contentThatFitsGoesBackToItsTopAndLeadingEdge() {
+        // A short conversation opened under the title bar and 16 pt to the left: its top sat at the bounds' origin
+        // (offset 0 instead of -113) though every row was still on screen, so nothing used to recover it.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetX: 16,
+                contentOffsetY: 0,
+                contentHeight: 524,
+                topInset: 113,
+                viewportHeight: 602,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .clamp(y: 0)
+        )
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 0,
+                contentHeight: 524,
+                topInset: 113,
+                viewportHeight: 602,
+                followsLatest: false,
+                isInteracting: false,
+                isRestoring: false
+            ) == .clamp(y: 0)
+        )
+        // Sideways alone, at its top.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetX: 16,
+                contentOffsetY: -113,
+                contentHeight: 524,
+                topInset: 113,
+                viewportHeight: 602,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .clamp(y: 0)
+        )
+        // A drag still wins.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: 0,
+                contentHeight: 524,
+                topInset: 113,
+                viewportHeight: 602,
+                followsLatest: true,
+                isInteracting: true,
+                isRestoring: false
+            ) == .none
+        )
+    }
+
+    @Test func aLandscapeLeadingInsetIsTheLeadingEdgeNotAnOffset() {
+        // Landscape: the column rests at contentOffset.x == -leadingInset, as it rests at -topInset vertically.
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetX: -59,
+                leadingInset: 59,
+                contentOffsetY: -113,
+                contentHeight: 524,
+                topInset: 113,
+                viewportHeight: 300,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
+        )
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetX: 0,
+                leadingInset: 59,
+                contentOffsetY: -113,
+                contentHeight: 300,
+                topInset: 113,
+                viewportHeight: 302,
+                followsLatest: true,
+                isInteracting: false,
+                isRestoring: false
+            ) == .clamp(y: 0)
+        )
+    }
+
+    @Test func longContentSidewaysKeepsItsPlaceAndComesBackToTheLeadingEdge() {
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetX: 16,
+                contentOffsetY: 900,
+                contentHeight: 5000,
+                topInset: 113,
+                viewportHeight: 602,
+                followsLatest: false,
+                isInteracting: false,
+                isRestoring: false
+            ) == .clamp(y: 1013)
+        )
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetX: 1,
+                contentOffsetY: 900,
+                contentHeight: 5000,
+                topInset: 113,
+                viewportHeight: 602,
+                followsLatest: false,
+                isInteracting: false,
+                isRestoring: false
+            ) == .none
         )
     }
 
