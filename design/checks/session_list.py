@@ -481,9 +481,9 @@ async def pins(browser, base):
 
 
 async def menus(browser, base):
-    """D209: a repository's or worktree's menu names the place and offers New Session and Open Terminal there; hover shows the path."""
+    """D209: a repository's or worktree's menu has no caption and no New Session Here, offering Open Terminal there and running terminals; whole-row hover shows the place hint."""
     pg = await tall(browser, base)
-    caption = "() => { const c = document.querySelector('[role=menu] [data-menu-caption]'); return c && [...[...c.children].map((e) => e.textContent.trim()), c.title]; }"
+    caption = "() => document.querySelectorAll('[role=menu] [data-menu-caption]').length"
     items = "() => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((i) => [i.textContent.trim(), i.matches('[aria-disabled=true], [data-disabled]')])"
 
     async def opened(key):
@@ -492,10 +492,10 @@ async def menus(browser, base):
         await still(pg)
         return await pg.evaluate(caption), await pg.evaluate(items)
 
-    head, listed = await opened("g:mini/harbor")
-    assert head[0] == "harbor · main" and head[1] == "工坊 · Mac mini · 主工作目录" and head[2].startswith("~/"), head
-    # Its terminal already running (zsh) is in the menu, never a row of the list.
-    assert listed == [["在此处新建会话", False], ["在此处打开终端", False], ["zsh", False], ["置顶仓库", False], ["移除项目", True]], listed
+    caps, listed = await opened("g:mini/harbor")
+    assert caps == 0, "repository menu must have no caption"
+    # Its terminal already running (zsh) is in the menu, never a row of the list; no New Session Here.
+    assert listed == [["在此处打开终端", False], ["zsh", False], ["置顶仓库", False], ["移除项目", True]], listed
     assert not await row(pg, "s:s02").count()
     await pg.get_by_role("menuitem", name="在此处打开终端").click()
     await still(pg)
@@ -506,32 +506,42 @@ async def menus(browser, base):
 
     # Another domain's checkout: its terminal opens there and the window works in that domain; a running one reopens.
     assert await pg.evaluate(f"{ST}.domain") == "studio"
-    head, listed = await opened("b:studio/tidepool/perf/virtual-list")
-    assert [x[0] for x in listed] == ["在此处新建会话", "在此处打开终端", "bun run bench"], listed
+    caps, listed = await opened("b:studio/tidepool/perf/virtual-list")
+    assert caps == 0 and [x[0] for x in listed] == ["在此处打开终端", "bun run bench"], (caps, listed)
     await pg.get_by_role("menuitem", name="在此处打开终端").click()
     await still(pg)
     made = await pg.evaluate("window.coveDebug.log().filter((x) => x.action === 'create')")
     assert len(made) == 2 and made[1]["machine"] == "studio" and await pg.evaluate(f"{ST}.domain") == "lab", made
-    head, listed = await opened("g:studio/tidepool")
-    assert sorted(x[0] for x in listed[2:4]) == ["bun run bench · perf/virtual-list", "终端 · perf/virtual-list"], listed
+    caps, listed = await opened("g:studio/tidepool")
+    assert caps == 0 and sorted(x[0] for x in listed[1:3]) == ["bun run bench · perf/virtual-list", "终端 · perf/virtual-list"], (caps, listed)
     await pg.get_by_role("menuitem", name="bun run bench · perf/virtual-list").click()
     await still(pg)
     assert await pg.evaluate(f"[{ST}.detail.id, {ST}.detail.face]") == ["s09", "terminal"]
-    head, listed = await opened("b:mbp/lantern/feat/plugin-api")
-    assert head[:2] == ["lantern · feat/plugin-api", "工坊 · MacBook Pro · 工作树"], head
-    assert [x[0] for x in listed] == ["在此处新建会话", "在此处打开终端"], listed
-    await pg.get_by_role("menuitem", name="在此处新建会话").click()
+    caps, listed = await opened("b:mbp/lantern/feat/plugin-api")
+    assert caps == 0 and [x[0] for x in listed] == ["在此处打开终端"], (caps, listed)
+    await pg.keyboard.press("Escape")
+    await still(pg)
+    # New Session on a repository or worktree row comes from the hover ✎ button, working in that row's domain.
+    wt = row(pg, "b:mbp/lantern/feat/plugin-api")
+    await wt.hover()
+    await wt.get_by_role("button", name="新会话").click()
     await still(pg)
     assert await pg.locator("main [data-target-row] button").all_text_contents() == ["MacBook Pro", "lantern · feat/plugin-api"]
     assert await pg.evaluate(f"{ST}.domain") == "studio"
-    head, listed = await opened("g:studio/tidepool")
-    await pg.get_by_role("menuitem", name="在此处新建会话").click()
+    tidepool = row(pg, "g:studio/tidepool")
+    await tidepool.hover()
+    await tidepool.get_by_role("button", name="新会话").click()
     await still(pg)
     assert await pg.evaluate(f"{ST}.domain") == "lab", "a new session from a row works in that row's domain"
+    # Session rows keep New Session Here in their menu.
+    caps, listed = await opened("s:s07")
+    assert caps == 0 and listed[0] == ["在此处新建会话", False], (caps, listed)
+    await pg.keyboard.press("Escape")
+    await still(pg)
     await pg.evaluate(f"{ST}.setConnection('machine')")
     await still(pg)
-    head, listed = await opened("g:mini/harbor")
-    assert head[1].endswith("离线") and listed[:2] == [["在此处新建会话", True], ["在此处打开终端", True]], (head, listed)
+    caps, listed = await opened("g:mini/harbor")
+    assert caps == 0 and listed == [["在此处打开终端", True], ["zsh", False], ["终端", False], ["置顶仓库", False], ["移除项目", True]], (caps, listed)
     await pg.keyboard.press("Escape")
     await still(pg)
     await pg.evaluate(f"{ST}.setConnection('sample')")
@@ -745,5 +755,5 @@ CASES = {
     "D120": ("← folds then climbs, → unfolds then steps in, Return toggles, Tab leaves the list", desktop_fold_keys),
     "D207": ("domains, devices, branches with the primary checkout, and sessions reorder among their siblings and persist", levels),
     "D208": ("pinning puts a repository under Pinned with its domain and device, hidden where it was, devices emptied by pins leave, unpinning restores the slot", pins),
-    "D209": ("repository and worktree menus name the place and offer New Session and Open Terminal there, disabled offline; hover shows the path", menus),
+    "D209": ("repository and worktree menus drop the caption and New Session Here, keeping Open Terminal there and running terminals; whole-row hover shows the place hint", menus),
 }

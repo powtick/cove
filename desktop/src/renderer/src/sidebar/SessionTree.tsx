@@ -13,7 +13,7 @@ import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
 import { useLayout } from "./layout";
 import { ProjectFailure } from "./ProjectFailure";
-import { pathOf, rowMenu, useRowMenu } from "./RowMenu";
+import { rowMenu, useRowMenu } from "./RowMenu";
 import { ArchivedRow, ArchiveRow, BranchRow, DeviceRow, DomainRow, GroupRow, PinsRow, type RowState, SessionRow } from "./Rows";
 import { type DragView, liftOf, rowTops, useListDrag, useSettle } from "./tree-drag";
 import { foldable, nameOf, type TreeKeys, treeKeys } from "./tree-keys";
@@ -155,7 +155,6 @@ export function SessionTree() {
                   height={heightOf}
                   state={state}
                   onNew={newSession}
-                  pathOf={(row) => pathOf(useStore.getState().snap, row)}
                   moves={(row) => (searching ? null : sortableOf(nav, layout, row))}
                   step={step}
                 />
@@ -294,7 +293,6 @@ function VirtualRows({
   height,
   state,
   onNew,
-  pathOf,
   moves,
   step,
 }: {
@@ -305,7 +303,6 @@ function VirtualRows({
   height: (row: NavRow) => number;
   state: (row: NavRow) => RowState;
   onNew: (from: NewFrom) => void;
-  pathOf: (row: NavRow) => string;
   moves: (row: NavRow) => { visible: string[]; id: string } | null;
   step: (row: NavRow, by: number) => void;
 }) {
@@ -328,7 +325,7 @@ function VirtualRows({
         className="absolute top-0 left-0 w-full"
         style={style}
       >
-        <RowBody row={row} st={state(row)} onNew={onNew} pathOf={pathOf} />
+        <RowBody row={row} st={state(row)} onNew={onNew} />
         <Moves row={row} place={moves(row)} step={step} />
       </div>
     );
@@ -336,7 +333,7 @@ function VirtualRows({
 }
 
 /** One row of the list, drawn by its kind. */
-function RowBody({ row, st, onNew, pathOf }: { row: NavRow; st: RowState; onNew: (from: NewFrom) => void; pathOf: (row: NavRow) => string }) {
+function RowBody({ row, st, onNew }: { row: NavRow; st: RowState; onNew: (from: NewFrom) => void }) {
   switch (row.kind) {
     case "pins":
       return <PinsRow row={row} st={st} />;
@@ -347,7 +344,7 @@ function RowBody({ row, st, onNew, pathOf }: { row: NavRow; st: RowState; onNew:
     case "group":
       return (
         <>
-          <GroupRow row={row} st={st} path={pathOf(row)} onNew={() => onNew({ kind: "project", machine: row.group.machine.id, repo: row.group.repo, project: row.group.project })} />
+          <GroupRow row={row} st={st} onNew={() => onNew({ kind: "project", machine: row.group.machine.id, repo: row.group.repo, project: row.group.project })} />
           <ProjectFailure source={row.key} />
         </>
       );

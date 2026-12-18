@@ -12,7 +12,7 @@ async def checkouts(browser, base):
         row = pg.locator("[data-row-key='b:mini/harbor/feat/export-csv']")
         await row.click(button="right")
         await pg.get_by_role("menu").wait_for()
-        assert await pg.get_by_role("menuitem").all_text_contents() == ["在此处新建会话", "在此处打开终端"]
+        assert await pg.get_by_role("menuitem").all_text_contents() == ["在此处打开终端"]
         await pg.keyboard.press("Escape")
         await still(pg)
         before = await pg.evaluate(f"{ST}.snap.worktrees")
@@ -63,8 +63,8 @@ async def menus(browser, base):
     await still(pg)
 
     for key, first, last in [
-        ("g:mbp/harbor", "在此处新建会话", "移除项目"),
-        ("b:mbp/lantern/feat/plugin-api", "在此处新建会话", None),
+        ("g:mbp/harbor", "在此处打开终端", "移除项目"),
+        ("b:mbp/lantern/feat/plugin-api", "在此处打开终端", None),
         ("s:s07", "在此处新建会话", "关闭会话"),
     ]:
         right = await show(key, False)
@@ -77,11 +77,11 @@ async def menus(browser, base):
             if key.startswith("g:"):
                 assert more[-1][1]
         else:
-            assert [x[0] for x in more] == ["在此处新建会话", "在此处打开终端"] and not any(x[-1] for x in more), more
+            assert [x[0] for x in more] == ["在此处打开终端"] and not any(x[-1] for x in more), more
     assert not await pg.evaluate(log)
     await pg.evaluate(f"{ST}.setConnection('machine')")
     await still(pg)
-    away = [["在此处新建会话", True, False], ["在此处打开终端", True, False]]
+    away = [["在此处打开终端", True, False]]
     # Its running terminal (zsh) still opens: its page says the device is away.
     assert await show("g:mini/harbor", True, offline=True) == [*away, ["zsh", False, False], ["置顶仓库", False, False], ["移除项目", True, True]]
     await escape()
@@ -159,7 +159,7 @@ async def menus(browser, base):
     await pg.evaluate(f"{ST}.restore('s04')")
     await still(pg)
     assert await pg.locator(f"[data-row-key='b:{clean}']").is_visible()
-    assert await show("b:" + clean, False) == [["在此处新建会话", False, False], ["在此处打开终端", False, False]]
+    assert await show("b:" + clean, False) == [["在此处打开终端", False, False]]
     assert not pg.errors, pg.errors
     await pg.close()
 

@@ -959,7 +959,7 @@ async def desktop(browser, base: str) -> None:
 
     # D79 reaching a new session from the list and the session menu (components §1, §11): hovering a repository row or worktree row, the row end swaps to “…” and “New Session”;
     # “…” pops the same menu as right-click; the worktree's “New Session” enters that worktree, the repository's the primary checkout, the cursor at the prompt, nothing else popping up; an offline device's
-    # repository row has only “…” and its worktree rows nothing, their menus greying New Session and Open Terminal; a session row's right-click first item is “New Session Here”, entering that session's worktree and agent
+    # repository row and worktree rows have only “…”, their menus greying Open Terminal; a session row's right-click first item is “New Session Here”, entering that session's worktree and agent
     actions = "[...document.querySelectorAll('[data-row-actions]')].filter((x) => x.offsetParent).map((x) => [x.closest('[data-row-key]').dataset.rowKey, [...x.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))])"
     hovered = via_more = via_right = branch_new = group_new = offline_menus = here = None
     walked = None
@@ -1007,10 +1007,10 @@ async def desktop(browser, base: str) -> None:
     except Exception as err:  # a control the layout should have is missing: noted, the check fails instead of hanging
         walked = str(err).splitlines()[0]
     both = ["更多", "新会话"]
-    away = [("在此处新建会话", True), ("在此处打开终端", True)]
+    away = [("在此处打开终端", True)]
     ok(
         "D79 list: hovering MacBook Pro's repository row and worktree row shows “…” and “New Session”, an offline repository or worktree only “…”; “…” and right-click give the same menu;"
-        "the worktree's “New Session” enters lantern · feat/plugin-api, the repository's enters harbor, the cursor at the prompt and nothing popping up; offline greys New Session, Open Terminal and Remove; a session row on hover has only “…”, and the menu's first "
+        "the worktree's “New Session” enters lantern · feat/plugin-api, the repository's enters harbor, the cursor at the prompt and nothing popping up; offline greys Open Terminal and Remove; a session row on hover has only “…”, and the menu's first "
         "item “New Session Here” enters lantern · feat/plugin-api with Codex",
         walked is None
         and hovered["g:mbp/harbor"] == [["g:mbp/harbor", both]]
@@ -1018,7 +1018,7 @@ async def desktop(browser, base: str) -> None:
         and hovered["s:s07"] == [["s:s07", ["更多"]]]
         and hovered["g:mini/harbor"] == [["g:mini/harbor", ["更多"]]]
         and hovered["b:mini/harbor/feat/export-csv"] == [["b:mini/harbor/feat/export-csv", ["更多"]]]
-        and via_more == via_right and [x["text"] for x in via_right[0]] == ["在此处新建会话", "在此处打开终端"]
+        and via_more == via_right and [x["text"] for x in via_right[0]] == ["在此处打开终端"]
         and branch_new[:2] == (["MacBook Pro", "lantern · feat/plugin-api"], "提示词") and branch_new[2].get("branch") == "mbp/lantern/feat/plugin-api" and branch_new[3] == 0
         and group_new == (["MacBook Pro", "harbor"], "提示词")
         and offline_menus == {"g:mini/harbor": [*away, ("zsh", False), ("置顶仓库", False), ("移除项目", True)], "b:mini/harbor/feat/export-csv": away}
@@ -3060,8 +3060,8 @@ LOCAL_CASES = {
     "D179": ("a failed model switch shows only the reason, history read back has no time row, the card height unchanged", desktop_commands.switch_failure),
     "D152": ("an interactive command opens a menu or points to the terminal, a refusal doesn't hold the queue head, the next message sends as usual after a model switch", desktop_commands.interactive),
     "D117": ("searching a long project name and long branch in the narrowest window keeps the query and results inside the window, selectable with the pointer", projects.narrow_search),
-    "D3": ("empty checkouts aren't listed, a worktree's menu offers New Session and Open Terminal there, and closing its last session drops the worktree row but keeps the checkout", desktop_rows.checkouts),
-    "D128": ("repository, worktree and session rows open one menu by right click and by “…”, offline places grey New Session and Open Terminal, empty worktrees hide after archiving, and Remove only affects the selected project", desktop_rows.menus),
+    "D3": ("empty checkouts aren't listed, a worktree's menu offers Open Terminal there, and closing its last session drops the worktree row but keeps the checkout", desktop_rows.checkouts),
+    "D128": ("repository, worktree and session rows open one menu by right click and by “…”, offline places grey Open Terminal, empty worktrees hide after archiving, and Remove only affects the selected project", desktop_rows.menus),
     "D129": ("session and scheduled task input, placeholder and bubbles are all 15/25, the config pill 13/18, the question gap 20 and the turn gap 40, hover and focus actions taking no height", desktop_layout.typography),
     "D130": ("cards and the composer get their shadow by focus, form fields are outlined only when focused, spacing 4 and 16", desktop_layout.cards),
     "D137": ("at 400, 360, 680 and 1280 wide the session's body and bottom area align left and right, the conversation doesn't scroll horizontally", desktop_layout.column),

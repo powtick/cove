@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import { AgentMark, StatusMark } from "../marks/AgentMark";
 import { HardwareMark } from "../marks/HardwareMark";
 import { rowDomId } from "../rows";
-import { type Attention, connectionOf, DELAY, hardwareOf, type NavRow, type SessionNode } from "../shared";
+import { type Attention, connectionOf, DELAY, groupKey, hardwareOf, type NavRow, type SessionNode, type Snapshot } from "../shared";
 import { useStore } from "../store";
 import { HoverHint } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
@@ -218,17 +218,23 @@ function usePlace(machine: { domain: string; name: string }) {
   return t("a11y.place", { domain, machine: machine.name });
 }
 
+/** A repository's primary checkout path, or its imported folder path when it has no worktree yet. */
+function mainPathOf(snap: Snapshot, key: string): string {
+  return snap.worktrees.find((w) => w.main && groupKey(w) === key)?.path ?? snap.projects?.find((p) => groupKey(p) === key)?.path ?? "";
+}
+
 /**
  * A repository, one indent step in: the chevron, the folder, its name and the branch its primary checkout is on
  * (“harbor · main”); under “Pinned” its domain and device at the end. Folded, its most urgent session's mark. Hover
  * swaps the end for “…” and “New Session”; only “…” while its device is out of reach.
  */
-export function GroupRow({ row, st, path, onNew }: { row: RowOf<"group">; st: RowState; path: string; onNew: () => void }) {
+export function GroupRow({ row, st, onNew }: { row: RowOf<"group">; st: RowState; onNew: () => void }) {
   const t = useT();
   const nameRef = useRef<HTMLSpanElement>(null);
   const { group, repo } = row;
   const place = usePlace(group.machine);
   const reachable = useStore((s) => connectionOf(s.snap, group.machine.id) === "online");
+  const path = useStore((s) => mainPathOf(s.snap, repo.key));
   const hover = !st.narrow;
   const foldable = repo.branches.length > 0;
   const title = repo.mainBranch ? `${group.repo} · ${repo.mainBranch}` : group.repo;
