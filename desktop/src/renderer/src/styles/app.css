@@ -824,6 +824,21 @@ main[data-scrolled] > .title-bar {
   pointer-events: none;
 }
 
+/* The file panel or an attachment enlarged (files.md §1) covers the whole window. The rest stays where it is,
+   out of sight and out of reach (nothing hidden takes a click, the focus or a screen reader), and the window
+   is what the panel is placed in. */
+.app-frame:has([data-enlarged]) {
+  contain: layout;
+}
+
+.app-frame:has([data-enlarged]) > * {
+  visibility: hidden;
+}
+
+[data-enlarged] {
+  visibility: visible;
+}
+
 /* Agent mark: the agent's logo, never carrying state (that is at the row's end, foundations §Icons and marks). A seen
    session's logo, and one whose machine or hub is out of reach, fades in its own colors. */
 .mark {

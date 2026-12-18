@@ -7,8 +7,8 @@ import { BREAKPOINT, SIZE } from "./shared";
  * (store.ts) and every part of it read the same contract. The app imports these through store.ts.
  */
 
-/** The panel on the chat face, replacing the conversation if they cannot fit side by side. */
-export type Reader = { kind: "plan"; id: string; anchor?: string } | { kind: "agent"; id: string; agent: string } | { kind: "attachment"; id: string; attachment: Attachment };
+/** The panel on the chat face, replacing the conversation if they cannot fit side by side. An attachment can be enlarged over the whole window (files.md §1). */
+export type Reader = { kind: "plan"; id: string; anchor?: string } | { kind: "agent"; id: string; agent: string } | { kind: "attachment"; id: string; attachment: Attachment; enlarged?: boolean };
 
 /**
  * Where “New Session” was started from (components §11 “Defaults”): a branch row, a project's title, a session's “New Session Here”;

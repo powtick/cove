@@ -6,6 +6,7 @@ import { problemOf } from "./detail/connection";
 import { useExtras } from "./detail/extras";
 import { findInTerminal } from "./detail/TerminalFind";
 import { drawerBack } from "./devices/navigation";
+import { isEnlarged, restoreEnlarged } from "./files/enlarge";
 import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
@@ -28,7 +29,12 @@ const modalOpen = () => document.querySelector('[role="menu"], [role="dialog"], 
 let last = { command: "", at: -Infinity, menu: false };
 const SAME_PRESS_MS = 100;
 
+/** What an enlarged file panel or attachment covers (files.md §1): the conversation, the terminal and the sidebar take no command. */
+const COVERED: ReadonlySet<Command> = new Set(["search", "closeSession", "interrupt", "toggleSidebar", "chatFace", "terminalFace"]);
+
 function runOnce(command: Command, menu = false): boolean {
+  // Not a press at all while covered: the next one, once restored, is not taken for its repeat.
+  if (COVERED.has(command) && isEnlarged()) return false;
   const at = performance.now();
   const navigation = command === "back" || command === "forward";
   if (last.command === command && at - last.at < SAME_PRESS_MS && (!navigation || last.menu !== menu)) return true;
@@ -197,10 +203,14 @@ function onEscape(): boolean {
 function onWindowKey(e: KeyboardEvent): boolean {
   const command = commandOf(e, currentPlatform());
   if (command) return runOnce(command) || command === "back" || command === "forward";
-  if (e.key !== "Escape") return false;
+  if (e.key !== "Escape" || e.isComposing) return false;
   const target = e.target as HTMLElement | null;
-  // A text box's Esc is its own; the terminal's goes to the PTY; the file panel's tree and editor keep theirs (flows “Key handling”).
-  if (target?.closest("input, textarea, .xterm, .cm-editor, [data-file-tree]")) return false;
+  // A text box's Esc is its own; the terminal's goes to the PTY (flows “Key handling”).
+  if (target?.closest("input, textarea, .xterm")) return false;
+  // An enlarged file panel or attachment goes back beside the conversation, from its tree or editor too.
+  if (restoreEnlarged()) return true;
+  // Otherwise the file panel's tree and editor keep theirs.
+  if (target?.closest(".cm-editor, [data-file-tree]")) return false;
   return onEscape();
 }
 

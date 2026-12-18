@@ -55,6 +55,8 @@ export interface Panel {
   only: boolean;
   cursor: string | null;
   file: Opened | null;
+  /** Over the whole window instead of beside the conversation (files.md §1), until restored or closed. */
+  enlarged: boolean;
 }
 
 interface Files {
@@ -89,5 +91,5 @@ export function setTree(id: string, change: Partial<RemoteTree>) {
 }
 
 export function newPanel(root: string, remote: boolean): Panel {
-  return { open: true, root, expanded: [], only: false, cursor: null, file: null, ...(remote ? { remote: { folders: {}, denied: [] } } : {}) };
+  return { open: true, root, expanded: [], only: false, cursor: null, file: null, enlarged: false, ...(remote ? { remote: { folders: {}, denied: [] } } : {}) };
 }

@@ -16,6 +16,7 @@ import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
 import { NewSessionPage } from "./NewSessionPage";
 import { SessionPage } from "./SessionPage";
+import { useEnlarged } from "./SessionPanels";
 
 export interface Found {
   session: Session;
@@ -43,11 +44,14 @@ export function Detail() {
   const wide = useStore(canDock);
   const filesOpen = useFiles((s) => found?.live && s.panels[found.session.id]?.open === true);
   const filesOver = filesOpen && !wide;
+  const face = detail.kind === "session" && found?.live ? (hasChat(found.session.agent) ? detail.face : "terminal") : "chat";
+  // An enlarged panel covers this bar as well; it stays where it is, so nothing under it moves.
+  const enlarged = useEnlarged(found, face);
   return (
     <main className="flex h-full min-w-0 flex-1 flex-col bg-win">
-      {!readerOver && !filesOver && <TitleBar found={found} />}
+      {!readerOver && !filesOver && <TitleBar found={found} covered={enlarged} />}
       {found && detail.kind === "session" ? (
-        <SessionPage key={found.session.id} found={found} face={found.live ? (hasChat(found.session.agent) ? detail.face : "terminal") : "chat"} />
+        <SessionPage key={found.session.id} found={found} face={face} />
       ) : (
         <NewSessionPage key={detail.kind === "new" ? detail.seq : 0} from={detail.kind === "new" ? detail.from : null} />
       )}
@@ -55,13 +59,13 @@ export function Detail() {
   );
 }
 
-function TitleBar({ found }: { found: Found | null }) {
+function TitleBar({ found, covered }: { found: Found | null; covered: boolean }) {
   const t = useT();
   const tier = useStore((s) => s.tier);
   const back = useStore((s) => s.back);
   const faces = found?.live && hasChat(found.session.agent);
   return (
-    <header className="title-bar drag relative z-10 flex h-bar shrink-0 items-center gap-1 px-2">
+    <header className={`title-bar relative z-10 flex h-bar shrink-0 items-center gap-1 px-2 ${covered ? "invisible" : "drag"}`} inert={covered}>
       {/* With the sidebar folded the window controls and the fold button run into this bar: start after them. */}
       <LightsSpacer />
       {tier === "narrow" && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={back} />}
