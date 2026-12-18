@@ -3,7 +3,7 @@
 import { AlertCircle, Check, Clock, Reply } from "lucide-react";
 import type { RefObject } from "react";
 import { asyncAllowsReply, asyncKey, useAsyncState } from "../data/async-replies";
-import { pinnedStep } from "../data/process";
+import { joinsGroup, pinnedStep } from "../data/process";
 import { useT } from "../i18n";
 import { clockTime, type Session, type Translate } from "../shared";
 import { useStore } from "../store";
@@ -12,7 +12,7 @@ import { Icon } from "../ui/Icon";
 import { Presence } from "../ui/Presence";
 import { BlockView } from "./Blocks";
 import { Letter } from "./Peers";
-import { ProcessBlocks } from "./ProcessBlocks";
+import { type GroupGap, ProcessBlocks } from "./ProcessBlocks";
 import { FoldToggle, ProcessItemView, stepKeyOf } from "./ToolSteps";
 import { YourMessage } from "./YourMessage";
 
@@ -30,6 +30,12 @@ export function entriesOf(turn: Turn): TurnEntry[] {
   for (const receipt of turn.receipts ?? []) list.push({ kind: "receipt", receipt });
   for (const block of turn.reply ?? []) list.push({ kind: "reply", block });
   return list;
+}
+
+/** The running turn's latest entry is a tool call or thinking: its group's line, not a row below, says what happens now. */
+export function endsInGroup(turn: Turn): boolean {
+  const last = entriesOf(turn).at(-1);
+  return last?.kind === "process" && joinsGroup(last.item) && !turn.stream;
 }
 
 export function segmentsOf(entries: readonly TurnEntry[]): { segments: TurnSegment[]; firstFoldKey: string | undefined; lastReplyIndex: number } {
@@ -157,6 +163,7 @@ export function SegmentView({
   turn,
   turnIds,
   current,
+  gap,
   canFold,
   foldKey,
   foldOpen,
@@ -174,6 +181,8 @@ export function SegmentView({
   turnIds: readonly string[] | undefined;
   /** This segment ends a running turn, so its last process group shows the current step. */
   current: boolean;
+  /** Set on the current segment while the running turn is between two steps. */
+  gap: GroupGap | undefined;
   canFold: boolean;
   foldKey: string;
   foldOpen: boolean;
@@ -186,7 +195,7 @@ export function SegmentView({
 }) {
   const id = session.id;
   if (seg.kind === "fold") {
-    const rows = <ProcessBlocks id={id} index={index} turn={turn} rows={seg.items.map(({ at, item }) => ({ at, step: item }))} live={current} />;
+    const rows = <ProcessBlocks id={id} index={index} turn={turn} rows={seg.items.map(({ at, item }) => ({ at, step: item }))} live={current} gap={current ? gap : undefined} />;
     if (!canFold) return <div className="flex flex-col">{rows}</div>;
     return (
       <div className="flex flex-col">

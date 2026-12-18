@@ -1,6 +1,7 @@
 """Process groups on desktop (components §6 “Process group”): the tool calls and thinking between two commentaries
-draw as one line that is built only when opened, leads with the running turn's latest step, shows a failed latest
-step's reason only while it is latest, and never carries a red dot."""
+draw as one line that is built only when opened, leads with the running turn's latest step (or its thinking between
+two steps, with no Working row below), shows a failed latest step's reason only while it is latest, never grows past
+the column and never carries a red dot."""
 
 from desktop_background import click
 from desktop_error_place import LIVE_INIT
@@ -98,16 +99,29 @@ async def process_groups(browser, base):
         # Closed, the group builds none of its rows.
         assert await main.locator("[data-step], [data-think]").count() == 0
         assert await main.locator("[data-commentary]").count() == 1
+        assert await main.locator("[data-working]").count() == 0
 
         # The next step starts: the failure leaves the line, which now leads with the running read, worded as Working.
         await seed(pg, [*failed, ["tool", "t-3", "Read b.ts", "read", "running"]])
         text = await line.inner_text()
         assert "失败" not in text and "正在读 b.ts" in text and "读取 1 个文件，运行 1 条命令，思考 1 次" in text, text
 
-        # Between steps, while the turn still runs, the line is only the counts.
+        # Between steps, while the turn still runs, the line leads with the thinking and counts every finished step;
+        # no Working row comes and goes under it.
         await seed(pg, [*failed, ["tool", "t-3", "Read b.ts", "read", "completed"]])
         text = await line.inner_text()
-        assert text.startswith("读取 2 个文件，运行 1 条命令，思考 1 次") and await line.get_attribute("data-current") is None, text
+        assert text.startswith("正在思考") and "· 读取 2 个文件，运行 1 条命令，思考 1 次" in text, text
+        assert await line.get_attribute("data-current") == "" and await main.locator("[data-working]").count() == 0
+
+        # The first call after a commentary is a group line from the start, and a long command stays inside the column.
+        long = "python3 -I - <<'PY' " + "import re; " * 40
+        await seed(pg, [*failed, ["tool", "t-3", "Read b.ts", "read", "completed"], ["note", "c-2", "Looking in the binary."], ["tool", "t-4", long, "execute", "running"]])
+        lines = main.locator("[data-group]")
+        assert await lines.count() == 2 and await main.locator("[data-step]").count() == 0
+        latest = lines.nth(1)
+        assert (await latest.inner_text()).startswith("正在运行") and await latest.get_attribute("data-current") == ""
+        box, column = await latest.bounding_box(), await main.locator("[data-turn]").bounding_box()
+        assert box["x"] + box["width"] <= column["x"] + column["width"] + 1, (box, column)
         await seed(pg, [*failed, ["tool", "t-3", "Read b.ts", "read", "running"]])
 
         # Opening lists the steps in their original order; only the failed call's own row is marked.

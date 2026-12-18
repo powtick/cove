@@ -13,6 +13,9 @@ import { FoldToggle, foldKeyOf, ProcessLine, StepClock, stepKeyOf, TOOL_ICON } f
 
 type StepContext = { id: string; index: number; turn: Turn };
 
+/** The running turn between two steps (the Working row's moment): its group's line says so instead of a row below. */
+export type GroupGap = { interrupting: boolean };
+
 /** The latest step of a running group: what it is doing now, or why it just failed. */
 function CurrentStep({ step }: { step: Step }) {
   const t = useT();
@@ -36,33 +39,47 @@ function CurrentStep({ step }: { step: Step }) {
   );
 }
 
+/** Between two steps of the running turn: thinking about the next one, or stopping. */
+function GapStep({ gap }: { gap: GroupGap }) {
+  const t = useT();
+  return (
+    <>
+      <Icon icon={Brain} className="text-text2" />
+      <span className="shimmer min-w-0 truncate font-medium">{t(gap.interrupting ? "detail.interrupting" : "detail.thinking")}</span>
+    </>
+  );
+}
+
 /**
- * One line for the tool calls and thinking between two standalone items. While the running turn's latest step in it is
- * running, or has just failed, the line leads with that step, then counts what came before; otherwise it is only the
- * counts. Its steps are built only while open.
+ * One line for the tool calls and thinking between two standalone items. While the running turn is in it, the line
+ * leads with what happens now (the running step, the step that just failed, or the thinking between two steps), then
+ * counts the finished steps, which grow in place; otherwise it is only the counts. The line never grows past the
+ * column. Its steps are built only while open.
  */
-function GroupLine({ block, live, ...ctx }: StepContext & { block: Extract<ProcessBlock, { kind: "group" }>; live: boolean }) {
+function GroupLine({ block, live, gap, ...ctx }: StepContext & { block: Extract<ProcessBlock, { kind: "group" }>; live: boolean; gap: GroupGap | undefined }) {
   const t = useT();
   const { current } = block.summary;
-  const lead = live && (current.running === true || failedStep(current));
+  const step = live && (current.running === true || failedStep(current));
+  const between = live && !step && gap !== undefined;
   const key = `${stepKeyOf(ctx.id, ctx.index, ctx.turn, block.first.step, block.first.at)}/group`;
   const open = useOpened((s) => s.open[key] === true);
   const toggle = useOpened((s) => s.toggle);
-  const counts = groupCounts(t, lead ? block.summary.beforeCurrent : block.summary.all);
+  const counts = groupCounts(t, step ? block.summary.beforeCurrent : block.summary.all);
   return (
     <div className="flex flex-col">
       <button
         type="button"
         aria-expanded={open}
         data-group={key}
-        data-current={lead ? "" : undefined}
+        data-current={step || between ? "" : undefined}
         onClick={() => toggle(key)}
-        className="flex h-row items-center gap-1 self-start rounded-item text-base text-text3 outline-none hover:text-text2 focus-visible:inset-ring focus-visible:inset-ring-ring"
+        className="flex h-row max-w-full items-center gap-1 self-start rounded-item text-base text-text3 outline-none hover:text-text2 focus-visible:inset-ring focus-visible:inset-ring-ring"
       >
-        {lead ? (
+        {step || between ? (
           <>
-            <CurrentStep step={current} />
-            {counts && <span className="min-w-0 truncate">· {counts}</span>}
+            {step ? <CurrentStep step={current} /> : gap && <GapStep gap={gap} />}
+            {/* The counts keep their place; what happens now gives way to them. */}
+            {counts && <span className="shrink-0">· {counts}</span>}
           </>
         ) : (
           <span className="min-w-0 truncate">{sentenceCase(counts)}</span>
@@ -82,14 +99,18 @@ function GroupLine({ block, live, ...ctx }: StepContext & { block: Extract<Proce
   );
 }
 
-/** A run of process items in order. `live` marks the run that ends the running turn, whose last group is current. */
-export function ProcessBlocks({ rows, live, ...ctx }: StepContext & { rows: readonly ProcessRow[]; live: boolean }) {
+/**
+ * A run of process items in order. `live` marks the run that ends the running turn, whose last group is current;
+ * `gap` is set while that turn sits between two steps.
+ */
+export function ProcessBlocks({ rows, live, gap, ...ctx }: StepContext & { rows: readonly ProcessRow[]; live: boolean; gap?: GroupGap | undefined }) {
   const blocks = blocksOf(rows);
   return (
     <>
       {blocks.map((block, i) => {
         if (block.kind === "item") return <ProcessLine key={stepKeyOf(ctx.id, ctx.index, ctx.turn, block.row.step, block.row.at)} {...ctx} row={block.row} />;
-        return <GroupLine key={`group:${block.first.step.id ?? block.first.at}`} {...ctx} block={block} live={live && i === blocks.length - 1} />;
+        const last = live && i === blocks.length - 1;
+        return <GroupLine key={`group:${block.first.step.id ?? block.first.at}`} {...ctx} block={block} live={last} gap={last ? gap : undefined} />;
       })}
     </>
   );

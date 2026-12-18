@@ -20,9 +20,10 @@ import { useExtras } from "./extras";
 import { useHistory } from "./History";
 import { useOpened } from "./opened";
 import { Letter } from "./Peers";
+import type { GroupGap } from "./ProcessBlocks";
 import { turnKey } from "./reading";
 import { foldKeyOf } from "./ToolSteps";
-import { entriesOf, SegmentView, segmentKey, segmentsOf } from "./TurnSegments";
+import { endsInGroup, entriesOf, SegmentView, segmentKey, segmentsOf } from "./TurnSegments";
 import { WorkingLine } from "./WorkingLine";
 import { YourMessage } from "./YourMessage";
 
@@ -83,13 +84,18 @@ export function Conversation({
   const canRetryInline = canRetry && attention === "error" && !transcript.rewound && !receipts?.length && !transcript.error;
   const history = useHistory(session, transcript.turns, keepPlace);
   const { canRewind, canFork } = historyActions(turnIds, last, caps, attention === "working");
+  const isLive = (turn: Turn, i: number) => (turn.terminal !== undefined ? !turn.terminal : turn.live === true || (i === last && attention === "working" && turn.took === undefined));
+  const showWork = (live || work?.kind === "resuming_session") && online && work !== undefined && !transcript.startupBlocked && attention !== "needs_you" && attention !== "error";
+  // Between two steps of a group the running turn's group line says so; a Working row below would flash in and out.
+  const lastTurn = transcript.turns[last];
+  const workInGroup = showWork && work.kind !== "resuming_session" && lastTurn !== undefined && isLive(lastTurn, last) && endsInGroup(lastTurn);
   return (
     <div ref={history.column} className="flex flex-col gap-2 pt-3 pb-6">
       {history.marker}
       {transcript.forked && <ForkedFrom id={transcript.forked} />}
       {transcript.turns.slice(history.from).map((turn, offset) => {
         const i = history.from + offset;
-        const liveTurn = turn.terminal !== undefined ? !turn.terminal : turn.live === true || (i === last && attention === "working" && turn.took === undefined);
+        const liveTurn = isLive(turn, i);
         return (
           <Fragment key={turn.key ?? i}>
             {errorsAt(i)}
@@ -99,6 +105,7 @@ export function Conversation({
                 index={i}
                 turn={turn}
                 live={liveTurn}
+                gap={i === last && workInGroup ? { interrupting } : undefined}
                 canReplyAsync={live && online && !preview}
                 actions={turn.unsent ? live && !preview : live && online && !liveTurn && !preview && !turn.sending}
                 canRewind={canRewind(i)}
@@ -124,9 +131,7 @@ export function Conversation({
           <span>{r}</span>
         </div>
       ))}
-      {(live || work?.kind === "resuming_session") && online && work && !transcript.startupBlocked && attention !== "needs_you" && attention !== "error" && (
-        <WorkingLine work={work} interrupting={interrupting} />
-      )}
+      {showWork && !workInGroup && <WorkingLine work={work} interrupting={interrupting} />}
       {/* History replaces the local refusal immediately. Only a dismissal should animate out. */}
       {!inHistory && <Presence className="error-in conversation-error">{refused && <SwitchError session={session} failure={refused} />}</Presence>}
       <Presence className="error-in conversation-error">
@@ -185,6 +190,7 @@ function TurnView({
   index,
   turn,
   live,
+  gap,
   canReplyAsync,
   actions,
   canRewind,
@@ -196,6 +202,7 @@ function TurnView({
   index: number;
   turn: Turn;
   live: boolean;
+  gap: GroupGap | undefined;
   canReplyAsync: boolean;
   actions: boolean;
   canRewind: boolean;
@@ -255,6 +262,7 @@ function TurnView({
           turn={turn}
           turnIds={turnIds}
           current={live && i === segments.length - 1 && !turn.stream}
+          gap={gap}
           canFold={canFold}
           foldKey={foldKey}
           foldOpen={foldOpen}

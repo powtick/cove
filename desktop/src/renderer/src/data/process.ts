@@ -45,7 +45,7 @@ type StepRow = { at: number; step: Step };
 export type ProcessBlock = { kind: "item"; row: ProcessRow } | { kind: "group"; first: StepRow; rows: StepRow[]; summary: GroupSummary };
 
 /** Tool calls and thinking join a group; commentary, creations, background work and still-actionable calls stand alone. */
-const joinsGroup = (item: ProcessItem): item is Step => item.tool !== "commentary" && item.tool !== "create" && !item.background && !pinnedStep(item);
+export const joinsGroup = (item: ProcessItem): item is Step => item.tool !== "commentary" && item.tool !== "create" && !item.background && !pinnedStep(item);
 
 /** The ABP kind decides the category; samples without one fall back to how the step is drawn. */
 function categoryOf(step: Step): GroupCategory {
@@ -94,7 +94,7 @@ function removing(all: Tally, step: Step): Tally {
   return { ...all, counts: all.counts.flatMap((c) => (c.category !== category ? [c] : c.n > 1 ? [{ category, n: c.n - 1 }] : [])) };
 }
 
-/** Split a fold's items at each standalone item. A single tool call between two of them keeps its own row. */
+/** Split a fold's items at each standalone item: everything between two of them is one group, however short. */
 export function blocksOf(rows: readonly ProcessRow[]): ProcessBlock[] {
   const blocks: ProcessBlock[] = [];
   let pending: StepRow[] = [];
@@ -102,11 +102,10 @@ export function blocksOf(rows: readonly ProcessRow[]): ProcessBlock[] {
     const first = pending[0];
     const last = pending.at(-1);
     if (!first || !last) return;
-    if (pending.length === 1 && first.step.tool !== "think") blocks.push({ kind: "item", row: first });
-    else {
-      const all = tally(pending.map((r) => r.step));
-      blocks.push({ kind: "group", first, rows: pending, summary: { all, beforeCurrent: removing(all, last.step), current: last.step } });
-    }
+    const all = tally(pending.map((r) => r.step));
+    // Parallel calls: one still running leads the line even when a later one has finished.
+    const current = pending.findLast((r) => r.step.running === true)?.step ?? last.step;
+    blocks.push({ kind: "group", first, rows: pending, summary: { all, beforeCurrent: removing(all, current), current } });
     pending = [];
   };
   for (const row of rows) {

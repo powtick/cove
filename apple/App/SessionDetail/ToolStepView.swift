@@ -10,6 +10,8 @@ struct TurnStepsView: View {
     @Environment(BackgroundModel.self) private var background: BackgroundModel?
     let blocks: [TurnBlock]
     let activity: TurnActivity?
+    /// Set while this running turn sits between two steps of its last group (`ProcessGroupRow.betweenSteps`).
+    var betweenSteps: String?
     let showsDuration: Bool
     let isLive: Bool
     let durationSeconds: Double?
@@ -23,7 +25,8 @@ struct TurnStepsView: View {
         // a captured view would bring the whole run with it (O(rows × steps) per streamed event in a long turn).
         let isTurnExpanded = isLive || durationSeconds == nil || expandedTurns.contains(turnID)
         let row = StepRowContext(
-            isLive: isLive, activity: activity, expanded: expandedSteps, background: background,
+            isLive: isLive, activity: activity, betweenSteps: betweenSteps, expanded: expandedSteps,
+            background: background,
             toggle: Self.toggler($expandedSteps, prepare: prepareToggle, reduceMotion: reduceMotion),
             openTool: onOpenToolReader, openSession: onOpenSession)
         let toggleTurn = Self.toggler($expandedTurns, prepare: prepareToggle, reduceMotion: reduceMotion)
@@ -71,6 +74,7 @@ struct TurnStepsView: View {
 private struct StepRowContext {
     let isLive: Bool
     let activity: TurnActivity?
+    let betweenSteps: String?
     let expanded: Set<String>
     let background: BackgroundModel?
     let toggle: (String) -> Void
@@ -97,7 +101,7 @@ private struct TurnBlockView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ProcessGroupRow(
                     summary: group.summary, isCurrent: row.isLive && group.isLast, activity: row.activity,
-                    isExpanded: isOpen, onToggle: { toggle(id) })
+                    betweenSteps: row.betweenSteps, isExpanded: isOpen, onToggle: { toggle(id) })
                 if isOpen {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(group.steps) { step in

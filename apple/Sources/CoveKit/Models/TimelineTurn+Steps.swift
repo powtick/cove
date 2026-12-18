@@ -52,12 +52,9 @@ public enum TurnBlock: Identifiable, Hashable, Sendable {
         var blocks: [TurnBlock] = []
         var pending: [TurnStep] = []
         func flush() {
+            // Everything between two standalone items is one group, however short: the line never changes shape.
             guard let first = pending.first, let last = pending.last else { return }
-            if pending.count == 1, case .tool = first {
-                blocks.append(.step(first))
-            } else {
-                blocks.append(.group(ProcessGroup(first: first, steps: pending, isLast: last.id == lastItemID)))
-            }
+            blocks.append(.group(ProcessGroup(first: first, steps: pending, isLast: last.id == lastItemID)))
             pending = []
         }
         for step in steps {
@@ -180,8 +177,10 @@ public struct ProcessSummary: Hashable, Sendable {
 
     init(_ steps: [TurnStep]) {
         all = Tally(steps)
-        beforeCurrent = steps.last.map(all.removing) ?? all
-        current = steps.last.flatMap(Current.init)
+        // Parallel calls: one still running leads the line even when a later one has finished.
+        let lead = steps.last { Current($0)?.isRunning == true } ?? steps.last
+        beforeCurrent = lead.map(all.removing) ?? all
+        current = lead.flatMap(Current.init)
     }
 }
 
@@ -236,6 +235,16 @@ public struct TurnActivity: Hashable, Sendable {
 }
 
 extension TimelineTurn {
+    /// The latest item draws inside a process group, so while the turn runs that group's line says what happens now,
+    /// the moments between two steps included (components §6 “Process group”).
+    public var endsInProcessGroup: Bool {
+        switch items.last {
+        case .toolCall(let call): TurnStep.tool(call).joinsGroup
+        case .reasoning: true
+        default: false
+        }
+    }
+
     public typealias StepGroups = (
         firstID: String?, groups: [String: [TurnStep]], blocks: [String: [TurnBlock]], exceptions: [TurnStep]
     )
