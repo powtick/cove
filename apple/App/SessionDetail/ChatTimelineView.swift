@@ -36,6 +36,8 @@ struct ChatTimelineView: View {
     private static let endID = "timeline-bottom"
     /// Arrival threshold in points for releasing a one-shot `scrollTo(point:)` point once the scroll view reaches it.
     private static let pointReleaseTolerance: CGFloat = 1
+    /// However a scroll target is held up, it ends by then: while one is active, the self-heal waits.
+    private static let targetLifetime: Duration = .seconds(2)
     @State private var expandedPlanTOCs: Set<String> = []
     @State private var followsLatest = true
     @State private var foldFloor: CGFloat = 0
@@ -49,9 +51,7 @@ struct ChatTimelineView: View {
     @State private var measuredRows = TimelineRowFrames()
     @State private var scrollState = TimelineScrollState()
     @State private var didOpen = false
-    @State private var restoring: SessionReadingPosition?
-    @State private var restoredTop: CGFloat?
-    @State private var locatingReceipt: String?
+    @State private var target: TimelineScrollTarget?
 
     @ViewBuilder private func turnView(_ turn: TimelineTurn, index: Int) -> some View {
         if !turn.hasUserMessage, let wake = model.background.wake(for: turn.id) {
@@ -72,11 +72,11 @@ struct ChatTimelineView: View {
             onOpenSession: onOpenSession,
             onOpenTask: onOpenTask,
             switches: model.switchedMessages,
-            locatingReceipt: locatingReceipt,
+            locatingReceipt: target?.receiptID,
             onReceiptPosition: { id, y in
-                guard locatingReceipt == id else { return }
-                locatingReceipt = nil
-                scrollPosition.scrollTo(point: CGPoint(x: 0, y: max(0, y - CoveTheme.Space.s2)))
+                guard target?.receiptID == id else { return }
+                measuredRows.receiptY = y
+                scrollState.afterLayout { advanceTarget() }
             },
             asyncReplyState: { model.asyncReplyState(for: $0) },
             isAsyncDismissed: { model.dismissedAsyncQuestions.contains($0) },
@@ -154,18 +154,22 @@ struct ChatTimelineView: View {
         let hasRows = lastRowID != nil
         ScrollView {
             LazyVStack(alignment: .leading, spacing: CoveTheme.Size.turnGap) {
-                if model.isSubscribing && model.turns.isEmpty {
-                    LoadingBarsView()
+                // The column's margins sit inside each row: every row starts at the content's leading edge, so
+                // scrolling to one never moves the conversation sideways.
+                Group {
+                    if model.isSubscribing && model.turns.isEmpty {
+                        LoadingBarsView()
+                    }
+                    // components §6: a fork's first line says where it came from, however much history is loaded.
+                    if let origin = model.forkedFrom {
+                        forkedLine(origin)
+                    }
+                    if model.hasMoreBefore {
+                        earlierMessages
+                    }
+                    switchFailures(after: nil)
                 }
-                // components §6: a fork's first line says where it came from, however much history is loaded.
-                if let origin = model.forkedFrom {
-                    forkedLine(origin)
-                }
-                if model.hasMoreBefore {
-                    earlierMessages
-                }
-
-                switchFailures(after: nil)
+                .padding(.horizontal, CoveTheme.Space.s2)
                 ForEach(rows) { row in
                     let last = row.id == lastRowID
                     VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
@@ -179,25 +183,25 @@ struct ChatTimelineView: View {
                         }
                         if last { timelineTail(for: rows) }
                     }
+                    .padding(.horizontal, CoveTheme.Space.s2)
                     .errorMotion(last && (model.failure != nil || model.header.dotState == .error))
                     .onGeometryChange(for: CGRect.self) { geometry in
                         geometry.frame(in: .named(TimelineRowFrames.space))
                     } action: { frame in
                         measuredRows.frames[row.id] = frame
-                        if restoring?.rowID == row.id { alignRestoredRow(frame) }
+                        guard target?.rowID == row.id, target?.receiptID == nil else { return }
+                        scrollState.afterLayout { advanceTarget() }
                     }
                     .onDisappear { measuredRows.frames[row.id] = nil }
                     .id(row.id)
                 }
-                if lastRowID == nil { timelineTail(for: rows) }
+                if lastRowID == nil { Group { timelineTail(for: rows) }.padding(.horizontal, CoveTheme.Space.s2) }
                 Color.clear
                     .frame(height: CoveTheme.Space.s2)
                     .id(Self.endID)
             }
             .scrollTargetLayout()
-            // Exactly the column's width: the conversation never scrolls sideways, only blocks inside it do.
             .frame(maxWidth: .infinity, minHeight: foldFloor, alignment: .topLeading)
-            .padding(.horizontal, CoveTheme.Space.s2)
             .padding(.top, CoveTheme.Space.s1Half)
             .coordinateSpace(name: TimelineRowFrames.space)
         }
@@ -229,35 +233,25 @@ struct ChatTimelineView: View {
             guard let saved = model.readingPosition, !saved.followsBottom,
                 rows.contains(where: { $0.id == saved.rowID })
             else { return }
-            scrollState.cancelTasks()
-            scrollState.clampedTop = nil
+            scrollState.startOver()
             followsLatest = false
-            restoring = saved
-            if let frame = measuredRows.frames[saved.rowID] {
-                alignRestoredRow(frame)
-            } else {
-                scrollPosition.scrollTo(id: saved.rowID, anchor: .topLeading)
-            }
+            go(to: TimelineScrollTarget(rowID: saved.rowID, gap: saved.offset))
         }
         .onChange(of: model.notificationReceipt, initial: true) {
-            guard let target = model.takeNotificationReceipt() else { return }
-            // First materialize the lazy row, then align the receipt itself inside a long turn.
-            scrollState.cancelTasks()
-            scrollState.clampedTop = nil
+            guard let receipt = model.takeNotificationReceipt(), rows.contains(where: { $0.id == receipt.rowID })
+            else { return }
+            scrollState.startOver()
             didOpen = true
             followsLatest = false
-            restoring = nil
-            restoredTop = nil
-            locatingReceipt = target.receiptID
-            if measuredRows.frames[target.rowID] == nil {
-                scrollPosition.scrollTo(id: target.rowID, anchor: .topLeading)
-            }
+            measuredRows.receiptY = nil
+            go(to: TimelineScrollTarget(rowID: receipt.rowID, receiptID: receipt.receiptID, gap: CoveTheme.Space.s2))
         }
         // Changing the content below the tapped row must not pull the end along with it.
         .environment(
             \.prepareStepToggle,
             PrepareStepToggle { closing in
                 scrollState.cancelTasks()
+                target = nil
                 followsLatest = false
                 if scrollPosition.edge != nil {
                     scrollPosition = ScrollPosition(idType: String.self)
@@ -270,7 +264,11 @@ struct ChatTimelineView: View {
         )
         .scrollEdgeEffectStyle(.soft, for: .all)
         .background(CoveTheme.Colors.win)
-        .defaultScrollAnchor(.bottomLeading, for: .initialOffset)
+        // Opening at a reading position or a receipt starts from the top, not from the end's estimates.
+        .defaultScrollAnchor(
+            model.readingPosition?.followsBottom == false || model.notificationReceipt != nil
+                ? .topLeading : .bottomLeading, for: .initialOffset
+        )
         // Keep following changes to the reply and bottom dock until a drag.
         .defaultScrollAnchor(followsLatest ? .bottomLeading : nil, for: .sizeChanges)
         .defaultScrollAnchor(.topLeading, for: .alignment)
@@ -312,23 +310,21 @@ struct ChatTimelineView: View {
                 scrollPosition.scrollTo(id: Self.endID, anchor: .bottomLeading)
             }
         }
-        .onScrollGeometryChange(for: CGFloat.self) { geo in
-            geo.contentOffset.y + geo.contentInsets.top
-        } action: { previous, top in
+        .onScrollGeometryChange(for: TimelinePlace.self) {
+            TimelinePlace($0)
+        } action: { previous, place in
+            let top = place.top
             measuredRows.top = top
+            measuredRows.maxTop = place.maxTop
             if readingEarlier && foldFloor > 0 {
                 foldFloor = min(foldFloor, max(0, top + viewportHeight - CoveTheme.Space.s1Half))
             }
-            if let restoredTop, abs(top - restoredTop) <= Self.pointReleaseTolerance {
-                // Release the one-time point. Reapplying it after a live update would count the insets twice.
-                self.restoredTop = nil
+            // Release a one-time point once there: applied again after a live update, it would move the view.
+            if scrollState.arrived(at: place, tolerance: Self.pointReleaseTolerance) {
                 scrollPosition = ScrollPosition(idType: String.self)
             }
-            if let clampedTop = scrollState.clampedTop, abs(top - clampedTop) <= Self.pointReleaseTolerance {
-                scrollState.clampedTop = nil
-                scrollPosition = ScrollPosition(idType: String.self)
-            }
-            guard readingEarlier, !requestedPage, top < previous, top <= viewportHeight,
+            if target != nil { advanceTarget() }
+            guard readingEarlier, !requestedPage, top < previous.top, top <= viewportHeight,
                 model.hasMoreBefore, !model.isLoadingHistory, !model.historyFailed
             else { return }
             requestedPage = true
@@ -354,12 +350,9 @@ struct ChatTimelineView: View {
             scrollState.isInteracting = phase == .tracking || phase == .interacting || phase == .decelerating
             // Layout changes from streamed text are not a decision to read older messages.
             if phase == .interacting {
-                scrollState.cancelTasks()
-                scrollState.clampedTop = nil
+                scrollState.startOver()
                 didOpen = true
-                restoring = nil
-                restoredTop = nil
-                locatingReceipt = nil
+                target = nil
                 readingEarlier = true
                 requestedPage = false
                 followsLatest = false
@@ -394,27 +387,8 @@ struct ChatTimelineView: View {
         }
     }
 
-    /// Between two steps of a running turn whose latest item sits in a process group, that group's line says what
-    /// happens now (components §6 “Process group”): a Working row under it would come and go with every step.
-    private func betweenSteps(in turn: TimelineTurn) -> String? {
-        guard turn.id == liveTurnID, turn.endsInProcessGroup, !turn.hasInlineRunningWork, model.header.isWorking,
-            !model.header.isStarting, model.resumingSince == nil, !blocked, model.pendingCard == nil,
-            !model.header.startupBlocked
-        else { return nil }
-        return model.isInterrupting ? String(localized: "Interrupting") : String(localized: "Thinking")
-    }
-
-    private func progressLabel(_ activity: TurnActivity?) -> String? {
-        if model.isInterrupting { return String(localized: "Interrupting") }
-        if model.header.isStarting, !model.header.agentName.isEmpty {
-            return String(localized: "Starting \(model.header.agentName)")
-        }
-        return activity.map(ToolLabels.progress) ?? model.header.activityDetail
-    }
-
     private var isRestoringTarget: Bool {
-        restoring != nil || restoredTop != nil || locatingReceipt != nil || model.notificationReceipt != nil
-            || (!didOpen && model.readingPosition?.followsBottom == false)
+        target != nil || model.notificationReceipt != nil || (!didOpen && model.readingPosition?.followsBottom == false)
     }
 
     private var canAutoLandAtBottom: Bool {
@@ -436,7 +410,9 @@ struct ChatTimelineView: View {
 
     private func handleScrollRecovery(_ action: TimelineScrollRule.Action) {
         guard let recovery = TimelineScrollState.PendingRecovery(action) else {
-            scrollState.cancelRecovery()
+            // Estimates that grew under a view past the end make it look inside again while it shows nothing: the
+            // way back to the end, once on its way, goes on.
+            if scrollState.pendingRecovery != .scrollToBottom { scrollState.cancelRecovery() }
             return
         }
         if scrollState.didRecoverBlankViewport {
@@ -454,9 +430,12 @@ struct ChatTimelineView: View {
                 scrollState.didRecoverBlankViewport = false
                 return
             }
+            scrollState.clampedTop = nil
             switch recovery {
             case .scrollToBottom:
-                scrollState.clampedTop = nil
+                // Back at the end, the view follows it, holding the edge while the rows there settle.
+                followsLatest = true
+                model.readingPosition = nil
                 scrollPosition.scrollTo(edge: .bottom)
             case .clamp(let y):
                 scrollState.clampedTop = y
@@ -466,12 +445,9 @@ struct ChatTimelineView: View {
     }
 
     private func followEnd() {
-        scrollState.cancelTasks()
-        scrollState.clampedTop = nil
-        locatingReceipt = nil
+        scrollState.startOver()
         didOpen = true
-        restoring = nil
-        restoredTop = nil
+        target = nil
         foldFloor = 0
         followsLatest = true
         hasNewOutput = false
@@ -479,13 +455,34 @@ struct ChatTimelineView: View {
         scrollPosition.scrollTo(id: Self.endID, anchor: .bottomLeading)
     }
 
-    /// First locate the stable ID in the lazy stack, then use its measured origin to recover the clipped line.
-    private func alignRestoredRow(_ frame: CGRect) {
-        guard let saved = restoring else { return }
-        restoring = nil
-        let top = max(0, frame.minY - saved.offset)
-        restoredTop = top
-        scrollPosition.scrollTo(point: CGPoint(x: 0, y: top))
+    /// A row not laid out yet is first brought on screen by its ID; from then on its measured line leads.
+    private func go(to newTarget: TimelineScrollTarget) {
+        target = newTarget
+        scrollState.endTarget(after: Self.targetLifetime) {
+            guard target != nil else { return }
+            target = nil
+            scrollPosition = ScrollPosition(idType: String.self)
+        }
+        if measuredRows.frames[newTarget.rowID] == nil {
+            scrollPosition.scrollTo(id: newTarget.rowID, anchor: .topLeading)
+        } else {
+            scrollState.afterLayout { advanceTarget() }
+        }
+    }
+
+    private func advanceTarget() {
+        guard var current = target, !scrollState.isInteracting else { return }
+        let line = current.receiptID == nil ? measuredRows.frames[current.rowID]?.minY : measuredRows.receiptY
+        switch current.next(lineY: line, top: measuredRows.top, maxTop: measuredRows.maxTop) {
+        case .wait:
+            return
+        case .scroll(let top):
+            target = current
+            scrollPosition.scrollTo(point: CGPoint(x: 0, y: top))
+        case .done:
+            target = nil
+            scrollPosition = ScrollPosition(idType: String.self)
+        }
     }
 
     private func rememberPosition(at top: CGFloat, in rows: TimelineRows) {

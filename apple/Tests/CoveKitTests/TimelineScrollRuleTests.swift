@@ -17,7 +17,7 @@ struct TimelineScrollRuleTests {
         )
         #expect(action == .scrollToBottom)
 
-        // Exact boundary where visibleTop == contentHeight (zero pixels overlap).
+        // Resting where visibleTop == contentHeight, past the furthest top (4380) the content allows.
         let exactEdge = TimelineScrollRule.recoveryAction(
             contentOffsetY: 5000 - 116,
             contentHeight: 5000,
@@ -30,7 +30,9 @@ struct TimelineScrollRuleTests {
         #expect(exactEdge == .scrollToBottom)
     }
 
-    @Test func offsetPastEndClampsIntoContentWhenNotFollowing() {
+    /// Past the content a lazy stack's height is an estimate: back by the edge, which the scroll view finds from the
+    /// rows it lays out there, never by a point at the estimated end.
+    @Test func offsetPastEndGoesBackToTheBottomEdgeWhenNotFollowing() {
         let action = TimelineScrollRule.recoveryAction(
             contentOffsetY: 5200,
             contentHeight: 5000,
@@ -40,7 +42,7 @@ struct TimelineScrollRuleTests {
             isInteracting: false,
             isRestoring: false
         )
-        #expect(action == .clamp(y: 4380))
+        #expect(action == .scrollToBottom)
     }
 
     @Test func offsetPastTopRecoversAboveContent() {
@@ -55,7 +57,7 @@ struct TimelineScrollRuleTests {
         )
         #expect(following == .scrollToBottom)
 
-        let clamped = TimelineScrollRule.recoveryAction(
+        let reading = TimelineScrollRule.recoveryAction(
             contentOffsetY: -800,
             contentHeight: 5000,
             topInset: 116,
@@ -64,7 +66,7 @@ struct TimelineScrollRuleTests {
             isInteracting: false,
             isRestoring: false
         )
-        #expect(clamped == .clamp(y: 0))
+        #expect(reading == .clamp(y: 0))
     }
 
     @Test func shortContentDoesNotLoopAtRestAndRecoversIfPastEnd() {
@@ -282,19 +284,6 @@ struct TimelineScrollRuleTests {
             ) == .none
         )
 
-        // Partially past bottom but still overlapping the tail of content.
-        #expect(
-            TimelineScrollRule.recoveryAction(
-                contentOffsetY: 4700,
-                contentHeight: 5000,
-                topInset: 116,
-                viewportHeight: 620,
-                followsLatest: true,
-                isInteracting: false,
-                isRestoring: false
-            ) == .none
-        )
-
         // Tiny viewport resting at bottom does not trigger within tolerance.
         #expect(
             TimelineScrollRule.recoveryAction(
@@ -306,6 +295,35 @@ struct TimelineScrollRuleTests {
                 isInteracting: false,
                 isRestoring: false
             ) == .none
+        )
+    }
+
+    /// A scroll view never rests past its end; estimates that shrank under the view left it there, partly on the
+    /// content's tail by the estimate and showing nothing.
+    @Test func restingPartlyPastEitherEndGoesBack() {
+        for follows in [true, false] {
+            #expect(
+                TimelineScrollRule.recoveryAction(
+                    contentOffsetY: 4700,
+                    contentHeight: 5000,
+                    topInset: 116,
+                    viewportHeight: 620,
+                    followsLatest: follows,
+                    isInteracting: false,
+                    isRestoring: false
+                ) == .scrollToBottom
+            )
+        }
+        #expect(
+            TimelineScrollRule.recoveryAction(
+                contentOffsetY: -300,
+                contentHeight: 5000,
+                topInset: 116,
+                viewportHeight: 620,
+                followsLatest: false,
+                isInteracting: false,
+                isRestoring: false
+            ) == .clamp(y: 0)
         )
     }
 
