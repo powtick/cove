@@ -20,4 +20,11 @@ describe("how the file page opens a file", () => {
   test("Open never hands programs, installers or running scripts to another app", () => {
     for (const [name, open] of cases.open) expect([name, mayOpen(String(name))]).toEqual([name, open]);
   });
+
+  test("Windows paths split on backslash only when the device platform is Windows", () => {
+    expect(fileKind("C:\\work\\Dockerfile", { platform: "windows" })).toEqual({ view: "text", language: "dockerfile" });
+    expect(fileKind("C:\\dir.v1\\README", { platform: "windows" })).toEqual({ view: "text", language: null });
+    expect(fileKind("C:\\work\\.env.local", { platform: "windows" })).toEqual({ view: "text", language: "shell" });
+    expect(fileKind("/work/a\\Dockerfile", { platform: "macos" })).toEqual({ view: "text", language: null });
+  });
 });

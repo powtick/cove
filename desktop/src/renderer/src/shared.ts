@@ -99,6 +99,23 @@ export {
   togglePin,
 } from "@design/fixtures/navigation.js";
 export {
+  basenameFor,
+  dirnameFor,
+  displayNameFor,
+  displayRelativePathFor,
+  isAbsolutePathFor,
+  isHomeRelativeFor,
+  isPathWithinFor,
+  isWindowsPlatform,
+  joinPathFor,
+  joinRelativePathFor,
+  parentPathFor,
+  pathComparisonKey,
+  relativePathFor,
+  sameNameFor,
+  samePathFor,
+} from "@design/fixtures/path-forms.js";
+export {
   asSent,
   blankModel,
   blankProvider,

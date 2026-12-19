@@ -1,4 +1,6 @@
 // @ts-check
+import { isWindowsPlatform } from "./path-forms.js";
+
 /** A file or folder @ found, relative to the session directory. @typedef {{ rel: string, kind: "file" | "dir" }} Mention */
 
 /** The @word ending at the caret. An email address stays ordinary text.
@@ -19,8 +21,9 @@ export function isCurrentMention(request, field, root) {
 }
 
 /** Keep the rest of the draft and continue searching inside a picked folder.
- * @param {MentionRequest} request @param {Mention} pick */
-export function insertMention({ text, from, caret }, pick) {
-  const put = pick.kind === "dir" ? `@${pick.rel}/` : `@${pick.rel} `;
+ * @param {MentionRequest} request @param {Mention} pick @param {string} [platform] */
+export function insertMention({ text, from, caret }, pick, platform) {
+  const sep = isWindowsPlatform(platform) ? "\\" : "/";
+  const put = pick.kind === "dir" ? `@${pick.rel}${sep}` : `@${pick.rel} `;
   return { text: text.slice(0, from) + put + text.slice(caret), caret: from + put.length };
 }

@@ -221,4 +221,49 @@ describe("importing a project", () => {
     expect(rows[at + 1]?.kind).toBe("session");
     expect(rows.some((r) => r.kind === "branch" && r.group.key === "mbp/notes")).toBe(false);
   });
+
+  test("Windows devices join worktrees, folders and imported projects with backslashes", () => {
+    const winSnap: Snapshot = {
+      ...sample,
+      machines: [...sample.machines, { id: "win", platform: "windows", domain: "studio", name: "Windows PC" }],
+      worktrees: [
+        ...sample.worktrees,
+        { id: "wt-w1", machine: "win", repo: "harbor", branch: "main", path: "~\\code\\harbor", main: true },
+        { id: "wt-w2", machine: "win", repo: "harbor", branch: "fix/retry", path: "~\\.cove\\worktrees\\harbor\\fix-retry" },
+      ],
+      projects: [
+        ...(sample.projects ?? []),
+        { machine: "win", name: "harbor", path: "~\\code\\harbor", git: { worktrees_dir: "~\\.cove\\worktrees\\harbor", branches: ["main", "fix/retry"], remote: [] } },
+      ],
+      folders: [
+        ...(sample.folders ?? []),
+        { machine: "win", path: "~", folders: [{ name: "code" }] },
+        {
+          machine: "win",
+          path: "~\\code",
+          folders: [
+            { name: "harbor", git: true },
+            { name: "atlas", git: true },
+          ],
+        },
+      ],
+    };
+    const project = projectOf(winSnap, { machine: "win", repo: "harbor", branch: "main" });
+    if (!project) throw new Error("missing win project");
+    expect(checkoutsOf(winSnap, project).map((c) => c.name)).toEqual(["harbor", "fix-retry"]);
+    const fresh = freshTarget(winSnap, project, { name: "quiet-otter", mode: "new", branch: "quiet-otter", base: "main" });
+    expect(placeOf(winSnap, fresh)).toEqual({ name: "quiet-otter", path: "~\\.cove\\worktrees\\harbor\\quiet-otter" });
+    expect(withWorktree(winSnap, fresh).worktrees.at(-1)?.path).toBe("~\\.cove\\worktrees\\harbor\\quiet-otter");
+    expect(foldersAt(winSnap, "win", "~")).toEqual({ path: "~", parent: null, folders: [{ name: "code", path: "~\\code", git: false, imported: false }] });
+    expect(foldersAt(winSnap, "win", "~\\code")).toEqual({
+      path: "~\\code",
+      parent: "~",
+      folders: [
+        { name: "harbor", path: "~\\code\\harbor", git: true, imported: true },
+        { name: "atlas", path: "~\\code\\atlas", git: true, imported: false },
+      ],
+    });
+    const imported = importProject(winSnap, "win", "~\\code\\atlas", true);
+    expect(projectOf(imported.snap, imported.target)?.git?.worktrees_dir).toBe("~\\.cove\\worktrees\\atlas");
+  });
 });

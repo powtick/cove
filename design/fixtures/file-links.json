@@ -451,5 +451,362 @@
       "items": [{ "path": "/work/app/src/a.ts", "kind": "file" }],
       "kind": "none"
     }
-  ]
+  ],
+  "windows": {
+    "code": {
+      "yes": [
+        "C:\\work\\a.md",
+        "C:/work/a.md",
+        "c:\\Users\\mira\\src\\retry.ts:42",
+        "C:\\work\\src\\chart.py:34:5",
+        "C:\\work\\src\\chart.py#L34",
+        "C:\\README.md",
+        "\\\\server\\share\\docs\\report.md",
+        "\\\\server\\share\\src\\a.ts:12",
+        "\\\\?\\C:\\work\\a.md",
+        "\\\\?\\UNC\\server\\share\\a.md",
+        "~\\notes\\todo.md",
+        "~/notes/todo.md",
+        ".\\README.md",
+        "./README.md",
+        "..\\shared\\notes.md",
+        "../shared/notes.md",
+        "src\\export\\csv.ts",
+        "src/export/csv.ts",
+        "src\\Dockerfile",
+        "docs\\周报.md",
+        "文档\\设计 说明.md",
+        "~\\AppData\\Local\\Cove\\log.json"
+      ],
+      "no": [
+        "README.md",
+        "main.py:34",
+        "C:\\",
+        "C:/",
+        "C:\\work\\",
+        "C:work\\a.md",
+        "\\\\server\\share",
+        "\\\\server\\share\\",
+        "\\\\server\\a.md",
+        "/tmp/events.csv",
+        "\\work\\a.md",
+        "src\\",
+        "src\\\\a.ts",
+        "...\\links.txt",
+        "git add src\\a.ts src\\b.ts",
+        "src\\*.ts",
+        "a.ts && b.ts",
+        "https://example.org/a.md",
+        "localhost:5173/orders",
+        "\\\\?\\C:\\work\\?.md"
+      ]
+    },
+    "hrefs": [
+      ["docs\\report.md", "docs\\report.md"],
+      ["docs\\my%20report.md", "docs\\my report.md"],
+      ["C:\\Users\\mira\\docs\\report.md", "C:\\Users\\mira\\docs\\report.md"],
+      ["C:/Users/mira/docs/report.md#L12", "C:/Users/mira/docs/report.md#L12"],
+      ["\\\\server\\share\\docs\\guide.md#install", "\\\\server\\share\\docs\\guide.md#install"],
+      ["..\\src\\chart.py#L34", "..\\src\\chart.py#L34"],
+      ["~\\notes\\todo.md", "~\\notes\\todo.md"],
+      ["file:///C:/Users/mira/a%20b.md#L3", "C:\\Users\\mira\\a b.md#L3"],
+      ["file:///c:/work/guide.md#install", "c:\\work\\guide.md#install"],
+      ["file:///C:/work/README", "C:\\work\\README"],
+      ["file:///home/user/a.md", null],
+      ["file:///C:/", null],
+      ["file://server/share/a.md", null],
+      ["https://example.org/file.ts", null],
+      ["//remote/name.txt", null],
+      ["/etc/hosts", null],
+      ["\\work\\a.md", null],
+      ["docs\\", null],
+      ["C:\\", null],
+      ["\\\\server\\share", null],
+      ["#", null]
+    ],
+    "resolve": [
+      {
+        "link": ".\\src\\retry.ts#L3",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\work\\app\\src\\retry.ts",
+        "line": 3
+      },
+      {
+        "link": "./src/retry.ts:4",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\work\\app\\src\\retry.ts",
+        "line": 4
+      },
+      {
+        "link": "src\\chart.py:34:5",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\work\\app\\src\\chart.py",
+        "line": 34
+      },
+      {
+        "link": "src/chart.py#L34-L40",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\work\\app\\src\\chart.py",
+        "line": 34
+      },
+      {
+        "link": "~\\notes\\todo.md:2",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\Users\\mira\\notes\\todo.md",
+        "line": 2
+      },
+      {
+        "link": "~/notes/todo.md",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\Users\\mira\\notes\\todo.md",
+        "line": 0
+      },
+      {
+        "link": "C:\\Windows\\System32\\drivers\\etc\\hosts",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\Windows\\System32\\drivers\\etc\\hosts",
+        "line": 0
+      },
+      {
+        "link": "C:/work/other/a.ts:9",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\work\\other\\a.ts",
+        "line": 9
+      },
+      {
+        "link": "\\\\server\\share\\docs\\guide.md#install",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "\\\\server\\share\\docs\\guide.md",
+        "line": 0,
+        "anchor": "install"
+      },
+      {
+        "link": "\\\\?\\C:\\work\\app\\README.md",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": "C:\\work\\app\\README.md",
+        "line": 0
+      },
+      {
+        "link": "..\\src\\chart.py#L34",
+        "root": "C:\\Work\\App",
+        "home": "C:\\Users\\mira",
+        "base": "c:\\work\\app\\docs",
+        "path": "c:\\work\\app\\src\\chart.py",
+        "line": 34
+      },
+      {
+        "link": "guide.md#install",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "base": "C:\\work\\app\\docs",
+        "path": "C:\\work\\app\\docs\\guide.md",
+        "line": 0,
+        "anchor": "install"
+      },
+      {
+        "link": "#install",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "base": "C:\\work\\app\\docs",
+        "path": "",
+        "line": 0,
+        "anchor": "install"
+      },
+      {
+        "link": "..\\secret",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": null
+      },
+      {
+        "link": "..\\..\\Windows\\win.ini",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "base": "C:\\work\\app\\docs",
+        "path": null
+      },
+      {
+        "link": "~\\..\\secret:3",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": null
+      },
+      {
+        "link": "C:\\",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": null
+      },
+      {
+        "link": "C:\\..\\Windows\\win.ini",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": null
+      },
+      {
+        "link": "\\\\server\\share",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": null
+      },
+      {
+        "link": "/etc/hosts",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": null
+      },
+      {
+        "link": "C:relative\\a.ts",
+        "root": "C:\\work\\app",
+        "home": "C:\\Users\\mira",
+        "path": null
+      },
+      {
+        "link": "~\\notes.md",
+        "root": "C:\\work\\app",
+        "path": null
+      }
+    ],
+    "resources": [
+      {
+        "url": "backoff.png",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": "C:\\work\\app\\docs\\backoff.png"
+      },
+      {
+        "url": "../img/chart.png",
+        "root": "C:\\Work\\App",
+        "base": "c:\\work\\app\\docs",
+        "path": "c:\\work\\app\\img\\chart.png"
+      },
+      {
+        "url": "..\\img\\chart.png",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": "C:\\work\\app\\img\\chart.png"
+      },
+      {
+        "url": "./img/a%20b.png?v=2#top",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": "C:\\work\\app\\docs\\img\\a b.png"
+      },
+      {
+        "url": "/img/x.png",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": "C:\\work\\app\\img\\x.png"
+      },
+      {
+        "url": "../../Windows/win.ini",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": null
+      },
+      {
+        "url": "C:\\work\\app\\docs\\backoff.png",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": null
+      },
+      {
+        "url": "C:/work/app/docs/backoff.png",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": null
+      },
+      {
+        "url": "\\\\server\\share\\a.png",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": null
+      },
+      {
+        "url": "file:///C:/work/app/docs/backoff.png",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": null
+      },
+      {
+        "url": "~\\a.png",
+        "root": "C:\\work\\app",
+        "base": "C:\\work\\app\\docs",
+        "path": null
+      },
+      {
+        "url": "a.png",
+        "root": "C:\\work\\app",
+        "base": "D:\\work\\app\\docs",
+        "path": null
+      }
+    ],
+    "suffixPaths": [
+      { "link": "event\\domain\\available-source.ts", "path": "event/domain/available-source.ts" },
+      { "link": "event\\domain\\available-source.ts:12", "path": "event/domain/available-source.ts" },
+      { "link": "event/domain/available-source.ts#L12-L20", "path": "event/domain/available-source.ts" },
+      { "link": "docs\\guide.md#install", "path": "docs/guide.md" },
+      { "link": "event\\domain\\available-source.ts", "base": "C:\\work\\app\\docs", "path": null },
+      { "link": "C:\\event\\domain\\available-source.ts", "path": null },
+      { "link": "\\\\server\\share\\event\\a.ts", "path": null },
+      { "link": "~\\event\\domain\\available-source.ts", "path": null },
+      { "link": ".\\event\\domain\\available-source.ts", "path": null },
+      { "link": "..\\event\\domain\\available-source.ts", "path": null },
+      { "link": "file:///C:/event/domain/available-source.ts", "path": null },
+      { "link": "README.md", "path": null },
+      { "link": "event\\..\\domain\\a.ts", "path": null },
+      { "link": "event\\\\domain\\a.ts", "path": null }
+    ],
+    "suffixMatches": [
+      {
+        "path": "event/domain/available-source.ts",
+        "items": [{ "path": "C:\\work\\app\\src\\event\\domain\\available-source.ts", "kind": "file" }],
+        "kind": "one",
+        "match": "C:\\work\\app\\src\\event\\domain\\available-source.ts"
+      },
+      {
+        "path": "src\\a.ts",
+        "items": [{ "path": "C:\\work\\app\\packages\\core\\src\\A.ts", "kind": "file" }],
+        "kind": "one",
+        "match": "C:\\work\\app\\packages\\core\\src\\A.ts"
+      },
+      {
+        "path": "src/a.ts",
+        "items": [{ "path": "C:\\work\\app\\xsrc\\a.ts", "kind": "file" }],
+        "kind": "none"
+      },
+      {
+        "path": "src\\a.ts",
+        "items": [{ "path": "C:\\Work\\App\\src\\a.ts", "kind": "file" }, { "path": "c:\\work\\app\\src\\A.ts", "kind": "file" }],
+        "kind": "one",
+        "match": "C:\\Work\\App\\src\\a.ts"
+      },
+      {
+        "path": "event\\domain\\x.ts",
+        "items": [{ "path": "C:\\work\\app\\packages\\a\\src\\event\\domain\\x.ts", "kind": "file" }, { "path": "C:\\work\\app\\packages\\b\\src\\event\\domain\\x.ts", "kind": "file" }],
+        "kind": "several"
+      },
+      {
+        "path": "src/a.ts",
+        "items": [{ "path": "\\\\server\\share\\packages\\src\\a.ts", "kind": "file" }],
+        "kind": "one",
+        "match": "\\\\server\\share\\packages\\src\\a.ts"
+      },
+      {
+        "path": "src/a.ts",
+        "items": [{ "path": "/work/app/src/a.ts", "kind": "file" }],
+        "kind": "none"
+      }
+    ]
+  }
 }

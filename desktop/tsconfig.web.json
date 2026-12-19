@@ -23,6 +23,7 @@
     "src/shared",
     "../design/fixtures/attention.js",
     "../design/fixtures/domains.js",
+    "../design/fixtures/path-forms.js",
     "../design/fixtures/profile.js",
     "../design/fixtures/schedule.js",
     "../design/fixtures/targets.js",
