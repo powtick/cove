@@ -16,7 +16,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
-- Rewinding a conversation on desktop, iPhone or iPad keeps earlier pages and the composer visible while the chat refreshes.
+- Rewinding a conversation on desktop, iPhone or iPad keeps earlier pages and the composer visible while the chat refreshes. On iPhone and iPad, “Rewind to Here” keeps the selected turn and returns the next message to the composer.
 
 ## [0.1.12] - 2026-12-20
 

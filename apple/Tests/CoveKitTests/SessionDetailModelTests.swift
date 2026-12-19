@@ -6,6 +6,31 @@ import Testing
 
 @Suite("Session Detail Model & Workspace Actions")
 struct SessionDetailModelTests {
+    @Test @MainActor func rewindKeepsTheTappedTurnAndTargetsTheNextConfirmedTurn() async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 3)
+        let detail = h.detail
+        await detail.subscribe()
+        #expect(detail.rewindTarget(after: "t-1") == "t-2")
+        #expect(detail.rewindTarget(after: "t-3") == nil)
+        await detail.previewRewind(to: "t-3")
+        #expect(detail.activePreview == nil)
+        #expect(await h.server.rewindTargets.isEmpty)
+        await detail.previewRewind(to: "t-1")
+        #expect(await h.server.rewindTargets == ["t-2"])
+        #expect(
+            detail.activePreview
+                == .rewind(
+                    turnID: "t-1", token: "rw-tok", affectedTurnIDs: ["t-2", "t-3"],
+                    canRestoreFiles: true, returnsText: "prompt t-2"))
+        #expect(detail.rewindRestoresFiles)
+        detail.rewindRestoresFiles = false
+        await detail.confirmRewind()
+        #expect(detail.draftText == "prompt t-2")
+        #expect(detail.turns.map(\.id) == ["t-1"])
+        await h.client.disconnect()
+    }
+
     @Test @MainActor func rewindKeepsPagedHistoryVisibleUntilTheNewEpoch() async throws {
         let h = await DetailHarness.connected(subscribe: false)
         await h.server.showConversation(turns: 47)
@@ -16,7 +41,7 @@ struct SessionDetailModelTests {
         try #require(detail.turns.count == 47)
         let kept = Array(detail.turns.dropLast(2))
         detail.expandedTurns = ["t-12"]
-        await detail.previewRewind(to: "t-46")
+        await detail.previewRewind(to: "t-45")
         await detail.confirmRewind()
         #expect(detail.turns.count == kept.count)
         #expect(detail.turns.last?.id == "t-45")
@@ -144,20 +169,6 @@ struct SessionDetailModelTests {
         let methods = await server.receivedMethods
         #expect(methods.contains("session/command"))
 
-        // Rewind preview -> confirm restores returned text.
-        await detail.previewRewind(to: "t-1")
-        if case .rewind(_, _, let affected, let canRestore, _) = detail.activePreview {
-            #expect(affected == ["t-1"])
-            #expect(canRestore)
-        } else {
-            Issue.record("Expected rewind preview")
-        }
-        // components §6: the “Undo file changes too” switch starts on when the agent can put files back.
-        #expect(detail.rewindRestoresFiles)
-        detail.rewindRestoresFiles = false
-        await detail.confirmRewind()
-        #expect(detail.draftText == "fix tests")
-
         // Fork preview -> confirm returns new session ID.
         await detail.previewFork(at: "t-1")
         let forkedID = await detail.confirmFork()
@@ -168,7 +179,7 @@ struct SessionDetailModelTests {
         let reopened = SessionDetailModel(scopedID: detail.scopedID, client: client, domainModel: domainModel)
         let methodsBeforeReopen = await server.receivedMethods
         await reopened.refreshFromClient()
-        #expect(reopened.turns.isEmpty)
+        #expect(reopened.turns.count == 1)
         #expect(reopened.header.title == "Build iOS Session")
         #expect(await server.receivedMethods == methodsBeforeReopen)
         await client.resetSessionAndWatchState()

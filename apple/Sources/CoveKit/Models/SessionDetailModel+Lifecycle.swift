@@ -188,12 +188,21 @@ extension SessionDetailModel {
         unknownRequest = nil
     }
 
-    /// Previews rewinding the session to before `turnID` (`session/rewind { preview: true }`).
+    /// Pending local messages live outside `turns`. ABP's inclusive target is the next confirmed turn.
+    public func rewindTarget(after turnID: String) -> String? {
+        guard header.capabilities.canRewind, !header.isWorking, !header.isCached, visibleComposerBlock == nil,
+            let index = turns.firstIndex(where: { $0.id == turnID }), index + 1 < turns.count
+        else { return nil }
+        return turns[index + 1].id
+    }
+
+    /// Keep the selected turn as the preview divider and remove the turns after it.
     public func previewRewind(to turnID: String) async {
+        guard let target = rewindTarget(after: turnID) else { return }
         failure = nil
         do {
             let preview: RewindPreview = try await client.callABP(
-                .sessionRewind(SessionRewindParams(session: sessionID, to: turnID, preview: true))
+                .sessionRewind(SessionRewindParams(session: sessionID, to: target, preview: true))
             )
             let canRestoreFiles = preview.files.contains(.restore)
             activePreview = .rewind(

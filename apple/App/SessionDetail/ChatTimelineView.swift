@@ -53,7 +53,7 @@ struct ChatTimelineView: View {
             onReplyAsync: !blocked && model.header.canComposePrompt ? { model.openAsyncReply($0) } : nil,
             onReopenAsync: !blocked && model.header.canComposePrompt ? { model.reopenAsyncQuestion($0) } : nil
         )
-        .opacity(isTurnDimmedByPreview(index: index) ? CoveTheme.Opacity.dimmed : 1)
+        .opacity(isTurnDimmedByPreview(turn.id, index: index) ? CoveTheme.Opacity.dimmed : 1)
         if let preview = model.activePreview, preview.anchorTurnID == turn.id {
             previewDivider(preview)
         }

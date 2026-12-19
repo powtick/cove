@@ -19,11 +19,6 @@ extension ChatTimelineView {
         model.header.isCached || model.visibleComposerBlock != nil
     }
 
-    /// components §6: no “Rewind to Here” while running, only copy while the device is out of reach.
-    var canRewind: Bool {
-        model.header.capabilities.canRewind && !model.header.isWorking && !blocked
-    }
-
     var canFork: Bool {
         model.header.capabilities.canFork && !blocked
     }
@@ -47,7 +42,7 @@ extension ChatTimelineView {
     }
 
     func rewindAction(_ turnID: String) -> (() -> Void)? {
-        guard canRewind else { return nil }
+        guard model.rewindTarget(after: turnID) != nil else { return nil }
         return { Task { await model.previewRewind(to: turnID) } }
     }
 
@@ -93,8 +88,11 @@ extension ChatTimelineView {
         .foregroundStyle(CoveTheme.Colors.text3)
     }
 
-    func isTurnDimmedByPreview(index: Int) -> Bool {
+    func isTurnDimmedByPreview(_ turnID: String, index: Int) -> Bool {
         guard let preview = model.activePreview else { return false }
+        if case .rewind(_, _, let affected, _, _) = preview {
+            return affected.contains(turnID)
+        }
         guard let anchorIndex = model.turns.firstIndex(where: { $0.id == preview.anchorTurnID }) else {
             return false
         }
