@@ -329,6 +329,8 @@ public struct DirectoryEntryItem: Identifiable, Hashable, Sendable {
     public let path: String
     public let isGitRepo: Bool
     public var imported: Bool { workspaceID != nil }
+    /// Tapping a folder opens it, while tapping a repository would import it.
+    public var isSelectable: Bool { !isGitRepo || !imported }
     public let workspaceID: String?
 
     public init(name: String, path: String, isGitRepo: Bool, workspaceID: String? = nil) {

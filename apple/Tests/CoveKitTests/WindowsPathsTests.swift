@@ -261,6 +261,125 @@ struct WindowsSessionModelTests {
         return h
     }
 
+    @Test func importProjectUsesTheHomeDriveListAndOpensRootsInPlace() async throws {
+        let h = try await windowsHarness()
+        let model = h.coordinator.newSession
+        model.open(from: .session(ScopedSessionID(domainID: h.domain.id, sessionID: h.row.summary.id)))
+        var browser = ImportFolderBrowser()
+        #expect(browser.location == .home)
+        let drive = #"D:\"#
+        try await h.server.reply(
+            CoveOps.fsBrowse.name,
+            with: FsBrowseResult(
+                items: [.init(name: "code", isRepo: false)], next: "code", path: home,
+                drives: [.init(path: #"C:\"#), .init(path: drive, workspace: "ws-drive")]))
+        browser.receive(try await model.folders(deviceID: h.row.device, path: browser.path))
+        #expect(browser.rows.map(\.name) == ["code"])
+        try await h.server.reply(
+            CoveOps.fsBrowse.name,
+            with: FsBrowseResult(items: [.init(name: "notes", isRepo: false)], path: home))
+        browser.receive(
+            try await model.folders(deviceID: h.row.device, path: browser.path, after: browser.page?.next),
+            appending: true)
+        #expect(browser.rows.map(\.name) == ["code", "notes"])
+        let leftHome = browser.goUp()
+        #expect(leftHome)
+        #expect(browser.location == .thisPC)
+        #expect(browser.page == nil)
+        #expect(browser.rows.map(\.name) == [#"C:\"#, drive])
+        #expect(browser.rows.map(\.imported) == [false, true])
+        let root = try #require(browser.rows.last)
+        #expect(!root.isGitRepo)
+        #expect(root.isSelectable)
+        browser.enter(root)
+        #expect(browser.path == drive)
+        try await h.server.reply(
+            CoveOps.fsBrowse.name,
+            with: FsBrowseResult(items: [.init(name: "code", isRepo: false)], path: drive, workspace: "ws-drive"))
+        let rootPage = try await model.folders(deviceID: h.row.device, path: browser.path)
+        browser.receive(rootPage)
+        #expect(browser.page?.title == drive)
+        #expect(browser.page?.imported == true)
+        let code = try #require(browser.rows.first)
+        browser.enter(code)
+        #expect(browser.path == #"D:\code"#)
+        let leftCode = browser.goUp()
+        #expect(leftCode)
+        #expect(browser.path == drive)
+        browser.receive(rootPage)
+        let leftRoot = browser.goUp()
+        #expect(leftRoot)
+        #expect(browser.location == .thisPC)
+        #expect(browser.rows.last == root)
+        let calls = await h.server.calls[CoveOps.fsBrowse.name] ?? []
+        #expect(calls.map { $0["path"]?.stringValue } == [nil, nil, drive])
+        #expect(calls.allSatisfy { $0["device"]?.stringValue == h.row.device })
+        #expect(await h.server.calls[CoveOps.repoAdd.name] == nil)
+    }
+
+    @Test func importProjectCanLeaveHomeBeforeReloadCompletes() {
+        let drive = DirectoryEntryItem(name: #"D:\"#, path: #"D:\"#, isGitRepo: false)
+        let code = DirectoryEntryItem(name: "code", path: #"\#(home)\code"#, isGitRepo: false)
+        var browser = ImportFolderBrowser()
+        browser.receive(
+            ImportFolderPage(
+                path: home, platform: .windows, imported: false, folders: [code], next: nil, drives: [drive]))
+        browser.enter(code)
+        let leftCode = browser.goUp()
+        #expect(leftCode)
+        #expect(browser.location == .home)
+        #expect(browser.page == nil)
+        let leftHome = browser.goUp()
+        #expect(leftHome)
+        #expect(browser.location == .thisPC)
+        #expect(browser.rows == [drive])
+    }
+
+    @Test func importProjectCanEnterAnImportedFolderButCannotImportItOrARepositoryTwice() {
+        for platform in [Device.Platform.windows, .macos, .linux] {
+            let path = platform == .windows ? home : "/home/mira"
+            let code = DirectoryEntryItem(
+                name: "code", path: DevicePath.join(path, "code", platform: platform),
+                isGitRepo: false, workspaceID: "ws-code")
+            let repo = DirectoryEntryItem(
+                name: "repo", path: DevicePath.join(path, "repo", platform: platform),
+                isGitRepo: true, workspaceID: "ws-repo")
+            let fresh = DirectoryEntryItem(
+                name: "fresh", path: DevicePath.join(path, "fresh", platform: platform), isGitRepo: true)
+            var browser = ImportFolderBrowser()
+            browser.receive(
+                ImportFolderPage(
+                    path: path, platform: platform, imported: false, folders: [code, repo, fresh], next: nil))
+            #expect(browser.rows.map(\.isSelectable) == [true, false, true])
+            browser.enter(code)
+            #expect(browser.path == code.path)
+            browser.receive(
+                ImportFolderPage(path: code.path, platform: platform, imported: true, folders: [], next: nil))
+            #expect(browser.page?.imported == true)
+        }
+    }
+
+    @Test func importProjectStopsAtHomeWithoutDriveSupport() {
+        for platform in [Device.Platform.windows, .macos, .linux] {
+            let path = platform == .windows ? home : "/home/mira"
+            let folder = DirectoryEntryItem(
+                name: "code", path: DevicePath.join(path, "code", platform: platform), isGitRepo: false)
+            let page = ImportFolderPage(
+                path: path, platform: platform, imported: false, folders: [folder], next: nil,
+                drives: platform == .windows ? [] : [.init(name: #"C:\"#, path: #"C:\"#, isGitRepo: false)])
+            var browser = ImportFolderBrowser()
+            browser.receive(page)
+            browser.enter(folder)
+            let leftCode = browser.goUp()
+            #expect(leftCode)
+            #expect(browser.location == .home)
+            browser.receive(page)
+            let leftHome = browser.goUp()
+            #expect(!leftHome)
+            #expect(browser.location == .home)
+        }
+    }
+
     @Test func windowsDirectoryBrowsesLocksCaseInsensitivelyAndChecksHomeForTrash() async throws {
         let h = try await windowsHarness()
         #expect(h.detail.devicePlatform == .windows)
@@ -371,7 +490,8 @@ struct WindowsSessionModelTests {
                 items: [.init(name: "code", isRepo: false), .init(name: "harbor", isRepo: true)],
                 path: home))
         let browsed = try await h.coordinator.browseDirectories(domainID: h.domain.id, deviceID: h.row.device)
-        #expect(browsed.currentPath == home)
-        #expect(browsed.entries.map(\.path) == [#"\#(home)\code"#, #"\#(home)\harbor"#])
+        #expect(browsed.path == home)
+        #expect(browsed.drives.isEmpty)
+        #expect(browsed.folders.map(\.path) == [#"\#(home)\code"#, #"\#(home)\harbor"#])
     }
 }

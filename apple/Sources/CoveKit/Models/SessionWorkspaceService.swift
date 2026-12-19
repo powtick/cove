@@ -172,7 +172,7 @@ public enum SessionWorkspaceService {
         after: String? = nil,
         limit: Int? = nil,
         platform: Device.Platform = .linux
-    ) async throws -> (currentPath: String, entries: [DirectoryEntryItem], next: String?, workspaceID: String?) {
+    ) async throws -> ImportFolderPage {
         let result = try await client.call(
             CoveOps.fsBrowse,
             FsBrowseParams(device: deviceID, path: path, after: after, limit: limit)
@@ -181,7 +181,12 @@ public enum SessionWorkspaceService {
             let full = DevicePath.join(result.path, item.name, platform: platform)
             return DirectoryEntryItem(name: item.name, path: full, isGitRepo: item.isRepo, workspaceID: item.workspace)
         }
-        return (result.path, entries, result.next, result.workspace)
+        let drives = (result.drives ?? []).map { drive in
+            DirectoryEntryItem(name: drive.path, path: drive.path, isGitRepo: false, workspaceID: drive.workspace)
+        }
+        return ImportFolderPage(
+            path: result.path, platform: platform, imported: result.workspace != nil,
+            folders: entries, next: result.next, drives: drives)
     }
 
     /// Every branch of a repository via `_cove/repo/branches`, page after page.

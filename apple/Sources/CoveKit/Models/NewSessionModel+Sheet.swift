@@ -10,19 +10,22 @@ public struct ImportFolderPage: Hashable, Sendable {
     public let imported: Bool
     public let folders: [DirectoryEntryItem]
     public let next: String?
+    public let drives: [DirectoryEntryItem]
 
     public init(
         path: String,
         platform: Device.Platform = .linux,
         imported: Bool,
         folders: [DirectoryEntryItem],
-        next: String?
+        next: String?,
+        drives: [DirectoryEntryItem] = []
     ) {
         self.path = path
         self.platform = platform
         self.imported = imported
         self.folders = folders
         self.next = next
+        self.drives = platform == .windows ? drives : []
     }
 }
 
@@ -57,15 +60,8 @@ extension NewSessionModel {
     /// One page of a device's folders, from its home when `path` is nil.
     public func folders(deviceID: String, path: String?, after: String? = nil) async throws -> ImportFolderPage {
         guard let coordinator, let domainID = target?.domainID else { throw CoveCallError.notConnected }
-        let page = try await coordinator.browseDirectories(
+        return try await coordinator.browseDirectories(
             domainID: domainID, deviceID: deviceID, path: path, after: after)
-        return ImportFolderPage(
-            path: page.currentPath,
-            platform: world?.device(deviceID)?.platform ?? .linux,
-            imported: page.workspaceID != nil,
-            folders: page.entries,
-            next: page.next
-        )
     }
 
     /// Imports a folder on the target's device (`repo/add`) and makes it the target: a repository at its main

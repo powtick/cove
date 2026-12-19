@@ -477,17 +477,17 @@ struct DeviceAndSettingsOpsTests {
         // 2. Paginated `fs/browse` + `path_denied` classification + `repo/add` updating worktree options.
         let dev = try #require(fixture.devices.first(where: { $0.node != nil }))
         let page1 = try await coordinator.browseDirectories(domainID: record.id, deviceID: dev.id, path: nil)
-        #expect(page1.entries.count == 1)
-        #expect(page1.entries[0].isGitRepo)
-        #expect(page1.entries[0].workspaceID == "ws-app")
+        #expect(page1.folders.count == 1)
+        #expect(page1.folders[0].isGitRepo)
+        #expect(page1.folders[0].workspaceID == "ws-app")
         #expect(page1.next == "page-2")
         let page2 = try await coordinator.browseDirectories(
             domainID: record.id,
             deviceID: dev.id,
-            path: page1.currentPath,
+            path: page1.path,
             after: page1.next
         )
-        #expect(page2.entries.count == 1)
+        #expect(page2.folders.count == 1)
         #expect(page2.next == nil)
 
         await server.setFailBrowsePathDenied(true)
