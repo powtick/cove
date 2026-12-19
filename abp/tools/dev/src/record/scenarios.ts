@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import type { BridgeConfig } from "@agent-bridge/bridge";
 
-import { base64Decode, type InputPart, type Interaction, utf8Encode } from "@agent-bridge/protocol";
+import { type AnswerParams, base64Decode, capabilityParams, type InputPart, type Interaction, utf8Encode } from "@agent-bridge/protocol";
 
 import type { LaunchFeature, Permissions, RecordProfile } from "./profile.js";
 import { HOOK_URL } from "./recorder.js";
@@ -307,7 +307,8 @@ export const SCENARIOS: readonly Scenario[] = [
   },
   {
     name: "question",
-    description: "The agent asks a single-choice question and the answer is picked at the terminal; then a question with several choices allowed (where the agent offers it).",
+    description:
+      "The agent asks a single-choice question and the answer is picked at the terminal; then a question with several choices allowed (where the agent offers it); from a client, two questions at once, and two questions with the first skipped (where the card offers skipping).",
     async run(r) {
       await start(r);
       const { question, words } = r.agent.dialect;
@@ -352,6 +353,24 @@ export const SCENARIOS: readonly Scenario[] = [
             "Red, and a parrot as free text",
           );
           await r.afterAnswer(two.mark, "two-answered");
+          const declared = capabilityParams(r.rec.engine.session(r.main)?.capabilities ?? {}, "interaction.question", 1) as AnswerParams | undefined;
+          if (declared?.skip_questions === true) {
+            // Two questions again, the first skipped: the agent gets only the second answer, as when it is skipped at the terminal.
+            const skip = await askedOf(
+              r,
+              `Use your ${words.question} once to ask me two questions together: which season do I prefer (Summer or Winter), and which drink do I prefer (Tea or Coffee). Then reply with exactly the answers you received, one per question.`,
+              "question",
+              "skip-question",
+            );
+            const [season, drink] = skip.interaction.questions ?? [];
+            await respond(
+              r,
+              skip.interaction,
+              { answers: [{ question: drink!.id, options: byLabel(skip.interaction, 1, "Tea") }] },
+              `the first question (${season?.text}) skipped, Tea for the second`,
+            );
+            await r.afterAnswer(skip.mark, "skip-answered");
+          }
         }
         await r.exit();
         return;

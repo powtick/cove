@@ -32,7 +32,8 @@
       "interaction.question@1": {
         "multi_select": true,
         "multi_question": true,
-        "free_text": true
+        "free_text": true,
+        "skip_questions": true
       },
       "interaction.release@1": {},
       "item.full_content@1": {},

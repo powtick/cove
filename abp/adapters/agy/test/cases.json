@@ -103,6 +103,7 @@
     "session.agent_message@1: a directed message reaches the selected child without entering the parent queue": "agy does not declare session.agent_message@1",
     "interaction.permission@1: a held hook that runs out of budget goes back with no decision and the interaction is a new occurrence": "agy holds no hook for a remote answer",
     "interaction.edit_input@1: approving with edited parameters answers the hook with them and marks the resolution edited": "agy does not declare interaction.edit_input@1",
+    "interaction.question@1: an answer leaves some questions of a set out only where the card declares skip_questions": "agy skips questions by keys on its picker, checked in its own tests",
     "interaction.question@1: after the question hook expires a client can still answer the new occurrence on screen": "agy holds no hook for a remote answer",
     "interaction.form@1: form values must fit their fields": "agy does not declare interaction.form@1",
     "session.commands@1: Session.commands: the built-in commands, the command files where the agent keeps them, and the commands its records name": "the agy script has no commandFile, skill"

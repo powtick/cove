@@ -606,6 +606,44 @@ describe("answering Ask on screen", () => {
     expect(reply.step(obs(recorded("007-two-answered"))).type).toBe("done");
   });
 
+  // The Submit tab as 2.1.348 shows it: one row per question, `Not answered` for a skipped one, the bar marking answered tabs.
+  const summary = (bar: string, rows: string[]): ScreenSnapshot => ({
+    ...tabs,
+    lines: [bar, "", ...rows.map((row) => `  ${row}`), "", "  ❯ 1. Submit answers", "    2. Cancel", "", "  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel"],
+    styles: [[{ start: bar.indexOf("Submit"), length: "Submit".length, inverse: true }]],
+  });
+
+  test("submit after the one-row summary that 2.1.348 shows", () => {
+    const reply = respond(tabs, answers, questions);
+    expect(acts(reply.step(obs(tabs)))).toEqual(["keys:2"]);
+    expect(acts(reply.step(obs(second)))).toEqual(["keys:2"]);
+    expect(acts(reply.step(obs(summary("  Ask  Color ✔   Pet ✔   Submit", ["Color:  Blue", "Pet:    Dog"]))))).toEqual(["keys:1"]);
+  });
+
+  test("skip a question with →, then submit once the summary lists it as Not answered", () => {
+    const reply = respond(tabs, [{ question: "q2", options: ["dog"] }], questions);
+    expect(acts(reply.step(obs(tabs)))).toEqual(["keys:right"]);
+    expect(acts(reply.step(obs(second)))).toEqual(["keys:2"]);
+    expect(acts(reply.step(obs(summary("  Ask  Color   Pet ✔   Submit", ["Color:  Not answered", "Pet:    Dog"]))))).toEqual(["keys:1"]);
+    expect(reply.step(obs(screen("ready"))).type).toBe("done");
+    // The skipped question answered after all (at the terminal), or the old summary that cannot show a skip: nothing is submitted.
+    for (const wrong of [summary("  Ask  Color ✔   Pet ✔   Submit", ["Color:  Red", "Pet:    Dog"]), review]) {
+      const other = respond(tabs, [{ question: "q2", options: ["dog"] }], questions);
+      other.step(obs(tabs));
+      other.step(obs(second));
+      expect(other.step(obs(wrong))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    }
+  });
+
+  test("a skip never passes over a choice or a write-in made at the terminal", () => {
+    const answered: ScreenSnapshot = { ...tabs, lines: tabs.lines.map((line) => line.replace("Ask  Color   Pet", "Ask  Color ✔   Pet")) };
+    expect(respond(tabs, [{ question: "q2", options: ["dog"] }], questions).step(obs(answered))).toMatchObject({ type: "abort", abort: { reason: "dialog_gone" } });
+    const draft = focus(tabs, "3");
+    expect(respond(draft, [{ question: "q2", options: ["dog"] }], questions).step(obs(draft))).toMatchObject({ type: "abort", abort: { reason: "input_draft" } });
+    // Every question of a single-question card needs its answer.
+    expect(respond(single, []).step(obs(single))).toMatchObject({ type: "abort", abort: { reason: "unexpected" } });
+  });
+
   test("return to the first tab, then fill the second using the write-in field", () => {
     const reply = respond(second, [...blue, { question: "q2", text: "a parrot" }], questions);
     expect(acts(reply.step(obs(second)))).toEqual(["keys:left"]);

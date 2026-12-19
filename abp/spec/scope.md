@@ -118,7 +118,7 @@ The aggregator is an ABP bridge in front of the bridges of several machines: it 
 | interaction.multi_device | phase 1 | The first answer wins. A late answer gets `already_resolved` with the resolution, and every client is told the interaction is closed. |
 | interaction.permission | phase 1 | `permission`; options carry a `kind`. All three agents can be answered (by hook or by keys). |
 | interaction.plan_approval | phase 1 | `interaction.plan_approval@1`, answered from a client (by keys; option 3 carries feedback text). |
-| interaction.question | phase 1 | Several questions, single choice, multiple choice, free text. Claude Code prefers a held hook and falls back to keys on screen. Codex and agy use keys. |
+| interaction.question | phase 1 | Several questions, single choice, multiple choice, free text, skipped questions. Claude Code prefers a held hook and falls back to keys on screen. Codex and agy use keys. |
 | interaction.revoke | out | The answer has already gone to the agent, and none of the three agents can take one back. Impossible in meaning. |
 | interaction.timeout | phase 1 | `expires_at` and `on_expire` are for display only. ABP never decides on its own. |
 | interaction.undo | out | As interaction.revoke. |

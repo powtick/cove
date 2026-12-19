@@ -15,19 +15,24 @@ public struct AnswerParams: Codable, Hashable, Sendable {
     public var multiQuestion: Bool?
     /// For questions: free text answers.
     public var freeText: Bool?
+    /// For questions: `accept` may leave some questions of a set unanswered, as skipping them at
+    /// the terminal does.
+    public var skipQuestions: Bool?
 
     public init(
         acceptsReason: Bool? = nil,
         subagentSource: AnswerParams.SubagentSource? = nil,
         multiSelect: Bool? = nil,
         multiQuestion: Bool? = nil,
-        freeText: Bool? = nil
+        freeText: Bool? = nil,
+        skipQuestions: Bool? = nil
     ) {
         self.acceptsReason = acceptsReason
         self.subagentSource = subagentSource
         self.multiSelect = multiSelect
         self.multiQuestion = multiQuestion
         self.freeText = freeText
+        self.skipQuestions = skipQuestions
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -36,6 +41,7 @@ public struct AnswerParams: Codable, Hashable, Sendable {
         case multiSelect = "multi_select"
         case multiQuestion = "multi_question"
         case freeText = "free_text"
+        case skipQuestions = "skip_questions"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -45,6 +51,7 @@ public struct AnswerParams: Codable, Hashable, Sendable {
         self.multiSelect = try c.decodeIfPresent(Bool.self, forKey: .multiSelect)
         self.multiQuestion = try c.decodeIfPresent(Bool.self, forKey: .multiQuestion)
         self.freeText = try c.decodeIfPresent(Bool.self, forKey: .freeText)
+        self.skipQuestions = try c.decodeIfPresent(Bool.self, forKey: .skipQuestions)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -54,6 +61,7 @@ public struct AnswerParams: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.multiSelect, forKey: .multiSelect)
         try c.encodeIfPresent(self.multiQuestion, forKey: .multiQuestion)
         try c.encodeIfPresent(self.freeText, forKey: .freeText)
+        try c.encodeIfPresent(self.skipQuestions, forKey: .skipQuestions)
     }
 
     /// Source of sub-agent attribution for permissions. Absent gives no guarantee.

@@ -48,7 +48,6 @@ import {
   type RewindTurn,
   refuse,
   type Step,
-  sendKeys,
   sentAsMessage,
   sequence,
   strategy,
@@ -60,7 +59,7 @@ import {
   until,
   workingByDefault,
 } from "@agent-bridge/adapter";
-import type { Answer, Interaction } from "@agent-bridge/protocol";
+import type { Answer, Interaction, Question } from "@agent-bridge/protocol";
 import { MODES } from "./records.js";
 import { forkedFrom, interrupted, rewindView } from "./screen.js";
 import { stopTask } from "./task-input.js";
@@ -146,41 +145,69 @@ const shownQuestion = (obs: Observation): number | undefined => {
   return m ? Number(m[1]) : undefined;
 };
 
-/** Escape belongs to the current picker only while its Skip hint is visible. */
+/**
+ * Whether the screen shows question `index` (1-based) of the set with its
+ * text and choices, and Escape skips it: agy's `esc Skip` hint above `esc to
+ * cancel`. A mismatch gives the abort to return; `undefined` means verified.
+ */
+function skippable(obs: Observation, questions: readonly Question[], index: number): Step | undefined {
+  const dialog = obs.screen_state?.dialog;
+  const expected = questions[index - 1];
+  const shown = dialog?.questions?.[0];
+  if (
+    !obs.screen ||
+    obs.screen_state?.blocker ||
+    !dialog ||
+    !expected ||
+    !shown ||
+    shownQuestion(obs) !== index ||
+    dialog.title !== `Question ${index}/${questions.length}` ||
+    flat(expected.text) !== flat(shown.text) ||
+    expected.mode !== shown.mode ||
+    !expected.options?.length ||
+    expected.options.length !== shown.options?.length ||
+    !expected.options.every((option, i) => option.id === shown.options?.[i]?.id && option.label === shown.options[i]?.label)
+  )
+    return abort("dialog_gone", "the screen no longer shows the requested question and choices");
+  const rows = obs.screen.lines.map((line) => line.trim()).filter(Boolean);
+  if (!/^↑\/↓ Navigate .*· esc Skip$/.test(rows.at(-2) ?? "") || !/^esc to cancel\b/.test(rows.at(-1) ?? "")) {
+    return abort("capability_missing", "the question has no verified Escape shortcut");
+  }
+  return undefined;
+}
+
+/**
+ * Dismisses the set as the terminal does: Escape skips the question on
+ * screen and shows the next one, and skipping the last one submits the set
+ * with nothing answered. Each Escape follows a check of the question it skips.
+ */
 function declineQuestions(ctx: InputContext, interaction: Interaction): InputStrategy {
   const questions = interaction.questions ?? [];
-  return sequence(
-    strategy((obs) => {
-      if (obs.cancelled) return abort("cancelled");
-      if (obs.local_active) return abort("local_input", "the local user is typing");
-      const dialog = obs.screen_state?.dialog;
-      const index = shownQuestion(obs);
-      const expected = index && questions[index - 1];
-      const shown = dialog?.questions?.[0];
-      if (
-        !obs.screen ||
-        obs.screen_state?.blocker ||
-        !dialog ||
-        !expected ||
-        !shown ||
-        (ctx.screen_state && ctx.screen_state.dialog?.id !== dialog.id) ||
-        dialog.title !== `Question ${index}/${questions.length}` ||
-        flat(expected.text) !== flat(shown.text) ||
-        expected.mode !== shown.mode ||
-        !expected.options?.length ||
-        expected.options.length !== shown.options?.length ||
-        !expected.options.every((option, i) => option.id === shown.options?.[i]?.id && option.label === shown.options[i]?.label)
-      )
-        return abort("dialog_gone", "the screen no longer shows the requested question and choices");
-      const rows = obs.screen.lines.map((line) => line.trim()).filter(Boolean);
-      if (!/^↑\/↓ Navigate .*· esc Skip$/.test(rows.at(-2) ?? "") || !/^esc to cancel\b/.test(rows.at(-1) ?? "")) {
-        return abort("capability_missing", "the question has no verified Escape shortcut");
+  let skipped: number | undefined;
+  let sentAt = 0;
+  return strategy((obs) => {
+    if (obs.cancelled) return abort("cancelled");
+    if (obs.local_active) return abort("local_input", "the local user is typing");
+    const index = shownQuestion(obs);
+    if (skipped !== undefined) {
+      // After the last question the set is submitted: the picker leaves, or agy works again before the screen is read.
+      const closed = !!obs.screen_state && obs.screen_state.dialog?.kind !== "question";
+      if (skipped === questions.length && (closed || obs.status?.state === "working")) return { type: "done" };
+      // Before it, only the next question counts; a frame between the two is waited out.
+      if (index === undefined || index === skipped) {
+        if (obs.timed_out || obs.now_ms - sentAt >= GONE_MS) return abort("timed_out", skipped === questions.length ? `question ${skipped} stayed on screen` : `question ${skipped + 1} did not show`);
+        return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: GONE_MS - (obs.now_ms - sentAt) };
       }
-      return { type: "done" };
-    }),
-    sendKeys(["escape"]),
-    until((obs) => !!obs.screen_state && obs.screen_state.dialog?.kind !== "question", GONE_MS, "the question stayed on screen"),
-  );
+      if (index !== skipped + 1) return abort("dialog_gone", "the screen no longer shows the next question");
+    } else if (ctx.screen_state && ctx.screen_state.dialog?.id !== obs.screen_state?.dialog?.id) {
+      return abort("dialog_gone", "the screen no longer shows the requested question and choices");
+    }
+    const refused = index === undefined ? abort("dialog_gone", "the screen no longer shows the requested question and choices") : skippable(obs, questions, index);
+    if (refused) return refused;
+    skipped = index;
+    sentAt = obs.now_ms;
+    return { type: "do", actions: [{ type: "keys", keys: toPresses(["escape"]) }] };
+  });
 }
 
 /**
@@ -189,10 +216,13 @@ function declineQuestions(ctx: InputContext, interaction: Interaction): InputStr
  * to the next question, or submits after the last one); several choices by
  * their numbers (each toggles its box), then → to the next question or
  * Enter after the last one ("Submit All"); free text as the last option
- * (`Write-in...`), the text, Enter.
+ * (`Write-in...`), the text, Enter. A question without an answer is skipped
+ * with Escape, which also submits the set after the last question.
  */
 function answerQuestions(interaction: Interaction, answers: readonly Answer[]): InputStrategy {
   const questions = interaction.questions ?? [];
+  // Skipping every question is a dismissal, never an answer.
+  if (!answers.length) return refuse("unexpected", "no answer for any question");
   const steps: InputStrategy[] = [dialogOnScreen("question")];
   questions.forEach((q, index) => {
     const answer = answers.find((a) => a.question === q.id);
@@ -210,6 +240,13 @@ function answerQuestions(interaction: Interaction, answers: readonly Answer[]): 
         }
         const dialog = obs.screen_state?.dialog;
         if (!dialog || shownQuestion(obs) !== index + 1) return abort("dialog_gone", "the question left the screen");
+        if (!answer) {
+          // Skipped, as Escape on this question does at the terminal.
+          const refused = skippable(obs, questions, index + 1);
+          if (refused) return refused;
+          sentAt = obs.now_ms;
+          return { type: "do", actions: [{ type: "keys", keys: toPresses(["escape"]) }] };
+        }
         const labels = (answer?.options ?? []).map((id) => q.options?.find((o) => o.id === id)?.label);
         if (labels.some((l) => l === undefined)) return abort("unexpected", "an answer names no option of the question");
         const chosen = labels.map((label) => dialog.options.find((o) => o.label === label));

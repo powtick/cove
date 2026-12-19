@@ -111,6 +111,7 @@ export const AnswerParamsSchema = z
     multi_select: z.boolean().optional().describe("For questions: several options can be chosen."),
     multi_question: z.boolean().optional().describe("For questions: several questions at once."),
     free_text: z.boolean().optional().describe("For questions: free text answers."),
+    skip_questions: z.boolean().optional().describe("For questions: `accept` may leave some questions of a set unanswered, as skipping them at the terminal does."),
   })
   .describe("Parameters of the `interaction.*@1` answer capabilities.");
 export type AnswerParams = z.infer<typeof AnswerParamsSchema>;

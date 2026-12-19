@@ -51,17 +51,17 @@ function permissionWhat(i: Interaction, r: Resolution): Receipt["what"] {
   return { kind: "allowedOnce" };
 }
 
+/** An answered set lists each question with what was answered (labels, then words); a skipped one has no answer. */
 function questionWhat(i: Interaction, r: Resolution): Receipt["what"] {
   if (r.outcome === "denied") return { kind: "notAnswered" };
-  const answers = (r.answers ?? []).filter((a) => (a.options?.length ?? 0) > 0 || (a.text ?? "").trim() !== "");
-  const [only] = answers;
-  const question = (i.questions ?? []).find((q) => q.id === only?.question);
-  if (answers.length === 1 && only && question && !question.secret) {
-    const labels = (only.options ?? []).map((id) => question.options?.find((o) => o.id === id)?.label ?? id);
-    const choice = [...labels, ...(only.text?.trim() ? [only.text.trim()] : [])].join(", ");
-    if (choice) return { kind: "answered", choice };
-  }
-  return answers.length === 0 ? { kind: "notAnswered" } : { kind: "answeredMany", n: answers.length };
+  const rows = (i.questions ?? []).map((q) => {
+    const a = r.answers?.find((x) => x.question === q.id);
+    const labels = (a?.options ?? []).map((id) => q.options?.find((o) => o.id === id)?.label ?? id);
+    const answer = [...labels, ...(a?.text?.trim() ? [a.text.trim()] : [])].join(", ");
+    // A secret answer is never written back into the conversation.
+    return { id: q.id, question: q.text, ...(answer ? { answer: q.secret ? "••••" : answer } : {}) };
+  });
+  return rows.some((row) => row.answer !== undefined) ? { kind: "questions", rows } : { kind: "notAnswered" };
 }
 
 function planWhat(i: Interaction, r: Resolution): Receipt["what"] {

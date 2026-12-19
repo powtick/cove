@@ -1,10 +1,14 @@
-import { type FormField as AbpFormField, type Interaction, knownItemBody, type SessionSnapshot } from "@agent-bridge/protocol";
+import { type FormField as AbpFormField, capabilityParams, type Interaction, knownItemBody, type SessionSnapshot } from "@agent-bridge/protocol";
 import type { FormField } from "@design/fixtures/form.js";
 import type { Card } from "../conversation";
 import { contentOf, field } from "./steps";
 
 /** The open interaction, including screens that can only be answered from the terminal. */
-export function cardOf(interaction: Interaction, snapshot: { items: SessionSnapshot["items"]; session?: SessionSnapshot["session"] }, place = ""): Card | undefined {
+export function cardOf(
+  interaction: Interaction,
+  snapshot: { items: SessionSnapshot["items"]; session?: Pick<SessionSnapshot["session"], "workspace" | "capabilities"> },
+  place = "",
+): Card | undefined {
   if (!interaction.answerable.includes("client")) return terminalCard(interaction);
   switch (interaction.kind) {
     case "dialog":
@@ -31,6 +35,8 @@ export function cardOf(interaction: Interaction, snapshot: { items: SessionSnaps
           ...(q.allow_other || q.mode === "text" ? { free: true } : {}),
           ...(q.secret ? { secret: true } : {}),
         })),
+        // The agent takes a set with some questions skipped, as its terminal does (`skip_questions`).
+        ...(capabilityParams(snapshot.session?.capabilities ?? {}, "interaction.question", 1)?.skip_questions === true ? { skip: true } : {}),
       };
     case "plan_approval":
       return { kind: "plan", title: interaction.title, options: interaction.options.map((o) => ({ id: o.id, label: o.label })) };

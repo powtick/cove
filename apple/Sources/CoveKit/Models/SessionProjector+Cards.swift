@@ -5,7 +5,8 @@ extension SessionProjector {
     internal static func projectCard(
         _ interaction: Interaction,
         worktreePath: String?,
-        fallbackPlan: String?
+        fallbackPlan: String?,
+        capabilities: Capabilities? = nil
     ) -> PendingInteractionCard {
         let kind: PendingInteractionCard.Kind
         switch interaction.kind.normalized {
@@ -84,7 +85,8 @@ extension SessionProjector {
             options: options,
             questions: questions,
             fields: fields,
-            planMarkdown: interaction.subject?.plan ?? fallbackPlan
+            planMarkdown: interaction.subject?.plan ?? fallbackPlan,
+            skipsQuestions: capabilities?["interaction.question@1"]?["skip_questions"]?.boolValue == true
         )
     }
 
@@ -196,6 +198,9 @@ extension SessionProjector {
             // Answers name options by id; the receipt shows what the person read.
             let questions = interaction.questions ?? []
             let answers = resolution.answers ?? []
+            if interaction.kind.normalized == .question, let rows = answeredQuestions(questions, answers) {
+                return .answeredQuestions(rows)
+            }
             let chosen = answers.flatMap { answer in
                 let options = questions.first(where: { $0.id == answer.question })?.options ?? []
                 return (answer.options ?? []).map { id in options.first(where: { $0.id == id })?.label ?? id }
@@ -213,6 +218,29 @@ extension SessionProjector {
         default:
             return .cancelled
         }
+    }
+
+    /// Each question with what was answered, in the card's order; `nil` when nothing was answered at all.
+    private static func answeredQuestions(_ questions: [Question], _ answers: [Answer]) -> [TimelineReceipt
+        .QuestionAnswer]?
+    {
+        let rows = questions.map { question -> TimelineReceipt.QuestionAnswer in
+            guard let answer = answers.first(where: { $0.question == question.id }) else {
+                return .init(question: question.text, answer: nil)
+            }
+            let labels = (answer.options ?? []).map { id in
+                question.options?.first(where: { $0.id == id })?.label ?? id
+            }
+            let text = answer.text.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap {
+                $0.isEmpty ? nil : $0
+            }
+            let parts = labels + (text.map { [$0] } ?? [])
+            guard !parts.isEmpty else { return .init(question: question.text, answer: nil) }
+            // A secret answer is never written back into the conversation.
+            return .init(
+                question: question.text, answer: question.secret == true ? "••••" : parts.formatted(.list(type: .and)))
+        }
+        return rows.contains { $0.answer != nil } ? rows : nil
     }
 
     /// Whether a pending input is actively being delivered (or is the first prompt while a new session starts)

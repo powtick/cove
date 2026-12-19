@@ -26,6 +26,10 @@
     "free_text": {
       "description": "For questions: free text answers.",
       "type": "boolean"
+    },
+    "skip_questions": {
+      "description": "For questions: `accept` may leave some questions of a set unanswered, as skipping them at the terminal does.",
+      "type": "boolean"
     }
   },
   "description": "Parameters of the `interaction.*@1` answer capabilities."

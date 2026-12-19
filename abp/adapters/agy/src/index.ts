@@ -95,7 +95,7 @@ export const agy = defineAgent({
     // On screen only (no permission hook): the option's number; a no ends the turn, and no reason can go with it.
     "interaction.permission@1": { requires: ["screen", "terminal.write", "input:respond"], params: { accepts_reason: false, subagent_source: "screen_only" } },
     // `ask_question`: several questions at once, one or several choices each, or a typed answer (`Write-in...`).
-    "interaction.question@1": { requires: ["screen", "terminal.write", "input:respond"], params: { multi_select: true, multi_question: true, free_text: true } },
+    "interaction.question@1": { requires: ["screen", "terminal.write", "input:respond"], params: { multi_select: true, multi_question: true, free_text: true, skip_questions: true } },
     // The plan review panel: `y` or `n`; the option that rejects takes feedback (`requires_text`), sent as the next message.
     "interaction.plan_approval@1": { requires: ["screen", "terminal.write", "input:respond"] },
     // Startup screens: trust the folder, the first-run screens.

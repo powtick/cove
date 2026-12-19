@@ -4,7 +4,7 @@
   "source": "terminal",
   "cols": 100,
   "rows": 30,
-  "description": "The agent asks a single-choice question and the answer is picked at the terminal; then a question with several choices allowed (where the agent offers it).",
+  "description": "The agent asks a single-choice question and the answer is picked at the terminal; then a question with several choices allowed (where the agent offers it); from a client, two questions at once, and two questions with the first skipped (where the card offers skipping).",
   "home": "/path/to/user",
   "hook_token": "fixture-token",
   "config": {
@@ -13,13 +13,15 @@
   },
   "model": "gemini-4-neon-low",
   "permissions": "allow",
-  "session": "01a28b7d-e57e-79c9-a707-8a553e56abc9",
+  "session": "01a28e2a-d5e6-742d-9cf0-b44a8c9ba3b2",
   "notes": [
     "interaction/respond: ok",
     "a client answered through the bridge: Blue",
     "interaction/respond: ok",
     "a client answered through the bridge: Apple and Plum",
     "interaction/respond: ok",
-    "a client answered through the bridge: Red, and a parrot as free text"
+    "a client answered through the bridge: Red, and a parrot as free text",
+    "interaction/respond: ok",
+    "a client answered through the bridge: the first question (Which season do you prefer?) skipped, Tea for the second"
   ]
 }

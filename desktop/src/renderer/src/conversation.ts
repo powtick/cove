@@ -125,7 +125,8 @@ export interface Receipt {
     | { kind: "denied"; note?: string }
     | { kind: "answered"; choice: string }
     | { kind: "answeredInTerminal" }
-    | { kind: "answeredMany"; n: number }
+    /** A question set answered: each question and what was answered (`answer` absent when skipped, masked when secret). */
+    | { kind: "questions"; rows: { id: string; question: string; answer?: string }[] }
     | { kind: "notAnswered" }
     | { kind: "filled"; title: string }
     | { kind: "changesRequested" }
@@ -173,7 +174,8 @@ export type Card =
   | { kind: "terminal"; subject: "dialog" | "permission" | "question" | "form" | "plan"; title: string; prompt: string }
   | { kind: "dialog"; title: string; prompt: string; selected?: string; options: { id: string; label: string; persists: boolean }[] }
   | { kind: "permission"; command: string; cwd: string; reason: string; scopes?: Scope[] }
-  | { kind: "question"; questions: Question[] }
+  /** `skip`: a question of several can be skipped on its own; otherwise each needs an answer, or × for none. */
+  | { kind: "question"; questions: Question[]; skip?: boolean }
   | { kind: "plan"; title: string; markdown?: string; options: { id: string; label: string }[] }
   | { kind: "form"; title: string; prompt?: string; fields: FormField[] };
 export interface SwitchFailure {

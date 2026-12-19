@@ -59,7 +59,21 @@ function matches(picker: Picker, lines: string[], q: Question, editing?: string)
   return samePrompt(promptLines, q);
 }
 
-/** Check the summary on the Submit tab. Some versions show no picker footer here. */
+/** A question's tab name, as the Ask bar shows it. */
+const tabName = (q: Question): string => q.header?.replace(/^[☐☒]\s*/, "") ?? "";
+
+/** Whether the Ask bar marks the question's tab answered (`Pet ✔`). */
+function answeredTab(line: ScreenLine, q: Question): boolean {
+  const name = tabName(q);
+  return !!name && ` ${flat(line.text)} `.includes(` ${flat(name)} ✔ `);
+}
+
+/**
+ * Check the summary on the Submit tab before submitting. 2.1.348 and later
+ * show one row per question, `Color: Red`, and `Not answered` for a skipped
+ * one; earlier versions show the question, then `→ Red`, and are submitted
+ * only with every question answered. Some versions show no picker footer here.
+ */
 function reviewKey(lines: ScreenLine[], questions: Question[], answers: readonly Answer[]): string | undefined {
   const start = lines.findIndex((l) => tabsMatch(l, questions, "Submit"));
   if (start < 0) return;
@@ -71,17 +85,24 @@ function reviewKey(lines: ScreenLine[], questions: Question[], answers: readonly
   const submit = /^❯ ([1-9])\. Submit answers$/.exec(rows[button] ?? "")?.[1];
   const cancel = /^([1-9])\. Cancel$/.exec(rows[button + 1] ?? "")?.[1];
   if (!submit || !cancel || submit === cancel || rows.slice(button + 2).some((row) => !/esc to cancel$/i.test(row))) return;
-  let at = 0;
-  for (const q of questions) {
-    const a = answers.find((answer) => answer.question === q.id)!;
-    const value =
+  const value = (q: Question): string | undefined => {
+    const a = answers.find((answer) => answer.question === q.id);
+    if (!a) return;
+    return (
       a.text ||
       q
         .options!.filter((o) => a.options?.includes(o.id))
         .map((o) => o.label)
-        .join(", ");
+        .join(", ")
+    );
+  };
+  const summary = rows.slice(0, button);
+  if (summary.length === questions.length && questions.every((q, i) => summary[i] === flat(`${tabName(q)}: ${value(q) ?? "Not answered"}`))) return submit;
+  let at = 0;
+  for (const q of questions) {
+    const answer = value(q);
     const prompt = rows.findIndex((row, i) => i >= at && row.replace(/^[●•] /, "") === flat(q.text));
-    if (prompt < 0 || prompt + 1 >= button || rows[prompt + 1]?.replace(/^→ /, "") !== flat(value)) return;
+    if (answer === undefined || prompt < 0 || prompt + 1 >= button || rows[prompt + 1]?.replace(/^→ /, "") !== flat(answer)) return;
     at = prompt + 2;
   }
   return submit;
@@ -92,13 +113,22 @@ export function declineQuestions(ctx: InputContext, interaction: Interaction): I
   return usePicker(ctx, interaction, null);
 }
 
+/**
+ * Answers on the picker, tab by tab. With several questions a question
+ * without an answer is skipped with →, as at the terminal, and the Submit
+ * tab lists it as `Not answered`.
+ */
 export function answerQuestions(ctx: InputContext, interaction: Interaction, answers: readonly Answer[]): InputStrategy {
   const questions = interaction.questions ?? [];
-  if (!questions.length || questions.length !== answers.length) return refuse("unexpected", "the screen needs an answer for each question");
+  if (!questions.length || !answers.length) return refuse("unexpected", "the screen needs an answer for at least one question");
+  if (new Set(answers.map((a) => a.question)).size !== answers.length || answers.some((a) => !questions.some((q) => q.id === a.question))) {
+    return refuse("unexpected", "each answer names another question of the set");
+  }
   for (const q of questions) {
     const answer = answers.find((a) => a.question === q.id);
-    const chosen = answer?.options ?? [];
-    if (!answer || !q.text || !q.options?.length || (q.mode !== "single" && q.mode !== "multi") || q.secret) return refuse("unexpected", "answer this question at the terminal");
+    if (!answer) continue;
+    const chosen = answer.options ?? [];
+    if (!q.text || !q.options?.length || (q.mode !== "single" && q.mode !== "multi") || q.secret) return refuse("unexpected", "answer this question at the terminal");
     if (answer.text) {
       if (q.mode !== "single" || chosen.length || !q.allow_other) return refuse("unexpected", "the screen takes write-in text only as a single choice");
       if (answer.text.trim() !== answer.text || /[\x00-\x1f\x7f-\x9f]/.test(answer.text)) return refuse("unexpected", "the write-in field takes one line of plain text");
@@ -186,7 +216,7 @@ function usePicker(ctx: InputContext, interaction: Interaction, answers: readonl
     }
     if (active !== q) return writeIns.some((o) => o.selected) ? gone() : write(keys("left"));
     started = true;
-    const answer = answers.find((a) => a.question === q.id)!;
+    const answer = answers.find((a) => a.question === q.id);
     const finish = (key: string): Step => {
       index++;
       visited.clear();
@@ -195,6 +225,13 @@ function usePicker(ctx: InputContext, interaction: Interaction, answers: readonl
       submitted = !tabs;
       return write(keys(key));
     };
+    if (!answer) {
+      // Skipped: → leaves the tab unanswered. A choice made here at the terminal is not undone.
+      if (!tabs) return gone();
+      if (writeIns.some((o) => o.selected || o.checked)) return abort("input_draft", "the question has a local write-in");
+      if (options.some((o) => o.checked) || answeredTab(header, q)) return gone();
+      return finish("right");
+    }
 
     if (answer.text) {
       if (!field) {

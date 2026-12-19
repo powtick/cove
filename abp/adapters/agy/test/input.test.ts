@@ -338,6 +338,68 @@ describe("answers", () => {
     expect(respond().step(obs(edited("question", [/esc Skip/, "esc Interrupt"])))).toMatchObject({ type: "abort", abort: { reason: "capability_missing" } });
   });
 
+  // Two questions as agy shows them: `esc Skip` skips the one on screen and shows the next; skipping the last submits.
+  const firstOfTwo = screen("question-1-of-2");
+  const secondOfTwo = edited(
+    "question-1-of-2",
+    [/^Question 1\/2: Which color do you prefer\?/, "Question 2/2: Which pet do you prefer?"],
+    [/^> 1\. Red$/, "> 1. Cat"],
+    [/^ {2}2\. Blue$/, "  2. Dog"],
+    [/→ Next · enter Select/, "← Back · enter Submit All"],
+  );
+  const twoQuestions = interaction("question", [], {
+    questions: [parseScreen(firstOfTwo).dialog!.questions![0]!, { ...parseScreen(secondOfTwo).dialog!.questions![0]!, id: "q2" }],
+  });
+
+  test.each(["decline", "cancel"] as const)("%s skips every question of a set, one Escape each after checking it", (action) => {
+    const reply = input.respond!(ctx(), { interaction: twoQuestions, action });
+    expect(acts(reply.step(obs(firstOfTwo)))).toEqual(["keys:escape"]);
+    expect(reply.step(obs(firstOfTwo)).type).toBe("wait");
+    expect(acts(reply.step(obs(secondOfTwo)))).toEqual(["keys:escape"]);
+    expect(reply.step(obs(secondOfTwo)).type).toBe("wait");
+    expect(reply.step(obs(screen("ready"))).type).toBe("done");
+    // A frame between two questions is waited out; the set is not closed until the last question was skipped.
+    const between = input.respond!(ctx(), { interaction: twoQuestions, action });
+    expect(acts(between.step(obs(firstOfTwo)))).toEqual(["keys:escape"]);
+    expect(between.step(obs(screen("ready"))).type).toBe("wait");
+    expect(acts(between.step(obs(secondOfTwo)))).toEqual(["keys:escape"]);
+    expect(between.step(obs(screen("ready"))).type).toBe("done");
+    // The next question must be the set's next one, checked like the first.
+    const other = input.respond!(ctx(), { interaction: twoQuestions, action });
+    expect(acts(other.step(obs(firstOfTwo)))).toEqual(["keys:escape"]);
+    expect(other.step(obs(edited("question-1-of-2", [/^Question 1\/2: Which color do you prefer\?/, "Question 2/2: Which color do you prefer?"])))).toMatchObject({
+      type: "abort",
+      abort: { reason: "dialog_gone" },
+    });
+  });
+
+  test("a question without an answer is skipped with Escape after checking it; the others are answered", () => {
+    const skipFirst = run(input.respond!(ctx(), { interaction: twoQuestions, answers: [{ question: "q2", options: ["dog"] }] }), [
+      firstOfTwo,
+      firstOfTwo,
+      secondOfTwo,
+      secondOfTwo,
+      [screen("working"), status("working")],
+      [screen("working"), status("working")],
+    ]);
+    expect(skipFirst.done).toEqual(["keys:escape", "keys:2"]);
+    const skipLast = run(input.respond!(ctx(), { interaction: twoQuestions, answers: [{ question: twoQuestions.questions![0]!.id, options: ["red"] }] }), [
+      firstOfTwo,
+      firstOfTwo,
+      secondOfTwo,
+      secondOfTwo,
+      [screen("working"), status("working")],
+      [screen("working"), status("working")],
+    ]);
+    expect(skipLast.done).toEqual(["keys:1", "keys:escape"]);
+    // No Escape on a question the set does not hold.
+    const changed = edited("question-1-of-2", [/^Question 1\/2: Which color do you prefer\?/, "Question 1/2: Which color do you dislike?"]);
+    expect(run(input.respond!(ctx(), { interaction: twoQuestions, answers: [{ question: "q2", options: ["dog"] }] }), [changed, changed]).last).toMatchObject({
+      type: "abort",
+      abort: { reason: "dialog_gone" },
+    });
+  });
+
   test("questions: an option's number; several choices toggled, then → or Enter after the last; free text after Write-in", () => {
     const one = interaction("question", [], {
       questions: [

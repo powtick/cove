@@ -146,7 +146,7 @@ export const claudeCode = defineAgent({
     },
     // Through the held hook (the dialog shows at the same time), or the option's keys on screen.
     "interaction.permission@1": { requires: hookOrScreen, params: { accepts_reason: true, subagent_source: "hook" } },
-    "interaction.question@1": { requires: hookOrScreen, params: { multi_select: true, multi_question: true, free_text: true } },
+    "interaction.question@1": { requires: hookOrScreen, params: { multi_select: true, multi_question: true, free_text: true, skip_questions: true } },
     "interaction.edit_input@1": { requires: ["hook_hold:PermissionRequest", "input:respond"] },
     // On screen: plan approval (it picks the next mode too), the MCP form, the folder trust dialog.
     "interaction.plan_approval@1": { requires: ["screen", "terminal.write", "input:respond"] },

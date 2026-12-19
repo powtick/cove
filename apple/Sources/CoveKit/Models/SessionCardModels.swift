@@ -115,6 +115,8 @@ public struct PendingInteractionCard: Identifiable, Hashable, Sendable {
     public let questions: [CardQuestion]
     public let fields: [FormFieldDescriptor]
     public let planMarkdown: String?
+    /// A question of several can be left unanswered (ABP `skip_questions`); otherwise each needs an answer, or × for none.
+    public let skipsQuestions: Bool
     /// Preserve the actual prompt even when the only route for answering is the terminal.
     public var terminalPrompt: String? {
         guard !answerableByClient else { return nil }
@@ -164,7 +166,8 @@ public struct PendingInteractionCard: Identifiable, Hashable, Sendable {
         options: [CardOption] = [],
         questions: [CardQuestion] = [],
         fields: [FormFieldDescriptor] = [],
-        planMarkdown: String? = nil
+        planMarkdown: String? = nil,
+        skipsQuestions: Bool = false
     ) {
         self.id = id
         self.occurrence = occurrence
@@ -179,6 +182,7 @@ public struct PendingInteractionCard: Identifiable, Hashable, Sendable {
         self.questions = questions
         self.fields = fields
         self.planMarkdown = planMarkdown
+        self.skipsQuestions = skipsQuestions
     }
 }
 

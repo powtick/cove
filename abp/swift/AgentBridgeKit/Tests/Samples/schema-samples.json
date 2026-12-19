@@ -34,9 +34,9 @@
     {"what":"an unknown member","input":{"question":"text","options":["text"],"text":"text","atrium_unknown_member":[1,2]},"output":{"question":"text","options":["text"],"text":"text"}}
   ],
   "AnswerParams": [
-    {"what":"all fields","input":{"accepts_reason":true,"subagent_source":"hook","multi_select":true,"multi_question":true,"free_text":true}},
+    {"what":"all fields","input":{"accepts_reason":true,"subagent_source":"hook","multi_select":true,"multi_question":true,"free_text":true,"skip_questions":true}},
     {"what":"required fields","input":{}},
-    {"what":"an unknown member","input":{"accepts_reason":true,"subagent_source":"hook","multi_select":true,"multi_question":true,"free_text":true,"atrium_unknown_member":[1,2]},"output":{"accepts_reason":true,"subagent_source":"hook","multi_select":true,"multi_question":true,"free_text":true}}
+    {"what":"an unknown member","input":{"accepts_reason":true,"subagent_source":"hook","multi_select":true,"multi_question":true,"free_text":true,"skip_questions":true,"atrium_unknown_member":[1,2]},"output":{"accepts_reason":true,"subagent_source":"hook","multi_select":true,"multi_question":true,"free_text":true,"skip_questions":true}}
   ],
   "AnswerRoute": [
     {"what":"all fields","input":"client"},
