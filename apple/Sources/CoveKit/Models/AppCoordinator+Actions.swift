@@ -152,7 +152,7 @@ extension AppCoordinator {
         deviceID: String,
         path: String? = nil,
         after: String? = nil
-    ) async throws -> (currentPath: String, entries: [DirectoryEntryItem], next: String?, workspaceID: String?) {
+    ) async throws -> ImportFolderPage {
         guard let client = client(for: domainID) else {
             throw CoveCallError.notConnected
         }

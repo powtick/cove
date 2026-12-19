@@ -352,7 +352,8 @@
         {
           "name": "Documents"
         }
-      ]
+      ],
+      "drives": ["C:\\", "D:\\", "E:\\"]
     },
     {
       "machine": "win-pc",
@@ -370,6 +371,41 @@
           "name": "scratch"
         }
       ]
+    },
+    {
+      "machine": "win-pc",
+      "path": "C:\\",
+      "folders": [
+        {
+          "name": "Users"
+        },
+        {
+          "name": "Windows"
+        }
+      ]
+    },
+    {
+      "machine": "win-pc",
+      "path": "D:\\",
+      "folders": [
+        {
+          "name": "code"
+        }
+      ]
+    },
+    {
+      "machine": "win-pc",
+      "path": "D:\\code",
+      "folders": [
+        {
+          "name": "atlas"
+        }
+      ]
+    },
+    {
+      "machine": "win-pc",
+      "path": "E:\\",
+      "folders": []
     }
   ],
   "sessions": [

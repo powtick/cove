@@ -155,6 +155,7 @@ export class PathPolicy {
     const resolveChild = async (path: string) => this.#checkRead(await resolveCanonicalPath(path, 0, this.#platform), home, denied);
     const verifyIdentity = async (path: string, identity: FileIdentity) => !hides(path) && matchesPathIdentity(path, identity, this.#platform);
     return {
+      platform: this.#platform,
       hides,
       probeRepo: (path: string) => canProbeBrowseRepo(this.#platform, home, path),
       resolveChild,

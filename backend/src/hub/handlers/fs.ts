@@ -8,7 +8,7 @@
 import { NodeBrowseResultSchema } from "../../ops/fs.js";
 import { OPS, type OpParams, type OpResult } from "../../ops/index.js";
 import { FS_CHUNK_BYTES, FS_LEGACY_EDIT_MAX_BYTES } from "../../shared/constants.js";
-import { joinPathFor, pathComparisonKey } from "../../shared/path-forms.js";
+import { isWindowsPlatform, joinPathFor, pathComparisonKey } from "../../shared/path-forms.js";
 import { getDevice } from "../db/repos/devices.js";
 import { workspacesAtPaths } from "../db/repos/workspaces.js";
 import { type Outcome, ok } from "../outcome.js";
@@ -19,16 +19,19 @@ import { forwardToNode } from "./worktrees.js";
 export async function fsBrowse(deps: NodeDeps & Pick<HandlerDeps, "db">, _caller: Caller, params: OpParams<"fs/browse">, devicePlatform?: string): Promise<Outcome<Handled<OpResult<"fs/browse">>>> {
   const out = await forwardToNode(deps, { device: params.device, op: "fs/browse", result: NodeBrowseResultSchema, params });
   if (!out.ok) return out;
-  const page = out.value.result;
+  const { drives, ...page } = out.value.result;
   const platform = devicePlatform ?? (await getDevice(deps.db, params.device))?.platform ?? "linux";
   const entries = page.items.map(({ name, is_repo, real_path }) => ({ name, is_repo, path: real_path ?? joinPathFor(platform, page.path, name) }));
-  const known = await workspacesAtPaths(deps.db, params.device, [page.path, ...entries.map((entry) => entry.path)], platform);
-  const workspace = known.get(pathComparisonKey(platform, page.path));
-  const items = entries.map(({ name, is_repo, path }) => {
+  const roots = isWindowsPlatform(platform) ? drives : undefined;
+  const paths = [page.path, ...entries.map((entry) => entry.path), ...(roots?.map((drive) => drive.real_path ?? drive.path) ?? [])];
+  const known = await workspacesAtPaths(deps.db, params.device, paths, platform);
+  function project(path: string) {
     const id = known.get(pathComparisonKey(platform, path));
-    return { name, is_repo, ...(id === undefined ? {} : { workspace: id }) };
-  });
-  return ok({ result: { ...page, ...(workspace === undefined ? {} : { workspace }), items } });
+    return id === undefined ? {} : { workspace: id };
+  }
+  const items = entries.map(({ name, is_repo, path }) => ({ name, is_repo, ...project(path) }));
+  const marked = roots?.map(({ path, real_path }) => ({ path, ...project(real_path ?? path) }));
+  return ok({ result: { ...page, ...project(page.path), items, ...(marked === undefined ? {} : { drives: marked }) } });
 }
 
 /** `_cove/repo/add` (`audit: true`). */

@@ -5059,6 +5059,16 @@
         }
       }
     },
+    "This PC": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此电脑"
+          }
+        }
+      }
+    },
     "New Worktree…": {
       "localizations": {
         "zh-Hans": {

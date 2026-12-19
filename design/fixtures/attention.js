@@ -69,7 +69,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {import("./targets.js").Project[]} [projects]  each device's imported projects, the samples' and a hub's
  *   (targets.js)
  * @property {RemovedProject[]} [removedProjects]  sample checkouts retained for reimport and archive restore
- * @property {{ machine: string, path: string, folders: { name: string, git?: boolean }[] }[]} [folders]  the samples'
+ * @property {{ machine: string, path: string, drives?: string[], folders: { name: string, git?: boolean }[] }[]} [folders]  the samples'
  *   folders a project can be imported from, one level per entry
  */
 

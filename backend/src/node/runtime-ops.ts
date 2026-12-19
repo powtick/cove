@@ -4,6 +4,7 @@ import type { JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 import { agentFileCheck } from "../ops/agent-file-check.js";
 import { OPS, type OpResult } from "../ops/index.js";
+import type { Scheduler } from "../platform/clock.js";
 import type { NodeHttpClient } from "../platform/http.js";
 import type { CommandRunner } from "../platform/process.js";
 import type { SystemStatsReader } from "../platform/system.js";
@@ -179,6 +180,7 @@ export function createOpDispatcher(deps: {
   readonly reconcileFiles: (mode: ReconcileMode) => Promise<AgentFileStatus[]>;
   readonly worktreeOps: WorktreeOps;
   readonly pathPolicy: PathPolicy;
+  readonly scheduler: Scheduler;
   readonly fsOps: FsOps;
   readonly setup: AgentSetupManager;
   readonly runner: CommandRunner;
@@ -215,7 +217,7 @@ export function createOpDispatcher(deps: {
       case "repo/branches":
         return deps.worktreeOps.branches(params);
       case "fs/browse":
-        return handleFsBrowse(params, { policy: deps.pathPolicy });
+        return handleFsBrowse(params, { policy: deps.pathPolicy, scheduler: deps.scheduler });
       case "fs/search":
         return handleFsSearch(params, {
           resolveSessionCwd: (s) => deps.launcher.cwdOf(s),

@@ -835,6 +835,7 @@
     "mode": "权限",
     "model": "模型",
     "importProject": "导入项目…",
+    "thisPC": "此电脑",
     "done": "完成",
     "parentFolder": "上一级目录",
     "folderPath": "目录路径",

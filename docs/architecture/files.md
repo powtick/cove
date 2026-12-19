@@ -25,6 +25,8 @@ Files are on the node, and clients connect only to the hub. Viewing and modifyin
 
 On the import directory page, the hub fills in project ids for the current directory and each registered subdirectory. The node reports the verified real path for symlinks. Rows are sorted by directory name, a page is filled from after the cursor and one extra visible directory peeked at to decide whether there is a next page. Only rows to be returned on this page have Git marks looked up.
 
+On the first home page a Windows node also probes drive roots A through Z in parallel with a short shared deadline set by the node scheduler. Only directories it can open and verify under the same path policy in time appear in `drives`, in letter order. The hub matches these roots to projects by real path in the same query and sends the drive letters to clients. Entering or importing a drive checks the path again.
+
 One browse shares the resolution of the home directory and protected paths. Each probed subdirectory still separately verifies its real path, device number and open directory handle. Parent directory identity and protected paths are re-checked before probing and before returning; on detecting a change, the whole page is discarded and `path_denied` returned. The next request resolves again.
 
 The macOS directory chooser requests the relevant system file access only when the user actually enters a directory, and does not probe on behalf of Git marks in sibling protected directories. The listing likewise does not probe mount points across filesystems for Git marks. Protected directories and mount points can still appear in the listing for users to enter themselves; the path-denial rules are unchanged.

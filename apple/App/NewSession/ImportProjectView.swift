@@ -1,19 +1,24 @@
 import CoveKit
 import SwiftUI
 
-/// Browse the remote home directory one level at a time. The hub identifies previously imported folders.
+/// Browse the selected device in place. The hub identifies previously imported folders.
 struct ImportProjectView: View {
     @Bindable var model: NewSessionModel
-    let path: String?
+    @Binding var browser: ImportFolderBrowser
     let onChosen: () -> Void
-    let onOpenFolder: (String) -> Void
     let onBack: () -> Void
 
-    @State private var page: ImportFolderPage?
-    @State private var folders: [DirectoryEntryItem] = []
     @State private var failure: SessionFailure?
     @State private var importing: String?
     @State private var loading = false
+
+    private var page: ImportFolderPage? { browser.page }
+    private var showingDrives: Bool { browser.location == .thisPC }
+    private var title: Text {
+        if showingDrives { return Text("This PC") }
+        let name = browser.path.map { SessionPath.name($0, platform: model.device?.platform ?? .linux) }
+        return Text(verbatim: page?.title ?? name ?? "")
+    }
 
     var body: some View {
         List {
@@ -41,10 +46,8 @@ struct ImportProjectView: View {
             }
             if let page {
                 Section {
-                    ForEach(folders) { folder in
-                        folderRow(folder)
-                    }
-                    if folders.isEmpty {
+                    folderRows
+                    if browser.rows.isEmpty {
                         Text("No subfolders")
                             .foregroundStyle(CoveTheme.Colors.text3)
                     }
@@ -59,20 +62,26 @@ struct ImportProjectView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+            } else if showingDrives {
+                Section { folderRows }
             }
         }
         .disabled(importing != nil || loading || model.device?.online != true)
         .errorMotion(failure != nil)
         .coveSheetList()
-        .navigationTitle(
-            page?.title ?? path.map { SessionPath.name($0, platform: model.device?.platform ?? .linux) } ?? ""
-        )
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(action: onBack) { Image(systemName: "chevron.backward") }
+            if !showingDrives {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        if !browser.goUp() { onBack() }
+                    } label: {
+                        Image(systemName: "chevron.backward")
+                    }
                     .accessibilityLabel("Back")
                     .disabled(importing != nil)
+                }
             }
         }
         .task(id: importing) {
@@ -85,24 +94,32 @@ struct ImportProjectView: View {
             if result == nil { onChosen() }
         }
         .task {
-            guard page == nil else { return }
+            guard page == nil, !showingDrives else { return }
             await load(after: nil)
         }
     }
 
     private var deviceID: String? { model.target?.deviceID }
 
+    private var folderRows: some View {
+        ForEach(browser.rows) { folder in
+            folderRow(folder)
+        }
+    }
+
     private func folderRow(_ folder: DirectoryEntryItem) -> some View {
         Button {
             if folder.isGitRepo {
                 importing = folder.path
             } else {
-                onOpenFolder(folder.path)
+                browser.enter(folder)
             }
         } label: {
             HStack(spacing: CoveTheme.Space.s1Half) {
-                Image(systemName: folder.isGitRepo ? "arrow.triangle.branch" : "folder")
-                    .foregroundStyle(CoveTheme.Colors.text2)
+                Image(
+                    systemName: showingDrives ? "externaldrive" : folder.isGitRepo ? "arrow.triangle.branch" : "folder"
+                )
+                .foregroundStyle(CoveTheme.Colors.text2)
                 Text(folder.name)
                     .foregroundStyle(folder.imported ? CoveTheme.Colors.text3 : CoveTheme.Colors.text)
                     .lineLimit(1)
@@ -111,7 +128,8 @@ struct ImportProjectView: View {
                 if folder.imported {
                     Text("Imported")
                         .foregroundStyle(CoveTheme.Colors.text3)
-                } else if !folder.isGitRepo {
+                }
+                if !folder.isGitRepo {
                     Image(systemName: "chevron.right")
                         .font(CoveTheme.Typography.footnote)
                         .foregroundStyle(CoveTheme.Colors.text3)
@@ -122,22 +140,22 @@ struct ImportProjectView: View {
         }
         .buttonStyle(.coveListRow)
         .listRowInsets(.vertical, 0)
-        .disabled(folder.imported)
+        .disabled(!folder.isSelectable)
         .accessibilityValue(folder.isGitRepo ? String(localized: "Git repository") : "")
     }
 
     private func load(after: String?) async {
-        guard !loading, let deviceID else { return }
+        guard !loading, !showingDrives, let deviceID else { return }
+        let location = browser.location
         loading = true
         defer { loading = false }
         do {
-            let loaded = try await model.folders(deviceID: deviceID, path: path, after: after)
-            guard !Task.isCancelled else { return }
-            page = loaded
-            folders = after == nil ? loaded.folders : folders + loaded.folders
+            let loaded = try await model.folders(deviceID: deviceID, path: browser.path, after: after)
+            guard !Task.isCancelled, browser.location == location, self.deviceID == deviceID else { return }
+            browser.receive(loaded, appending: after != nil)
             failure = nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, browser.location == location, self.deviceID == deviceID else { return }
             failure = SessionFailure(action: .openFolder, error: error, machine: model.machineName(for: deviceID))
         }
     }

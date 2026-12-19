@@ -125,6 +125,8 @@ export const FS_WRITE_IDLE_MS = 2 * MINUTE_MS;
 export const FS_BINARY_SNIFF_BYTES = 8 * 1024;
 /** File panel watches merge changes within this window. */
 export const FS_WATCH_COALESCE_MS = 500;
+/** All drive letters are probed at once when opening the Windows project picker. */
+export const FS_DRIVE_PROBE_TIMEOUT_MS = 400;
 /** `fs/search` returns at most this many candidates when the caller gives no limit. */
 export const FS_SEARCH_DEFAULT_LIMIT = 20;
 

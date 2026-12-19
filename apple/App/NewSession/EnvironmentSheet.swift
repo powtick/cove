@@ -14,8 +14,7 @@ struct EnvironmentSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var path: [EnvironmentPage] = []
-    /// nil shows the projects, an empty trail browses the device's home.
-    @State private var importTrail: [String]?
+    @State private var importBrowser: ImportFolderBrowser?
     @State private var query = ""
     @State private var atTop = true
     @State private var showSearch = false
@@ -26,27 +25,28 @@ struct EnvironmentSheet: View {
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if let trail = importTrail {
+                if let browser = Binding($importBrowser) {
                     ImportProjectView(
-                        model: model, path: trail.last, onChosen: onChosen,
-                        onOpenFolder: { importTrail?.append($0) },
-                        onBack: { importTrail = trail.isEmpty ? nil : Array(trail.dropLast()) }
+                        model: model, browser: browser, onChosen: onChosen,
+                        onBack: { importBrowser = nil }
                     )
-                    .id(trail.last)
+                    .id(browser.wrappedValue.location)
                 } else {
                     searchablePage
                         .navigationTitle("Choose Environment")
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button {
-                                    dismiss()
-                                } label: {
-                                    Image(systemName: "xmark")
-                                }
-                                .accessibilityLabel("Close")
-                            }
+                }
+            }
+            .toolbar {
+                if importBrowser == nil || importBrowser?.location == .thisPC {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "xmark")
                         }
+                        .accessibilityLabel("Close")
+                    }
                 }
             }
             .navigationDestination(for: EnvironmentPage.self) { page in
@@ -147,7 +147,7 @@ struct EnvironmentSheet: View {
             Button {
                 showSearch = false
                 searching = false
-                importTrail = []
+                importBrowser = ImportFolderBrowser()
             } label: {
                 Label("Import Project…", systemImage: "folder.badge.plus")
                     .foregroundStyle(offline ? CoveTheme.Colors.text3 : CoveTheme.Colors.text)

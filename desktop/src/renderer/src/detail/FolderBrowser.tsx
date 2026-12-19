@@ -3,10 +3,10 @@ import { Presence } from "../ui/Presence";
 // the chosen device. Where the folders come from is the caller's: the hub (`_cove/fs/browse`, `_cove/repo/add`) or the
 // sample.
 
-import { AlertCircle, ChevronLeft, ChevronRight, Folder, FolderGit } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Folder, FolderGit, HardDrive } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
-import { type BrowseEntry, type FolderSource, parentNodePath } from "../data/create-ops";
+import { type BrowseEntry, type BrowseLevel, type BrowsePage, browseParent, type FolderSource, folderLevel } from "../data/create-ops";
 import { CoveError } from "../data/link";
 import { operationError } from "../data/messages";
 import { useT } from "../i18n";
@@ -46,22 +46,18 @@ export function FolderBrowser<T>({
 
 function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; onSelect: (made: T) => void; onClose: () => void }) {
   const t = useT();
-  const { path, items, level, home, selected, setSelected, next, loading, adding, error, load, pickPath } = useFolders(source, onSelect);
+  const { level, parent, back, canPickCurrent, selected, setSelected, loading, adding, error, load, pickPath } = useFolders(source, onSelect);
+  const { path, items, next } = level;
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
   useLayoutEffect(() => {
-    if (list.current && path) list.current.scrollTop = 0;
+    if (list.current && path !== "") list.current.scrollTop = 0;
   }, [path]);
-  const atHome = home.current !== null && samePathFor(level.platform, path, home.current);
-  const parent = atHome ? null : level.parent === undefined ? parentNodePath(path, level.platform) : level.parent;
   const index = selected ? items.findIndex((entry) => samePathFor(level.platform, entry.path, selected)) : -1;
   const choice = items[index];
   const target = choice?.path ?? path;
   const busy = loading || adding !== null;
-  const canPick = !busy && !!target && (choice ? !choice.imported : parent !== null && !level.imported);
-  const back = () => {
-    if (parent && !busy) runDetached("fs.browse", load(parent, undefined, path));
-  };
+  const canPick = !busy && !!target && (choice ? !choice.imported : canPickCurrent);
   const canEnter = (entry: BrowseEntry) => !entry.imported || !entry.isRepo;
   const enter = (entry: BrowseEntry) => {
     if (!busy && canEnter(entry)) runDetached("fs.browse", load(entry.path));
@@ -73,9 +69,9 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
     else if (step > 0 && next) runDetached("fs.browse", load(path, next));
   };
   useLayoutEffect(() => {
-    if (!loading) list.current?.focus({ preventScroll: true });
+    if (!loading && path !== "") list.current?.focus({ preventScroll: true });
     if (index >= 0) list.current?.children[index]?.scrollIntoView({ block: "nearest" });
-  }, [index, loading]);
+  }, [index, loading, path]);
 
   const action = choice ? (choice.isRepo ? 2 : 1) : 0;
   const labels = [t("newSession.useCurrentFolder"), t("newSession.useFolder"), t("newSession.addRepo")];
@@ -121,8 +117,8 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
       }}
     >
       <div className="flex min-h-option items-center gap-1 border-b border-hair2 p-1">
-        <Button tone="ghost" icon={ChevronLeft} label={t("newSession.parentFolder")} disabled={!parent || busy} onClick={back} />
-        <MiddleText className="font-mono text-code text-text2" text={path} />
+        {path !== null && <Button tone="ghost" icon={ChevronLeft} label={t("newSession.parentFolder")} disabled={!parent || busy} onClick={back} />}
+        <MiddleText className="font-mono text-code text-text2" text={path ?? t("newSession.thisPC")} />
       </div>
       <Presence className="error-in">
         {error && (
@@ -154,7 +150,7 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
             onDoubleClick={() => enter(entry)}
             className={`flex h-menu-item items-center gap-1 rounded-item px-1 text-small outline-none select-none ${i === index ? "bg-sel" : "hover:bg-fill"} ${entry.imported ? "text-text3 aria-selected:text-text2" : "text-text"}`}
           >
-            <Icon icon={entry.isRepo ? FolderGit : Folder} className={entry.imported ? "text-text3" : "text-text2"} />
+            <Icon icon={path === null ? HardDrive : entry.isRepo ? FolderGit : Folder} className={entry.imported ? "text-text3" : "text-text2"} />
             <MiddleText text={entry.name} />
             {entry.imported && <span className="shrink-0 text-caption text-text3">{t("newSession.imported")}</span>}
             {canEnter(entry) && <Icon icon={ChevronRight} className="ml-auto size-icon-sm text-text3" />}
@@ -170,7 +166,7 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
         )}
       </div>
       <footer className="flex items-center justify-between gap-1 border-t border-hair2 px-2 py-1">
-        <MiddleText text={target} className="font-mono text-code text-text2" />
+        <MiddleText text={target ?? ""} className="font-mono text-code text-text2" />
         <Button tone="primary" disabled={!canPick} onClick={() => pickPath(target)}>
           <span className="grid place-items-center">
             {labels.map((label, i) => (
@@ -187,13 +183,9 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
 
 function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
   const t = useT();
-  const [path, setPath] = useState("");
+  const [home, setHome] = useState<BrowsePage>();
+  const [level, setLevel] = useState<BrowseLevel>({ path: "", items: [] });
   const [selected, setSelected] = useState<string | null>(null);
-  const home = useRef<string | null>(null);
-  const [items, setItems] = useState<readonly BrowseEntry[]>([]);
-  /** What the source says of the level itself: what is above it (null: nothing), whether it is a project already. */
-  const [level, setLevel] = useState<{ parent?: string | null | undefined; imported?: boolean | undefined; platform?: string | undefined }>({});
-  const [next, setNext] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -207,14 +199,9 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
       try {
         const page = await source.browse(targetPath, after);
         if (seq !== reqSeq.current) return;
-        setPath(page.path);
-        setLevel({ parent: page.parent, imported: page.imported, platform: page.platform });
-        home.current ??= page.path;
-        if (!after) {
-          setSelected(restore ?? null);
-        }
-        setItems((prev) => (after ? [...prev, ...page.items] : page.items));
-        setNext(page.next);
+        if (targetPath === undefined) setHome(page);
+        if (!after) setSelected(restore ?? null);
+        setLevel((prev) => folderLevel(prev, targetPath, page, !!after));
       } catch (err) {
         if (seq !== reqSeq.current) return;
         setError(browseErrorText(t, err));
@@ -229,7 +216,21 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
     runDetached("fs.browse", load(undefined));
   }, [load]);
 
-  const pickPath = (targetPath: string) => {
+  const parent = home ? browseParent(level, home) : null;
+  // Going up from home is independent of whether the home folder can be imported.
+  const canPickCurrent = home !== undefined && level.path !== null && parent !== null && !level.imported && !samePathFor(home.platform, level.path, home.path);
+  const back = () => {
+    if (parent === null || level.path === null || loading || adding !== null) return;
+    if (typeof parent === "string") {
+      runDetached("fs.browse", load(parent, undefined, level.path));
+    } else {
+      setError(null);
+      setSelected(level.path);
+      setLevel(parent);
+    }
+  };
+
+  const pickPath = (targetPath: string | null) => {
     if (!targetPath || adding !== null) return;
     setAdding(targetPath);
     setError(null);
@@ -243,5 +244,5 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
     );
   };
 
-  return { path, items, level, home, selected, setSelected, next, loading, adding, error, load, pickPath };
+  return { level, parent, back, canPickCurrent, selected, setSelected, loading, adding, error, load, pickPath };
 }

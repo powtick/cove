@@ -351,11 +351,11 @@ export function withWorktree(snap, target) {
 
 /**
  * One level of a device's folders for 「导入项目…」 (decision 2): the sub-folders of `path`, git repositories marked,
- * the ones already imported marked too. `parent`: one level up, null at the device's home.
+ * the ones already imported marked too. Windows can also list available drives at home.
  * @param {Snapshot} snap
  * @param {string} machine
  * @param {string} path
- * @returns {{ path: string, parent: string | null, folders: Folder[] }}
+ * @returns {{ path: string, parent: string | null, folders: Folder[], drives?: { path: string, imported: boolean }[] }}
  */
 export function foldersAt(snap, machine, path) {
   const platform = platformOf(snap, machine);
@@ -368,7 +368,8 @@ export function foldersAt(snap, machine, path) {
     const at = joinPathFor(platform, path, f.name);
     return { name: f.name, path: at, git: !!f.git, imported: imported.some((p) => equal(p, at)) };
   });
-  return { path, parent: path === HOME ? null : (parentPathFor(platform, path) ?? HOME), folders };
+  const drives = level?.drives?.map((root) => ({ path: root, imported: imported.some((p) => equal(p, root)) }));
+  return { path, parent: path === HOME ? null : parentPathFor(platform, path), folders, ...(drives ? { drives } : {}) };
 }
 
 /**
