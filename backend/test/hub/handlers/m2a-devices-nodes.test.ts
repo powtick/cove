@@ -75,6 +75,7 @@ describe("node/create_join and node/remove (+ re-join revival)", () => {
     const join1 = unwrap(await nodeCreateJoin({ ...makeDeps({ commit }), randomBytes: detBytes(11) }, alex, { request_id: "req-j1" }));
     expect(commitUsed).toBe(1);
     expect(join1.result.command).toContain(`--pinnedpubkey 'sha256//${FP}'`);
+    expect(join1.result.windows_command).toBe(`curl.exe -q -fsS -k --pinnedpubkey 'sha256//${FP}' 'https://10.0.0.5:47600/install.ps1' | Out-String | iex`);
     expect(join1.result.command).toEndWith("https://10.0.0.5:47600/install.sh | sh");
     expect(join1.result.command).not.toContain(join1.result.token);
     expect(join1.result.expires_at).toBe(new Date(NOW.getTime() + 10 * 60_000).toISOString());

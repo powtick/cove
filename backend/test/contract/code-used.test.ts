@@ -66,7 +66,13 @@ test("one successful node join produces one private signal, distinct from pairin
     const owner = await target.open("owner");
     const other = await target.open("other");
     const call = rpc(owner);
-    const { token } = readResult(await call(issueNode, request), OPS["node/create_join"].result);
+    const { token, windows_command } = readResult(await call(issueNode, request), OPS["node/create_join"].result);
+    expect(windows_command).toContain("/install.ps1");
+    expect(windows_command).not.toContain(token);
+    const installer = await target.http!(new Request("https://contract.invalid/install.ps1"));
+    expect(installer.status).toBe(200);
+    expect(installer.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(await installer.text()).toContain("/windows-x64");
     const join = () => post(target, "/node/join", { ...node, token });
     const attempts = await Promise.all([join(), join()]);
     expect(attempts.filter((r) => r.ok)).toHaveLength(1);

@@ -9,7 +9,7 @@ import { revokeNodeCredentials } from "../db/repos/credentials.js";
 import { finishDevices, lockDevice } from "../db/repos/devices.js";
 import { markNodeRemoved } from "../db/repos/nodes.js";
 import { archiveNodeSessions } from "../db/repos/session-writes.js";
-import { joinCommand } from "../nodes/install.js";
+import { joinCommand, windowsJoinCommand } from "../nodes/install.js";
 import { type Outcome, ok, Refused, refusal, refuse } from "../outcome.js";
 import { type Caller, commitTx, type Effects, type Handled, type HandlerDeps } from "./context.js";
 import { removeUpdateTarget } from "./updates.js";
@@ -24,10 +24,12 @@ export async function nodeCreateJoin(deps: NodeJoinDeps, caller: Caller, params:
   if (!client) return refuse("forbidden");
   const primaryAddr = deps.hub.addrs[0];
   if (primaryAddr === undefined) return refuse("internal");
-  const command = joinCommand({ addr: primaryAddr, fingerprint: deps.hub.fingerprint });
+  const input = { addr: primaryAddr, fingerprint: deps.hub.fingerprint };
+  const command = joinCommand(input);
+  const windowsCommand = windowsJoinCommand(input);
   const issuer = { client, request_id: params.request_id };
   const issued = await commitTx(deps)((tx) => issueCode(tx, { ...deps, issuer }, "node_join", JOIN_CODE_TTL_MS, deps.clock.now()));
-  return ok({ result: { command, token: issued.code, expires_at: issued.expires_at.toISOString() } });
+  return ok({ result: { command, windows_command: windowsCommand, token: issued.code, expires_at: issued.expires_at.toISOString() } });
 }
 
 /**

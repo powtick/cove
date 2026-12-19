@@ -121,6 +121,7 @@ export const CLIENT_ROUTES = {
 
 /** Routes for nodes (§5.2). Each release binary has raw and OpenSSH Ed25519 signatures (append `.sig` or `.sshsig`). */
 export const NODE_ROUTES = {
+  "GET /install.ps1": { method: "GET", path: "/install.ps1", auth: "none", errors: [], milestone: "M1" },
   "GET /install.sh": { method: "GET", path: "/install.sh", auth: "none", errors: [], milestone: "M1" },
   "GET /releases/{version}/{os}-{arch}/cove": { method: "GET", path: "/releases/{version}/{os}-{arch}/cove", auth: "none", errors: ["not_found", "release_check_failed"], milestone: "M1" },
   "POST /node/join": {

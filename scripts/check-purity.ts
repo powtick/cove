@@ -142,7 +142,7 @@ export function runChecks(root: string): { errors: string[]; files: number; plan
   const planned = registry.modules.filter((m) => !existsSync(join(root, m.path))).map((m) => m.path);
   const files = registry.modules.flatMap((m) => listSources(join(root, m.path)));
   // Explicitly registered text assets are bundled as data and contain no executable module.
-  const textAssets = registry.modules.filter((m) => m.path.endsWith(".txt")).map((m) => join(root, m.path));
+  const textAssets = registry.modules.filter((m) => m.path.endsWith(".txt") || m.path.endsWith(".ps1")).map((m) => join(root, m.path));
   const pure = new Set([...files, ...textAssets]);
   const errors = files.flatMap((file) => checkFile(root, file, pure, registry.packages));
   return { errors, files: files.length, planned };
@@ -155,6 +155,7 @@ const SELF_TEST_REGISTRY: Registry = {
     { path: "backend/src/ops/", why: "operation table" },
     { path: "backend/src/shared/constants.ts", why: "constants" },
     { path: "deploy/setting.txt", why: "static fixture" },
+    { path: "deploy/setup.ps1", why: "installer template" },
     { path: "backend/src/hub/core/", why: "planned, does not exist" },
   ],
   packages: ["zod", "@agent-bridge/*"],
@@ -178,6 +179,7 @@ const CASES: { name: string; file: string; code: string; expect: string[] }[] = 
     expect: [],
   },
   { name: "registered-text", file: "backend/src/ops/a.ts", code: 'import value from "../../../deploy/setting.txt" with { type: "text" }; export default value;', expect: [] },
+  { name: "registered-powershell", file: "backend/src/ops/a.ts", code: 'import value from "../../../deploy/setup.ps1" with { type: "text" }; export default value;', expect: [] },
   { name: "unregistered-text", file: "backend/src/ops/a.ts", code: 'import value from "../../../deploy/other.txt" with { type: "text" }; export default value;', expect: ["P1"] },
   { name: "clock", file: "backend/src/ops/a.ts", code: "export const t = (): number => Date.now();\nexport const d = (): Date => new Date();", expect: ["P2", "P2"] },
   // biome-ignore lint/suspicious/noTemplateCurlyInString: source text of a test case, the ${} is meant literally
@@ -211,6 +213,7 @@ function selfTest(): boolean {
       const files: Record<string, string> = {
         [REGISTRY]: JSON.stringify(SELF_TEST_REGISTRY),
         "deploy/setting.txt": "a/b/c",
+        "deploy/setup.ps1": "Write-Host hello",
         "deploy/other.txt": "unregistered",
         "backend/src/shared/constants.ts": "export const HOUR = 3_600_000;\n",
         "backend/src/shared/detached.ts": "export const runDetached = (p: Promise<unknown>): void => {\n  p.catch(() => undefined);\n};\n",

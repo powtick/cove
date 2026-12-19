@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, win32 } from "node:path";
+import * as z from "zod";
 import checkHc from "../../../deploy/check-hc.sh" with { type: "text" };
 import linuxTemplate from "../../../deploy/linux/cove-node.service.template" with { type: "text" };
 import linuxInstall from "../../../deploy/linux/install.sh" with { type: "text" };
@@ -16,8 +17,11 @@ import macUninstall from "../../../deploy/macos/uninstall.sh" with { type: "text
 import registeredHome from "../../../deploy/registered-codex-home.py" with { type: "text" };
 import { HC_LAUNCHD_LABEL } from "../shared/constants.js";
 import { envValue } from "../shared/env.js";
-import { removeIfExists } from "../shared/json-file.js";
+import { readJsonFile, removeIfExists } from "../shared/json-file.js";
 import { joinPathFor } from "../shared/path-forms.js";
+import { WINDOWS_BINARY } from "../shared/release-path.js";
+import { NodeRunSchema } from "../shared/schemas/node.js";
+import { windowsCommandWords } from "../shared/shell-word.js";
 import type { CommandResult, CommandRunner } from "./process.js";
 
 const hcFiles = { [`${HC_LAUNCHD_LABEL}.plist.template`]: hcTemplate, "launch_agents.py": launchAgents };
@@ -120,14 +124,15 @@ function xmlEscape(value: string): string {
 }
 
 /** Task definition: logon trigger for the registering user, restart on failure, no time limit. */
-export function renderWindowsTaskXml(scriptPath: string, powershellPath = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"): string {
+export function renderWindowsTaskXml(scriptPath: string, user: string, powershellPath = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"): string {
+  const userId = `<UserId>${xmlEscape(user)}</UserId>`;
   const argumentsText = `-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${scriptPath}"`;
   return [
     '<?xml version="1.0" encoding="UTF-16"?>',
     '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
     "  <RegistrationInfo><Description>Cove node</Description></RegistrationInfo>",
-    "  <Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers>",
-    '  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>',
+    `  <Triggers><LogonTrigger><Enabled>true</Enabled>${userId}</LogonTrigger></Triggers>`,
+    `  <Principals><Principal id="Author">${userId}<LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>`,
     "  <Settings>",
     "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>",
     "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>",
@@ -168,6 +173,9 @@ async function uninstallWindowsNodeService(options: ManageNodeServiceOptions, ru
     await runner.exec("schtasks.exe", ["/End", "/TN", taskName]);
     const deleted = await runner.exec("schtasks.exe", ["/Delete", "/TN", taskName, "/F"]);
     if (deleted.exitCode !== 0) return deleted;
+    // /End can leave the cmd child and node alive after stopping the PowerShell loop.
+    const stopped = await stopRunningWindowsNode(options, runner);
+    if (stopped && stopped.exitCode !== 0) return stopped;
   }
   await removeIfExists(scriptPath);
   const env = serviceEnv(options, codexHome);
@@ -177,6 +185,40 @@ async function uninstallWindowsNodeService(options: ManageNodeServiceOptions, ru
     stdout: `${reconcile.stdout}${registered ? `removed task ${taskName}` : `task ${taskName} not registered`} (kept data in ${options.nodeDir})\n`,
     stderr: reconcile.stderr,
   };
+}
+
+function windowsPowerShell(options: ManageNodeServiceOptions): string {
+  const systemRoot = envValue(options.env ?? {}, "SystemRoot", "win32") ?? "C:\\Windows";
+  return joinPathFor("win32", systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+}
+
+const WindowsProcess = z.object({ Name: z.string(), CommandLine: z.string() });
+
+/** A stale run record may now name a different process, including a live terminal wrapper. */
+async function stopRunningWindowsNode(options: ManageNodeServiceOptions, runner: CommandRunner): Promise<CommandResult | undefined> {
+  const record = await readJsonFile(join(options.nodeDir, "run.json"), NodeRunSchema);
+  if (!record.ok || record.value.stopped_at) return undefined;
+  const { pid } = record.value;
+  const query = await runner.exec(windowsPowerShell(options), [
+    "-NoProfile",
+    "-NonInteractive",
+    "-Command",
+    `[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}' | Select-Object Name,CommandLine | ConvertTo-Json -Compress`,
+  ]);
+  if (query.exitCode !== 0 || !query.stdout.trim()) return undefined;
+  let processInfo: unknown;
+  try {
+    processInfo = JSON.parse(query.stdout);
+  } catch {
+    return undefined;
+  }
+  const current = WindowsProcess.safeParse(processInfo);
+  if (!current.success || current.data.Name.toLowerCase() !== WINDOWS_BINARY.installed) return undefined;
+  const [bin, command, action, flag, dir] = windowsCommandWords(current.data.CommandLine) ?? [];
+  if (!bin || command !== "node" || action !== "run" || flag !== "--node-dir" || !dir) return undefined;
+  if (win32.normalize(bin).toLowerCase() !== win32.normalize(options.bin).toLowerCase()) return undefined;
+  if (windowsTaskName(dir) !== windowsTaskName(options.nodeDir)) return undefined;
+  return runner.exec("taskkill.exe", ["/PID", String(pid), "/F"]);
 }
 
 async function manageWindowsNodeService(options: ManageNodeServiceOptions, runner: CommandRunner): Promise<CommandResult> {
@@ -191,9 +233,13 @@ async function manageWindowsNodeService(options: ManageNodeServiceOptions, runne
     "\ufeff" + renderWindowsServiceScript({ bin: options.bin, ...(options.args === undefined ? {} : { args: options.args }), nodeDir: options.nodeDir, homeDir: options.homeDir, codexHome }),
     "utf8",
   );
-  const systemRoot = envValue(options.env ?? {}, "SystemRoot", "win32") ?? "C:\\Windows";
-  const powershellPath = joinPathFor("win32", systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const taskXml = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(renderWindowsTaskXml(scriptPath, powershellPath), "utf16le")]);
+  const powershellPath = windowsPowerShell(options);
+  // A trigger for all users requires elevation. USERDOMAIN can be a workgroup, so use the token SID.
+  const identity = await runner.exec(powershellPath, ["-NoProfile", "-NonInteractive", "-Command", "[Security.Principal.WindowsIdentity]::GetCurrent().User.Value"]);
+  if (identity.exitCode !== 0) return identity;
+  const sid = identity.stdout.trim();
+  if (!/^S-1-\d+(?:-\d+)+$/.test(sid)) return { exitCode: 1, stdout: "", stderr: "Could not identify the Windows user for the logon task.\n" };
+  const taskXml = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(renderWindowsTaskXml(scriptPath, sid, powershellPath), "utf16le")]);
   const created = await withServiceFiles({ "task.xml": taskXml }, ({ serviceDir }) => runner.exec("schtasks.exe", ["/Create", "/TN", taskName, "/XML", join(serviceDir, "task.xml"), "/F"]));
   if (created.exitCode !== 0) return created;
 
@@ -203,7 +249,8 @@ async function manageWindowsNodeService(options: ManageNodeServiceOptions, runne
   if (options.noStart) {
     return { exitCode: 0, stdout: `${created.stdout}installed task (not started): ${taskName}\n`, stderr: `${created.stderr}${warning}` };
   }
-  const started = await runner.exec("schtasks.exe", ["/Run", "/TN", taskName]);
+  // /Create /F leaves a running task's restart loop alive. Let it relaunch just this node.
+  const started = (await stopRunningWindowsNode(options, runner)) ?? (await runner.exec("schtasks.exe", ["/Run", "/TN", taskName]));
   if (started.exitCode !== 0) return { ...started, stderr: `${created.stderr}${warning}${started.stderr}` };
   return { exitCode: 0, stdout: `${created.stdout}${started.stdout}installed and started task ${taskName}\n`, stderr: `${created.stderr}${warning}` };
 }

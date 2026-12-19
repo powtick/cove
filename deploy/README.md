@@ -78,12 +78,19 @@ The binary bundles these scripts. `cove node service install [--node-dir <direct
 
 ## Windows (logon task)
 
-On Windows x64, the user service runs the signed node from `%USERPROFILE%\.cove\bin\cove.exe`.
+On a Windows x64 PC, open Add Node on desktop or iPhone and select Windows. Paste the command in a regular PowerShell 5.1 or newer window. Enter the one-time join code when asked, or set `COVE_JOIN_TOKEN` for unattended use.
 
-- `cove node service install [--node-dir <dir>] [--no-start]` writes `<node dir>\service.ps1` and registers a per-user Task Scheduler task named `Cove Node <hash>` that runs it hidden at logon with `HOME`, `CODEX_HOME` and `COVE_NODE_DIR` set; the script runs the node through `cmd.exe`, appends stdout and stderr byte for byte to `<node dir>\logs\node.log`, restarts it two seconds after any non-zero exit and exits 0 when the node exits 0. It needs no administrator rights; `--no-start` only registers the task.
-- `cove node service uninstall [--node-dir <dir>]` ends and deletes the task, removes `service.ps1` and aligns the managed hooks and skills, keeping the node directory.
+```powershell
+curl.exe -q -fsS -k --pinnedpubkey 'sha256//<fingerprint>' 'https://<hub>/install.ps1' | Out-String | iex
+```
+
+The script checks or installs herdr-core, verifies the signed release using OpenSSH Client (install it in Windows Optional Features if missing), installs under `%USERPROFILE%\.cove\bin`, joins the node and registers the task. Run `hc update` in a non-elevated desktop session when prompted. Windows on Arm is unsupported. Smart App Control may block the executable because it lacks an Authenticode signature. To move from a source build, run the installer once with a fresh code. If the task was registered as administrator and Windows denies access after joining, run `& "$env:USERPROFILE\.cove\bin\cove.exe" node service install` once in an elevated PowerShell window under the same account.
+
+- `cove node service install [--node-dir <dir>] [--no-start]` writes `<node dir>\service.ps1` and registers a per-user Task Scheduler task named `Cove Node <hash>` that runs it hidden at logon with `HOME`, `CODEX_HOME` and `COVE_NODE_DIR` set; the script runs the node through `cmd.exe`, appends stdout and stderr byte for byte to `<node dir>\logs\node.log`, restarts it two seconds after any non-zero exit and exits 0 when the node exits 0. It needs no administrator rights. Reinstall restarts only the running node identified by its PID, command and directory. `--no-start` only registers the task.
+- `cove node service uninstall [--node-dir <dir>]` ends and deletes the task, stops the matching node if still running, removes `service.ps1` and aligns the managed hooks and skills, keeping the node directory.
 - `cove node service install` expects `hc` to be installed already (`%LOCALAPPDATA%\Programs\herdr-core\hc.exe` or on `PATH`); when the first connection fails the node runs `hc server start`. No hc service check runs on Windows; if hc was started elevated and the node cannot open its pipe, the log and `cove doctor` report `terminal_host_access_denied`.
-- Local CLI and hooks use a named pipe named from the node directory; `.cove\hook.json` names a non-default node directory for hooks without `COVE_NODE_DIR`. “Update all” renames the current binary to `cove-<version>.exe` and moves the verified update into place as `cove.exe`. Running agent wrappers keep their version until they exit.
+- Local CLI and hooks use a named pipe named from the node directory; `.cove\hook.json` names a non-default node directory for hooks without `COVE_NODE_DIR`. “Update all” renames the current binary to `cove-<old version>.exe` and moves the verified update into place as `cove.exe`. Running agent wrappers keep their version until they exit. The node tries to remove unused versions at startup, after updates and whenever a session ends.
+- **Recovering after power loss.** If the PC loses power or the updater is killed between the two renames, `cove.exe` can be missing and the task keeps failing to launch. In `%USERPROFILE%\.cove\bin`, rename the previous `cove-<old version>.exe` back to `cove.exe`. For an update, use the exact file named by `prev_bin_path` in `<node dir>\update-pending.json` (it may have a suffix such as `_1`). Keep the pending record. The service loop restarts the node and the hub reports the failed update on reconnect. Choose Retry.
 
 ## Terminal manager (hc)
 

@@ -7,6 +7,7 @@ import { manageNodeService, renderWindowsServiceScript, renderWindowsTaskXml, st
 import type { CommandResult, CommandRunner } from "../../src/platform/process.js";
 
 const dirs: string[] = [];
+const identity = { exitCode: 0, stdout: "S-1-5-21-1-2-3-1000\r\n", stderr: "" };
 
 function makeTempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "cove-win-service-"));
@@ -19,15 +20,15 @@ afterEach(() => {
 });
 
 test("the task definition triggers at logon, restarts on failure and runs the hidden PowerShell script", () => {
-  const xml = renderWindowsTaskXml("C:\\Users\\me & co\\node\\service.ps1");
-  expect(xml).toContain("<LogonTrigger><Enabled>true</Enabled></LogonTrigger>");
+  const xml = renderWindowsTaskXml("C:\\Users\\me & co\\node\\service.ps1", "PC\\me & co");
+  expect(xml).toContain("<LogonTrigger><Enabled>true</Enabled><UserId>PC\\me &amp; co</UserId></LogonTrigger>");
   expect(xml).toContain("<RestartOnFailure><Interval>PT1M</Interval><Count>999</Count></RestartOnFailure>");
   expect(xml).toContain("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>");
   expect(xml).toContain("<Command>C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe</Command>");
-  expect(renderWindowsTaskXml("C:\\s.ps1", "D:\\Win\\powershell.exe")).toContain("<Command>D:\\Win\\powershell.exe</Command>");
+  expect(renderWindowsTaskXml("C:\\s.ps1", "me", "D:\\Win\\powershell.exe")).toContain("<Command>D:\\Win\\powershell.exe</Command>");
   expect(xml).toContain("&quot;C:\\Users\\me &amp; co\\node\\service.ps1&quot;");
   expect(xml).toContain("-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File");
-  expect(xml).not.toContain("<UserId>");
+  expect(xml).toContain("<UserId>PC\\me &amp; co</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel>");
 });
 
 test("install reads SystemRoot for the task's PowerShell command", async () => {
@@ -36,11 +37,24 @@ test("install reads SystemRoot for the task's PowerShell command", async () => {
   let xml = "";
   const runner: CommandRunner = {
     async exec(program, args) {
+      if (program.endsWith("powershell.exe")) return identity;
       if (program === "schtasks.exe" && args[0] === "/Create") xml = readFileSync(args[4] ?? "").toString("utf16le");
       return { exitCode: 0, stdout: "", stderr: "" };
     },
   };
-  await manageNodeService({ platform: "win32", mode: "install", homeDir, bin: join(homeDir, "cove.exe"), nodeDir, noStart: true, env: { Path: "C:\\Windows", SystemRoot: "D:\\Win" } }, runner);
+  await manageNodeService(
+    {
+      platform: "win32",
+      mode: "install",
+      homeDir,
+      bin: join(homeDir, "cove.exe"),
+      nodeDir,
+      noStart: true,
+      env: { Path: "C:\\Windows", SystemRoot: "D:\\Win", USERDOMAIN: "WORKGROUP", USERNAME: "me" },
+    },
+    runner,
+  );
+  expect(xml).toContain(`<UserId>${identity.stdout.trim()}</UserId>`);
   expect(xml).toContain("<Command>D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe</Command>");
 });
 
@@ -86,6 +100,7 @@ test("install writes the task and service script, aligns agent files and starts 
   let taskXmlBytes: Buffer | undefined;
   const runner: CommandRunner = {
     async exec(program, args, options): Promise<CommandResult> {
+      if (program.endsWith("powershell.exe")) return identity;
       calls.push([program, ...args]);
       if (program === "schtasks.exe" && args[0] === "/Create") {
         taskXmlBytes = readFileSync(args[4] ?? "");
@@ -107,7 +122,7 @@ test("install writes the task and service script, aligns agent files and starts 
   expect(readFileSync(scriptPath, "utf8").startsWith("\ufeff")).toBe(true);
   expect(readFileSync(scriptPath, "utf8")).toContain(renderWindowsServiceScript({ bin, nodeDir, homeDir, codexHome: join(homeDir, ".codex") }).trimEnd());
   expect(taskXmlBytes?.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xfe]));
-  expect(taskXml).toContain(renderWindowsTaskXml(scriptPath));
+  expect(taskXml).toContain(renderWindowsTaskXml(scriptPath, identity.stdout.trim()));
   expect(calls).toHaveLength(2);
   expect(calls[0]?.slice(0, 5)).toEqual(["schtasks.exe", "/Create", "/TN", windowsTaskName(nodeDir), "/XML"]);
   expect(calls[0]?.at(-1)).toBe("/F");
@@ -126,6 +141,7 @@ test("install reports a failed task creation and a failed agent-files pass as a 
   const nodeDir = join(homeDir, "node");
   const runner: CommandRunner = {
     async exec(program) {
+      if (program.endsWith("powershell.exe")) return identity;
       if (program === "schtasks.exe") return { exitCode: 1, stdout: "", stderr: "access denied" };
       return { exitCode: 0, stdout: "", stderr: "" };
     },
@@ -144,6 +160,7 @@ test("install reports a failed task creation and a failed agent-files pass as a 
     },
     {
       async exec(program) {
+        if (program.endsWith("powershell.exe")) return identity;
         return program === "schtasks.exe" ? { exitCode: 0, stdout: "created\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "bad hooks\n" };
       },
     },
@@ -222,4 +239,54 @@ test("a managed Windows node disables only its own task when removed", async () 
     ["schtasks.exe", "/Query", "/TN", windowsTaskName(nodeDir)],
     ["schtasks.exe", "/Change", "/TN", windowsTaskName(nodeDir), "/DISABLE"],
   ]);
+});
+
+test.each(["cove.exe", "cove-0.1.0.exe", "wrapper", "hc", "other directory", "gone", "stopped"])("service reinstall checks the exact node command before targeting a PID (%s)", async (kind) => {
+  const homeDir = makeTempDir();
+  const nodeDir = join(homeDir, "my node");
+  const bin = join(homeDir, "cove.exe");
+  mkdirSync(nodeDir);
+  const time = "2026-12-20T00:00:00.000Z";
+  writeFileSync(join(nodeDir, "run.json"), JSON.stringify({ format: 1, pid: 248, started_at: time, ...(kind === "stopped" ? { stopped_at: time } : {}) }));
+  const calls: string[][] = [];
+  const name = kind === "hc" ? "hc.exe" : kind === "cove-0.1.0.exe" ? kind : "cove.exe";
+  const command = kind === "wrapper" ? "exec --env-file x -- agent" : `"node" "run" "--node-dir" "${kind === "other directory" ? homeDir : nodeDir}" "--home" "${homeDir}"`;
+  const runner: CommandRunner = {
+    async exec(program, args) {
+      if (args.at(-1)?.includes("WindowsIdentity")) return identity;
+      calls.push([program, ...args]);
+      if (program.endsWith("powershell.exe")) {
+        expect(args.at(-1)).toContain("ProcessId=248");
+        return { exitCode: 0, stderr: "", stdout: kind === "gone" ? "" : JSON.stringify({ Name: name, CommandLine: `"${join(homeDir, name)}" ${command}` }) };
+      }
+      return { exitCode: 0, stderr: "", stdout: "" };
+    },
+  };
+  const result = await manageNodeService({ platform: "win32", mode: "install", homeDir, bin, nodeDir, noStart: false }, runner);
+  expect(result.exitCode).toBe(0);
+  const restart = kind === "cove.exe";
+  expect(calls.filter((call) => call[0] === "taskkill.exe" || call[1] === "/Run")).toEqual([
+    restart ? ["taskkill.exe", "/PID", "248", "/F"] : ["schtasks.exe", "/Run", "/TN", windowsTaskName(nodeDir)],
+  ]);
+  if (kind === "stopped") expect(calls).toHaveLength(3);
+});
+
+test("uninstall stops the matching node if ending its task only stopped the PowerShell loop", async () => {
+  const homeDir = makeTempDir();
+  const nodeDir = join(homeDir, "node");
+  const bin = join(homeDir, "cove.exe");
+  mkdirSync(nodeDir);
+  writeFileSync(join(nodeDir, "run.json"), JSON.stringify({ format: 1, pid: 140, started_at: "2026-12-20T00:00:00.000Z" }));
+  const calls: string[][] = [];
+  await manageNodeService(
+    { platform: "win32", mode: "uninstall", homeDir, nodeDir, bin, noStart: false },
+    {
+      async exec(program, args) {
+        calls.push([program, ...args]);
+        const processInfo = { Name: "cove.exe", CommandLine: `"${bin}" "node" "run" "--node-dir" "${nodeDir}"` };
+        return { exitCode: 0, stdout: program.endsWith("powershell.exe") ? JSON.stringify(processInfo) : "", stderr: "" };
+      },
+    },
+  );
+  expect(calls.filter(([program]) => program === "taskkill.exe")).toEqual([["taskkill.exe", "/PID", "140", "/F"]]);
 });
