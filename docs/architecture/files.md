@@ -72,7 +72,7 @@ The operations below are registered in the `ops/` table, with a `_cove/` prefix 
 - **Paths**:
   - always absolute paths on the node, in its platform's syntax: POSIX paths, or on Windows drive-letter and UNC paths, which compare case-insensitively and accept either separator. The node reads and writes them natively (closing a file handle before replacing the file) and the hub joins and matches them by the device's platform.
   - every request the node receives re-resolves the real path and checks section 2's scope, not trusting client-side judgement.
-  - `fs/search` walks the session folder with the file system alone, skipping `.git` and paths matched by `.gitignore` files; it does not need git.
+  - `fs/search` walks the session folder with the file system alone, skipping `.git` and paths matched by `.gitignore` files; it does not need git; on a Windows node the query may use either separator.
 - **Versions and conflicts**:
   - the version is the SHA-256 of the file content. Each chunk must match the first version and total size. The node caches the 128 most recently used digests by device, inode, size and nanosecond modification and change times. Each read checks these fields on the verified descriptor before and after reading and returns `conflict` if they changed mid-read. A save always streams a fresh hash for its version check. Successful writes clear the cache.
   - if the version does not match on write, it returns `file_changed` along with the current on-disk version. The client offers three choices:

@@ -7,7 +7,7 @@ import type { JsonValue } from "@agent-bridge/protocol";
 
 import { OPS } from "../../ops/index.js";
 import { FS_SEARCH_DEFAULT_LIMIT, FS_SEARCH_MAX_ENTRIES } from "../../shared/constants.js";
-import { joinRelativePathFor } from "../../shared/path-forms.js";
+import { isWindowsPlatform, joinRelativePathFor } from "../../shared/path-forms.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import { type IgnoreRule, isIgnored, parseIgnoreFile } from "./gitignore.js";
 
@@ -102,7 +102,8 @@ export async function handleFsSearch(rawParams: JsonValue, options: FsSearchOpti
   const state: WalkState = {
     root,
     platform,
-    needle: query.trim().toLowerCase(),
+    // Relative paths are matched with `/`, so a Windows query may use either separator.
+    needle: (isWindowsPlatform(platform) ? query.replace(/\\/g, "/") : query).trim().toLowerCase(),
     maxEntries: FS_SEARCH_MAX_ENTRIES,
     isDenied: options.isDenied,
     entries: 0,

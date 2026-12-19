@@ -72,6 +72,16 @@ test("walks files and directories without git, skipping .git and .gitignore entr
   expect(nested).toEqual({ ok: true, result: { items: [{ path: join(root, "src", "app.ts"), kind: "file" }] } });
 });
 
+test("a Windows query may use backslashes; on POSIX a backslash stays part of the name", async () => {
+  const root = makeTempDir();
+  write(root, "src/app.ts");
+  const search = (query: string, platform: NodeJS.Platform) => handleFsSearch({ session: "s1", query }, { resolveSessionCwd: () => root, platform });
+  const forward = await search("src/app.ts", "win32");
+  expect(forward.ok && (forward.result as { items: unknown[] }).items.length).toBe(1);
+  expect(await search("src\\app.ts", "win32")).toEqual(forward);
+  expect(await search("src\\app.ts", "linux")).toEqual({ ok: true, result: { items: [] } });
+});
+
 test("skips denied directories before descending and unknown sessions return not_found", async () => {
   const root = makeTempDir();
   write(root, "private/secret.ts");
