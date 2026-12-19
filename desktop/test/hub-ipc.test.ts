@@ -86,6 +86,7 @@ describe("hub IPC", () => {
   test("a page that is not the app's gets nothing", async () => {
     const { call, net } = setup();
     await expect(call(CHANNEL.hubList, stranger)).rejects.toThrow("refused");
+    await expect(call(CHANNEL.hubList, { senderFrame: { url: APP, parent: { url: APP } } })).rejects.toThrow("refused");
     await expect(call(CHANNEL.hubPair, { senderFrame: null }, LINK)).rejects.toThrow("refused");
     await expect(call(CHANNEL.hubList, { senderFrame: { url: APP, detached: true } })).rejects.toThrow("refused");
     await call(CHANNEL.hubOpen, stranger, HUB);

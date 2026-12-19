@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<script>
+  // A separate document keeps the app's CSP out of the sandbox. Accept one document
+  // from the embedding window, only under the sandbox's opaque origin.
+  addEventListener("message", (event) => {
+    if (parent === window || event.source !== parent || window.origin !== "null" || typeof event.data !== "string") return;
+    document.open();
+    document.write(event.data);
+    document.close();
+  }, { once: true });
+</script>

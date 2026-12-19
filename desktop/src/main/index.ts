@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { CONNECT_LINK_SCHEME } from "@cove/backend/ops";
 import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, powerMonitor, shell, systemPreferences } from "electron";
 import tokens from "../../../design/tokens/tokens.json";
@@ -11,6 +12,7 @@ import { UPDATES_ENABLED } from "../shared/version";
 import { clampZoom, stepZoom, type ZoomMove } from "../shared/zoom";
 import { systemClock } from "./clock";
 import { RENDERER_DEV_URL } from "./config";
+import { allowsFrameNavigation } from "./frame-navigation";
 import type { Hub } from "./hub";
 import { isAppPage, startHub } from "./hub-app";
 import { IdleWatch } from "./idle";
@@ -122,11 +124,11 @@ function createWindow(): void {
     details.preventDefault();
     if (/^https?:/.test(details.url)) runDetached("open_external", shell.openExternal(details.url));
   });
-  // Frames inside the page (a file page's sandboxed HTML or diagram, a PDF) stay what they were made with: no frame
-  // is ever led to another page (design/files.md §7). `chrome-extension:` is Electron's own PDF viewer, the only
-  // extension the app has.
+  // The app can load its fixed HTML shell and PDF blobs. The shell cannot navigate itself or other
+  // frames (design/files.md §7). Electron's PDF viewer is the only installed extension.
+  const shellUrl = new URL("file-preview.html", RENDERER_DEV_URL ?? pathToFileURL(join(import.meta.dirname, "../renderer/index.html"))).href;
   win.webContents.on("will-frame-navigate", (details) => {
-    if (!details.isMainFrame && !/^(about:(srcdoc|blank)|blob:|chrome-extension:)/.test(details.url)) details.preventDefault();
+    if (!allowsFrameNavigation(details, win.webContents.mainFrame, shellUrl)) details.preventDefault();
   });
   // Links opened from the page (a ⌘-click in the terminal) go to the browser or the mail app; no other scheme leaves the window.
   win.webContents.setWindowOpenHandler(({ url }) => {

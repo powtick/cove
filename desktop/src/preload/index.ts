@@ -127,4 +127,4 @@ const bridge: Bridge = {
   pathForFile: (file) => webUtils.getPathForFile(file),
 };
 
-contextBridge.exposeInMainWorld("cove", bridge);
+if (process.isMainFrame) contextBridge.exposeInMainWorld("cove", bridge);

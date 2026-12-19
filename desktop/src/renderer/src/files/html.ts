@@ -4,54 +4,31 @@ import { PAGE_POLICY, policyMeta } from "./sandbox";
 
 export type { Neighbor } from "./resources";
 
-/*
- * An HTML file made static for its preview (design/files.md §7). The text is parsed inert (DOMParser runs no script
- * and loads nothing), then everything that could run, submit, navigate or reach the network is taken out; relative
- * pictures and styles are read through the file page's own operations (`Resources`, within the shared limits) and
- * put back as data. The result goes into a
- * sandboxed frame with `PAGE_POLICY`, so whatever slipped through still can't run or load.
- */
-
-/** Elements that run, embed or redirect: removed with what they hold. */
-const DROPPED = "script, noscript, iframe, frame, frameset, object, embed, applet, portal, base, meta[http-equiv], template";
-
-/** Attributes that point somewhere, or say where to go or what to save. */
-const URL_ATTRIBUTES = ["src", "href", "xlink:href", "poster", "action", "formaction", "background", "data", "ping", "srcset", "imagesrcset", "lowsrc", "target", "formtarget", "download"];
-
-export interface StaticPage {
-  /** The document for the frame's `srcdoc`. */
+export interface InteractivePage {
   html: string;
-  /** Something was left out: scripts, network content or links. */
-  trimmed: boolean;
-  /** Pictures or styles beside it were left out for the limits (too many, too big). */
+  /** One of the limits for local resources was reached. */
   skipped: boolean;
 }
 
-/** A URL that names a file beside the page (not `http:`, `data:`, `//host`, `#frag` or `javascript:`). */
 const isRelative = (url: string) => !!url && !/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("//") && !url.startsWith("#");
-
+const isRemote = (url: string) => /^(?:https?:)?\/\//i.test(url);
 const isDataPicture = (url: string) => /^data:image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|svg\+xml)[;,]/i.test(url);
 
-/**
- * The page's reads and what it puts in. A file is read once however often it is named, but every copy put into the
- * page counts toward the shared total (a small file named hundreds of times would otherwise grow the page without
- * bound); what doesn't fit is left out like a missing file.
- */
+/** Read a neighbor once, but count every copy put into the document, including cache hits. */
 class Budget {
   readonly resources: Resources;
-  trimmed = false;
   #placed = 0;
   #over = false;
   constructor(neighbor: Neighbor) {
     this.resources = new Resources(neighbor, FILE_LIMITS.pageResources);
   }
-  /** Something was left out for the limits: too many or too big to read, or too much to put in. */
   get skipped() {
     return this.#over || this.resources.skipped;
   }
-  /** `data` if the page's total stays within the limit with it; null (and counted as left out) otherwise. */
-  place(data: string): string | null {
-    const size = rawBytes(data);
+  async place(url: string, as: "picture" | "text"): Promise<string | null> {
+    const data = await this.resources.get(url, as);
+    if (data === null || (as === "picture" && !isDataPicture(data))) return null;
+    const size = rawBytes(data, as);
     if (this.#placed + size > FILE_LIMITS.resourceTotalBytes) {
       this.#over = true;
       return null;
@@ -59,118 +36,121 @@ class Budget {
     this.#placed += size;
     return data;
   }
-  /** A picture as data to put in, or null; only a `data:` picture is ever put in. */
-  async picture(url: string): Promise<string | null> {
-    const data = await this.resources.get(url, "picture");
-    return data && isDataPicture(data) ? this.place(data) : null;
-  }
-  /** A style sheet's text to put in, or null. */
-  async sheet(url: string): Promise<string | null> {
-    const text = await this.resources.get(url, "text");
-    return text === null ? null : this.place(text);
-  }
 }
 
-/** Where a style sheet's own `url()` points, as seen from the page: next to the sheet, or (`/…`) from the session folder. */
+/** Where a style sheet's own url() points, as seen from the page. */
 const fromSheet = (sheet: string, url: string) => {
   if (url.startsWith("/")) return url;
   const path = sheet.split(/[?#]/, 1)[0] ?? "";
   return path.slice(0, path.lastIndexOf("/") + 1) + url;
 };
 
-/**
- * Every `url(…)` and `@import` in a style sheet, made local: pictures beside it as data, `#…` (an SVG gradient or
- * filter in the page) as it is, anything else gone. `sheet`: the style sheet's address, for its own relative urls.
- */
 async function localCss(css: string, budget: Budget, sheet = ""): Promise<string> {
-  let out = css.replace(/@import[^;]*;?/gi, () => {
-    budget.trimmed = true;
-    return "";
-  });
-  const urls = [...out.matchAll(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi)];
-  for (const match of urls) {
+  // Imports would resolve against the preview shell. Only explicit stylesheet links load other sheets.
+  css = css.replace(/@import\b\s*(?:url\([^)]*\)|"[^"]*"|'[^']*')[^;{}]*(?:;|$)/gi, "");
+  const out: string[] = [];
+  let start = 0;
+  for (const match of css.matchAll(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi)) {
     const url = match[2]?.trim() ?? "";
-    let replacement = "none";
-    if (isDataPicture(url) || url.startsWith("#")) replacement = match[0];
-    else if (isRelative(url)) {
-      const data = await budget.picture(fromSheet(sheet, url));
-      if (data) replacement = `url("${data}")`;
+    if (!isRelative(url)) continue;
+    const data = await budget.place(fromSheet(sheet, url), "picture");
+    out.push(css.slice(start, match.index), data ? 'url("' + data + '")' : "none");
+    start = match.index + match[0].length;
+  }
+  return out.join("") + css.slice(start);
+}
+
+const pictureAttribute = (tag: string) => (tag === "video" ? "poster" : tag === "image" ? "href" : "src");
+
+// A candidate URL ends at whitespace. Only trailing commas delimit candidates there:
+// a data URL (or a file name) can itself contain commas.
+async function localSourceSet(value: string, budget: Budget) {
+  const candidates: string[] = [];
+  const urls = /[^,\s]\S*/g;
+  for (let match = urls.exec(value); match; match = urls.exec(value)) {
+    const url = match[0].replace(/,+$/, "");
+    let descriptor = "";
+    if (url === match[0]) {
+      const comma = value.indexOf(",", urls.lastIndex);
+      const end = comma === -1 ? value.length : comma;
+      descriptor = value.slice(urls.lastIndex, end).trim();
+      urls.lastIndex = end + 1;
     }
-    if (replacement === "none") budget.trimmed = true;
-    out = out.replace(match[0], replacement);
+    const src = await pictureSource(url, budget);
+    if (src) candidates.push(descriptor ? src + " " + descriptor : src);
   }
-  return out;
+  return candidates.join(", ");
 }
 
-/** A picture made local: true when it has one (already data, or read from beside the page). */
-async function localPicture(el: Element, attr: string, budget: Budget): Promise<boolean> {
-  const url = el.getAttribute(attr)?.trim() ?? "";
-  if (isDataPicture(url)) return true;
-  el.removeAttribute(attr);
-  if (!url) return false;
-  const data = isRelative(url) ? await budget.picture(url) : null;
-  if (data) {
-    el.setAttribute(attr, data);
-    return true;
-  }
-  budget.trimmed = true;
-  return false;
+async function pictureSource(url: string, budget: Budget) {
+  if (isRemote(url) || isDataPicture(url)) return url;
+  return isRelative(url) ? budget.place(url, "picture") : null;
 }
 
-/** Every picture element made local; the ones that kept a picture, with the attribute that holds it. */
-async function localPictures(doc: Document, budget: Budget): Promise<Map<Element, string>> {
-  const kept = new Map<Element, string>();
+async function localPictures(doc: Document, budget: Budget) {
   for (const el of doc.querySelectorAll("img, input[type=image], video[poster], image")) {
-    const attr = el.localName === "video" ? "poster" : el.localName === "image" ? "href" : "src";
-    if (await localPicture(el, attr, budget)) kept.set(el, attr);
-    // A picture left out leaves its words, not a broken picture: the alt text in its place, or nothing.
-    else if (el.localName === "img") el.replaceWith(el.getAttribute("alt") ?? "");
+    const attr = pictureAttribute(el.localName);
+    const url = el.getAttribute(attr)?.trim() ?? "";
+    const data = await pictureSource(url, budget);
+    if (data) el.setAttribute(attr, data);
     else if (el.localName === "image") el.remove();
+    else el.removeAttribute(attr);
   }
-  return kept;
-}
-
-async function localStyleSheet(link: Element, doc: Document, budget: Budget) {
-  const href = link.getAttribute("href")?.trim() ?? "";
-  const sheet = /(^|\s)stylesheet(\s|$)/i.test(link.getAttribute("rel") ?? "") && isRelative(href) ? await budget.sheet(href) : null;
-  if (sheet === null) {
-    if (href) budget.trimmed = true;
-    link.remove();
-    return;
+  for (const el of doc.querySelectorAll("img[srcset], picture source[srcset]")) {
+    const value = await localSourceSet(el.getAttribute("srcset") ?? "", budget);
+    if (value) el.setAttribute("srcset", value);
+    else el.removeAttribute("srcset");
   }
-  const style = doc.createElement("style");
-  style.textContent = await localCss(sheet, budget, href);
-  link.replaceWith(style);
-}
-
-/** Every attribute that runs or points somewhere, gone, except a picture already made local (`keep`). */
-function stripAttributes(el: Element, keep: string | undefined, budget: Budget) {
-  for (const { name, value } of [...el.attributes]) {
-    const lower = name.toLowerCase();
-    const local = lower === keep || (lower === "href" && value.startsWith("#") && el.localName === "use");
-    if (local || !(lower.startsWith("on") || URL_ATTRIBUTES.includes(lower))) continue;
-    el.removeAttribute(name);
-    if (value.trim()) budget.trimmed = true;
+  for (const img of doc.querySelectorAll("img:not([src]):not([srcset])")) {
+    if (!img.closest("picture")?.querySelector("source[srcset]")) img.replaceWith(img.getAttribute("alt") ?? "");
   }
 }
 
-/**
- * The page as a static document: no scripts, no handlers, no frames, no forms that go anywhere, no links that lead
- * anywhere, no requests; pictures and styles beside it in as data (`neighbor` decides what it may read).
- */
-export async function staticPage(html: string, neighbor: Neighbor): Promise<StaticPage> {
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  const budget = new Budget(neighbor);
-  for (const el of doc.querySelectorAll(DROPPED)) {
-    if (el.matches("script, iframe, frame, object, embed, applet, portal")) budget.trimmed = true;
-    el.remove();
+async function localScripts(doc: Document, budget: Budget) {
+  for (const el of doc.querySelectorAll("script[src]")) {
+    const url = el.getAttribute("src")?.trim() ?? "";
+    if (!isRelative(url)) continue;
+    const source = await budget.place(url, "text");
+    // A data URL keeps async/defer/module semantics and a literal closing tag inside the script intact.
+    if (source === null) el.remove();
+    else el.setAttribute("src", "data:text/javascript;charset=utf-8," + encodeURIComponent(source));
   }
-  for (const link of doc.querySelectorAll("link")) await localStyleSheet(link, doc, budget);
+}
+
+async function localStyles(doc: Document, budget: Budget) {
   for (const style of doc.querySelectorAll("style")) style.textContent = await localCss(style.textContent ?? "", budget);
   for (const el of doc.querySelectorAll("[style]")) el.setAttribute("style", await localCss(el.getAttribute("style") ?? "", budget));
-  const kept = await localPictures(doc, budget);
-  for (const el of doc.querySelectorAll("*")) stripAttributes(el, kept.get(el), budget);
+  for (const link of doc.querySelectorAll("link")) {
+    const href = link.getAttribute("href")?.trim() ?? "";
+    if (!/(^|\s)stylesheet(\s|$)/i.test(link.getAttribute("rel") ?? "")) {
+      link.remove();
+      continue;
+    }
+    if (isRemote(href) || href.startsWith("data:")) continue;
+    const sheet = isRelative(href) ? await budget.place(href, "text") : null;
+    if (sheet === null) {
+      link.remove();
+      continue;
+    }
+    const style = doc.createElement("style");
+    style.textContent = await localCss(sheet, budget, href);
+    if (link.hasAttribute("media")) style.setAttribute("media", link.getAttribute("media") ?? "");
+    link.replaceWith(style);
+  }
+}
+
+/** Parse inertly. Only the isolated frame gets to execute handlers and scripts or load remote content. */
+export async function interactivePage(html: string, neighbor: Neighbor): Promise<InteractivePage> {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const budget = new Budget(neighbor);
+  for (const el of doc.querySelectorAll("iframe, frame, frameset, object, embed, applet, portal, base, meta[http-equiv]")) el.remove();
+  for (const el of doc.querySelectorAll("a, area, form, [formaction], [formtarget]")) {
+    for (const attr of ["href", "xlink:href", "ping", "download", "target", "action", "formaction", "formtarget"]) el.removeAttribute(attr);
+  }
+  await localStyles(doc, budget);
+  await localPictures(doc, budget);
+  await localScripts(doc, budget);
   const head = doc.head ?? doc.documentElement.insertBefore(doc.createElement("head"), doc.body);
-  head.insertAdjacentHTML("afterbegin", `${policyMeta(PAGE_POLICY)}<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>`);
-  return { html: `<!doctype html>${doc.documentElement.outerHTML}`, trimmed: budget.trimmed || budget.skipped, skipped: budget.skipped };
+  head.insertAdjacentHTML("afterbegin", policyMeta(PAGE_POLICY) + '<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>');
+  return { html: "<!doctype html>" + doc.documentElement.outerHTML, skipped: budget.skipped };
 }

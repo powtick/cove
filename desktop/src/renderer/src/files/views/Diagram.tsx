@@ -3,6 +3,7 @@ import { useT } from "../../i18n";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Form";
 import { DIAGRAM_POLICY, policyMeta, scriptText } from "../sandbox";
+import { PreviewFrame } from "./PreviewFrame";
 
 /*
  * A Mermaid diagram (design/files.md §7), drawn by the bundled Mermaid (`@mermaid-js/tiny`, loaded the first time one
@@ -90,9 +91,7 @@ export function Diagram({ source, title, onSource }: { source: string; title: st
     );
   return (
     <div className="w-full" data-diagram={drawn ? "drawn" : "drawing"}>
-      {html && (
-        <iframe ref={frame} title={title} sandbox="allow-scripts" srcDoc={html} referrerPolicy="no-referrer" allow="" className="block w-full border-0" style={{ height: drawn ? drawn.height : 1 }} />
-      )}
+      {html && <PreviewFrame ref={frame} title={title} html={html} className="block w-full border-0" style={{ height: drawn ? drawn.height : 1 }} />}
     </div>
   );
 }

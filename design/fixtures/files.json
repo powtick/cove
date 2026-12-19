@@ -846,7 +846,6 @@
           "<img src=\"/docs/backoff.png\" alt=\"Rooted\">",
           "<img src=\"/Users/mira/code/harbor.worktrees/fix-retry-backoff/docs/backoff.png\" alt=\"Elsewhere\">",
           "<svg width=\"8\" height=\"8\"><defs><linearGradient id=\"grad\"><stop offset=\"0\" stop-color=\"#1f62d0\"/></linearGradient></defs><rect class=\"swatch\" width=\"8\" height=\"8\"/></svg>",
-          "<img src=\"https://example.org/track.png\" alt=\"Remote\">",
           "<script>document.body.dataset.ran = \"yes\";</script>",
           "</body></html>"
         ],

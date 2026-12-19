@@ -64,52 +64,123 @@ async def desktop_views(browser, base):
 
 async def desktop_page(browser, base):
     async with session(browser, base, sid="s04") as p:
-        seen = watch_requests(p)
-        title = await p.title()
-        await open_file(p, "site/report.html")
+        # No external traffic. These stand in for a CDN and a cross-origin API.
+        requests = []
+        async def network(route):
+            url = route.request.url
+            requests.append(url)
+            if url.endswith("/cdn.js"):
+                await route.fulfill(content_type="text/javascript", body="window.cdn = 3;")
+            elif url.endswith("/count"):
+                await route.fulfill(headers={"Access-Control-Allow-Origin": "*"}, body="4")
+            else:
+                await route.abort()
+        await p.route("https://example.org/**", network)
+        title, location = await p.title(), p.url
+        await p.evaluate("""root => {
+            const put = (name, text) => window.coveDebug.changeOnDisk("mini", root + "/site/" + name, [text]);
+            put("counter.js", 'window.step = 2; window.marker = "</script>";');
+            put("prototype.html", '<!doctype html><!--' + 'p'.repeat(1120000) + '-->' +
+              '<button id="count" onclick="this.textContent = ++counterValue">Start</button>' +
+              '<script src="counter.js"></script><script src="https://example.org/cdn.js"></script>' +
+              '<script>let counterValue = step + cdn; fetch("https://example.org/count").then(r => r.text()).then(n => {' +
+              'counterValue += Number(n); document.getElementById("count").textContent = counterValue; });</script>');
+        }""", ROOT)
+        await open_file(p, "site/prototype.html")
+        assert await p.evaluate(FILE + ".editable")
         frame = p.locator(f"{PANEL} [data-file-view=html] iframe")
-        assert await frame.get_attribute("sandbox") == "" and await frame.get_attribute("allow") == ""
-        page = await frame.get_attribute("srcdoc")
-        assert "color: #1f62d0" in page, page
-        # `../` and `/` (the session folder) read the session's picture; the machine's own path stays its alt text.
-        assert page.count('src="data:image/png') == 2 and "<script" not in page, page
-        assert "Elsewhere" in page and "fix-retry-backoff" not in page, page
-        # A style sheet's own urls: `#grad` stays (the page's own gradient), `/docs/…` is the session's picture.
-        assert "url(#grad)" in page and 'background: url("data:image/png' in page, page
+        assert await frame.get_attribute("sandbox") == "allow-scripts" and await frame.get_attribute("allow") == ""
+        doc = frame.content_frame
+        await doc.get_by_role("button", name="9", exact=True).click()
+        await doc.get_by_role("button", name="10", exact=True).wait_for()
+        assert requests == ["https://example.org/cdn.js", "https://example.org/count"], requests
+        isolation = await doc.locator("body").evaluate("""() => {
+          const denied = f => { try { f(); return false } catch { return true } };
+          return [window.origin, typeof window.cove, typeof window.coveDebug, typeof window.require,
+            denied(() => parent.document), denied(() => parent.cove), denied(() => localStorage.getItem('draft')),
+            denied(() => { top.location.href = "https://example.org/away"; }),
+            window.open("https://example.org/pop") === null, window.marker];
+        }""")
+        assert isolation == ["null", "undefined", "undefined", "undefined", True, True, True, True, True, "</script>"], isolation
+        assert p.url == location and await p.title() == title
+        await p.get_by_role("button", name="源码", exact=True).click()
+        await shows(p, "source")
+        assert await p.locator(f"{PANEL} .cm-content").get_attribute("contenteditable") == "true"
+
+        await open_file(p, "site/report.html")
+        await doc.get_by_text("Weekly report", exact=True).wait_for()
+        page = await doc.locator("html").evaluate("e => e.outerHTML")
+        assert "color: #1f62d0" in page and await doc.locator("body").get_attribute("data-ran") == "yes"
+        assert page.count('src="data:image/png') == 2 and "Elsewhere" in page and "fix-retry-backoff" not in page
+        assert "url(#grad)" in page and 'background: url("data:image/png' in page
 
         # One picture that fails to read, or a style sheet that does, is only that file missing; a picture named
         # many times is read once, and every copy put in counts toward the page's total.
         probe = await p.evaluate(
             """async () => {
-              const { staticPage } = await import('/src/files/html.ts');
-              const failing = await staticPage('<link rel="stylesheet" href="s.css"><img src="a.png" alt="A"><p>kept</p>', () => Promise.reject(new Error('not_found')));
+              const { interactivePage } = await import('/src/files/html.ts');
+              const failing = await interactivePage('<link rel="stylesheet" href="s.css"><img src="a.png" alt="A"><p>kept</p>', () => Promise.reject(new Error('not_found')));
               let reads = 0;
               const big = 'data:image/png;base64,' + 'A'.repeat(Math.ceil((7 * 1024 * 1024) / 3) * 4);
-              const repeated = await staticPage('<img src="x.png" alt="X">'.repeat(62), async () => { reads += 1; return big; });
-              const small = await staticPage('<img src="y.png">'.repeat(62), async () => 'data:image/png;base64,QUJD');
+              const repeated = await interactivePage('<img src="x.png" alt="X">'.repeat(62), async () => { reads += 1; return big; });
+              const small = await interactivePage('<img src="y.png">'.repeat(62), async () => 'data:image/png;base64,QUJD');
+              const scripts = await interactivePage(Array.from({length:61}, (_, i) => '<script src="s' + i + '.js"></script>').join(""), async () => 'run()');
+              const tooLarge = await interactivePage('<script src="big.js"></script>', async () => 'a'.repeat(8*1024*1024 + 1));
+              const mixed = await interactivePage('<img src="x.png">'.repeat(3) + '<script src="app.js"></script>', async (_, kind) => kind === 'picture' ? big : 'x'.repeat(4*1024*1024));
               return {
+                scripts: scripts.skipped && scripts.html.split('data:text/javascript').length - 1 === 60,
+                tooLarge: tooLarge.skipped && !tooLarge.html.includes('<script'),
+                mixed: mixed.skipped && !mixed.html.includes('<script'),
                 failing: failing.html.includes('kept') && failing.html.includes('A') && !failing.html.includes('<img'),
-                reads, placed: repeated.html.split(big).length - 1, skipped: repeated.skipped, trimmed: repeated.trimmed,
+                reads, placed: repeated.html.split(big).length - 1, skipped: repeated.skipped,
                 small: small.html.split('QUJD').length - 1, smallSkipped: small.skipped,
               };
             }"""
         )
-        assert probe == {"failing": True, "reads": 1, "placed": 3, "skipped": True, "trimmed": True, "small": 62, "smallSkipped": False}, probe
+        assert probe == {"scripts": True, "tooLarge": True, "mixed": True, "failing": True, "reads": 1, "placed": 3, "skipped": True, "small": 62, "smallSkipped": False}, probe
+
+        # Keep density descriptors and commas inside data URLs. A missing candidate leaves the fallback usable.
+        responsive = await p.evaluate(
+            """async () => {
+              const { interactivePage } = await import('/src/files/html.ts');
+              const image = 'data:image/png;base64,QUJD';
+              const remote = 'https://example.org/large.png';
+              const reads = [];
+              const page = await interactivePage(
+                '<style>@import "a.css"; @import url(b.css) screen; body{color:red}</style>' +
+                '<img src="base.png" srcset="retina.png 2x">' +
+                '<img srcset="a.png, b.png 2x, ' + image + ' 3x, ' + remote + ' 4x">' +
+                '<picture><source srcset="c.png 320w, d.png 640w"><img src="base.png" srcset="missing.png"></picture>',
+                async url => { reads.push(url); return url === "missing.png" ? null : image; });
+              const result = new DOMParser().parseFromString(page.html, 'text/html');
+              const [base, only, fallback] = result.querySelectorAll('img');
+              return {
+                base: base.src === image && base.srcset === image + ' 2x',
+                only: only.srcset === [image, image + ' 2x', image + ' 3x', remote + ' 4x'].join(', '),
+                picture: result.querySelector('picture source').srcset === image + ' 320w, ' + image + ' 640w',
+                fallback: fallback.src === image && !fallback.hasAttribute('srcset'),
+                styles: !page.html.includes('@import') && page.html.includes('body{color:red}'),
+                reads: reads.sort(),
+              };
+            }"""
+        )
+        assert responsive == {
+            "base": True, "only": True, "picture": True, "fallback": True, "styles": True,
+            "reads": ["a.png", "b.png", "base.png", "c.png", "d.png", "missing.png", "retina.png"],
+        }, responsive
 
         await open_file(p, "site/widgets.html")
-        assert await p.locator(f"{PANEL} [data-page-trimmed]").inner_text() == "预览不运行脚本，也不加载网络内容。"
-        page = await p.locator(f"{PANEL} [data-file-view=html] iframe").get_attribute("srcdoc")
-        assert "default-src 'none'" in page, page
-        lower = page.lower()
-        for gone in ["example.org", "<script", "onload", "onerror", "javascript:", "<iframe", "<object", "<base", "refresh", "prefetch", "@import", "srcset", "action=", " download", "<a href"]:
-            assert gone not in lower, (gone, page)
-        assert 'url("data:image/png' in page, page
-        # Pictures that were left out leave their alt text, never a broken picture.
-        assert "<img" not in lower and "<image" not in lower and "Missing" in page and "Remote set" in page, page
-        await p.locator(f"{PANEL} [data-file-view=html] iframe").content_frame.get_by_text("Leave").click()
-        assert await p.title() == title
-        assert await p.locator(f"{PANEL} [data-file-view=html] iframe").get_attribute("srcdoc") == page
-        assert not seen, seen
+        await doc.get_by_text("Status widgets", exact=True).wait_for()
+        page = await doc.locator("html").evaluate("e => e.outerHTML")
+        assert "default-src 'none'" in page and "https://example.org/theme.css" not in page and "https://example.org/bg.png" in page
+        assert "Missing" in page and 'url("data:image/png' in page
+        for gone in ["javascript:", "<iframe", "<object", "<base", "refresh", "prefetch", "action=", " download", "<a href"]:
+            assert gone not in page.lower(), (gone, page)
+        await doc.get_by_text("Leave", exact=True).click()
+        await doc.get_by_role("button", name="Send", exact=True).click()
+        assert await doc.get_by_text("Status widgets", exact=True).is_visible()
+        assert p.url == location and await p.title() == title
+        assert not any(url.endswith(("/away", "/submit", "/pop", "/frame")) for url in requests), requests
 
 
 async def desktop_diagram(browser, base):
@@ -120,7 +191,7 @@ async def desktop_diagram(browser, base):
         await drawn.wait_for()
         frame = drawn.locator("iframe")
         assert await frame.get_attribute("sandbox") == "allow-scripts"
-        assert "default-src 'none'" in await frame.get_attribute("srcdoc")
+        assert "default-src 'none'" in await frame.content_frame.locator("meta[http-equiv]").get_attribute("content")
         assert (await frame.bounding_box())["height"] > 40
 
         await open_file(p, "docs/broken.mmd")
@@ -209,7 +280,7 @@ async def desktop_doc_links(browser, base):
 
 CASES = {
     "D200": ("the file page shows Markdown with its pictures and file links, a CSV table, a JSON tree and a script's language from its first line; Source toggles in place", desktop_views),
-    "D201": ("an HTML file is a static page in a frame with no permissions: no script, handler, frame, base, refresh, form target, download or network address survives, and clicks inside lead nowhere", desktop_page),
+    "D201": ("a >1 MiB HTML prototype runs local and CDN scripts, click handlers and fetch in isolation without the app, bridge, forms, pop-ups or navigation", desktop_page),
     "D203": ("a file without a view shows its name, size and the open actions, outlined; Download in the bar stages it once; no Open where no app can be asked", desktop_open_actions),
     "D204": ("a message's pictures stay above its body and its files come after it as rows; a file's name opens its read-only page with the same views", desktop_attachments),
     "D205": ("a document's link asks before leaving an unsaved draft and keeps it on Esc; after it, Back returns to the folder", desktop_doc_links),

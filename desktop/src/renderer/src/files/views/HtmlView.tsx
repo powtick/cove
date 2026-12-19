@@ -1,20 +1,17 @@
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { Button } from "../../ui/Form";
-import { type Neighbor, type StaticPage, staticPage } from "../html";
+import { type InteractivePage, interactivePage, type Neighbor } from "../html";
 
-/**
- * An HTML file as a static page (design/files.md §7): drawn in a frame sandboxed with no permissions at all, from a
- * copy with scripts, handlers, frames, links and network content taken out and its own pictures and styles put in.
- * When something was left out, one line under the bar says so; “Open” shows the page with everything. A page that
- * can't be made static at all says so and offers its source. Another page never shows the last one's copy.
- */
+import { PreviewFrame } from "./PreviewFrame";
+
+/** The page runs in an opaque frame. No application code or bridge runs there. */
 export function HtmlView({ text, name, neighbor, onSource }: { text: string; name: string; neighbor: Neighbor; onSource?: () => void }) {
   const t = useT();
-  const [page, setPage] = useState<{ text: string; page: StaticPage | null } | null>(null);
+  const [page, setPage] = useState<{ text: string; page: InteractivePage | null } | null>(null);
   useEffect(() => {
     let alive = true;
-    staticPage(text, neighbor).then(
+    interactivePage(text, neighbor).then(
       (got) => alive && setPage({ text, page: got }),
       () => alive && setPage({ text, page: null }),
     );
@@ -34,13 +31,12 @@ export function HtmlView({ text, name, neighbor, onSource }: { text: string; nam
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-file-view="html">
-      {shown?.page?.trimmed && (
-        <p role="note" className="m-0 border-b border-hair px-2 pb-1 text-small text-text2" data-page-trimmed="">
-          {t("files.pageTrimmed")}
-          {shown.page.skipped && ` ${t("files.resourcesSkipped")}`}
+      {shown?.page?.skipped && (
+        <p role="note" className="m-0 border-b border-hair px-2 pb-1 text-small text-text2" data-resources-skipped="">
+          {t("files.resourcesSkipped")}
         </p>
       )}
-      {shown?.page && <iframe title={name} sandbox="" srcDoc={shown.page.html} referrerPolicy="no-referrer" allow="" className="min-h-0 w-full flex-1 border-0" />}
+      {shown?.page && <PreviewFrame title={name} html={shown.page.html} className="min-h-0 w-full flex-1 border-0" />}
     </div>
   );
 }

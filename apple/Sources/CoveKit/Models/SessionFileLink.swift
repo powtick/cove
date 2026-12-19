@@ -69,7 +69,7 @@ public struct SessionFileText: Sendable {
     }
 }
 
-/// What a document reads from beside it (design/files.md §7): a style sheet's text, or a picture as data.
+/// What a document reads from beside it (design/files.md §7): a script or style sheet's text, or a picture as data.
 public enum RelatedFileKind: Sendable {
     case text, picture
 }
@@ -78,9 +78,9 @@ extension SessionDetailModel {
     /// The most one file beside a document may weigh.
     public static let relatedMaxBytes = 8 * 1024 * 1024
 
-    /// A file a document uses (a Markdown picture, an HTML page's picture or style sheet), named by `url` relative to
+    /// A file a document uses (a Markdown picture, an HTML page's picture, script or style sheet), named by `url` relative to
     /// the document's folder `base`: read with the session's own file operations, inside the session folder only,
-    /// never from the network. A picture comes back as a `data:` URL, a style sheet as text; nil for anything else.
+    /// never from the network. A picture comes back as a `data:` URL, a script or style sheet as text; nil for anything else.
     public func relatedFile(_ url: String, base: String, as kind: RelatedFileKind) async -> String? {
         guard filesOnline, !Task.isCancelled, let path = FileLinks.linkedResource(url, root: fileRoot, base: base),
             let fileTransfer, let ctx = try? await client.fileTransferContext(),

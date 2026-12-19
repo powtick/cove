@@ -4,15 +4,22 @@ import WebKit
 
 /// What the isolated renderer draws (design/files.md §7).
 enum FileRendering: Equatable {
-    /// An HTML file made static, its pictures and styles from beside it through `neighbor`.
+    /// Interactive HTML. The renderer reads local pictures, styles and scripts through `neighbor`.
     case page(String)
     /// A Mermaid diagram.
     case diagram(String, dark: Bool)
+
+    var policy: FilePreviewPolicy {
+        switch self {
+        case .page: .page
+        case .diagram: .diagram
+        }
+    }
 }
 
 /// What came back from drawing.
 enum FileRendered: Equatable {
-    case page(trimmed: Bool, skipped: Bool = false)
+    case page(skipped: Bool)
     case diagram(height: CGFloat)
     case failed
 }
@@ -28,17 +35,15 @@ private enum FilePageScripts {
     }
 }
 
-/// An isolated web view for one HTML page or diagram. The page itself may run no script (`allowsContentJavaScript`
-/// off) and load nothing but `data:` (a content rule); only the bundled renderer runs, in the app's own script world,
-/// so a file's scripts never run and nothing it holds reaches the app, the network or storage. An HTML page is made
-/// static by the same code as on the desktop and shown in a frame with no permissions; no navigation goes anywhere.
+/// Only the HTML child frame runs page scripts and loads remote resources. The renderer and its
+/// neighbor handler live in a separate script world. Diagrams run only bundled code, offline.
 struct FileRenderView: UIViewRepresentable {
     let rendering: FileRendering
-    /// A file beside the page, by its relative URL: a style sheet's text or a picture as data; nil without a folder.
+    /// A file beside the page, by its relative URL: a script or style as text, or a picture as data; nil without a folder.
     var neighbor: (@MainActor (String, RelatedFileKind) async -> String?)?
     let onRendered: @MainActor (FileRendered) -> Void
 
-    private static let world = WKContentWorld.world(name: "cove-file-page")
+    private static let world = WKContentWorld.world(name: FilePreviewPolicy.rendererWorld)
 
     /// Blocks every load but `data:`.
     static let rules = """
@@ -51,7 +56,8 @@ struct FileRenderView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        let interactive = rendering.policy.allowsPageScripts
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = interactive
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.dataDetectorTypes = []
         let scripts = configuration.userContentController
@@ -63,7 +69,9 @@ struct FileRenderView: UIViewRepresentable {
             scripts.addUserScript(
                 WKUserScript(source: mermaid, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.world))
         }
-        scripts.addScriptMessageHandler(context.coordinator, contentWorld: Self.world, name: "neighbor")
+        if interactive {
+            scripts.addScriptMessageHandler(context.coordinator, contentWorld: Self.world, name: "neighbor")
+        }
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
@@ -93,14 +101,21 @@ struct FileRenderView: UIViewRepresentable {
         private var drawn: FileRendering?
         private var navigation: WKNavigation?
         private var generation = 0
+        private var loadingShell = false
 
         func invalidate() {
             generation += 1
             drawn = nil
             navigation = nil
+            loadingShell = false
         }
 
-        /// The shell the renderer draws into, then the drawing once it has loaded with the blocking rule in place.
+        private func loadShell(_ rendering: FileRendering, in view: WKWebView) {
+            loadingShell = true
+            navigation = view.loadHTMLString(Self.shell(for: rendering), baseURL: nil)
+            if navigation == nil { onRendered(.failed) }
+        }
+
         func draw(_ rendering: FileRendering, in view: WKWebView) {
             guard drawn != rendering else { return }
             invalidate()
@@ -108,6 +123,10 @@ struct FileRenderView: UIViewRepresentable {
             drawn = rendering
             view.stopLoading()
             view.isHidden = true
+            if case .page = rendering {
+                loadShell(rendering, in: view)
+                return
+            }
             WKContentRuleListStore.default().compileContentRuleList(
                 forIdentifier: "cove.file-page", encodedContentRuleList: FileRenderView.rules
             ) { [weak self, weak view] list, _ in
@@ -116,8 +135,7 @@ struct FileRenderView: UIViewRepresentable {
                     guard let list else { return self.onRendered(.failed) }
                     view.configuration.userContentController.removeAllContentRuleLists()
                     view.configuration.userContentController.add(list)
-                    self.navigation = view.loadHTMLString(Self.shell(for: rendering), baseURL: nil)
-                    if self.navigation == nil { self.onRendered(.failed) }
+                    self.loadShell(rendering, in: view)
                 }
             }
         }
@@ -127,10 +145,9 @@ struct FileRenderView: UIViewRepresentable {
             switch rendering {
             case .page:
                 return """
-                    <!doctype html><meta http-equiv="Content-Security-Policy" content="\(policy)">\
-                    <meta name="viewport" content="width=device-width"><style>html,body,iframe{margin:0;width:100%;\
+                    <!doctype html><meta name="viewport" content="width=device-width"><style>html,body,iframe{margin:0;width:100%;\
                     height:100%;border:0;display:block;background:transparent}</style>\
-                    <iframe id="page" sandbox="" referrerpolicy="no-referrer"></iframe>
+                    <iframe id="page" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
                     """
             case .diagram(_, let dark):
                 return """
@@ -172,8 +189,7 @@ struct FileRenderView: UIViewRepresentable {
             view.isHidden = false
             switch rendering {
             case .page:
-                onRendered(
-                    .page(trimmed: values["trimmed"] as? Bool ?? true, skipped: values["skipped"] as? Bool ?? false))
+                onRendered(.page(skipped: values["skipped"] as? Bool ?? false))
             case .diagram:
                 onRendered(.diagram(height: min(max(values["height"] as? CGFloat ?? 0, 16), 20_000)))
             }
@@ -183,22 +199,27 @@ struct FileRenderView: UIViewRepresentable {
         func userContentController(
             _ controller: WKUserContentController, didReceive message: WKScriptMessage
         ) async -> (Any?, String?) {
-            guard let body = message.body as? [String: Any], let url = body["url"] as? String, url.count <= 4096,
+            guard let body = message.body as? [String: Any], let url = body["url"] as? String,
+                let kind = drawn?.policy.neighborKind(
+                    world: message.world.name, mainFrame: message.frameInfo.isMainFrame,
+                    url: url, kind: body["as"] as? String),
                 let neighbor
             else { return (nil, nil) }
-            return (await neighbor(url, body["as"] as? String == "text" ? .text : .picture), nil)
+            return (await neighbor(url, kind), nil)
         }
 
         func webView(
             _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
             decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
         ) {
-            // The shell loads, and the page's frame takes its static document; nothing else navigates anywhere.
-            let url = action.request.url?.absoluteString ?? ""
-            let shell =
-                action.targetFrame?.isMainFrame == true && action.navigationType == .other && url == "about:blank"
-            let frame = action.targetFrame?.isMainFrame == false && (url == "about:srcdoc" || url == "about:blank")
-            decisionHandler(shell || frame ? .allow : .cancel)
+            guard
+                drawn?.policy.allowsNavigation(
+                    url: action.request.url?.absoluteString, other: action.navigationType == .other,
+                    sourceMain: action.sourceFrame.isMainFrame, targetMain: action.targetFrame?.isMainFrame,
+                    loadingShell: loadingShell) == true
+            else { return decisionHandler(.cancel) }
+            if action.targetFrame?.isMainFrame == true { loadingShell = false }
+            decisionHandler(.allow)
         }
 
         func webView(

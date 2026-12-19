@@ -1,20 +1,21 @@
 import { FILE_LIMITS } from "@design/fixtures/file-kinds.js";
 
 /*
- * What one document pulls in by itself (design/files.md §7): an HTML page's pictures and style sheets, a Markdown
+ * What one document pulls in by itself (design/files.md §7): an HTML page's pictures, scripts and style sheets, a Markdown
  * document's pictures. Each file is read once however often it is named, a read that fails is only that file
  * missing, and the whole document stays within the shared limits (`FILE_LIMITS`): a count, a size per file and a
  * total, all in raw bytes. What doesn't fit stays out and the page says so (`skipped`).
  */
 
 /**
- * Reads a file the document names, by its URL as written: a style sheet as text, a picture as a `data:` URL; null
+ * Reads a file the document names, by its URL as written: a style sheet or script as text, a picture as a `data:` URL; null
  * when it is not there, is out of reach or (an attachment) there is no folder to look in.
  */
 export type Neighbor = (url: string, as: "text" | "picture") => Promise<string | null>;
 
 /** The bytes a read stands for: a `data:` URL's decoded payload, or the text's UTF-8. */
-export function rawBytes(data: string): number {
+export function rawBytes(data: string, as: "text" | "picture" = "picture"): number {
+  if (as === "text") return new TextEncoder().encode(data).length;
   const match = /^data:[^,]*?(;base64)?,/i.exec(data);
   if (!match) return new TextEncoder().encode(data).length;
   const body = data.slice(match[0].length);
@@ -60,7 +61,7 @@ export class Resources {
       return null;
     }
     if (data === null) return null;
-    const size = rawBytes(data);
+    const size = rawBytes(data, as);
     // Checked and added with no wait in between, so reads finishing together never pass the total.
     if (size > FILE_LIMITS.resourceBytes || this.#bytes + size > FILE_LIMITS.resourceTotalBytes) {
       this.skipped = true;

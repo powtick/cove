@@ -65,7 +65,7 @@ function SvgPicture({ text, name }: { text: string; name: string }) {
   return src ? <ImageView key={src} src={src} name={name} /> : null;
 }
 
-/** An HTML file's page: pictures and styles it names read from the session folder only (`linkedResource`). */
+/** An HTML file's page: pictures, scripts and styles it names read from the session folder only (`linkedResource`). */
 function PageView({ id, file, text, name }: { id: string; file: Opened; text: string; name: string }) {
   const folder = parentOf(file.path) ?? "/";
   const neighbor = useCallback<Neighbor>(
