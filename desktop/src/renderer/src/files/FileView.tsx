@@ -1,7 +1,7 @@
 import { ChevronLeft, CircleAlert, CodeXml, File, Lock, X } from "lucide-react";
 import { useMemo } from "react";
 import { useT } from "../i18n";
-import { fileKind, gitStatus, nameOf, type Session } from "../shared";
+import { fileKind, gitStatus, nameOf, type Session, samePathFor } from "../shared";
 import { Button } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
@@ -33,17 +33,23 @@ export function FileAlert({ problem }: { problem: FileProblem }) {
  * (Markdown, a table, JSON, an SVG) has “Source” in the bar to switch to its text and back (files.md §7), and every file
  * has the open actions: Quick Look, Open in another app, Download (files.md §8).
  */
+function markOf<T>(marks: Record<string, T> | null | undefined, path: string, platform: string | undefined): T | undefined {
+  if (!marks) return undefined;
+  return marks[path] ?? Object.entries(marks).find(([candidate]) => samePathFor(platform, candidate, path))?.[1];
+}
+
 export function FileView({ session, file, docked, enlarged, offline }: { session: Session; file: Opened; docked: boolean; enlarged: boolean; offline: boolean }) {
   const t = useT();
   const id = session.id;
   const disk = useFiles((s) => s.disks[session.machine]);
   const reading = useFiles((s) => s.panels[id]?.reading);
-  const mark = useFiles((s) => s.panels[id]?.remote?.marks?.[file.path]);
-  const git = disk ? gitStatus(disk, file.path)[file.path] : mark;
+  const panel = useFiles((s) => s.panels[id]);
+  const platform = panel?.platform ?? disk?.platform;
+  const git = markOf(disk ? gitStatus(disk, file.path) : panel?.remote?.marks, file.path, platform);
   const dirty = isDirty(file);
-  const name = nameOf(file.path);
+  const name = nameOf(file.path, platform);
   const first = file.text[0];
-  const kind = useMemo(() => fileKind(file.path, { first, binary: !!file.binary }), [file.path, first, file.binary]);
+  const kind = useMemo(() => fileKind(file.path, { first, binary: !!file.binary, platform }), [file.path, first, file.binary, platform]);
   const path = file.path;
   const size = useMemo(() => file.binary?.size ?? new TextEncoder().encode(file.saved.join("\n")).length, [file.binary, file.saved]);
   const target = useMemo(() => ({ key: `${id}:${path}`, name, size, stage: () => stageFile(id, path) }), [name, size, id, path]);
@@ -89,7 +95,7 @@ export function FileView({ session, file, docked, enlarged, offline }: { session
       ) : (
         <Presence className="error-in shrink-0">{error && <div className="border-b border-hair px-2 pb-1">{error}</div>}</Presence>
       )}
-      <FileBody id={id} file={file} kind={kind} offline={offline} />
+      <FileBody id={id} file={file} kind={kind} offline={offline} platform={platform} />
     </>
   );
 }

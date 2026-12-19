@@ -5,7 +5,7 @@
 import type { SessionState } from "@agent-bridge/protocol";
 import { type CoveSession, type CoveWorkspace, compareWorkspaceOrder, type Device, type Domain, type Resources, SETTING_DEFAULTS, sessionName, type Worktree } from "@cove/backend/ops";
 import { AGENTS, agentOf } from "../../../shared/agents";
-import type { Phase, Project, Session, SettingsData, Snapshot, Target } from "../shared";
+import { displayNameFor, type Phase, type Project, type Session, type SettingsData, type Snapshot, type Target } from "../shared";
 import type { DomainEntry, HubData } from "./hub";
 import { domainNoticeOf } from "./settings-ops";
 
@@ -27,25 +27,23 @@ export function phaseOf(state: SessionState): Phase {
   return state.activity === "working" ? "running" : "stopped";
 }
 
-const base = (path: string): string => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
-
 /** What the screens call a project: its repository's name, else its directory's. */
 export const projectName = (ws: CoveWorkspace): string => ws.repo?.name ?? ws.name;
 
 /** The branch the screens know a checkout by: its own, else (detached) its directory's name. */
-export const branchName = (wt: Worktree): string => wt.branch ?? base(wt.path);
+export const branchName = (wt: Worktree, platform?: string): string => wt.branch ?? displayNameFor(platform, wt.path);
 
 /** The repository and branch a session runs in, by the workspace that holds its worktree (and that project's id). */
-function placeOf(session: CoveSession, workspaces: readonly CoveWorkspace[]): { repo: string; branch: string; project?: string } {
+function placeOf(session: CoveSession, workspaces: readonly CoveWorkspace[], platform?: string): { repo: string; branch: string; project?: string } {
   const wt = session.worktree;
   const ws = wt ? workspaces.find((w) => w.worktrees.some((x) => x.id === wt.id)) : workspaces.find((w) => w.id === session.summary.workspace?.id && w.device === session.device);
   const tree = ws?.worktrees.find((x) => x.id === wt?.id);
-  const repo = ws ? projectName(ws) : (session.summary.workspace?.repo?.name ?? session.summary.workspace?.name ?? base(wt?.path ?? ""));
-  const branch = ws?.kind === "dir" ? "" : (tree?.branch ?? wt?.branch ?? session.summary.workspace?.branch ?? base(wt?.path ?? ""));
+  const repo = ws ? projectName(ws) : (session.summary.workspace?.repo?.name ?? session.summary.workspace?.name ?? displayNameFor(platform, wt?.path ?? ""));
+  const branch = ws?.kind === "dir" ? "" : (tree?.branch ?? wt?.branch ?? session.summary.workspace?.branch ?? displayNameFor(platform, wt?.path ?? ""));
   return { repo, branch, ...(ws ? { project: ws.id } : {}) };
 }
 
-export function sessionOf(hubId: string, session: CoveSession, workspaces: readonly CoveWorkspace[]): Session {
+export function sessionOf(hubId: string, session: CoveSession, workspaces: readonly CoveWorkspace[], platform?: string): Session {
   const { summary } = session;
   const background = session.archived_at ? undefined : session.background;
   const phase = background?.status === "waiting" ? "asking" : phaseOf(summary.state);
@@ -54,7 +52,7 @@ export function sessionOf(hubId: string, session: CoveSession, workspaces: reado
   return {
     id: scoped(hubId, summary.id),
     machine: scoped(hubId, session.device),
-    ...placeOf(session, workspaces),
+    ...placeOf(session, workspaces, platform),
     agent: agentOf(summary.agent.id),
     // A session another session's agent created often has no title yet: the name it was given (`cove create --name`) stands in.
     title: summary.title?.trim() || sessionName(summary.ext) || "",
@@ -74,13 +72,13 @@ function domainName(entry: DomainEntry): string {
 }
 
 /** All checkouts of a domain, including empty destinations available in the project picker. */
-function worktreesOf(hubId: string, workspaces: readonly CoveWorkspace[]): Snapshot["worktrees"] {
+function worktreesOf(hubId: string, workspaces: readonly CoveWorkspace[], devices: Readonly<Record<string, Device>>): Snapshot["worktrees"] {
   return workspaces.flatMap((ws) =>
     ws.worktrees.map((wt) => ({
       id: wt.id,
       machine: scoped(hubId, ws.device),
       repo: projectName(ws),
-      branch: branchName(wt),
+      branch: branchName(wt, devices[ws.device]?.platform),
       path: wt.path,
       project: ws.id,
       ...(wt.main ? { main: true } : {}),
@@ -106,9 +104,9 @@ function projectsOf(hubId: string, workspaces: readonly CoveWorkspace[]): Projec
 }
 
 /** A project just added on a device as the new-session page's target: its main checkout, or the plain directory itself. */
-export function targetOfWorkspace(hubId: string, ws: CoveWorkspace): Target {
+export function targetOfWorkspace(hubId: string, ws: CoveWorkspace, platform?: string): Target {
   const main = ws.kind === "git" ? ws.worktrees.find((wt) => wt.main) : undefined;
-  return { machine: scoped(hubId, ws.device), repo: projectName(ws), branch: main ? branchName(main) : "", project: ws.id };
+  return { machine: scoped(hubId, ws.device), repo: projectName(ws), branch: main ? branchName(main, platform) : "", project: ws.id };
 }
 
 /** Why a domain cannot be used, as the bottom area says it (states.md §2): out of reach, or a version on either side. */
@@ -141,7 +139,7 @@ export function snapshotOf(hub: HubData, now: string, timeZone: string, extraArc
     snap.domains.push({ id: hubId, name: domainName(entry), ...(state ? { hub: state } : {}) });
     snap.machines.push(...machinesOf(hubId, Object.values(entry.data.devices)));
     const workspaces = Object.values(entry.data.workspaces).sort(compareWorkspaceOrder);
-    snap.worktrees.push(...worktreesOf(hubId, workspaces));
+    snap.worktrees.push(...worktreesOf(hubId, workspaces, entry.data.devices));
     projects.push(...projectsOf(hubId, workspaces));
     const liveIds = new Set<string>();
     const archivedById = new Map<string, CoveSession>();
@@ -149,13 +147,13 @@ export function snapshotOf(hub: HubData, now: string, timeZone: string, extraArc
       if (s.archived_at) archivedById.set(s.summary.id, s);
       else {
         liveIds.add(s.summary.id);
-        snap.sessions.push(sessionOf(hubId, s, workspaces));
+        snap.sessions.push(sessionOf(hubId, s, workspaces, entry.data.devices[s.device]?.platform));
       }
     }
     for (const s of extraArchived?.[hubId] ?? []) {
       if (!liveIds.has(s.summary.id) && !archivedById.has(s.summary.id)) archivedById.set(s.summary.id, s);
     }
-    for (const s of archivedById.values()) snap.archived.push(sessionOf(hubId, s, workspaces));
+    for (const s of archivedById.values()) snap.archived.push(sessionOf(hubId, s, workspaces, entry.data.devices[s.device]?.platform));
   }
   snap.sessions.sort((a, b) => a.opened_at.localeCompare(b.opened_at) || a.id.localeCompare(b.id));
   snap.archived.sort((a, b) => (b.closed_at ?? "").localeCompare(a.closed_at ?? "") || b.id.localeCompare(a.id));

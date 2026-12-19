@@ -12,10 +12,10 @@ import { followLink, reachable, relatedFile } from "../store";
  * from the file's own folder (another document, a line of code, a heading), `#heading` scrolling here, pictures
  * beside it read from the session's device. A link to a heading opens the document there.
  */
-export function MarkdownView({ id, file, offline }: { id: string; file: Opened; offline: boolean }) {
+export function MarkdownView({ id, file, offline, platform }: { id: string; file: Opened; offline: boolean; platform?: string | undefined }) {
   const t = useT();
   const scroller = useRef<HTMLDivElement>(null);
-  const base = parentOf(file.path) ?? "/";
+  const base = parentOf(file.path, platform) ?? panelOf(id)?.root ?? "/";
   const text = useMemo(() => file.text.join("\n"), [file.text]);
   // One budget per version of the document: each picture read once, within the shared limits, from the session
   // folder. What one version left out says so only while that version shows.
@@ -23,10 +23,10 @@ export function MarkdownView({ id, file, offline }: { id: string; file: Opened; 
   const resources = useMemo(
     () =>
       new Resources(async (src) => {
-        const path = linkedResource(src, panelOf(id)?.root, base);
+        const path = linkedResource(src, panelOf(id)?.root, base, platform);
         return path ? relatedFile(id, path, "picture") : null;
       }, FILE_LIMITS.documentPictures),
-    [id, base, text],
+    [id, base, platform, text],
   );
   const [skippedFor, setSkippedFor] = useState<Resources | null>(null);
   const skipped = skippedFor === resources;
@@ -41,6 +41,7 @@ export function MarkdownView({ id, file, offline }: { id: string; file: Opened; 
   const links = useMemo<FileLinks>(
     () => ({
       available: !offline && reachable(id),
+      platform,
       open: async (link) => {
         if (link.startsWith("#")) {
           setFile(id, { anchor: link.slice(1) });
@@ -50,7 +51,7 @@ export function MarkdownView({ id, file, offline }: { id: string; file: Opened; 
       },
       picture,
     }),
-    [id, base, offline, picture],
+    [id, base, offline, picture, platform],
   );
   // A heading asked for: scroll to it once it is drawn, then forget it so scrolling stays the reader's.
   useEffect(() => {

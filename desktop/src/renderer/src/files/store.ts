@@ -9,7 +9,6 @@ import {
   type Disk,
   diskOf,
   exceedsEditLimit,
-  FILE_LIMITS,
   FILES,
   FS_EDIT_MAX_BYTES,
   makeT,
@@ -18,6 +17,7 @@ import {
   relative,
   type Session,
   STRINGS,
+  samePathFor,
   search,
   sessionDirectory,
   sessionRoot,
@@ -27,7 +27,7 @@ import {
 } from "../shared";
 import { recordAction, useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
-import { openSampleLink } from "./link-lookup";
+import { openSampleLink, readRemoteResource, readSampleResource } from "./link-lookup";
 import { canCheckOrSave, type FileOpenProblem, type FileProblem, isDirty, newPanel, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, useFiles } from "./panels";
 import { RemotePanels } from "./remote";
 
@@ -51,6 +51,12 @@ const t = () => makeT(STRINGS[useStore.getState().lang]);
 
 const sessionOf = (id: string): Session | undefined => useStore.getState().snap.sessions.find((s) => s.id === id);
 
+function platformOf(id: string): string | undefined {
+  if (hubLive) return locationOf(hubLive, id)?.platform;
+  const s = sessionOf(id);
+  return s ? useStore.getState().snap.machines.find((m) => m.id === s.machine)?.platform : undefined;
+}
+
 /** The device can be reached: otherwise nothing new opens and nothing saves (files.md §2). */
 export function reachable(id: string): boolean {
   const s = sessionOf(id);
@@ -63,7 +69,7 @@ export function reachable(id: string): boolean {
  */
 function diskFor(machine: string, root?: string): Disk {
   const have = useFiles.getState().disks[machine];
-  if (have && (!root || have.dirs.includes(root))) return have;
+  if (have && (!root || have.dirs.some((d) => samePathFor(have.platform, d, root)))) return have;
   const disk = diskOf(FILES, useStore.getState().snap, machine, have);
   useFiles.setState((s) => ({ disks: { ...s.disks, [machine]: disk } }));
   return disk;
@@ -114,8 +120,11 @@ function listAndWatch(id: string, path: string) {
 function openFolders(id: string) {
   const root = rootOf(id);
   if (!root) return;
+  const platform = platformOf(id);
   const p = panelOf(id);
-  useFiles.setState((st) => ({ panels: { ...st.panels, [id]: p ? { ...p, open: true } : newPanel(root, !!hubLive) } }));
+  useFiles.setState((st) => ({
+    panels: { ...st.panels, [id]: p ? { ...p, open: true, ...(platform === undefined ? {} : { platform }) } : newPanel(root, !!hubLive, platform) },
+  }));
   // The chat panel gives way: the panel shows one thing at a time (files.md §1).
   if (useStore.getState().reader?.id === id) useStore.getState().closeReader();
   if (hubLive) return;
@@ -154,11 +163,13 @@ useStore.subscribe((s, prev) => {
 
 export function setExpanded(id: string, dir: string, open: boolean) {
   const p = panelOf(id);
-  if (!p || dir === p.root || !within(dir, p.root) || p.expanded.includes(dir) === open) return;
-  setPanel(id, { error: null, expanded: open ? [...p.expanded, dir] : p.expanded.filter((d) => !within(d, dir)) });
+  if (!p) return;
+  const platform = p.platform;
+  if (samePathFor(platform, dir, p.root) || !within(dir, p.root, platform) || p.expanded.some((d) => samePathFor(platform, d, dir)) === open) return;
+  setPanel(id, { error: null, expanded: open ? [...p.expanded, dir] : p.expanded.filter((d) => !within(d, dir, platform)) });
   if (open) listAndWatch(id, dir);
   else {
-    for (const path of p.expanded) if (within(path, dir)) rec("fs/unwatch", id, { path });
+    for (const path of p.expanded) if (within(path, dir, platform)) rec("fs/unwatch", id, { path });
   }
 }
 
@@ -180,7 +191,7 @@ export function leave(id: string, then: () => void) {
   if (f?.saving) return;
   if (!f || (!isDirty(f) && !f.unknown)) return then();
   const tr = t();
-  const name = nameOf(f.path);
+  const name = nameOf(f.path, panelOf(id)?.platform);
   const body = tr("files.saveAskBody");
   const discard = () => {
     setFile(id, { text: f.saved, unknown: null, conflict: null, saveError: null, diff: null });
@@ -215,7 +226,7 @@ export function openFile(id: string, path: string, at?: number, anchor?: string,
   const s = sessionOf(id);
   if (!s || !reachable(id)) return "detail.fileUnavailable";
   const panel = panelOf(id);
-  if (panel?.file?.path === path) {
+  if (panel?.file && samePathFor(panel.platform, panel.file.path, path)) {
     if (!panel.open) openPanel(id);
     if (at) setFile(id, { at, mode: "source" });
     else if (anchor) setFile(id, { anchor, mode: "preview" });
@@ -282,25 +293,9 @@ export const openLink = async (id: string, link: string, base?: string): Promise
 export async function relatedFile(id: string, path: string, as: "text" | "picture"): Promise<string | null> {
   const s = sessionOf(id);
   if (!s || !reachable(id)) return null;
-  if (!remote) return sampleFile(s.machine, path, as);
+  if (!remote) return readSampleResource(diskFor(s.machine), path, as);
   const ops = remote.panel(id)?.ops;
-  if (!ops) return null;
-  try {
-    const got = await ops.read(path, undefined, undefined, FILE_LIMITS.resourceBytes);
-    if (as === "text") return got.binary || got.page?.next ? null : (got.page?.text ?? null);
-    const blob = got.binary && "blob" in got.binary ? got.binary.blob : undefined;
-    if (!blob?.type.startsWith("image/") || blob.size > FILE_LIMITS.resourceBytes) return null;
-    return await dataUrl(blob);
-  } catch {
-    return null;
-  }
-}
-
-function sampleFile(machine: string, path: string, as: "text" | "picture"): string | null {
-  const got = read(diskFor(machine), path);
-  if ("error" in got) return null;
-  if (as === "text") return got.binary ? null : (got.text ?? []).join("\n");
-  return got.binary?.mime.startsWith("image/") && got.binary.src ? got.binary.src : null;
+  return ops ? readRemoteResource(ops, path, as, dataUrl) : null;
 }
 
 function dataUrl(blob: Blob): Promise<string | null> {
@@ -326,7 +321,7 @@ export function closeFile(id: string) {
     const panel = panelOf(id);
     if (!panel?.file) return;
     const { path } = panel.file;
-    setPanel(id, { file: null, cursor: within(path, panel.root) ? path : null });
+    setPanel(id, { file: null, cursor: within(path, panel.root, panel.platform) ? path : null });
     rec("fs/unwatch", id, { path });
   });
 }
@@ -430,8 +425,9 @@ export function trashPath(id: string, path: string) {
   if ("error" in res) return;
   setDisk(s.machine, res.disk);
   const f = panelOf(id)?.file;
+  const platform = panelOf(id)?.platform;
   setExpanded(id, path, false);
-  if (f && within(f.path, path)) {
+  if (f && within(f.path, path, platform)) {
     rec("fs/unwatch", id, { path: f.path });
     setPanel(id, { file: null });
   }
@@ -450,13 +446,14 @@ export async function stageFile(id: string, path: string): Promise<HandOff | nul
   const panel = remote.panel(id);
   if (!panel) return null;
   const file = panelOf(id)?.file;
-  return panel.ops.stage(path, file?.path === path ? file.binary : undefined, Date.now());
+  return panel.ops.stage(path, file && samePathFor(panel.ops.platform, file.path, path) ? file.binary : undefined, Date.now());
 }
 
 /** A failed hand-off says so under the bar; the next one starting clears it. */
 export function handOffFailed(id: string, path: string, problem: FileProblem | null) {
-  const file = panelOf(id)?.file;
-  if (file?.path !== path) return;
+  const panel = panelOf(id);
+  const file = panel?.file;
+  if (!file || !samePathFor(panel.platform, file.path, path)) return;
   if (problem) setFile(id, { saveError: problem });
   else if (file.saveError === "errors.downloadFailed" || file.saveError === "files.openFailed") setFile(id, { saveError: null });
 }
@@ -464,7 +461,8 @@ export function handOffFailed(id: string, path: string, problem: FileProblem | n
 /** Watch the session directory without creating the preview disk during render. */
 export function useFileSearch(session: Session) {
   const root = useStore(({ snap }) => (hubLive ? locationOf(hubLive, session.id)?.root : sessionDirectory(snap, session)));
-  return root ? { root, search: (query: string) => searchFiles(session.id, query) } : undefined;
+  const platform = useStore(({ snap }) => (hubLive ? locationOf(hubLive, session.id)?.platform : snap.machines.find((m) => m.id === session.machine)?.platform));
+  return root ? { root, platform, search: (query: string) => searchFiles(session.id, query) } : undefined;
 }
 
 /** `@` in the input box: one `fs/search` for what has been typed. */
@@ -474,8 +472,9 @@ function searchFiles(id: string, query: string) {
   if (hubLive) return sessionFiles(hubLive, id, ids).search(query);
   const root = rootOf(id);
   if (!root) return [];
+  const disk = diskFor(s.machine);
   rec("fs/search", id, { query });
-  return search(diskFor(s.machine), root, query).map((hit) => ({ kind: hit.kind, rel: relative(hit.path, root) }));
+  return search(disk, root, query).map((hit) => ({ kind: hit.kind, rel: relative(hit.path, root, disk.platform) }));
 }
 
 /**
@@ -490,7 +489,7 @@ export function changedOnDisk(machine: string, path: string, text: string[]) {
   if ("error" in res) return;
   setDisk(machine, res.disk);
   for (const [id, p] of Object.entries(useFiles.getState().panels)) {
-    if (!p.open || sessionOf(id)?.machine !== machine || p.file?.path !== path || isDirty(p.file) || !reachable(id)) continue;
+    if (!p.open || sessionOf(id)?.machine !== machine || !p.file || !samePathFor(disk.platform, p.file.path, path) || isDirty(p.file) || !reachable(id)) continue;
     reloadFile(id);
   }
 }

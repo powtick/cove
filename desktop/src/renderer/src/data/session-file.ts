@@ -2,7 +2,7 @@
 // are paths on that node. Downloads cross the same pinned connection as attachments.
 import { OPS, type OpResult, opMethod, SHARED_CONSTANTS } from "@cove/backend/ops";
 import type { HandOff, HubBridge } from "../../../shared/bridge";
-import type { Entry, Mention } from "../shared";
+import { basenameFor, displayRelativePathFor, type Entry, isAbsolutePathFor, type Mention } from "../shared";
 import { call, PAGE_LIMIT } from "./cove";
 import { browseFoldersOp } from "./create-ops";
 import type { HubDataRuntime } from "./hub";
@@ -21,9 +21,10 @@ export function locationOf(runtime: HubDataRuntime, key: string) {
   if (!domain || !session || session.archived_at) return;
   const workspace = session.summary.workspace?.id;
   const root = session.worktree?.path ?? (workspace && domain.data.workspaces[workspace]?.path);
-  if (!root?.startsWith("/")) return;
+  const platform = domain.data.devices[session.device]?.platform ?? "linux";
+  if (!root || !isAbsolutePathFor(platform, root)) return;
   const connection = domain.ready && domain.state.kind === "connected" ? domain.state.link : undefined;
-  return { ...scope, device: session.device, root, connection };
+  return { ...scope, device: session.device, platform, root, connection };
 }
 
 async function pages<T>(read: (after?: string) => Promise<{ items: T[]; next?: string | undefined }>): Promise<T[]> {
@@ -136,11 +137,18 @@ function fileHunks(file: SavedFile, { hunks, untracked_version }: OpResult<"fs/g
   return [{ old_start: 0, old_lines: 0, new_start: 1, new_lines: lines.length, lines: lines.map((line) => "+" + line) }];
 }
 
+function searchHits(items: readonly { path: string; kind: string }[], platform: string, root: string): { path: string; rel: string; kind: "dir" | "file" }[] {
+  return items.flatMap(({ path, kind }) => {
+    const rel = displayRelativePathFor(platform, root, path);
+    return rel && (kind === "dir" || kind === "file") ? [{ path, rel, kind }] : [];
+  });
+}
+
 export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenerator, download?: HubBridge["downloadFile"]) {
   const location = locationOf(runtime, key);
   if (!location) throw new CoveError("not_found");
   const { hubId, link, id: session } = readyLinkFor(runtime, key);
-  const { root, device, connection } = location;
+  const { root, device, platform, connection } = location;
   const limits = runtime.store.getState().domains[hubId]?.hello?.constants;
   const editLimit = Math.min(limits?.fs_edit_max_bytes ?? SHARED_CONSTANTS.fs_edit_max_bytes, SHARED_CONSTANTS.fs_edit_max_bytes);
   const chunk = Math.min(limits?.fs_chunk_bytes ?? SHARED_CONSTANTS.fs_chunk_bytes, SHARED_CONSTANTS.fs_chunk_bytes);
@@ -156,11 +164,11 @@ export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenera
     if (!reply.ok) return;
     return new Blob([new Uint8Array(reply.value.bytes)], { type: mime });
   };
-  const prefix = root === "/" ? root : `${root}/`;
-  const searchPaths = async (query: string, limit?: number): Promise<{ path: string; kind: "dir" | "file" }[]> => {
+  const searchAll = async (query: string, limit?: number) => {
     const { items } = await call(ready(), "fs/search", { session, query, ...(limit === undefined ? {} : { limit }) });
-    return items.flatMap(({ path, kind }) => (path.startsWith(prefix) && (kind === "dir" || kind === "file") ? [{ path, kind: kind === "dir" ? "dir" : "file" }] : []));
+    return searchHits(items, platform, root);
   };
+  const searchPaths = async (query: string, limit?: number): Promise<{ path: string; kind: "dir" | "file" }[]> => (await searchAll(query, limit)).map(({ path, kind }) => ({ path, kind }));
   return {
     ...location,
     current,
@@ -170,7 +178,7 @@ export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenera
     },
     searchPaths,
     async search(query: string): Promise<Mention[]> {
-      return (await searchPaths(query)).map(({ path, kind }) => ({ rel: path.slice(prefix.length), kind }));
+      return (await searchAll(query)).map(({ rel, kind }) => ({ rel, kind }));
     },
     async list(path: string, limit = PAGE_LIMIT): Promise<Entry[]> {
       const items = await pages((after) => call(ready(), "fs/list", { session, path, limit, after }));
@@ -226,7 +234,7 @@ export function sessionFiles(runtime: HubDataRuntime, key: string, ids: IdGenera
       const cached = binary?.staged;
       const { download: ref, size } = cached && binary && cached.expires > now ? { download: cached.ref, size: binary.size } : await prepare(path);
       ready();
-      return { hub_id: hubId, ref, size, source: "workspace", name: path.slice(path.lastIndexOf("/") + 1) };
+      return { hub_id: hubId, ref, size, source: "workspace", name: basenameFor(platform, path) };
     },
     write: writeText(ready, session, ids, editLimit, chunk),
     checkWrite: (write: { requestId: string; path: string }) => checkWrite(runtime, hubId, write),

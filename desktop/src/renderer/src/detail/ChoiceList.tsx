@@ -10,7 +10,7 @@ import { MiddleText } from "../ui/MiddleText";
 export type SlashChoice = { name: string; desc: string; interactive?: boolean | undefined };
 export type Choice = ({ kind: "command" } & SlashChoice) | { kind: "mention"; mention: Mention };
 
-export type MentionSearch = { root: string; search: (query: string) => Mention[] | Promise<Mention[]> };
+export type MentionSearch = { root: string; platform?: string | undefined; search: (query: string) => Mention[] | Promise<Mention[]> };
 
 /** Keep the original word even while waiting for the hub. Moving the caret cancels the pending list too. */
 export function useMentions(field: RefObject<HTMLTextAreaElement | null>, lookup?: MentionSearch) {
@@ -46,7 +46,7 @@ export function useMentions(field: RefObject<HTMLTextAreaElement | null>, lookup
     const target = current();
     if (!target) return;
     const { box, request } = target;
-    const next = insertMention(request, pick);
+    const next = insertMention(request, pick, lookup?.platform);
     // Restore the caret before the next selectionchange, including a folder picked mid-sentence.
     box.value = next.text;
     box.setSelectionRange(next.caret, next.caret);

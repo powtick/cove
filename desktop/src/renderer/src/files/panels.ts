@@ -68,6 +68,7 @@ export interface Panel {
   error?: FileProblem | null;
   open: boolean;
   readonly root: string;
+  readonly platform?: string | undefined;
   expanded: string[];
   only: boolean;
   cursor: string | null;
@@ -107,6 +108,16 @@ export function setTree(id: string, change: Partial<RemoteTree>) {
   if (remote) setPanel(id, { remote: { ...remote, ...change } });
 }
 
-export function newPanel(root: string, remote: boolean): Panel {
-  return { open: true, root, expanded: [], only: false, cursor: null, file: null, enlarged: false, ...(remote ? { remote: { folders: {}, denied: [] } } : {}) };
+export function newPanel(root: string, remote: boolean, platform?: string): Panel {
+  return {
+    open: true,
+    root,
+    ...(platform === undefined ? {} : { platform }),
+    expanded: [],
+    only: false,
+    cursor: null,
+    file: null,
+    enlarged: false,
+    ...(remote ? { remote: { folders: {}, denied: [] } } : {}),
+  };
 }

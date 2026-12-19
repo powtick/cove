@@ -237,10 +237,11 @@
     }
   }
   var fromSheet = (sheet, url) => {
-    if (url.startsWith("/"))
+    if (url.startsWith("/") || url.startsWith("\\"))
       return url;
     const path = sheet.split(/[?#]/, 1)[0] ?? "";
-    return path.slice(0, path.lastIndexOf("/") + 1) + url;
+    const sep = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+    return path.slice(0, sep + 1) + url;
   };
   async function localCss(css, budget, sheet = "") {
     css = css.replace(/@import\b\s*(?:url\([^)]*\)|"[^"]*"|'[^']*')[^;{}]*(?:;|$)/gi, "");

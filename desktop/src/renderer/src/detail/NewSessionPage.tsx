@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { FolderSource } from "../data/create-ops";
 import { live } from "../data/live";
-import { foldersAt, HOME, hasChat, hasModel, modelFields, projectsOn, type Target } from "../shared";
+import { foldersAt, HOME, hasChat, hasModel, modelFields, parentPathFor, projectsOn, samePathFor, type Target } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { carryChoices, forgetChoices, ModelPill, ModePill, useModel } from "./Choices";
@@ -58,14 +58,22 @@ function useSampleFolders(machine: string) {
     () => ({
       browse: (path) => {
         const snap = useStore.getState().snap;
+        const platform = snap.machines.find((m) => m.id === machine)?.platform;
         const level = foldersAt(snap, machine, path ?? HOME);
-        const imported = projectsOn(snap, machine).some((p) => p.path === level.path);
-        return Promise.resolve({ path: level.path, parent: level.parent, imported, items: level.folders.map((f) => ({ name: f.name, path: f.path, isRepo: f.git, imported: f.imported })) });
+        const imported = projectsOn(snap, machine).some((p) => samePathFor(platform, p.path, level.path));
+        return Promise.resolve({
+          path: level.path,
+          ...(platform === undefined ? {} : { platform }),
+          parent: level.parent,
+          imported,
+          items: level.folders.map((f) => ({ name: f.name, path: f.path, isRepo: f.git, imported: f.imported })),
+        });
       },
       add: (path) => {
         const snap = useStore.getState().snap;
-        const up = path.slice(0, path.lastIndexOf("/")) || HOME;
-        const git = foldersAt(snap, machine, up).folders.find((f) => f.path === path)?.git ?? false;
+        const platform = snap.machines.find((m) => m.id === machine)?.platform;
+        const up = parentPathFor(platform, path) ?? HOME;
+        const git = foldersAt(snap, machine, up).folders.find((f) => samePathFor(platform, f.path, path))?.git ?? false;
         return Promise.resolve(importProject(machine, path, git));
       },
     }),

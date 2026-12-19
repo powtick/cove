@@ -41,7 +41,8 @@ export function HubNewSession({ runtime, from, domain }: { runtime: HubDataRunti
   const hubId = at?.hub ?? domain ?? "";
   const device = at?.id ?? "";
   const workspaces = Object.values(useZustand(runtime.store, (s) => s.domains[hubId]?.data.workspaces) ?? NO_WORKSPACES);
-  const place = placeFor(workspaces, device, target);
+  const devicePlatform = useZustand(runtime.store, (s) => s.domains[hubId]?.data.devices[device]?.platform);
+  const place = placeFor(workspaces, device, target, devicePlatform);
   const launch = useLaunch(runtime, hubId, target.machine, agent);
   const waiting = hasModel(agent) && !launch.online;
   const folders = useMemo(() => hubFolders(runtime, hubId, device), [runtime, hubId, device]);
@@ -96,7 +97,7 @@ export function HubNewSession({ runtime, from, domain }: { runtime: HubDataRunti
         // The worktree was made and is kept (something was done in it): the target is that worktree now.
         onKept: (worktree) => {
           const { fresh: _made, ...place } = sent.target;
-          page.setTarget({ ...place, branch: branchName(worktree) });
+          page.setTarget({ ...place, branch: branchName(worktree, devicePlatform) });
           useOpsState.getState().setError("new", "worktree_created_session_failed");
           restore();
         },
