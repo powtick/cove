@@ -252,6 +252,68 @@ async def notice_layout(browser, base):
             assert await p.evaluate(f"{ST}.detail.id") == "s10"
 
 
+# The icon rail's ground beside the sidebar's `side` and the main area's ground.
+GROUND = """() => {
+    const bg = e => getComputedStyle(e).backgroundColor;
+    const probe = Object.assign(document.createElement('div'), {className: 'side-panel'});
+    document.body.append(probe);
+    const side = bg(probe);
+    probe.remove();
+    return {rail: bg(document.querySelector('nav[aria-label="模块"]')), side, main: bg(document.querySelector('main'))};
+}"""
+
+
+async def lights_ground(browser, base):
+    """The traffic lights sit on one ground (modules §1): beside a sidebar, docked or called over the main area, the
+    rail is the sidebar's `side`; with the sidebar folded away (and in the devices module, which has none) the row runs
+    into the main area's bar, and the whole rail takes the main area's ground, parted from it by its hairline only,
+    instead of splitting the lights across the rail's edge or hanging a grey block under them."""
+    for theme in ("light", "dark"):
+        async with scene(browser, base, f"theme={theme}") as p:
+            docked = await p.evaluate(GROUND)
+            assert docked["rail"] == docked["side"] != docked["main"], (theme, docked)
+            await p.get_by_role("button", name="收起侧栏").click()
+            await still(p)
+            rail = p.get_by_role("navigation", name="模块")
+            for module in ("定时任务", "设置", "设备", "会话"):
+                await rail.get_by_role("button", name=module).first.click()
+                await still(p)
+                folded = await p.evaluate(GROUND)
+                assert folded["rail"] == folded["main"] != folded["side"], (theme, module, folded)
+        async with scene(browser, base, f"theme={theme}", width=900) as p:
+            folded = await p.evaluate(GROUND)
+            await p.get_by_role("button", name="展开侧栏").click()
+            await still(p)
+            over = await p.evaluate(GROUND)
+            assert folded["rail"] == folded["main"] != folded["side"] and over["rail"] == over["side"], (theme, folded, over)
+
+
+# Where a panel's resize edge draws its darker line, and where the panel's own hairline is: the sidebar's is its inset
+# shadow (the last pixel inside it), the right panel's its 1px left border.
+EDGE = """sel => {
+    const panel = document.querySelector(sel), h = panel.querySelector(':scope > [role=separator]');
+    const a = getComputedStyle(h, '::after'), r = h.getBoundingClientRect(), b = panel.getBoundingClientRect();
+    const right = h.dataset.resizeEdge === 'right';
+    return {line: r.left + parseFloat(a.left), hairline: right ? b.right - 1 : b.left, color: a.backgroundColor};
+}"""
+
+
+async def edge_lines(browser, base):
+    """Pointing at a panel's resize edge darkens the panel's own hairline in place (components §1): the sidebar's and
+    the file panel's, never a second line a few pixels beside it."""
+    for theme in ("light", "dark"):
+        async with scene(browser, base, f"theme={theme}", width=1440) as p:
+            await p.evaluate(f"{ST}.openSession('s04')")
+            await p.get_by_role("button", name="文件", exact=True).click()
+            await p.locator("[data-file-tree]").wait_for()
+            await still(p)
+            for sel in (".sidebar-panel", "[data-file-panel]"):
+                await p.locator(f"{sel} > [role=separator]").hover()
+                await still(p)
+                edge = await p.evaluate(EDGE, sel)
+                assert edge["line"] == edge["hairline"] and edge["color"] != "rgba(0, 0, 0, 0)", (theme, sel, edge)
+
+
 CASES = {
     "D35a": ("Skip and close on a single question decline once, ignore the draft and leave one Not answered receipt", dismiss_question),
     "D75": ("notifications write their body by permission, plan, question, screen confirmation, form, error and completion, leaving out the agent name and carrying the matching mark", notice_copy),
@@ -262,4 +324,6 @@ CASES = {
     "D185": ("after scrolling, the selected fill of the slash menu and the card still keeps its padding", scrollers),
     "D186": ("the settings group's trailing choice button and the popover menu's highlight are concentric with their container", settings),
     "D187": ("the attachment delete button keeps its shadow clear of the neighboring attachment", corners),
+    "D218": ("in light and dark the traffic lights sit on one ground: the icon rail is the sidebar's beside a docked or called-over sidebar, and takes the main area's in every module once the sidebar is folded away", lights_ground),
+    "D219": ("in light and dark pointing at the sidebar's and the file panel's resize edge darkens the panel's own hairline, drawing no second line beside it", edge_lines),
 }
