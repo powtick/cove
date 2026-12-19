@@ -285,13 +285,14 @@ export async function previewFork(runtime: HubDataRuntime, sessionKey: string, a
 export async function confirmFork(
   runtime: HubDataRuntime,
   sessionKey: string,
-  token: string,
-  options: { ids?: IdGenerator; idempotencyKey?: string } = {},
+  preview: ForkPreview,
+  options: { ids?: IdGenerator; idempotencyKey?: string; feed?: SessionFeed | null } = {},
 ): Promise<{ scopedId: string; result: SessionResult }> {
   const { hubId, id, link } = readyLinkFor(runtime, sessionKey);
   const key = options.idempotencyKey ?? (options.ids ?? DEFAULT_IDS).next();
-  const raw = await link.command({ method: "session/fork", params: { session: id, token, idempotency_key: key } });
+  const raw = await link.command({ method: "session/fork", params: { session: id, token: preview.token, idempotency_key: key } });
   const result = expectSchema(SessionResultSchema, raw, "session/fork");
+  options.feed?.expectFork(hubId, result.session.id, preview.turns);
   return { scopedId: scoped(hubId, result.session.id), result };
 }
 

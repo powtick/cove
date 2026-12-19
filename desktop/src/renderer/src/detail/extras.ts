@@ -128,7 +128,7 @@ function runHubConfirm(p: Preview, files: "restore" | "keep" | undefined): void 
     );
     return;
   }
-  runDetached("session.fork", confirmForkOnHub(p.id, p.hub.token));
+  runDetached("session.fork", confirmForkOnHub(p.id, p.hub));
 }
 
 /** Why a message to a machine out of reach did not get through (states.md §1): the device off, a version this App or the hub cannot use. */

@@ -207,6 +207,23 @@ describe("the session on screen", () => {
     await h.wire.settle();
   });
 
+  test.each([
+    [3, 20],
+    [1003, 1000],
+  ])("a fork of %i turns only sizes the child's first snapshot", async (kept, expected) => {
+    const h = await setup();
+    h.feed.expectFork(HUB_ID, S.idle, kept);
+    await h.open(S.working);
+    await h.open(S.idle);
+    h.feed.resubscribe();
+    await h.wire.settle();
+    expect(h.wire.requests.filter((r) => r.method === "session/subscribe").map((r) => r.params)).toEqual([
+      { session: S.working, tail_turns: TAIL_TURNS },
+      { session: S.idle, tail_turns: expected },
+      { session: S.idle, tail_turns: TAIL_TURNS },
+    ]);
+  });
+
   test("older turns come a page at a time", async () => {
     const h = await setup();
     for (let n = 1; n <= TAIL_TURNS + 2; n++) await h.prompt(S.idle, `message ${n}`, n);

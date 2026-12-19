@@ -105,6 +105,14 @@ extension DomainClient {
         return visible
     }
 
+    /// Register the copied window before navigation can open the child, even if its list row arrives later.
+    func confirmFork(_ params: SessionForkParams, kept: Int) async throws -> String? {
+        let result: JSONValue = try await callABP(.sessionFork(params))
+        guard let id = result["session"]?["id"]?.stringValue else { return nil }
+        pendingFork = (id, kept)
+        return id
+    }
+
     private func snapshotTail(_ count: Int) -> Int {
         min(SharedConstants.sessionTailMax, max(SharedConstants.sessionTailTurns, count))
     }
@@ -156,9 +164,10 @@ extension DomainClient {
             detail.attemptsLeft -= 1
             detailOwners[sessionID] = detail
             let saved = sessionSnapshot(for: sessionID)
+            let kept = pendingFork?.session == sessionID ? pendingFork?.turns ?? 0 : 0
             let params = SubscribeParams(
                 session: sessionID, after: saved?.cursor,
-                tailTurns: snapshotTail(max(detail.tailTurns, saved?.turns.count ?? 0)))
+                tailTurns: snapshotTail(max(detail.tailTurns, saved?.turns.count ?? 0, kept)))
             let reply: Result<SubscribeResult, any Error>
             do {
                 reply = .success(try await callABP(.sessionSubscribe(params)))
@@ -169,6 +178,7 @@ extension DomainClient {
             else { return nil }
             switch reply {
             case .success:
+                if pendingFork?.session == sessionID { pendingFork = nil }
                 detailOwners[sessionID]?.attemptsLeft = DetailSubscription.attemptLimit
                 closedDetailSnapshots.removeAll { $0.session.id == sessionID }
             case .failure(let call as CoveCallError) where call.isConnectionLoss && detail.attemptsLeft > 0:

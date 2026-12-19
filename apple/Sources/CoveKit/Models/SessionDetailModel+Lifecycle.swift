@@ -271,7 +271,7 @@ extension SessionDetailModel {
 
     /// Confirms the active fork preview and returns the newly created session ID (`session/fork { token }`).
     public func confirmFork() async -> String? {
-        guard case .fork(_, let token, _) = activePreview else { return nil }
+        guard case .fork(_, let token, let kept) = activePreview else { return nil }
         activePreview = nil
         historyActionPending = true
         defer { historyActionPending = false }
@@ -282,8 +282,7 @@ extension SessionDetailModel {
                 token: token,
                 idempotencyKey: UUIDv7.generate()
             )
-            let result: JSONValue = try await client.callABP(.sessionFork(params))
-            return result["session"]?["id"]?.stringValue
+            return try await client.confirmFork(params, kept: kept)
         } catch {
             failure = SessionFailure(action: .fork, error: error, machine: header.deviceName)
             return nil

@@ -307,7 +307,7 @@ actor SessionMockServer {
 
         case "session/fork":
             if params["preview"]?.boolValue == true {
-                let preview = ForkPreview(token: "fk-tok", turns: 1, files: .shared)
+                let preview = ForkPreview(token: "fk-tok", turns: conversation?.turns.count ?? 1, files: .shared)
                 return [rpcOK(id, (try? JSONValue(encoding: preview)) ?? .object([:]))]
             }
             return [rpcOK(id, .object(["session": .object(["id": .string("sess-forked")])]))]

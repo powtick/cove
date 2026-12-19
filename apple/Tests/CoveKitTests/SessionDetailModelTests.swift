@@ -6,6 +6,27 @@ import Testing
 
 @Suite("Session Detail Model & Workspace Actions")
 struct SessionDetailModelTests {
+    @Test(arguments: [3, 47, 1003])
+    @MainActor func firstForkSubscriptionCoversTheCopiedTurns(_ kept: Int) async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: kept)
+        let detail = h.detail
+        await detail.subscribe()
+        await detail.previewFork(at: "t-\(kept)")
+        let id = try #require(await detail.confirmFork())
+        let child = SessionDetailModel(
+            scopedID: ScopedSessionID(domainID: detail.domainID, sessionID: id),
+            client: h.client, domainModel: h.domainModel)
+        await child.subscribe()
+        let requests = await h.server.subscriptions
+        #expect(requests.map(\.session) == [detail.sessionID, id])
+        #expect(requests.map(\.tailTurns) == [20, min(1000, max(20, kept))])
+        #expect(child.turns.count == min(1000, kept))
+        #expect(child.hasMoreBefore == (kept > 1000))
+        #expect(!(await h.server.receivedMethods).contains("session/history"))
+        await h.client.disconnect()
+    }
+
     @Test @MainActor func failedConfirmConsumesItsPreviewOnce() async throws {
         let h = await DetailHarness.connected(subscribe: false)
         await h.server.showConversation(turns: 3)

@@ -182,6 +182,27 @@ describe("D2b session write actions", () => {
     expect(h.view()?.card).toBeUndefined();
   });
 
+  test("the child's first subscription requests every copied turn even when the parent only shows a page", async () => {
+    const h = await setup();
+    const key = scoped(HUB_ID, S.idle);
+    for (let i = 0; i < 25; i++) await h.run(sendPrompt(h.runtime, key, [{ type: "text", text: `message ${i}` }], { ids: h.ids }));
+    const parent = await h.open(S.idle);
+    expect(parent?.turnIds).toHaveLength(20);
+    const at = parent?.turnIds.at(-2);
+    if (!at) throw new Error("missing turn");
+    const preview = await h.run(previewFork(h.runtime, key, at));
+    expect(preview.turns).toBe(25);
+    const fork = await h.run(confirmFork(h.runtime, key, preview, { ids: h.ids, feed: h.feed }));
+    h.wire.requests.length = 0;
+    const child = await h.open(fork.result.session.id);
+    expect(h.wire.requests.filter((r) => r.method === "session/subscribe" || r.method === "session/history")).toEqual([
+      { method: "session/subscribe", params: { session: fork.result.session.id, tail_turns: 25 } },
+    ]);
+    expect(child?.turnIds).toHaveLength(25);
+    expect(child?.turnIds.at(-1)).toBe(at);
+    expect(h.feed.store.getState().snapshot?.has_more_before).toBe(false);
+  });
+
   test("two-step rewind restores timeline and returns withdrawn text; two-step fork creates and pushes a new session", async () => {
     const h = await setup();
     const key = scoped(HUB_ID, S.idle);
@@ -198,7 +219,7 @@ describe("D2b session write actions", () => {
     // Fork at alphaTurnId first
     const forkPrev = await h.run(previewFork(h.runtime, key, alphaTurnId));
     expect(forkPrev.token).toBeString();
-    const forked = await h.run(confirmFork(h.runtime, key, forkPrev.token, { ids: h.ids }));
+    const forked = await h.run(confirmFork(h.runtime, key, forkPrev, { ids: h.ids }));
     expect(forked.result.session.origin?.kind).toBe("fork");
     expect(h.runtime.store.getState().domains[HUB_ID]?.data.sessions[forked.result.session.id]).toBeDefined();
 

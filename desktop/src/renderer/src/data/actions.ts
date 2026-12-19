@@ -241,14 +241,14 @@ export async function previewForkOnHub(sessionKey: string, atTurnId: string): Pr
 }
 
 /** Step 2 of fork: confirms the fork and opens the newly created session. */
-export async function confirmForkOnHub(sessionKey: string, token: string): Promise<string | null> {
+export async function confirmForkOnHub(sessionKey: string, preview: ForkPreview): Promise<string | null> {
   if (!live) return null;
   const parsed = unscoped(sessionKey);
   if (!parsed) return null;
   useOpsState.getState().clearError(sessionKey);
   const key = crypto.randomUUID();
   try {
-    const { scopedId } = await confirmFork(live, sessionKey, token, { idempotencyKey: key });
+    const { scopedId } = await confirmFork(live, sessionKey, preview, { idempotencyKey: key, feed });
     useOpsState.getState().expectOpen(scopedId);
     return scopedId;
   } catch (error) {

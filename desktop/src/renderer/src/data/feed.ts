@@ -84,6 +84,7 @@ export class SessionFeed {
   /** Only closed pages. The cursor always travels with its snapshot and all browsed turns. */
   readonly #recent = new Map<string, Map<string, SavedSession>>();
   #rewind: Rewind | undefined;
+  #fork: { hubId: string; id: string; turns: number } | undefined;
   /** Whether the page wants the terminal too. */
   #terminal = false;
   /** Bumped on every subscribe and close: answers to an older one are dropped. */
@@ -102,6 +103,7 @@ export class SessionFeed {
     this.#host = host;
     host.onDropped((hubId) => {
       this.#recent.delete(hubId);
+      if (this.#fork?.hubId === hubId) this.#fork = undefined;
       useAsyncState.getState().clearDomain(hubId);
       if (this.store.getState().open?.hubId === hubId) this.#close(false);
     });
@@ -157,6 +159,11 @@ export class SessionFeed {
     const { open, snapshot } = this.store.getState();
     if (open && snapshot) this.#ready(open.hubId)?.engine?.restoreSession(snapshot);
     this.#subscribe(snapshot?.cursor);
+  }
+
+  /** The list row may arrive after the fork reply. Only the child takes this initial window. */
+  expectFork(hubId: string, id: string, turns: number): void {
+    this.#fork = { hubId, id, turns };
   }
 
   /** A late confirmation belongs to the original page and epoch, even if another chat is open now. */
@@ -369,7 +376,8 @@ export class SessionFeed {
     this.#switchHistory();
     const generation = ++this.#generation;
     // A resume can also cross a rewind that happened while the client was away.
-    const tail = Math.min(SESSION_TAIL_MAX, Math.max(TAIL_TURNS, this.#rewind?.loaded ?? 0, snapshot?.turns.length ?? 0));
+    const kept = this.#fork?.hubId === open.hubId && this.#fork.id === open.id ? this.#fork.turns : 0;
+    const tail = Math.min(SESSION_TAIL_MAX, Math.max(TAIL_TURNS, kept, this.#rewind?.loaded ?? 0, snapshot?.turns.length ?? 0));
     const params = { session: open.id, tail_turns: tail, ...(after ? { after } : {}), ...(this.#terminal ? { terminal: true } : {}) };
     this.#set({ older: false, phase: rewound && snapshot ? phase : "loading" });
     link.command({ method: "session/subscribe", params }).then(
@@ -447,6 +455,7 @@ export class SessionFeed {
     if (!link || !engine?.isSessionSynced(open.id)) return;
     const raw = engine.session(open.id);
     if (!raw) return;
+    if (this.#fork?.hubId === open.hubId && this.#fork.id === open.id) this.#fork = undefined;
     if (this.#rewind?.epoch !== raw.cursor.epoch) this.#rewind = undefined;
     const snapshot = this.#rewind ? afterRewind(raw, this.#rewind.removed) : raw;
     const streams: Record<string, string> = {};
