@@ -44,6 +44,10 @@
           "lines"
         ]
       }
+    },
+    "untracked_version": {
+      "description": "All lines of this version are new. Reuse the matching file read instead of downloading a second copy.",
+      "type": "string"
     }
   },
   "required": [

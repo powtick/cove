@@ -6,7 +6,7 @@ import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
 import { setEnlarged } from "./enlarge";
 import { FileAlert, FileView } from "./FileView";
-import { EnlargeButton, PanelBar, PanelFrame } from "./PanelFrame";
+import { EnlargeButton, PanelBar, PanelFrame, ReadProgress } from "./PanelFrame";
 import { closePanel, leave, type Panel, setOnly, useFiles } from "./store";
 import { Tree } from "./Tree";
 
@@ -48,6 +48,7 @@ function TreeLayer({ session, panel, docked, enlarged, offline }: { session: Ses
             <MiddleText text={nameOf(panel.root)} />
           </div>
           <span className="flex-1" />
+          <ReadProgress percent={panel.reading} />
           {git && <IconButton icon={FileDiff} label={t("files.onlyChanged")} pressed={only} onClick={() => setOnly(session.id, !panel.only)} />}
         </div>
         {docked && <EnlargeButton enlarged={enlarged} onClick={() => setEnlarged(session.id, !enlarged)} />}

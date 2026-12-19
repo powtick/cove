@@ -92,6 +92,7 @@ export const operationFixtures: FixtureTable = {
   "fs/search": { block: "B4", params: { ...live, query: "readme", limit: 1 } },
   "fs/list": { block: "B7", params: { ...live, path: path.repo } },
   "fs/read": { block: "B7", params: file, returns: { binary: false, editable: true, eof: true } },
+  "fs/write_chunk": { block: "B7", params: { ...file, offset: 0, total_bytes: 3, content_base64: "YWJj" }, returns: { offset: 3 } },
   "fs/write": {
     block: "B7",
     params: { ...request, ...live, path: path.newFile, text: "fixture text", base_version: null },

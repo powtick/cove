@@ -56,7 +56,7 @@ export const FS_OPS = {
     milestone: "M6",
   }),
   "fs/read": defineOp({
-    description: "Reads a file in chunks. Files over 1 MiB are view-only; a NUL byte in the first 8 KB means binary (use `fs/download`).",
+    description: "Reads a file in chunks. Text over the reported fs_edit_max_bytes (32 MiB) is view-only; a NUL byte in the first 8 KB means binary (use `fs/download`).",
     params: z.object({ session: Id, path: Path, offset: z.int().nonnegative().optional(), length: z.int().min(1).optional() }),
     result: z.object({
       content_base64: z.base64(),
@@ -64,15 +64,26 @@ export const FS_OPS = {
       version: FileVersion,
       binary: z.boolean(),
       editable: z.boolean(),
+      fs_edit_max_bytes: z.int().positive().optional().describe("This node’s limit for whole-file previews and edits."),
       eof: z.boolean(),
     }),
     errors: ["path_denied", "host_unreachable"],
     ...near,
     milestone: "M6",
   }),
+  "fs/write_chunk": defineOp({
+    description: "Stages consecutive UTF-8 bytes for one save. Omit upload at offset zero. Only fs/write can publish a complete upload.",
+    params: z.object({ session: Id, path: Path, upload: Id.optional(), total_bytes: z.int().positive(), offset: z.int().nonnegative(), content_base64: z.base64() }),
+    result: z.object({ upload: Id, offset: z.int().positive() }),
+    errors: ["file_too_large", "read_only_path", "path_denied", "rate_limited", "host_unreachable"],
+    ...near,
+    milestone: "M6",
+  }),
   "fs/write": defineOp({
-    description: "Writes a text file. `base_version: null` creates it. Paths outside the home directory are read-only.",
-    params: z.object({ request_id: RequestId, session: Id, path: Path, text: z.string(), base_version: FileVersion.nullable() }),
+    description: "Writes a text file from exactly one of text or a completed upload. `base_version: null` creates it. Paths outside the home directory are read-only.",
+    params: z
+      .object({ request_id: RequestId, session: Id, path: Path, text: z.string().optional(), upload: Id.optional(), base_version: FileVersion.nullable() })
+      .refine(({ text, upload }) => (text === undefined) !== (upload === undefined), "Supply either text or upload"),
     result: z.object({ version: FileVersion }),
     errors: ["file_changed", "file_exists", "file_too_large", "read_only_path", "path_denied", "host_unreachable"],
     ...near,
@@ -125,6 +136,7 @@ export const FS_OPS = {
     params: z.object({ session: Id, path: Path }),
     result: z.object({
       hunks: z.array(z.object({ old_start: z.int().nonnegative(), old_lines: z.int().nonnegative(), new_start: z.int().nonnegative(), new_lines: z.int().nonnegative(), lines: z.array(z.string()) })),
+      untracked_version: FileVersion.optional().describe("All lines of this version are new. Reuse the matching file read instead of downloading a second copy."),
     }),
     errors: ["not_a_repo", "path_denied", "host_unreachable"],
     ...near,

@@ -170,6 +170,7 @@ class ActivePanel {
 
   close() {
     this.#closed = true;
+    this.#clearProgress();
     for (const watch of this.#watches.values()) if (watch.id) runDetached("files.unwatch", this.ops.unwatch(watch.id));
     this.#watches.clear();
   }
@@ -244,13 +245,14 @@ class ActivePanel {
 
   #compare(file: Opened) {
     const request = ++this.#diff;
+    if (file.binary || file.paged) return;
     const current = () => {
       const f = panelOf(this.id)?.file;
       return !this.#closed && request === this.#diff && f?.path === file.path && f.version === file.version;
     };
     runDetached(
       "files.git_diff",
-      this.ops.diff(file.path).then((hunks) => {
+      this.ops.diff(file.path, file).then((hunks) => {
         if (!current()) return;
         this.#recovered("git_diff");
         setFile(this.id, { hunks });
@@ -261,6 +263,10 @@ class ActivePanel {
     );
   }
 
+  #clearProgress() {
+    if (panelOf(this.id)?.reading != null) setPanel(this.id, { reading: null });
+  }
+
   async open(path: string, at?: number, anchor?: string, suffix?: string) {
     const prev = panelOf(this.id)?.file;
     const request = ++this.#read;
@@ -268,7 +274,12 @@ class ActivePanel {
       const f = panelOf(this.id)?.file;
       return !this.#closed && request === this.#read && prev?.path === f?.path && prev?.text === f?.text && prev?.version === f?.version && !f?.saving;
     };
-    const outcome = await readWithSuffix(this.ops, path, suffix, current);
+    const outcome = await readWithSuffix(this.ops, path, suffix, current, (percent) => {
+      if (!current()) return false;
+      setPanel(this.id, { reading: percent });
+      return true;
+    });
+    if (!this.#closed && request === this.#read) this.#clearProgress();
     if (!outcome || !current()) return;
     if (outcome.kind !== "ok") {
       const problem = outcome.kind === "problem" ? outcome.problem : readFailure(outcome.error, prev?.path === outcome.path);
@@ -290,6 +301,7 @@ class ActivePanel {
       diff: null,
       crlf: raw.includes("\r\n"),
       more: result.page?.next,
+      ...(result.page ? { paged: result.paged, limit: result.limit } : {}),
       ...(result.binary ? { binary: result.binary } : {}),
       ...(at ? { at } : {}),
       ...(anchor ? { anchor } : {}),
@@ -298,7 +310,7 @@ class ActivePanel {
       ...(prev?.path === target && prev.language !== undefined ? { language: prev.language } : {}),
     };
     setPanel(this.id, { file, cursor: target, error: null });
-    if (!file.binary) this.#compare(file);
+    this.#compare(file);
   }
 
   reload() {
@@ -341,11 +353,11 @@ class ActivePanel {
     }
   }
 
-  async #write(original: string, text: string, base: string | null, copyWord?: string) {
+  async #write(file: Opened, text: string, base: string | null, copyWord?: string) {
     for (let n = 1; ; n++) {
-      const path = copyWord ? copyName(original, copyWord, n) : original;
+      const path = copyWord ? copyName(file.path, copyWord, n) : file.path;
       try {
-        return { path, ...(await this.ops.write(path, text, base)) };
+        return { path, ...(await this.ops.write(path, text, base, file.limit)) };
       } catch (error) {
         if (!copyWord || !(error instanceof CoveError) || error.name !== "file_exists" || this.#closed) throw error;
       }
@@ -362,7 +374,7 @@ class ActivePanel {
     };
     setFile(id, { saving: true, saveError: null });
     try {
-      const { path, version } = f.unknown ? await this.ops.checkWrite(f.unknown) : await this.#write(f.path, raw, base, copyWord);
+      const { path, version } = f.unknown ? await this.ops.checkWrite(f.unknown) : await this.#write(f, raw, base, copyWord);
       const now = current();
       if (!now) return false;
       const file: Opened = { ...now, path, version, saved: f.unknown?.text ?? f.text, saving: false, unknown: null, conflict: null, diff: null, hunks: [] };
@@ -408,6 +420,7 @@ function failure(code: string | undefined): FileProblem {
       return `errors.${code}`;
     case "not_connected":
       return "errors.host_unreachable";
+    case "rate_limited":
     default:
       return "errors.saveFailed";
   }

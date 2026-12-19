@@ -1103,6 +1103,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     downloads: new Map(),
     requests: new Map(),
     fs: fsEntries,
+    fsUploads: new Map(),
     fsWatches: new Map(),
     audit: [],
     topicLog: new TopicLog(1),

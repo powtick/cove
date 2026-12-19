@@ -210,6 +210,8 @@ export function createOpDispatcher(deps: {
         return deps.fsOps.list(params);
       case "fs/read":
         return deps.fsOps.read(params);
+      case "fs/write_chunk":
+        return deps.fsOps.writeChunk(params);
       case "fs/write":
         return deps.fsOps.write(params);
       case "fs/trash":

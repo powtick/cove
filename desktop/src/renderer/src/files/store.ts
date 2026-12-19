@@ -11,6 +11,7 @@ import {
   exceedsEditLimit,
   FILE_LIMITS,
   FILES,
+  FS_EDIT_MAX_BYTES,
   makeT,
   nameOf,
   read,
@@ -186,7 +187,7 @@ export function leave(id: string, then: () => void) {
     then();
     return undefined;
   };
-  if (!f.editable || f.unknown || f.conflict !== null || !reachable(id) || exceedsEditLimit(f.text)) {
+  if (!f.editable || f.unknown || f.conflict !== null || !reachable(id) || exceedsEditLimit(f.text, f.limit, f.crlf)) {
     useConfirm.getState().open({ title: tr("files.discardNamed", { name }), body, action: tr("files.dontSave"), run: discard });
     return;
   }
@@ -241,6 +242,7 @@ export function openFile(id: string, path: string, at?: number, anchor?: string,
         version: got.version,
         head: got.head,
         editable: got.editable,
+        paged: got.size > FS_EDIT_MAX_BYTES,
         diff: null,
         conflict: null,
         ...(got.binary ? { binary: got.binary } : {}),
@@ -284,7 +286,7 @@ export async function relatedFile(id: string, path: string, as: "text" | "pictur
   const ops = remote.panel(id)?.ops;
   if (!ops) return null;
   try {
-    const got = await ops.read(path);
+    const got = await ops.read(path, undefined, undefined, FILE_LIMITS.resourceBytes);
     if (as === "text") return got.binary || got.page?.next ? null : (got.page?.text ?? null);
     const blob = got.binary && "blob" in got.binary ? got.binary.blob : undefined;
     if (!blob?.type.startsWith("image/") || blob.size > FILE_LIMITS.resourceBytes) return null;
@@ -365,7 +367,7 @@ function saveFailed(id: string, failure: WriteFailure) {
 }
 
 function writeBack(id: string, machine: string, f: Opened, base: string): boolean {
-  const res = write(diskFor(machine), f.path, f.text, base);
+  const res = write(diskFor(machine), f.path, f.text, base, f.limit);
   rec("fs/write", id, { path: f.path, base_version: base });
   if ("error" in res) {
     saveFailed(id, res);
@@ -406,7 +408,7 @@ export function saveCopy(id: string) {
   if (remote) return runDetached("files.copy", remote.panel(id)?.save(f, null, t()("files.copyWord")));
   const disk = diskFor(s.machine);
   const at = copyPath(disk, f.path, t()("files.copyWord"));
-  const res = write(disk, at, f.text, null);
+  const res = write(disk, at, f.text, null, f.limit);
   rec("fs/write", id, { path: at, base_version: null });
   if ("error" in res) return saveFailed(id, res);
   setDisk(s.machine, res.disk);

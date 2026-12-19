@@ -11,14 +11,25 @@ public struct FsReadResult: Codable, Hashable, Sendable {
     public var version: String
     public var binary: Bool
     public var editable: Bool
+    /// This node’s limit for whole-file previews and edits.
+    public var fsEditMaxBytes: Int?
     public var eof: Bool
 
-    public init(contentBase64: Data, totalBytes: Int, version: String, binary: Bool, editable: Bool, eof: Bool) {
+    public init(
+        contentBase64: Data,
+        totalBytes: Int,
+        version: String,
+        binary: Bool,
+        editable: Bool,
+        fsEditMaxBytes: Int? = nil,
+        eof: Bool
+    ) {
         self.contentBase64 = contentBase64
         self.totalBytes = totalBytes
         self.version = version
         self.binary = binary
         self.editable = editable
+        self.fsEditMaxBytes = fsEditMaxBytes
         self.eof = eof
     }
 
@@ -28,6 +39,7 @@ public struct FsReadResult: Codable, Hashable, Sendable {
         case version
         case binary
         case editable
+        case fsEditMaxBytes = "fs_edit_max_bytes"
         case eof
     }
 
@@ -38,9 +50,14 @@ public struct FsReadResult: Codable, Hashable, Sendable {
         self.version = try c.decode(String.self, forKey: .version)
         self.binary = try c.decode(Bool.self, forKey: .binary)
         self.editable = try c.decode(Bool.self, forKey: .editable)
+        self.fsEditMaxBytes = try c.decodeIfPresent(Int.self, forKey: .fsEditMaxBytes)
         self.eof = try c.decode(Bool.self, forKey: .eof)
         if self.totalBytes < 0 { throw schemaViolation("total_bytes must be at least 0", at: c.codingPath + [CodingKeys.totalBytes]) }
         if self.totalBytes > 9007199254740991 { throw schemaViolation("total_bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.totalBytes]) }
+        if let v = self.fsEditMaxBytes {
+            if v <= 0 { throw schemaViolation("fs_edit_max_bytes must be more than 0", at: c.codingPath + [CodingKeys.fsEditMaxBytes]) }
+            if v > 9007199254740991 { throw schemaViolation("fs_edit_max_bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.fsEditMaxBytes]) }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -50,6 +67,7 @@ public struct FsReadResult: Codable, Hashable, Sendable {
         try c.encode(self.version, forKey: .version)
         try c.encode(self.binary, forKey: .binary)
         try c.encode(self.editable, forKey: .editable)
+        try c.encodeIfPresent(self.fsEditMaxBytes, forKey: .fsEditMaxBytes)
         try c.encode(self.eof, forKey: .eof)
     }
 }

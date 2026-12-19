@@ -5,6 +5,7 @@ import { SHARED_CONSTANTS } from "@cove/backend/ops";
 import { lineMarks } from "../../design/fixtures/files.js";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { startHubData } from "../src/renderer/src/data/hub";
+import { CoveError } from "../src/renderer/src/data/link";
 import { sessionFiles } from "../src/renderer/src/data/session-file";
 import { scoped } from "../src/renderer/src/data/view";
 import { changedTree, remoteEntries } from "../src/renderer/src/files/entries";
@@ -173,7 +174,7 @@ describe("file panel over the session domain", () => {
     const p = h.active();
     const diff = p.ops.diff;
     const late = Promise.withResolvers<never>();
-    p.ops.diff = (path) => (path === FILE ? late.promise : diff(path));
+    p.ops.diff = (path, file) => (path === FILE ? late.promise : diff(path, file));
     await h.run(p.open(FILE));
     await h.run(p.open(NOTE));
     late.reject(new Error("old diff failed"));
@@ -321,6 +322,71 @@ describe("file panel over the session domain", () => {
     expect(panelOf(KEY)).toBeUndefined();
   });
 
+  for (const smaller of ["node", "hub"]) {
+    test("a lower " + smaller + " edit limit keeps large files in paged source and blocks uploads", async () => {
+      const h = await setup();
+      const limit = 1024 * 1024;
+      const text = "x".repeat(limit + 1);
+      const entry = h.wire.hub.state.fs.get(NOTE);
+      const hello = h.runtime.store.getState().domains[HUB_ID]?.hello;
+      if (!entry || !hello) throw new Error("missing README or hello");
+      if (smaller === "hub") Object.assign(hello.constants, { fs_edit_max_bytes: limit, fs_chunk_bytes: undefined });
+      h.wire.hub.state.fs.set(NOTE, { ...entry, content: text, ...(smaller === "node" ? { editLimit: limit } : {}) });
+      const ops = sessionFiles(h.runtime, KEY, { next: () => "too-large" });
+      const read = await h.run(ops.read(NOTE));
+      expect(read).toMatchObject({ limit, paged: true, editable: false });
+      expect(read.page?.text.length).toBe(limit);
+      expect(h.count("read")).toBe(1);
+      expect((await h.run(read.page!.next!())).text).toBe("x");
+      await expect(h.run(ops.write(NOTE, text, read.version, smaller === "node" ? read.limit : undefined))).rejects.toMatchObject({ name: "file_too_large" });
+      expect(h.count("write_chunk")).toBe(0);
+      expect(h.count("write")).toBe(0);
+    });
+  }
+
+  test("a busy upload keeps the draft and shows the retry-later message", async () => {
+    const h = await setup();
+    await h.run(h.active().open(NOTE));
+    setFile(KEY, { text: ["unsaved"] });
+    h.active().ops.write = async () => {
+      throw new CoveError("rate_limited");
+    };
+    await h.run(h.active().save(file(), file().version));
+    expect(file()).toMatchObject({ text: ["unsaved"], saving: false, saveError: "errors.saveFailed" });
+    expect(isDirty(file())).toBe(true);
+  });
+
+  test("a multi-chunk document shows progress, can stop between reads and saves in a single commit", async () => {
+    const h = await setup();
+    const entry = h.wire.hub.state.fs.get(NOTE);
+    if (!entry) throw new Error("missing README");
+    const text = "x".repeat(SHARED_CONSTANTS.fs_chunk_bytes - 1) + "🧪\r\n";
+    h.wire.hub.state.fs.set(NOTE, { ...entry, git: "U", content: text });
+    await expect(h.run(h.ops.read(NOTE, undefined, () => false))).rejects.toMatchObject({ name: "cancelled" });
+    expect(h.count("read")).toBe(1);
+    const progress: number[] = [];
+    const read = await h.run(
+      h.ops.read(NOTE, undefined, (percent) => {
+        progress.push(percent);
+        return true;
+      }),
+    );
+    expect(progress).toEqual([99]);
+    expect(read.page?.text).toBe(text);
+    expect(read.editable).toBe(true);
+    expect(read.page?.next).toBeUndefined();
+    const saved = text.split("\r\n");
+    const hunks = await h.run(h.ops.diff(NOTE, { version: read.version, saved }));
+    expect(hunks[0]?.lines).toEqual(["+" + saved[0]]);
+    expect(await h.run(h.ops.diff(NOTE, { version: "different", saved }))).toEqual([]);
+    await h.run(h.ops.write(NOTE, text + "!", read.version));
+    expect(h.count("write_chunk")).toBe(2);
+    expect(h.count("write")).toBe(1);
+    expect(h.wire.hub.state.fs.get(NOTE)?.content).toBe(text + "!");
+    await expect(h.run(h.ops.write(NOTE, text, read.version, 1024 * 1024))).rejects.toMatchObject({ name: "file_too_large" });
+    expect(h.count("write_chunk")).toBe(2);
+  });
+
   test("split UTF-8, lazy large reads, version drift and binary downloads with no text conversion", async () => {
     const h = await setup();
     const entry = h.wire.hub.state.fs.get(NOTE);
@@ -336,6 +402,7 @@ describe("file panel over the session domain", () => {
     const before = h.count("read");
     const large = await h.run(h.ops.read(NOTE, 8));
     expect(large.editable).toBe(false);
+    expect(large.paged).toBe(true);
     expect(large.page?.text).toBe("xxxxxxxx");
     expect(h.count("read")).toBe(before + 1);
     const second = await h.run(large.page!.next!());

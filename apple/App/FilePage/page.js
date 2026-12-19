@@ -147,7 +147,9 @@
   });
 
   // desktop/src/renderer/src/files/resources.ts
-  function rawBytes(data) {
+  function rawBytes(data, as = "picture") {
+    if (as === "text")
+      return new TextEncoder().encode(data).length;
     const match = /^data:[^,]*?(;base64)?,/i.exec(data);
     if (!match)
       return new TextEncoder().encode(data).length;
@@ -192,7 +194,7 @@
       }
       if (data === null)
         return null;
-      const size = rawBytes(data);
+      const size = rawBytes(data, as);
       if (size > FILE_LIMITS.resourceBytes || this.#bytes + size > FILE_LIMITS.resourceTotalBytes) {
         this.skipped = true;
         return null;
@@ -203,18 +205,16 @@
   }
 
   // desktop/src/renderer/src/files/sandbox.ts
-  var PAGE_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; media-src data:; form-action 'none'; base-uri 'none'";
+  var PAGE_POLICY = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: http: data: blob:; connect-src https: http: wss: ws: data: blob:; style-src 'unsafe-inline' https: http: data:; img-src https: http: data: blob:; font-src https: http: data:; media-src https: http: data: blob:; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'";
   var policyMeta = (policy) => `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
 
   // desktop/src/renderer/src/files/html.ts
-  var DROPPED = "script, noscript, iframe, frame, frameset, object, embed, applet, portal, base, meta[http-equiv], template";
-  var URL_ATTRIBUTES = ["src", "href", "xlink:href", "poster", "action", "formaction", "background", "data", "ping", "srcset", "imagesrcset", "lowsrc", "target", "formtarget", "download"];
   var isRelative = (url) => !!url && !/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("//") && !url.startsWith("#");
+  var isRemote = (url) => /^(?:https?:)?\/\//i.test(url);
   var isDataPicture = (url) => /^data:image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|svg\+xml)[;,]/i.test(url);
 
   class Budget {
     resources;
-    trimmed = false;
     #placed = 0;
     #over = false;
     constructor(neighbor) {
@@ -223,22 +223,17 @@
     get skipped() {
       return this.#over || this.resources.skipped;
     }
-    place(data) {
-      const size = rawBytes(data);
+    async place(url, as) {
+      const data = await this.resources.get(url, as);
+      if (data === null || as === "picture" && !isDataPicture(data))
+        return null;
+      const size = rawBytes(data, as);
       if (this.#placed + size > FILE_LIMITS.resourceTotalBytes) {
         this.#over = true;
         return null;
       }
       this.#placed += size;
       return data;
-    }
-    async picture(url) {
-      const data = await this.resources.get(url, "picture");
-      return data && isDataPicture(data) ? this.place(data) : null;
-    }
-    async sheet(url) {
-      const text = await this.resources.get(url, "text");
-      return text === null ? null : this.place(text);
     }
   }
   var fromSheet = (sheet, url) => {
@@ -248,99 +243,119 @@
     return path.slice(0, path.lastIndexOf("/") + 1) + url;
   };
   async function localCss(css, budget, sheet = "") {
-    let out = css.replace(/@import[^;]*;?/gi, () => {
-      budget.trimmed = true;
-      return "";
-    });
-    const urls = [...out.matchAll(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi)];
-    for (const match of urls) {
+    css = css.replace(/@import\b\s*(?:url\([^)]*\)|"[^"]*"|'[^']*')[^;{}]*(?:;|$)/gi, "");
+    const out = [];
+    let start = 0;
+    for (const match of css.matchAll(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi)) {
       const url = match[2]?.trim() ?? "";
-      let replacement = "none";
-      if (isDataPicture(url) || url.startsWith("#"))
-        replacement = match[0];
-      else if (isRelative(url)) {
-        const data = await budget.picture(fromSheet(sheet, url));
-        if (data)
-          replacement = `url("${data}")`;
-      }
-      if (replacement === "none")
-        budget.trimmed = true;
-      out = out.replace(match[0], replacement);
+      if (!isRelative(url))
+        continue;
+      const data = await budget.place(fromSheet(sheet, url), "picture");
+      out.push(css.slice(start, match.index), data ? 'url("' + data + '")' : "none");
+      start = match.index + match[0].length;
     }
-    return out;
+    return out.join("") + css.slice(start);
   }
-  async function localPicture(el, attr, budget) {
-    const url = el.getAttribute(attr)?.trim() ?? "";
-    if (isDataPicture(url))
-      return true;
-    el.removeAttribute(attr);
-    if (!url)
-      return false;
-    const data = isRelative(url) ? await budget.picture(url) : null;
-    if (data) {
-      el.setAttribute(attr, data);
-      return true;
+  var pictureAttribute = (tag) => tag === "video" ? "poster" : tag === "image" ? "href" : "src";
+  async function localSourceSet(value, budget) {
+    const candidates = [];
+    const urls = /[^,\s]\S*/g;
+    for (let match = urls.exec(value);match; match = urls.exec(value)) {
+      const url = match[0].replace(/,+$/, "");
+      let descriptor = "";
+      if (url === match[0]) {
+        const comma = value.indexOf(",", urls.lastIndex);
+        const end = comma === -1 ? value.length : comma;
+        descriptor = value.slice(urls.lastIndex, end).trim();
+        urls.lastIndex = end + 1;
+      }
+      const src = await pictureSource(url, budget);
+      if (src)
+        candidates.push(descriptor ? src + " " + descriptor : src);
     }
-    budget.trimmed = true;
-    return false;
+    return candidates.join(", ");
+  }
+  async function pictureSource(url, budget) {
+    if (isRemote(url) || isDataPicture(url))
+      return url;
+    return isRelative(url) ? budget.place(url, "picture") : null;
   }
   async function localPictures(doc, budget) {
-    const kept = new Map;
     for (const el of doc.querySelectorAll("img, input[type=image], video[poster], image")) {
-      const attr = el.localName === "video" ? "poster" : el.localName === "image" ? "href" : "src";
-      if (await localPicture(el, attr, budget))
-        kept.set(el, attr);
-      else if (el.localName === "img")
-        el.replaceWith(el.getAttribute("alt") ?? "");
+      const attr = pictureAttribute(el.localName);
+      const url = el.getAttribute(attr)?.trim() ?? "";
+      const data = await pictureSource(url, budget);
+      if (data)
+        el.setAttribute(attr, data);
       else if (el.localName === "image")
         el.remove();
+      else
+        el.removeAttribute(attr);
     }
-    return kept;
-  }
-  async function localStyleSheet(link, doc, budget) {
-    const href = link.getAttribute("href")?.trim() ?? "";
-    const sheet = /(^|\s)stylesheet(\s|$)/i.test(link.getAttribute("rel") ?? "") && isRelative(href) ? await budget.sheet(href) : null;
-    if (sheet === null) {
-      if (href)
-        budget.trimmed = true;
-      link.remove();
-      return;
+    for (const el of doc.querySelectorAll("img[srcset], picture source[srcset]")) {
+      const value = await localSourceSet(el.getAttribute("srcset") ?? "", budget);
+      if (value)
+        el.setAttribute("srcset", value);
+      else
+        el.removeAttribute("srcset");
     }
-    const style = doc.createElement("style");
-    style.textContent = await localCss(sheet, budget, href);
-    link.replaceWith(style);
+    for (const img of doc.querySelectorAll("img:not([src]):not([srcset])")) {
+      if (!img.closest("picture")?.querySelector("source[srcset]"))
+        img.replaceWith(img.getAttribute("alt") ?? "");
+    }
   }
-  function stripAttributes(el, keep, budget) {
-    for (const { name, value } of [...el.attributes]) {
-      const lower = name.toLowerCase();
-      const local = lower === keep || lower === "href" && value.startsWith("#") && el.localName === "use";
-      if (local || !(lower.startsWith("on") || URL_ATTRIBUTES.includes(lower)))
+  async function localScripts(doc, budget) {
+    for (const el of doc.querySelectorAll("script[src]")) {
+      const url = el.getAttribute("src")?.trim() ?? "";
+      if (!isRelative(url))
         continue;
-      el.removeAttribute(name);
-      if (value.trim())
-        budget.trimmed = true;
+      const source = await budget.place(url, "text");
+      if (source === null)
+        el.remove();
+      else
+        el.setAttribute("src", "data:text/javascript;charset=utf-8," + encodeURIComponent(source));
     }
   }
-  async function staticPage(html, neighbor) {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const budget = new Budget(neighbor);
-    for (const el of doc.querySelectorAll(DROPPED)) {
-      if (el.matches("script, iframe, frame, object, embed, applet, portal"))
-        budget.trimmed = true;
-      el.remove();
-    }
-    for (const link of doc.querySelectorAll("link"))
-      await localStyleSheet(link, doc, budget);
+  async function localStyles(doc, budget) {
     for (const style of doc.querySelectorAll("style"))
       style.textContent = await localCss(style.textContent ?? "", budget);
     for (const el of doc.querySelectorAll("[style]"))
       el.setAttribute("style", await localCss(el.getAttribute("style") ?? "", budget));
-    const kept = await localPictures(doc, budget);
-    for (const el of doc.querySelectorAll("*"))
-      stripAttributes(el, kept.get(el), budget);
+    for (const link of doc.querySelectorAll("link")) {
+      const href = link.getAttribute("href")?.trim() ?? "";
+      if (!/(^|\s)stylesheet(\s|$)/i.test(link.getAttribute("rel") ?? "")) {
+        link.remove();
+        continue;
+      }
+      if (isRemote(href) || href.startsWith("data:"))
+        continue;
+      const sheet = isRelative(href) ? await budget.place(href, "text") : null;
+      if (sheet === null) {
+        link.remove();
+        continue;
+      }
+      const style = doc.createElement("style");
+      style.textContent = await localCss(sheet, budget, href);
+      if (link.hasAttribute("media"))
+        style.setAttribute("media", link.getAttribute("media") ?? "");
+      link.replaceWith(style);
+    }
+  }
+  async function interactivePage(html, neighbor) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const budget = new Budget(neighbor);
+    for (const el of doc.querySelectorAll("iframe, frame, frameset, object, embed, applet, portal, base, meta[http-equiv]"))
+      el.remove();
+    for (const el of doc.querySelectorAll("a, area, form, [formaction], [formtarget]")) {
+      for (const attr of ["href", "xlink:href", "ping", "download", "target", "action", "formaction", "formtarget"])
+        el.removeAttribute(attr);
+    }
+    await localStyles(doc, budget);
+    await localPictures(doc, budget);
+    await localScripts(doc, budget);
     const head = doc.head ?? doc.documentElement.insertBefore(doc.createElement("head"), doc.body);
-    head.insertAdjacentHTML("afterbegin", `${policyMeta(PAGE_POLICY)}<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>`);
-    return { html: `<!doctype html>${doc.documentElement.outerHTML}`, trimmed: budget.trimmed || budget.skipped, skipped: budget.skipped };
+    head.insertAdjacentHTML("afterbegin", policyMeta(PAGE_POLICY) + '<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>');
+    return { html: "<!doctype html>" + doc.documentElement.outerHTML, skipped: budget.skipped };
   }
 
   // desktop/src/renderer/src/files/page-bundle.ts
@@ -350,11 +365,11 @@
     return typeof answer === "string" ? answer : null;
   };
   async function page(html) {
-    const made = await staticPage(html, neighbor);
+    const made = await interactivePage(html, neighbor);
     const frame = document.getElementById("page");
     if (frame instanceof HTMLIFrameElement)
       frame.srcdoc = made.html;
-    return { trimmed: made.trimmed, skipped: made.skipped };
+    return { skipped: made.skipped };
   }
   async function diagram(source, dark) {
     const mermaid = globalThis.mermaid;

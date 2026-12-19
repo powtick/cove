@@ -10,7 +10,7 @@ import { sha256Hex } from "../../src/platform/crypto.js";
 import type { NodeHttpClient, NodeUploadRequest } from "../../src/platform/http.js";
 import { createBunCommandRunner } from "../../src/platform/process.js";
 import type { FsWatchFactory } from "../../src/platform/watch.js";
-import { FS_DOWNLOAD_CHUNK_BYTES, FS_DOWNLOAD_TTL_MS, FS_EDIT_MAX_BYTES, FS_WATCH_COALESCE_MS, NODE_TICK_INTERVAL_MS } from "../../src/shared/constants.js";
+import { FS_CHUNK_BYTES, FS_DOWNLOAD_CHUNK_BYTES, FS_DOWNLOAD_TTL_MS, FS_EDIT_MAX_BYTES, FS_WATCH_COALESCE_MS, NODE_TICK_INTERVAL_MS } from "../../src/shared/constants.js";
 import { probeAgent, RealHubNodeFixture } from "../node/real-hub-fixture.js";
 import { type ContractPeer, expectError, readResult } from "./case.js";
 import { ids, now } from "./fixtures.js";
@@ -179,6 +179,39 @@ test("B7 file panel through the gateway enforces path policy, claims concurrent 
       await other.peer.close();
       await client.peer.close();
     }
+  } finally {
+    await f.close();
+  }
+});
+
+test("B7 chunked saves publish once with the read version, even if the receipt is lost", async () => {
+  const f = await RealHubNodeFixture.create();
+  try {
+    const { client, repo, session } = await startFiles(f);
+    const path = join(repo, "script.txt");
+    const read = readResult(await client.call(opMethod("fs/read"), { session, path }), OPS["fs/read"].result);
+    expect(read.fs_edit_max_bytes).toBe(FS_EDIT_MAX_BYTES);
+    const source = "x".repeat(FS_CHUNK_BYTES - 2) + "🦦";
+    const bytes = Buffer.from(source);
+    const part = { session, path, total_bytes: bytes.length };
+    const chunk = opMethod("fs/write_chunk");
+    const result = OPS["fs/write_chunk"].result;
+    const { upload } = readResult(await client.call(chunk, { ...part, offset: 0, content_base64: bytes.subarray(0, FS_CHUNK_BYTES).toString("base64") }), result);
+    const save = { session, path, upload, request_id: writeA, base_version: read.version };
+    const last = { ...part, upload, offset: FS_CHUNK_BYTES, content_base64: bytes.subarray(FS_CHUNK_BYTES).toString("base64") };
+    expectError(await client.call(chunk, { ...last, offset: 1 }), "invalid_params");
+    expectError(await client.call(opMethod("fs/write"), { ...save, request_id: writeB }), "invalid_params");
+    expect(await readFile(path, "utf8")).toBe("original\n");
+    expect(readResult(await client.call(chunk, last), result)).toEqual({ upload, offset: bytes.length });
+    for (let i = 0; i < 2; i++) {
+      expect(readResult(await client.call(opMethod("fs/write"), save), OPS["fs/write"].result).version).toBe(sha256Hex(source));
+    }
+    expect(await readFile(path, "utf8")).toBe(source);
+    const first = readResult(await client.call(opMethod("fs/read"), { session, path, length: FS_EDIT_MAX_BYTES }), OPS["fs/read"].result);
+    expect(first.eof).toBe(false);
+    expect(Buffer.from(first.content_base64, "base64").equals(bytes.subarray(0, FS_CHUNK_BYTES))).toBe(true);
+    expect(nodeCalls(f, "fs/write").filter((msg) => msg.request_id === writeA)).toHaveLength(1);
+    await client.peer.close();
   } finally {
     await f.close();
   }

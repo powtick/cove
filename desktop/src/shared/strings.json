@@ -64,7 +64,7 @@
     },
     "errors": {
       "host_unreachable": "Can't save while the device is unreachable",
-      "file_too_large": "The file exceeds the 1 MB save limit",
+      "file_too_large": "This file is too large to save",
       "read_only_path": "Can't save in a read-only location",
       "path_denied": "You don't have permission to save here",
       "file_exists": "A file with the same name already exists",
@@ -1053,7 +1053,6 @@
       "actualSize": "Actual Size",
       "zoomIn": "Zoom In",
       "zoomOut": "Zoom Out",
-      "pageTrimmed": "This preview doesn’t run scripts or load anything from the network.",
       "diagramFailed": "Couldn’t draw this diagram.",
       "quickLook": "Quick Look",
       "open": "Open",
@@ -1074,7 +1073,7 @@
       "openPagePhone": "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run in the other app, and whatever it loads is requested from this iPhone.",
       "downloading": "Downloading…",
       "pageFailed": "Couldn’t show this page.",
-      "resourcesSkipped": "Some pictures or styles beside it were too many or too large to show here.",
+      "resourcesSkipped": "Some related files exceed the preview limits.",
       "picturesSkipped": "Some pictures were too many or too large to show here.",
       "attachmentTooLarge": "This file is too large to show here. Use Quick Look, Open or Download.",
       "notOpenedAlternative": "You can still look at it with Quick Look."
@@ -1180,7 +1179,7 @@
     },
     "errors": {
       "host_unreachable": "无法连接设备，文件未保存",
-      "file_too_large": "文件超过 1 MB，无法保存",
+      "file_too_large": "文件过大，无法保存",
       "read_only_path": "这个位置只读，无法保存文件",
       "path_denied": "没有访问权限，无法保存文件",
       "file_exists": "同名文件已存在，无法保存副本",
@@ -2169,7 +2168,6 @@
       "actualSize": "实际大小",
       "zoomIn": "放大",
       "zoomOut": "缩小",
-      "pageTrimmed": "预览不运行脚本，也不加载网络内容。",
       "diagramFailed": "无法绘制这张图。",
       "quickLook": "快速查看",
       "open": "打开",
@@ -2190,7 +2188,7 @@
       "openPagePhone": "只会复制这一个文件，旁边的图片和样式可能缺失。它的脚本可能在另一个应用里运行，加载的内容也会从这台 iPhone 发出请求。",
       "downloading": "正在下载…",
       "pageFailed": "无法显示这个页面。",
-      "resourcesSkipped": "旁边的部分图片或样式过多或过大，未在此显示。",
+      "resourcesSkipped": "部分关联文件超出预览限制，未在此显示。",
       "picturesSkipped": "部分图片过多或过大，未在此显示。",
       "attachmentTooLarge": "这个文件太大，无法在此显示。请使用快速查看、打开或下载。",
       "notOpenedAlternative": "仍可以用快速查看来查看它。"

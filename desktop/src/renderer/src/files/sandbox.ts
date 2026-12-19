@@ -1,11 +1,7 @@
-/*
- * Documents a file page draws in isolation (design/files.md §7): an HTML page, a Mermaid diagram. Each goes into an
- * `<iframe sandbox>` as `srcdoc`, so it has an origin of its own that can't reach the app, its storage or the bridge;
- * its own policy (CSP) lets it load nothing from anywhere but what is written into it.
- */
-
-/** What a static HTML page may use: pictures, styles, fonts and media put in as data; no script, no request. */
-export const PAGE_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; media-src data:; form-action 'none'; base-uri 'none'";
+// Each document gets its own policy before any content and an opaque, scripts-only sandbox.
+// Only HTML can reach the network. Never include the app's file: scheme.
+export const PAGE_POLICY =
+  "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: http: data: blob:; connect-src https: http: wss: ws: data: blob:; style-src 'unsafe-inline' https: http: data:; img-src https: http: data: blob:; font-src https: http: data:; media-src https: http: data: blob:; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'";
 
 /** What the Mermaid frame may use: its own inline scripts (the bundled Mermaid and the call), inline styles, data. */
 export const DIAGRAM_POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'";

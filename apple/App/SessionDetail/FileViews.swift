@@ -46,7 +46,7 @@ struct FilePathButton: View {
 }
 
 /// The file page's rendered views (design/files.md §7): a Markdown document, a CSV or TSV table, a JSON tree and a
-/// static HTML or SVG page. Each draws from the text the page already read; none reaches anything else.
+/// interactive HTML page or SVG picture. Each draws from the text the page already read.
 
 /// A Markdown file as a document, typeset as the conversation, its Mermaid fences drawn. Its links go through
 /// `onLink` with the link as written: a heading (`#install`) scrolls here, anything else opens from the document's own
@@ -198,14 +198,14 @@ struct FileRenderedContent: View {
 
 private struct ResourceLimitNote: View {
     var body: some View {
-        Text("Some pictures or styles beside it were too many or too large to show here.")
+        Text("Some related files exceed the preview limits.")
             .font(CoveTheme.Typography.footnote)
             .foregroundStyle(CoveTheme.Colors.text2)
             .padding(.horizontal, CoveTheme.Space.s2)
     }
 }
 
-/// An HTML file as a static page in the isolated renderer; one line says when something was left out.
+/// An interactive HTML page in the isolated renderer; one line says when something was left out.
 struct FileHTMLView: View {
     let html: String
     let neighbor: (@MainActor (String, RelatedFileKind) async -> String?)?
@@ -214,15 +214,7 @@ struct FileHTMLView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if case .page(_, true) = result { ResourceLimitNote() }
-            if case .page(true, _) = result {
-                Text("This preview doesn’t run scripts or load anything from the network.")
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, CoveTheme.Space.s2)
-                    .padding(.vertical, CoveTheme.Space.s1)
-            }
+            if case .page(true) = result { ResourceLimitNote() }
             if result == .failed {
                 Text("Couldn’t show this page.").font(CoveTheme.Typography.footnote)
                 Button("Show Source", action: onShowSource).frame(minHeight: CoveTheme.Size.hit)

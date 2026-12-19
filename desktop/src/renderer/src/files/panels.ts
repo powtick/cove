@@ -33,6 +33,9 @@ export interface Opened {
   editable: boolean;
   binary?: Binary & WorkspaceBinary;
   hunks?: Hunk[];
+  /** Stays true after the final page is read or a later read fails. */
+  paged?: boolean;
+  limit?: number;
   more?: TextPage["next"];
   crlf?: boolean;
   saving?: boolean;
@@ -61,6 +64,7 @@ export interface RemoteTree {
 
 export interface Panel {
   remote?: RemoteTree;
+  reading?: number | null;
   error?: FileProblem | null;
   open: boolean;
   readonly root: string;

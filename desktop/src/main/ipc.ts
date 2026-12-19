@@ -15,12 +15,12 @@ export interface IpcHost {
 }
 
 export interface IpcEvent {
-  readonly senderFrame?: { readonly url: string; readonly detached?: boolean; send?(channel: string, ...args: unknown[]): void } | null;
+  readonly senderFrame?: { readonly url: string; readonly parent?: object | null; readonly detached?: boolean; send?(channel: string, ...args: unknown[]): void } | null;
 }
 
 function fromApp(event: IpcEvent, trusted: (url: string) => boolean): boolean {
   const frame = event.senderFrame;
-  return !!frame && !frame.detached && trusted(frame.url);
+  return !!frame && !frame.detached && !frame.parent && trusted(frame.url);
 }
 
 const HubId = z.string().min(1).max(200);

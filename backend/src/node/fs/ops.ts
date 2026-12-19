@@ -12,17 +12,7 @@ import type { Clock, Scheduler } from "../../platform/clock.js";
 import { sha256Hex } from "../../platform/crypto.js";
 import type { NodeHttpClient } from "../../platform/http.js";
 import type { CommandRunner } from "../../platform/process.js";
-import {
-  blobChunks,
-  errnoCode,
-  hashFileHandle,
-  isAccessDeniedErrno,
-  publishNewFileExclusive,
-  readAllFromHandle,
-  readSliceFromHandle,
-  sameFileIdentity,
-  writeTempFileNoFollow,
-} from "../../platform/safe-fs.js";
+import { blobChunks, errnoCode, hashFileHandle, isAccessDeniedErrno, publishNewFileExclusive, readSliceFromHandle, sameFileIdentity, writeTempFileNoFollow } from "../../platform/safe-fs.js";
 import { createOsTrashMover, type TrashMover, type TrashPlatform } from "../../platform/trash.js";
 import type { FsWatchFactory } from "../../platform/watch.js";
 import { FS_BINARY_SNIFF_BYTES, FS_DOWNLOAD_TTL_MS, FS_EDIT_MAX_BYTES } from "../../shared/constants.js";
@@ -35,9 +25,10 @@ import { handleFsGitDiff, handleFsGitStatus, type RepoGitStatusSnapshot, readRep
 import { detectMimeType, type GitMark, isBinaryContent } from "./git-diff-parse.js";
 import type { PathPolicy } from "./policy.js";
 import { isPathWithin, paginateSortedItems } from "./policy-rules.js";
+import { FileReads } from "./reads.js";
+import { StagedWrites } from "./staged-writes.js";
 import { FsWatchManager } from "./watch.js";
 
-const DEFAULT_READ_CHUNK_BYTES = 256 * 1024;
 const DEFAULT_NEW_FILE_MODE = 0o644;
 
 /** Accepts hub-allocated optional `download` id alongside `OPS["fs/download"].params`. */
@@ -110,6 +101,8 @@ export class FsOps {
   readonly #getBlobSource: (() => FsBlobUploadSource | undefined) | undefined;
   readonly #trashMover: TrashMover;
   readonly #trashPlatform: TrashPlatform | undefined;
+  readonly #reads = new FileReads();
+  readonly #staged: StagedWrites;
   readonly #watches: FsWatchManager;
   readonly #log: Logger;
   readonly #writeLocks = new Map<string, Promise<void>>();
@@ -126,6 +119,7 @@ export class FsOps {
     this.#trashMover = options.trashMover ?? createOsTrashMover();
     this.#trashPlatform = options.trashPlatform;
     this.#log = options.log ?? noopLogger;
+    this.#staged = new StagedWrites(options.clock, options.scheduler, options.generateId, options.policy);
     this.#watches = new FsWatchManager({
       policy: options.policy,
       scheduler: options.scheduler,
@@ -146,6 +140,8 @@ export class FsOps {
 
   /** Closes every active OS file watcher (called on `NodeRuntime.stop()`). */
   stop(): void {
+    this.#reads.clear();
+    this.#staged.clear();
     this.#watches.closeAll();
   }
 
@@ -198,39 +194,14 @@ export class FsOps {
     if (!opened.ok) return fail(opened.error, opened.message);
 
     try {
-      const totalBytes = opened.stat.size;
-      const head = await readSliceFromHandle(opened.handle, 0, Math.min(totalBytes, FS_BINARY_SNIFF_BYTES));
-      const binary = isBinaryContent(head);
-      const version = await hashFileHandle(opened.handle);
-      const editable = !binary && totalBytes <= FS_EDIT_MAX_BYTES && opened.writable;
-
-      if (binary) {
-        return {
-          ok: true,
-          result: { content_base64: "", total_bytes: totalBytes, version, binary: true, editable: false, eof: true },
-        };
-      }
-
-      const offset = parsed.data.offset ?? 0;
-      const requestedLen = Math.min(parsed.data.length ?? DEFAULT_READ_CHUNK_BYTES, FS_EDIT_MAX_BYTES);
-      const remaining = Math.max(0, totalBytes - offset);
-      const chunk = await readSliceFromHandle(opened.handle, offset, Math.min(remaining, requestedLen));
-      const eof = offset + chunk.byteLength >= totalBytes;
-
-      return {
-        ok: true,
-        result: {
-          content_base64: Buffer.from(chunk).toString("base64"),
-          total_bytes: totalBytes,
-          version,
-          binary: false,
-          editable,
-          eof,
-        },
-      };
+      return await this.#reads.read(opened.handle, opened.writable, parsed.data);
     } finally {
       await opened.handle.close().catch(() => undefined);
     }
+  }
+
+  writeChunk(rawParams: JsonValue): Promise<OpCallOutcome> {
+    return this.#staged.append(rawParams);
   }
 
   async write(rawParams: JsonValue): Promise<OpCallOutcome> {
@@ -240,14 +211,18 @@ export class FsOps {
     const checked = await this.#policy.resolveForWrite(parsed.data.path);
     if (!checked.ok) return fail(checked.error, checked.message);
 
-    const nextBytes = new Uint8Array(Buffer.from(parsed.data.text, "utf8"));
+    const { text, upload, session, path } = parsed.data;
+    const nextBytes = text !== undefined ? Buffer.from(text, "utf8") : this.#staged.take(upload, session, path);
+    if (!nextBytes) return fail("invalid_params", "invalid or incomplete text upload");
     if (nextBytes.byteLength > FS_EDIT_MAX_BYTES) {
       return fail("file_too_large", `file exceeds maximum editable size (${FS_EDIT_MAX_BYTES} bytes)`);
     }
 
-    return this.#withWriteLock(checked.realPath, () =>
-      parsed.data.base_version === null ? this.#createNewFile(parsed.data.path, checked.realPath, nextBytes) : this.#updateExistingFile(parsed.data.path, nextBytes, parsed.data.base_version),
+    const result = await this.#withWriteLock(checked.realPath, () =>
+      parsed.data.base_version === null ? this.#createNewFile(path, checked.realPath, nextBytes) : this.#updateExistingFile(path, nextBytes, parsed.data.base_version),
     );
+    if (result.ok) this.#reads.clear();
+    return result;
   }
 
   async trash(rawParams: JsonValue): Promise<OpCallOutcome> {
@@ -403,8 +378,7 @@ export class FsOps {
       if (opened.stat.size > FS_EDIT_MAX_BYTES) {
         return fail("file_too_large", `file exceeds maximum editable size (${FS_EDIT_MAX_BYTES} bytes)`);
       }
-      const currentBytes = await readAllFromHandle(opened.handle, FS_EDIT_MAX_BYTES);
-      const currentVersion = sha256Hex(currentBytes);
+      const currentVersion = await hashFileHandle(opened.handle);
       if (currentVersion !== baseVersion) {
         return fail("file_changed", "file changed on disk since last read", { current_version: currentVersion });
       }

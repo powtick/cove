@@ -60,6 +60,7 @@ export const NODE_OPS = [
   "fs/search",
   "fs/list",
   "fs/read",
+  "fs/write_chunk",
   "fs/write",
   "fs/trash",
   "fs/download",

@@ -62,7 +62,7 @@
   },
   "errors": {
     "host_unreachable": "Can't save while the device is unreachable",
-    "file_too_large": "The file exceeds the 1 MB save limit",
+    "file_too_large": "This file is too large to save",
     "read_only_path": "Can't save in a read-only location",
     "path_denied": "You don't have permission to save here",
     "file_exists": "A file with the same name already exists",
@@ -1051,7 +1051,6 @@
     "actualSize": "Actual Size",
     "zoomIn": "Zoom In",
     "zoomOut": "Zoom Out",
-    "pageTrimmed": "This preview doesn’t run scripts or load anything from the network.",
     "diagramFailed": "Couldn’t draw this diagram.",
     "quickLook": "Quick Look",
     "open": "Open",
@@ -1072,7 +1071,7 @@
     "openPagePhone": "Only this file is copied, so pictures and styles beside it may be missing. Its scripts may run in the other app, and whatever it loads is requested from this iPhone.",
     "downloading": "Downloading…",
     "pageFailed": "Couldn’t show this page.",
-    "resourcesSkipped": "Some pictures or styles beside it were too many or too large to show here.",
+    "resourcesSkipped": "Some related files exceed the preview limits.",
     "picturesSkipped": "Some pictures were too many or too large to show here.",
     "attachmentTooLarge": "This file is too large to show here. Use Quick Look, Open or Download.",
     "notOpenedAlternative": "You can still look at it with Quick Look."

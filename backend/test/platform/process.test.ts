@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { resolveProgram } from "../../src/platform/process.js";
+import { createBunCommandRunner, resolveProgram } from "../../src/platform/process.js";
 
 const dirs: string[] = [];
 
@@ -39,4 +39,10 @@ test("reports a program missing from PATH with ENOENT", () => {
   } catch (error) {
     expect(error).toMatchObject({ code: "ENOENT" });
   }
+});
+
+test("bounded output accepts the byte limit and drops oversized output", async () => {
+  const runner = createBunCommandRunner();
+  expect(await runner.exec("printf", ["%s", "🌱"], { maxOutputBytes: 4 })).toEqual({ exitCode: 0, stdout: "🌱", stderr: "" });
+  expect(await runner.exec("printf", ["%s", "🌱"], { maxOutputBytes: 3 })).toMatchObject({ outputExceeded: true, stdout: "" });
 });

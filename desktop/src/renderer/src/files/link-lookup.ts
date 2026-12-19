@@ -29,9 +29,9 @@ async function lookupRemoteSuffix(ops: SessionFiles, suffix: string): Promise<{ 
  * Reads `path` first; only when that read answers `not_found` and a reply `suffix` is present, looks it up
  * once via `fs/search` (limit `PAGE_LIMIT`) and reads the unique match if one exists.
  */
-export async function readWithSuffix(ops: SessionFiles, path: string, suffix: string | undefined, current: () => boolean): Promise<ReadOutcome> {
+export async function readWithSuffix(ops: SessionFiles, path: string, suffix: string | undefined, current: () => boolean, progress: (percent: number) => boolean): Promise<ReadOutcome> {
   try {
-    return { kind: "ok", path, result: await ops.read(path) };
+    return { kind: "ok", path, result: await ops.read(path, undefined, progress) };
   } catch (error) {
     if (!current()) return null;
     if (!(suffix && error instanceof CoveError && error.name === "not_found")) return { kind: "error", path, error };
@@ -39,7 +39,7 @@ export async function readWithSuffix(ops: SessionFiles, path: string, suffix: st
     if (!current()) return null;
     if (typeof found === "string") return { kind: "problem", problem: found };
     try {
-      return { kind: "ok", path: found.path, result: await ops.read(found.path) };
+      return { kind: "ok", path: found.path, result: await ops.read(found.path, undefined, progress) };
     } catch (secondError) {
       return current() ? { kind: "error", path: found.path, error: secondError } : null;
     }

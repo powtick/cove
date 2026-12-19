@@ -48,31 +48,6 @@ export async function readSliceFromHandle(handle: FileHandle, offset: number, le
   return new Uint8Array(buf.subarray(0, bytesRead));
 }
 
-/** Reads the complete content of an already-verified open `FileHandle` sequentially from offset 0. */
-export async function readAllFromHandle(handle: FileHandle, expectedMaxBytes?: number): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  let offset = 0;
-  const buf = Buffer.alloc(HASH_CHUNK_BYTES);
-  for (;;) {
-    const { bytesRead } = await handle.read(buf, 0, buf.byteLength, offset);
-    if (bytesRead === 0) break;
-    chunks.push(new Uint8Array(buf.subarray(0, bytesRead)));
-    total += bytesRead;
-    offset += bytesRead;
-    if (expectedMaxBytes !== undefined && total > expectedMaxBytes) {
-      throw Object.assign(new Error("file grew beyond limit"), { code: "EFBIG" });
-    }
-  }
-  const out = new Uint8Array(total);
-  let cursor = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, cursor);
-    cursor += chunk.byteLength;
-  }
-  return out;
-}
-
 /** Computes SHA-256 hex digest by reading chunks directly from an already-verified open `FileHandle`. */
 export async function hashFileHandle(handle: FileHandle): Promise<string> {
   const hash = createHash("sha256");

@@ -6,23 +6,30 @@ import Foundation
 
 public struct FsGitDiffResult: Codable, Hashable, Sendable {
     public var hunks: [FsGitDiffResult.Hunk]
+    /// All lines of this version are new. Reuse the matching file read instead of downloading a
+    /// second copy.
+    public var untrackedVersion: String?
 
-    public init(hunks: [FsGitDiffResult.Hunk]) {
+    public init(hunks: [FsGitDiffResult.Hunk], untrackedVersion: String? = nil) {
         self.hunks = hunks
+        self.untrackedVersion = untrackedVersion
     }
 
     private enum CodingKeys: String, CodingKey {
         case hunks
+        case untrackedVersion = "untracked_version"
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.hunks = try c.decode([FsGitDiffResult.Hunk].self, forKey: .hunks)
+        self.untrackedVersion = try c.decodeIfPresent(String.self, forKey: .untrackedVersion)
     }
 
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.hunks, forKey: .hunks)
+        try c.encodeIfPresent(self.untrackedVersion, forKey: .untrackedVersion)
     }
 
     public struct Hunk: Codable, Hashable, Sendable {

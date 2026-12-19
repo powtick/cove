@@ -23,10 +23,10 @@ export function modeOf(file: Opened, kind: FileKind): "preview" | "source" {
   return file.mode ?? (file.at ? "source" : "preview");
 }
 
-/** A rendered view needs the whole text: a file read in pages (over 1 MB) shows its source only. */
+/** A rendered view needs the whole text: a file over the edit limit shows its source only. */
 export function hasPreview(file: Opened, kind: FileKind): boolean {
-  if (kind.view === "svg") return !!file.binary;
-  return !file.binary && !file.more && hasSource(kind.view);
+  if (file.binary) return kind.view === "svg";
+  return !file.paged && !file.more && hasSource(kind.view);
 }
 
 /**
@@ -39,6 +39,7 @@ export function FileBody({ id, file, kind, offline }: { id: string; file: Opened
   const text = useMemo(() => file.text.join("\n"), [file.text]);
   if (file.binary) return <Binary id={id} file={file} kind={kind} name={name} mode={mode} offline={offline} />;
   if (mode === "preview") {
+    if (kind.view === "svg") return <SvgPicture text={text} name={name} />;
     if (kind.view === "markdown") return <MarkdownView id={id} file={file} offline={offline} />;
     if (kind.view === "csv" || kind.view === "tsv") return <TableView text={text} separator={kind.view === "csv" ? "," : "\t"} />;
     if (kind.view === "json") return <JsonView text={text} onSource={() => setView(id, { mode: "source" })} />;
@@ -53,7 +54,18 @@ export function FileBody({ id, file, kind, offline }: { id: string; file: Opened
   return <Source id={id} file={file} kind={kind} readOnly={offline || !file.editable} />;
 }
 
-/** An HTML file's page: pictures and styles it names read from the session folder only (`linkedResource`). */
+/** Always draw SVG as an image, even when its source can be edited. */
+function SvgPicture({ text, name }: { text: string; name: string }) {
+  const [src, setSrc] = useState<string>();
+  useEffect(() => {
+    const url = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [text]);
+  return src ? <ImageView key={src} src={src} name={name} /> : null;
+}
+
+/** An HTML file's page: pictures, scripts and styles it names read from the session folder only (`linkedResource`). */
 function PageView({ id, file, text, name }: { id: string; file: Opened; text: string; name: string }) {
   const folder = parentOf(file.path) ?? "/";
   const neighbor = useCallback<Neighbor>(

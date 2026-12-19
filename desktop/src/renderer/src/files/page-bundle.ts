@@ -1,12 +1,7 @@
-import { staticPage } from "./html";
+import { interactivePage } from "./html";
 
-/*
- * The iPhone file page's renderer (design/files.md §7), built into apple/App/FilePage/page.js by
- * scripts/gen-file-page.ts. It runs only in the app's own script world of an isolated web view whose page may run no
- * script at all and load nothing but data: an HTML file is made static by the same `staticPage` as on the desktop and
- * shown in a frame with no permissions; a Mermaid diagram is drawn by the bundled Mermaid in strict mode. The file's
- * own scripts never run. Pictures and styles beside an HTML page come from the app through the `neighbor` handler.
- */
+// Bundled by scripts/gen-file-page.ts. Only the shell in the app's WKContentWorld can ask
+// for a neighbor. A page runs inside a sandboxed child, a diagram in a network-blocked web view.
 
 interface Handler {
   postMessage(message: unknown): Promise<unknown>;
@@ -20,12 +15,12 @@ const neighbor = async (url: string, as: "text" | "picture"): Promise<string | n
   return typeof answer === "string" ? answer : null;
 };
 
-/** Draws `html` static in the page's frame; says whether something was left out. */
-async function page(html: string): Promise<{ trimmed: boolean; skipped: boolean }> {
-  const made = await staticPage(html, neighbor);
+/** Draws `html` in the page's frame; says whether something was left out. */
+async function page(html: string): Promise<{ skipped: boolean }> {
+  const made = await interactivePage(html, neighbor);
   const frame = document.getElementById("page");
   if (frame instanceof HTMLIFrameElement) frame.srcdoc = made.html;
-  return { trimmed: made.trimmed, skipped: made.skipped };
+  return { skipped: made.skipped };
 }
 
 /** Draws a Mermaid diagram into the page; its height, or the reason it couldn't. */

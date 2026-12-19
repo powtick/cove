@@ -223,12 +223,22 @@
         }
       }
     },
-    "Files over 1 MB can't be saved": {
+    "Couldn’t save the file. Try again later.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件超过 1 MB，无法保存"
+            "value": "无法保存文件，请稍后再试"
+          }
+        }
+      }
+    },
+    "This file is too large to save": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件过大，无法保存"
           }
         }
       }
@@ -6413,16 +6423,6 @@
         }
       }
     },
-    "This preview doesn’t run scripts or load anything from the network.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预览不运行脚本，也不加载网络内容。"
-          }
-        }
-      }
-    },
     "This file isn’t valid JSON.": {
       "localizations": {
         "zh-Hans": {
@@ -6463,12 +6463,12 @@
         }
       }
     },
-    "Some pictures or styles beside it were too many or too large to show here.": {
+    "Some related files exceed the preview limits.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "旁边的部分图片或样式过多或过大，未在此显示。"
+            "value": "部分关联文件超出预览限制，未在此显示。"
           }
         }
       }

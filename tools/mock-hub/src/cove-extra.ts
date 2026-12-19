@@ -306,9 +306,10 @@ export function dispatchExtendedOp(
       if (entry?.kind !== "file") throw new MockError("not_found", "file not found");
       const bytes = utf8Encode(entry.content ?? "");
       const offset = (params.offset as number | undefined) ?? 0;
-      const length = (params.length as number | undefined) ?? bytes.length;
+      const length = Math.min(Number(params.length ?? SHARED_CONSTANTS.fs_chunk_bytes), SHARED_CONSTANTS.fs_chunk_bytes);
       const slice = bytes.subarray(offset, Math.min(bytes.length, offset + length));
       const binary = hasNulByte(bytes);
+      const editLimit = entry.editLimit ?? SHARED_CONSTANTS.fs_edit_max_bytes;
       return {
         handled: true,
         result: {
@@ -316,21 +317,47 @@ export function dispatchExtendedOp(
           total_bytes: bytes.length,
           version: sha256Hex(bytes),
           binary,
-          editable: !binary && bytes.length <= SHARED_CONSTANTS.fs_edit_max_bytes,
+          editable: !binary && bytes.length <= editLimit,
+          fs_edit_max_bytes: editLimit,
           eof: offset + slice.length >= bytes.length,
         },
       };
     }
 
+    case "fs/write_chunk":
     case "fs/write": {
       const rec = sessionOf(state, String(params.session));
       requireOnlineNode(state, rec.device);
       const path = String(params.path);
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");
       if (!isWritablePath(path)) throw new MockError("read_only_path", "path outside home directory is read-only");
-      const text = String(params.text);
+      const upload = typeof params.upload === "string" ? params.upload : undefined;
+      const staged = upload ? state.fsUploads.get(upload) : undefined;
+      const editLimit = state.fs.get(path)?.editLimit ?? SHARED_CONSTANTS.fs_edit_max_bytes;
+      if (upload && (!staged || staged.session !== rec.id || staged.path !== path)) throw new MockError("invalid_params", "unknown upload");
+      if (op === "fs/write_chunk") {
+        const total = Number(params.total_bytes);
+        if (total > editLimit) throw new MockError("file_too_large", "file exceeds editable limit");
+        const id = upload ?? nextId(state, "upload");
+        const part = staged ?? { session: rec.id, path, chunks: [] as Buffer[], total, offset: 0 };
+        const chunk = Buffer.from(String(params.content_base64), "base64");
+        if (!chunk.length || chunk.length > SHARED_CONSTANTS.fs_chunk_bytes || part.offset !== params.offset || part.total !== total || part.offset + chunk.length > total)
+          throw new MockError("invalid_params", "invalid chunk");
+        if (!upload) {
+          for (const [oldId, other] of state.fsUploads) {
+            if (other.session === rec.id && other.path === path) state.fsUploads.delete(oldId);
+          }
+        }
+        part.chunks.push(chunk);
+        part.offset += chunk.length;
+        state.fsUploads.set(id, part);
+        return { handled: true, result: { upload: id, offset: part.offset } };
+      }
+      if (staged && staged.offset !== staged.total) throw new MockError("invalid_params", "incomplete upload");
+      if (upload) state.fsUploads.delete(upload);
+      const text = staged ? new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(staged.chunks, staged.total)) : String(params.text);
       const bytes = utf8Encode(text);
-      if (bytes.length > SHARED_CONSTANTS.fs_edit_max_bytes) throw new MockError("file_too_large", "file exceeds editable limit");
+      if (bytes.length > editLimit) throw new MockError("file_too_large", "file exceeds editable limit");
       const existing = state.fs.get(path);
       const baseVersion = params.base_version as string | null;
       if (baseVersion === null) {
@@ -410,6 +437,9 @@ export function dispatchExtendedOp(
       const path = String(params.path);
       if (isSecretPath(path)) throw new MockError("path_denied", "secret path is denied");
       const entry = state.fs.get(path);
+      if (entry?.git === "U" && entry.content && Buffer.byteLength(entry.content) > SHARED_CONSTANTS.fs_chunk_bytes) {
+        return { handled: true, result: { hunks: [], untracked_version: sha256Hex(utf8Encode(entry.content)) } };
+      }
       const hunks = entry?.diffLines ? [{ old_start: 1, old_lines: 3, new_start: 1, new_lines: entry.diffLines.length, lines: entry.diffLines }] : [];
       return { handled: true, result: { hunks } };
     }
