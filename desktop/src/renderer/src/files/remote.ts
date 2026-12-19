@@ -7,7 +7,7 @@ import { CoveError } from "../data/link";
 import type { IdGenerator } from "../data/session-actions";
 import { locationOf, type SessionFiles, sessionFiles, UnconfirmedWrite } from "../data/session-file";
 import { unscoped } from "../data/view";
-import { copyName, isHomeRelativeFor, linkedFile, parentOf, samePathFor, suffixPath, within } from "../shared";
+import { copyName, isHomeRelativeFor, isWindowsPlatform, linkedFile, parentOf, samePathFor, suffixPath, within } from "../shared";
 import { readWithSuffix } from "./link-lookup";
 import { type FileOpenProblem, type FileProblem, isDirty, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, setTree, useFiles } from "./panels";
 
@@ -352,7 +352,7 @@ class ActivePanel {
       this.#list(parentOf(path, platform) ?? this.ops.root);
       this.#git();
     } catch {
-      this.#problem("files.trashFailed");
+      this.#problem(isWindowsPlatform(platform) ? "files.recycleFailed" : "files.trashFailed");
     }
   }
 

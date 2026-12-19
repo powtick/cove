@@ -2,7 +2,7 @@ import { Check, ChevronRight, Copy, File, Folder, Lock, Trash2 } from "lucide-re
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
-import { changedFiles, DELAY, type Disk, type Entry, inHome, list, parentOf, pathComparisonKey, type Session, samePathFor, within } from "../shared";
+import { changedFiles, DELAY, type Disk, type Entry, inHome, isWindowsPlatform, list, parentOf, pathComparisonKey, type Session, samePathFor, within } from "../shared";
 import { ContextMenu, type MenuActions, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
@@ -151,7 +151,7 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
               <>
                 <MenuSeparator />
                 <MenuItem icon={Trash2} onClick={() => trashPath(id, menuRow.entry.path)}>
-                  {t("files.trash")}
+                  {t(isWindowsPlatform(platform) ? "files.recycle" : "files.trash")}
                 </MenuItem>
               </>
             )}

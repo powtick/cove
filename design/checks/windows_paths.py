@@ -48,6 +48,12 @@ async def windows_files_and_links(browser, base):
         assert changed == [WIN_RETRY, WIN_ADDED], changed
         await toggle.click()
 
+        # Windows calls its trash the Recycle Bin.
+        await by_attr(p.locator(TREE), "data-path", WIN_ADDED).click(button="right")
+        await p.get_by_role("menuitem", name="移到回收站").wait_for()
+        assert not await p.get_by_role("menuitem", name="移到废纸篓").count()
+        await p.keyboard.press("Escape")
+
         # 2. Markdown preview with Windows relative image (`docs\arch.png`) and relative link (`src\retry.ts:3`).
         await by_attr(p.locator(TREE), "data-path", WIN_README).click()
         md_view = p.locator(f"{PANEL} [data-file-view='markdown']")
