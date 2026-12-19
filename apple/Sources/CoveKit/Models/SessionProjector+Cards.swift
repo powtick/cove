@@ -5,7 +5,8 @@ extension SessionProjector {
     internal static func projectCard(
         _ interaction: Interaction,
         worktreePath: String?,
-        fallbackPlan: String?
+        fallbackPlan: String?,
+        capabilities: Capabilities? = nil
     ) -> PendingInteractionCard {
         let kind: PendingInteractionCard.Kind
         switch interaction.kind.normalized {
@@ -84,7 +85,8 @@ extension SessionProjector {
             options: options,
             questions: questions,
             fields: fields,
-            planMarkdown: interaction.subject?.plan ?? fallbackPlan
+            planMarkdown: interaction.subject?.plan ?? fallbackPlan,
+            skipsQuestions: capabilities?["interaction.question@1"]?["skip_questions"]?.boolValue == true
         )
     }
 

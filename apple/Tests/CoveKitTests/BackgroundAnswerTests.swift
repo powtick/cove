@@ -131,6 +131,30 @@ extension BackgroundTests {
             #expect(typed.answers == [Answer(question: "scope"), Answer(question: "note", text: "Keep the labels")])
         }
 
+        @Test func whereTheAgentTakesSkippedQuestionsOnlyTheAnsweredOnesAreSent() throws {
+            var snap = try example("question")
+            snap.interactions[0].questions?.append(Question(id: "note", text: "What should change?", mode: .text))
+            snap.capabilities["interaction.question@1"] = [
+                "multi_question": .bool(true), "skip_questions": .bool(true),
+            ]
+            func submit(_ drafts: [QuestionAnswerDraft]) throws -> RespondParams {
+                var work = SessionBackground(snapshot: snap)
+                let card = try #require(work.card)
+                #expect(card.skipsQuestions)
+                let sent = work.respond(to: card, with: .question(drafts), device: "phone", key: "skip")
+                return try #require(sent)
+            }
+
+            let picked = try submit([.init(questionID: "scope", optionIDs: ["cache"]), .init(questionID: "note")])
+            #expect(picked.action == .accept && picked.answers == [Answer(question: "scope", options: ["cache"])])
+            let typed = try submit([.init(questionID: "scope"), .init(questionID: "note", text: "Keep the labels")])
+            #expect(typed.action == .accept && typed.answers == [Answer(question: "note", text: "Keep the labels")])
+            let skipped = try submit([.init(questionID: "scope"), .init(questionID: "note")])
+            #expect(skipped.action == .decline && skipped.answers == nil)
+            snap.capabilities["interaction.question@1"] = ["multi_question": .bool(true)]
+            #expect(SessionBackground(snapshot: snap).card?.skipsQuestions == false)
+        }
+
         @Test func questionAndPlanUseTheSameSubmissionAndReceipt() throws {
             let snap = try example("question")
             var work = SessionBackground(snapshot: snap)

@@ -384,14 +384,17 @@ struct InteractionCardView: View {
                     Spacer()
                 }
 
-                secondaryButton("Skip") {
-                    if card.questions.count == 1 {
-                        dismissQuestions()
-                        return
+                // On one of several questions, Skip leaves it out; offered only where the agent takes that.
+                if card.questions.count == 1 || card.skipsQuestions {
+                    secondaryButton("Skip") {
+                        if card.questions.count == 1 {
+                            dismissQuestions()
+                            return
+                        }
+                        selectedOptionsByQuestion[q.id] = []
+                        customTextByQuestion[q.id] = ""
+                        advanceOrSubmitQuestion()
                     }
-                    selectedOptionsByQuestion[q.id] = []
-                    customTextByQuestion[q.id] = ""
-                    advanceOrSubmitQuestion()
                 }
 
                 let directSingle = card.questions.count == 1 && q.mode == .single && !q.options.isEmpty && !q.allowOther

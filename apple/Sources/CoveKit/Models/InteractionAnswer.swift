@@ -57,14 +57,14 @@ enum InteractionAnswerState: Sendable {
             request.reason = reason
             request.allowPersist = persist ? true : nil
         case .question(let drafts, let dismissed):
-            let skippedAll =
-                drafts.count > 1 && drafts.count == current.questions.count
-                && drafts.allSatisfy { $0.optionIDs.isEmpty && $0.text == nil }
+            let answered = drafts.filter { !$0.optionIDs.isEmpty || $0.text != nil }
+            let skippedAll = drafts.count > 1 && drafts.count == current.questions.count && answered.isEmpty
             if dismissed || skippedAll {
                 request.action = .decline
             } else {
                 request.action = .accept
-                request.answers = drafts.map {
+                // A skipped question is left out, as skipping it at the terminal does, where the agent allows it.
+                request.answers = (current.skipsQuestions ? answered : drafts).map {
                     Answer(question: $0.questionID, options: $0.optionIDs.isEmpty ? nil : $0.optionIDs, text: $0.text)
                 }
             }

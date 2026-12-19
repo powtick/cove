@@ -21,6 +21,10 @@ interface Answer {
 const UNANSWERED: Answer = { picked: [], text: "", skipped: false };
 const hasAnswer = (a: Answer) => a.picked.length > 0 || a.text.trim() !== "";
 
+/** “Skip”: × on a lone question; on one of several, leaving it out where the agent takes that (`card.skip`). */
+const skipOf = (card: Extract<Card, { kind: "question" }>, dismiss: () => void, leaveOut: () => void): (() => void) | undefined =>
+  card.questions.length === 1 ? dismiss : card.skip === true ? leaveOut : undefined;
+
 /**
  * One question at a time. A single choice picks and moves on (on the last question it submits; a
  * lone single-choice question answers on the click); a multiple choice ticks, then “Next”.
@@ -98,6 +102,7 @@ export function QuestionCard({ card, done }: { card: Extract<Card, { kind: "ques
   };
   const several = questions.length > 1;
   const dismiss = () => done("decline", t("card.notAnswered"), "running", undefined, { kind: "question", action: "decline" });
+  const skip = skipOf(card, dismiss, () => advance({ ...UNANSWERED, skipped: true }));
   const end = (
     <>
       {several && (
@@ -140,7 +145,7 @@ export function QuestionCard({ card, done }: { card: Extract<Card, { kind: "ques
         secret={q.secret === true}
         box={writable}
       >
-        <Button onClick={several ? () => advance({ ...UNANSWERED, skipped: true }) : dismiss}>{t("detail.skip")}</Button>
+        {skip && <Button onClick={skip}>{t("detail.skip")}</Button>}
         {(writable || !direct) && (
           <Button primary disabled={!hasAnswer(a)} onClick={next}>
             {last ? t("detail.submit") : t("detail.next")}

@@ -112,7 +112,9 @@ public enum SessionProjector {
         })
         let pendingCard = pendingInteraction.map {
             let plan = latestPlanText(for: $0, in: snapshot?.items ?? [], index: index)
-            return projectCard($0, worktreePath: header.worktreePath, fallbackPlan: plan)
+            return projectCard(
+                $0, worktreePath: header.worktreePath, fallbackPlan: plan,
+                capabilities: background?.snapshot.capabilities ?? snapshot?.session.capabilities)
         }
 
         let sendingMessages = projectSendingMessages(

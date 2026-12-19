@@ -231,7 +231,8 @@ public struct SessionBackground: Sendable {
     public var card: PendingInteractionCard? {
         guard let pending else { return nil }
         let plan = SessionProjector.latestPlanText(for: pending, in: snapshot.items, index: index)
-        return SessionProjector.projectCard(pending, worktreePath: nil, fallbackPlan: plan)
+        return SessionProjector.projectCard(
+            pending, worktreePath: nil, fallbackPlan: plan, capabilities: snapshot.capabilities)
     }
 
     public init(snapshot: BackgroundSnapshot) {

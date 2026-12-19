@@ -10,6 +10,11 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Skip some questions of a question card and answer the others, in Claude Code and Antigravity
+  sessions. The agent gets the skipped questions unanswered, as when they are skipped at its terminal.
+
 ### Changed
 
 - The bridge is verified against agy 1.6.0. To-do updates are now recorded; sub-agents can no longer
@@ -18,6 +23,14 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
   reasoning picker applies the chosen level to the session with Enter.
 - The bridge is verified against Claude Code 2.1.353. Its first-run folder prompt now reads "Trust this
   folder?" and is recognized as before; new bookkeeping record lines and fields are ignored.
+
+### Fixed
+
+- × on an Antigravity question card with several questions now dismisses all of them; before, it
+  skipped only the first and the card stayed.
+- A Claude Code question card with several questions can be answered from the app after the agent
+  stopped waiting for a remote answer; the summary before submitting was not recognized.
+- A question skipped at the Antigravity terminal is no longer shown as the answer "User Skipped".
 
 ### Removed
 
