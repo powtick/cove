@@ -10,6 +10,12 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- On iPhone and iPad, a finished turn ends with a row of icons right under the reply: Copy Reply,
+  Rewind to Here and Fork from Here. Your messages no longer have a long-press menu or show their
+  time; hold one to select its text.
+
 ### Fixed
 
 - On iPhone, opening or closing steps or thinking no longer makes the conversation and the

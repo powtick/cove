@@ -8,7 +8,7 @@ struct ChatTurnView: View {
     /// Set while this running turn sits between two steps of its last process group: its line says so instead of the
     /// Working row (`ProcessGroupRow.betweenSteps`).
     var betweenSteps: String?
-    /// Rewind and fork as the long-press menu offers them right now (nil when not offered).
+    /// Rewind and fork as the row under the finished turn offers them right now (nil when not offered).
     let onRewind: (() -> Void)?
     let onFork: (() -> Void)?
     @Binding var expandedTurns: Set<String>
@@ -157,10 +157,11 @@ struct ChatTurnView: View {
 
             if !live {
                 let markdown = turn.replyMarkdown
-                if !markdown.isEmpty {
-                    CopyButton(text: markdown, copied: $replyCopied, label: "Copy reply")
-                        // Align the icon with the reply’s left edge while keeping its full hit area.
-                        .padding(.leading, -CoveTheme.Space.s1Half)
+                // Rewind and fork start from your message, so they come with turns that have its bubble.
+                let rewind = startsWithBubble ? onRewind : nil
+                let fork = startsWithBubble ? onFork : nil
+                if !markdown.isEmpty || rewind != nil || fork != nil {
+                    TurnActionsRow(markdown: markdown, copied: $replyCopied, onRewind: rewind, onFork: fork)
                 }
             }
         }
@@ -291,14 +292,21 @@ struct ChatTurnView: View {
                     text: text,
                     attachments: attachments,
                     deviceLabel: senderLabel(origin),
-                    clock: clock,
-                    onRewind: onRewind,
-                    onFork: onFork,
                     onOpenAttachment: onOpenAttachment
                 )
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+
+    /// The turn opens with a message drawn as a bubble (`userMessageView`): any origin but another agent's.
+    private var startsWithBubble: Bool {
+        for item in turn.items {
+            guard case .userMessage(_, _, let origin, _, _) = item else { continue }
+            if case .agent = origin { return false }
+            return true
+        }
+        return false
     }
 
     /// Who sent it, when it is not you on this device (components §6).

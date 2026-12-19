@@ -9,14 +9,11 @@ struct UserBubbleView: View {
     let attachments: [TimelineAttachment]
     /// The other device it was sent from, or nil when it was this one.
     var deviceLabel: String?
-    var clock = ""
     var failure: SessionFailure?
     /// Resend is offered only while the session can send.
     var canResend = false
     var onResend: (() -> Void)?
     var onDelete: (() -> Void)?
-    var onRewind: (() -> Void)?
-    var onFork: (() -> Void)?
     let onOpenAttachment: (TimelineAttachment) -> Void
 
     var body: some View {
@@ -40,7 +37,7 @@ struct UserBubbleView: View {
             if let failure {
                 SendFailureRow(failure: failure, onResend: canResend ? onResend : nil)
                     // motion: Error appearing
-                    .contextMenu { menu }.transition(.opacity)
+                    .contextMenu { deleteMenu }.transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -48,42 +45,27 @@ struct UserBubbleView: View {
         .errorMotion(failure != nil)
     }
 
-    private var bubble: some View {
-        Text(text)
+    /// components §6 “Actions on your message”: a sent message's text is held to select it in place, and its
+    /// rewind and fork sit below the turn. An unsent one is held for Delete.
+    @ViewBuilder private var bubble: some View {
+        let body = Text(text)
             .font(CoveTheme.Typography.chat)
             .foregroundStyle(CoveTheme.Colors.prose)
             .padding(.horizontal, CoveTheme.Space.s2)
             .padding(.vertical, CoveTheme.Space.s1)
             .background(CoveTheme.Colors.fill2, in: RoundedRectangle(cornerRadius: CoveTheme.Radius.bubble))
-            .contextMenu { menu }
+        if failure == nil {
+            body.textSelection(.enabled)
+        } else {
+            body.contextMenu { deleteMenu }
+        }
     }
 
     @ViewBuilder
-    private var menu: some View {
-        if failure != nil {
-            if let onDelete {
-                Button(role: .destructive, action: onDelete) {
-                    Label("Delete", systemImage: "trash")
-                }
-            }
-        } else {
-            if !clock.isEmpty {
-                Text(verbatim: clock)
-            }
-            Button {
-                UIPasteboard.general.string = text
-            } label: {
-                Label("Copy", systemImage: "doc.on.doc")
-            }
-            if let onRewind {
-                Button(action: onRewind) {
-                    Label("Rewind to Here", systemImage: "arrow.uturn.backward")
-                }
-            }
-            if let onFork {
-                Button(action: onFork) {
-                    Label("Fork from Here", systemImage: "arrow.triangle.branch")
-                }
+    private var deleteMenu: some View {
+        if let onDelete {
+            Button(role: .destructive, action: onDelete) {
+                Label("Delete", systemImage: "trash")
             }
         }
     }
