@@ -58,4 +58,23 @@ public enum TimelineScrollRule {
         if isPastTop { return .clamp(y: 0) }
         return sideways ? .clamp(y: min(max(visibleTop, 0), maxTop)) : .none
     }
+
+    /// Whether a view following the end lands on it again: the end (`maxTop`, the visible top that shows it) moved
+    /// while the view was on it or past it, and left it short. The size-change anchor holds only the end a lazy stack
+    /// estimated, and rows laid out there move the end on without the view. A scroll that moves only the view (the
+    /// status bar, VoiceOver), or an end that moves under a view already short of it, is left alone.
+    public static func landsOnTheEnd(
+        previousTop: CGFloat,
+        previousMaxTop: CGFloat,
+        top: CGFloat,
+        maxTop: CGFloat,
+        followsLatest: Bool,
+        tolerance: CGFloat = defaultTolerance
+    ) -> Bool {
+        guard followsLatest, previousTop.isFinite, previousMaxTop.isFinite, top.isFinite, maxTop.isFinite else {
+            return false
+        }
+        let tol = max(0, tolerance)
+        return maxTop != previousMaxTop && previousTop >= previousMaxTop - tol && top < maxTop - tol
+    }
 }
