@@ -140,6 +140,9 @@ const respond: NonNullable<InputFactories["respond"]> = (_ctx, request) => {
       if (!option) return refuse("unexpected", `no option ${request.option}`);
       return answerPermission(interaction, option.id, request.allow_persist === true);
     case "question":
+      if (request.action === "decline" || request.action === "cancel") {
+        return refuse("capability_missing", "Escape interrupts the whole turn. Dismiss this question at the terminal.");
+      }
       return answerQuestions(interaction, request.answers ?? []);
     case "plan_approval": {
       if (!option) return refuse("unexpected", `no option ${request.option}`);

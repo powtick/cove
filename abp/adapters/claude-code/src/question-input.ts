@@ -1,4 +1,4 @@
-/** AskUserQuestion after the held hook closes. Only the current tab is on screen. */
+/** AskUserQuestion on screen. Only the current tab is visible. */
 import {
   type Action,
   dialogStillShown,
@@ -48,7 +48,7 @@ function samePrompt(lines: readonly string[], q: Question): boolean {
 
 /** Match the complete visible choice set by label. Never use a card index as a key. */
 function matches(picker: Picker, lines: string[], q: Question, editing?: string): boolean {
-  const { headerAt, footer, options, writeIns } = picker;
+  const { footer, options, writeIns, promptLines } = picker;
   const offered = q.options ?? [];
   if (!offered.length || writeIns.length > 1 || lines.slice(footer + 1).some((line) => line.trim())) return false;
   if (q.mode !== picker.dialog.questions?.[0]?.mode) return false;
@@ -56,7 +56,7 @@ function matches(picker: Picker, lines: string[], q: Question, editing?: string)
   const choices = options.filter((row) => row.number !== editing && !writeIns.includes(row) && row.label !== "Chat about this");
   if (choices.length !== offered.length || new Set(choices.map((row) => optionId(row.label))).size !== offered.length) return false;
   if (!choices.every((row) => (row.checked !== undefined) === (q.mode === "multi") && offered.some((o) => o.id === optionId(row.label) && o.label === row.label))) return false;
-  return samePrompt(lines.slice(headerAt + 1, options[0]!.row), q);
+  return samePrompt(promptLines, q);
 }
 
 /** Check the summary on the Submit tab. Some versions show no picker footer here. */
@@ -87,14 +87,14 @@ function reviewKey(lines: ScreenLine[], questions: Question[], answers: readonly
   return submit;
 }
 
+/** Dismiss the entire set from its current tab, without navigating or entering any answers. */
+export function declineQuestions(ctx: InputContext, interaction: Interaction): InputStrategy {
+  return usePicker(ctx, interaction, null);
+}
+
 export function answerQuestions(ctx: InputContext, interaction: Interaction, answers: readonly Answer[]): InputStrategy {
   const questions = interaction.questions ?? [];
   if (!questions.length || questions.length !== answers.length) return refuse("unexpected", "the screen needs an answer for each question");
-  const prompts = new Set(questions.map((q) => flat(q.text)));
-  if (prompts.size !== questions.length) return refuse("unexpected", "more than one question asks the same prompt");
-  if (ctx.interactions.some((i) => i.kind === "question" && i.id !== interaction.id && i.questions?.some((other) => prompts.has(flat(other.text))))) {
-    return refuse("unexpected", "more than one interaction asks the same question");
-  }
   for (const q of questions) {
     const answer = answers.find((a) => a.question === q.id);
     const chosen = answer?.options ?? [];
@@ -105,6 +105,17 @@ export function answerQuestions(ctx: InputContext, interaction: Interaction, ans
     } else if (!chosen.length || new Set(chosen).size !== chosen.length || (q.mode === "single" && chosen.length !== 1) || chosen.some((id) => !q.options!.some((o) => o.id === id))) {
       return refuse("unexpected", "choose from the options of this question");
     }
+  }
+  return usePicker(ctx, interaction, answers);
+}
+
+/** Both actions must identify the same live question before the first key. */
+function usePicker(ctx: InputContext, interaction: Interaction, answers: readonly Answer[] | null): InputStrategy {
+  const questions = interaction.questions ?? [];
+  const prompts = new Set(questions.map((q) => flat(q.text)));
+  if (!questions.length || prompts.size !== questions.length) return refuse(answers ? "unexpected" : "dialog_gone", "the picker needs distinct questions");
+  if (ctx.interactions.some((i) => i.kind === "question" && i.id !== interaction.id && i.questions?.some((other) => prompts.has(flat(other.text))))) {
+    return refuse(answers ? "unexpected" : "dialog_gone", "more than one interaction asks the same question");
   }
 
   // A user may have navigated to a later tab before asking the client to answer.
@@ -139,6 +150,7 @@ export function answerQuestions(ctx: InputContext, interaction: Interaction, ans
     const picker = questionPicker(lines);
     if (obs.screen_state.dialog && (!picker || obs.screen_state.dialog.rule !== picker.dialog.rule || !dialogStillShown(obs, picker.dialog.id))) return gone();
     if (!q) {
+      if (!answers) return gone();
       const submit = reviewKey(lines, questions, answers);
       if (!submit) return gone();
       submitted = true;
@@ -153,17 +165,26 @@ export function answerQuestions(ctx: InputContext, interaction: Interaction, ans
     const canSwitch = legacy || /←\/→ to switch/i.test(lines[footer]!.text);
     if (visited.has(picker.dialog.id)) return abort("unexpected", "the question returned to an earlier selection");
     visited.add(picker.dialog.id);
+    let active = q;
     if (tabs) {
       if (!canSwitch) return gone();
       if (!tabsMatch(header, questions, q.header ?? "")) {
         const later = questions.slice(1).find((next) => tabsMatch(header, questions, next.header ?? ""));
-        if (started || !later || !matches(picker, obs.screen.lines, later) || writeIns.some((o) => o.selected)) return gone();
-        return write(keys("left"));
+        if (started || !later) return gone();
+        active = later;
       }
     } else if (canSwitch || /^\s*Ask\s{2,}/.test(header.text)) {
       return abort("dialog_gone", "the screen shows more questions than this card covers");
     } else if (q.header && picker.dialog.title !== q.header) return gone();
-    if (!matches(picker, obs.screen.lines, q, field)) return gone();
+    if (!matches(picker, obs.screen.lines, active, field)) return gone();
+    if (!answers) {
+      if (writeIns.some((o) => o.selected || o.checked)) return abort("input_draft", "the question has a local write-in");
+      if (!/esc to cancel\s*$/i.test(lines[footer]!.text)) return gone();
+      if (active.mode === "single" && options.filter((o) => o.selected).length !== 1) return gone();
+      submitted = true;
+      return write(keys("escape"));
+    }
+    if (active !== q) return writeIns.some((o) => o.selected) ? gone() : write(keys("left"));
     started = true;
     const answer = answers.find((a) => a.question === q.id)!;
     const finish = (key: string): Step => {

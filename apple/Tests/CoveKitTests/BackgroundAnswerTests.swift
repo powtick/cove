@@ -93,6 +93,44 @@ extension BackgroundTests {
             #expect(work.isResponding && work.card == next)
         }
 
+        @Test func dismissingAQuestionDeclinesTheCurrentOccurrenceOnceWithoutAnswers() throws {
+            var work = SessionBackground(snapshot: try example("question"))
+            let card = try #require(work.card)
+            let dismiss = InteractionAnswer.question([], dismissed: true)
+            let sent = work.respond(to: card, with: dismiss, device: "phone", key: "dismiss")
+            let request = try #require(sent)
+            #expect(request.session == "s01" && request.interaction == "ask-question" && request.occurrence == "run-2")
+            #expect(request.action == .decline && request.answers == nil)
+            #expect(request.ext?["_cove"]?["device"] == .string("phone"))
+            #expect(work.respond(to: card, with: dismiss, device: "phone", key: "again") == nil)
+            #expect(work.card == card && work.isResponding)
+            work.finishAnswer(request)
+            #expect(work.card == nil && !work.isResponding)
+        }
+
+        @Test func skippingEveryQuestionDeclinesTheSetButKeepsPartialAnswers() throws {
+            var snap = try example("question")
+            snap.interactions[0].questions?.append(Question(id: "note", text: "What should change?", mode: .text))
+            func submit(_ drafts: [QuestionAnswerDraft]) throws -> RespondParams {
+                var work = SessionBackground(snapshot: snap)
+                let card = try #require(work.card)
+                #expect(card.questions.map(\.id) == ["scope", "note"])
+                let sent = work.respond(to: card, with: .question(drafts), device: "phone", key: "skip")
+                return try #require(sent)
+            }
+
+            let scope = QuestionAnswerDraft(questionID: "scope")
+            let note = QuestionAnswerDraft(questionID: "note")
+            let skipped = try submit([scope, note])
+            #expect(skipped.action == .decline && skipped.answers == nil)
+            let picked = try submit([.init(questionID: "scope", optionIDs: ["cache"]), note])
+            #expect(picked.action == .accept)
+            #expect(picked.answers == [Answer(question: "scope", options: ["cache"]), Answer(question: "note")])
+            let typed = try submit([scope, .init(questionID: "note", text: "Keep the labels")])
+            #expect(typed.action == .accept)
+            #expect(typed.answers == [Answer(question: "scope"), Answer(question: "note", text: "Keep the labels")])
+        }
+
         @Test func questionAndPlanUseTheSameSubmissionAndReceipt() throws {
             let snap = try example("question")
             var work = SessionBackground(snapshot: snap)

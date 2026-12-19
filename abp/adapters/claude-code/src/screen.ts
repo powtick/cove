@@ -26,8 +26,8 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { EFFORT_ALTERNATION } from "./records.js";
 
-/** Version of the screen rules (Claude Code 2.1.x). 5: the 2.1.353 trust dialog prompt. */
-export const SCREEN_RULES = "5";
+/** Version of the screen rules (Claude Code 2.1.x). 6: quoted, wrapped Ask prompts and the 2.1.353 trust dialog prompt. */
+export const SCREEN_RULES = "6";
 
 /** The marks the line above the input box puts before the effort (`◐ medium · /effort`). */
 const EFFORT_MARK = "[○◐●◉◈]";
@@ -184,11 +184,12 @@ export function questionPicker(lines: readonly ScreenLine[], texts = lines.map((
   const writeIns = options.filter((o) => /^Type something(?: else)?\.?$/.test(o.label));
   const choices = options.filter((o) => !writeIns.includes(o) && o.label !== "Chat about this" && o.label !== "Submit");
   const multi = options.some((o) => o.checked !== undefined);
-  const text =
-    texts
-      .slice(headerAt + 1, options[0]?.row ?? footer)
-      .map((t) => t.trim())
-      .find((t) => t !== "") ?? "";
+  // Keep the wrap boundaries for comparison with the original hook text.
+  const promptLines = texts
+    .slice(headerAt + 1, options[0]?.row ?? footer)
+    .map((line) => line.replace(/^\s*│(?: |$)/, "").trim())
+    .filter(Boolean);
+  const text = promptLines.join(" ");
   const header = questionHeader(lines[headerAt]!);
   const question: Question = {
     id: "q1",
@@ -210,7 +211,7 @@ export function questionPicker(lines: readonly ScreenLine[], texts = lines.map((
     questions: [question],
     ...(selected ? { selected: optionId(selected.label) } : {}),
   };
-  return { dialog, headerAt, footer, options, writeIns };
+  return { dialog, headerAt, footer, options, writeIns, promptLines };
 }
 
 /** Finds the dialog on a screen, if one is there. */

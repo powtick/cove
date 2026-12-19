@@ -1,3 +1,5 @@
 # @agent-bridge/adapter-echo
 
 Echo is a scripted fake agent for tests and the dev tool, written only against the adapter contract. Its `terminal` form uses every part of it: hooks (with `PermissionRequest` held for remote answers), install and uninstall plans and launch arguments, session record files and its history for `bridge.import@1`, OSC 7501, a screen parser for dialogs and the input box, step machines built from the shared helpers, and declarations for most session capabilities. Its decoder (`echoDecoder`) turns echo's hooks and record lines into turns, items, interactions, settings, commands and actions. Version `1.0.0` is tested. The capability suites run on it through `echoScript` in `@agent-bridge/conformance`, `bun run dev echo` runs it with a fake program, and `tools/fixtures/echo.ts` writes its synthetic fixtures in [`fixtures/echo/`](../../fixtures/echo/). It is never published and never registered in a product.
+
+For a question, Echo writes `answer` followed by the JSON array of answers, or by `decline` or `cancel` to dismiss the entire set.

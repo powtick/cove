@@ -5,8 +5,11 @@ import Foundation
 public enum TimelineScrollRule {
     public enum Action: Equatable, Sendable {
         case none
+        /// To the content's bottom edge, which the scroll view finds from the rows it lays out there: a lazy stack's
+        /// height is an estimate, and a point at its estimated end can show nothing.
         case scrollToBottom
-        /// Put the visible top in content coordinates (`contentOffsetY + topInset`) at `y`, the leading edge at 0.
+        /// Put the visible top in content coordinates (`contentOffsetY + topInset`) at `y`, the leading edge at 0:
+        /// the content's top, or where the view already is.
         case clamp(y: CGFloat)
     }
 
@@ -14,9 +17,11 @@ public enum TimelineScrollRule {
     public static let defaultTolerance: CGFloat = 2
 
     /// Returns a recovery action while the user is not dragging and no reading-position or receipt target is being
-    /// restored: when the visible range does not overlap `[0, contentHeight]` at all, when content that fits the
-    /// viewport is anywhere but at its top, or when the content sits sideways (`contentOffsetX + leadingInset`, as
-    /// `contentOffsetY + topInset` vertically; the conversation never scrolls sideways, only blocks inside it do).
+    /// restored: when the view rests past the content's end or above its top, wholly or partly (a scroll view never
+    /// rests there itself; a lazy stack's estimates that shrink under the view leave it there, showing nothing),
+    /// back to that edge, or to the end while following it; when content that fits the viewport is anywhere but at
+    /// its top; or when the content sits sideways (`contentOffsetX + leadingInset`, as `contentOffsetY + topInset`
+    /// vertically; the conversation never scrolls sideways, only blocks inside it do).
     public static func recoveryAction(
         contentOffsetX: CGFloat = 0,
         leadingInset: CGFloat = 0,
@@ -39,7 +44,6 @@ public enum TimelineScrollRule {
 
         let tol = max(0, tolerance)
         let visibleTop = contentOffsetY + topInset
-        let visibleBottom = visibleTop + viewportHeight
         let maxTop = max(0, contentHeight - viewportHeight)
         let sideways = abs(contentOffsetX + leadingInset) > tol
 
@@ -48,11 +52,10 @@ public enum TimelineScrollRule {
             return abs(visibleTop) > tol || sideways ? .clamp(y: 0) : .none
         }
 
-        let isPastBottom = visibleTop >= contentHeight - tol && visibleTop > maxTop + tol
-        let isPastTop = visibleBottom <= tol && visibleTop < -tol
-        if isPastBottom || isPastTop {
-            return followsLatest ? .scrollToBottom : .clamp(y: min(max(visibleTop, 0), maxTop))
-        }
+        let isPastBottom = visibleTop > maxTop + tol
+        let isPastTop = visibleTop < -tol
+        if isPastBottom || (isPastTop && followsLatest) { return .scrollToBottom }
+        if isPastTop { return .clamp(y: 0) }
         return sideways ? .clamp(y: min(max(visibleTop, 0), maxTop)) : .none
     }
 }

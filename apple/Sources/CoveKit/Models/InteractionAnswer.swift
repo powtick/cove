@@ -57,13 +57,17 @@ enum InteractionAnswerState: Sendable {
             request.reason = reason
             request.allowPersist = persist ? true : nil
         case .question(let drafts, let dismissed):
-            request.action = dismissed ? .cancel : .accept
-            request.answers =
-                dismissed
-                ? nil
-                : drafts.map {
+            let skippedAll =
+                drafts.count > 1 && drafts.count == current.questions.count
+                && drafts.allSatisfy { $0.optionIDs.isEmpty && $0.text == nil }
+            if dismissed || skippedAll {
+                request.action = .decline
+            } else {
+                request.action = .accept
+                request.answers = drafts.map {
                     Answer(question: $0.questionID, options: $0.optionIDs.isEmpty ? nil : $0.optionIDs, text: $0.text)
                 }
+            }
         case .form(let values, let declined):
             request.action = declined ? .decline : .accept
             request.values = declined ? nil : Self.encode(values, for: current)

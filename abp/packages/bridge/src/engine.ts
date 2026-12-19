@@ -5397,6 +5397,10 @@ export class BridgeEngine {
   #validateAnswer(interaction: Interaction, params: CommandParams<"interaction/respond">): void {
     const kind = interaction.kind;
     if (kind === "question") {
+      if (params.action === "decline" || params.action === "cancel") {
+        if (params.answers !== undefined) throw invalidParams("omit answers when declining or cancelling a question");
+        return;
+      }
       const questions = interaction.questions ?? [];
       const answers = params.answers ?? [];
       if (answers.length !== questions.length || new Set(answers.map((a) => a.question)).size !== answers.length) throw invalidParams("answer every question exactly once");
@@ -5482,21 +5486,19 @@ export class BridgeEngine {
     const outcome: Resolution["outcome"] =
       edited !== undefined
         ? "allowed"
-        : interaction.kind === "question"
-          ? "answered"
-          : interaction.kind === "form"
-            ? params.action === "decline"
+        : interaction.kind === "question" || interaction.kind === "form"
+          ? params.action === "decline"
+            ? "denied"
+            : params.action === "cancel"
+              ? "cancelled"
+              : "answered"
+          : option?.kind.startsWith("allow")
+            ? "allowed"
+            : option?.kind.startsWith("deny")
               ? "denied"
-              : params.action === "cancel"
+              : option?.kind === "cancel"
                 ? "cancelled"
-                : "answered"
-            : option?.kind.startsWith("allow")
-              ? "allowed"
-              : option?.kind.startsWith("deny")
-                ? "denied"
-                : option?.kind === "cancel"
-                  ? "cancelled"
-                  : "answered";
+                : "answered";
     const resolution: Resolution = {
       outcome,
       ...(params.option === undefined ? {} : { option: params.option }),

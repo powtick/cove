@@ -403,6 +403,17 @@ async def kinds(browser, base):
             await receive(p, {"type": "answer", "key": answers[0]["idempotency_key"]})
             assert not await p.locator(".ask-card").count()
 
+    for name in ["跳过", "不回答"]:
+        async with sample(browser, base, extra="&card=question") as p:
+            await click(p, '[data-agent-card="review"]')
+            await p.locator(PANEL + " .ask-card").get_by_role("button", name=name, exact=True).click()
+            await still(p)
+            sent = await commands(p, "interaction/respond")
+            assert len(sent) == 1 and "answers" not in sent[0], sent
+            assert [sent[0][k] for k in ("session", "interaction", "occurrence", "choice")] == ["s01", "ask-question", "run-2", "decline"], sent
+            await receive(p, {"type": "answer", "key": sent[0]["idempotency_key"]})
+            assert not await p.locator(".ask-card").count()
+
 
 async def notifications(browser, base):
     async with sample(browser, base, extra="&card=form") as p:

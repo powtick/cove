@@ -42,6 +42,8 @@
     "interaction.permission@1: answered at the terminal first: resolved by the terminal, the held hook gets no decision, a late client answer is already_resolved",
     "interaction.release@1: released interactions can only be answered at the terminal and the held hook is let go",
     "interaction.question@1: one answer per question, options from the question; the answer is typed",
+    "interaction.question@1: decline settles the whole question without answers",
+    "interaction.question@1: cancel settles the whole question without answers",
     "interaction.question@1: a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only",
     "interaction.plan_approval@1: a plan to approve shows its text; an option that requires_text needs a reason; the first answer wins and is typed as keys",
     "interaction.dialog@1: a dialog on the screen is an interaction answered by option: persisting options need allow_persist, the first answer wins and is typed as keys",

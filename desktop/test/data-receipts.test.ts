@@ -105,6 +105,20 @@ describe("a card answered leaves its receipt in the turn it came in (components 
     expect(receipts(h.view()).map((r) => r.what)).toEqual([{ kind: "changesRequested" }]);
   });
 
+  test("declining or cancelling a question leaves one Not answered receipt and preserves system withdrawals", async () => {
+    const h = await setup();
+    const { card } = await h.open(S.question);
+    if (!card) throw new Error("no question");
+    const snap = h.snapshot();
+    await h.answer(S.question, card, { kind: "question", action: "decline" });
+    expect(h.view().card).toBeUndefined();
+    expect(receipts(h.view()).map((r) => r.what)).toEqual([{ kind: "notAnswered" }]);
+    const cancelled = (extra: Partial<NonNullable<Interaction["resolution"]>>) => receipts(h.view(settled(snap, { outcome: "cancelled", by: { route: "client" }, ...extra })))[0]?.what;
+    expect(cancelled({})).toEqual({ kind: "notAnswered" });
+    expect(cancelled({ default: true })).toEqual({ kind: "cancelled" });
+    expect(cancelled({ cancel_reason: "interrupted" })).toEqual({ kind: "cancelled", reason: "interrupted" });
+  });
+
   test("a form filled in names the form; declined it is a refusal", async () => {
     const h = await setup();
     const form = await h.open(S.form);

@@ -493,6 +493,15 @@ describe("answers", () => {
     expect(run(input.respond!(ctx(), { interaction: perm, option: deny.id, reason: "not now" }), [screen("permission"), screen("permission")]).done).toEqual(["keys:escape"]);
   });
 
+  test.each(["decline", "cancel"] as const)("%s cannot use a question's turn interrupt as a dismissal", (action) => {
+    const shown = screen("question");
+    const card = interaction("question", [], { questions: parseScreen(shown).dialog!.questions! });
+    expect(input.respond!(ctx(), { interaction: card, action }).step(obs(shown))).toMatchObject({
+      type: "abort",
+      abort: { reason: "capability_missing", message: expect.stringContaining("interrupt") },
+    });
+  });
+
   test("a question: the option's row and Enter; free text as the last option's notes", () => {
     const q = interaction("question", [], {
       questions: [

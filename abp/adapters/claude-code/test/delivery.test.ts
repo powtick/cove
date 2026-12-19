@@ -49,7 +49,7 @@ async function workingSession(version: string) {
 }
 
 test("send_now delivers a framed steer three and a half minutes after enqueue without pausing the queue", async () => {
-  const { world, client, session, path, hook } = await workingSession("2.1.348");
+  const { world, client, session, path, hook } = await workingSession("2.1.353");
   const text = '<atrium from="phone">Include the final result.</atrium>';
   const input = { session, input_id: "note", parts: [{ type: "text" as const, text }] };
   expect(await client.call("session/prompt", input)).toMatchObject({ state: "queued" });

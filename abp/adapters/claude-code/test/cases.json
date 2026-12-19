@@ -47,6 +47,8 @@
     "interaction.release@1: released interactions can only be answered at the terminal and the held hook is let go",
     "interaction.edit_input@1: approving with edited parameters answers the hook with them and marks the resolution edited",
     "interaction.question@1: one answer per question, options from the question; the answer is typed",
+    "interaction.question@1: decline settles the whole question without answers",
+    "interaction.question@1: cancel settles the whole question without answers",
     "interaction.question@1: after the question hook expires a client can still answer the new occurrence on screen",
     "interaction.question@1: a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only",
     "interaction.form@1: form values must fit their fields",
