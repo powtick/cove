@@ -19,6 +19,11 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - The bridge is verified against Claude Code 2.1.353. Its first-run folder prompt now reads "Trust this
   folder?" and is recognized as before; new bookkeeping record lines and fields are ignored.
 
+### Removed
+
+- On iPhone and iPad, the Copy Reply button under each finished turn. Hold a reply for Copy, or
+  Select Text to select across its paragraphs.
+
 ## [0.1.10] - 2026-12-19
 
 ### Added

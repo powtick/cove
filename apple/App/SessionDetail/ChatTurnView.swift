@@ -28,7 +28,6 @@ struct ChatTurnView: View {
     var onReopenAsync: ((String) -> Void)?
 
     @State private var stepCache = StepCache()
-    @State private var replyCopied = false
 
     /// Expanding steps, scrolling and adjusting the composer leave the underlying turn unchanged.
     @MainActor private final class StepCache {
@@ -151,13 +150,6 @@ struct ChatTurnView: View {
                 Text("Couldn't confirm the interruption")
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
-            }
-
-            // Once the turn has ended, “Copy reply” under it, always there on a phone (desktop shows it on hover).
-            if !live, !reply.markdown.isEmpty {
-                CopyButton(text: reply.markdown, copied: $replyCopied, label: "Copy reply")
-                    // The icon, not its 44 pt hit area, lines up with the reply's left edge.
-                    .padding(.leading, -CoveTheme.Space.s1Half)
             }
         }
     }

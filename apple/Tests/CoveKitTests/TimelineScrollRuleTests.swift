@@ -327,6 +327,27 @@ struct TimelineScrollRuleTests {
         )
     }
 
+    /// Rows laid out at the end move it on while the size-change anchor holds the estimated one: a following view
+    /// on the end, or past it, lands on the new end.
+    @Test func aFollowingViewLandsOnAnEndThatMovedOnWithoutIt() {
+        func lands(from previous: (CGFloat, CGFloat), to now: (CGFloat, CGFloat), follows: Bool = true) -> Bool {
+            TimelineScrollRule.landsOnTheEnd(
+                previousTop: previous.0, previousMaxTop: previous.1, top: now.0, maxTop: now.1, followsLatest: follows)
+        }
+        #expect(lands(from: (20_987, 20_987), to: (20_987, 21_310)))
+        #expect(lands(from: (21_887, 21_243), to: (20_481, 20_987)))
+        #expect(lands(from: (0, 0), to: (0, 340)))
+        // The anchor kept the view on the end, or the view is still within the tolerance of it.
+        #expect(!lands(from: (20_987, 20_987), to: (21_310, 21_310)))
+        #expect(!lands(from: (20_987, 20_987), to: (20_987, 20_988)))
+        // Only the view moved: the status bar or VoiceOver took it up.
+        #expect(!lands(from: (20_987, 20_987), to: (0, 20_987)))
+        // Reading, or already short of the end before it moved.
+        #expect(!lands(from: (20_987, 20_987), to: (20_987, 21_310), follows: false))
+        #expect(!lands(from: (12_000, 20_987), to: (12_000, 21_310)))
+        #expect(!lands(from: (.nan, 20_987), to: (20_987, 21_310)))
+    }
+
     @Test func draggingReturnsNoAction() {
         #expect(
             TimelineScrollRule.recoveryAction(

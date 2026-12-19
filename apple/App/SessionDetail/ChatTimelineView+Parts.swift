@@ -1,6 +1,14 @@
 import CoveKit
 import SwiftUI
 
+struct PrepareStepToggle: Sendable {
+    var perform: @MainActor @Sendable (Bool) -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var prepareStepToggle = PrepareStepToggle { _ in }
+}
+
 extension ChatTimelineView {
     var liveTurnID: String? {
         TimelineTurn.liveID(in: model.turns, isWorking: model.header.isWorking)
@@ -172,14 +180,14 @@ final class TimelineScrollState {
     var didRecoverBlankViewport = false
     var clampedTop: CGFloat?
     var pendingRecovery: PendingRecovery?
-    var initialLandingTask: Task<Void, Never>?
+    var landingTask: Task<Void, Never>?
     var recoveryTask: Task<Void, Never>?
     var afterLayoutTask: Task<Void, Never>?
     var targetDeadline: Task<Void, Never>?
 
-    func cancelInitialLanding() {
-        initialLandingTask?.cancel()
-        initialLandingTask = nil
+    func cancelLanding() {
+        landingTask?.cancel()
+        landingTask = nil
     }
 
     func cancelRecovery() {
@@ -190,7 +198,7 @@ final class TimelineScrollState {
     }
 
     func cancelTasks() {
-        cancelInitialLanding()
+        cancelLanding()
         cancelRecovery()
         afterLayoutTask?.cancel()
         afterLayoutTask = nil

@@ -15,14 +15,6 @@ enum SessionReaderDestination: Hashable, Identifiable {
     }
 }
 
-struct PrepareStepToggle: Sendable {
-    var perform: @MainActor @Sendable (Bool) -> Void
-}
-
-extension EnvironmentValues {
-    @Entry var prepareStepToggle = PrepareStepToggle { _ in }
-}
-
 /// The conversation (`design/components.md` §6): top-aligned, follows the end
 /// while you are there, keeps still while you read; away from the end a round button brings you back.
 struct ChatTimelineView: View {
@@ -213,7 +205,7 @@ struct ChatTimelineView: View {
         } action: { _, overflows in
             guard overflows, hasRows, !scrollState.didLandInitialBottom else { return }
             scrollState.didLandInitialBottom = true
-            scheduleInitialBottomLanding()
+            landAtBottom()
         }
         // Rebuild the scroll view once history arrives so it never jumps from the loading bars to an
         // estimated lazy end row; the first-layout hook above then lands once on the true bottom edge.
@@ -324,6 +316,14 @@ struct ChatTimelineView: View {
                 scrollPosition = ScrollPosition(idType: String.self)
             }
             if target != nil { advanceTarget() }
+            // Following, the view lands on an end that moved on without it.
+            if hasRows, scrollState.recoveryTask == nil,
+                TimelineScrollRule.landsOnTheEnd(
+                    previousTop: previous.top, previousMaxTop: previous.maxTop, top: top, maxTop: place.maxTop,
+                    followsLatest: followsLatest)
+            {
+                landAtBottom()
+            }
             guard readingEarlier, !requestedPage, top < previous.top, top <= viewportHeight,
                 model.hasMoreBefore, !model.isLoadingHistory, !model.historyFailed
             else { return }
@@ -395,15 +395,17 @@ struct ChatTimelineView: View {
         followsLatest && !scrollState.isInteracting && !isRestoringTarget
     }
 
-    private func scheduleInitialBottomLanding() {
-        scrollState.cancelInitialLanding()
+    /// To the content's bottom edge, which the scroll view finds from the rows it lays out there.
+    private func landAtBottom() {
+        scrollState.cancelLanding()
         guard canAutoLandAtBottom else { return }
-        scrollState.initialLandingTask = Task { @MainActor in
+        scrollState.landingTask = Task { @MainActor in
             await Task.yield()
             guard !Task.isCancelled, canAutoLandAtBottom else { return }
             scrollPosition = ScrollPosition(idType: String.self)
             await Task.yield()
             guard !Task.isCancelled, canAutoLandAtBottom else { return }
+            scrollState.clampedTop = nil
             scrollPosition.scrollTo(edge: .bottom)
         }
     }

@@ -6,11 +6,10 @@ import XCTest
 @testable import Cove
 @testable import CoveKit
 
-/// Long conversations of tall, uneven turns, each finished turn ending with its Copy reply button. The lazy stack lays
-/// out only the rows near the screen and estimates the rest, and the estimates move as rows are laid out: a reading
-/// position still comes back and holds still, and a view knocked off either end comes back with its rows drawn
-/// (`design/components.md` §6). These failed on an iPhone 17 when the restore aimed at a row's estimated origin and
-/// the self-heal at the content's estimated end.
+/// Long conversations of tall, uneven turns. The lazy stack lays out only the rows near the screen and estimates the
+/// rest, and the estimates move as rows are laid out: a reading position still comes back and holds still, and a view
+/// knocked off either end comes back with its rows drawn (`design/components.md` §6). These failed on an iPhone 17
+/// when the restore aimed at a row's estimated origin and the self-heal at the content's estimated end.
 @MainActor
 final class ChatTimelineEstimateTests: ChatTimelineTestCase {
     func testASavedReadingPositionComesBackAndHoldsStill() throws {
