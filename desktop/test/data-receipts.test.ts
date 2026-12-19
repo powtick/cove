@@ -89,15 +89,24 @@ describe("a card answered leaves its receipt in the turn it came in (components 
     expect(receipts(h.view()).map((r) => r.what.kind)).toEqual(["denied"]);
   });
 
-  test("a question answered with one option names that option; a plan sent back says changes were asked for", async () => {
+  test("an answered question set lists each question with its answer, a skipped one without; a plan sent back says changes were asked for", async () => {
     const h = await setup();
     const q = await h.open(S.question);
     const card = q.card;
     const first = card?.questions?.[0];
     const option = first?.options?.[0];
     if (!card || !first || !option) throw new Error("no question");
+    const snap = h.snapshot();
     await h.answer(S.question, card, { kind: "question", action: "accept", answers: [{ question: first.id, options: [option.id] }] });
-    expect(receipts(h.view()).map((r) => r.what)).toEqual([{ kind: "answered", choice: option.label }]);
+    const rest = (card.questions ?? []).slice(1).map((x) => ({ id: x.id, question: x.text }));
+    expect(receipts(h.view()).map((r) => r.what)).toEqual([{ kind: "questions", rows: [{ id: first.id, question: first.text, answer: option.label }, ...rest] }]);
+    // A secret answer is listed as answered, never shown.
+    const answered = settled(snap, { outcome: "answered", by: { route: "client" }, answers: [{ question: first.id, text: "s3cr3t" }] });
+    const secret = {
+      ...answered,
+      interactions: answered.interactions.map((i) => (i.id === card.id ? { ...i, questions: (i.questions ?? []).map((x, k) => (k === 0 ? { ...x, secret: true } : x)) } : i)),
+    };
+    expect(receipts(h.view(secret))[0]?.what).toEqual({ kind: "questions", rows: [{ id: first.id, question: first.text, answer: "s3cr3t", secret: true }, ...rest] });
 
     const plan = await h.open(S.plan);
     if (!plan.card) throw new Error("no plan");

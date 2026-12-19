@@ -125,7 +125,8 @@ export interface Receipt {
     | { kind: "denied"; note?: string }
     | { kind: "answered"; choice: string }
     | { kind: "answeredInTerminal" }
-    | { kind: "answeredMany"; n: number }
+    /** A question set answered: each question and what was answered (`answer` absent when skipped; `secret` never shows it). */
+    | { kind: "questions"; rows: { id: string; question: string; answer?: string; secret?: boolean }[] }
     | { kind: "notAnswered" }
     | { kind: "filled"; title: string }
     | { kind: "changesRequested" }

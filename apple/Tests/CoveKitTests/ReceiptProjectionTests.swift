@@ -90,6 +90,36 @@ struct ReceiptProjectionTests {
         InteractionOption(id: "deny", label: "Deny", kind: .deny),
     ]
 
+    @Test func aQuestionSetListsEachQuestionWithItsAnswerAndSkippedOnesAsNotAnswered() {
+        let questions = [
+            Question(
+                id: "q1", text: "Which season?", mode: .single,
+                options: [.init(id: "summer", label: "Summer"), .init(id: "winter", label: "Winter")]),
+            Question(
+                id: "q2", text: "Which fruits?", mode: .multi,
+                options: [.init(id: "apple", label: "Apple"), .init(id: "plum", label: "Plum")]),
+            Question(id: "q3", text: "Anything else?", mode: .text),
+            Question(id: "q4", text: "Your token?", mode: .text, secret: true),
+        ]
+        let answered = receipt(
+            kind: .question, questions: questions,
+            resolution: Resolution(
+                outcome: .answered,
+                answers: [
+                    Answer(question: "q2", options: ["apple", "plum"]), Answer(question: "q3", text: "Keep it short"),
+                    Answer(question: "q4", text: "s3cr3t"),
+                ],
+                by: .init(route: .client), at: at))
+        #expect(
+            answered?.decision
+                == .answeredQuestions([
+                    .init(question: "Which season?", answer: nil),
+                    .init(question: "Which fruits?", answer: ["Apple", "Plum"].formatted(.list(type: .and))),
+                    .init(question: "Anything else?", answer: "Keep it short"),
+                    .init(question: "Your token?", answer: "••••"),
+                ]))
+    }
+
     @Test func aQuestionShowsTheLabelsChosenNotTheirIDs() {
         let questions = [
             Question(
@@ -104,14 +134,24 @@ struct ReceiptProjectionTests {
                 outcome: .answered,
                 answers: [Answer(question: "q1", options: ["calc_py"]), Answer(question: "q2", options: ["calc_py"])],
                 by: .init(route: .client), at: at))
-        #expect(answered?.decision == .chose(["calc.py", "B"]))
+        #expect(
+            answered?.decision
+                == .answeredQuestions([
+                    .init(question: "Which file?", answer: "calc.py"),
+                    .init(question: "Same ids, other words?", answer: "B"),
+                ]))
 
         let typed = receipt(
             kind: .question, questions: questions,
             resolution: Resolution(
                 outcome: .answered, answers: [Answer(question: "q1", text: "neither")], by: .init(route: .client),
                 at: at))
-        #expect(typed?.decision == .answered("neither"))
+        #expect(
+            typed?.decision
+                == .answeredQuestions([
+                    .init(question: "Which file?", answer: "neither"),
+                    .init(question: "Same ids, other words?", answer: nil),
+                ]))
     }
 
     @Test func dismissedQuestionsAreNotAnswered() {

@@ -105,10 +105,20 @@ struct ChatTurnView: View {
                         Image(systemName: "checkmark")
                             .font(CoveTheme.Typography.footnote)
                             .foregroundStyle(CoveTheme.Colors.text3)
-                        PeerLine(text: receiptText(receipt), sessionID: receipt.peer?.id, onOpenSession: onOpenSession)
+                        VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
+                            PeerLine(
+                                text: receiptText(receipt), sessionID: receipt.peer?.id, onOpenSession: onOpenSession
+                            )
                             .fixedSize(horizontal: false, vertical: true)
-                            .font(CoveTheme.Typography.footnote)
-                            .foregroundStyle(CoveTheme.Colors.text3)
+                            if case .answeredQuestions(let rows) = receipt.decision {
+                                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                                    Text(questionAnswerText(row))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.text3)
                     }
                     .background {
                         if locatingReceipt == receipt.id {
@@ -395,12 +405,20 @@ struct ChatTurnView: View {
         .padding(.vertical, CoveTheme.Space.tight)
     }
 
+    /// One question of an answered set under its receipt: the question, then the answer (“Not answered” when skipped).
+    private func questionAnswerText(_ row: TimelineReceipt.QuestionAnswer) -> AttributedString {
+        var answer = AttributedString(row.answer ?? String(localized: "Not answered"))
+        answer.foregroundColor = CoveTheme.Colors.text2
+        return AttributedString(row.question) + AttributedString("  ") + answer
+    }
+
     /// components §6“Receipts”: “Allowed once · Mac · 08:55”, “Selected ‘Put on the envelope’ · iPhone · 09:30”, “Denied · Terminal · 09:02”.
     private func receiptText(_ receipt: TimelineReceipt) -> AttributedString {
         let decision: String
         switch receipt.decision {
         case .allowedOnce: decision = String(localized: "Allowed once")
         case .chose(let labels): decision = String(localized: "Chose \(labels.formatted(.list(type: .and)))")
+        case .answeredQuestions: decision = String(localized: "Answered")
         case .answered(let text): decision = String(localized: "Answered: \(text)")
         case .denied(nil): decision = String(localized: "Denied")
         case .denied(let reason?): decision = String(localized: "Denied: \(reason)")

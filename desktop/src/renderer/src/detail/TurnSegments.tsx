@@ -237,8 +237,8 @@ function receiptWhat(t: Translate, what: Receipt["what"]): string {
       return t("detail.answered", { choice: what.choice });
     case "answeredInTerminal":
       return t("card.answered");
-    case "answeredMany":
-      return t("detail.answeredMany", { n: what.n });
+    case "questions":
+      return t("card.answered");
     case "notAnswered":
       return t("card.notAnswered");
     case "filled":
@@ -283,17 +283,31 @@ function ReceiptLine({ session, receipt }: { session: Session; receipt: Receipt 
   const text = receipt.what.kind === "cancelled" ? what : where === null ? t("card.receiptAt", { choice: what, time }) : t("detail.receipt", { choice: what, device: where, time });
   const [before, after] = text.split("\u0000");
   return (
-    <div className="flex items-center gap-1 text-caption text-text3" data-receipt={receipt.id}>
-      <Icon icon={Check} className="size-icon-sm" />
-      <span className="min-w-0 truncate">
-        {before}
-        {after !== undefined && (
-          <button type="button" disabled={!from} onClick={() => from && open(from.id)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
-            {from?.title ?? t("card.byOtherDevice")}
-          </button>
-        )}
-        {after}
+    <div className="flex items-start gap-1 text-caption text-text3" data-receipt={receipt.id}>
+      {/* The mark stays centred on the first line, above any question rows. */}
+      <span className="flex h-lh shrink-0 items-center">
+        <Icon icon={Check} className="size-icon-sm" />
       </span>
+      <div className="flex min-w-0 flex-col gap-tight">
+        <span className="min-w-0 truncate">
+          {before}
+          {after !== undefined && (
+            <button type="button" disabled={!from} onClick={() => from && open(from.id)} className="rounded-item text-text2 outline-none hover:text-text focus-visible:underline">
+              {from?.title ?? t("card.byOtherDevice")}
+            </button>
+          )}
+          {after}
+        </span>
+        {receipt.what.kind === "questions" &&
+          receipt.what.rows.map((row) => (
+            // Each question, then what was answered; a skipped one reads “Not answered”, a secret one never shows.
+            <span key={row.id} className="min-w-0 break-words select-text" data-receipt-question="">
+              {row.question}
+              {"  "}
+              <span className="text-text2">{row.answer === undefined ? t("card.notAnswered") : row.secret ? "••••" : row.answer}</span>
+            </span>
+          ))}
+      </div>
     </div>
   );
 }
