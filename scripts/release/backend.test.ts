@@ -41,9 +41,11 @@ test("every platform embeds the same version and SPKI, with a verifiable raw sig
   const output = join(f.dir, "dist");
   const bundle = buildBundle(output, undefined, signer, (target, file, version, spki, cwd) => {
     writeFileSync(join(cwd, ".temp.bun-build"), "compiler scratch file");
+    expect(file.endsWith(".exe")).toBe(target === "windows-x64");
     writeFileSync(file, [target, version, spki].join(" "));
   });
   expect(bundle).toBe(join(output, "0.1.1"));
+  expect(RELEASE_TARGETS).toContain("windows-x64");
   expect(readdirSync(bundle).sort()).toEqual([...RELEASE_TARGETS].sort());
   for (const target of RELEASE_TARGETS) {
     const platform = join(bundle, target);

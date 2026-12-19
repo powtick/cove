@@ -10,7 +10,7 @@ How installed hubs pick up a release is in
 By default it ships the hub, node, Mac app and iOS app together.
 
 - The GitHub Release tagged `vX.Y.Z` includes the `cove-<platform>` binaries for `macos-arm64`, `macos-x64`,
-  `linux-arm64` and `linux-x64`, each with a raw Ed25519 signature (`.sig`) and an OpenSSH signature (`.sshsig`).
+  `linux-arm64`, `linux-x64` and `windows-x64` (node only, asset `cove-windows-x64` without an extension), each with a raw Ed25519 signature (`.sig`) and an OpenSSH signature (`.sshsig`).
   It also includes `install-hub.sh`, `Dockerfile.hub` and `THIRD_PARTY_NOTICES.md`. The backend's `manifest.json`
   records the version and the size and SHA-256 of each of these files.
 - When included, the Mac app ships on the same GitHub Release as a notarized `Cove-X.Y.Z-arm64.dmg` with
@@ -117,7 +117,7 @@ This skips the `mac` job and omits the DMG, checksum, update ZIP and signature. 
 
 The workflow injects `X.Y.Z` into every build. For Actions run number `r` and attempt `a`, the app build number is `(1000 + floor(r / 100)).(r % 100).a`. For example, the second attempt of run 42 uses `1000.42.2`. A new attempt gets a distinct iOS build number. Reserve this range for this workflow. Keep its run counter intact. The scripts never commit versions or build numbers.
 
-Linux builds the four signed backend binaries and the two-architecture hub image. The `mac`, `ios` and `testflight` jobs run on GitHub's [arm64 `xcode-27` image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). Each selects Xcode 27.2 (Swift 6.4.2) with `DEVELOPER_DIR` and stops if that version is unavailable. Local iOS archives require Xcode 27 because Swift 6.3.3 in Xcode 26.6 crashes during archiving.
+Linux builds the five signed backend binaries and the two-architecture hub image. The `mac`, `ios` and `testflight` jobs run on GitHub's [arm64 `xcode-27` image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). Each selects Xcode 27.2 (Swift 6.4.2) with `DEVELOPER_DIR` and stops if that version is unavailable. Local iOS archives require Xcode 27 because Swift 6.3.3 in Xcode 26.6 crashes during archiving.
 
 The `ios` job archives and checks the iOS app and its notification extension. When selected, the `mac` job builds, signs, notarizes and staples the DMG in parallel. Only encrypted intermediate artifacts pass between jobs. After all selected builds succeed, Xcode uploads to internal TestFlight and the workflow waits for processing and verifies membership in the existing internal group. The final job checks the digests and tag, pushes the hub image and publishes the GitHub Release last.
 
@@ -169,7 +169,7 @@ missing. A hub accepts only bundles signed with the key it was built with, so us
 key. Each run produces a new version: the highest three-part version under `dist/backend/` plus one patch,
 starting from `0.1.1`; that numbering ignores the GitHub tags, so pass `--version` to stay in step with
 published releases. `--version` accepts only three-part numbers and never overwrites an existing one. All
-four binaries and both signatures are verified before they are published to
+five binaries and both signatures are verified before they are published to
 `dist/backend/<version>/<platform>/{cove,cove.sig,cove.sshsig}`. With `--compose` the service must be named
 `hub` and `/data/` inside the container must be writable; pass the same `COMPOSE_PROJECT_NAME` if you use a
 custom project name. Imports only announce a version: start the update with "Update all" in the device

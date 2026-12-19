@@ -34,7 +34,7 @@ let keys: { readonly publicKeyPem: string; readonly privateKeyPem: string };
 let seq = 1;
 const nextId = () => `0190upd0-0000-7000-8000-${String(seq++).padStart(12, "0")}`;
 
-const onlineDevices = new Set<string>(["dev-hub", "dev-mac", "dev-nas"]);
+const onlineDevices = new Set<string>(["dev-hub", "dev-mac", "dev-win"]);
 
 function makeDeps(overrides?: Partial<UpdateHandlerDeps>): UpdateHandlerDeps {
   return {
@@ -70,6 +70,8 @@ beforeAll(async () => {
   keys = generateEd25519KeyPair();
 
   const linuxBin = new TextEncoder().encode("#!/bin/sh\necho 0.3.0\n");
+  const winBin = Buffer.from("windows executable");
+  await store.writeRelease("0.3.0", "windows-x64", winBin, signEd25519(winBin, keys.privateKeyPem));
   const macBin = new TextEncoder().encode("#!/bin/sh\necho 0.3.0-mac\n");
   await store.writeRelease("0.3.0", "linux-arm64", linuxBin, signEd25519(linuxBin, keys.privateKeyPem));
   await store.writeRelease("0.3.0", "macos-arm64", macBin, signEd25519(macBin, keys.privateKeyPem));
@@ -82,8 +84,8 @@ beforeAll(async () => {
   await insertDevice(db, { id: "dev-mac", name: "Alex Mac", hardware_id: "hw-mac", platform: "macos", arch: "arm64" }, NOW);
   await insertNode(db, { device_id: "dev-mac", host_id: "host-mac", version: "0.2.0", protocol: 1, install: "direct" }, NOW);
 
-  await insertDevice(db, { id: "dev-nas", name: "Build NAS", hardware_id: "hw-nas", platform: "linux", arch: "arm64" }, NOW);
-  await insertNode(db, { device_id: "dev-nas", host_id: "host-nas", version: "0.2.0", protocol: 1, install: "direct" }, NOW);
+  await insertDevice(db, { id: "dev-win", name: "Build PC", hardware_id: "hw-win", platform: "windows", arch: "x64" }, NOW);
+  await insertNode(db, { device_id: "dev-win", host_id: "host-win", version: "0.2.0", protocol: 1, install: "direct" }, NOW);
 
   await insertDevice(db, { id: "dev-offline", name: "Sleepy Laptop", hardware_id: "hw-off", platform: "macos", arch: "arm64" }, NOW);
   await insertNode(db, { device_id: "dev-offline", host_id: "host-off", version: "0.2.0", protocol: 1, install: "direct" }, NOW);
@@ -103,9 +105,11 @@ describe("/releases serving, Ed25519 verification, and hub binary rollback", () 
     expect(sigRes.status).toBe(200);
     if (sigRes.status === 200) expect((await sigRes.arrayBuffer()).byteLength).toBe(64);
 
+    expect(await (await serveRelease(store, "/releases/0.3.0/windows-x64/cove")).text()).toBe("windows executable");
+
     // Traversal, unknown target, unknown file, missing version -> 404.
     expect((await serveRelease(store, "/releases/../etc/passwd")).status).toBe(404);
-    expect((await serveRelease(store, "/releases/0.3.0/windows-x64/cove")).status).toBe(404);
+    expect((await serveRelease(store, "/releases/0.3.0/windows-arm64/cove")).status).toBe(404);
     expect((await serveRelease(store, "/releases/0.3.0/linux-arm64/other")).status).toBe(404);
     expect((await serveRelease(store, "/releases/9.9.9/linux-arm64/cove")).status).toBe(404);
 
@@ -174,7 +178,7 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     expect(commits).toBe(1);
     expect(started.result.round.state).toBe("running");
     expect(started.result.round.hub).toBe("updating");
-    // total counts ONLY the 3 online nodes (dev-hub's node + dev-mac + dev-nas), NOT hub row and NOT offline dev-offline!
+    // total counts ONLY the 3 online nodes (dev-hub's node + dev-mac + dev-win), NOT hub row and NOT offline dev-offline!
     expect(started.result.round.total).toBe(3);
     expect(started.result.round.done).toBe(0);
     expect(pushed).toHaveLength(0);
@@ -227,9 +231,11 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     const booted = await onHubStartedUpdates(newHubDeps);
     expect(booted?.round.hub).toBe("done");
     expect(booted?.round.state).toBe("running");
-    expect(pushed.map((p) => p.device)).toEqual(["dev-hub", "dev-mac", "dev-nas"]);
+    expect(pushed.map((p) => p.device)).toEqual(["dev-hub", "dev-mac", "dev-win"]);
     const linuxBin = await store.readFile({ version: "0.3.0", target: "linux-arm64", file: "cove" });
     expect(pushed[0]?.frame).toEqual({ type: "update", round: round2.id, version: "0.3.0", sha256: sha256Hex(linuxBin!) });
+
+    expect(pushed[2]?.frame).toEqual({ type: "update", round: round2.id, version: "0.3.0", sha256: sha256Hex(Buffer.from("windows executable")) });
 
     // dev-hub node and dev-mac succeed -> "2/3" (only counting nodes!), still running.
     await onNodeUpdateStatus(newHubDeps, "dev-hub", { type: "update_status", round: round2.id, version: "0.3.0", state: "done" });
@@ -237,8 +243,8 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     expect(afterTwo.standalone).toBe(false);
     expect(afterTwo.round).toMatchObject({ id: round2.id, state: "running", hub: "done", total: 3, done: 2, failed: 0 });
 
-    // dev-nas fails -> round closes as failed (2 done, 1 failed, total 3).
-    const afterFail = await onNodeUpdateStatus(newHubDeps, "dev-nas", {
+    // dev-win fails -> round closes as failed (2 done, 1 failed, total 3).
+    const afterFail = await onNodeUpdateStatus(newHubDeps, "dev-win", {
       type: "update_status",
       round: round2.id,
       version: "0.3.0",
@@ -255,26 +261,26 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     expect(domain.update.round?.done).toBe(2);
     expect(domain.update.round?.total).toBe(3);
 
-    // Simulate dev-hub and dev-mac reconnecting on 0.3.0, while dev-nas stayed on 0.2.0.
+    // Simulate dev-hub and dev-mac reconnecting on 0.3.0, while dev-win stayed on 0.2.0.
     await db.query("update nodes set version = '0.3.0' where device_id in ('dev-hub', 'dev-mac')");
     pushed.length = 0;
 
-    // update/retry opens a NEW round skipping hub (already 0.3.0) and targeting ONLY dev-nas!
+    // update/retry opens a NEW round skipping hub (already 0.3.0) and targeting ONLY dev-win!
     const retried = unwrap(await updateRetry(newHubDeps, { request_id: "u5" })).result.round;
     expect(retried.id).not.toBe(round2.id);
     expect(retried.hub).toBeUndefined();
     expect(retried.total).toBe(1);
     expect(retried.state).toBe("running");
-    expect(pushed.map((p) => p.device)).toEqual(["dev-nas"]);
+    expect(pushed.map((p) => p.device)).toEqual(["dev-win"]);
     expect(pushed[0]?.frame).toMatchObject({ type: "update", round: retried.id, version: "0.3.0" });
 
-    // dev-nas completes -> retry round finishes as done!
-    const retryDone = await onNodeUpdateStatus(newHubDeps, "dev-nas", { type: "update_status", round: retried.id, version: "0.3.0", state: "done" });
+    // dev-win completes -> retry round finishes as done!
+    const retryDone = await onNodeUpdateStatus(newHubDeps, "dev-win", { type: "update_status", round: retried.id, version: "0.3.0", state: "done" });
     expect(retryDone.round).toMatchObject({ id: retried.id, state: "done", total: 1, done: 1, failed: 0 });
     expect(retryDone.round?.hub).toBeUndefined();
 
-    // Update dev-nas version to 0.3.0 -> retrying again says no_update_available.
-    await db.query("update nodes set version = '0.3.0' where device_id = 'dev-nas'");
+    // Update dev-win version to 0.3.0 -> retrying again says no_update_available.
+    await db.query("update nodes set version = '0.3.0' where device_id = 'dev-win'");
     expect(await updateRetry(newHubDeps, { request_id: "u6" })).toEqual({ ok: false, error: "no_update_available" });
 
     // Offline node (dev-offline, still 0.2.0) reconnects to 0.3.0 hub -> standalone auto-upgrade WITHOUT round!
@@ -325,11 +331,11 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
     // An offline target removed during a round must never hold the round open.
     await onNodeUpdateStatus(emptyLiveDeps, "dev-hub", { type: "update_status", round: started.id, version: "0.4.0", state: "done" });
     await onNodeUpdateStatus(emptyLiveDeps, "dev-mac", { type: "update_status", round: started.id, version: "0.4.0", state: "done" });
-    const removed = unwrap(await nodeRemove(emptyLiveDeps, { scope: "person" }, { device: "dev-nas", request_id: "round-remove" }));
+    const removed = unwrap(await nodeRemove(emptyLiveDeps, { scope: "person" }, { device: "dev-win", request_id: "round-remove" }));
     expect(removed.effects?.domain).toBe(true);
     const final = unwrap(await domainGet(emptyLiveDeps)).result.domain.update.round;
     expect(final).toMatchObject({ id: started.id, state: "failed", done: 2, failed: 1 });
-    const stale = await onNodeUpdateStatus(emptyLiveDeps, "dev-nas", { type: "update_status", round: started.id, version: "0.4.0", state: "updating" });
+    const stale = await onNodeUpdateStatus(emptyLiveDeps, "dev-win", { type: "update_status", round: started.id, version: "0.4.0", state: "updating" });
     expect(stale.effects).toEqual({});
   });
 });

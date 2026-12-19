@@ -33,6 +33,8 @@ test("a catalog advertises complete hub targets, keeps immutable releases, and r
     }
     expect(await supply("1.1.0", hubTarget)).toBe("1.1.0");
     expect(await supply("1.2.0", "macos-arm64")).toBe("1.2.0");
+    expect(await supply("1.2.0", "windows-x64")).toBe("1.2.0");
+    expect(await catalog.has("1.2.0", "windows-x64")).toBe(true);
     expect(catalog.available("1.0.0")).toEqual({ version: "1.1.0" });
     expect(catalog.available("1.1.0")).toBeUndefined();
 

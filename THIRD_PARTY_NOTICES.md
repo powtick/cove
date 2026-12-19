@@ -5,8 +5,7 @@ also contain third-party software. This file lists it product by product, with e
 license texts and copyright notices those licenses require. Each license text appears once, under [License texts](#license-texts),
 together with the notices of the components that use it.
 
-These notices are kept in this repository. The release assets themselves (the `cove` binaries, the hub image and the app bundles) do not
-include this file yet; the desktop app does carry the notices Electron ships for itself and for Chromium (see [The desktop app](#the-desktop-app)).
+The release assets include this file. Each `cove` binary prints it with `cove notices`. The desktop app also carries the notices Electron ships for itself and for Chromium (see [The desktop app](#the-desktop-app)).
 
 Versions are the ones resolved at the time of writing: [`bun.lock`](bun.lock) for npm packages, [`apple/project.yml`](apple/project.yml)
 and the manifests it points to for Swift packages, and Bun's own files for the Bun runtime.
@@ -18,7 +17,7 @@ The names and logos of agents and platforms are trademarks of their owners and a
 
 | Product | Built by | Third-party content | Details |
 |---|---|---|---|
-| `cove` binary for macOS and Linux, arm64 and x64 | `bun build --compile` in [`scripts/release/backend.ts`](scripts/release/backend.ts) | The Bun runtime, including JavaScriptCore (LGPL 2) and TinyCC (LGPL 2.1); xterm.js, lean-qr and zod | [The `cove` binary](#the-cove-binary) |
+| `cove` binary for macOS and Linux (arm64 and x64) and Windows (x64) | `bun build --compile` in [`scripts/release/backend.ts`](scripts/release/backend.ts) | The Bun runtime, including JavaScriptCore (LGPL 2) and TinyCC (LGPL 2.1); xterm.js, lean-qr and zod | [The `cove` binary](#the-cove-binary) |
 | Hub container image `ghcr.io/powtick/cove-hub` | [`deploy/docker/Dockerfile.hub`](deploy/docker/Dockerfile.hub), `FROM postgres:18` | PostgreSQL 18, Debian packages, gosu, and the `cove` binary | [The hub container image](#the-hub-container-image) |
 | Desktop app for macOS | Electron and electron-builder, in [`scripts/release/desktop.ts`](scripts/release/desktop.ts) | Electron (with Chromium, Node.js and V8) and the npm packages, grammars and fonts bundled by electron-vite | [The desktop app](#the-desktop-app) |
 | iOS app | Xcode, from [`apple/project.yml`](apple/project.yml) | MarkdownUI, NetworkImage, swift-cmark, HighlightSwift and highlight.js | [The iOS app](#the-ios-app) |
@@ -30,8 +29,8 @@ Cove does not redistribute herdr-core (`hc`), which the node installers download
 ## The `cove` binary
 
 `cove` is compiled with `bun build --compile`, so every copy contains a complete Bun runtime together with the backend and its npm
-packages. The release builds four binaries: `macos-arm64`, `macos-x64`, `linux-arm64` and `linux-x64` (`RELEASE_TARGETS` in
-[`backend/src/shared/release.ts`](backend/src/shared/release.ts)).
+packages. The release builds five binaries: `macos-arm64`, `macos-x64`, `linux-arm64`, `linux-x64` and `windows-x64` (`RELEASE_TARGETS` in
+[`backend/src/shared/release-path.ts`](backend/src/shared/release-path.ts)).
 
 ### npm packages compiled into `cove`
 

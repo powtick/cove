@@ -337,6 +337,7 @@ test.each([true, false])("publishing requires a fresh tag, verified iOS build an
 test.each([true, false])("publishing uploads exactly the selected assets and matching notes with mac=%p", (mac) => {
   const assets = backendAssets();
   const expected = readdirSync(assets);
+  expect(expected).toEqual(expect.arrayContaining(["cove-windows-x64", "cove-windows-x64.sig", "cove-windows-x64.sshsig"]));
   writeFileSync(join(assets, "unlisted.dmg"), "outside the backend manifest");
   if (mac) {
     macAssets();

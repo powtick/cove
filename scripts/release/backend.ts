@@ -135,7 +135,11 @@ export function buildBundle(directory: string, specified: string | undefined, si
     for (const target of RELEASE_TARGETS) {
       const platform = join(pending, target);
       mkdirSync(platform);
-      build(target, join(platform, RELEASE_BINARY), version, signer.spki, cwd);
+      const binary = join(platform, RELEASE_BINARY);
+      // Bun adds .exe on Windows targets. All signing, bundle and asset paths are extensionless.
+      const outfile = target.startsWith("windows-") ? `${binary}.exe` : binary;
+      build(target, outfile, version, signer.spki, cwd);
+      if (outfile !== binary) renameSync(outfile, binary);
       signer.signBinary(platform);
     }
     rmSync(cwd, { recursive: true });

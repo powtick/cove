@@ -114,6 +114,7 @@ async function fixture(publish?: () => Promise<void>, beforeZip?: (signal: Abort
       { platform: "macos", arch: "x64" },
       { platform: "macos", arch: "x64" },
       { platform: "windows", arch: null },
+      { platform: "windows", arch: "x64" },
     ],
     changed: async () => {
       remote.changes++;
@@ -249,20 +250,20 @@ test("one signed release, only required platforms, one request per asset and no 
   expect(f.pull.check()).toBe(first);
   await first;
   expect(f.catalog.available(current)).toEqual({ version: "1.0.1" });
-  expect((await readdir(join(f.root, "1.0.1"))).sort()).toEqual([hub, node]);
+  expect((await readdir(join(f.root, "1.0.1"))).sort()).toEqual([hub, node, "windows-x64"]);
   expect((await readFile(join(f.root, "1.0.1", node, "cove.sshsig"), "utf8")).startsWith("-----BEGIN SSH SIGNATURE-----")).toBe(true);
   expect(f.remote.changes).toBe(1);
-  expect(f.requests).toHaveLength(13);
+  expect(f.requests).toHaveLength(19);
   for (const req of f.requests) {
     expect(req.redirect).toBe("manual");
     expect(req.auth).toBe(req.url.startsWith(RELEASE_API + "/repos/" + RELEASE_REPOSITORY + "/releases/") ? "Bearer " + token : null);
     if (!req.url.endsWith("/latest")) expect(req.accept).toBe("application/octet-stream");
   }
   await f.pull.check();
-  expect(f.requests).toHaveLength(13);
+  expect(f.requests).toHaveLength(19);
   f.clock.advance(RELEASE_THROTTLE_MS);
   await f.pull.check();
-  expect(f.requests).toHaveLength(14);
+  expect(f.requests).toHaveLength(20);
   expect(f.remote.changes).toBe(1);
   const anonymous = releaseSource({ api_url: "https://public.example", repository: "public/release" }, f.path, f.box, f.http);
   await (await anonymous.open(new AbortController().signal)).release();
@@ -556,7 +557,7 @@ test.each(["missing", "zip-http", "zip-signature", "short", "long", "oversize"])
   expect(f.catalog.clientRelease(current)?.desktop).toBeUndefined();
   expect(f.catalog.clientRelease(f.remote.version)?.desktop).toBeUndefined();
   expect(await readdir(f.root)).toEqual([f.remote.version]);
-  expect((await readdir(join(f.root, f.remote.version))).sort()).toEqual([hub, node]);
+  expect((await readdir(join(f.root, f.remote.version))).sort()).toEqual([hub, node, "windows-x64"]);
   expect(f.log.join("")).not.toContain(token);
   if (failure === "missing" || failure === "oversize") expect(f.remote.zipFetches).toBe(0);
   if (failure !== "missing") expect(f.log).toHaveLength(2);

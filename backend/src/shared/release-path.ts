@@ -1,7 +1,7 @@
 // Shared by the HTTP contract and the release store. Keep this module usable in the browser.
 /** The platforms a release is built for, named as nodes report them (`platform`, `arch` in `NodeFacts`). */
 export const DESKTOP_TARGET = "macos-arm64";
-export const RELEASE_TARGETS = [DESKTOP_TARGET, "macos-x64", "linux-arm64", "linux-x64"] as const;
+export const RELEASE_TARGETS = [DESKTOP_TARGET, "macos-x64", "linux-arm64", "linux-x64", "windows-x64"] as const;
 export type ReleaseTarget = (typeof RELEASE_TARGETS)[number];
 
 export const RELEASE_BINARY = "cove";
