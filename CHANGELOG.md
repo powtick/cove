@@ -31,6 +31,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - A Claude Code question card with several questions can be answered from the app after the agent
   stopped waiting for a remote answer; the summary before submitting was not recognized.
 - A question skipped at the Antigravity terminal is no longer shown as the answer "User Skipped".
+- On the Mac, with the sidebar collapsed, the traffic lights sit on one background instead of across
+  the icon rail's edge.
 
 ### Removed
 

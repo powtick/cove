@@ -8,6 +8,7 @@ import { type Attention, attentionOf, buildTree, conversationsOf, isUsable, RANK
 import { type Module, useStore } from "../store";
 import { useTasks } from "../tasks/store";
 import { Icon } from "../ui/Icon";
+import { useRailTopGround } from "./lights";
 
 /** How many sessions the folded rail shows as marks before it says “+N”. */
 const MARKS = 4;
@@ -21,7 +22,8 @@ const MARKS = 4;
  * used lights none (its states are not known). With the sidebar folded away and
  * the sessions module on screen, the sessions waiting on you or in error follow under a hairline as their
  * own logos, each with its dot at the top right (one click opens one), so nothing that needs you hides. The window controls' row is above it:
- * the rail starts under that row, and a hairline down its right edge parts it from the sidebar.
+ * the rail starts under that row, and a hairline down its right edge parts it from the sidebar. With no sidebar beside it the row
+ * runs into the main area's bar, and the rail's top cell takes that bar's ground.
  */
 export function Rail({ onPick }: { onPick?: () => void }) {
   const t = useT();
@@ -44,6 +46,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const devicesRed = useDevicesInError();
   const deviceError = [...devicesRed].some(usable);
   const settingsDot = needsUpdateEntryDot(useAppUpdate());
+  const topGround = useRailTopGround();
   const folded = module === "sessions" && tier !== "narrow" && sidebar !== "docked";
   const go = (to: Module) => {
     if (to === "settings") openSettings();
@@ -52,7 +55,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   };
   return (
     <nav aria-label={t("nav.modules")} className="side-panel relative flex h-full w-rail shrink-0 flex-col items-center pb-1">
-      <div className="drag h-bar w-full shrink-0" />
+      <div data-rail-top className={`drag h-bar w-full shrink-0 ${topGround}`} />
       {/* The rail's edge: a hairline from under the window controls' row down, so the rail and the sidebar read as two columns. */}
       <span data-rail-edge aria-hidden="true" className="pointer-events-none absolute top-bar right-0 bottom-0 w-px bg-hair" />
       <div className="flex flex-col items-center gap-tight">

@@ -252,6 +252,40 @@ async def notice_layout(browser, base):
             assert await p.evaluate(f"{ST}.detail.id") == "s10"
 
 
+# The rail's top cell (under the start of the traffic lights' row), its own ground or the rail's under it, beside the
+# rail's `side` and the main area's ground.
+GROUND = """() => {
+    const top = document.querySelector('[data-rail-top]'), bg = e => getComputedStyle(e).backgroundColor;
+    const own = bg(top), side = bg(top.parentElement);
+    return {top: own === 'rgba(0, 0, 0, 0)' ? side : own, side, main: bg(document.querySelector('main'))};
+}"""
+
+
+async def lights_ground(browser, base):
+    """The traffic lights sit on one ground (modules §1): beside a sidebar, docked or called over the main area, the
+    row is the sidebar's `side` over the rail too; with the sidebar folded away (and in the devices module, which has
+    none) it runs into the main area's bar, so the rail's top cell takes the main area's ground instead of splitting
+    the lights across the rail's edge."""
+    for theme in ("light", "dark"):
+        async with scene(browser, base, f"theme={theme}") as p:
+            docked = await p.evaluate(GROUND)
+            assert docked["top"] == docked["side"] != docked["main"], (theme, docked)
+            await p.get_by_role("button", name="收起侧栏").click()
+            await still(p)
+            rail = p.get_by_role("navigation", name="模块")
+            for module in ("定时任务", "设置", "设备", "会话"):
+                await rail.get_by_role("button", name=module).first.click()
+                await still(p)
+                folded = await p.evaluate(GROUND)
+                assert folded["top"] == folded["main"] != folded["side"], (theme, module, folded)
+        async with scene(browser, base, f"theme={theme}", width=900) as p:
+            folded = await p.evaluate(GROUND)
+            await p.get_by_role("button", name="展开侧栏").click()
+            await still(p)
+            over = await p.evaluate(GROUND)
+            assert folded["top"] == folded["main"] != folded["side"] and over["top"] == over["side"], (theme, folded, over)
+
+
 CASES = {
     "D35a": ("Skip and close on a single question decline once, ignore the draft and leave one Not answered receipt", dismiss_question),
     "D75": ("notifications write their body by permission, plan, question, screen confirmation, form, error and completion, leaving out the agent name and carrying the matching mark", notice_copy),
@@ -262,4 +296,5 @@ CASES = {
     "D185": ("after scrolling, the selected fill of the slash menu and the card still keeps its padding", scrollers),
     "D186": ("the settings group's trailing choice button and the popover menu's highlight are concentric with their container", settings),
     "D187": ("the attachment delete button keeps its shadow clear of the neighboring attachment", corners),
+    "D218": ("in light and dark the traffic lights sit on one ground: the sidebar's beside a docked or called-over sidebar, the main area's in every module once it is folded away", lights_ground),
 }
