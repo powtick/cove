@@ -347,7 +347,17 @@ function rewind(removed: readonly RewindTurn[], files: "restore" | "keep", resen
         return obs.timed_out
           ? abort("timed_out", "the rewind view asked nothing")
           : { type: "wait", condition: { type: "screenContains", text: "to the point before you sent this message:" }, timeout_ms: 5000 };
-      if (!rowShows(confirm.quoted, target) && confirm.quoted !== target) {
+      const both = confirm.options.find((o) => /^Restore code and conversation$/i.test(o.label));
+      const conversation = confirm.options.find((o) => /^Restore conversation$/i.test(o.label));
+      // Restoring files only where the agent offers it (no file changed: the conversation alone is the same).
+      const choice = files === "restore" && both ? both : conversation;
+      // The title can arrive in the middle of a paint, with the picker's text still on the quote line.
+      // Wait for the complete action label below it. A visible prefix without an ellipsis is still being drawn.
+      const quote = confirm.quoted.replace(/\s+/g, " ");
+      const incomplete = !quote || (target.startsWith(quote) && quote !== target);
+      if (incomplete || (!choice && !confirm.options.some((o) => /^Never mind$/i.test(o.label))))
+        return obs.timed_out ? abort("timed_out", "the rewind confirmation did not finish drawing") : { type: "wait", condition: { type: "screenChanged" }, timeout_ms: 5000 };
+      if (!rowShows(quote, target)) {
         // Another message was selected: leave the view (back to the list, then out of it).
         phase = "cancelled";
         return {
@@ -359,10 +369,6 @@ function rewind(removed: readonly RewindTurn[], files: "restore" | "keep", resen
           ],
         };
       }
-      const both = confirm.options.find((o) => /^Restore code and conversation$/i.test(o.label));
-      const conversation = confirm.options.find((o) => /^Restore conversation$/i.test(o.label));
-      // Restoring files only where the agent offers it (no file changed: the conversation alone is the same).
-      const choice = files === "restore" && both ? both : conversation;
       if (!choice) return abort("unexpected", "the rewind view offers no way to restore the conversation");
       phase = "chosen";
       return { type: "do", actions: [{ type: "keys", keys: toPresses([choice.number]) }] };

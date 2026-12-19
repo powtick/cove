@@ -317,6 +317,26 @@ describe("settings", () => {
 });
 
 describe("rewind", () => {
+  test("a split screen waits for the quoted prompt and restore options before choosing", () => {
+    const prompt = "太远了 驾车过去10km左右 10km以内的";
+    const turn = { id: "t2", pos: 2, initiator: { kind: "user" }, status: "completed", started_at: "x", prompt } as Turn & { prompt: string };
+    const s = input.rewind!(ctx(), { to: turn.id, files: "keep", removed: [turn] });
+    s.step(obs(screen("ready"), status("idle")));
+    const picked = edited("rewind-picked", /Overwrite keep\.txt so it contains: two/, prompt);
+    expect(acts(s.step(obs(picked)))).toEqual(["keys:enter"]);
+    const heading = "  Restore to the point before you sent this message:";
+    const dialog = (...lines: string[]) => obs({ ...screen("rewind-options"), lines: ["  Rewind", heading, ...lines], styles: [] });
+    const wait = { type: "wait", condition: { type: "screenChanged" } };
+    // A terminal write stops inside the quote. The rest of that row still belongs to the picker.
+    expect(s.step(dialog("  │ 太远了 驾  mcp 吗     new task? /clear to save 161.1k tokens"))).toMatchObject(wait);
+    expect(s.step(dialog(`  │ ${prompt}`, "  │ (7h ago)", "  ❯ 1. Restore conver"))).toMatchObject(wait);
+    const options = ["  ❯ 1. Restore conversation", "    2. Summarize from here", "    3. Summarize up to here", "    4. Never mind"];
+    expect(s.step(dialog("  │ 太远了 驾", ...options))).toMatchObject(wait);
+    expect(acts(s.step(dialog(`  │ ${prompt}`, "  │ (7h ago)", ...options)))).toEqual(["keys:1"]);
+    expect(acts(s.step(obs(screen("rewound"))))).toEqual(["keys:ctrl+u"]);
+    expect(s.step(obs(screen("ready"))).type).toBe("done");
+  });
+
   test("selects the turn's prompt in the view, checks the confirmation quotes it, restores code and conversation", () => {
     const prompt = "Overwrite keep.txt so it contains: two";
     const turn = { id: "t2", pos: 2, initiator: { kind: "user" }, status: "completed", started_at: "x", prompt } as Turn & { prompt: string };
@@ -337,6 +357,16 @@ describe("rewind", () => {
     expect(acts(s.step(obs(screen("rewind-picked"))))).toEqual(["keys:enter"]);
     const next = edited("rewind-options", /Confirm you want to restore/, "Restore");
     expect(acts(s.step(obs(next)))).toEqual(["keys:2"]);
+  });
+
+  test("a confirmation that never finishes times out without picking an option or cancelling", () => {
+    const turn = { id: "t2", pos: 2, initiator: { kind: "user" }, status: "completed", started_at: "x", prompt: "Overwrite keep.txt so it contains: two" } as Turn & { prompt: string };
+    const s = input.rewind!(ctx(), { to: turn.id, files: "keep", removed: [turn] });
+    s.step(obs(screen("ready"), status("idle")));
+    s.step(obs(screen("rewind-picked")));
+    const partial = edited("rewind-options", /^\s*│.*/, "");
+    expect(s.step(obs(partial))).toMatchObject({ type: "wait", condition: { type: "screenChanged" } });
+    expect(s.step(obs(partial, { timed_out: true }))).toMatchObject({ type: "abort", abort: { reason: "timed_out" } });
   });
 
   test("the confirmation quotes another message: it leaves the view and gives up", () => {
