@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-20
+
 ### Added
 
 - Skip some questions of a question card and answer the others, in Claude Code and Antigravity
@@ -278,7 +280,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.10...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.11...HEAD
+[0.1.11]: https://github.com/powtick/cove/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/powtick/cove/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/powtick/cove/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/powtick/cove/compare/v0.1.7...v0.1.8
