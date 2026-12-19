@@ -156,6 +156,8 @@ async def desktop_page(browser, base):
                 '<picture><source srcset="c.png 320w, d.png 640w"><img src="base.png" srcset="missing.png"></picture>',
                 async url => { reads.push(url); return url === "missing.png" ? null : image; });
               const result = new DOMParser().parseFromString(page.html, 'text/html');
+              // Files saved with a byte order mark (common on Windows) keep standards mode and their first rule.
+              const bom = await interactivePage('\\uFEFF<!doctype html><link rel="stylesheet" href="s.css"><p>x</p>', async () => '\\uFEFFp{color:red}');
               const [base, only, fallback] = result.querySelectorAll('img');
               return {
                 base: base.src === image && base.srcset === image + ' 2x',
@@ -164,11 +166,12 @@ async def desktop_page(browser, base):
                 fallback: fallback.src === image && !fallback.hasAttribute('srcset'),
                 styles: !page.html.includes('@import') && page.html.includes('body{color:red}'),
                 reads: reads.sort(),
+                bom: !bom.html.includes('\\uFEFF') && bom.html.includes('<style>p{color:red}</style>'),
               };
             }"""
         )
         assert responsive == {
-            "base": True, "only": True, "picture": True, "fallback": True, "styles": True,
+            "base": True, "only": True, "picture": True, "fallback": True, "styles": True, "bom": True,
             "reads": ["a.png", "b.png", "base.png", "c.png", "d.png", "missing.png", "retina.png"],
         }, responsive
 

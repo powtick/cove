@@ -211,6 +211,7 @@
   // desktop/src/renderer/src/files/html.ts
   var isRelative = (url) => !!url && !/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("//") && !url.startsWith("#");
   var isRemote = (url) => /^(?:https?:)?\/\//i.test(url);
+  var withoutBom = (text) => text.replace(/^\uFEFF/, "");
   var isDataPicture = (url) => /^data:image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|svg\+xml)[;,]/i.test(url);
 
   class Budget {
@@ -336,14 +337,14 @@
         continue;
       }
       const style = doc.createElement("style");
-      style.textContent = await localCss(sheet, budget, href);
+      style.textContent = await localCss(withoutBom(sheet), budget, href);
       if (link.hasAttribute("media"))
         style.setAttribute("media", link.getAttribute("media") ?? "");
       link.replaceWith(style);
     }
   }
   async function interactivePage(html, neighbor) {
-    const doc = new DOMParser().parseFromString(html, "text/html");
+    const doc = new DOMParser().parseFromString(withoutBom(html), "text/html");
     const budget = new Budget(neighbor);
     for (const el of doc.querySelectorAll("iframe, frame, frameset, object, embed, applet, portal, base, meta[http-equiv]"))
       el.remove();
