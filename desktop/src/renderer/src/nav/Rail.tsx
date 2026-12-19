@@ -1,6 +1,7 @@
 import { CalendarClock, type LucideIcon, MessagesSquare, MonitorSmartphone, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useDevicesInError } from "../devices/model";
+import { useDevices } from "../devices/store";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
 import { needsUpdateEntryDot, useAppUpdate } from "../settings/update";
@@ -43,7 +44,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
     .sort((a, b) => RANK[a.attention] - RANK[b.attention]);
   const sessionsDot: Attention | null = urgent[0]?.attention ?? null;
   const failed = unseenFailures(tasks, seen).some((task) => usable(task.domain));
-  const devicesRed = useDevicesInError();
+  const devicesRed = useDevicesInError(useDevices((s) => s.rounds));
   const deviceError = [...devicesRed].some(usable);
   const settingsDot = needsUpdateEntryDot(useAppUpdate());
   const ground = useRailGround();

@@ -707,6 +707,7 @@
     "revokeAsk": "撤销 {name} 的配对？",
     "revokeStop": "撤销后 {name} 需重新配对",
     "revokeOk": "撤销配对",
+    "macLinux": "macOS · Linux",
     "installCommand": "安装命令",
     "copyCommand": "复制命令",
     "joinCode": "加入码",

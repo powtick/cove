@@ -7,8 +7,9 @@ import { createPairingOp, type PairingRequest, samePairingRequest } from "../dat
 import { leaveDomainOnHub } from "../data/settings-web";
 import type { Round } from "../data/update-rounds";
 import { THIS_DEVICE, useSettings } from "../settings/store";
-import { closeSession, currentDomain, type SettingsData } from "../shared";
+import { closeSession, currentDomain, installCommand, type SettingsData } from "../shared";
 import { recordAction, useStore } from "../store";
+import { hubsOf } from "./model";
 import { rounds, setups } from "./simulate";
 
 /*
@@ -24,7 +25,9 @@ interface Pairing extends PairingRequest {
   /** When the hub says the code dies (ms since the epoch); the live path counts down to this, not by ticks. */
   expiresAt?: number;
   code: string;
+  platform: "unix" | "windows";
   command?: string;
+  windowsCommand?: string;
   failed?: boolean;
   /** The hub's pairing link (`cove://connect?v=1&…&code=…`), fetched from `client/create_pairing` in the App. */
   link?: string;
@@ -58,7 +61,7 @@ export interface DevicesState {
   setups: Record<string, Setup>;
   outcome: Outcome;
   set(patch: Partial<DevicesState>): void;
-  pair(kind: Pairing["kind"], domain: string): void;
+  pair(kind: Pairing["kind"], domain: string, platform?: Pairing["platform"]): void;
   regenerate(): void;
   tick(): void;
   /** Only the issuing request can invalidate the displayed code. A new device alone is not evidence. */
@@ -138,9 +141,9 @@ function leavePreviewDomain(domain: string): void {
 
 /** Adding a device: the code a drawer shows, its ten minutes, and (dev panel) a device joining with it. */
 const pairing: StateCreator<DevicesState, [], [], Pick<DevicesState, "pair" | "regenerate" | "tick" | "expire" | "joinMachine">> = (set, get) => ({
-  pair: (kind, domain) => {
+  pair: (kind, domain, platform = "unix") => {
     if (live) {
-      const pending: Pairing = { kind, domain, requestId: crypto.randomUUID(), remaining: 0, code: "" };
+      const pending: Pairing = { kind, domain, platform, requestId: crypto.randomUUID(), remaining: 0, code: "" };
       set({ pairing: pending });
       const finish = (patch: Partial<Pairing>) => set((s) => (samePairingRequest(s.pairing, pending) ? { pairing: { ...pending, ...patch } } : s));
       runDetached(
@@ -150,12 +153,14 @@ const pairing: StateCreator<DevicesState, [], [], Pick<DevicesState, "pair" | "r
       return;
     }
     const index = ++seq;
-    set({ pairing: { kind, domain, requestId: String(index), remaining: PAIRING_SECONDS, code: code(index) } });
+    const hub = hubsOf(useSettings.getState().data)[domain];
+    const commands = kind === "node" && hub ? { command: installCommand(hub), windowsCommand: installCommand(hub, true) } : {};
+    set({ pairing: { kind, domain, platform, requestId: String(index), remaining: PAIRING_SECONDS, code: code(index), ...commands } });
     recordAction({ action: kind === "node" ? "node/create_join" : "client/create_pairing", domain });
   },
   regenerate: () => {
     const p = get().pairing;
-    if (p) get().pair(p.kind, p.domain);
+    if (p) get().pair(p.kind, p.domain, p.platform);
   },
   // The live path recomputes from the hub's expiry, so a throttled window or two clocks apart cannot drift it.
   tick: () => {

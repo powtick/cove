@@ -585,6 +585,8 @@
   "The hub and %lld nodes will update to %@": { "from": "devices.updateWhat", "args": ["n", "v"] },
   "The hub will update to %@": { "from": "devices.updateWhatHub", "args": ["v"] },
   "Update": { "from": "devices.updateOk" },
+  "macOS · Linux": { "from": "devices.macLinux" },
+  "Windows": { "from": "settings.platforms.windows" },
   "Install command": { "from": "devices.installCommand" },
   "Join code": { "from": "devices.joinCode" },
   "Copy Join Code": { "from": "devices.copyCode" },

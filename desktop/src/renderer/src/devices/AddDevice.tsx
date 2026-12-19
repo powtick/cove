@@ -5,9 +5,9 @@ import { useT } from "../i18n";
 import { DirectConnectForm } from "../onboard/DirectConnectForm";
 import { CopyButton } from "../settings/SettingsParts";
 import { usePendingLink, useSettings } from "../settings/store";
-import { clock, installCommand, isUsable, SAMPLE_HUB_ID } from "../shared";
+import { clock, isUsable, SAMPLE_HUB_ID } from "../shared";
 import { useStore } from "../store";
-import { Button, ResultDot } from "../ui/Form";
+import { Button, ResultDot, Segmented } from "../ui/Form";
 import { Qr } from "../ui/Qr";
 import { Group } from "./DrawerParts";
 import { hubsOf } from "./model";
@@ -78,15 +78,18 @@ function Line({ children }: { children: ReactNode }) {
  * One thing to paste on the new device: its name, then the text (mono) with its own copy right after it,
  * wrapping under it when the text is long. Struck through once the ten minutes are up.
  */
-function CopyRow({ label, value, copy, dead, field }: { label: string; value: string; copy: string; dead: boolean; field: string }) {
+function CopyRow({ label, value, copy, dead, field, children }: { children?: ReactNode; label: string; value: string; copy: string; dead: boolean; field: string }) {
   return (
     <div className="flex flex-col gap-1 px-2 py-1" data-copy-row={field}>
-      <span className="flex min-h-button items-center text-base text-text">{label}</span>
+      <div className="flex min-h-button flex-wrap items-center justify-between gap-1">
+        <span className="text-base text-text">{label}</span>
+        {children}
+      </div>
       <div className="flex flex-wrap items-center gap-1">
         <code className={`rounded-item bg-fill px-1 py-tight font-mono text-code break-all select-text ${dead ? "text-text3 line-through" : "text-text"}`} data-value>
           {value}
         </code>
-        {!dead && <CopyButton text={value} label={copy} tone="secondary" />}
+        {!dead && <CopyButton key={value} text={value} label={copy} tone="secondary" />}
       </div>
     </div>
   );
@@ -96,13 +99,23 @@ function CopyRow({ label, value, copy, dead, field }: { label: string; value: st
 export function AddNode({ domain }: { domain: string }) {
   const t = useT();
   const pairing = useDevices((s) => s.pairing);
-  const hub = hubsOf(useSettings((s) => s.data))[domain];
-  if (!hub || pairing?.kind !== "node") return null;
-  if (live && !pairing.command) return <PairingStatus failed={!!pairing.failed} />;
+  if (pairing?.kind !== "node" || pairing.domain !== domain) return null;
+  if (!pairing.command) return live ? <PairingStatus failed={!!pairing.failed} /> : null;
+  const command = pairing.platform === "windows" && pairing.windowsCommand ? pairing.windowsCommand : pairing.command;
   const dead = pairing.remaining <= 0 && !pairing.joined;
   return (
     <Group>
-      <CopyRow field="command" label={t("devices.installCommand")} value={pairing.command ?? installCommand(hub)} copy={t("devices.copyCommand")} dead={dead} />
+      <CopyRow field="command" label={t("devices.installCommand")} value={command} copy={t("devices.copyCommand")} dead={dead}>
+        {pairing.windowsCommand && !dead && (
+          <Segmented
+            label={t("devices.installCommand")}
+            options={["unix", "windows"] as const}
+            value={pairing.platform}
+            name={(value) => (value === "windows" ? t("settings.platforms.windows") : t("devices.macLinux"))}
+            onChange={(platform) => useDevices.setState({ pairing: { ...pairing, platform } })}
+          />
+        )}
+      </CopyRow>
       <CopyRow field="code" label={t("devices.joinCode")} value={pairing.code} copy={t("devices.copyCode")} dead={dead} />
       <Expiry />
     </Group>

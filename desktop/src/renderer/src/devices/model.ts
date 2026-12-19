@@ -8,7 +8,7 @@ import { useT } from "../i18n";
 import { useSettings } from "../settings/store";
 import { deviceData, devicesInError, relativeTime } from "../shared";
 import { useStore } from "../store";
-import { useDevices } from "./store";
+import type { DevicesState } from "./store";
 
 export type Backup = { at: string; result: string; size?: string; reason?: string };
 
@@ -57,10 +57,9 @@ export function useDeviceData() {
  * or disk at the critical tier, or an update round that ended with failures. A domain that cannot be used
  * never is (its states are not known).
  */
-export function useDevicesInError(): ReadonlySet<string> {
+export function useDevicesInError(rounds: DevicesState["rounds"]): ReadonlySet<string> {
   const snap = useStore((s) => s.snap);
   const data = useDeviceData();
-  const rounds = useDevices((s) => s.rounds);
   return useMemo(() => {
     const red = new Set<string>();
     for (const d of snap.domains) {

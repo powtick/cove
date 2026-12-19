@@ -3044,6 +3044,7 @@ SCREEN_CHECKS = {"D66": check_d66}
 
 # Independently runnable checks. Pass their numbers to design:regress to run just those cases.
 LOCAL_CASES = {
+    "D222": ("Add Node copies the selected platform command for one join code and hides the switch for shell-only hubs", devices.install_platform),
     "D153": ("light and dark task row text contrast in normal, hover, selected and paused states", row_contrast.desktop_tasks),
     "D154": ("light and dark file tree name and Git mark contrast, and editor added/removed line number contrast", row_contrast.desktop_files),
     "D189": ("one edit changing three files, the second page filled by bytes, the path truncated in the middle, the keyboard expanding each block in place from 20 lines", diff_expand.desktop),

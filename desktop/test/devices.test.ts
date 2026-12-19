@@ -133,6 +133,9 @@ describe("what both device modules write", () => {
     expect(shortFingerprint("3f9a1c0e")).toBe("3f9a1c0e");
     const command = installCommand({ address: "studio.tail-a1b2.ts.net:7443", pin: "Pz6a=" });
     expect(command).toBe("curl -fsS -k --pinnedpubkey 'sha256//Pz6a=' https://studio.tail-a1b2.ts.net:7443/install.sh | sh");
+    expect(installCommand({ address: "studio.tail-a1b2.ts.net:7443", pin: "Pz6a=" }, true)).toBe(
+      "curl.exe -q -fsS -k --pinnedpubkey 'sha256//Pz6a=' 'https://studio.tail-a1b2.ts.net:7443/install.ps1' | Out-String | iex",
+    );
     expect([sizeLimit(500, t), sizeLimit(1024, t)]).toEqual(["500 MB", "1 GB"]);
   });
 

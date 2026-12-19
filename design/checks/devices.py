@@ -82,6 +82,79 @@ FRAME = "window.__frame = () => document.querySelector(`[data-domain-frame=\"${w
 LIT = "[...__frame().querySelectorAll('[data-card]')].filter((c) => c.dataset.lit === 'true').map((c) => c.dataset.card)"
 
 
+async def install_platform(browser, base: str) -> None:
+    """D222: switch the command locally. A shell-only result has no platform picker."""
+    page = await open_desktop(browser, base, "module=devices&still")
+    try:
+        await page.evaluate("""() => {
+          window.copies = [];
+          Object.defineProperty(navigator, 'clipboard', {value: {writeText: async text => window.copies.push(text)}});
+        }""")
+        await page.locator("[data-domain-frame='studio'] [data-column-add='node'] button").click()
+        await still(page)
+        row = page.locator("[data-copy-row='command']")
+        code = page.locator("[data-copy-row='code'] [data-value]")
+        token = await code.inner_text()
+        command = row.locator("[data-value]")
+        copy = row.locator("code + button")
+        shell = await command.inner_text()
+        assert shell.endswith("/install.sh | sh") and token not in shell
+        assert await row.get_by_role("radio", name="macOS · Linux").get_attribute("aria-checked") == "true"
+        await copy.click()
+        await row.get_by_role("radio", name="Windows").click()
+        windows = await command.inner_text()
+        assert windows.startswith("curl.exe ") and windows.endswith("/install.ps1' | Out-String | iex")
+        assert token not in windows and await code.inner_text() == token
+        assert await page.locator("[data-expires]").inner_text() == "10:00"
+        await copy.click()
+        assert await page.evaluate("window.copies") == [shell, windows]
+        await page.set_viewport_size({"width": 360, "height": 700})
+        await still(page)
+        assert await command.inner_text() == windows and await code.inner_text() == token
+        assert await row.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+        await row.get_by_role("radio", name="macOS · Linux").press("Space")
+        assert await command.inner_text() == shell
+        await row.get_by_role("radio", name="Windows").click()
+        joins = await page.evaluate("window.coveDebug.log().filter(x => x.action === 'node/create_join')")
+        assert joins == [{"action": "node/create_join", "domain": "studio"}]
+        await page.evaluate("""async () => {
+          const {useDevices} = await import('/src/devices/store.ts');
+          const state = useDevices.getState();
+          state.expire(state.pairing);
+        }""")
+        await still(page)
+        assert not await copy.count()
+        await page.locator("[data-expired] + button").click()
+        await still(page)
+        assert await code.inner_text() != token and await command.inner_text() == windows
+        assert await page.evaluate("window.coveDebug.log().filter(x => x.action === 'node/create_join')") == joins * 2
+        await page.evaluate("""async () => {
+          const {useDevices} = await import('/src/devices/store.ts');
+          const {windowsCommand, ...pairing} = useDevices.getState().pairing;
+          useDevices.setState({pairing});
+        }""")
+        await still(page)
+        assert await row.get_by_role("radiogroup").count() == 0 and await command.inner_text() == shell
+        await copy.click()
+        assert await page.evaluate("window.copies") == [shell, windows, shell]
+        # A missing sample hub cannot supply a command. No live request is pending.
+        await page.evaluate("""async () => {
+          const {useDevices} = await import('/src/devices/store.ts');
+          const {useSettings} = await import('/src/settings/store.ts');
+          const data = structuredClone(useSettings.getState().data);
+          delete data.domains.studio;
+          useSettings.setState({data});
+          useDevices.getState().regenerate();
+        }""")
+        await still(page)
+        drawer = page.locator("[data-drawer='addNode']")
+        assert await drawer.count() == 1
+        assert not await drawer.locator("[data-copy-row], [role='status']").count()
+        assert not page.errors, page.errors
+    finally:
+        await page.close()
+
+
 async def desktop(browser, base: str, ok) -> None:
     pg = None
 

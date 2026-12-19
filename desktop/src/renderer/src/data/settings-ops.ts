@@ -78,7 +78,10 @@ export async function createPairingOp(runtime: HubDataRuntime, { domain, kind, r
   const expiresAt = Date.parse(created.expires_at);
   if (!Number.isFinite(expiresAt)) throw new CoveError("bad_response");
   const remaining = Math.max(0, Math.ceil((expiresAt - now()) / 1000));
-  const value = "token" in created ? { code: created.token, command: created.command } : { code: created.code, link: created.link };
+  const value =
+    "token" in created
+      ? { code: created.token, command: created.command, ...(created.windows_command ? { windowsCommand: created.windows_command } : {}) }
+      : { code: created.code, link: created.link };
   return { ...value, expiresAt, remaining };
 }
 
