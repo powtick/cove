@@ -345,6 +345,7 @@ public struct NewSessionDeviceOption: Identifiable, Hashable, Sendable {
     public let domainID: String
     public let deviceID: String
     public let deviceName: String
+    public let platform: Device.Platform
     public let online: Bool
     public let agents: [NewSessionAgentOption]
 
@@ -354,12 +355,14 @@ public struct NewSessionDeviceOption: Identifiable, Hashable, Sendable {
         domainID: String,
         deviceID: String,
         deviceName: String,
+        platform: Device.Platform = .macos,
         online: Bool,
         agents: [NewSessionAgentOption]
     ) {
         self.domainID = domainID
         self.deviceID = deviceID
         self.deviceName = deviceName
+        self.platform = platform
         self.online = online
         self.agents = agents.sorted {
             Self.pickerRank[$0.id, default: .max] < Self.pickerRank[$1.id, default: .max]

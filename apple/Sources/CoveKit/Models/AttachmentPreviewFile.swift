@@ -8,8 +8,11 @@ public final class AttachmentPreviewFile: Sendable {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
             UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-        let safeName = (name as NSString).lastPathComponent
-        let leaf = ["", ".", "..", "/"].contains(safeName) ? "attachment" : safeName
+        let rawLeaf =
+            name.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "/" || $0 == "\\" })
+            .last.map(String.init) ?? ""
+        let safeName = (rawLeaf as NSString).lastPathComponent
+        let leaf = ["", ".", "..", "/", "\\"].contains(safeName) ? "attachment" : safeName
         let preview = AttachmentPreviewFile(url: directory.appendingPathComponent(leaf, isDirectory: false))
         try data.write(to: preview.url, options: .atomic)
         return preview

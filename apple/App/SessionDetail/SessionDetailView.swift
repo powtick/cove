@@ -12,9 +12,16 @@ struct SessionDetailView: View {
     let onNewSessionHere: () -> Void
     let onOpenTask: (String) -> Void
 
+    private struct ToolFileRequest: Equatable {
+        let id = UUID()
+        let path: String
+        let line: Int?
+    }
+
     @State private var peerOrigin: (agents: [String], revision: Int)?
     @State private var files = false
     @State private var fileRequest: String?
+    @State private var toolFileRequest: ToolFileRequest?
     @State private var linkedFile: SessionFileLink?
     @State private var readerDestination: SessionReaderDestination?
     @State private var thumbnails = AttachmentThumbnails()
@@ -35,7 +42,7 @@ struct SessionDetailView: View {
 
     private var openToolFile: ConversationAction<(path: String, line: Int?)> {
         ConversationAction { target in
-            if let link = model.toolFile(target.path, line: target.line) { linkedFile = link }
+            toolFileRequest = ToolFileRequest(path: target.path, line: target.line)
         }
     }
 
@@ -63,6 +70,7 @@ struct SessionDetailView: View {
         // motion rule 8: a message that did not go out.
         .sensoryFeedback(.error, trigger: model.sendFailures)
         .environment(\.sessionFilesEnabled, model.filesOnline)
+        .environment(\.sessionDevicePlatform, model.devicePlatform)
         .backgroundRoutes(background, parent: nil, onOpenSession: openPeer)
         .environment(background)
         .environment(thumbnails)
@@ -145,6 +153,13 @@ struct SessionDetailView: View {
             let link = await model.replyFile(fileRequest)
             guard !Task.isCancelled else { return }
             self.fileRequest = nil
+            if model.filesOnline { linkedFile = link }
+        }
+        .task(id: toolFileRequest) {
+            guard let request = toolFileRequest else { return }
+            let link = await model.resolveToolFile(request.path, line: request.line)
+            guard !Task.isCancelled else { return }
+            toolFileRequest = nil
             if model.filesOnline { linkedFile = link }
         }
         .sheet(item: $previewAttachment) { attachment in

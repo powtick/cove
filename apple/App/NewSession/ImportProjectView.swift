@@ -64,7 +64,9 @@ struct ImportProjectView: View {
         .disabled(importing != nil || loading || model.device?.online != true)
         .errorMotion(failure != nil)
         .coveSheetList()
-        .navigationTitle(page?.title ?? path.map(SessionPath.name) ?? "")
+        .navigationTitle(
+            page?.title ?? path.map { SessionPath.name($0, platform: model.device?.platform ?? .linux) } ?? ""
+        )
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

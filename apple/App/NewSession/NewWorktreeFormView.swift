@@ -13,9 +13,13 @@ struct NewWorktreeFormView: View {
     @State private var loadFailure: SessionFailure?
     @State private var reload = 0
 
+    private var devicePlatform: Device.Platform { model.device?.platform ?? .linux }
+
     var body: some View {
         let project = model.world?.project(projectID)
-        let validation = project.flatMap { form?.validation(in: $0, branches: allBranches) }
+        let validation = project.flatMap {
+            form?.validation(in: $0, branches: allBranches, platform: devicePlatform)
+        }
         List {
             if let project, let current = Binding($form) {
                 Section {
@@ -112,7 +116,7 @@ struct NewWorktreeFormView: View {
                 }
             }
         } footer: {
-            if let path = NewSessionRules.freshPath(project, name: form.trimmedName) {
+            if let path = NewSessionRules.freshPath(project, name: form.trimmedName, platform: devicePlatform) {
                 Text(verbatim: path)
                     .font(CoveTheme.Typography.code)
                     .foregroundStyle(CoveTheme.Colors.text3)

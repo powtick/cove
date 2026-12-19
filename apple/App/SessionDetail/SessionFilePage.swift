@@ -33,12 +33,15 @@ struct SessionFilePage: View {
         )
     }
     private var quickLook: Bool {
-        guard let type = UTType(filenameExtension: (file.link.name as NSString).pathExtension) else { return false }
+        let ext = FileKind.extensionOf(file.link.name, platform: file.session.devicePlatform)
+        guard !ext.isEmpty, let type = UTType(filenameExtension: ext) else { return false }
         return type.conforms(to: .image) || type.conforms(to: .pdf)
     }
     /// How the page shows this file (design/files.md §7), by the shared rules.
     private var kind: FileKind {
-        FileKind.of(file.link.name, first: file.text?.lines.first, binary: file.binarySize != nil)
+        FileKind.of(
+            file.link.name, first: file.text?.lines.first, binary: file.binarySize != nil,
+            platform: file.session.devicePlatform)
     }
     /// A rendered view needs the whole text: a file read in pages shows its source.
     private var rendered: Bool {
@@ -47,7 +50,7 @@ struct SessionFilePage: View {
     private var sourceShown: Bool { !rendered || (showSource ?? (file.link.line != nil)) }
     private var language: String? { pickedLanguage ?? kind.language }
     /// The folder the file is in: where its document links and pictures start.
-    private var folder: String { (file.link.path as NSString).deletingLastPathComponent }
+    private var folder: String { file.link.directory }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -82,6 +85,7 @@ struct SessionFilePage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(CoveTheme.Colors.win)
+        .environment(\.sessionDevicePlatform, file.session.devicePlatform)
         .measurePageWidth($pageWidth)
         .navigationTitle(file.link.name)
         .navigationBarTitleDisplayMode(.inline)

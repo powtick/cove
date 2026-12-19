@@ -65,6 +65,7 @@ struct SessionReaderView: View {
         .navigationTitle(navigationTitleText)
         .navigationSubtitle(hasPartialContent ? String(localized: "Partial content") : "")
         .navigationBarTitleDisplayMode(.inline)
+        .environment(\.sessionDevicePlatform, session?.devicePlatform ?? .linux)
         .task {
             await loadFullContentIfTruncated()
         }

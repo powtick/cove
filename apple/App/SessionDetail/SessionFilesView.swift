@@ -100,7 +100,7 @@ private struct DirectoryPage: View {
             if row.directory {
                 Task { next = await folder.open(row) }
             } else {
-                file = SessionFileLink(remotePath: row.path)
+                file = SessionFileLink(remotePath: row.path, platform: model.devicePlatform)
             }
         } label: {
             HStack(spacing: CoveTheme.Space.s1) {

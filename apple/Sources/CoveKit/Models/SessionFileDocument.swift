@@ -242,7 +242,8 @@ public final class SessionFileDocument {
             guard generation == request, session.filesOnline, !Task.isCancelled else { return nil }
             switch match {
             case .one(let resolvedPath):
-                link = SessionFileLink(remotePath: resolvedPath, line: link.line, anchor: link.anchor)
+                link = SessionFileLink(
+                    remotePath: resolvedPath, line: link.line, anchor: link.anchor, platform: session.devicePlatform)
                 return try await read(at: 0)
             case .several:
                 failure = .ambiguous
@@ -255,17 +256,21 @@ public final class SessionFileDocument {
     }
 
     private func resolveFallbackSuffix(_ suffix: String) async -> FileLinks.SuffixMatch {
+        let platform = session.devicePlatform
         let searchLimit = session.domainModel.constants.pageMaxLimit
         guard
             let result = try? await session.client.call(
-                CoveOps.fsSearch, .init(session: session.sessionID, query: suffix, limit: searchLimit))
+                CoveOps.fsSearch,
+                .init(
+                    session: session.sessionID, query: suffix,
+                    limit: searchLimit))
         else { return .none }
         let root = session.fileRoot
         let candidates = result.items.compactMap { item -> FileLinks.SearchCandidate? in
-            if let root, SessionPath.relative(item.path, to: root) == nil { return nil }
+            if let root, SessionPath.relative(item.path, to: root, platform: platform) == nil { return nil }
             return FileLinks.SearchCandidate(path: item.path, kind: item.kind.rawValue)
         }
-        return FileLinks.pickSuffixMatch(suffix, items: candidates)
+        return FileLinks.pickSuffixMatch(suffix, items: candidates, platform: platform)
     }
 
     private func read(at offset: Int) async throws -> FsReadResult {
@@ -374,11 +379,15 @@ public final class SessionFileDocument {
         await write(base: nil, copyWord: word)
     }
 
-    nonisolated static func copyPath(_ path: String, word: String, number: Int) -> String {
-        let name = SessionPath.name(path)
+    nonisolated static func copyPath(
+        _ path: String, word: String, number: Int, platform: Device.Platform = .linux
+    ) -> String {
+        let name = DevicePath.displayName(path, platform: platform)
         let dot = name.lastIndex(of: ".").flatMap { $0 == name.startIndex ? nil : $0 } ?? name.endIndex
         let suffix = number > 1 ? " \(number)" : ""
-        return "\(path.dropLast(name.count))\(name[..<dot]) \(word)\(suffix)\(name[dot...])"
+        let copyName = "\(name[..<dot]) \(word)\(suffix)\(name[dot...])"
+        let dir = DevicePath.dirname(path, platform: platform)
+        return dir.isEmpty ? copyName : DevicePath.join(dir, copyName, platform: platform)
     }
 
     @concurrent private static func savedText(_ source: String) async -> SessionFileText { SessionFileText(source) }
@@ -406,13 +415,15 @@ public final class SessionFileDocument {
 
     private func write(base: String?, copyWord: String? = nil) async {
         guard editing, !saving, !loading, !tooLarge, session.filesOnline else { return }
+        let platform = session.devicePlatform
         saving = true
         failure = nil
         let source = draft
         var number = 1
         defer { saving = false }
         while session.filesOnline && !Task.isCancelled {
-            let path = copyWord.map { Self.copyPath(link.path, word: $0, number: number) } ?? link.path
+            let path =
+                copyWord.map { Self.copyPath(link.path, word: $0, number: number, platform: platform) } ?? link.path
             do {
                 let upload = try await stage(source, path: path)
                 try Task.checkCancellation()
@@ -422,7 +433,9 @@ public final class SessionFileDocument {
                         requestID: UUIDv7.generate(), session: session.sessionID, path: path,
                         text: upload == nil ? source : nil, upload: upload, baseVersion: base))
                 generation += 1
-                if path != link.path { link = SessionFileLink(remotePath: path) }
+                if !DevicePath.samePath(path, link.path, platform: platform) {
+                    link = SessionFileLink(remotePath: path, platform: platform)
+                }
                 invalidateDownload()
                 version = result.version
                 text = await Self.savedText(source)

@@ -150,6 +150,7 @@ public struct SessionHeaderProjection: Hashable, Sendable {
     public let worktreePath: String?
     public let deviceID: String
     public let deviceName: String
+    public let devicePlatform: Device.Platform
     public let deviceOnline: Bool
     public let domainReachable: Bool
     public let isArchived: Bool
@@ -184,6 +185,7 @@ public struct SessionHeaderProjection: Hashable, Sendable {
         worktreePath: String? = nil,
         deviceID: String = "",
         deviceName: String = "",
+        devicePlatform: Device.Platform = .linux,
         deviceOnline: Bool = true,
         domainReachable: Bool = true,
         isArchived: Bool = false,
@@ -217,6 +219,7 @@ public struct SessionHeaderProjection: Hashable, Sendable {
         self.worktreePath = worktreePath
         self.deviceID = deviceID
         self.deviceName = deviceName
+        self.devicePlatform = devicePlatform
         self.deviceOnline = deviceOnline
         self.domainReachable = domainReachable
         self.isArchived = isArchived

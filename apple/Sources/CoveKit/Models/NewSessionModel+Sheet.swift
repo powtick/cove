@@ -4,11 +4,26 @@ import Foundation
 /// ones already imported (the hub names their project) marked too.
 public struct ImportFolderPage: Hashable, Sendable {
     public let path: String
-    public var title: String { SessionPath.name(path) }
+    public let platform: Device.Platform
+    public var title: String { SessionPath.name(path, platform: platform) }
     /// The folder itself is already a project.
     public let imported: Bool
     public let folders: [DirectoryEntryItem]
     public let next: String?
+
+    public init(
+        path: String,
+        platform: Device.Platform = .linux,
+        imported: Bool,
+        folders: [DirectoryEntryItem],
+        next: String?
+    ) {
+        self.path = path
+        self.platform = platform
+        self.imported = imported
+        self.folders = folders
+        self.next = next
+    }
 }
 
 /// The Choose Environment sheet's calls: branches for the new-worktree form, folders and importing for Import Project.
@@ -46,6 +61,7 @@ extension NewSessionModel {
             domainID: domainID, deviceID: deviceID, path: path, after: after)
         return ImportFolderPage(
             path: page.currentPath,
+            platform: world?.device(deviceID)?.platform ?? .linux,
             imported: page.workspaceID != nil,
             folders: page.entries,
             next: page.next

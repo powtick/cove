@@ -27,14 +27,19 @@ public struct FileKind: Hashable, Sendable {
     public static var languages: [String] { languageNames.keys.sorted { languageName($0) < languageName($1) } }
 
     /// How a file named `name` opens. `binary`: the node found a NUL; a picture or PDF opens as such whatever it says.
-    public static func of(_ name: String, first: String? = nil, binary: Bool = false) -> FileKind {
-        let ext = extensionOf(name)
-        let base = lowerName(name)
+    public static func of(
+        _ name: String,
+        first: String? = nil,
+        binary: Bool = false,
+        platform: Device.Platform = .linux
+    ) -> FileKind {
+        let ext = extensionOf(name, platform: platform)
+        let base = lowerName(name, platform: platform)
         if ext == "pdf" { return FileKind(view: .pdf, language: nil) }
         if ext == "svg" { return FileKind(view: .svg, language: "xml") }
         if images.contains(ext) { return FileKind(view: .image, language: nil) }
         if binaries.contains(ext) || binary { return FileKind(view: .binary, language: nil) }
-        let language = languageOf(name, first: first)
+        let language = languageOf(name, first: first, platform: platform)
         if ext == "csv" { return FileKind(view: .csv, language: nil) }
         if ext == "tsv" || ext == "tab" { return FileKind(view: .tsv, language: nil) }
         if ext == "mmd" || ext == "mermaid" { return FileKind(view: .mermaid, language: nil) }
@@ -47,8 +52,12 @@ public struct FileKind: Hashable, Sendable {
     }
 
     /// The language by whole name, then extension, then first line; nil for plain text.
-    public static func languageOf(_ name: String, first: String? = nil) -> String? {
-        let base = lowerName(name)
+    public static func languageOf(
+        _ name: String,
+        first: String? = nil,
+        platform: Device.Platform = .linux
+    ) -> String? {
+        let base = lowerName(name, platform: platform)
         if let named = names[base] { return named }
         if base.hasPrefix("dockerfile.") || base.hasSuffix(".dockerfile") { return "dockerfile" }
         if base.hasPrefix(".env.") { return "shell" }
@@ -59,21 +68,28 @@ public struct FileKind: Hashable, Sendable {
 
     /// Whether “Open” may hand this file to another app: never a program, installer, script, link or folder, nor a
     /// file without an extension.
-    public static func mayOpen(_ name: String) -> Bool {
+    public static func mayOpen(_ name: String, platform: Device.Platform = .linux) -> Bool {
         if name.hasSuffix("/") || name.hasSuffix("\\") { return false }
-        let ext = extensionOf(name)
+        let ext = extensionOf(name, platform: platform)
         return !ext.isEmpty && !notOpened.contains(ext)
     }
 
     /// The extension without its dot, lowercased; "" for none (a leading dot names a file).
-    public static func extensionOf(_ name: String) -> String {
-        let base = lowerName(name)
+    public static func extensionOf(_ name: String, platform: Device.Platform = .linux) -> String {
+        let base = lowerName(name, platform: platform)
         guard let dot = base.lastIndex(of: "."), dot > base.startIndex else { return "" }
         return String(base[base.index(after: dot)...])
     }
 
-    static func lowerName(_ name: String) -> String {
-        let last = name.split(separator: "/", omittingEmptySubsequences: false).last.map(String.init) ?? name
+    static func lowerName(_ name: String, platform: Device.Platform = .linux) -> String {
+        let last: String
+        if DevicePath.isWindows(platform) {
+            last =
+                name.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "/" || $0 == "\\" })
+                .last.map(String.init) ?? name
+        } else {
+            last = name.split(separator: "/", omittingEmptySubsequences: false).last.map(String.init) ?? name
+        }
         return (last.isEmpty ? name : last).lowercased()
     }
 

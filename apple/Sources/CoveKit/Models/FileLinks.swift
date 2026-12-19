@@ -37,6 +37,9 @@ public enum FileLinks {
     /// `:34`, `:34:5`, `#L34`, `#L34-L40`, `#L34C5` at the end.
     nonisolated(unsafe) private static let linePattern = /(?::(\d+)(?::\d+)?|#L(\d+)(?:C\d+)?(?:-L?\d+(?:C\d+)?)?)$/
 
+    private static let posixBadChars = CharacterSet(charactersIn: "\0\\|&;<>$`\"*?{}=\n\t")
+    private static let windowsBadChars = CharacterSet(charactersIn: "\0|&;<>$`\"*?{}=\n\t")
+
     private static func isSegment(_ segment: Substring) -> Bool {
         guard !segment.isEmpty, !segment.allSatisfy({ $0 == "." }) else { return false }
         return segment.unicodeScalars.allSatisfy { scalar in
@@ -52,22 +55,67 @@ public enum FileLinks {
         return (String(value[..<match.range.lowerBound]), number)
     }
 
+    private static func windowsCodeStart(_ path: String) -> (start: String, abs: Bool) {
+        if let range = path.range(of: #"^\\\\\?\\[A-Za-z]:[\\/]"#, options: .regularExpression) {
+            return (String(path[range]), true)
+        }
+        if let range = path.range(
+            of: #"^\\\\\?\\UNC\\([^\\/]+)\\([^\\/]+)\\"#, options: [.regularExpression, .caseInsensitive])
+        {
+            let prefix = String(path[range])
+            let parts = prefix.dropFirst(8).split(separator: "\\")
+            if parts.count >= 2, isSegment(parts[0]), isSegment(parts[1]) {
+                return (prefix, true)
+            }
+        }
+        if let range = path.range(of: #"^[A-Za-z]:[\\/]"#, options: .regularExpression) {
+            return (String(path[range]), true)
+        }
+        if let range = path.range(of: #"^\\\\([^\\/]+)\\([^\\/]+)\\"#, options: .regularExpression) {
+            let prefix = String(path[range])
+            let parts = prefix.dropFirst(2).split(separator: "\\")
+            if parts.count >= 2, isSegment(parts[0]), isSegment(parts[1]) {
+                return (prefix, true)
+            }
+        }
+        if let range = path.range(of: #"^(?:~[\\/]|\.{1,2}[\\/])"#, options: .regularExpression) {
+            return (String(path[range]), false)
+        }
+        return ("", false)
+    }
+
+    private static func codeStartFor(_ path: String, windows: Bool) -> (start: String, abs: Bool) {
+        if windows { return windowsCodeStart(path) }
+        let start = ["~/", "../", "./", "/"].first(where: { path.hasPrefix($0) }) ?? ""
+        return (start, start == "/")
+    }
+
     /// An inline code span as a file link (`src/chart.py:34`, `./README.md`, `~/notes/周报 2026.md`), or nil for a bare
     /// name or other code.
-    public static func codePath(_ text: String) -> String? {
+    public static func codePath(_ text: String, platform: Device.Platform = .linux) -> String? {
+        let windows = DevicePath.isWindows(platform)
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty, value.count <= 1024, !value.contains("://"),
-            value.rangeOfCharacter(from: CharacterSet(charactersIn: "\0\\|&;<>$`\"*?{}=\n\t")) == nil
+        let checked = windows && value.hasPrefix(#"\\?\"#) ? String(value.dropFirst(4)) : value
+        let bad = windows ? windowsBadChars : posixBadChars
+        guard !value.isEmpty, value.count <= 1024, !checked.contains("://"),
+            checked.rangeOfCharacter(from: bad) == nil
         else { return nil }
         let path = lineSplit(value).rest
-        guard !path.isEmpty, !path.hasSuffix("/") else { return nil }
-        let start = ["~/", "../", "./", "/"].first(where: { path.hasPrefix($0) }) ?? ""
-        let parts = path.dropFirst(start.count).split(separator: "/", omittingEmptySubsequences: false)
+        guard !path.isEmpty, !(windows ? (path.hasSuffix("/") || path.hasSuffix("\\")) : path.hasSuffix("/")) else {
+            return nil
+        }
+        let (start, abs) = codeStartFor(path, windows: windows)
+        if windows, start.isEmpty, path.hasPrefix("\\") || path.hasPrefix("/") { return nil }
+        let rest = path.dropFirst(start.count)
+        let parts =
+            windows
+            ? rest.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\\" || $0 == "/" })
+            : rest.split(separator: "/", omittingEmptySubsequences: false)
         let last = parts.last ?? ""
         let folders = parts.dropLast()
         guard !start.isEmpty || !folders.isEmpty else { return nil }
         for part in folders {
-            if part == ".." && start != "/" { continue }
+            if part == ".." && !abs { continue }
             guard part.split(separator: " ", omittingEmptySubsequences: false).allSatisfy(isSegment) else { return nil }
         }
         let words = last.split(separator: " ", omittingEmptySubsequences: false)
@@ -86,53 +134,89 @@ public enum FileLinks {
         return value
     }
 
-    private static func safe(_ value: String) -> Bool {
-        !value.isEmpty && !value.contains("\\")
+    private static func safe(_ value: String, windows: Bool) -> Bool {
+        !value.isEmpty && (windows || !value.contains("\\"))
             && !value.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7f })
+    }
+
+    private static func isWindowsRootOnly(_ path: String) -> Bool {
+        if let parsed = DevicePath.parseAbsolute(path, platform: .windows) {
+            return parsed.segments.isEmpty
+        }
+        return path.range(of: #"^\\\\[^\\/]+$"#, options: .regularExpression) != nil
+            || path.range(of: #"^[A-Za-z]:$"#, options: .regularExpression) != nil
     }
 
     /// A Markdown link destination as a file link, or nil for web addresses, mail, other schemes and another host's
     /// `file://`. Percent escapes are decoded; a `file:///` URL keeps its `#L34` or heading.
-    public static func hrefPath(_ href: String) -> String? {
+    public static func hrefPath(_ href: String, platform: Device.Platform = .linux) -> String? {
+        let windows = DevicePath.isWindows(platform)
         guard !href.isEmpty, href.count <= 4096 else { return nil }
-        if href.range(of: #"^[a-zA-Z][a-zA-Z0-9+.-]*:"#, options: .regularExpression) != nil {
+        let isWindowsDrive = windows && href.range(of: #"^[A-Za-z]:[\\/]"#, options: .regularExpression) != nil
+        if !isWindowsDrive, href.range(of: #"^[a-zA-Z][a-zA-Z0-9+.-]*:"#, options: .regularExpression) != nil {
             guard href.range(of: #"^file:///(?!/)"#, options: [.regularExpression, .caseInsensitive]) != nil,
                 let parts = URLComponents(string: href), parts.host?.isEmpty != false, parts.query == nil,
-                let path = parts.percentEncodedPath.removingPercentEncoding, safe(path), path != "/"
+                let path = parts.percentEncodedPath.removingPercentEncoding, safe(path, windows: windows), path != "/"
             else { return nil }
-            return path + (parts.percentEncodedFragment.map { "#" + ($0.removingPercentEncoding ?? $0) } ?? "")
+            let fragment = parts.percentEncodedFragment.map { "#" + ($0.removingPercentEncoding ?? $0) } ?? ""
+            if !windows { return path + fragment }
+            guard path.range(of: #"^/[A-Za-z]:[\\/]"#, options: .regularExpression) != nil else { return nil }
+            let winPath = String(path.dropFirst()).replacingOccurrences(of: "/", with: "\\")
+            guard winPath.range(of: #"^[A-Za-z]:\\$"#, options: .regularExpression) == nil, !winPath.hasSuffix("\\")
+            else { return nil }
+            return winPath + fragment
         }
-        guard !href.hasPrefix("//"), !href.hasPrefix("?"), let value = href.removingPercentEncoding, safe(value)
+        guard !href.hasPrefix("//"), !href.hasPrefix("?"), let value = href.removingPercentEncoding,
+            safe(value, windows: windows)
         else { return nil }
         if value.hasPrefix("#") { return value.count > 1 ? value : nil }
-        let path = value.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
-        guard !path.isEmpty, !path.hasSuffix("/") else { return nil }
+        let path = String(value.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+        guard !path.isEmpty, !(windows ? (path.hasSuffix("/") || path.hasSuffix("\\")) : path.hasSuffix("/")) else {
+            return nil
+        }
+        if windows {
+            if isWindowsRootOnly(path) || path.hasPrefix("//") { return nil }
+            if (path.hasPrefix("/") || path.hasPrefix("\\")) && !DevicePath.isAbsolute(path, platform: .windows) {
+                return nil
+            }
+        }
         return value
     }
 
-    private static func resolve(_ dir: String, _ rel: String) -> String? {
-        var out = dir.split(separator: "/").map(String.init)
-        for part in rel.split(separator: "/", omittingEmptySubsequences: false) {
-            if part.isEmpty || part == "." { continue }
-            if part == ".." {
-                guard !out.isEmpty else { return nil }
-                out.removeLast()
-            } else {
-                out.append(String(part))
-            }
+    private static func relativeFolderParts(_ raw: String, windows: Bool) -> [String]? {
+        guard !raw.isEmpty, windows || !raw.contains("\\"), !raw.contains("\0") else { return nil }
+        let lower = raw.lowercased()
+        if raw.hasPrefix("/") || raw.hasPrefix("~/") || raw.hasPrefix("./") || raw.hasPrefix("../")
+            || lower.hasPrefix("file:")
+        {
+            return nil
         }
-        return "/" + out.joined(separator: "/")
-    }
-
-    private static func inside(_ path: String, _ dir: String) -> Bool {
-        let trimmed = dir.hasSuffix("/") ? String(dir.dropLast()) : dir
-        return dir == "/" || path == dir || path.hasPrefix(trimmed + "/")
+        if windows
+            && (raw.hasPrefix("\\") || raw.hasPrefix(#"~\"#) || raw.hasPrefix(#".\"#) || raw.hasPrefix(#"..\"#)
+                || raw.range(of: #"^[A-Za-z]:"#, options: .regularExpression) != nil)
+        {
+            return nil
+        }
+        let parts =
+            windows
+            ? raw.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\\" || $0 == "/" })
+            : raw.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count >= 2, parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
+        return parts.map(String.init)
     }
 
     /// The file a link names, its line and heading. A relative link starts at `base` (the document's folder) or else
-    /// at the session folder `root`, and may use `..` only while it stays inside it; `~/` starts at the home.
-    public static func linkedFile(_ link: String, root: String?, home: String?, base: String? = nil) -> Target? {
-        guard !link.isEmpty, !link.contains("\\"), !link.contains("\0") else { return nil }
+    /// at the session folder `root`, and may use `..` only while it stays inside it; `~/` (and `~\` on Windows) starts
+    /// at the home.
+    public static func linkedFile(
+        _ link: String,
+        root: String?,
+        home: String?,
+        base: String? = nil,
+        platform: Device.Platform = .linux
+    ) -> Target? {
+        let windows = DevicePath.isWindows(platform)
+        guard !link.isEmpty, windows || !link.contains("\\"), !link.contains("\0") else { return nil }
         let (rest, line) = lineSplit(link)
         var raw = rest
         var anchor: String?
@@ -143,58 +227,83 @@ public enum FileLinks {
         if anchor?.isEmpty == true { anchor = nil }
         if raw.isEmpty { return anchor.map { Target(path: "", line: line, anchor: $0) } }
         if raw.hasPrefix("//") { return nil }
-        if raw.hasPrefix("/") {
-            guard let path = resolve("/", raw), path != "/" else { return nil }
-            return Target(path: path, line: line, anchor: anchor)
+        if DevicePath.isAbsolute(raw, platform: platform) {
+            guard let parsed = DevicePath.parseAbsolute(raw, platform: platform, strict: true),
+                !parsed.segments.isEmpty
+            else { return nil }
+            return Target(path: DevicePath.formatAbsolute(parsed), line: line, anchor: anchor)
         }
-        if raw.hasPrefix("~/") {
-            guard let home, home.hasPrefix("/"), let path = resolve(home, String(raw.dropFirst(2))),
-                inside(path, home), path != home
+        if raw.hasPrefix("~/") || (windows && raw.hasPrefix(#"~\"#)) {
+            guard let home, DevicePath.isAbsolute(home, platform: platform),
+                let path = DevicePath.resolveRelative(home, String(raw.dropFirst(2)), platform: platform, strict: true),
+                DevicePath.isWithin(path, root: home, platform: platform),
+                !DevicePath.samePath(path, home, platform: platform)
             else { return nil }
             return Target(path: path, line: line, anchor: anchor)
         }
-        guard let from = base?.hasPrefix("/") == true ? base : root, from.hasPrefix("/") else { return nil }
-        let limit = root.map { $0.hasPrefix("/") && inside(from, $0) ? $0 : from } ?? from
-        guard let path = resolve(from, raw), inside(path, limit), path != limit else { return nil }
+        if windows
+            && (raw.hasPrefix("\\") || raw.hasPrefix("/")
+                || raw.range(of: #"^[A-Za-z]:"#, options: .regularExpression) != nil)
+        {
+            return nil
+        }
+        guard let from = base.flatMap({ DevicePath.isAbsolute($0, platform: platform) ? $0 : nil }) ?? root,
+            DevicePath.isAbsolute(from, platform: platform)
+        else { return nil }
+        let limit =
+            root.map {
+                DevicePath.isAbsolute($0, platform: platform) && DevicePath.isWithin(from, root: $0, platform: platform)
+                    ? $0 : from
+            } ?? from
+        guard let path = DevicePath.resolveRelative(from, raw, platform: platform, strict: true),
+            DevicePath.isWithin(path, root: limit, platform: platform),
+            !DevicePath.samePath(path, limit, platform: platform)
+        else { return nil }
         return Target(path: path, line: line, anchor: anchor)
     }
 
-    private static func isRelativeFolderPath(_ raw: String) -> Bool {
-        guard !raw.isEmpty, !raw.contains("\\"), !raw.contains("\0") else { return false }
-        let lower = raw.lowercased()
-        if raw.hasPrefix("/") || raw.hasPrefix("~/") || raw.hasPrefix("./") || raw.hasPrefix("../")
-            || lower.hasPrefix("file:")
-        {
-            return false
-        }
-        let parts = raw.split(separator: "/", omittingEmptySubsequences: false)
-        return parts.count >= 2 && parts.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
-    }
-
     /// The relative folder path of a reply link eligible for a fallback suffix lookup (design/files.md §6),
-    /// or nil for document links (with `base`), bare names, explicit starts (`/`, `~/`, `./`, `../`, `file:`),
-    /// or empty / `.` / `..` segments.
-    public static func suffixPath(_ link: String, base: String? = nil) -> String? {
-        guard base == nil || base?.isEmpty == true, !link.isEmpty, !link.contains("\\"), !link.contains("\0") else {
-            return nil
-        }
+    /// or nil for document links (with `base`), bare names, explicit starts, or empty / `.` / `..` segments.
+    /// Normalized to `/` so it matches `fs/search` queries on every platform.
+    public static func suffixPath(
+        _ link: String,
+        base: String? = nil,
+        platform: Device.Platform = .linux
+    ) -> String? {
+        let windows = DevicePath.isWindows(platform)
+        guard base == nil || base?.isEmpty == true, !link.isEmpty, windows || !link.contains("\\"),
+            !link.contains("\0")
+        else { return nil }
         var raw = lineSplit(link).rest
         if let hash = raw.firstIndex(of: "#") { raw = String(raw[..<hash]) }
-        return isRelativeFolderPath(raw) ? raw : nil
+        return relativeFolderParts(raw, windows: windows)?.joined(separator: "/")
     }
 
-    /// Picks the unique file among `fs/search` candidates whose absolute path ends with `"/" + path`
-    /// (exact case, whole path segments, `kind == "file"`).
-    public static func pickSuffixMatch(_ path: String, items: [SearchCandidate]) -> SuffixMatch {
-        guard isRelativeFolderPath(path) else { return .none }
-        let tail = "/" + path
+    /// Picks the unique file among `fs/search` candidates whose absolute path ends with the given relative folder
+    /// path (whole path segments, `kind == "file"`; exact case on POSIX, case-insensitive on Windows).
+    public static func pickSuffixMatch(
+        _ path: String,
+        items: [SearchCandidate],
+        platform: Device.Platform = .linux
+    ) -> SuffixMatch {
+        let windows = DevicePath.isWindows(platform)
+        guard let parts = relativeFolderParts(path, windows: windows) else { return .none }
+        let want = windows ? parts.map { $0.lowercased() } : parts
         var matched: String?
+        var matchedKey: String?
         for item in items {
-            guard item.kind == "file", item.path.hasPrefix("/"), item.path.hasSuffix(tail) else { continue }
-            if let first = matched {
-                if item.path != first { return .several }
+            guard item.kind == "file", let parsed = DevicePath.parseAbsolute(item.path, platform: platform),
+                parsed.segments.count >= want.count
+            else { continue }
+            let tail = parsed.segments.suffix(want.count)
+            let same = zip(tail, want).allSatisfy { (windows ? $0.lowercased() : $0) == $1 }
+            guard same else { continue }
+            let key = DevicePath.comparisonKey(item.path, platform: platform)
+            if let existingKey = matchedKey {
+                if key != existingKey { return .several }
             } else {
                 matched = item.path
+                matchedKey = key
             }
         }
         return matched.map(SuffixMatch.one) ?? .none
@@ -202,21 +311,36 @@ public enum FileLinks {
 
     /// A document's own resources, unlike a link the reader taps, are always inside the session.
     /// A leading slash means the session root. Decode once, after separating the query and fragment.
-    public static func linkedResource(_ url: String, root: String?, base: String) -> String? {
-        guard let root, root.hasPrefix("/"), base.hasPrefix("/"), inside(base, root) else {
-            return nil
-        }
-        guard let value = resourcePath(url),
-            let path = resolve(value.hasPrefix("/") ? root : base, value), inside(path, root), path != root
+    public static func linkedResource(
+        _ url: String,
+        root: String?,
+        base: String,
+        platform: Device.Platform = .linux
+    ) -> String? {
+        let windows = DevicePath.isWindows(platform)
+        guard let root, DevicePath.isAbsolute(root, platform: platform),
+            DevicePath.isAbsolute(base, platform: platform),
+            DevicePath.isWithin(base, root: root, platform: platform)
+        else { return nil }
+        guard let value = resourcePath(url, platform: platform) else { return nil }
+        let fromRoot = value.hasPrefix("/") || (windows && value.hasPrefix("\\"))
+        let target = fromRoot ? String(value.dropFirst()) : value
+        guard let path = DevicePath.resolveRelative(fromRoot ? root : base, target, platform: platform, strict: true),
+            DevicePath.isWithin(path, root: root, platform: platform),
+            !DevicePath.samePath(path, root, platform: platform)
         else { return nil }
         return path
     }
 
-    static func resourcePath(_ url: String) -> String? {
+    static func resourcePath(_ url: String, platform: Device.Platform = .linux) -> String? {
+        let windows = DevicePath.isWindows(platform)
         guard url.utf8.count <= 4096 else { return nil }
-        let raw = url.trimmingCharacters(in: .whitespacesAndNewlines).prefix { $0 != "?" && $0 != "#" }
-        guard let value = String(raw).removingPercentEncoding, safe(value),
-            !value.hasPrefix("//"), !value.hasPrefix("~"),
+        let raw = String(url.trimmingCharacters(in: .whitespacesAndNewlines).prefix { $0 != "?" && $0 != "#" })
+        guard !raw.isEmpty,
+            raw.range(of: #"^[a-zA-Z][a-zA-Z0-9+.-]*:"#, options: .regularExpression) == nil,
+            !raw.hasPrefix("//"), !raw.hasPrefix("~"), !(windows && raw.hasPrefix(#"\\"#)),
+            let value = raw.removingPercentEncoding, safe(value, windows: windows),
+            !value.hasPrefix("//"), !value.hasPrefix("~"), !(windows && value.hasPrefix(#"\\"#)),
             value.range(of: #"^[a-zA-Z][a-zA-Z0-9+.-]*:"#, options: .regularExpression) == nil
         else { return nil }
         return value

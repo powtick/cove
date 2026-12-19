@@ -3,14 +3,20 @@ import Observation
 
 /// Names on the remote device. Do not standardize paths or resolve symlinks on iOS.
 public enum SessionPath {
-    public static func relative(_ path: String, to root: String) -> String? {
-        let prefix = root.hasSuffix("/") ? root : root + "/"
-        guard path.hasPrefix(prefix), path.count > prefix.count else { return nil }
-        return String(path.dropFirst(prefix.count))
+    public static func relative(_ path: String, to root: String, platform: Device.Platform = .linux) -> String? {
+        guard let rel = DevicePath.displayRelative(path, to: root, platform: platform), !rel.isEmpty else {
+            return nil
+        }
+        return rel
     }
 
-    public static func name(_ path: String) -> String {
-        path.split(separator: "/").last.map(String.init) ?? "/"
+    public static func name(_ path: String, platform: Device.Platform = .linux) -> String {
+        guard !path.isEmpty else { return "/" }
+        return DevicePath.displayName(path, platform: platform)
+    }
+
+    public static func parent(_ path: String, platform: Device.Platform = .linux) -> String? {
+        DevicePath.parent(path, platform: platform)
     }
 }
 
@@ -32,8 +38,8 @@ public struct SessionFileRow: Identifiable, Hashable, Sendable {
         hasChanges = entry.hasChanges == true
     }
 
-    init(_ change: FsGitStatusResult.ItemResult, root: String) {
-        name = SessionPath.relative(change.path, to: root) ?? change.path
+    init(_ change: FsGitStatusResult.ItemResult, root: String, platform: Device.Platform = .linux) {
+        name = SessionPath.relative(change.path, to: root, platform: platform) ?? change.path
         path = change.path
         directory = false
         regular = true
@@ -76,7 +82,7 @@ extension SessionDetailModel {
         _ = try? await client.call(CoveOps.fsUnwatch, .init(watch: result.watch))
     }
 
-    private func loadFileHome() async {
+    func loadFileHome() async {
         if fileHome == nil, filesOnline {
             let home = try? await client.call(CoveOps.fsBrowse, .init(device: header.deviceID, limit: 1))
             fileHome = home?.path
@@ -86,8 +92,8 @@ extension SessionDetailModel {
     /// The file a link in a reply names (`base`: the folder of the document it is in).
     public func replyFile(_ link: String, base: String? = nil) async -> SessionFileLink? {
         guard filesOnline else { return nil }
-        if link.hasPrefix("~/") { await loadFileHome() }
-        return SessionFileLink(link: link, root: fileRoot, home: fileHome, base: base)
+        if DevicePath.isHomeRelative(link, platform: devicePlatform) { await loadFileHome() }
+        return SessionFileLink(link: link, root: fileRoot, home: fileHome, base: base, platform: devicePlatform)
     }
 
     func prepareDirectory() async {
@@ -130,19 +136,25 @@ public final class SessionDirectory: Hashable {
         self.path = path
     }
 
+    private var platform: Device.Platform { session.devicePlatform }
+
     public var hasNext: Bool { next != nil }
-    public var title: String { SessionPath.name(path) }
+    public var title: String { SessionPath.name(path, platform: platform) }
     public var showsFilter: Bool { session.fileRepository == true }
 
     public func canOpen(_ row: SessionFileRow) -> Bool {
-        session.filesOnline && row.git != .d && !denied.contains(row.path) && trashing != row.path
+        let key = DevicePath.comparisonKey(row.path, platform: platform)
+        let isTrashing = trashing.map { DevicePath.samePath($0, row.path, platform: platform) } == true
+        return session.filesOnline && row.git != .d && !denied.contains(key) && !isTrashing
     }
 
-    public func locked(_ row: SessionFileRow) -> Bool { denied.contains(row.path) }
+    public func locked(_ row: SessionFileRow) -> Bool {
+        denied.contains(DevicePath.comparisonKey(row.path, platform: platform))
+    }
 
     public func canTrash(_ row: SessionFileRow) -> Bool {
         guard let home = session.fileHome, row.regular, trashing == nil, canOpen(row) else { return false }
-        return SessionPath.relative(row.path, to: home) != nil
+        return SessionPath.relative(row.path, to: home, platform: platform) != nil
     }
 
     public func toggleFilter() async {
@@ -156,7 +168,10 @@ public final class SessionDirectory: Hashable {
 
     /// Load the first page before pushing, so refusal leaves the user on the parent with a lock.
     public func open(_ child: SessionFileRow) async -> SessionDirectory? {
-        guard child.directory, canOpen(child), !opening, SessionPath.relative(child.path, to: path) == child.name else {
+        guard child.directory, canOpen(child), !opening,
+            let rel = SessionPath.relative(child.path, to: path, platform: platform),
+            DevicePath.sameName(rel, child.name, platform: platform)
+        else {
             return nil
         }
         opening = true
@@ -165,7 +180,7 @@ public final class SessionDirectory: Hashable {
         await folder.reload()
         guard session.filesOnline, !Task.isCancelled else { return nil }
         if folder.failure == .denied {
-            denied.insert(child.path)
+            denied.insert(DevicePath.comparisonKey(child.path, platform: platform))
             return nil
         }
         return folder
@@ -222,7 +237,7 @@ public final class SessionDirectory: Hashable {
         if onlyChanged, let root = session.fileRoot {
             let result = try await session.client.call(
                 CoveOps.fsGitStatus, .init(session: session.sessionID, after: cursor))
-            return (result.items.map { SessionFileRow($0, root: root) }, result.next)
+            return (result.items.map { SessionFileRow($0, root: root, platform: platform) }, result.next)
         }
         let result = try await session.client.call(
             CoveOps.fsList, .init(session: session.sessionID, path: path, after: cursor))
