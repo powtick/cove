@@ -1,4 +1,0 @@
-{"seq":1,"channel":"osc","observed_at":"2026-12-16T16:37:43.168Z","label":"blocked","data":{"text":"state=blocked:kind=auth:app=antigravity:msg=U2lnbiBpbiByZXF1aXJlZA=="},"term_seq":4}
-{"seq":2,"channel":"screen","observed_at":"2026-12-16T16:37:43.471Z","label":"auth@1","data":{"text":"{\"dialog\":{\"id\":\"1949f6b6\",\"rule\":\"auth@1\",\"kind\":\"auth\",\"prompt\":\"Sign in required\",\"options\":[]},\"blocker\":{\"kind\":\"auth\",\"text\":\"Sign in required\"},\"input\":{\"ready\":false}}"},"term_seq":4}
-{"seq":3,"channel":"osc","observed_at":"2026-12-16T16:37:44.763Z","label":"idle","data":{"text":"state=idle:app=antigravity"},"term_seq":6}
-{"seq":4,"channel":"screen","observed_at":"2026-12-16T16:37:45.066Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":false}}"},"term_seq":6}

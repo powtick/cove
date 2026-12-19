@@ -23,11 +23,14 @@ const scenarios = readdirSync(join(FIXTURES, VERSION), { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)
   .sort();
-const raw = (scenario: string): RawRecord[] =>
-  readFileSync(join(FIXTURES, VERSION, scenario, "raw.jsonl"), "utf8")
+const parseRaw = (path: string): RawRecord[] =>
+  readFileSync(path, "utf8")
     .split("\n")
     .filter(Boolean)
     .map((l) => RawRecordSchema.parse(JSON.parse(l)));
+const raw = (scenario: string): RawRecord[] => parseRaw(join(FIXTURES, VERSION, scenario, "raw.jsonl"));
+/** 1.6.0 sub-agents have no ask_question tool; the 1.5.32 recording keeps the child-question regressions. */
+const legacyRaw = (scenario: string): RawRecord[] => parseRaw(join(import.meta.dir, "legacy", "agy", "1.5.32", scenario, "raw.jsonl"));
 
 function decode(records: readonly RawRecord[]) {
   const profile = resolveProfile(agy, { form: "terminal", agent_version: VERSION });
@@ -503,7 +506,7 @@ test.each([
 });
 
 function pendingChildQuestion() {
-  const records = raw("question-subagent");
+  const records = legacyRaw("question-subagent");
   const screen = records.findIndex((r) => r.channel === "screen" && r.label?.startsWith("question@"));
   expect(screen).toBeGreaterThan(0);
   return records.slice(0, screen + 1);
@@ -523,7 +526,7 @@ test("a child's question stays open past the parent turn's completion until answ
   expect(pending.session.state.activity).toBe("waiting");
   const card = { kind: "question", subagent: { id: child.id, name: "fruit_child" } };
   expect(pending.interactions).toMatchObject([{ ...card, state: "pending" }]);
-  expect(decode(raw("question-subagent")).interactions).toMatchObject([{ ...card, state: "resolved", resolution: { outcome: "answered" } }]);
+  expect(decode(legacyRaw("question-subagent")).interactions).toMatchObject([{ ...card, state: "resolved", resolution: { outcome: "answered" } }]);
   expect(decode(raw("question")).interactions[0]?.subagent).toBeUndefined();
 });
 

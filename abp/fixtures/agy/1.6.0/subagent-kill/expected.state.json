@@ -1,0 +1,943 @@
+{
+  "session": {
+    "id": "01a28b98-7967-7066-ba23-58f58cde37f2",
+    "agent": {
+      "id": "agy",
+      "name": "agy",
+      "version": "1.6.0",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "25dca87b-68f2-4f6b-a248-6d4f05466870",
+            "kind": "subagent",
+            "status": "cancelled",
+            "label": "hold",
+            "started_at": "2026-12-18T23:59:26.718Z",
+            "ended_at": "2026-12-18T23:59:37.162Z",
+            "tool_call": "call_14487455950168671935",
+            "stoppable": false
+          }
+        ]
+      },
+      "subagents": [
+        {
+          "id": "25dca87b-68f2-4f6b-a248-6d4f05466870",
+          "name": "hold",
+          "type": "self",
+          "status": "cancelled",
+          "started_at": "2026-12-18T23:59:26.718Z",
+          "ended_at": "2026-12-18T23:59:37.162Z",
+          "last_activity_at": "2026-12-18T23:59:37.162Z",
+          "current_step": "Run cat later",
+          "depth": 1
+        }
+      ],
+      "since": "2026-12-18T23:59:47.238Z",
+      "fresh": true,
+      "evidence": "osc"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.schedule@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-18T23:59:57.738Z",
+    "last_activity_at": "2026-12-18T23:59:47.238Z",
+    "title": "agy",
+    "title_source": "auto",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a directory to the workspace",
+        "source": "builtin"
+      },
+      {
+        "name": "agents",
+        "description": "List available custom agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agy-customizations",
+        "description": "Guide and reference for customizing the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "antigravity-guide",
+        "description": "Guide, quick reference and sitemap of the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "artifact",
+        "description": "View and review artifacts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "automation",
+        "description": "Interactive guide to design and create a scheduled background automation",
+        "source": "skill"
+      },
+      {
+        "name": "btw",
+        "description": "Ask a side question without interrupting the current task",
+        "source": "builtin"
+      },
+      {
+        "name": "changelog",
+        "description": "Show release notes and changes",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear conversation and start a new one (/new)",
+        "source": "builtin"
+      },
+      {
+        "name": "codesearch",
+        "description": "Search code in the workspace (/cs)",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open settings panel (/settings)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Visualize current context usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last planner response to the clipboard",
+        "source": "builtin"
+      },
+      {
+        "name": "credits",
+        "description": "Show remaining credits and purchase link",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "View uncommitted changes and per-turn diffs",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Exit the CLI (/quit)",
+        "source": "builtin"
+      },
+      {
+        "name": "feedback",
+        "description": "Submit qualitative feedback to improve the agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Create a branch of the current conversation at this point (/branch)",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show available commands and keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hook configurations for tool events",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "keybindings",
+        "description": "Set custom keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "migrate-agent-settings",
+        "description": "Migrate MCP servers, skills, slash commands and sub-agents from other agents",
+        "source": "skill"
+      },
+      {
+        "name": "migrate-workflows",
+        "description": "Migrate legacy workflows to skills",
+        "source": "skill"
+      },
+      {
+        "name": "model",
+        "description": "Set a model, or run a single prompt on another model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "open",
+        "description": "Open a file or view opened or edited files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage tool permissions",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "projects",
+        "description": "Create and edit projects",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "record",
+        "description": "Dictate a prompt using your microphone",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "remote-control",
+        "description": "Turn on remote control for this session (off to disable)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current conversation",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Browse and resume past conversations (/switch)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind conversation to a previous message (/undo)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "run-workflow",
+        "description": "How to write and run a dynamic workflow script",
+        "source": "skill"
+      },
+      {
+        "name": "skills",
+        "description": "List available skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "statusline",
+        "description": "Toggle the statusline",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "View background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "thinking",
+        "description": "Toggle streaming the model's full thinking in the transcript",
+        "source": "builtin"
+      },
+      {
+        "name": "title",
+        "description": "Toggle custom terminal window title",
+        "source": "builtin"
+      },
+      {
+        "name": "usage",
+        "description": "View model quota usage (/quota)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Dictate a prompt or talk with the agent by voice",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new conversation with an empty context; the agent's own session id changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Agent mode",
+        "value": "auto",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default (ask before acting)"
+          },
+          {
+            "value": "accept-edits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gemini-neon",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          }
+        ],
+        "settable": true,
+        "applies": "restart"
+      }
+    ],
+    "native": {
+      "id": "c257f5f8-f1de-4095-b4d2-38734a644795",
+      "confidence": "confirmed"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 52
+  },
+  "turns": [
+    {
+      "id": "t1",
+      "pos": 13,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-18T23:59:18.628Z",
+      "ended_at": "2026-12-18T23:59:31.305Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 12175,
+        "output_tokens": 235,
+        "cache_read_tokens": 7281,
+        "completeness": "complete"
+      }
+    },
+    {
+      "id": "t2",
+      "pos": 29,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-18T23:59:31.393Z",
+      "ended_at": "2026-12-18T23:59:47.238Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 6531,
+        "output_tokens": 281,
+        "cache_read_tokens": 24112,
+        "completeness": "complete"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "step-c257f5f8-f1de-4095-b4d2-38734a644795-0",
+      "turn": "t1",
+      "pos": 16,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-18T23:59:18.628Z",
+      "final": true,
+      "fallback": "Use invoke_subagent TypeName self to start one child named hold. It must run cat later in the workspace, a named pipe, in the foreground and wait. Do not wait yourself. Reply STARTED now.",
+      "body": {
+        "type": "user_message",
+        "text": "Use invoke_subagent TypeName self to start one child named hold. It must run cat later in the workspace, a named pipe, in the foreground and wait. Do not wait yourself. Reply STARTED now.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "step-c257f5f8-f1de-4095-b4d2-38734a644795-1-thinking",
+      "turn": "t1",
+      "pos": 20,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:59:26.718Z",
+      "final": true,
+      "fallback": "Spawning a child process configured to monitor the named pipe via foreground execution. Delegating this blocking wait state frees the primary thread to return confirmation immediately.\n\n",
+      "body": {
+        "type": "reasoning",
+        "text": "Spawning a child process configured to monitor the named pipe via foreground execution. Delegating this blocking wait state frees the primary thread to return confirmation immediately.\n\n",
+        "summary": true
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          15
+        ]
+      }
+    },
+    {
+      "id": "call_14487455950168671935",
+      "turn": "t1",
+      "pos": 21,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:59:26.718Z",
+      "final": true,
+      "fallback": "Sub-agent: hold",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_14487455950168671935",
+        "name": "invoke_subagent",
+        "kind": "task",
+        "title": "Sub-agent: hold",
+        "status": "cancelled",
+        "input": {
+          "Prompt": "Run `cat later` in the workspace (`/path/to/repo`) in the foreground and wait for it to finish. Do not background it or kill it; just wait.",
+          "Role": "hold",
+          "TypeName": "self"
+        },
+        "output": {
+          "text": "Created the following subagent:\n{\n  \"conversationId\": \"25dca87b-68f2-4f6b-a248-6d4f05466870\",\n  \"logAbsoluteUri\": \"file:///path/to/user/.gemini/antigravity-cli/brain/25dca87b-68f2-4f6b-a248-6d4f05466870/.system_generated/logs/transcript.jsonl\",\n  \"workspaceUris\": [\n    \"file:///path/to/repo\"\n  ]\n}\nThe subagent will send you a message when it has completed its task or requires guidance. There is no need to poll for its response.",
+          "bytes": 431
+        },
+        "subagent": {
+          "id": "25dca87b-68f2-4f6b-a248-6d4f05466870",
+          "name": "hold",
+          "type": "self",
+          "status": "cancelled",
+          "started_at": "2026-12-18T23:59:26.718Z",
+          "ended_at": "2026-12-18T23:59:37.162Z"
+        },
+        "background": true,
+        "started_at": "2026-12-18T23:59:26.718Z",
+        "ended_at": "2026-12-18T23:59:37.162Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          15,
+          14,
+          16,
+          18
+        ]
+      }
+    },
+    {
+      "id": "step-25dca87b-68f2-4f6b-a248-6d4f05466870-0",
+      "turn": "t1",
+      "pos": 24,
+      "rev": 1,
+      "parent": "call_14487455950168671935",
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:59:26.963Z",
+      "final": true,
+      "hidden": true,
+      "fallback": "Run `cat later` in the workspace (`/path/to/repo`) in the foreground and wait for it to finish. Do not background it or kill it; just wait.",
+      "body": {
+        "type": "user_message",
+        "text": "Run `cat later` in the workspace (`/path/to/repo`) in the foreground and wait for it to finish. Do not background it or kill it; just wait.",
+        "origin": "agent"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          22
+        ]
+      }
+    },
+    {
+      "id": "step-c257f5f8-f1de-4095-b4d2-38734a644795-3",
+      "turn": "t1",
+      "pos": 25,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:59:31.277Z",
+      "final": true,
+      "fallback": "STARTED",
+      "body": {
+        "type": "agent_message",
+        "text": "STARTED"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          25
+        ]
+      }
+    },
+    {
+      "id": "step-c257f5f8-f1de-4095-b4d2-38734a644795-4",
+      "turn": "t2",
+      "pos": 32,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-18T23:59:31.393Z",
+      "final": true,
+      "fallback": "Stop hold now using manage_subagents kill. Use manage_subagents list to confirm the result and report.",
+      "body": {
+        "type": "user_message",
+        "text": "Stop hold now using manage_subagents kill. Use manage_subagents list to confirm the result and report.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          30
+        ]
+      }
+    },
+    {
+      "id": "step-25dca87b-68f2-4f6b-a248-6d4f05466870-1-thinking",
+      "turn": "t1",
+      "pos": 33,
+      "rev": 1,
+      "parent": "call_14487455950168671935",
+      "actor": {
+        "kind": "subagent",
+        "id": "25dca87b-68f2-4f6b-a248-6d4f05466870",
+        "name": "hold"
+      },
+      "created_at": "2026-12-18T23:59:33.875Z",
+      "final": true,
+      "fallback": "Request demands executing a file read operation synchronously in the workspace. Initial assumption is the file contents will output immediately, but need to configure a wait timeout in case execution…",
+      "body": {
+        "type": "reasoning",
+        "text": "Request demands executing a file read operation synchronously in the workspace. Initial assumption is the file contents will output immediately, but need to configure a wait timeout in case execution blocks.\n\n",
+        "summary": true
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          32
+        ]
+      }
+    },
+    {
+      "id": "call_6600502133780094565",
+      "turn": "t1",
+      "pos": 34,
+      "rev": 3,
+      "parent": "call_14487455950168671935",
+      "actor": {
+        "kind": "subagent",
+        "id": "25dca87b-68f2-4f6b-a248-6d4f05466870",
+        "name": "hold"
+      },
+      "created_at": "2026-12-18T23:59:33.875Z",
+      "final": true,
+      "fallback": "Run cat later",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_6600502133780094565",
+        "name": "run_command",
+        "kind": "execute",
+        "title": "Run cat later",
+        "status": "cancelled",
+        "input": {
+          "CommandLine": "cat later",
+          "WaitMsBeforeAsync": 10000,
+          "toolSummary": "Read later file"
+        },
+        "output": {
+          "text": "Step was canceled",
+          "bytes": 17
+        },
+        "started_at": "2026-12-18T23:59:33.875Z",
+        "ended_at": "2026-12-18T23:59:37.162Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          32,
+          31,
+          40
+        ]
+      }
+    },
+    {
+      "id": "call_3603309804864161753",
+      "turn": "t2",
+      "pos": 36,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:59:37.103Z",
+      "final": true,
+      "fallback": "manage_subagents",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_3603309804864161753",
+        "name": "manage_subagents",
+        "kind": "other",
+        "title": "manage_subagents",
+        "status": "completed",
+        "input": {
+          "Action": "kill",
+          "ConversationIds": [
+            "25dca87b-68f2-4f6b-a248-6d4f05466870"
+          ]
+        },
+        "output": {
+          "text": "Successfully killed 1 subagent(s) and their descendants.\nKilled roles: hold",
+          "bytes": 75
+        },
+        "started_at": "2026-12-18T23:59:37.103Z",
+        "ended_at": "2026-12-18T23:59:37.162Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          35,
+          34,
+          36,
+          38
+        ]
+      }
+    },
+    {
+      "id": "call_13232414364702025073",
+      "turn": "t2",
+      "pos": 44,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:59:42.215Z",
+      "final": true,
+      "fallback": "manage_subagents",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_13232414364702025073",
+        "name": "manage_subagents",
+        "kind": "other",
+        "title": "manage_subagents",
+        "status": "completed",
+        "input": {
+          "Action": "list"
+        },
+        "output": {
+          "text": "You have 0 active subagent(s):\n[]",
+          "bytes": 33
+        },
+        "started_at": "2026-12-18T23:59:42.215Z",
+        "ended_at": "2026-12-18T23:59:42.271Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          43,
+          42,
+          44,
+          46
+        ]
+      }
+    },
+    {
+      "id": "step-c257f5f8-f1de-4095-b4d2-38734a644795-9",
+      "turn": "t2",
+      "pos": 46,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:59:47.191Z",
+      "final": true,
+      "fallback": "Killed subagent `hold` (`25dca87b-68f2-4f6b-a248-6d4f05466870`).\n\nConfirmed with `manage_subagents` (`list`): `0` active subagents remaining (`[]`).",
+      "body": {
+        "type": "agent_message",
+        "text": "Killed subagent `hold` (`25dca87b-68f2-4f6b-a248-6d4f05466870`).\n\nConfirmed with `manage_subagents` (`list`): `0` active subagents remaining (`[]`)."
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          49
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

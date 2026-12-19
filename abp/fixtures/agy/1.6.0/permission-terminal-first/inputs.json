@@ -1,0 +1,82 @@
+{
+  "actions": [
+    {
+      "at_ms": 5634,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 5653,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 5677,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch allowed.txt",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIGFsbG93ZWQudHh0G1syMDF+"
+    },
+    {
+      "at_ms": 5701,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 12150,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "keys",
+      "keys": [
+        "1"
+      ],
+      "bytes": "MQ=="
+    },
+    {
+      "at_ms": 20132,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 20513,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 25519,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "type",
+      "text": "/quit",
+      "note": "exit command",
+      "bytes": "L3F1aXQ="
+    },
+    {
+      "at_ms": 25520,
+      "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    }
+  ]
+}

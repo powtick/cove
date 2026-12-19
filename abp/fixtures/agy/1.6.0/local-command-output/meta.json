@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The output of a local command (cost, status or usage).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a28b8f-64bc-7883-9d81-db51e8956a5e"
+}

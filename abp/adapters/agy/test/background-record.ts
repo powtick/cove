@@ -4,7 +4,19 @@ import { rawRecordText } from "@agent-bridge/protocol";
 import type { RecordKit, Run, Scenario } from "../../../tools/dev/src/record/profile.js";
 
 async function tasks(r: Run) {
-  await r.slash("/tasks");
+  // Wait for the completion row naming the command, so the typed screen is recorded before Enter.
+  r.type("/tasks");
+  await r.waitScreen(/View background tasks/, 5_000).catch(() => undefined);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    r.keys("enter");
+    try {
+      // Enter sometimes arrives before the picker opens; retry, and let the final wait below fail the recording.
+      await r.waitScreen(/Kill Task/, 3_000);
+      break;
+    } catch {
+      // The picker did not open yet.
+    }
+  }
   await r.waitScreen(/Kill Task/);
   await r.snap("picker");
 }

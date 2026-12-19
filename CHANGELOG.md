@@ -10,6 +10,11 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- The bridge is verified against agy 1.6.0. To-do updates are now recorded; sub-agents can no longer
+  ask questions.
+
 ## [0.1.10] - 2026-12-19
 
 ### Added

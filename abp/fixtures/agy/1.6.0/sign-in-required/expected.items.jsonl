@@ -1,0 +1,1 @@
+{"id":"i-auth-2","turn":"t1","pos":6,"rev":1,"actor":{"kind":"system"},"created_at":"2026-12-19T00:01:22.503Z","final":true,"fallback":"Sign in required","body":{"type":"interaction","interaction":"auth-2"},"source":{"decoder":"agy/terminal","decoder_version":"1.1.6","channel":"screen","records":[2]}}

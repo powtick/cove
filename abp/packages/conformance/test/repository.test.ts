@@ -52,16 +52,21 @@ describe("repository fixtures", () => {
   }
 });
 
-function recorded(agent: string, scenario: string) {
-  const { version } = reports.find((r) => r.id.agent === agent && r.id.scenario === scenario)!.id;
-  const loaded = loadFixture(nodeFs, `${ROOT}/fixtures/${agent}/${version}/${scenario}`);
+function loadRecorded(agentId: string, dir: string) {
+  const loaded = loadFixture(nodeFs, dir);
   if (!loaded.ok) throw new Error(loaded.error);
   const fixture = loaded.value;
-  return { agent: agents.find((a) => a.id === agent)!, inputs: [...fixture.bridge!], settings: replaySettingsOf(fixture) };
+  return { agent: agents.find((a) => a.id === agentId)!, inputs: [...fixture.bridge!], settings: replaySettingsOf(fixture) };
+}
+
+function recorded(agent: string, scenario: string) {
+  const { version } = reports.find((r) => r.id.agent === agent && r.id.scenario === scenario)!.id;
+  return loadRecorded(agent, `${ROOT}/fixtures/${agent}/${version}/${scenario}`);
 }
 
 test.each(["before", "after"])("a child's question opened %s parent completion stays pending until the recorded answer", (order) => {
-  const { agent, inputs, settings } = recorded("agy", "question-subagent");
+  // agy 1.6.0 sub-agents have no ask_question tool; the 1.5.32 recording stays beside the adapter tests for this rule.
+  const { agent, inputs, settings } = loadRecorded("agy", `${ROOT}/adapters/agy/test/legacy/agy/1.5.32/question-subagent`);
   // The child transcript and parent Stop can arrive in either order. Move the hook with its empty transcript read.
   const stop = inputs.findIndex((i) => i.type === "hook_http" && utf8Decode(i.request.body).includes('"hookEventName":"Stop"'));
   const question = inputs.find((i) => i.type === "file_read" && utf8Decode(i.bytes).includes('"name":"ask_question"'));

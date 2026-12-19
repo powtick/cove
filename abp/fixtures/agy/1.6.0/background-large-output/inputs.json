@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2285,
+      "session": "01a28b93-3ef0-7f48-b23e-2a35c028fc0f",
+      "action": "paste",
+      "text": "Use run_command once with WaitMsBeforeAsync=1 on this exact command: `cat ready; seq 1 6000; false`. A test host controls the named pipe. Reply STARTED immediately. Do not wait, poll or retry. The failure is intentional. When notified, report only the exit code.",
+      "bytes": "G1syMDB+VXNlIHJ1bl9jb21tYW5kIG9uY2Ugd2l0aCBXYWl0TXNCZWZvcmVBc3luYz0xIG9uIHRoaXMgZXhhY3QgY29tbWFuZDogYGNhdCByZWFkeTsgc2VxIDEgNjAwMDsgZmFsc2VgLiBBIHRlc3QgaG9zdCBjb250cm9scyB0aGUgbmFtZWQgcGlwZS4gUmVwbHkgU1RBUlRFRCBpbW1lZGlhdGVseS4gRG8gbm90IHdhaXQsIHBvbGwgb3IgcmV0cnkuIFRoZSBmYWlsdXJlIGlzIGludGVudGlvbmFsLiBXaGVuIG5vdGlmaWVkLCByZXBvcnQgb25seSB0aGUgZXhpdCBjb2RlLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 2297,
+      "session": "01a28b93-3ef0-7f48-b23e-2a35c028fc0f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 22649,
+      "session": "01a28b93-3ef0-7f48-b23e-2a35c028fc0f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 22667,
+      "session": "01a28b93-3ef0-7f48-b23e-2a35c028fc0f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

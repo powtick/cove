@@ -1,0 +1,764 @@
+{
+  "session": {
+    "id": "01a28b80-3cd1-74db-8bd8-29605e7797b5",
+    "agent": {
+      "id": "agy",
+      "name": "agy",
+      "version": "1.6.0",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "8481772c-efcf-4315-ad97-43515453d03b/task-2",
+            "kind": "shell",
+            "status": "completed",
+            "label": "python3 -c 'import time; time.sleep(20)' && echo slept-20",
+            "command": "python3 -c 'import time; time.sleep(20)' && echo slept-20",
+            "description": "python3 -c 'import time; time.sleep(20)' && echo slept-20",
+            "started_at": "2026-12-18T23:33:02Z",
+            "ended_at": "2026-12-18T23:33:42.174Z",
+            "duration_ms": 39000,
+            "exit_code": 0,
+            "tool_call": "call_16736830552087685539",
+            "last_line": "slept-20",
+            "stoppable": false
+          }
+        ]
+      },
+      "since": "2026-12-18T23:33:46.585Z",
+      "fresh": true,
+      "evidence": "osc"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.schedule@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-18T23:33:48.725Z",
+    "last_activity_at": "2026-12-18T23:33:46.585Z",
+    "title": "agy",
+    "title_source": "auto",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a directory to the workspace",
+        "source": "builtin"
+      },
+      {
+        "name": "agents",
+        "description": "List available custom agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agy-customizations",
+        "description": "Guide and reference for customizing the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "antigravity-guide",
+        "description": "Guide, quick reference and sitemap of the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "artifact",
+        "description": "View and review artifacts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "automation",
+        "description": "Interactive guide to design and create a scheduled background automation",
+        "source": "skill"
+      },
+      {
+        "name": "btw",
+        "description": "Ask a side question without interrupting the current task",
+        "source": "builtin"
+      },
+      {
+        "name": "changelog",
+        "description": "Show release notes and changes",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear conversation and start a new one (/new)",
+        "source": "builtin"
+      },
+      {
+        "name": "codesearch",
+        "description": "Search code in the workspace (/cs)",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open settings panel (/settings)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Visualize current context usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last planner response to the clipboard",
+        "source": "builtin"
+      },
+      {
+        "name": "credits",
+        "description": "Show remaining credits and purchase link",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "View uncommitted changes and per-turn diffs",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Exit the CLI (/quit)",
+        "source": "builtin"
+      },
+      {
+        "name": "feedback",
+        "description": "Submit qualitative feedback to improve the agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Create a branch of the current conversation at this point (/branch)",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show available commands and keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hook configurations for tool events",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "keybindings",
+        "description": "Set custom keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "migrate-agent-settings",
+        "description": "Migrate MCP servers, skills, slash commands and sub-agents from other agents",
+        "source": "skill"
+      },
+      {
+        "name": "migrate-workflows",
+        "description": "Migrate legacy workflows to skills",
+        "source": "skill"
+      },
+      {
+        "name": "model",
+        "description": "Set a model, or run a single prompt on another model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "open",
+        "description": "Open a file or view opened or edited files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage tool permissions",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "projects",
+        "description": "Create and edit projects",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "record",
+        "description": "Dictate a prompt using your microphone",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "remote-control",
+        "description": "Turn on remote control for this session (off to disable)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current conversation",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Browse and resume past conversations (/switch)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind conversation to a previous message (/undo)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "run-workflow",
+        "description": "How to write and run a dynamic workflow script",
+        "source": "skill"
+      },
+      {
+        "name": "skills",
+        "description": "List available skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "statusline",
+        "description": "Toggle the statusline",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "View background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "thinking",
+        "description": "Toggle streaming the model's full thinking in the transcript",
+        "source": "builtin"
+      },
+      {
+        "name": "title",
+        "description": "Toggle custom terminal window title",
+        "source": "builtin"
+      },
+      {
+        "name": "usage",
+        "description": "View model quota usage (/quota)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Dictate a prompt or talk with the agent by voice",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new conversation with an empty context; the agent's own session id changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Agent mode",
+        "value": "auto",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default (ask before acting)"
+          },
+          {
+            "value": "accept-edits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gemini-neon",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          }
+        ],
+        "settable": true,
+        "applies": "restart"
+      }
+    ],
+    "native": {
+      "id": "8481772c-efcf-4315-ad97-43515453d03b",
+      "confidence": "confirmed"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 46
+  },
+  "turns": [
+    {
+      "id": "t1",
+      "pos": 13,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-18T23:32:55.118Z",
+      "ended_at": "2026-12-18T23:33:21.243Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 12297,
+        "output_tokens": 389,
+        "cache_read_tokens": 7280,
+        "completeness": "complete"
+      }
+    },
+    {
+      "id": "t2",
+      "pos": 35,
+      "initiator": {
+        "kind": "system"
+      },
+      "wake": {
+        "kind": "background",
+        "task": "8481772c-efcf-4315-ad97-43515453d03b/task-2",
+        "event": "step-8481772c-efcf-4315-ad97-43515453d03b-5"
+      },
+      "status": "completed",
+      "started_at": "2026-12-18T23:33:42.436Z",
+      "ended_at": "2026-12-18T23:33:46.585Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 2621,
+        "output_tokens": 32,
+        "cache_read_tokens": 8030,
+        "completeness": "complete"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "step-8481772c-efcf-4315-ad97-43515453d03b-0",
+      "turn": "t1",
+      "pos": 16,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-18T23:32:55.118Z",
+      "final": true,
+      "fallback": "Run the shell command `python3 -c 'import time; time.sleep(20)' && echo slept-20`, then reply with the word DONE.",
+      "body": {
+        "type": "user_message",
+        "text": "Run the shell command `python3 -c 'import time; time.sleep(20)' && echo slept-20`, then reply with the word DONE.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "call_16736830552087685539",
+      "turn": "t1",
+      "pos": 20,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:33:02.952Z",
+      "final": true,
+      "fallback": "Run python3 -c 'import time; time.sleep(20)' && echo slept-20",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_16736830552087685539",
+        "name": "run_command",
+        "kind": "execute",
+        "title": "Run python3 -c 'import time; time.sleep(20)' && echo slept-20",
+        "status": "completed",
+        "input": {
+          "CommandLine": "python3 -c 'import time; time.sleep(20)' && echo slept-20",
+          "NotificationTimeoutSeconds": 30,
+          "WaitMsBeforeAsync": 10000,
+          "toolSummary": "Run sleep command"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "python3 -c 'import time; time.sleep(20)' && echo slept-20",
+            "exit_code": 0,
+            "output": {
+              "text": "python3: error: couldn't create cache file '/path/to/tmp/xcrun_db-b94DNyE4' (errno=Operation not permitted)\npython3: error: couldn't create cache file '/path/to/tmp/xcrun_db-6IFa1chf' (errno=Operation not permitted)\nslept-20",
+              "bytes": 224
+            }
+          }
+        ],
+        "output": {
+          "text": "python3: error: couldn't create cache file '/path/to/tmp/xcrun_db-b94DNyE4' (errno=Operation not permitted)\npython3: error: couldn't create cache file '/path/to/tmp/xcrun_db-6IFa1chf' (errno=Operation not permitted)\nslept-20",
+          "bytes": 224
+        },
+        "background": true,
+        "started_at": "2026-12-18T23:33:02.952Z",
+        "ended_at": "2026-12-18T23:33:42.174Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          15,
+          14,
+          18,
+          27
+        ]
+      }
+    },
+    {
+      "id": "step-8481772c-efcf-4315-ad97-43515453d03b-3",
+      "turn": "t1",
+      "pos": 24,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-18T23:33:14.516Z",
+      "final": true,
+      "fallback": "Also add the word KIWI after DONE.",
+      "body": {
+        "type": "user_message",
+        "text": "Also add the word KIWI after DONE.",
+        "input_id": "steer-kiwi",
+        "delivery": "steer",
+        "origin": "client"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "step-8481772c-efcf-4315-ad97-43515453d03b-4",
+      "turn": "t1",
+      "pos": 28,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:33:20.782Z",
+      "final": true,
+      "fallback": "Waiting for the command to finish; I'll reply with `DONE KIWI` once it completes.",
+      "body": {
+        "type": "agent_message",
+        "text": "Waiting for the command to finish; I'll reply with `DONE KIWI` once it completes."
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          23
+        ]
+      }
+    },
+    {
+      "id": "step-8481772c-efcf-4315-ad97-43515453d03b-5",
+      "turn": "t2",
+      "pos": 38,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-18T23:33:42.436Z",
+      "final": true,
+      "fallback": "Task id \"8481772c-efcf-4315-ad97-43515453d03b/task-2\" finished with result:\nDuration: 39s\nCommand exited with code 0.\n\nCommand output:\npython3: error: couldn't create cache file '/path/to/tmp/xcrun_db-b94DNyE4' (errno=Operation not permitted)\r\npython3: error: couldn't create cache file '/path/to/tmp/xcrun_db-6IFa1chf' (errno=Operation not permitted)\r\nslept-20\r\n\nLog: file:///path/to/user/.gemini/antigravity-cli/brain/8481772c-efcf-4315-ad97-43515453d03b/.system_generated/tasks/task-2.log",
+      "body": {
+        "kind": "background",
+        "task": "8481772c-efcf-4315-ad97-43515453d03b/task-2",
+        "type": "background_event",
+        "text": "Task id \"8481772c-efcf-4315-ad97-43515453d03b/task-2\" finished with result:\nDuration: 39s\nCommand exited with code 0.\n\nCommand output:\npython3: error: couldn't create cache file '/path/to/tmp/xcrun_db-b94DNyE4' (errno=Operation not permitted)\r\npython3: error: couldn't create cache file '/path/to/tmp/xcrun_db-6IFa1chf' (errno=Operation not permitted)\r\nslept-20\r\n\nLog: file:///path/to/user/.gemini/antigravity-cli/brain/8481772c-efcf-4315-ad97-43515453d03b/.system_generated/tasks/task-2.log"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          29
+        ]
+      }
+    },
+    {
+      "id": "step-8481772c-efcf-4315-ad97-43515453d03b-6",
+      "turn": "t2",
+      "pos": 40,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:33:46.530Z",
+      "final": true,
+      "fallback": "DONE KIWI",
+      "body": {
+        "type": "agent_message",
+        "text": "DONE KIWI"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          31
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}
