@@ -6,6 +6,52 @@ import Testing
 
 @Suite("Session Detail Model & Workspace Actions")
 struct SessionDetailModelTests {
+    @Test @MainActor func failedConfirmConsumesItsPreviewOnce() async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 3)
+        let detail = h.detail
+        await detail.subscribe()
+        await h.server.rejectHistoryConfirmations()
+        await detail.previewRewind(to: "t-1")
+        await detail.confirmRewind()
+        #expect(detail.activePreview == nil)
+        #expect(detail.failure?.action == .rewind)
+        #expect(detail.turns.count == 3)
+        #expect(detail.draftText.isEmpty)
+        await detail.confirmRewind()
+        #expect(await h.server.receivedMethods.filter { $0 == "session/rewind" }.count == 2)
+
+        await detail.previewFork(at: "t-3")
+        #expect(await detail.confirmFork() == nil)
+        #expect(detail.activePreview == nil)
+        #expect(detail.failure?.action == .fork)
+        #expect(await detail.confirmFork() == nil)
+        #expect(await h.server.receivedMethods.filter { $0 == "session/fork" }.count == 2)
+        await h.client.disconnect()
+    }
+
+    @Test @MainActor func aPreviewOwnsTheHistoryActionsUntilDismissed() async {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 3)
+        let detail = h.detail
+        await detail.subscribe()
+        await detail.previewRewind(to: "t-1")
+        let rewind = detail.activePreview
+        await detail.previewRewind(to: "t-2")
+        await detail.previewFork(at: "t-3")
+        #expect(detail.activePreview == rewind)
+        detail.activePreview = nil
+        await detail.previewFork(at: "t-3")
+        let fork = detail.activePreview
+        await detail.previewFork(at: "t-3")
+        await detail.previewRewind(to: "t-2")
+        #expect(detail.activePreview == fork)
+        #expect(
+            await h.server.receivedMethods.filter { $0 == "session/rewind" || $0 == "session/fork" }
+                == ["session/rewind", "session/fork"])
+        await h.client.disconnect()
+    }
+
     @Test @MainActor func rewindKeepsTheTappedTurnAndTargetsTheNextConfirmedTurn() async throws {
         let h = await DetailHarness.connected(subscribe: false)
         await h.server.showConversation(turns: 3)

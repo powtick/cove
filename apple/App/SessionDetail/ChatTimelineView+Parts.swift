@@ -20,7 +20,7 @@ extension ChatTimelineView {
     }
 
     var canFork: Bool {
-        model.header.capabilities.canFork && !blocked
+        model.header.capabilities.canFork && model.canPreviewHistory
     }
 
     /// Between two steps of a running turn whose latest item sits in a process group, that group's line says what

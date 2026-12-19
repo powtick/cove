@@ -70,6 +70,8 @@ actor SessionMockServer {
     private let sessionID = "sess-1"
     private var rejectPrompts = false
     private var failAnswer = false
+    private var rejectConfirmation = false
+    func rejectHistoryConfirmations() { rejectConfirmation = true }
     private(set) var answers: [RespondParams] = []
     func failNextAnswer() { failAnswer = true }
 
@@ -283,6 +285,10 @@ actor SessionMockServer {
                 replayed: false
             )
             return [rpcOK(id, (try? JSONValue(encoding: receipt)) ?? .object([:]))]
+
+        case "session/rewind" where rejectConfirmation && params["token"] != nil,
+            "session/fork" where rejectConfirmation && params["token"] != nil:
+            return [rpcErr(id, code: -32009, name: "unexpected", message: "confirm failed")]
 
         case "session/rewind":
             if params["preview"]?.boolValue == true {

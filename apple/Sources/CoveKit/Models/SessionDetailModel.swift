@@ -81,6 +81,7 @@ public final class SessionDetailModel: AttachmentComposer {
     var syncedAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
     public internal(set) var localAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
 
+    var historyActionPending = false
     public var activePreview: HistoryActionPreview?
     /// The rewind preview's “Undo file changes too” switch; on by default when the agent can put files back.
     public var rewindRestoresFiles = false
