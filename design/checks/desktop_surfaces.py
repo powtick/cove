@@ -294,8 +294,7 @@ EDGE = """sel => {
     const panel = document.querySelector(sel), h = panel.querySelector(':scope > [role=separator]');
     const a = getComputedStyle(h, '::after'), r = h.getBoundingClientRect(), b = panel.getBoundingClientRect();
     const right = h.dataset.resizeEdge === 'right';
-    return {line: right ? r.right - parseFloat(a.right) - 1 : r.left + parseFloat(a.left),
-            hairline: right ? b.right - 1 : b.left, color: a.backgroundColor};
+    return {line: r.left + parseFloat(a.left), hairline: right ? b.right - 1 : b.left, color: a.backgroundColor};
 }"""
 
 
