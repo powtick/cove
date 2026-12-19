@@ -29,6 +29,11 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
   title bar.
 - A relative file path in a reply that starts below the session's folder now finds the file
   when exactly one file in the repository ends with that path.
+- On iPhone and iPad, reopening a long conversation goes back to where you were reading instead
+  of jumping to its end, and the conversation no longer shows a blank screen or sits to the left
+  after its turns change height.
+- Answering an agent's question from the app works again after the question has waited a while,
+  and × on a question card declines it, as Esc does at the terminal.
 
 ## [0.1.9] - 2026-12-18
 
