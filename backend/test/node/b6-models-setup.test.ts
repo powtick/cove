@@ -29,6 +29,7 @@ import type { WsConnection } from "../../src/platform/socket.js";
 import type { RawSystemSnapshot, SystemStatsReader } from "../../src/platform/system.js";
 import { NODE_PROTOCOL_MIN } from "../../src/shared/constants.js";
 import type { Logger } from "../../src/shared/log.js";
+import { posixHost } from "../support/platform.js";
 import { createFakeWsPair, createFixtureCove, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer } from "./helpers.js";
 import { type FakeProgram, type FakeProgramExit, type FakeStartRequest, FakeTerminalDaemon, FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
@@ -282,6 +283,7 @@ async function createB6Harness(options: { readonly runner: CommandRunner; readon
     nodeDir,
     homeDir,
     nodeVersion: "0.1.0",
+    platform: "linux",
     selfCommand: [createFixtureCove(homeDir)],
     clock,
     scheduler,
@@ -638,7 +640,7 @@ describe("B6 service launch params hygiene & session/switch_service node lifecyc
     const settingsPath = harness.paths.launchSettingsFile(sessionId);
 
     expect(existsSync(settingsPath)).toBe(true);
-    expect(statSync(settingsPath).mode & 0o777).toBe(0o600);
+    if (posixHost) expect(statSync(settingsPath).mode & 0o777).toBe(0o600);
     const settingsA = SettingsFileSchema.parse(JSON.parse(readFileSync(settingsPath, "utf8")));
     expect(settingsA.env?.ANTHROPIC_AUTH_TOKEN).toBe(SECRET_A);
     expect(settingsA.env?.ANTHROPIC_API_KEY).toBe("");
@@ -713,9 +715,9 @@ describe("B6 service launch params hygiene & session/switch_service node lifecyc
     expect(codexSpawnA.program).toBe(join(harness.homeDir, "cove"));
     expect(codexSpawnA.env.COVE_SVC_KEY).toBeUndefined();
     expect(codexSpawnA.args).toContain("model_catalog_json=" + JSON.stringify(catalogFile));
-    expect(statSync(catalogFile).mode & 0o777).toBe(0o600);
+    if (posixHost) expect(statSync(catalogFile).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(catalogFile, "utf8")).models).toEqual([{ slug: "gpt-5-a", context_window: 65536, input_modalities: ["text", "image"] }]);
-    expect(statSync(harness.paths.launchEnvFile(codexSid)).mode & 0o777).toBe(0o600);
+    if (posixHost) expect(statSync(harness.paths.launchEnvFile(codexSid)).mode & 0o777).toBe(0o600);
     const errors: string[] = [];
     let finalEnv: Readonly<Record<string, string>> | undefined;
     await runExecCommand(

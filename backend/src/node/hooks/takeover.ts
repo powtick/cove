@@ -1,6 +1,6 @@
 // Identify the hook with its adapter, then acquire one foreground process on its own terminal.
 // The acquisition is serialized; a held permission hook never occupies the acquisition lane.
-import { isAbsolute, relative } from "node:path";
+
 import { type AgentDefinition, type HookIdentity, transcriptAccepts } from "@agent-bridge/adapter";
 import type { Bridge } from "@agent-bridge/bridge";
 import { isJsonObject, parseJson, type Workspace } from "@agent-bridge/protocol";
@@ -8,6 +8,7 @@ import { checkoutOf } from "../../ops/types/checkout.js";
 import { ADOPTED_ORIGIN, COVE_EXT } from "../../ops/types/session.js";
 import { type CommandRunner, sameProgramName } from "../../platform/process.js";
 import { TERMINAL_HOST_TIMEOUT_MS } from "../../shared/constants.js";
+import { isAbsolutePathFor, relativePathFor } from "../../shared/path-forms.js";
 import type { CliHookRequest } from "../../shared/schemas/cli-socket.js";
 import type { AgentDescriptor } from "../agents/catalog.js";
 import type { NodeLauncher } from "../launcher/launcher.js";
@@ -80,14 +81,14 @@ async function descendedFromWindows(runner: CommandRunner, hookPid: number, fore
 }
 
 /** The most specific registered checkout or plain directory containing the agent's cwd. */
-function placeOf(scanner: WorktreeScanner, cwd: string) {
+function placeOf(platform: NodeJS.Platform, scanner: WorktreeScanner, cwd: string) {
   return scanner.latest
     .flatMap((project) => {
       const trees = project.kind === "git" ? project.worktrees : [undefined];
       return trees.flatMap((tree) => {
         const path = tree?.path ?? project.path;
-        const subdir = relative(path, cwd);
-        return subdir === ".." || subdir.startsWith("../") || subdir.startsWith("..\\") || isAbsolute(subdir) ? [] : [{ project, tree, path, subdir }];
+        const subdir = relativePathFor(platform, path, cwd);
+        return subdir === undefined ? [] : [{ project, tree, path, subdir }];
       });
     })
     .sort((a, b) => b.path.length - a.path.length)[0];
@@ -162,11 +163,12 @@ export class TerminalTakeover {
 
   async #place(cwd: string) {
     const { worktrees, repos } = this.#options;
-    let place = placeOf(worktrees, cwd);
+    const platform = this.#options.platform ?? process.platform;
+    let place = placeOf(platform, worktrees, cwd);
     if (!place) {
       await repos.register(await worktrees.projectRoot(cwd), "discovered");
       await worktrees.scanNow();
-      place = placeOf(worktrees, cwd);
+      place = placeOf(platform, worktrees, cwd);
     }
     return place;
   }
@@ -195,7 +197,7 @@ export class TerminalTakeover {
     });
     if (hasSession) return undefined;
     const reportedCwd = fg.cwd || identity.cwd;
-    if (!reportedCwd || !isAbsolute(reportedCwd)) return undefined;
+    if (!reportedCwd || !isAbsolutePathFor(this.#options.platform ?? process.platform, reportedCwd)) return undefined;
     const cwd = await this.#options.worktrees.physicalPath(reportedCwd);
     const place = await this.#place(cwd);
     const id = makeId();
@@ -229,7 +231,7 @@ export class TerminalTakeover {
     const { agent, run, native_id } = record;
     const cwd = reattach ? launcher.cwdOf(session) : record.cwd;
     if (!agent || !run || !native_id || !cwd) throw new Error("incomplete external terminal record");
-    const place = placeOf(worktrees, cwd);
+    const place = placeOf(this.#options.platform ?? process.platform, worktrees, cwd);
     const tree = place?.tree;
     const workspace: Workspace | undefined = place && {
       id: place.project.id,

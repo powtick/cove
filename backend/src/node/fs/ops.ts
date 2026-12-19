@@ -19,12 +19,14 @@ import { FS_BINARY_SNIFF_BYTES, FS_DOWNLOAD_TTL_MS, FS_EDIT_MAX_BYTES } from "..
 import { runDetached } from "../../shared/detached.js";
 import { removeIfExists } from "../../shared/json-file.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
+import { pathComparisonKey } from "../../shared/path-forms.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import { buildHttpUrl } from "../hub-link/links.js";
 import { handleFsGitDiff, handleFsGitStatus, type RepoGitStatusSnapshot, readRepoGitStatus } from "./git.js";
-import { detectMimeType, type GitMark, isBinaryContent } from "./git-diff-parse.js";
+import { detectMimeType, isBinaryContent } from "./git-diff-parse.js";
+import { appendDeletedGitEntries, dirHasGitChanges, type ListedItem } from "./list-marks.js";
 import type { PathPolicy } from "./policy.js";
-import { isPathWithin, paginateSortedItems } from "./policy-rules.js";
+import { paginateSortedItems } from "./policy-rules.js";
 import { FileReads } from "./reads.js";
 import { StagedWrites } from "./staged-writes.js";
 import { FsWatchManager } from "./watch.js";
@@ -55,40 +57,12 @@ export interface FsOpsOptions {
   readonly trashMover?: TrashMover;
   readonly trashPlatform?: TrashPlatform;
   readonly watchFactory?: FsWatchFactory;
+  readonly platform?: NodeJS.Platform;
   readonly log?: Logger;
-}
-
-interface ListedItem {
-  readonly name: string;
-  readonly path: string;
-  readonly kind: "file" | "dir" | "link";
-  readonly size?: number;
-  readonly mtime: string;
-  readonly git?: GitMark;
-  readonly has_changes?: boolean;
 }
 
 function fail(name: string, message: string, extra?: Record<string, JsonValue>): OpCallOutcome {
   return { ok: false, error: { name, retryable: false, message, ...(extra ?? {}) } };
-}
-
-function dirHasGitChanges(dirPath: string, gitStatus: RepoGitStatusSnapshot | undefined): boolean {
-  if (!gitStatus) return false;
-  for (const item of gitStatus.items) {
-    if (item.path !== dirPath && isPathWithin(item.path, dirPath)) return true;
-  }
-  return false;
-}
-
-function appendDeletedGitEntries(realDir: string, existingNames: ReadonlySet<string>, gitStatus: RepoGitStatusSnapshot | undefined, fallbackMtime: string, out: ListedItem[]): void {
-  if (!gitStatus) return;
-  for (const item of gitStatus.items) {
-    if (item.status !== "D") continue;
-    if (dirname(item.path) !== realDir) continue;
-    const name = basename(item.path);
-    if (existingNames.has(name)) continue;
-    out.push({ name, path: item.path, kind: "file", mtime: fallbackMtime, git: "D" });
-  }
 }
 
 export class FsOps {
@@ -104,6 +78,7 @@ export class FsOps {
   readonly #reads = new FileReads();
   readonly #staged: StagedWrites;
   readonly #watches: FsWatchManager;
+  readonly #platform: NodeJS.Platform;
   readonly #log: Logger;
   readonly #writeLocks = new Map<string, Promise<void>>();
   readonly #inFlightUploads = new Set<Promise<void>>();
@@ -118,6 +93,7 @@ export class FsOps {
     this.#getBlobSource = options.getBlobSource;
     this.#trashMover = options.trashMover ?? createOsTrashMover();
     this.#trashPlatform = options.trashPlatform;
+    this.#platform = options.platform ?? process.platform;
     this.#log = options.log ?? noopLogger;
     this.#staged = new StagedWrites(options.clock, options.scheduler, options.generateId, options.policy);
     this.#watches = new FsWatchManager({
@@ -164,7 +140,7 @@ export class FsOps {
         return fail("path_denied", "directory identity changed during list");
       }
 
-      const gitStatus = await readRepoGitStatus(opened.realPath, this.#runner, this.#policy);
+      const gitStatus = await readRepoGitStatus(opened.realPath, this.#runner, this.#policy, this.#platform);
       const items = await this.#buildListedItems(opened.realPath, dirents, gitStatus, timestampFromMillis(Math.trunc(opened.stat.mtimeMs)));
       const filtered = parsed.data.only_changed === true ? items.filter((i) => i.git !== undefined || i.has_changes === true) : items;
       filtered.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -305,6 +281,7 @@ export class FsOps {
       runner: this.#runner,
       policy: this.#policy,
       resolveSessionCwd: this.#resolveSessionCwd,
+      platform: this.#platform,
     });
   }
 
@@ -313,10 +290,12 @@ export class FsOps {
       runner: this.#runner,
       policy: this.#policy,
       resolveSessionCwd: this.#resolveSessionCwd,
+      platform: this.#platform,
     });
   }
 
   async #buildListedItems(realDir: string, dirents: readonly Dirent[], gitStatus: RepoGitStatusSnapshot | undefined, dirMtime: string): Promise<ListedItem[]> {
+    const platform = this.#platform;
     const items: ListedItem[] = [];
     const seen = new Set<string>();
     for (const entry of dirents) {
@@ -326,8 +305,8 @@ export class FsOps {
       seen.add(entry.name);
       const kind: "file" | "dir" | "link" = ls.isSymbolicLink() ? "link" : ls.isDirectory() ? "dir" : "file";
       const mtime = timestampFromMillis(Math.trunc(ls.mtimeMs));
-      const git = kind === "dir" ? undefined : gitStatus?.byPath.get(fullPath);
-      const hasChanges = kind === "dir" && dirHasGitChanges(fullPath, gitStatus);
+      const git = kind === "dir" ? undefined : gitStatus?.byPath.get(pathComparisonKey(platform, fullPath));
+      const hasChanges = kind === "dir" && dirHasGitChanges(platform, fullPath, gitStatus);
       items.push({
         name: entry.name,
         path: fullPath,
@@ -338,7 +317,7 @@ export class FsOps {
         ...(hasChanges ? { has_changes: true } : {}),
       });
     }
-    appendDeletedGitEntries(realDir, seen, gitStatus, dirMtime, items);
+    appendDeletedGitEntries({ platform, realDir, existingNames: seen, gitStatus, fallbackMtime: dirMtime, out: items });
     return items;
   }
 
@@ -374,6 +353,12 @@ export class FsOps {
       return fail(parentDir.error, parentDir.message);
     }
 
+    let openedClosed = false;
+    const closeOpened = async () => {
+      if (openedClosed) return;
+      openedClosed = true;
+      await opened.handle.close().catch(() => undefined);
+    };
     try {
       if (opened.stat.size > FS_EDIT_MAX_BYTES) {
         return fail("file_too_large", `file exceeds maximum editable size (${FS_EDIT_MAX_BYTES} bytes)`);
@@ -392,6 +377,8 @@ export class FsOps {
           await removeIfExists(tmpPath).catch(() => undefined);
           return fail("path_denied", "path identity changed during write");
         }
+        // Windows refuses to replace a file that still has an open handle; the content is already read and verified.
+        if (this.#platform === "win32") await closeOpened();
         await rename(tmpPath, opened.realPath);
       } catch (error) {
         await removeIfExists(tmpPath).catch(() => undefined);
@@ -399,7 +386,7 @@ export class FsOps {
       }
       return { ok: true, result: { version: sha256Hex(nextBytes) } };
     } finally {
-      await opened.handle.close().catch(() => undefined);
+      await closeOpened();
       await parentDir.handle.close().catch(() => undefined);
     }
   }

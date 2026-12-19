@@ -17,6 +17,7 @@ import type { TrashMover } from "../platform/trash.js";
 import type { FsWatchFactory } from "../platform/watch.js";
 import { AGENT_STARTUP_TIMEOUT_MS, NODE_TERMINAL_REPLAY_BYTES, OUTBOX_CHECKPOINT_EVERY } from "../shared/constants.js";
 import { runDetached } from "../shared/detached.js";
+import { envValue } from "../shared/env.js";
 import type { Logger } from "../shared/log.js";
 import type { AgentFileStatus } from "../shared/schemas/device.js";
 import { AGENT_CATALOG, type AgentDescriptor } from "./agents/catalog.js";
@@ -27,6 +28,8 @@ import { ControlLink, type OpCallOutcome } from "./hub-link/control.js";
 import type { NodeOpName } from "./hub-link/control-machine.js";
 import type { LinkManager } from "./hub-link/links.js";
 import { FileOutbox, type FileOutboxFs } from "./hub-link/outbox.js";
+import type { ReconcileMode } from "./integrations/plan.js";
+import { reconcileAgentFiles } from "./integrations/reconcile.js";
 import type { SettingsMerger } from "./launcher/assemble.js";
 import { AttachmentStager } from "./launcher/attachments.js";
 import { NodeLauncher } from "./launcher/launcher.js";
@@ -80,6 +83,8 @@ export interface NodeRuntimeOptions {
   readonly readFacts?: () => Promise<NodeFacts>;
   readonly readNetworkHosts?: () => Promise<string[]>;
   readonly random?: (size: number) => Uint8Array;
+  /** Tests: how to check a hook program and script exist (defaults to the host file system). */
+  readonly agentProgramExists?: (path: string) => Promise<boolean>;
   readonly log?: Logger;
 }
 
@@ -109,7 +114,7 @@ export async function loadLocalStores(paths: NodePaths, options: NodeRuntimeOpti
     throw new MissingNodeIdentity(paths.identityFile);
   }
   const ledger = new RequestLedger({ path: paths.requestsFile, clock: options.clock });
-  const repos = new RepoRegistry({ path: paths.reposFile, clock: options.clock, generateId: makeId });
+  const repos = new RepoRegistry({ path: paths.reposFile, clock: options.clock, generateId: makeId, platform: options.platform ?? process.platform });
   await Promise.all([ledger.load(), repos.load()]);
   return { identity, loadedIdentity, ledger, repos };
 }
@@ -273,6 +278,7 @@ export function buildAgentProber(deps: {
     clock: deps.options.clock,
     scheduler: deps.options.scheduler,
     catalog: deps.catalog,
+    platform: deps.options.platform ?? process.platform,
     ...(deps.options.platform === "win32" && deps.options.baseEnv !== undefined ? { env: deps.options.baseEnv } : {}),
     readConfig: (path, format) => readAgentConfig(join(deps.options.homeDir, path), format),
     onChanged: (list) => deps.refs.control?.sendAgentsProbed(list),
@@ -311,7 +317,8 @@ export function buildSetupManager(deps: {
 
 /** Codex reports physical rollout paths, including when CODEX_HOME is reached through a symlink. */
 export async function adapterPathFacts(options: NodeRuntimeOptions): Promise<Record<string, string>> {
-  const dir = options.baseEnv?.CODEX_HOME || join(options.homeDir, ".codex");
+  const configured = options.baseEnv === undefined ? undefined : envValue(options.baseEnv, "CODEX_HOME", options.platform ?? process.platform);
+  const dir = configured || join(options.homeDir, ".codex");
   return { codex_home: await realpath(dir).catch(() => dir) };
 }
 
@@ -420,4 +427,27 @@ export function buildControlLink(deps: {
     log: deps.log,
   });
   return control;
+}
+
+export function fileReconciler(options: NodeRuntimeOptions, refs: LateRefs, log: Logger): (mode: ReconcileMode) => Promise<AgentFileStatus[]> {
+  return async (mode: ReconcileMode) => {
+    const platform = options.platform ?? process.platform;
+    const files = await reconcileAgentFiles(
+      {
+        homeDir: options.homeDir,
+        bin: options.selfCommand?.[0] ?? options.selfBin,
+        args: options.selfCommand?.slice(1),
+        nodeDir: options.nodeDir,
+        codexHome: options.baseEnv === undefined ? undefined : envValue(options.baseEnv, "CODEX_HOME", platform),
+        platform,
+        ...(options.agentProgramExists === undefined ? {} : { programExists: options.agentProgramExists }),
+        clock: options.clock,
+      },
+      mode,
+    );
+    for (const file of files) if (file.state === "error" || file.state === "corrupt") log.warn("agent_file_failed", { agent: file.agent, kind: file.kind, state: file.state, reason: file.reason });
+    refs.agentFiles = files;
+    refs.control?.sendAgentFiles(files);
+    return files;
+  };
 }

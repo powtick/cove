@@ -1,6 +1,6 @@
 // Unit tests for ControlLink, LinkManager, ResourceSampler (60s <-> 5s), AgentProber (diff-only), WorktreeScanner/Ops, and fs/search.
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Aggregator, AggregatorEngine } from "@agent-bridge/aggregator";
@@ -523,8 +523,11 @@ describe("node/worktrees + fs/search", () => {
     const rmForced = await ops.remove({ worktree: featWt?.id ?? "", force: true });
     expect(rmForced).toEqual({ ok: true, result: {} });
 
-    // M1 fs/search filters by query.
-    const found = await handleFsSearch({ session: "s1", query: "app" }, { runner, resolveSessionCwd: () => repoPath });
-    expect(found).toEqual({ ok: true, result: { items: [{ path: join(repoPath, "src/app.ts"), kind: "file" }] } });
+    // M1 fs/search walks the session folder and filters by query.
+    mkdirSync(join(repoPath, "src"), { recursive: true });
+    writeFileSync(join(repoPath, "src", "app.ts"), "x", "utf8");
+    writeFileSync(join(repoPath, "README.md"), "x", "utf8");
+    const found = await handleFsSearch({ session: "s1", query: "app" }, { resolveSessionCwd: () => repoPath });
+    expect(found).toEqual({ ok: true, result: { items: [{ path: join(repoPath, "src", "app.ts"), kind: "file" }] } });
   });
 });

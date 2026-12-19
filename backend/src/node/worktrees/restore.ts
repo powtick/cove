@@ -1,10 +1,10 @@
 // Inspect or restore an archive's original checkout. Never claim a directory that now belongs to something else.
 import { lstat } from "node:fs/promises";
-import { isAbsolute } from "node:path";
 import { type JsonValue, JsonValueSchema } from "@agent-bridge/protocol";
 import type * as z from "zod";
 import { checkoutOf, type ReportedWorkspace, RestoreCheckoutParams } from "../../ops/types/checkout.js";
 import { GIT_WORKTREE_TIMEOUT_MS } from "../../shared/constants.js";
+import { isAbsolutePathFor, samePathFor } from "../../shared/path-forms.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import type { MakeDeps } from "./make.js";
 import { worktreeIdOf } from "./scanner.js";
@@ -28,7 +28,8 @@ export async function restoreCheckout(deps: MakeDeps, raw: JsonValue, withDirect
   const parsed = RestoreCheckoutParams.safeParse(raw);
   if (!parsed.success) return fail("invalid_params", "invalid checkout");
   const { checkout, worktree } = parsed.data;
-  if (!isAbsolute(checkout.path) || (worktree && worktreeIdOf(checkout.workspace, checkout.path) !== worktree)) return fail("not_resumable", "unknown checkout");
+  const platform = deps.scanner.platform;
+  if (!isAbsolutePathFor(platform, checkout.path) || (worktree && worktreeIdOf(checkout.workspace, checkout.path) !== worktree)) return fail("not_resumable", "unknown checkout");
   const registered = deps.repos.getById(checkout.workspace);
   const fromRoot = async (root: string): Promise<OpCallOutcome> => {
     const repo = registered ?? deps.repos.getByPath(root);
@@ -40,7 +41,7 @@ export async function restoreCheckout(deps: MakeDeps, raw: JsonValue, withDirect
 
     // Preview a removed project without publishing it. Register only on resume.
     return withDirectory(root, async (path, register) => {
-      if (path !== root) return fail("not_resumable", "project path changed");
+      if (!samePathFor(platform, path, root)) return fail("not_resumable", "project path changed");
       const ws = await deps.scanner.scanOne({ id: checkout.workspace, path });
       return inspectCheckout(deps, ws, parsed.data, register);
     });
@@ -50,7 +51,7 @@ export async function restoreCheckout(deps: MakeDeps, raw: JsonValue, withDirect
   const outcome =
     !registered && worktree && checkout.project_path === undefined
       ? await withDirectory(checkout.path, async (path) => {
-          if (path !== checkout.path) return fail("not_resumable", "checkout path changed");
+          if (!samePathFor(platform, path, checkout.path)) return fail("not_resumable", "checkout path changed");
           return fromRoot(await deps.scanner.projectRoot(path));
         })
       : await fromRoot(checkout.project_path ?? checkout.path);
@@ -60,6 +61,7 @@ export async function restoreCheckout(deps: MakeDeps, raw: JsonValue, withDirect
 
 async function inspectCheckout(deps: MakeDeps, ws: ReportedWorkspace, { checkout, worktree, preview, location }: Restore, register?: Register): Promise<OpCallOutcome> {
   const { path, branch } = checkout;
+  const platform = deps.scanner.platform;
   const ready = async (target?: string, added = false): Promise<OpCallOutcome> => {
     let project = ws;
     if (!preview && (register || added)) {
@@ -67,18 +69,18 @@ async function inspectCheckout(deps: MakeDeps, ws: ReportedWorkspace, { checkout
         const registered = await register();
         if (!registered.ok) return registered;
       } else await deps.scanner.scanNow();
-      const scanned = deps.scanner.latest.find((item) => item.path === ws.path);
+      const scanned = deps.scanner.latest.find((item) => samePathFor(platform, item.path, ws.path));
       if (!scanned) return fail("not_resumable", "project is missing");
       project = scanned;
     }
-    const tree = target ? project.worktrees.find((item) => item.path === target) : undefined;
+    const tree = target ? project.worktrees.find((item) => samePathFor(platform, item.path, target)) : undefined;
     if (target && !tree) return fail("git_failed", "restored checkout missing from Git");
     return { ok: true, result: JsonValueSchema.parse({ needs: "ready", checkout: checkoutOf(project.id, project.path, tree), ...(tree && { worktree: tree.id }) }) };
   };
   if (!worktree) return ready();
   const main = ws.worktrees.find((wt) => wt.main);
   if (!main) return fail("not_resumable", "repository is missing");
-  if (ws.worktrees.some((wt) => wt.path === path)) return ready(path);
+  if (ws.worktrees.some((wt) => samePathFor(platform, wt.path, path))) return ready(path);
   const git = (...args: string[]) => deps.runner.exec("git", ["-C", main.path, ...args], { timeoutMs: GIT_WORKTREE_TIMEOUT_MS });
   const freePath = await pathAvailable(path);
   const exists = branch !== undefined && (await git("show-ref", "--verify", "--quiet", `refs/heads/${branch}`)).exitCode === 0;

@@ -1,6 +1,7 @@
 // Pure path-containment rules, platform secret-path catalog (docs/architecture/files.md §2),
 // and deterministic cursor pagination shared across node `fs/*` operations.
 import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT } from "../../shared/constants.js";
+import { isPathWithinFor, isWindowsAbsolutePath } from "../../shared/path-forms.js";
 
 export type NodeFsPlatform = "macos" | "linux" | "windows";
 
@@ -56,28 +57,21 @@ export function normalizePosixPath(path: string): string {
   return path.slice(0, end);
 }
 
-function isWindowsAbsolute(path: string): boolean {
-  return /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
-}
-
-function normalizeWindowsPath(path: string): string {
-  let normalized = path.replace(/\//g, "\\").replace(/\\+$/, "");
-  if (normalized === "" || /^[A-Za-z]:$/.test(normalized)) normalized += "\\";
-  return normalized.toLowerCase();
+/** Strips trailing separators for canonical comparison, handling `\\` as a separator on Windows paths. */
+export function normalizeFsPath(path: string, platform: NodeFsPlatform): string {
+  if (platform !== "windows") return normalizePosixPath(path);
+  if (!isWindowsAbsolutePath(path) && !path.includes("\\")) return normalizePosixPath(path);
+  let out = path;
+  while (out.length > 1 && (out.endsWith("/") || out.endsWith("\\"))) {
+    if (/^[A-Za-z]:[\\/]$/.test(out) || /^\\\\[^\\/]+[\\/][^\\/]+[\\/]$/.test(out)) break;
+    out = out.slice(0, -1);
+  }
+  return out;
 }
 
 /** True when `candidate` equals `root` or lies strictly underneath `root` (Windows paths compare case-insensitively). */
 export function isPathWithin(candidate: string, root: string): boolean {
-  if (isWindowsAbsolute(candidate)) {
-    if (!isWindowsAbsolute(root)) return false;
-    const normCandidate = normalizeWindowsPath(candidate);
-    const normRoot = normalizeWindowsPath(root);
-    return normRoot.endsWith("\\") ? normCandidate.startsWith(normRoot) : normCandidate === normRoot || normCandidate.startsWith(`${normRoot}\\`);
-  }
-  const normCandidate = normalizePosixPath(candidate);
-  const normRoot = normalizePosixPath(root);
-  if (normRoot === "/") return normCandidate.startsWith("/");
-  return normCandidate === normRoot || normCandidate.startsWith(`${normRoot}/`);
+  return isPathWithinFor(isWindowsAbsolutePath(candidate) ? "win32" : "linux", candidate, root);
 }
 
 /** True when `realTarget` matches or sits inside any canonical denied root. */

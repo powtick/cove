@@ -8,6 +8,7 @@ import { moveWorkspace } from "../../ops/workspace-order.js";
 import type { Clock } from "../../platform/clock.js";
 import { NODE_LOCAL_FORMAT_VERSION } from "../../shared/constants.js";
 import { readJsonFile, writeJsonAtomic } from "../../shared/json-file.js";
+import { samePathFor } from "../../shared/path-forms.js";
 
 export const RepoEntrySchema = z.object({
   id: z.string().min(1),
@@ -26,13 +27,15 @@ export class RepoRegistry {
   readonly #path: string;
   readonly #clock: Clock;
   readonly #generateId: () => string;
+  readonly #platform: NodeJS.Platform;
   #writing: Promise<unknown> = Promise.resolve();
   #byId = new Map<string, RepoEntry>();
 
-  constructor(options: { readonly path: string; readonly clock: Clock; readonly generateId: () => string }) {
+  constructor(options: { readonly path: string; readonly clock: Clock; readonly generateId: () => string; readonly platform?: NodeJS.Platform }) {
     this.#path = options.path;
     this.#clock = options.clock;
     this.#generateId = options.generateId;
+    this.#platform = options.platform ?? process.platform;
   }
 
   load(): Promise<void> {
@@ -54,7 +57,7 @@ export class RepoRegistry {
   getByPath(dirPath: string): RepoEntry | undefined {
     const normalized = resolve(dirPath);
     for (const entry of this.#byId.values()) {
-      if (entry.path === normalized) return entry;
+      if (samePathFor(this.#platform, entry.path, normalized)) return entry;
     }
     return undefined;
   }
