@@ -358,6 +358,12 @@ describe("answers", () => {
     expect(acts(reply.step(obs(secondOfTwo)))).toEqual(["keys:escape"]);
     expect(reply.step(obs(secondOfTwo)).type).toBe("wait");
     expect(reply.step(obs(screen("ready"))).type).toBe("done");
+    // A frame between two questions is waited out; the set is not closed until the last question was skipped.
+    const between = input.respond!(ctx(), { interaction: twoQuestions, action });
+    expect(acts(between.step(obs(firstOfTwo)))).toEqual(["keys:escape"]);
+    expect(between.step(obs(screen("ready"))).type).toBe("wait");
+    expect(acts(between.step(obs(secondOfTwo)))).toEqual(["keys:escape"]);
+    expect(between.step(obs(screen("ready"))).type).toBe("done");
     // The next question must be the set's next one, checked like the first.
     const other = input.respond!(ctx(), { interaction: twoQuestions, action });
     expect(acts(other.step(obs(firstOfTwo)))).toEqual(["keys:escape"]);

@@ -120,9 +120,7 @@ export function declineQuestions(ctx: InputContext, interaction: Interaction): I
  */
 export function answerQuestions(ctx: InputContext, interaction: Interaction, answers: readonly Answer[]): InputStrategy {
   const questions = interaction.questions ?? [];
-  if (!questions.length || !answers.length || answers.length > questions.length || (questions.length === 1 && answers.length !== 1)) {
-    return refuse("unexpected", "the screen needs an answer for at least one question");
-  }
+  if (!questions.length || !answers.length) return refuse("unexpected", "the screen needs an answer for at least one question");
   if (new Set(answers.map((a) => a.question)).size !== answers.length || answers.some((a) => !questions.some((q) => q.id === a.question))) {
     return refuse("unexpected", "each answer names another question of the set");
   }

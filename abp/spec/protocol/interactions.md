@@ -130,7 +130,7 @@ The answer is a `RespondResult`: the resolution that took effect.
 5. `answerable` includes `client`; otherwise `capability_missing`.
 6. The answer is valid; otherwise `invalid_params`, or `persist_not_confirmed`:
    - an `option` is one of `options`; a `persists` option needs `allow_persist: true` (else `persist_not_confirmed`); a `requires_text` option needs a non-empty `reason`;
-   - when accepting a question set, every question has exactly one answer. Chosen options belong to that question and a `single` question has at most one. Only `text` questions or those with `allow_other` take text. A `required` question cannot be empty.
+   - when accepting a question set, every question has exactly one answer; where `interaction.question@1` declares `skip_questions`, answers may leave questions out, but at least one is answered and none twice or unknown. Chosen options belong to that question and a `single` question has at most one. Only `text` questions or those with `allow_other` take text. A `required` question cannot be empty.
    - when declining or cancelling a question set, `answers` is absent. Even an empty array gives `invalid_params`.
    - with `action: "accept"`, every `required` field has a value, and every value fits its field's type, choices, `min` and `max`.
 7. `ext` is at most `max_ext_bytes`; otherwise `invalid_params`.
@@ -143,7 +143,7 @@ The answer is a `RespondResult`: the resolution that took effect.
 - When the step machine succeeds, the interaction is `resolved` with `by.route: "client"`. The answer and its `ext` are stored as an `input` raw record, so decoding again settles the interaction the same way.
 - When the step machine fails (the dialog is gone, it timed out), the interaction goes back to `pending` with a new `occurrence` if the dialog is still on screen or the hook is still held; otherwise it is `cancelled` with `default: true`. The client that answered gets the error (`dialog_gone`, `timed_out`, …).
 
-When declining or cancelling a question, the adapter must have a way to dismiss it. A terminal route verifies the live question and its choices, presses Escape once and waits for the picker to close. A different picker gives `dialog_gone`. If the adapter detects an active local write-in on the matching picker, it returns `input_draft`. Neither sends keys. If dismissal would require interrupting the turn, return `capability_missing`.
+When declining or cancelling a question, the adapter must have a way to dismiss it. A terminal route presses Escape as the agent's terminal dismisses the set: once where Escape closes the whole set, once per remaining question where it skips one question at a time. Before each key it verifies the live question and its choices; it waits for the picker to close. A different picker gives `dialog_gone`. If the adapter detects an active local write-in on the matching picker, it returns `input_draft`. Neither sends keys. If dismissal would require interrupting the turn, return `capability_missing`.
 
 **The agent's record wins.** The bridge first records the answer it sent. When the agent's authoritative record (the decision in its session record, the tool result) later shows a different result, for example because the person at the terminal pressed "deny" just before the hook reply, the bridge corrects `resolution` with `rev` + 1. The interaction stays over; it never goes back to `pending`.
 
@@ -229,7 +229,7 @@ An interaction that cannot be answered from a client is still sent, with `answer
 - the session lacks the answer capability for the kind;
 - the screen is not recognized;
 - the session is an external, read-only one;
-- a question goes beyond what `interaction.question@1` declares: its parameters `multi_select`, `multi_question` and `free_text` turn true only once the recorded scenario passes, and other questions can only be answered at the terminal.
+- a question goes beyond what `interaction.question@1` declares: its parameters `multi_select`, `multi_question` and `free_text` turn true only once the recorded scenario passes, and other questions can only be answered at the terminal. `skip_questions` does not limit which questions a client answers, only whether an answer may leave some out.
 
 A client shows "answer at the terminal" and no buttons.
 

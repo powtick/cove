@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import type { BridgeConfig } from "@agent-bridge/bridge";
 
-import { base64Decode, type InputPart, type Interaction, utf8Encode } from "@agent-bridge/protocol";
+import { type AnswerParams, base64Decode, capabilityParams, type InputPart, type Interaction, utf8Encode } from "@agent-bridge/protocol";
 
 import type { LaunchFeature, Permissions, RecordProfile } from "./profile.js";
 import { HOOK_URL } from "./recorder.js";
@@ -353,7 +353,7 @@ export const SCENARIOS: readonly Scenario[] = [
             "Red, and a parrot as free text",
           );
           await r.afterAnswer(two.mark, "two-answered");
-          const declared = r.rec.engine.session(r.main)?.capabilities["interaction.question@1"] as { skip_questions?: boolean } | undefined;
+          const declared = capabilityParams(r.rec.engine.session(r.main)?.capabilities ?? {}, "interaction.question", 1) as AnswerParams | undefined;
           if (declared?.skip_questions === true) {
             // Two questions again, the first skipped: the agent gets only the second answer, as when it is skipped at the terminal.
             const skip = await askedOf(

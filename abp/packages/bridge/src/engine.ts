@@ -5393,11 +5393,11 @@ export class BridgeEngine {
 
   // ------------------------------------------------------------------ answering interactions
 
-  /** Checks an answer against the interaction (7.2); throws `invalid_params` or `persist_not_confirmed`. */
   /**
-   * A question set takes one answer per question; with `skip_questions` the
-   * answers may leave some questions out (skipped), but never all of them:
-   * skipping every question is `decline`.
+   * Checks an answer against the interaction (7.2); throws `invalid_params`
+   * or `persist_not_confirmed`. A question set takes one answer per
+   * question; with `skip_questions` the answers may leave some questions
+   * out (skipped), but never all of them: skipping every question is `decline`.
    */
   #validateAnswer(s: S, interaction: Interaction, params: CommandParams<"interaction/respond">): void {
     const kind = interaction.kind;

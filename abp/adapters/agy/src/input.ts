@@ -190,9 +190,12 @@ function declineQuestions(ctx: InputContext, interaction: Interaction): InputStr
     if (obs.local_active) return abort("local_input", "the local user is typing");
     const index = shownQuestion(obs);
     if (skipped !== undefined) {
-      if (obs.screen_state && obs.screen_state.dialog?.kind !== "question") return { type: "done" };
-      if (index === skipped) {
-        if (obs.now_ms - sentAt >= GONE_MS) return abort("timed_out", `question ${skipped} stayed on screen`);
+      // After the last question the set is submitted: the picker leaves, or agy works again before the screen is read.
+      const closed = !!obs.screen_state && obs.screen_state.dialog?.kind !== "question";
+      if (skipped === questions.length && (closed || obs.status?.state === "working")) return { type: "done" };
+      // Before it, only the next question counts; a frame between the two is waited out.
+      if (index === undefined || index === skipped) {
+        if (obs.timed_out || obs.now_ms - sentAt >= GONE_MS) return abort("timed_out", skipped === questions.length ? `question ${skipped} stayed on screen` : `question ${skipped + 1} did not show`);
         return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: GONE_MS - (obs.now_ms - sentAt) };
       }
       if (index !== skipped + 1) return abort("dialog_gone", "the screen no longer shows the next question");
@@ -218,6 +221,8 @@ function declineQuestions(ctx: InputContext, interaction: Interaction): InputStr
  */
 function answerQuestions(interaction: Interaction, answers: readonly Answer[]): InputStrategy {
   const questions = interaction.questions ?? [];
+  // Skipping every question is a dismissal, never an answer.
+  if (!answers.length) return refuse("unexpected", "no answer for any question");
   const steps: InputStrategy[] = [dialogOnScreen("question")];
   questions.forEach((q, index) => {
     const answer = answers.find((a) => a.question === q.id);
