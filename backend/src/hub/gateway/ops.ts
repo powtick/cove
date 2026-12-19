@@ -73,6 +73,8 @@ export interface OpContext {
   readonly actor: CoveActor;
   /** The calling device, including for an actor identified by session. */
   readonly device?: string | undefined;
+  /** The platform of the device the request names, when known. */
+  readonly devicePlatform?: string | undefined;
   /** The session the request is about, as the gateway looked it up. */
   readonly session?: SessionFactsRow | undefined;
   /** The request id it carries, when it carries one. */
@@ -154,7 +156,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("worktree/list", OPS["worktree/list"].params, (c, p) => worktreeList(c.deps, p)),
   entry("worktree/create", OPS["worktree/create"].params, (c, p) => worktreeCreate(c.deps, c.caller, p, c.request)),
   entry("worktree/remove", OPS["worktree/remove"].params, (c, p) => worktreeRemove(c.deps, c.caller, p)),
-  entry("fs/browse", OPS["fs/browse"].params, (c, p) => fsBrowse(c.deps, c.caller, p)),
+  entry("fs/browse", OPS["fs/browse"].params, (c, p) => fsBrowse(c.deps, c.caller, p, c.devicePlatform)),
   entry("repo/add", OPS["repo/add"].params, (c, p) => repoAdd(c.deps, c.caller, p)),
   entry("repo/branches", OPS["repo/branches"].params, (c, p) => repoBranches(c.deps, p)),
   entry("repo/move", OPS["repo/move"].params, (c, p) => repoMove(c.deps, p)),

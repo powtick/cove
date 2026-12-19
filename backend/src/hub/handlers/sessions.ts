@@ -8,6 +8,7 @@ import { type ReportedWorkspace, workspaceForCheckout } from "../../ops/types/ch
 import type { SqlRunner } from "../../platform/db.js";
 import { PAGE_DEFAULT_LIMIT } from "../../shared/constants.js";
 import { sessionsWaiting } from "../db/abp-store/background.js";
+import { getDevice } from "../db/repos/devices.js";
 import { listSessions, markSeen, type SessionListRow } from "../db/repos/sessions.js";
 import { workspacesOf } from "../db/repos/workspaces.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
@@ -18,15 +19,19 @@ import type { Handled, HandlerDeps } from "./context.js";
 export async function sessionViews(db: SqlRunner, rows: readonly SessionListRow[]): Promise<CoveSession[]> {
   const devices = [...new Set(rows.filter((r) => r.worktree_id !== null).map((r) => r.device))];
   const workspaces = new Map<string, ReportedWorkspace[]>();
-  for (const device of devices) workspaces.set(device, await workspacesOf(db, device));
+  const platforms = new Map<string, string>();
+  for (const device of devices) {
+    workspaces.set(device, await workspacesOf(db, device));
+    platforms.set(device, (await getDevice(db, device))?.platform ?? "linux");
+  }
   const waiting = await sessionsWaiting(
     db,
     rows.filter((r) => r.summary.pending_interactions && (r.summary.state.subagents?.length || r.summary.state.background)).map((r) => r.id),
   );
-  return rows.map((row) => sessionView(row, workspaces.get(row.device) ?? [], waiting.has(row.id)));
+  return rows.map((row) => sessionView(row, workspaces.get(row.device) ?? [], waiting.has(row.id), platforms.get(row.device) ?? "linux"));
 }
 
-function sessionView(row: SessionListRow, workspaces: readonly ReportedWorkspace[], waiting: boolean): CoveSession {
+function sessionView(row: SessionListRow, workspaces: readonly ReportedWorkspace[], waiting: boolean, platform: string): CoveSession {
   const background = backgroundSummary(row.summary.state, waiting);
   const view: CoveSession = {
     summary: row.summary,
@@ -46,7 +51,7 @@ function sessionView(row: SessionListRow, workspaces: readonly ReportedWorkspace
     const original = recordedCheckout(row.summary);
     const place = original ?? worktree;
     if (place) view.worktree = { id: row.worktree_id, path: place.path, ...(place.branch === undefined ? {} : { branch: place.branch }) };
-    const refs = original && workspaceForCheckout(workspaces, original)?.local_branches;
+    const refs = original && workspaceForCheckout(workspaces, original, platform)?.local_branches;
     const branch = original?.branch;
     view.branch_gone = branch !== undefined && refs !== undefined ? !refs.includes(branch) : !original && worktree === undefined;
   }

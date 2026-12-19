@@ -6,7 +6,6 @@ import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
-import * as z from "zod";
 
 import { ResourceBoard } from "../../../src/hub/devices/resources.js";
 import { LocalFsBlobStore } from "../../../src/hub/files/fs-blob-store.js";
@@ -170,8 +169,10 @@ describe("hub/handlers/fs forwarding", () => {
       return { kind: "unreachable" };
     });
     const base = fakeHandlerDeps(nodes, () => 0);
+    let deviceQueries = 0;
     const query: HandlerDeps["db"]["query"] = async <Row extends SqlRow = SqlRow>(sql: string, params?: readonly SqlValue[]): Promise<{ rows: readonly Row[]; count: number }> => {
       if (sql.includes("from devices")) {
+        deviceQueries += 1;
         const rows: unknown[] = [
           {
             id: "dev-win",
@@ -191,15 +192,14 @@ describe("hub/handlers/fs forwarding", () => {
         return { rows: rows as readonly Row[], count: rows.length };
       }
       if (sql.includes("from device_workspaces")) {
-        const parsedPaths = z.array(z.string()).safeParse(JSON.parse(typeof params?.[0] === "string" ? params[0] : "[]"));
-        const paths = parsedPaths.success ? parsedPaths.data : [];
-        const rows: unknown[] = paths.includes("C:\\Users\\u\\proj") ? [{ path: "C:\\Users\\u\\proj", id: "ws-win" }] : [];
+        expect(sql).toContain("where device_id = $1");
+        const rows: unknown[] = params?.[0] === "dev-win" ? [{ path: "c:/USERS/u/PROJ/", id: "ws-win" }] : [];
         return { rows: rows as readonly Row[], count: rows.length };
       }
       return { rows: [], count: 0 };
     };
     const db = { ...base.db, query };
-    expect(await fsBrowse({ ...base, db }, { client: "c1", scope: "c:c1" }, { device: "dev-win", path: "C:\\Users\\u" })).toEqual({
+    expect(await fsBrowse({ ...base, db }, { client: "c1", scope: "c:c1" }, { device: "dev-win", path: "C:\\Users\\u" }, "windows")).toEqual({
       ok: true,
       value: {
         result: {
@@ -211,6 +211,7 @@ describe("hub/handlers/fs forwarding", () => {
         },
       },
     });
+    expect(deviceQueries).toBe(0);
   });
 });
 

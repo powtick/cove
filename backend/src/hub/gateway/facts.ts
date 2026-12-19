@@ -2,6 +2,7 @@
 // its params — and the device it names or that session runs on. There is one user, so nothing here decides who may
 // see what; the lookups are for handlers and the audit entry.
 import type { SqlRunner } from "../../platform/db.js";
+import { getDevice } from "../db/repos/devices.js";
 import { type SessionFactsRow, sessionFacts } from "../db/repos/sessions.js";
 import { workspaceDevice, worktreeDevice } from "../db/repos/workspaces.js";
 import { type Params, stringOf } from "./frames.js";
@@ -11,6 +12,8 @@ export interface Looked {
   readonly session?: SessionFactsRow;
   /** The device the request is about, when it resolves to one. */
   readonly device?: string;
+  /** That device's platform, when the device row exists. */
+  readonly devicePlatform?: string;
 }
 
 /** The device a request names: `device`, or where its workspace or worktree is, or where its session runs. */
@@ -28,5 +31,10 @@ export async function lookUp(db: SqlRunner, params: Params | undefined): Promise
   const sessionId = stringOf(params, "session");
   const session = sessionId === undefined ? undefined : await sessionFacts(db, sessionId);
   const device = await deviceOf(db, params, session);
-  return { ...(session === undefined ? {} : { session }), ...(device === undefined ? {} : { device }) };
+  const devicePlatform = device === undefined ? undefined : (await getDevice(db, device))?.platform;
+  return {
+    ...(session === undefined ? {} : { session }),
+    ...(device === undefined ? {} : { device }),
+    ...(devicePlatform === undefined ? {} : { devicePlatform }),
+  };
 }
