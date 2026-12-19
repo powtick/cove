@@ -52,14 +52,22 @@ test("the service script sets the node environment and runs this binary with the
     homeDir: "C:\\Users\\me",
     codexHome: "C:\\Users\\me\\.codex",
   });
+  expect(script).toContain("$env:COVE_NODE_BIN = 'C:\\Users\\me\\it''s\\cove.exe'");
   expect(script).toContain("$env:COVE_NODE_DIR = 'C:\\Users\\me\\.cove\\node'");
+  expect(script).toContain("$env:COVE_NODE_LOG = 'C:\\Users\\me\\.cove\\node\\logs\\node.log'");
   expect(script).toContain("$env:CODEX_HOME = 'C:\\Users\\me\\.codex'");
   expect(script).toContain("$env:HOME = 'C:\\Users\\me'");
-  expect(script).toContain("'C:\\Users\\me\\.cove\\node\\logs'");
-  expect(script).toContain("'C:\\Users\\me\\.cove\\node\\logs\\node.log'");
-  expect(script).toContain("& 'C:\\Users\\me\\it''s\\cove.exe' '--conditions=source' 'C:\\src\\cli.ts' 'node' 'run' '--node-dir' 'C:\\Users\\me\\.cove\\node' '--home' 'C:\\Users\\me'");
+  expect(script).toContain("New-Item -ItemType Directory -Force -Path 'C:\\Users\\me\\.cove\\node\\logs' | Out-Null");
+  expect(script.split("\r\n").slice(-6)).toEqual([
+    "while ($true) {",
+    `  & $env:ComSpec /d /s /v:off /c '"%COVE_NODE_BIN%" "--conditions=source" "C:\\src\\cli.ts" "node" "run" "--node-dir" "%COVE_NODE_DIR%" "--home" "%HOME%" >> "%COVE_NODE_LOG%" 2>&1'`,
+    "  if ($LASTEXITCODE -eq 0) { exit $LASTEXITCODE }",
+    "  Start-Sleep -Seconds 2",
+    "}",
+    "",
+  ]);
+  expect(script).not.toContain("*>>");
   expect(windowsServiceScriptPath("C:\\Users\\me\\node")).toBe("C:\\Users\\me\\node\\service.ps1");
-  expect(script).toContain("exit $LASTEXITCODE");
 });
 
 test("the task name is stable for one node directory and differs between directories", () => {

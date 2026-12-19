@@ -83,18 +83,34 @@ function psLiteral(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
 
-/** The PowerShell script the logon task runs: sets the service environment and runs `cove node run`. */
+function cmdArg(value: string): string {
+  return `"${value}"`;
+}
+
+/**
+ * The PowerShell script the logon task runs: sets the service environment and runs `cove node run`.
+ * The node runs under cmd.exe so its stdout and stderr append to node.log byte for byte: PowerShell 5.1
+ * turns a native command's redirected stderr into error records and stops the script. Paths reach cmd
+ * through environment variables, which cmd expands once, so a path with `%`, `&` or `'` stays literal.
+ * The loop restarts the node after any non-zero exit, as launchd and systemd do; a clean exit 0 ends it.
+ */
 export function renderWindowsServiceScript(input: { readonly bin: string; readonly args?: readonly string[]; readonly nodeDir: string; readonly homeDir: string; readonly codexHome: string }): string {
   const logsDir = joinPathFor("win32", input.nodeDir, "logs");
-  const args = [...(input.args ?? []), "node", "run", "--node-dir", input.nodeDir, "--home", input.homeDir].map(psLiteral).join(" ");
+  const logPath = joinPathFor("win32", logsDir, "node.log");
+  const command = ['"%COVE_NODE_BIN%"', ...(input.args ?? []).map(cmdArg), '"node"', '"run"', '"--node-dir"', '"%COVE_NODE_DIR%"', '"--home"', '"%HOME%"', ">>", '"%COVE_NODE_LOG%"', "2>&1"].join(" ");
   return [
     "$ErrorActionPreference = 'Stop'",
+    `$env:COVE_NODE_BIN = ${psLiteral(input.bin)}`,
     `$env:COVE_NODE_DIR = ${psLiteral(input.nodeDir)}`,
+    `$env:COVE_NODE_LOG = ${psLiteral(logPath)}`,
     `$env:CODEX_HOME = ${psLiteral(input.codexHome)}`,
     `$env:HOME = ${psLiteral(input.homeDir)}`,
     `New-Item -ItemType Directory -Force -Path ${psLiteral(logsDir)} | Out-Null`,
-    `& ${psLiteral(input.bin)} ${args} *>> ${psLiteral(joinPathFor("win32", logsDir, "node.log"))}`,
-    "exit $LASTEXITCODE",
+    "while ($true) {",
+    `  & $env:ComSpec /d /s /v:off /c ${psLiteral(command)}`,
+    "  if ($LASTEXITCODE -eq 0) { exit $LASTEXITCODE }",
+    "  Start-Sleep -Seconds 2",
+    "}",
     "",
   ].join("\r\n");
 }
