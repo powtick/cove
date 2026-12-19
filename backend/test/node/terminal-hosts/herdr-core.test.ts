@@ -4,9 +4,11 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 
 import { HerdrCoreTerminalHost } from "../../../src/node/terminal-hosts/herdr-core/adapter.js";
-import { TERMINAL_HOST_INCOMPATIBLE, TERMINAL_HOST_UNAVAILABLE } from "../../../src/node/terminal-hosts/host.js";
+import { HC_PIPE_CHECK } from "../../../src/node/terminal-hosts/herdr-core/doctor.js";
+import { TERMINAL_HOST_ACCESS_DENIED, TERMINAL_HOST_INCOMPATIBLE, TERMINAL_HOST_UNAVAILABLE } from "../../../src/node/terminal-hosts/host.js";
 import type { ByteStream, ByteStreamDialer } from "../../../src/platform/socket.js";
 import { TERMINAL_HOST_RECONNECT_INITIAL_MS } from "../../../src/shared/constants.js";
+import { createLogger } from "../../../src/shared/log.js";
 import { FakeClock, FakeScheduler, flushMicrotasks } from "../helpers.js";
 import { createBytePair, FakeByteTransport } from "./fake-bytes.js";
 import { FakeHcServer, type FakeHcServerOptions } from "./fake-hc.js";
@@ -238,6 +240,77 @@ describe("herdr-core/adapter", () => {
     } finally {
       host.close();
       server.stop();
+    }
+  });
+
+  test("on Windows an access-denied pipe reports terminal_host_access_denied and still runs the single auto-start", async () => {
+    const clock = new FakeClock();
+    const scheduler = new FakeScheduler(clock);
+    const events: unknown[] = [];
+    const log = createLogger({ now: () => clock.now(), write: (line) => events.push(JSON.parse(line)) });
+    let starts = 0;
+    const host = new HerdrCoreTerminalHost({
+      socketPath: "\\\\.\\pipe\\herdr-core-test-default.sock",
+      dialer: {
+        async dial() {
+          throw Object.assign(new Error("Failed to connect"), { code: "ECONNREFUSED" });
+        },
+      },
+      scheduler,
+      platform: "win32",
+      startCommand: ["hc", "server", "start"],
+      runner: {
+        async exec() {
+          starts += 1;
+          return { exitCode: 0, stdout: "", stderr: "" };
+        },
+      },
+      log,
+    });
+    try {
+      await expect(host.list()).rejects.toMatchObject({ code: TERMINAL_HOST_ACCESS_DENIED });
+      expect(starts).toBe(1);
+      expect(events).toContainEqual(expect.objectContaining({ event: "terminal_host_starting" }));
+      await scheduler.advanceBy(TERMINAL_HOST_RECONNECT_INITIAL_MS);
+      await flushMicrotasks(30);
+      expect(starts).toBe(1);
+      expect(events).toContainEqual(expect.objectContaining({ event: "terminal_host_reconnect_failed", code: TERMINAL_HOST_ACCESS_DENIED }));
+    } finally {
+      host.close();
+    }
+  });
+
+  test("on Windows a connected host diagnoses the pipe as ok without dialing again", async () => {
+    const transport = new FakeByteTransport();
+    const server = new FakeHcServer(transport, { nowMs: () => 0 });
+    const dialer = new FlakyDialer(transport);
+    const host = new HerdrCoreTerminalHost({ socketPath: server.path, dialer, scheduler: new FakeScheduler(new FakeClock()), platform: "win32" });
+    try {
+      await host.list();
+      const dials = dialer.dials;
+      expect(await host.diagnose(false)).toEqual({ name: HC_PIPE_CHECK, ok: true });
+      expect(dialer.dials).toBe(dials);
+    } finally {
+      host.close();
+      server.stop();
+    }
+  });
+
+  test("on Windows a missing pipe stays terminal_host_unavailable", async () => {
+    const host = new HerdrCoreTerminalHost({
+      socketPath: "\\\\.\\pipe\\herdr-core-test-default.sock",
+      dialer: {
+        async dial() {
+          throw Object.assign(new Error("Failed to connect"), { code: "ENOENT" });
+        },
+      },
+      scheduler: new FakeScheduler(new FakeClock()),
+      platform: "win32",
+    });
+    try {
+      await expect(host.list()).rejects.toMatchObject({ code: TERMINAL_HOST_UNAVAILABLE });
+    } finally {
+      host.close();
     }
   });
 });

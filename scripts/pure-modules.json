@@ -32,6 +32,7 @@
     { "path": "backend/src/node/terminal-hosts/host.ts", "why": "the terminal host interface's values and fixed error names" },
     { "path": "backend/src/node/terminal-hosts/herdr-core/framing.ts", "why": "herdr-core frame encoding and decoding" },
     { "path": "backend/src/node/terminal-hosts/herdr-core/endpoint.ts", "why": "the default herdr-core socket path from injected facts" },
+    { "path": "backend/src/node/terminal-hosts/herdr-core/errors.ts", "why": "herdr-core connection error classification and fixed error names" },
     { "path": "backend/src/node/terminal/startup.ts", "why": "classifies missing hosted sessions against the confirmed startup terminal inventory" },
     { "path": "backend/src/node/hub-link/control-machine.ts", "why": "node control-link connection, backoff, and protocol state machine" },
     { "path": "backend/src/node/worktrees/git-parse.ts", "why": "pure parsers for git worktree, status, and remote output" },

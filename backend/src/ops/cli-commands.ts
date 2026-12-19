@@ -361,7 +361,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
   {
     usage: "cove node run [--node-dir dir] [--home dir] [--hub-data-dir dir] [--worktrees-dir dir]",
     summary: "Start the node service, update managed hooks and skills, reconnect terminals and open the local endpoints.",
-    output: "Long-running process with JSON log lines. Missing hc registration is reported at startup and in cove doctor.",
+    output: "Long-running process with JSON log lines. Missing hc registration or an inaccessible hc pipe is reported in the logs and in cove doctor.",
     errors: ["invalid_params", "host_unreachable", "hc_service_not_registered"],
   },
   {

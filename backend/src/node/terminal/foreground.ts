@@ -2,7 +2,7 @@
 import type { Scheduler } from "../../platform/clock.js";
 import { TERMINAL_FOREGROUND_GRACE_MS, TERMINAL_FOREGROUND_INTERVAL_MS } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
-import { TERMINAL_HOST_UNAVAILABLE, type TerminalHost, TerminalHostError } from "../terminal-hosts/host.js";
+import { TERMINAL_HOST_ACCESS_DENIED, TERMINAL_HOST_UNAVAILABLE, type TerminalHost, TerminalHostError } from "../terminal-hosts/host.js";
 import type { TerminalSessionRecord } from "./records.js";
 import { sameProgram } from "./session-types.js";
 
@@ -25,7 +25,7 @@ async function foregroundPresent(host: TerminalHost, record: TerminalSessionReco
     const current = await host.inspect?.(record.terminal);
     return current !== undefined && sameProgram(record, current);
   } catch (error) {
-    if (host.online || (error instanceof TerminalHostError && error.code !== TERMINAL_HOST_UNAVAILABLE)) throw error;
+    if (host.online || (error instanceof TerminalHostError && error.code !== TERMINAL_HOST_UNAVAILABLE && error.code !== TERMINAL_HOST_ACCESS_DENIED)) throw error;
     return undefined;
   }
 }

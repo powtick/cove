@@ -3,8 +3,10 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 
 import { HerdrCoreTerminalHost } from "../../../src/node/terminal-hosts/herdr-core/adapter.js";
-import { auditSession, hcSessionDecision } from "../../../src/node/terminal-hosts/herdr-core/doctor.js";
+import { auditSession, HC_PIPE_CHECK, hcSessionDecision } from "../../../src/node/terminal-hosts/herdr-core/doctor.js";
+import { TERMINAL_HOST_ACCESS_DENIED, TERMINAL_HOST_UNAVAILABLE } from "../../../src/node/terminal-hosts/host.js";
 import type { CommandRunner } from "../../../src/platform/process.js";
+import type { ByteStreamDialer } from "../../../src/platform/socket.js";
 import { HC_LAUNCHD_LABEL, HC_PROTOCOL_GENERATION, MIN_HC_VERSION, TERMINAL_HOST_RECONNECT_INITIAL_MS, TERMINAL_HOST_TIMEOUT_MS } from "../../../src/shared/constants.js";
 import { FakeClock, FakeScheduler, flushMicrotasks } from "../helpers.js";
 import { FakeByteTransport } from "./fake-bytes.js";
@@ -327,6 +329,47 @@ describe("macOS hc doctor", () => {
       const { host, output } = fixture();
       output.set(key, listing(other));
       expect((await host.diagnose(true))?.ok).toBe(false);
+    }
+  });
+});
+
+describe("Windows hc pipe doctor", () => {
+  const socketPath = "\\\\.\\pipe\\herdr-core-test-default.sock";
+
+  function windowsHost(dialer: ByteStreamDialer) {
+    return new HerdrCoreTerminalHost({ socketPath, dialer, scheduler: new FakeScheduler(new FakeClock()), platform: "win32" });
+  }
+
+  test("an access-denied pipe reports its own reason and suggestion", async () => {
+    const host = windowsHost({
+      async dial() {
+        throw Object.assign(new Error("Failed to connect"), { code: "ECONNREFUSED" });
+      },
+    });
+    try {
+      const check = await host.diagnose(false);
+      expect(check).toMatchObject({ name: HC_PIPE_CHECK, ok: false });
+      expect(check?.reason).toContain(TERMINAL_HOST_ACCESS_DENIED);
+      expect(check?.reason).toContain("higher privileges");
+      expect(check?.reason).toContain("normal terminal");
+    } finally {
+      host.close();
+    }
+  });
+
+  test("a missing pipe stays unavailable and a reachable pipe is ok", async () => {
+    const transport = new FakeByteTransport();
+    const host = windowsHost(transport);
+    try {
+      const missing = await host.diagnose(false);
+      expect(missing).toMatchObject({ name: HC_PIPE_CHECK, ok: false });
+      expect(missing?.reason).toContain(TERMINAL_HOST_UNAVAILABLE);
+      transport.listen(socketPath, () => undefined);
+      expect(await host.diagnose(false)).toEqual({ name: HC_PIPE_CHECK, ok: true });
+      host.close();
+      expect(await host.diagnose(false)).toBeUndefined();
+    } finally {
+      host.close();
     }
   });
 });

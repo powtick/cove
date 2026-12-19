@@ -33,7 +33,8 @@ import {
   type TerminalRecord,
 } from "../host.js";
 import { HcConnection, type HcHello, type HcJson, HcRpcError } from "./connection.js";
-import { diagnoseHc, hcLaunchTarget, hcRegistrationError } from "./doctor.js";
+import { diagnoseHc, diagnoseHcPipe, HC_PIPE_CHECK, hcLaunchTarget, hcRegistrationError } from "./doctor.js";
+import { asUnavailable, isConnectionFailure } from "./errors.js";
 import { HcAttachResultSchema, HcEndDataSchema, type HcEventData, HcEventParamsSchema, HcRemoveResultSchema, type HcTerminal, HcTerminalListSchema, HcTerminalSchema } from "./schema.js";
 
 export interface HerdrCoreHostOptions {
@@ -149,8 +150,13 @@ export class HerdrCoreTerminalHost implements TerminalHost {
   }
 
   async diagnose(fix: boolean) {
+    if (this.#closed) return undefined;
     const { launchd, runner, socketPath, scheduler } = this.#options;
-    if (this.#closed || !launchd || !runner) return undefined;
+    if (this.#platform === "win32") {
+      if (this.online) return { name: HC_PIPE_CHECK, ok: true };
+      return diagnoseHcPipe({ socketPath, dialer: this.#options.dialer });
+    }
+    if (!launchd || !runner) return undefined;
     return diagnoseHc({ ...launchd, runner, socketPath, dialer: { dial: (path) => this.#dial(path) }, scheduler }, fix);
   }
 
@@ -332,7 +338,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
       await this.#connectOnce();
     } catch (error) {
       this.#assertOpen();
-      const wrapped = asUnavailable(error);
+      const wrapped = asUnavailable(error, this.#platform);
       const { launchd, startCommand } = this.#options;
       const start = launchd ? ["launchctl", "kickstart", hcLaunchTarget(launchd.uid)] : startCommand;
       const runner = this.#options.runner;
@@ -347,7 +353,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
           await this.#connectOnce();
         } catch (retryError) {
           this.#retryLater();
-          throw asUnavailable(retryError);
+          throw asUnavailable(retryError, this.#platform);
         }
       } else {
         this.#retryLater();
@@ -484,15 +490,4 @@ function readEnd(value: unknown): { readonly exitCode?: number; readonly signal?
     ...(parsed.data.signal == null ? {} : { signal: parsed.data.signal }),
     ...(parsed.data.reason == null ? {} : { reason: parsed.data.reason }),
   };
-}
-
-function asUnavailable(error: unknown): TerminalHostError {
-  if (error instanceof TerminalHostError) return error;
-  return new TerminalHostError(TERMINAL_HOST_UNAVAILABLE, error instanceof Error ? error.message : String(error));
-}
-
-function isConnectionFailure(error: unknown): boolean {
-  if (error instanceof TerminalHostError) return error.code === TERMINAL_HOST_UNAVAILABLE;
-  const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
-  return code === "ENOENT" || code === "ECONNREFUSED";
 }

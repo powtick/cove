@@ -13,7 +13,7 @@ import type { NodeRuntime, NodeRuntimeOptions } from "../../src/node/runtime.js"
 import { IdentityStore } from "../../src/node/storage/identity.js";
 import { createNodePaths } from "../../src/node/storage/paths.js";
 import { HerdrCoreTerminalHost } from "../../src/node/terminal-hosts/herdr-core/adapter.js";
-import { TERMINAL_HOST_INCOMPATIBLE, TERMINAL_HOST_UNAVAILABLE, type TerminalHost, TerminalHostError } from "../../src/node/terminal-hosts/host.js";
+import { TERMINAL_HOST_ACCESS_DENIED, TERMINAL_HOST_INCOMPATIBLE, TERMINAL_HOST_UNAVAILABLE, type TerminalHost, TerminalHostError } from "../../src/node/terminal-hosts/host.js";
 import type { NodeJsonPoster } from "../../src/platform/node-join.js";
 import { HC_LAUNCHD_LABEL, NODE_LOCAL_FORMAT_VERSION } from "../../src/shared/constants.js";
 import { noopLogger } from "../../src/shared/log.js";
@@ -510,7 +510,7 @@ describe("node/cli", () => {
   });
 
   test("starts without a usable terminal host, and reports the fixed error names when a session is started", async () => {
-    for (const code of [TERMINAL_HOST_UNAVAILABLE, TERMINAL_HOST_INCOMPATIBLE]) {
+    for (const code of [TERMINAL_HOST_UNAVAILABLE, TERMINAL_HOST_ACCESS_DENIED, TERMINAL_HOST_INCOMPATIBLE]) {
       const clock = new FakeClock();
       const scheduler = new FakeScheduler(clock);
       const dir = makeTempDir();

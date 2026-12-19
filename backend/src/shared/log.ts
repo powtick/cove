@@ -147,6 +147,7 @@ const ALLOWED_DIAGNOSTIC_CODES = new Set([
   "stopped",
   "superseded",
   "terminal_end_failed",
+  "terminal_host_access_denied",
   "terminal_host_incompatible",
   "terminal_host_unavailable",
   "terminal_layer_failed",

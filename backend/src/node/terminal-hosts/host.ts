@@ -140,6 +140,8 @@ export interface TerminalHost {
 export const TERMINAL_HOST_INCOMPATIBLE = "terminal_host_incompatible";
 /** A fixed error name for a host that cannot be reached at all. */
 export const TERMINAL_HOST_UNAVAILABLE = "terminal_host_unavailable";
+/** A fixed error name for a host socket or pipe this process may not open (Windows: hc runs elevated, or the pipe is busy). */
+export const TERMINAL_HOST_ACCESS_DENIED = "terminal_host_access_denied";
 
 /** An error whose name is one of the fixed names above. */
 export class TerminalHostError extends Error {
