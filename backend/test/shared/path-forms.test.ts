@@ -73,6 +73,10 @@ test("joins, names and comparison keys follow the platform", () => {
   expect(dirnameFor("win32", "C:\\a")).toBe("C:\\");
   expect(dirnameFor("win32", "\\\\server\\share")).toBe("\\\\server\\share");
   expect(dirnameFor("win32", "\\\\server\\share\\dir\\a.txt")).toBe("\\\\server\\share\\dir");
+  expect(basenameFor("win32", "\\\\?\\C:\\Users\\a.txt")).toBe("a.txt");
+  expect(basenameFor("win32", "\\\\?\\UNC\\server\\share")).toBe("");
+  expect(dirnameFor("win32", "\\\\?\\C:\\Users")).toBe("C:\\");
+  expect(dirnameFor("win32", "\\\\?\\C:\\")).toBe("C:\\");
   expect(dirnameFor("linux", "/a")).toBe("/");
   expect(dirnameFor("linux", "/")).toBe("/");
   expect(dirnameFor("linux", "a")).toBe("");

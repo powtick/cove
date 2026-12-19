@@ -149,7 +149,7 @@ export function basenameFor(platform: string, path: string): string {
     const trimmed = path.replace(/\/+$/, "");
     return trimmed.slice(trimmed.lastIndexOf("/") + 1);
   }
-  const trimmed = path.replace(/[\\/]+$/, "");
+  const trimmed = stripWindowsExtendedPrefix(path).replace(/[\\/]+$/, "");
   if (/^[A-Za-z]:$/.test(trimmed) || trimmed === "") return "";
   if (trimmed.startsWith("\\\\")) {
     const rest = trimmed.slice(2).split(/[\\/]/);
@@ -166,8 +166,9 @@ function dirnamePosix(path: string): string {
 }
 
 function dirnameWindows(path: string): string {
-  const trimmed = path.replace(/[\\/]+$/, "");
-  if (/^[A-Za-z]:$/.test(trimmed)) return /^[A-Za-z]:[\\/]/.test(path) ? `${trimmed}${path.includes("\\") ? "\\" : "/"}` : "";
+  const stripped = stripWindowsExtendedPrefix(path);
+  const trimmed = stripped.replace(/[\\/]+$/, "");
+  if (/^[A-Za-z]:$/.test(trimmed)) return /^[A-Za-z]:[\\/]/.test(stripped) ? `${trimmed}${stripped.includes("\\") ? "\\" : "/"}` : "";
   if (trimmed.startsWith("\\\\")) {
     const rest = trimmed.slice(2).split(/[\\/]/);
     if (rest.length <= 2) return `\\\\${rest.slice(0, 2).join("\\")}`;
