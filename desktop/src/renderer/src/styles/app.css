@@ -788,19 +788,20 @@ main[data-scrolled] > .title-bar {
 }
 
 /* A panel's resize edge (the sidebar's, the right panel's): a darker hairline over the panel's own while
-   hovered or dragged, the focus color when focused. */
+   hovered or dragged, the focus color when focused, never a second line beside it. The hit area straddles the
+   panel's edge by a spacing to either side; the sidebar's hairline is its inset shadow, the last pixel inside it. */
 .resize-handle::after {
   content: "";
   position: absolute;
   inset-block: 0;
-  right: calc(var(--spacing) / 2);
+  right: var(--spacing);
   width: 1px;
 }
 
-/* The right panel's edge: the hit area straddles its border, which is the line that darkens. */
+/* The right panel's edge: its hairline is a 1px left border, just outside the padding box the hit area is placed in. */
 .resize-handle[data-resize-edge="left"]::after {
   right: auto;
-  left: var(--spacing);
+  left: calc(var(--spacing) - 1px);
 }
 
 .resize-handle:hover::after,

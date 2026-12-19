@@ -286,6 +286,33 @@ async def lights_ground(browser, base):
             assert folded["top"] == folded["main"] != folded["side"] and over["top"] == over["side"], (theme, folded, over)
 
 
+# Where a panel's resize edge draws its darker line, and where the panel's own hairline is: the sidebar's is its inset
+# shadow (the last pixel inside it), the right panel's its 1px left border.
+EDGE = """sel => {
+    const panel = document.querySelector(sel), h = panel.querySelector(':scope > [role=separator]');
+    const a = getComputedStyle(h, '::after'), r = h.getBoundingClientRect(), b = panel.getBoundingClientRect();
+    const right = h.dataset.resizeEdge === 'right';
+    return {line: right ? r.right - parseFloat(a.right) - 1 : r.left + parseFloat(a.left),
+            hairline: right ? b.right - 1 : b.left, color: a.backgroundColor};
+}"""
+
+
+async def edge_lines(browser, base):
+    """Pointing at a panel's resize edge darkens the panel's own hairline in place (components §1): the sidebar's and
+    the file panel's, never a second line a few pixels beside it."""
+    for theme in ("light", "dark"):
+        async with scene(browser, base, f"theme={theme}", width=1440) as p:
+            await p.evaluate(f"{ST}.openSession('s04')")
+            await p.get_by_role("button", name="文件", exact=True).click()
+            await p.locator("[data-file-tree]").wait_for()
+            await still(p)
+            for sel in (".sidebar-panel", "[data-file-panel]"):
+                await p.locator(f"{sel} > [role=separator]").hover()
+                await still(p)
+                edge = await p.evaluate(EDGE, sel)
+                assert edge["line"] == edge["hairline"] and edge["color"] != "rgba(0, 0, 0, 0)", (theme, sel, edge)
+
+
 CASES = {
     "D35a": ("Skip and close on a single question decline once, ignore the draft and leave one Not answered receipt", dismiss_question),
     "D75": ("notifications write their body by permission, plan, question, screen confirmation, form, error and completion, leaving out the agent name and carrying the matching mark", notice_copy),
@@ -297,4 +324,5 @@ CASES = {
     "D186": ("the settings group's trailing choice button and the popover menu's highlight are concentric with their container", settings),
     "D187": ("the attachment delete button keeps its shadow clear of the neighboring attachment", corners),
     "D218": ("in light and dark the traffic lights sit on one ground: the sidebar's beside a docked or called-over sidebar, the main area's in every module once it is folded away", lights_ground),
+    "D219": ("in light and dark pointing at the sidebar's and the file panel's resize edge darkens the panel's own hairline, drawing no second line beside it", edge_lines),
 }

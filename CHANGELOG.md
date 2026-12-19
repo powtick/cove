@@ -33,6 +33,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - A question skipped at the Antigravity terminal is no longer shown as the answer "User Skipped".
 - On the Mac, with the sidebar collapsed, the traffic lights sit on one background instead of across
   the icon rail's edge.
+- Pointing at the sidebar's or the right panel's edge darkens that edge's line instead of drawing a
+  second line beside it.
 
 ### Removed
 
