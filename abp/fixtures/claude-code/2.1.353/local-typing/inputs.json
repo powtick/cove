@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2252,
+      "session": "01a28c24-08d8-7573-a9ef-41b3fca50523",
+      "action": "type",
+      "text": "draft text that stays",
+      "bytes": "ZHJhZnQgdGV4dCB0aGF0IHN0YXlz"
+    },
+    {
+      "at_ms": 4548,
+      "session": "01a28c24-08d8-7573-a9ef-41b3fca50523",
+      "action": "keys",
+      "keys": [
+        "ctrl+u"
+      ],
+      "bytes": "FQ=="
+    },
+    {
+      "at_ms": 5308,
+      "session": "01a28c24-08d8-7573-a9ef-41b3fca50523",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 5317,
+      "session": "01a28c24-08d8-7573-a9ef-41b3fca50523",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

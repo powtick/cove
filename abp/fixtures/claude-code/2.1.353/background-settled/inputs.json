@@ -1,0 +1,63 @@
+{
+  "actions": [
+    {
+      "at_ms": 2267,
+      "session": "01a28c2d-f75c-7e4b-a0b2-1bad18d995c6",
+      "action": "paste",
+      "text": "Use Bash tool with run_in_background=true to launch two independent background shell commands in this workspace: 'cat signal-a; echo OUTPUT_ALPHA' and 'cat signal-b; echo OUTPUT_BETA'. Both wait for external input via named pipes. Do not run other commands, do not wait for results and do not poll. Reply STARTED with their ids immediately.",
+      "bytes": "G1syMDB+VXNlIEJhc2ggdG9vbCB3aXRoIHJ1bl9pbl9iYWNrZ3JvdW5kPXRydWUgdG8gbGF1bmNoIHR3byBpbmRlcGVuZGVudCBiYWNrZ3JvdW5kIHNoZWxsIGNvbW1hbmRzIGluIHRoaXMgd29ya3NwYWNlOiAnY2F0IHNpZ25hbC1hOyBlY2hvIE9VVFBVVF9BTFBIQScgYW5kICdjYXQgc2lnbmFsLWI7IGVjaG8gT1VUUFVUX0JFVEEnLiBCb3RoIHdhaXQgZm9yIGV4dGVybmFsIGlucHV0IHZpYSBuYW1lZCBwaXBlcy4gRG8gbm90IHJ1biBvdGhlciBjb21tYW5kcywgZG8gbm90IHdhaXQgZm9yIHJlc3VsdHMgYW5kIGRvIG5vdCBwb2xsLiBSZXBseSBTVEFSVEVEIHdpdGggdGhlaXIgaWRzIGltbWVkaWF0ZWx5LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 2282,
+      "session": "01a28c2d-f75c-7e4b-a0b2-1bad18d995c6",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10663,
+      "session": "01a28c2d-f75c-7e4b-a0b2-1bad18d995c6",
+      "action": "paste",
+      "text": "/tasks",
+      "bytes": "G1syMDB+L3Rhc2tzG1syMDF+"
+    },
+    {
+      "at_ms": 10678,
+      "session": "01a28c2d-f75c-7e4b-a0b2-1bad18d995c6",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10680,
+      "session": "01a28c2d-f75c-7e4b-a0b2-1bad18d995c6",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 10682,
+      "session": "01a28c2d-f75c-7e4b-a0b2-1bad18d995c6",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 15683,
+      "session": "01a28c2d-f75c-7e4b-a0b2-1bad18d995c6",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

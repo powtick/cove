@@ -93,7 +93,8 @@ export default function record(kit: RecordKit): RecordProfile {
     scenarios: [steerWithImage(kit.background), ...backgroundScenarios(kit.background)],
     adapter: claudeCode,
     short: "claude",
-    program: () => realpathSync(join(kit.realHome(), ".local/bin/claude")),
+    // A copy of the executable pinned for a recording run is named by ABP_RECORD_CLAUDE (inside the lab, so the sandbox sees it).
+    program: () => process.env.ABP_RECORD_CLAUDE ?? realpathSync(join(kit.realHome(), ".local/bin/claude")),
     model: () => ({ args: ["--effort", "low"], label: "deepseek-flash[1m] low (the gateway's current Flash alias)" }),
     setup(lab, endpoint) {
       const config = join(lab.home, ".claude");

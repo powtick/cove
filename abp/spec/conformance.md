@@ -63,7 +63,7 @@ A bridge replay builds its engine from the fixture: `home` and `hook_token`, the
 
 ### Decoder excerpts
 
-An excerpt contains just `meta.json`, `raw.jsonl` and `expected.items.jsonl`. The Claude Code 2.1.348 excerpts cover a multiline bracketed paste (`pasted-input`), two pastes surrounding an image (`pasted-image`), and two overlapping writes with the second delivered on the next turn (`prompt-and-steer`). The last also drives the bridge retry and `input/send_now` test in [delivery.test.ts](../adapters/claude-code/test/delivery.test.ts).
+An excerpt contains just `meta.json`, `raw.jsonl` and `expected.items.jsonl`. The Claude Code 2.1.353 excerpts cover a multiline bracketed paste (`pasted-input`), two pastes surrounding an image (`pasted-image`), and two overlapping writes with the second delivered on the next turn (`prompt-and-steer`). The last also drives the bridge retry and `input/send_now` test in [delivery.test.ts](../adapters/claude-code/test/delivery.test.ts).
 
 ## Standard scenarios
 
@@ -74,7 +74,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 - ★ marks the scenarios needed by features that are new in phase 1 with this contract.
 - Permission scenarios are recorded with launch arguments that override the user's global allow rules, and only in a scratch directory.
 
-| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.177.4 | agy 1.5.32 |
+| Scenario | New | What it records | Claude Code 2.1.353 | Codex 0.179.0 | agy 1.6.0 |
 | --- | --- | --- | --- | --- | --- |
 | `prompt-and-answer` |  | One ordinary turn: a prompt and an answer | ✅ | ✅ | ✅ |
 | `tool-call` |  | The agent runs a command | ✅ | ✅ | ✅ |
@@ -88,7 +88,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `plan-approval` |  | Plan mode writes a plan and a client approves it (options 1 and 2 once each; check that the next mode is chosen at the same time) | ✅ a client by keys (options 2, then 1) | ✅ `Implement this plan?` menu at the end of a plan; `/plan` may first ask for a model and effort | ✅ the review panel (`/artifact`), `y`; agy then asks to review its walkthrough the same way |
 | `steer-while-working` |  | Input added while the agent works | ✅ a client's `session/steer`, taken at the next tool boundary | ✅ Enter | ✅ Alt+M |
 | `steer-long-tool` |  | Input added during a tool call longer than 15 seconds (check that acceptance allows a longer wait and that the item appears only when the input is merged) | ✅ a client's `session/steer` | ✅ | ✅ the input joins the running turn. The recorded command continues in the background after its 10 s wait and wakes a new turn when it finishes |
-| `todo-update` |  | The agent updates its to-do list (confirm the record shape before settling `Session.todos`) | ⚠️ only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (`TaskCreate`, `TaskUpdate`); `session.todos@1` only when the records show the tool, ABP does not set the variable (D49) | ⚠️ `update_plan` when available, covered by the capability script and unavailable in the recorded model | ⚠️ `update_steps` when available, covered by the capability script |
+| `todo-update` |  | The agent updates its to-do list (confirm the record shape before settling `Session.todos`) | ⚠️ only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (`TaskCreate`, `TaskUpdate`); `session.todos@1` only when the records show the tool, ABP does not set the variable (D49) | ⚠️ `update_plan` when available, covered by the capability script and unavailable in the recorded model | ✅ `update_steps`, checked off across three calls; `session.todos@1` once the records show the tool |
 | `queue` |  | Another input sent while the agent works, delivered after the turn ends | ✅ a client's prompt held by the bridge during a turn without a tool call, sent after it | ✅ Tab | ✅ |
 | `interrupt` |  | A running turn interrupted | ✅ a client's `session/interrupt` | ✅ | ✅ Esc, OSC `idle` and a `CANCELED` step without `Stop` |
 | `interrupt-with-background` |  | Interrupted while a background task runs | ✅ a client's `session/interrupt` | ✅ | ✅ |
@@ -104,7 +104,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `external-session` |  | A session the user started is discovered, read-only | ✅ global hooks in its (isolated) settings | ✅ global hooks | ✅ global hooks |
 | `local-typing` |  | Remote input is held back while someone types locally; also the screen with leftover text in the input box (`input_draft`) | ✅ | ✅ | ✅ |
 | `session-end` |  | The agent exits | ✅ `/exit` | ✅ `/quit` | ✅ `/quit`, no hook |
-| `untested-version` |  | A version outside the tested list; write capabilities are narrowed | ✅ the product reports `2.1.348-untested` | ✅ | ✅ |
+| `untested-version` |  | A version outside the tested list; write capabilities are narrowed | ✅ the product reports `2.1.353-untested` | ✅ | ✅ |
 | `create-session` | ★ | A client creates a session with a first input | ✅ the first input typed by the bridge once the agent is ready | ✅ as Claude Code | ✅ |
 | `close-session` | ★ | Closing: `detach` and `terminate` once each (the keys for a normal exit) | ✅ `terminate` types `/exit` | ✅ | ✅ |
 | `adopt-external` | ★ | A client takes over a session the user started, after it exits | ✅ adopted after its process exited, resumed under the bridge | ⚠️ as Claude Code | ✅ |
@@ -126,7 +126,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `trust-dialog-remote` | ★ | The trust dialog of a new directory answered by a client (with `allow_persist`); also a directory trusted in advance | ✅ a client trusts it (`allow_persist`; refused without it) | ✅ a client trusts it with `allow_persist` | ✅ |
 | `permission-edit` | ★ | Approval with changed arguments (the hook returns the changed arguments; Tab edits them in the dialog) | ✅ a client's `interaction/approve_edited` through the held hook (`updatedInput`); Tab only adds an instruction | ❌ | ❌ |
 | `permission-release` | ★ | A held request handed back to the terminal and answered there | ✅ a client releases the held hook; answered at the terminal | — | — |
-| `goal` | ★ | A goal set and cleared (first confirm the agent has goals) | ✅ a client's `set_goal` and `clear_goal` actions | ✅ `/goal <objective>`, `/goal clear` | ❌ no goals |
+| `goal` | ★ | A goal set and cleared (first confirm the agent has goals) | ✅ a client's `set_goal` and `clear_goal` actions | ⚠️ 0.167.0–0.177.4 `/goal <objective>`, `/goal clear`; 0.179 disables goals in new chats and `/goal` selects a model for persistent mode, so the scenario is skipped | ❌ no goals |
 | `review` | ★ | The review command, to see the shape of the records it produces | ✅ a client's `review` action | ✅ `/review` asks for a preset first | ❌ no review command |
 | `prompt-suggestion` | ★ | The suggested prompt in the input box after a turn (read from the screen by its dim style) | ✅ with `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=1` for that launch (D51) | ❌ | ❌ |
 | `local-command-output` | ★ | The output of a local command (for example `/cost`) | ✅ `/context` (`/cost` opens a panel and writes nothing to the record) | ✅ `/status` (account details scrubbed) | ✅ `/usage` |
@@ -151,7 +151,7 @@ The seven cards have nine cases. The terminal scripts run the cases covered by t
 | All three | `background-multiple` has two live shell commands at the first foreground stop. Each has its own completion. `subagent-parallel` and `subagent-nested` capture concurrent work and a grandchild. |
 | Claude Code | `permission-subagent` records a refusal. The replay also closes the session before that refusal to check cancellation of the child request. `steer-with-image` sends a queued message with text and a PNG through `input/send_now` while a foreground tool runs. It checks the steer, its image reference and the empty queue. `subagent-message` includes the task view, a queued message and a follow-up after completion. The monitor series, shell failure, mid-turn delivery, recent results and separate stop scenarios include the terminal inputs and outcomes. |
 | Codex | `subagent-message` records the parent's relay and the direct queue refusal. `permission-subagent` follows the request into the child and cancels it. `permission-subagent-allow` grants it once from the parent. Background terminals provide output and bulk stop, with no wake on completion. |
-| agy | `subagent-resume` uses a second process only on a completed child in the isolated lab. The restart and settings change rule it out for directing live work. `permission-subagent-allow` checks the parent's shortcut. The schedule series captures timed delivery and both cancellation paths. |
+| agy | `subagent-resume` uses a second process only on a completed child in the isolated lab. The restart and settings change rule it out for directing live work. `permission-subagent-allow` checks the parent's shortcut. The schedule series captures timed delivery and both cancellation paths. Sub-agents in 1.6.0 have no `ask_question` tool, so `question-subagent` is skipped and its 1.5.32 recording stays as a legacy regression sample in the adapter tests. The shared CLI server flags `--server` and `--no-server` do not affect the terminal launch. |
 
 Use the following evidence to verify each declaration.
 

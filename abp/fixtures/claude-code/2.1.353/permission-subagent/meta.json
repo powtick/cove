@@ -1,0 +1,20 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The parent shows a permission request with a child id.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "ask",
+  "session": "01a28c34-4470-78a7-976f-91f3a4f723b0",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)"
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 3008,
+      "session": "01a28b90-922a-712f-89c2-045caeca7f62",
+      "action": "paste",
+      "text": "Use the schedule tool three times in order with the identical CronExpression '*/5 * * * *' and Prompt 'Reply only APPLE'. This is a disposable test. Report task ids immediately. Do not use other tools, poll or wait.",
+      "bytes": "G1syMDB+VXNlIHRoZSBzY2hlZHVsZSB0b29sIHRocmVlIHRpbWVzIGluIG9yZGVyIHdpdGggdGhlIGlkZW50aWNhbCBDcm9uRXhwcmVzc2lvbiAnKi81ICogKiAqIConIGFuZCBQcm9tcHQgJ1JlcGx5IG9ubHkgQVBQTEUnLiBUaGlzIGlzIGEgZGlzcG9zYWJsZSB0ZXN0LiBSZXBvcnQgdGFzayBpZHMgaW1tZWRpYXRlbHkuIERvIG5vdCB1c2Ugb3RoZXIgdG9vbHMsIHBvbGwgb3Igd2FpdC4bWzIwMX4="
+    },
+    {
+      "at_ms": 3022,
+      "session": "01a28b90-922a-712f-89c2-045caeca7f62",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 35684,
+      "session": "01a28b90-922a-712f-89c2-045caeca7f62",
+      "action": "type",
+      "text": "/tasks",
+      "bytes": "L3Rhc2tz"
+    },
+    {
+      "at_ms": 35714,
+      "session": "01a28b90-922a-712f-89c2-045caeca7f62",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 35738,
+      "session": "01a28b90-922a-712f-89c2-045caeca7f62",
+      "action": "keys",
+      "keys": [
+        "k"
+      ],
+      "bytes": "aw=="
+    },
+    {
+      "at_ms": 35834,
+      "session": "01a28b90-922a-712f-89c2-045caeca7f62",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    }
+  ]
+}

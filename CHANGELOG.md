@@ -10,6 +10,15 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- The bridge is verified against agy 1.6.0. To-do updates are now recorded; sub-agents can no longer
+  ask questions.
+- The bridge is verified against Codex 0.179.0. Goals are disabled in new chats, and the current-model
+  reasoning picker applies the chosen level to the session with Enter.
+- The bridge is verified against Claude Code 2.1.353. Its first-run folder prompt now reads "Trust this
+  folder?" and is recognized as before; new bookkeeping record lines and fields are ignored.
+
 ## [0.1.10] - 2026-12-19
 
 ### Added

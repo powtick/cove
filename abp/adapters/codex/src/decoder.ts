@@ -75,6 +75,7 @@ import {
   EFFORT_LEVELS,
   goalAction,
   hasAdvancedReasoning,
+  hasGoals,
   internalContext,
   mcpName,
   num,
@@ -93,7 +94,7 @@ import {
 import { STOPPING_TERMINALS } from "./screen.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.9";
+export const DECODER_VERSION = "1.1.11";
 
 /** How long a plan menu that left the screen waits for what Codex does next (implement, or stay in plan mode). */
 export const PLAN_ANSWER_MS = 5_000;
@@ -110,21 +111,26 @@ export const MODE_CHOICES = PERMISSION_PRESETS.map((p) => ({ value: p.value, lab
 const COLLABORATION_CHOICES = COLLABORATION_MODES.map((value) => ({ value, label: value === "plan" ? "Plan mode" : "Default" }));
 
 /** What a client can do besides typing (`session.actions@1`); each types a slash command. */
-function agentActions(goal: boolean): AgentAction[] {
-  return [
-    {
-      id: "set_goal",
-      kind: "set_goal",
-      label: "Set a goal",
-      description: "Work towards an objective until it is met (/goal)",
-      params: [{ id: "text", label: "Objective", type: "text", required: true }],
-      available: true,
-    },
-    { id: "clear_goal", kind: "clear_goal", label: "Clear the goal", available: goal, ...(goal ? {} : { unavailable_reason: "no goal is set" }) },
+function agentActions(goalSet: boolean, offersGoals: boolean): AgentAction[] {
+  const actions: AgentAction[] = [
+    ...(offersGoals
+      ? [
+          {
+            id: "set_goal",
+            kind: "set_goal",
+            label: "Set a goal",
+            description: "Work towards an objective until it is met (/goal)",
+            params: [{ id: "text", label: "Objective", type: "text", required: true }],
+            available: true,
+          },
+        ]
+      : []),
+    ...(offersGoals || goalSet ? [{ id: "clear_goal", kind: "clear_goal", label: "Clear the goal", available: goalSet, ...(goalSet ? {} : { unavailable_reason: "no goal is set" }) }] : []),
     { id: "compact", kind: "compact", label: "Compact the conversation", available: true },
     { id: "clear", kind: "clear", label: "Clear the conversation", description: "Start a new thread with an empty context; the agent's own session id changes", available: true },
     { id: "review", kind: "review", label: "Review the uncommitted changes", available: true },
   ];
+  return actions;
 }
 
 /** Options of an approval before the screen shows its own. */
@@ -298,11 +304,22 @@ class CodexDecoder implements Decoder {
   #replaying = false;
 
   #advancedEffort: boolean;
+  #goals: boolean;
 
   constructor(name: string, agentVersion?: string) {
     // A rollout accounts for observed launches only, including when resuming.
     this.#core = new DecoderCore(name, DECODER_VERSION, new BackgroundWork({ incomplete: true }));
     this.#advancedEffort = hasAdvancedReasoning(agentVersion);
+    this.#goals = hasGoals(agentVersion);
+  }
+
+  /** A version learned after construction (screen banner or session_meta) updates the goal actions. */
+  #learnGoals(version: string | undefined): void {
+    if (version === undefined) return;
+    const goals = hasGoals(version);
+    if (goals === this.#goals) return;
+    this.#goals = goals;
+    if (this.#actionsSent) this.#core.emit({ type: "session_updated", patch: { actions: agentActions(this.#goal !== undefined, this.#goals) } });
   }
 
   // ------------------------------------------------------------------ entry points
@@ -312,7 +329,7 @@ class CodexDecoder implements Decoder {
     this.#nowMs = Math.max(this.#nowMs, millisFromTimestamp(record.observed_at));
     if (!this.#actionsSent) {
       this.#actionsSent = true;
-      this.#core.emit({ type: "session_updated", patch: { actions: agentActions(this.#goal !== undefined) } });
+      this.#core.emit({ type: "session_updated", patch: { actions: agentActions(this.#goal !== undefined, this.#goals) } });
     }
     if (record.channel === "transcript" && record.label === "base_read") this.#baseRead(record);
     else if (record.channel === "transcript" && record.label?.startsWith("base:")) this.#baseLine(record);
@@ -791,6 +808,7 @@ class CodexDecoder implements Decoder {
     if (id === undefined) return;
     if (this.#native === undefined) this.#native = id;
     if (id !== this.#native || this.#replaying) return;
+    this.#learnGoals(str(payload.cli_version));
     const base = baseRef(obj(payload.history_base));
     if (base === undefined || file === undefined) return;
     if (rolloutName(file)?.segment !== undefined) {
@@ -916,6 +934,7 @@ class CodexDecoder implements Decoder {
     const next = { ...this.#config, ...change };
     const advanced = !this.#advancedEffort && hasAdvancedReasoning(version);
     if (advanced) this.#advancedEffort = true;
+    this.#learnGoals(version);
     if (!advanced && jsonEqual(next, this.#config)) return;
     for (const key of ["model", "effort", "mode", "collaboration"] as const) if (change[key] !== undefined && change[key] !== this.#config[key]) this.#configSource[key] = source;
     this.#config = next;
@@ -1047,7 +1066,7 @@ class CodexDecoder implements Decoder {
     const had = this.#goal !== undefined;
     this.#goal = goal;
     this.#core.emit({ type: "session_updated", patch: { extras: goal ? [goal] : [] } });
-    if (had !== (goal !== undefined)) this.#core.emit({ type: "session_updated", patch: { actions: agentActions(goal !== undefined) } });
+    if (had !== (goal !== undefined)) this.#core.emit({ type: "session_updated", patch: { actions: agentActions(goal !== undefined, this.#goals) } });
   }
 
   // ------------------------------------------------------------------ response items

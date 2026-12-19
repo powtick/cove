@@ -1,0 +1,29 @@
+{
+  "actions": [
+    {
+      "at_ms": 4450,
+      "session": "01a28bce-abb6-7689-9b27-674f6fbbc627",
+      "action": "paste",
+      "text": "Use your update_plan tool to track two steps: \"say one\" and \"say two\". Do both steps (just say the words), marking each one completed as you go.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgdXBkYXRlX3BsYW4gdG9vbCB0byB0cmFjayB0d28gc3RlcHM6ICJzYXkgb25lIiBhbmQgInNheSB0d28iLiBEbyBib3RoIHN0ZXBzIChqdXN0IHNheSB0aGUgd29yZHMpLCBtYXJraW5nIGVhY2ggb25lIGNvbXBsZXRlZCBhcyB5b3UgZ28uG1syMDF+"
+    },
+    {
+      "at_ms": 4458,
+      "session": "01a28bce-abb6-7689-9b27-674f6fbbc627",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11081,
+      "session": "01a28bce-abb6-7689-9b27-674f6fbbc627",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

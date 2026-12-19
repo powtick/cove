@@ -1,0 +1,797 @@
+{
+  "session": {
+    "id": "01a28b94-cefd-7ec9-9fca-768bab810ddd",
+    "agent": {
+      "id": "agy",
+      "name": "agy",
+      "version": "1.6.0",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "7df22a9b-91c6-431b-9f06-aa9568c22dfb/task-2",
+            "kind": "schedule",
+            "status": "cancelled",
+            "label": "Cron: */5 * * * *, Prompt: AGY-ORCHARD-CRON",
+            "description": "Cron: */5 * * * *, Prompt: AGY-ORCHARD-CRON",
+            "started_at": "2026-12-18T23:55:27Z",
+            "ended_at": "2026-12-18T23:55:49.240Z",
+            "duration_ms": 20000,
+            "tool_call": "call_9515246747068159136",
+            "mode": "cron",
+            "cron": "*/5 * * * *",
+            "next_fire_at": "2026-12-19T00:00:00.000Z",
+            "prompt": "AGY-ORCHARD-CRON",
+            "stoppable": false
+          }
+        ]
+      },
+      "since": "2026-12-18T23:55:54.865Z",
+      "fresh": true,
+      "evidence": "osc"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.schedule@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-18T23:55:55.485Z",
+    "last_activity_at": "2026-12-18T23:55:54.865Z",
+    "title": "agy",
+    "title_source": "auto",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a directory to the workspace",
+        "source": "builtin"
+      },
+      {
+        "name": "agents",
+        "description": "List available custom agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agy-customizations",
+        "description": "Guide and reference for customizing the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "antigravity-guide",
+        "description": "Guide, quick reference and sitemap of the CLI",
+        "source": "skill"
+      },
+      {
+        "name": "artifact",
+        "description": "View and review artifacts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "automation",
+        "description": "Interactive guide to design and create a scheduled background automation",
+        "source": "skill"
+      },
+      {
+        "name": "btw",
+        "description": "Ask a side question without interrupting the current task",
+        "source": "builtin"
+      },
+      {
+        "name": "changelog",
+        "description": "Show release notes and changes",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear conversation and start a new one (/new)",
+        "source": "builtin"
+      },
+      {
+        "name": "codesearch",
+        "description": "Search code in the workspace (/cs)",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open settings panel (/settings)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Visualize current context usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last planner response to the clipboard",
+        "source": "builtin"
+      },
+      {
+        "name": "credits",
+        "description": "Show remaining credits and purchase link",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "View uncommitted changes and per-turn diffs",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Exit the CLI (/quit)",
+        "source": "builtin"
+      },
+      {
+        "name": "feedback",
+        "description": "Submit qualitative feedback to improve the agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Create a branch of the current conversation at this point (/branch)",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show available commands and keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hook configurations for tool events",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "keybindings",
+        "description": "Set custom keybindings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "migrate-agent-settings",
+        "description": "Migrate MCP servers, skills, slash commands and sub-agents from other agents",
+        "source": "skill"
+      },
+      {
+        "name": "migrate-workflows",
+        "description": "Migrate legacy workflows to skills",
+        "source": "skill"
+      },
+      {
+        "name": "model",
+        "description": "Set a model, or run a single prompt on another model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "open",
+        "description": "Open a file or view opened or edited files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage tool permissions",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "projects",
+        "description": "Create and edit projects",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "record",
+        "description": "Dictate a prompt using your microphone",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "remote-control",
+        "description": "Turn on remote control for this session (off to disable)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current conversation",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Browse and resume past conversations (/switch)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind conversation to a previous message (/undo)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "run-workflow",
+        "description": "How to write and run a dynamic workflow script",
+        "source": "skill"
+      },
+      {
+        "name": "skills",
+        "description": "List available skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "statusline",
+        "description": "Toggle the statusline",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "View background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "thinking",
+        "description": "Toggle streaming the model's full thinking in the transcript",
+        "source": "builtin"
+      },
+      {
+        "name": "title",
+        "description": "Toggle custom terminal window title",
+        "source": "builtin"
+      },
+      {
+        "name": "usage",
+        "description": "View model quota usage (/quota)",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Dictate a prompt or talk with the agent by voice",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new conversation with an empty context; the agent's own session id changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Agent mode",
+        "value": "auto",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default (ask before acting)"
+          },
+          {
+            "value": "accept-edits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gemini-neon",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          }
+        ],
+        "settable": true,
+        "applies": "restart"
+      }
+    ],
+    "native": {
+      "id": "7df22a9b-91c6-431b-9f06-aa9568c22dfb",
+      "confidence": "confirmed"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 48
+  },
+  "turns": [
+    {
+      "id": "t1",
+      "pos": 13,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-18T23:55:22.711Z",
+      "ended_at": "2026-12-18T23:55:35.127Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 12002,
+        "output_tokens": 175,
+        "cache_read_tokens": 7274,
+        "completeness": "complete"
+      }
+    },
+    {
+      "id": "t2",
+      "pos": 29,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-18T23:55:35.337Z",
+      "ended_at": "2026-12-18T23:55:54.865Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 6821,
+        "output_tokens": 308,
+        "cache_read_tokens": 23799,
+        "completeness": "complete"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "step-7df22a9b-91c6-431b-9f06-aa9568c22dfb-0",
+      "turn": "t1",
+      "pos": 16,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-18T23:55:22.711Z",
+      "final": true,
+      "fallback": "Call the schedule tool now exactly once with CronExpression '*/5 * * * *', Prompt AGY-ORCHARD-CRON. This is a disposable test. Report the task id immediately. Do not wait and do not use run_command.",
+      "body": {
+        "type": "user_message",
+        "text": "Call the schedule tool now exactly once with CronExpression '*/5 * * * *', Prompt AGY-ORCHARD-CRON. This is a disposable test. Report the task id immediately. Do not wait and do not use run_command.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          10
+        ]
+      }
+    },
+    {
+      "id": "call_9515246747068159136",
+      "turn": "t1",
+      "pos": 20,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:55:29.472Z",
+      "final": true,
+      "fallback": "Schedule: AGY-ORCHARD-CRON",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_9515246747068159136",
+        "name": "schedule",
+        "kind": "schedule",
+        "title": "Schedule: AGY-ORCHARD-CRON",
+        "status": "cancelled",
+        "input": {
+          "CronExpression": "*/5 * * * *",
+          "Prompt": "AGY-ORCHARD-CRON"
+        },
+        "background": true,
+        "started_at": "2026-12-18T23:55:29.472Z",
+        "ended_at": "2026-12-18T23:55:49.240Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          14,
+          15,
+          16,
+          40
+        ]
+      }
+    },
+    {
+      "id": "step-7df22a9b-91c6-431b-9f06-aa9568c22dfb-3",
+      "turn": "t1",
+      "pos": 25,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:55:35.062Z",
+      "final": true,
+      "fallback": "Scheduled the cron job with task ID: `7df22a9b-91c6-431b-9f06-aa9568c22dfb/task-2`.",
+      "body": {
+        "type": "agent_message",
+        "text": "Scheduled the cron job with task ID: `7df22a9b-91c6-431b-9f06-aa9568c22dfb/task-2`."
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          21
+        ]
+      }
+    },
+    {
+      "id": "step-7df22a9b-91c6-431b-9f06-aa9568c22dfb-4",
+      "turn": "t2",
+      "pos": 32,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-18T23:55:35.337Z",
+      "final": true,
+      "fallback": "Use manage_task list, then manage_task kill on the schedule just created. Confirm cancellation. Do not start anything else.",
+      "body": {
+        "type": "user_message",
+        "text": "Use manage_task list, then manage_task kill on the schedule just created. Confirm cancellation. Do not start anything else.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          28
+        ]
+      }
+    },
+    {
+      "id": "call_8750423925673534236",
+      "turn": "t2",
+      "pos": 34,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:55:42.616Z",
+      "final": true,
+      "fallback": "manage_task",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_8750423925673534236",
+        "name": "manage_task",
+        "kind": "other",
+        "title": "manage_task",
+        "status": "completed",
+        "input": {
+          "Action": "list"
+        },
+        "output": {
+          "text": "You have 1 background task(s) currently running:\n[{\"taskId\":\"7df22a9b-91c6-431b-9f06-aa9568c22dfb/task-2\",\"toolName\":\"schedule\",\"toolSummary\":\"cron (every 5 minutes)\",\"description\":\"Cron: */5 * * * *, Prompt: AGY-ORCHARD-CRON\",\"startTime\":\"2026-12-18T23:55:27Z\",\"logUri\":\"file:///path/to/user/.gemini/antigravity-cli/brain/7df22a9b-91c6-431b-9f06-aa9568c22dfb/.system_generated/tasks/task-2.log\"}]",
+          "bytes": 397
+        },
+        "started_at": "2026-12-18T23:55:42.616Z",
+        "ended_at": "2026-12-18T23:55:42.805Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          32,
+          31,
+          33,
+          34
+        ]
+      }
+    },
+    {
+      "id": "call_7724389410930031544",
+      "turn": "t2",
+      "pos": 36,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:55:49.182Z",
+      "final": true,
+      "fallback": "manage_task",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_7724389410930031544",
+        "name": "manage_task",
+        "kind": "other",
+        "title": "manage_task",
+        "status": "completed",
+        "input": {
+          "Action": "kill",
+          "TaskId": "7df22a9b-91c6-431b-9f06-aa9568c22dfb/task-2"
+        },
+        "output": {
+          "text": "Task \"7df22a9b-91c6-431b-9f06-aa9568c22dfb/task-2\" cancelled.",
+          "bytes": 61
+        },
+        "started_at": "2026-12-18T23:55:49.182Z",
+        "ended_at": "2026-12-18T23:55:49.306Z"
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          38,
+          37,
+          39,
+          42
+        ]
+      }
+    },
+    {
+      "id": "step-7df22a9b-91c6-431b-9f06-aa9568c22dfb-9",
+      "turn": "t2",
+      "pos": 42,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-18T23:55:54.815Z",
+      "final": true,
+      "fallback": "Confirmed: the scheduled cron task (`7df22a9b-91c6-431b-9f06-aa9568c22dfb/task-2`) has been cancelled.",
+      "body": {
+        "type": "agent_message",
+        "text": "Confirmed: the scheduled cron task (`7df22a9b-91c6-431b-9f06-aa9568c22dfb/task-2`) has been cancelled."
+      },
+      "source": {
+        "decoder": "agy/terminal",
+        "decoder_version": "1.1.6",
+        "channel": "transcript",
+        "records": [
+          46
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

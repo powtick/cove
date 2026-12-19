@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The slash command list: a custom command file where the agent reads them, and the completion menu after typing /.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a28b8a-58b3-720a-bd8a-e34dd7538339"
+}

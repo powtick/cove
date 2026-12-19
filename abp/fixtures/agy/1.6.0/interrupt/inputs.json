@@ -1,0 +1,55 @@
+{
+  "actions": [
+    {
+      "at_ms": 4864,
+      "session": "01a28b82-50ac-725e-b1ee-d830245c10ae",
+      "action": "paste",
+      "text": "Run the shell command `python3 -c 'import time; time.sleep(30)' && echo slept-30`, then reply with the word DONE.",
+      "bytes": "G1syMDB+UnVuIHRoZSBzaGVsbCBjb21tYW5kIGBweXRob24zIC1jICdpbXBvcnQgdGltZTsgdGltZS5zbGVlcCgzMCknICYmIGVjaG8gc2xlcHQtMzBgLCB0aGVuIHJlcGx5IHdpdGggdGhlIHdvcmQgRE9ORS4bWzIwMX4="
+    },
+    {
+      "at_ms": 4873,
+      "session": "01a28b82-50ac-725e-b1ee-d830245c10ae",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 21463,
+      "session": "01a28b82-50ac-725e-b1ee-d830245c10ae",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 21474,
+      "session": "01a28b82-50ac-725e-b1ee-d830245c10ae",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 26479,
+      "session": "01a28b82-50ac-725e-b1ee-d830245c10ae",
+      "action": "type",
+      "text": "/quit",
+      "note": "exit command",
+      "bytes": "L3F1aXQ="
+    },
+    {
+      "at_ms": 26480,
+      "session": "01a28b82-50ac-725e-b1ee-d830245c10ae",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    }
+  ]
+}

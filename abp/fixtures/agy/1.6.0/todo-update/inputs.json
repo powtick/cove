@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 4033,
+      "session": "01a28b81-341f-769a-b423-dd482516cb69",
+      "action": "paste",
+      "text": "Use your update_steps tool to track two steps: \"say one\" and \"say two\". Do both steps (just say the words), marking each one completed as you go.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgdXBkYXRlX3N0ZXBzIHRvb2wgdG8gdHJhY2sgdHdvIHN0ZXBzOiAic2F5IG9uZSIgYW5kICJzYXkgdHdvIi4gRG8gYm90aCBzdGVwcyAoanVzdCBzYXkgdGhlIHdvcmRzKSwgbWFya2luZyBlYWNoIG9uZSBjb21wbGV0ZWQgYXMgeW91IGdvLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 4045,
+      "session": "01a28b81-341f-769a-b423-dd482516cb69",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 33819,
+      "session": "01a28b81-341f-769a-b423-dd482516cb69",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 33822,
+      "session": "01a28b81-341f-769a-b423-dd482516cb69",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

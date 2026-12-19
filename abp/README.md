@@ -224,7 +224,7 @@ Adapters:
 
 - [x] `echo`: a scripted fake agent built only on the adapter contract. It exercises every capability that does not need a real agent and passes every capability suite.
 - [x] `shell`: built in, for a plain terminal without an agent: the terminal plane and nothing else.
-- [x] Claude Code (2.1.322, 2.1.336 and 2.1.348 tested), Codex (0.167.0, 0.177.3 and 0.177.4 tested) and agy (1.5.21, 1.5.30, 1.5.31 and 1.5.32 tested): the read and write paths of the terminal form, verified against recordings of the standard scenarios ([`adapters/README.md`](adapters/README.md)).
+- [x] Claude Code (2.1.322, 2.1.336, 2.1.348 and 2.1.353 tested), Codex (0.167.0, 0.177.3, 0.177.4 and 0.179.0 tested) and agy (1.5.21, 1.5.30, 1.5.31, 1.5.32 and 1.6.0 tested): the read and write paths of the terminal form, verified against recordings of the standard scenarios ([`adapters/README.md`](adapters/README.md)).
 
 The standard scenarios are recorded for each agent ([`spec/conformance.md`](spec/conformance.md#standard-scenarios)).
 

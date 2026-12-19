@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Inspect a child's request to delete the disposable scratch file.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "ask",
+  "session": "01a28b99-6c11-7a44-a532-52d8dc01b5c1",
+  "notes": [
+    "agy: switched to its default mode with Shift+Tab (it turns auto mode on a few seconds after start)"
+  ]
+}

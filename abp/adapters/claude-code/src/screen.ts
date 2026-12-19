@@ -26,8 +26,8 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import { EFFORT_ALTERNATION } from "./records.js";
 
-/** Version of the screen rules (Claude Code 2.1.x). 5: quoted, wrapped Ask prompts. */
-export const SCREEN_RULES = "5";
+/** Version of the screen rules (Claude Code 2.1.x). 6: quoted, wrapped Ask prompts and the 2.1.353 trust dialog prompt. */
+export const SCREEN_RULES = "6";
 
 /** The marks the line above the input box puts before the effort (`◐ medium · /effort`). */
 const EFFORT_MARK = "[○◐●◉◈]";
@@ -116,7 +116,7 @@ function permissionKind(label: string): Pick<DialogOption, "kind" | "persists"> 
 /** The project trust gate and the session-only gate for an additional directory. */
 function trustDialog(texts: string[]): { dialog: Dialog; blocker: NonNullable<ScreenState["blocker"]> } | undefined {
   const directory = texts.findIndex((t) => /^\s*Adding a new directory:/.test(t));
-  const project = texts.findIndex((t) => /Is this a project you created or one you trust\?|Do you trust the files in this folder\?/.test(t));
+  const project = texts.findIndex((t) => /Is this a project you created or one you trust\?|Do you trust the files in this folder\?|^\s*Trust this folder\?/.test(t));
   const start = Math.max(directory, project);
   if (start < 0) return undefined;
   const adding = directory > project;

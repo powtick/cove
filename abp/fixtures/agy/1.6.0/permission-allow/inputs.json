@@ -1,0 +1,72 @@
+{
+  "actions": [
+    {
+      "at_ms": 3812,
+      "session": "01a28b7c-98c5-7693-af61-126a52ed0f9f",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 3829,
+      "session": "01a28b7c-98c5-7693-af61-126a52ed0f9f",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 3854,
+      "session": "01a28b7c-98c5-7693-af61-126a52ed0f9f",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch allowed.txt",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIGFsbG93ZWQudHh0G1syMDF+"
+    },
+    {
+      "at_ms": 3860,
+      "session": "01a28b7c-98c5-7693-af61-126a52ed0f9f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 18886,
+      "session": "01a28b7c-98c5-7693-af61-126a52ed0f9f",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch second.txt",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIHNlY29uZC50eHQbWzIwMX4="
+    },
+    {
+      "at_ms": 18909,
+      "session": "01a28b7c-98c5-7693-af61-126a52ed0f9f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 34548,
+      "session": "01a28b7c-98c5-7693-af61-126a52ed0f9f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 34555,
+      "session": "01a28b7c-98c5-7693-af61-126a52ed0f9f",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

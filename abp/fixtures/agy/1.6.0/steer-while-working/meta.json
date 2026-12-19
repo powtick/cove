@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Input added while the agent works on a tool call, with the agent's key that sends it into the running turn.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a28b7f-b49f-7690-a648-98d78e78f62e",
+  "notes": [
+    "session/steer: ok"
+  ]
+}

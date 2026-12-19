@@ -1,0 +1,63 @@
+{
+  "actions": [
+    {
+      "at_ms": 2000,
+      "session": "01a28b93-9cff-71c4-8835-caab53cddf0a",
+      "action": "paste",
+      "text": "Call the schedule tool now exactly once with DurationSeconds 60, Prompt AGY-ORCHARD-TIMER. This is a disposable test. Report the task id immediately. Do not wait and do not use run_command.",
+      "bytes": "G1syMDB+Q2FsbCB0aGUgc2NoZWR1bGUgdG9vbCBub3cgZXhhY3RseSBvbmNlIHdpdGggRHVyYXRpb25TZWNvbmRzIDYwLCBQcm9tcHQgQUdZLU9SQ0hBUkQtVElNRVIuIFRoaXMgaXMgYSBkaXNwb3NhYmxlIHRlc3QuIFJlcG9ydCB0aGUgdGFzayBpZCBpbW1lZGlhdGVseS4gRG8gbm90IHdhaXQgYW5kIGRvIG5vdCB1c2UgcnVuX2NvbW1hbmQuG1syMDF+"
+    },
+    {
+      "at_ms": 2015,
+      "session": "01a28b93-9cff-71c4-8835-caab53cddf0a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 12317,
+      "session": "01a28b93-9cff-71c4-8835-caab53cddf0a",
+      "action": "type",
+      "text": "/tasks",
+      "bytes": "L3Rhc2tz"
+    },
+    {
+      "at_ms": 12333,
+      "session": "01a28b93-9cff-71c4-8835-caab53cddf0a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 12353,
+      "session": "01a28b93-9cff-71c4-8835-caab53cddf0a",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 75112,
+      "session": "01a28b93-9cff-71c4-8835-caab53cddf0a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 75138,
+      "session": "01a28b93-9cff-71c4-8835-caab53cddf0a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

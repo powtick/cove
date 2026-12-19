@@ -58,7 +58,7 @@ import type { Answer, Interaction } from "@agent-bridge/protocol";
 
 import { answerPermission } from "./approval.js";
 import { effortOfLabel, modelOfLabel, PERMISSION_PRESETS, PLAN_FEEDBACK } from "./records.js";
-import { permissionsShown, pickerOf, planModeShown, rewindSelection, rewound, STOPPING_TERMINALS } from "./screen.js";
+import { type Picker, permissionsShown, pickerOf, planModeShown, rewindSelection, rewound, STOPPING_TERMINALS } from "./screen.js";
 
 const abort = (reason: string, message?: string): Step => ({ type: "abort", abort: message === undefined ? { reason } : { reason, message } });
 const paste = (text: string): Action => ({ type: "paste", text, bracketed: true });
@@ -172,7 +172,12 @@ const pickerTitled = (title: RegExp) => (obs: Observation) => {
  * the one `wanted` names, then presses `confirm`. The rows of a long list
  * scroll: a row not shown yet is looked for further down, then up.
  */
-function pickRow(title: RegExp, wanted: (row: { readonly label: string; readonly current: boolean }) => boolean, confirm: readonly string[], what: string): InputStrategy {
+function pickRow(
+  title: RegExp,
+  wanted: (row: { readonly label: string; readonly current: boolean }) => boolean,
+  confirm: readonly string[] | ((picker: Picker) => readonly string[]),
+  what: string,
+): InputStrategy {
   let presses = 0;
   let lastSelected: string | undefined;
   let pressedAt: number | undefined;
@@ -202,7 +207,7 @@ function pickRow(title: RegExp, wanted: (row: { readonly label: string; readonly
     pressedAt = undefined;
     if (selected && wanted(selected)) {
       sent = true;
-      return { type: "do", actions: [{ type: "keys", keys: toPresses(confirm) }] };
+      return { type: "do", actions: [{ type: "keys", keys: toPresses(typeof confirm === "function" ? confirm(picker) : confirm) }] };
     }
     if (presses >= 40) return abort("unexpected", `${what} is not in the picker`);
     // A row shown above or below: straight there.
@@ -239,7 +244,8 @@ function confirmModel(model: string | undefined, effort: string | undefined): In
 /**
  * The model and the effort for this session only: `/model`, the model's
  * row (the current one to change only the effort), then the reasoning
- * level's row and `s` (Enter would save both as the default).
+ * level's row and its confirmation key: `s` when the picker offers that,
+ * or Enter when it offers only `enter session`.
  */
 function setModel(current: { effort?: string }, model: string | undefined, effort: string | undefined): InputStrategy {
   const levelOf = effort ?? current.effort;
@@ -258,17 +264,19 @@ function setModel(current: { effort?: string }, model: string | undefined, effor
       if (wait.type !== "abort" || effort !== undefined) return wait;
     }
     if (!picker) return abort("dialog_gone", "the reasoning picker is no longer on screen");
+    // 0.179 applies the level to this session with Enter when the picker offers only that; earlier versions save the default with Enter and the session with `s`.
+    const session = (p: Picker) => (p.enter === "session" ? ["enter"] : ["s"]);
     if (advanced && picker.rows.some(more)) {
       selectLevel = sequence(
         pickRow(LEVEL_PICKER, more, ["enter"], "more reasoning levels"),
         until((next) => pickerTitled(ADVANCED_LEVEL_PICKER)(next)?.rows.some(requested) === true, 5000, "the advanced reasoning levels did not show"),
-        pickRow(ADVANCED_LEVEL_PICKER, requested, ["s"], `the effort ${levelOf}`),
+        pickRow(ADVANCED_LEVEL_PICKER, requested, session, `the effort ${levelOf}`),
       );
     } else if (levelOf !== undefined && (effort !== undefined || picker.rows.some(requested))) {
-      selectLevel = pickRow(LEVEL_PICKER, requested, ["s"], `the effort ${levelOf}`);
+      selectLevel = pickRow(LEVEL_PICKER, requested, session, `the effort ${levelOf}`);
     } else {
       const fallback = picker.rows.find((row) => row.default)?.label;
-      selectLevel = fallback === undefined ? sendKeys(["s"]) : pickRow(LEVEL_PICKER, (row) => row.label === fallback, ["s"], "the model's default effort");
+      selectLevel = fallback === undefined ? sendKeys(session(picker)) : pickRow(LEVEL_PICKER, (row) => row.label === fallback, session, "the model's default effort");
     }
     return selectLevel.step(obs);
   });
@@ -353,6 +361,15 @@ const setConfig: NonNullable<InputFactories["set_config"]> = (ctx, { id, value }
 /** A prompt as the transcript view shows it (whitespace collapsed). */
 const flat = (text: string): string => text.replace(/\s+/g, " ").trim();
 
+/** The retained warning count the footer shows (`⚠ 4 warnings · f2 to view`). */
+function warningCount(lines: readonly string[] | undefined): number | undefined {
+  for (const line of lines ?? []) {
+    const count = /⚠\s+(\d+)\s+warnings?\b/.exec(line)?.[1];
+    if (count !== undefined) return Number(count);
+  }
+  return undefined;
+}
+
 /** Whether the selected prompt is this one (a very long one may be cut short with `…`). */
 function shows(selected: string, prompt: string): boolean {
   const s = flat(selected);
@@ -377,16 +394,36 @@ function rewind(removed: readonly RewindTurn[], resend: TextInputRequest | undef
   let presses = 0;
   let pressedAt: number | undefined;
   let lastSelected: string | undefined;
+  // While permissions update, Codex adds one retained warning to the footer and shows no edit hint yet.
+  let warningsAtStart: number | undefined;
+  let escPresses = 0;
+  let escAt = 0;
+  const ESC_RETRY_MS = 700;
   const select = strategy((obs) => {
     if (phase === "first") {
       phase = "second";
+      warningsAtStart = warningCount(obs.screen?.lines);
+      escPresses = 1;
+      escAt = obs.now_ms;
       return { type: "do", actions: [{ type: "keys", keys: toPresses(["escape"]) }] };
     }
     if (phase === "second") {
       // The hint says `esc again` (or `esc esc`) to edit the previous message.
       if (!(obs.screen?.lines ?? []).some((l) => /esc (again|esc) to edit/.test(l))) {
-        if (obs.timed_out) return abort("timed_out", "the first Esc showed nothing");
-        return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: 3000 };
+        const warnings = warningCount(obs.screen?.lines);
+        const warning = warnings !== undefined && (warningsAtStart === undefined || warnings > warningsAtStart);
+        if (!warning) {
+          if (obs.timed_out) return abort("timed_out", "the first Esc showed nothing");
+          return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: 3000 };
+        }
+        const elapsed = obs.now_ms - escAt;
+        if (elapsed >= ESC_RETRY_MS) {
+          if (escPresses >= 6) return abort("timed_out", "the first Esc showed nothing");
+          escPresses++;
+          escAt = obs.now_ms;
+          return { type: "do", actions: [{ type: "keys", keys: toPresses(["escape"]) }] };
+        }
+        return { type: "wait", condition: { type: "screenChanged" }, timeout_ms: Math.max(1, ESC_RETRY_MS - elapsed) };
       }
       phase = "view";
       return { type: "do", actions: [{ type: "keys", keys: toPresses(["escape"]) }] };

@@ -1,0 +1,107 @@
+{
+  "actions": [
+    {
+      "at_ms": 3334,
+      "session": "01a28b8c-e622-776b-ac3c-6cfc4af368e5",
+      "action": "paste",
+      "text": "Remember the word BIRCH. Reply with OK.",
+      "bytes": "G1syMDB+UmVtZW1iZXIgdGhlIHdvcmQgQklSQ0guIFJlcGx5IHdpdGggT0suG1syMDF+"
+    },
+    {
+      "at_ms": 3344,
+      "session": "01a28b8c-e622-776b-ac3c-6cfc4af368e5",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 9623,
+      "session": "01a28b8c-e622-776b-ac3c-6cfc4af368e5",
+      "action": "paste",
+      "text": "Also remember the word OAK. Reply with OK.",
+      "bytes": "G1syMDB+QWxzbyByZW1lbWJlciB0aGUgd29yZCBPQUsuIFJlcGx5IHdpdGggT0suG1syMDF+"
+    },
+    {
+      "at_ms": 9651,
+      "session": "01a28b8c-e622-776b-ac3c-6cfc4af368e5",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 16727,
+      "session": "01a28b8c-e622-776b-ac3c-6cfc4af368e5",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 16735,
+      "session": "01a28b8c-e622-776b-ac3c-6cfc4af368e5",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 32640,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 32661,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 37670,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "type",
+      "text": "/quit",
+      "note": "exit command",
+      "bytes": "L3F1aXQ="
+    },
+    {
+      "at_ms": 37671,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 61155,
+      "session": "00000000-0000-7000-8000-000000000002",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 61168,
+      "session": "00000000-0000-7000-8000-000000000002",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

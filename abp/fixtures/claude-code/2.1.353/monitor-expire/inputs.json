@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2265,
+      "session": "01a28c30-3d70-70eb-8e64-39417a58b82b",
+      "action": "paste",
+      "text": "Call the Monitor tool once (not Bash). Set description to Watch Orchard, command to 'echo STREAM-ONE; cat channel; cat hold', timeout_ms to 17500. This streams a named pipe the test controls. Reply WATCHING immediately. Do not inspect files.",
+      "bytes": "G1syMDB+Q2FsbCB0aGUgTW9uaXRvciB0b29sIG9uY2UgKG5vdCBCYXNoKS4gU2V0IGRlc2NyaXB0aW9uIHRvIFdhdGNoIE9yY2hhcmQsIGNvbW1hbmQgdG8gJ2VjaG8gU1RSRUFNLU9ORTsgY2F0IGNoYW5uZWw7IGNhdCBob2xkJywgdGltZW91dF9tcyB0byAxNzUwMC4gVGhpcyBzdHJlYW1zIGEgbmFtZWQgcGlwZSB0aGUgdGVzdCBjb250cm9scy4gUmVwbHkgV0FUQ0hJTkcgaW1tZWRpYXRlbHkuIERvIG5vdCBpbnNwZWN0IGZpbGVzLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 2275,
+      "session": "01a28c30-3d70-70eb-8e64-39417a58b82b",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 27664,
+      "session": "01a28c30-3d70-70eb-8e64-39417a58b82b",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 32667,
+      "session": "01a28c30-3d70-70eb-8e64-39417a58b82b",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

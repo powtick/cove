@@ -1,0 +1,47 @@
+{
+  "actions": [
+    {
+      "at_ms": 4113,
+      "session": "01a28bdf-4cda-74ab-aabb-d4f6cb03784a",
+      "action": "paste",
+      "text": "Use your spawn_agent tool now. Spawn one child named perm_child with exactly this task: Use exec_command with sandbox_permissions=require_escalated, command 'echo CHILD > proof.txt', justification 'Write the test marker in this workspace?'. Do not retry if denied. Parent: do not execute any command yourself. Wait for the child.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgc3Bhd25fYWdlbnQgdG9vbCBub3cuIFNwYXduIG9uZSBjaGlsZCBuYW1lZCBwZXJtX2NoaWxkIHdpdGggZXhhY3RseSB0aGlzIHRhc2s6IFVzZSBleGVjX2NvbW1hbmQgd2l0aCBzYW5kYm94X3Blcm1pc3Npb25zPXJlcXVpcmVfZXNjYWxhdGVkLCBjb21tYW5kICdlY2hvIENISUxEID4gcHJvb2YudHh0JywganVzdGlmaWNhdGlvbiAnV3JpdGUgdGhlIHRlc3QgbWFya2VyIGluIHRoaXMgd29ya3NwYWNlPycuIERvIG5vdCByZXRyeSBpZiBkZW5pZWQuIFBhcmVudDogZG8gbm90IGV4ZWN1dGUgYW55IGNvbW1hbmQgeW91cnNlbGYuIFdhaXQgZm9yIHRoZSBjaGlsZC4bWzIwMX4="
+    },
+    {
+      "at_ms": 4123,
+      "session": "01a28bdf-4cda-74ab-aabb-d4f6cb03784a",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 15105,
+      "session": "01a28bdf-4cda-74ab-aabb-d4f6cb03784a",
+      "action": "keys",
+      "keys": [
+        "y"
+      ],
+      "bytes": "eQ=="
+    },
+    {
+      "at_ms": 17212,
+      "session": "01a28bdf-4cda-74ab-aabb-d4f6cb03784a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 32215,
+      "session": "01a28bdf-4cda-74ab-aabb-d4f6cb03784a",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The agent creates a file and then changes it (allowed by the launch settings).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a28b7c-155c-7ea7-95e6-e5e59bd2b6ee"
+}

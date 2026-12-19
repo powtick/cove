@@ -1,0 +1,24 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The trust dialog of a new directory answered by a client with the option that trusts it (it writes the isolated home's configuration: allow_persist); at the terminal for an agent without the screen rules and step machine.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a28bd9-31fd-7593-aaae-a677b5575244",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "without allow_persist: {\"code\":-32004,\"message\":\"this option writes configuration: confirm with allow_persist\",\"data\":{\"name\":\"persist_not_conf",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Trust and continue, confirmed (allow_persist)",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

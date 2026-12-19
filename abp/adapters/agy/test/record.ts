@@ -388,6 +388,7 @@ export default function record(kit: RecordKit): RecordProfile {
         goal: "❌ no goals: /goal is an unknown command in agy 1.5.21",
         review: "❌ no review command: /review is an unknown command in agy 1.5.21",
         "prompt-suggestion": "❌ no prompt suggestions",
+        "question-subagent": "❌ sub-agents have no ask_question tool in agy 1.6.0 (recorded on 1.5.21 to 1.5.32)",
       },
     },
   };

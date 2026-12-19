@@ -1,0 +1,55 @@
+{
+  "actions": [
+    {
+      "at_ms": 16843,
+      "session": "01a28b7b-1bdf-76aa-a415-db7655f9d0a7",
+      "action": "paste",
+      "text": "Reply with exactly one word: pong",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5IG9uZSB3b3JkOiBwb25nG1syMDF+"
+    },
+    {
+      "at_ms": 16906,
+      "session": "01a28b7b-1bdf-76aa-a415-db7655f9d0a7",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 30667,
+      "session": "01a28b7b-1bdf-76aa-a415-db7655f9d0a7",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 30680,
+      "session": "01a28b7b-1bdf-76aa-a415-db7655f9d0a7",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 35685,
+      "session": "01a28b7b-1bdf-76aa-a415-db7655f9d0a7",
+      "action": "type",
+      "text": "/quit",
+      "note": "exit command",
+      "bytes": "L3F1aXQ="
+    },
+    {
+      "at_ms": 35686,
+      "session": "01a28b7b-1bdf-76aa-a415-db7655f9d0a7",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    }
+  ]
+}

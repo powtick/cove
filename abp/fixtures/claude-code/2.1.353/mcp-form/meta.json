@@ -1,0 +1,23 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A form request (elicitation) from an MCP server: a test server (tools/dev/src/record/mcp-form-server.ts) with one tool that asks for a name and a count; the form is filled in at the terminal where the agent shows one.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a28c29-741c-7f28-b516-b70e5c180ca4",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: the form, filled in (keys typed into it)",
+    "hooks: SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PreToolUse, Elicitation, ElicitationResult, Notification, PostToolUse, Stop"
+  ]
+}

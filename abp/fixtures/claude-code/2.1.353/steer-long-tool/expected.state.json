@@ -1,0 +1,710 @@
+{
+  "session": {
+    "id": "01a28c1f-d90c-7a78-980f-55e14d2bea3f",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.353",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-19T02:27:39.869Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T02:27:42.203Z",
+    "last_activity_at": "2026-12-19T02:27:39.869Z",
+    "title": "20-second sleep command",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a28c1f-d90c-7a78-980f-55e14d2bea3f",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 14099,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-19T02:27:39.830Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 36
+  },
+  "turns": [
+    {
+      "id": "011a7bb7-aacc-4978-9997-42d30716c44a",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T02:27:09.469Z",
+      "ended_at": "2026-12-19T02:27:39.869Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 13924,
+        "output_tokens": 199,
+        "cache_read_tokens": 13824,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 115,
+        "completeness": "complete"
+      },
+      "duration_ms": 30415
+    }
+  ],
+  "items": [
+    {
+      "id": "109f5d34-e54b-4103-ae98-3c7c8ee0dfe5",
+      "turn": "011a7bb7-aacc-4978-9997-42d30716c44a",
+      "pos": 15,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:27:09.469Z",
+      "final": true,
+      "fallback": "Run the shell command `python3 -c 'import time; time.sleep(20)' && echo slept-20`, then reply with the word DONE.",
+      "body": {
+        "type": "user_message",
+        "text": "Run the shell command `python3 -c 'import time; time.sleep(20)' && echo slept-20`, then reply with the word DONE.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "329dcdcf-8007-433d-8b15-b31b740cfdff",
+      "turn": "011a7bb7-aacc-4978-9997-42d30716c44a",
+      "pos": 22,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:27:16.346Z",
+      "final": true,
+      "fallback": "The user asks me to run a shell command that sleeps 20 seconds and echoes slept-20, then reply with the word DONE. This seems like a straightforward task. The Bash tool has a default timeout of 120000ms (2 minutes), so a 20 second sleep is fine. Let me run it.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user asks me to run a shell command that sleeps 20 seconds and echoes slept-20, then reply with the word DONE. This seems like a straightforward task. The Bash tool has a default timeout of 120000ms (2 minutes), so a 20 second sleep is fine. Let me run it.",
+        "summary": false,
+        "tokens": 65
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          40
+        ]
+      }
+    },
+    {
+      "id": "call_00_O28xdm3buDhh0V6gpWfQ1159",
+      "turn": "011a7bb7-aacc-4978-9997-42d30716c44a",
+      "pos": 24,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:27:16.474Z",
+      "updated_at": "2026-12-19T02:27:39.177Z",
+      "final": true,
+      "fallback": "Run python3 -c 'import time; time.sleep(20)' && echo slept-20",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_O28xdm3buDhh0V6gpWfQ1159",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run python3 -c 'import time; time.sleep(20)' && echo slept-20",
+        "status": "completed",
+        "input": {
+          "command": "python3 -c 'import time; time.sleep(20)' && echo slept-20",
+          "description": "Sleep 20 seconds and echo slept-20"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "python3 -c 'import time; time.sleep(20)' && echo slept-20",
+            "output": {
+              "text": "python3: error: couldn't create cache file '/path/to/tmp/xcrun_db-ZJ6d0wcP' (errno=Operation not permitted)\npython3: error: couldn't create cache file '/path/to/tmp/xcrun_db-aJfhmqpd' (errno=Operation not permitted)\nslept-20",
+              "bytes": 224
+            }
+          }
+        ],
+        "output": {
+          "text": "python3: error: couldn't create cache file '/path/to/tmp/xcrun_db-ZJ6d0wcP' (errno=Operation not permitted)\npython3: error: couldn't create cache file '/path/to/tmp/xcrun_db-aJfhmqpd' (errno=Operation not permitted)\nslept-20",
+          "bytes": 224
+        },
+        "started_at": "2026-12-19T02:27:16.503Z",
+        "ended_at": "2026-12-19T02:27:39.177Z",
+        "duration_ms": 22634
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          35,
+          41,
+          44,
+          47
+        ]
+      }
+    },
+    {
+      "id": "b8179167-144d-437d-901c-eb1749ac959d",
+      "turn": "011a7bb7-aacc-4978-9997-42d30716c44a",
+      "pos": 27,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:27:16.514Z",
+      "final": true,
+      "fallback": "Also add the word KIWI after DONE.",
+      "body": {
+        "type": "user_message",
+        "text": "Also add the word KIWI after DONE.",
+        "input_id": "steer-kiwi",
+        "delivery": "steer",
+        "origin": "client"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          49
+        ]
+      }
+    },
+    {
+      "id": "b1c51807-bc62-4b5e-912f-e9d0ed541918",
+      "turn": "011a7bb7-aacc-4978-9997-42d30716c44a",
+      "pos": 32,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:27:39.830Z",
+      "final": true,
+      "fallback": "The command printed \"slept-20\" (with some stderr xcrun warnings, but it succeeded). The user's mid-turn message asks to add \"KIWI\" after DONE. So reply with \"DONE KIWI\".",
+      "body": {
+        "type": "reasoning",
+        "text": "The command printed \"slept-20\" (with some stderr xcrun warnings, but it succeeded). The user's mid-turn message asks to add \"KIWI\" after DONE. So reply with \"DONE KIWI\".",
+        "summary": false,
+        "tokens": 50
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          59
+        ]
+      }
+    },
+    {
+      "id": "cb0c591d-5876-4f35-9cba-e7b6335e1f1b",
+      "turn": "011a7bb7-aacc-4978-9997-42d30716c44a",
+      "pos": 33,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:27:39.830Z",
+      "final": true,
+      "fallback": "DONE KIWI",
+      "body": {
+        "type": "agent_message",
+        "text": "DONE KIWI",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          60
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

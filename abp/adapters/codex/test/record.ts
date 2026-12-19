@@ -40,8 +40,10 @@ const VENDOR: Readonly<Record<string, readonly [name: string, target: string]>> 
   "linux-x64": ["codex-linux-x64", "x86_64-unknown-linux-musl"],
 };
 
-/** The native binary's directory, behind the npm wrapper. */
+/** The native binary's directory, behind the npm wrapper. A copy pinned for a recording run is named by ABP_RECORD_CODEX (inside the lab, so the sandbox sees it). */
 function vendor(): string {
+  const pinned = process.env.ABP_RECORD_CODEX;
+  if (pinned !== undefined) return pinned;
   const wrapper = realpathSync(Bun.which("codex", { PATH: process.env.PATH ?? "" }) ?? "codex");
   // Recording runs on Linux or macOS (`sandboxPlatform`); anything else uses the x64 Linux package.
   const [name, target] = VENDOR[`${process.platform}-${process.arch}`] ?? VENDOR["linux-x64"]!;
@@ -470,6 +472,7 @@ export default function record(kit: RecordKit): RecordProfile {
         "permission-edit": "❌ no way to change the arguments",
         "permission-release": "— does not apply",
         "prompt-suggestion": "❌ no prompt suggestions",
+        goal: "❌ Codex 0.179 disables goals in new chats; /goal selects a model for persistent mode",
       },
       // Codex refuses an MCP tool call under `never` ("requires approval"): it asks, and the call is allowed at the terminal.
       permissions: { "mcp-form": "ask" },

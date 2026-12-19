@@ -1,0 +1,29 @@
+{
+  "actions": [
+    {
+      "at_ms": 4315,
+      "session": "01a28bd5-3b5d-7f99-a56c-e11485681e9e",
+      "action": "paste",
+      "text": "Reply with exactly one word: effort",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5IG9uZSB3b3JkOiBlZmZvcnQbWzIwMX4="
+    },
+    {
+      "at_ms": 4325,
+      "session": "01a28bd5-3b5d-7f99-a56c-e11485681e9e",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11325,
+      "session": "01a28bd5-3b5d-7f99-a56c-e11485681e9e",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

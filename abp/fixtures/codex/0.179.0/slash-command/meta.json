@@ -1,0 +1,22 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A client runs /compact after a turn with session/command (typed at the terminal for an agent without the command step machine).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a28bd5-7194-7fd5-8391-349df36598be",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/command from a client: accepted",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

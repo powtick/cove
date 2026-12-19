@@ -344,18 +344,21 @@ export const screen: ScreenSource = {
 
 // ------------------------------------------------------------------ views the step machines read
 
-/** A picker (`/model`, its reasoning levels, `/permissions`): its title, and its rows with the selected one. */
+/** A picker (`/model`, its reasoning levels, `/permissions`): its title, its rows with the selected one, and what Enter applies to. */
 export interface Picker {
   readonly title: string;
   readonly rows: readonly { readonly label: string; readonly current: boolean; readonly default: boolean; readonly selected: boolean }[];
+  /** `session` when Enter applies the choice to this session only (0.179), `default` when Enter saves it as the default, `select` for another picker. */
+  readonly enter: "select" | "default" | "session";
 }
 
 /** The picker on screen, if one is open: the line before its first numbered row is its title, a footer ends it. */
 export function pickerOf(screen: ScreenSnapshot | undefined): Picker | undefined {
   if (!screen) return undefined;
   const lines = screenLines(screen);
-  const footer = lastIndex(lines, (l) => /enter (select|default)\b.*esc back|enter select · esc back/.test(l.text));
+  const footer = lastIndex(lines, (l) => /enter (select|default|session)\b.*esc back/.test(l.text));
   if (footer < 0) return undefined;
+  const enter = /enter session\b/.test(lines[footer]!.text) ? "session" : /enter default\b/.test(lines[footer]!.text) ? "default" : "select";
   const titleAt = lastIndex(lines, (l, i) => i < footer && /^\s{2,}(Select |Update Model Permissions|Advanced Reasoning|Enable full access\?)/.test(l.text));
   if (titleAt < 0) return undefined;
   const title = lines[titleAt]!.text.trim();
@@ -381,7 +384,7 @@ export function pickerOf(screen: ScreenSnapshot | undefined): Picker | undefined
   // The title is painted before the previous picker disappears. Don't move in an
   // unrelated menu or press Enter until the native confirmation rows are both present.
   if (title === "Enable full access?" && (rows.length !== 2 || rows[0]?.label !== "Yes, continue anyway" || rows[1]?.label !== "Cancel")) return undefined;
-  return { title, rows };
+  return { title, rows, enter };
 }
 
 /** The transcript view a double Esc opens: the selected prompt (inverse video), as shown. */

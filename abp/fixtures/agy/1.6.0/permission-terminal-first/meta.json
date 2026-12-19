@@ -1,0 +1,21 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A permission request with a client watching: answered at the terminal first; the client's answer comes late and is refused.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "ask",
+  "session": "01a28b7d-6a99-756c-ab8e-5c122b3ca110",
+  "notes": [
+    "agy: switched to its default mode with Shift+Tab (it turns auto mode on a few seconds after start)",
+    "the client's late answer: {\"code\":-32010,\"message\":\"already settled\",\"data\":{\"name\":\"already_resolved\",\"current\":{\"outcome\":\"allowed\",\"option\":\"yes_run_command\",\"by\":{\"route\":\"terminal\"}"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Input added early in a tool call that runs longer than 15 seconds; it is taken only when the tool call ends.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a28bce-1a6e-758b-bd88-227b8e9051c9",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/steer: ok",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

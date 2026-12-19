@@ -1,0 +1,39 @@
+{
+  "actions": [
+    {
+      "at_ms": 12401,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 17407,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 22419,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "type",
+      "text": "/quit",
+      "note": "exit command",
+      "bytes": "L3F1aXQ="
+    },
+    {
+      "at_ms": 22420,
+      "session": "00000000-0000-7000-8000-000000000001",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    }
+  ]
+}

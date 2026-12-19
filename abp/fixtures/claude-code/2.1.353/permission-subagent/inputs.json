@@ -1,0 +1,47 @@
+{
+  "actions": [
+    {
+      "at_ms": 2254,
+      "session": "01a28c34-4470-78a7-976f-91f3a4f723b0",
+      "action": "paste",
+      "text": "Start a child with Agent named perm_child. Only this child should do this work: Use the Write tool to create proof.txt containing CHILD in the current directory. Do not use Bash. Wait for it. Do not retry if denied.",
+      "bytes": "G1syMDB+U3RhcnQgYSBjaGlsZCB3aXRoIEFnZW50IG5hbWVkIHBlcm1fY2hpbGQuIE9ubHkgdGhpcyBjaGlsZCBzaG91bGQgZG8gdGhpcyB3b3JrOiBVc2UgdGhlIFdyaXRlIHRvb2wgdG8gY3JlYXRlIHByb29mLnR4dCBjb250YWluaW5nIENISUxEIGluIHRoZSBjdXJyZW50IGRpcmVjdG9yeS4gRG8gbm90IHVzZSBCYXNoLiBXYWl0IGZvciBpdC4gRG8gbm90IHJldHJ5IGlmIGRlbmllZC4bWzIwMX4="
+    },
+    {
+      "at_ms": 2268,
+      "session": "01a28c34-4470-78a7-976f-91f3a4f723b0",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 17632,
+      "session": "01a28c34-4470-78a7-976f-91f3a4f723b0",
+      "action": "keys",
+      "keys": [
+        "3"
+      ],
+      "bytes": "Mw=="
+    },
+    {
+      "at_ms": 19171,
+      "session": "01a28c34-4470-78a7-976f-91f3a4f723b0",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 19192,
+      "session": "01a28c34-4470-78a7-976f-91f3a4f723b0",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

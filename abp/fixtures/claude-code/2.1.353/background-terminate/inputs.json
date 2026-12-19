@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 2234,
+      "session": "01a28c2c-bac5-71e9-b208-0e66cce567c8",
+      "action": "paste",
+      "text": "Use Bash tool with run_in_background=true exactly three times in this directory with the identical command 'cat gate' and the same description 'Wait on gate'. Each independently waits on the same named pipe controlled by the test host. Do not wait or poll. Reply STARTED with all three ids.",
+      "bytes": "G1syMDB+VXNlIEJhc2ggdG9vbCB3aXRoIHJ1bl9pbl9iYWNrZ3JvdW5kPXRydWUgZXhhY3RseSB0aHJlZSB0aW1lcyBpbiB0aGlzIGRpcmVjdG9yeSB3aXRoIHRoZSBpZGVudGljYWwgY29tbWFuZCAnY2F0IGdhdGUnIGFuZCB0aGUgc2FtZSBkZXNjcmlwdGlvbiAnV2FpdCBvbiBnYXRlJy4gRWFjaCBpbmRlcGVuZGVudGx5IHdhaXRzIG9uIHRoZSBzYW1lIG5hbWVkIHBpcGUgY29udHJvbGxlZCBieSB0aGUgdGVzdCBob3N0LiBEbyBub3Qgd2FpdCBvciBwb2xsLiBSZXBseSBTVEFSVEVEIHdpdGggYWxsIHRocmVlIGlkcy4bWzIwMX4="
+    },
+    {
+      "at_ms": 2265,
+      "session": "01a28c2c-bac5-71e9-b208-0e66cce567c8",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10484,
+      "session": "01a28c2c-bac5-71e9-b208-0e66cce567c8",
+      "action": "paste",
+      "text": "/tasks",
+      "bytes": "G1syMDB+L3Rhc2tzG1syMDF+"
+    },
+    {
+      "at_ms": 10505,
+      "session": "01a28c2c-bac5-71e9-b208-0e66cce567c8",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10517,
+      "session": "01a28c2c-bac5-71e9-b208-0e66cce567c8",
+      "action": "keys",
+      "keys": [
+        "x"
+      ],
+      "bytes": "eA=="
+    },
+    {
+      "at_ms": 10524,
+      "session": "01a28c2c-bac5-71e9-b208-0e66cce567c8",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    }
+  ]
+}

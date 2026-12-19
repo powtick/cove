@@ -1,0 +1,22 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The review command on an uncommitted change, to see the records it produces.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a28bd9-4fe3-7467-9ce4-fbd05925cd42",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/action: ok",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

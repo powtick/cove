@@ -11,7 +11,7 @@ import { decoderName, lastIndex, resolveProfile } from "@agent-bridge/adapter";
 import { blankSession, decodeSnapshot } from "@agent-bridge/conformance";
 import { type RawRecord, RawRecordSchema, rawRecordText } from "@agent-bridge/protocol";
 
-import { cellCalls, codex, HOOK_EVENTS, ITEM_TYPES, LINE_TYPES, lineKey, parseApplyPatch } from "../src/index.js";
+import { cellCalls, codex, codexDecoder, HOOK_EVENTS, ITEM_TYPES, LINE_TYPES, lineKey, parseApplyPatch } from "../src/index.js";
 
 const FIXTURES = join(import.meta.dir, "..", "..", "..", "fixtures", "codex");
 const VERSION = readdirSync(FIXTURES).sort().at(-1)!;
@@ -650,6 +650,29 @@ describe("slash commands", () => {
     ]);
     expect(s.session.extras?.[0]).toMatchObject({ key: "goal", text: "tests pass", status: "active" });
   });
+
+  test("0.179 offers no goal actions in a new chat; earlier versions offer both", () => {
+    const log = meta(new Log()).event({ type: "task_started", turn_id: "t1" }).event({ type: "task_complete", turn_id: "t1" });
+    const actionIds = (version: string) => {
+      const profile = resolveProfile(codex, { form: "terminal", agent_version: version });
+      const decoder = codex.forms.terminal.decoder({ profile, name: decoderName(codex, "terminal") });
+      return decodeSnapshot(decoder, blankSession("s", "terminal", { id: "codex", support: "supported" }), log.records).session.actions?.map((action) => action.id) ?? [];
+    };
+    expect(actionIds("0.177.4")).toEqual(["set_goal", "clear_goal", "compact", "clear", "review"]);
+    expect(actionIds("0.179.0")).toEqual(["compact", "clear", "review"]);
+  });
+
+  test("a 0.179 version learned from the screen after construction withdraws the goal actions", () => {
+    const decoder = codexDecoder(decoderName(codex, "terminal"));
+    const screen: RawRecord = {
+      seq: 1,
+      channel: "screen",
+      observed_at: "2026-12-01T04:00:00.000Z",
+      data: { text: JSON.stringify({ input: { ready: true, empty: true }, observed: { version: "0.179.0" } }) },
+    };
+    const s = decodeSnapshot(decoder, blankSession("s", "terminal", { id: "codex", support: "supported" }), [screen]);
+    expect(s.session.actions?.map((action) => action.id)).toEqual(["compact", "clear", "review"]);
+  });
 });
 
 describe("apply_patch diffs", () => {
@@ -1047,7 +1070,7 @@ test("terminate leaves both terminals active until native command completions", 
   expect(after.tasks).toEqual([]);
   expect(after.ended!.map((t) => t.id).sort()).toEqual(before.tasks!.map((t) => t.id).sort());
   expect(after.ended!.map((t) => t.status)).toEqual(["cancelled", "cancelled"]);
-  expect(after.ended!.map((t) => t.exit_code).sort()).toEqual([-1, 137]);
+  expect(after.ended!.map((t) => t.exit_code).sort()).toEqual([-1, -1]);
 });
 
 test("a successful native update_plan exposes its steps without starting plan approval", () => {

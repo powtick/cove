@@ -1,0 +1,23 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "At plan approval, the option that tells the agent what to change, with feedback typed at the terminal.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a28bd8-5da2-79ab-87c1-ba84f0ded676",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: Tell Codex what to change, with feedback",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

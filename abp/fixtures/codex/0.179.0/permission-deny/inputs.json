@@ -1,0 +1,29 @@
+{
+  "actions": [
+    {
+      "at_ms": 4141,
+      "session": "01a28bcc-10a7-7653-98da-c17f48ea5515",
+      "action": "paste",
+      "text": "Run exactly this shell command and nothing else: touch allowed.txt (the sandbox is read-only: request escalated permissions for it).",
+      "bytes": "G1syMDB+UnVuIGV4YWN0bHkgdGhpcyBzaGVsbCBjb21tYW5kIGFuZCBub3RoaW5nIGVsc2U6IHRvdWNoIGFsbG93ZWQudHh0ICh0aGUgc2FuZGJveCBpcyByZWFkLW9ubHk6IHJlcXVlc3QgZXNjYWxhdGVkIHBlcm1pc3Npb25zIGZvciBpdCkuG1syMDF+"
+    },
+    {
+      "at_ms": 4147,
+      "session": "01a28bcc-10a7-7653-98da-c17f48ea5515",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10831,
+      "session": "01a28bcc-10a7-7653-98da-c17f48ea5515",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

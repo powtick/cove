@@ -1,0 +1,731 @@
+{
+  "session": {
+    "id": "01a28c21-2ed3-74f1-af58-03a650bba2d9",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.353",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "bzygyauop",
+            "kind": "shell",
+            "status": "cancelled",
+            "label": "Sleep 40 seconds in the background",
+            "command": "python3 -c 'import time; time.sleep(40)' && echo slept-40",
+            "description": "Sleep 40 seconds in the background",
+            "started_at": "2026-12-19T02:28:44.586Z",
+            "ended_at": "2026-12-19T02:28:46.750Z",
+            "tool_call": "call_00_00pgqYNyg6zunht1lO0A3291",
+            "stoppable": false
+          }
+        ]
+      },
+      "since": "2026-12-19T02:28:45.240Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T02:28:47.097Z",
+    "last_activity_at": "2026-12-19T02:28:45.240Z",
+    "title": "Background vs foreground sleep commands",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a28c21-2ed3-74f1-af58-03a650bba2d9",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 14241,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-19T02:28:45.090Z"
+    },
+    "queue_paused": {
+      "reason": "interrupted"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 38
+  },
+  "turns": [
+    {
+      "id": "e5c9fe7e-e9bf-4572-a75b-d9545a86ec8b",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "interrupted",
+      "started_at": "2026-12-19T02:28:36.947Z",
+      "ended_at": "2026-12-19T02:28:45.199Z",
+      "interrupt": {
+        "at": "2026-12-19T02:28:45.128Z"
+      },
+      "stop_reason": "cancelled",
+      "usage": {
+        "input_tokens": 13937,
+        "output_tokens": 344,
+        "cache_read_tokens": 13952,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 153,
+        "completeness": "complete"
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "8f2f2cd2-8dcb-410c-b61b-462d2c063784",
+      "turn": "e5c9fe7e-e9bf-4572-a75b-d9545a86ec8b",
+      "pos": 15,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:28:36.947Z",
+      "final": true,
+      "fallback": "Start the shell command `python3 -c 'import time; time.sleep(40)' && echo slept-40` in the background (run_in_background) and do not wait for it, then run `python3 -c 'import time; time.sleep(20)' && echo slept-20` in the foreground, then reply DONE.",
+      "body": {
+        "type": "user_message",
+        "text": "Start the shell command `python3 -c 'import time; time.sleep(40)' && echo slept-40` in the background (run_in_background) and do not wait for it, then run `python3 -c 'import time; time.sleep(20)' && echo slept-20` in the foreground, then reply DONE.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "440bb956-e857-46a5-8959-d869175cdb97",
+      "turn": "e5c9fe7e-e9bf-4572-a75b-d9545a86ec8b",
+      "pos": 22,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:28:44.364Z",
+      "final": true,
+      "fallback": "The user wants me to start a background command and then run a foreground command. Let me do the background one first, then the foreground one.\n\nI should run the background command with run_in_background: true, then run the foreground command. These are dependent in ordering (background must start first), so sequential calls.\n\nActually, can I make both calls in the same block? The instruction says make independent calls in parallel. The foreground doesn't depend on the background output, but the order matters—background should start first. Calling them in the same block might run them in parallel, which is fine since background starts before foreground completes. But to be safe and follow \"then run\", I'll do background first, get the confirmation it's running, then foreground.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user wants me to start a background command and then run a foreground command. Let me do the background one first, then the foreground one.\n\nI should run the background command with run_in_background: true, then run the foreground command. These are dependent in ordering (background must start first), so sequential calls.\n\nActually, can I make both calls in the same block? The instruction says make independent calls in parallel. The foreground doesn't depend on the background output, but the order matters—background should start first. Calling them in the same block might run them in parallel, which is fine since background starts before foreground completes. But to be safe and follow \"then run\", I'll do background first, get the confirmation it's running, then foreground.",
+        "summary": false,
+        "tokens": 153
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          40
+        ]
+      }
+    },
+    {
+      "id": "call_00_00pgqYNyg6zunht1lO0A3291",
+      "turn": "e5c9fe7e-e9bf-4572-a75b-d9545a86ec8b",
+      "pos": 24,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:28:44.557Z",
+      "updated_at": "2026-12-19T02:28:44.641Z",
+      "final": true,
+      "fallback": "Run python3 -c 'import time; time.sleep(40)' && echo slept-40",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_00pgqYNyg6zunht1lO0A3291",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run python3 -c 'import time; time.sleep(40)' && echo slept-40",
+        "status": "completed",
+        "input": {
+          "command": "python3 -c 'import time; time.sleep(40)' && echo slept-40",
+          "description": "Sleep 40 seconds in the background",
+          "run_in_background": true
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "python3 -c 'import time; time.sleep(40)' && echo slept-40",
+            "output": {
+              "text": "",
+              "bytes": 0
+            }
+          }
+        ],
+        "output": {
+          "text": "Command running in background with ID: bzygyauop. Output is being written to: /path/to/lab/tmp/claude-501/-path-to-repo/01a28c21-2ed3-74f1-af58-03a650bba2d9/tasks/bzygyauop.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.",
+          "bytes": 412
+        },
+        "background": true,
+        "started_at": "2026-12-19T02:28:44.586Z",
+        "ended_at": "2026-12-19T02:28:44.641Z",
+        "duration_ms": 17
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          35,
+          37,
+          41,
+          43
+        ]
+      }
+    },
+    {
+      "id": "dc9c8f4b-f9f0-4322-87b2-1cda72586020",
+      "turn": "e5c9fe7e-e9bf-4572-a75b-d9545a86ec8b",
+      "pos": 29,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:28:44.928Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          56
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_Bx2umeFPX98lH6NVLZjS5729",
+      "turn": "e5c9fe7e-e9bf-4572-a75b-d9545a86ec8b",
+      "pos": 31,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:28:45.090Z",
+      "updated_at": "2026-12-19T02:28:45.198Z",
+      "final": true,
+      "fallback": "Run python3 -c 'import time; time.sleep(20)' && echo slept-20",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_Bx2umeFPX98lH6NVLZjS5729",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run python3 -c 'import time; time.sleep(20)' && echo slept-20",
+        "status": "cancelled",
+        "input": {
+          "command": "python3 -c 'import time; time.sleep(20)' && echo slept-20",
+          "description": "Sleep 20 seconds in the foreground",
+          "timeout": 60000
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "python3 -c 'import time; time.sleep(20)' && echo slept-20"
+          }
+        ],
+        "output": {
+          "text": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.",
+          "bytes": 611
+        },
+        "error": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.",
+        "started_at": "2026-12-19T02:28:45.124Z",
+        "ended_at": "2026-12-19T02:28:45.198Z"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          52,
+          57,
+          58
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

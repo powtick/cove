@@ -168,7 +168,7 @@ test("the tested version offers what its recordings show; others are bridged rea
   expect(Object.keys(unheld.capabilities)).toContain("interaction.permission@1");
   expect(Object.keys(unheld.capabilities)).toContain("interaction.question@1");
   expect(unheld.withheld.find((w) => w.capability === "interaction.edit_input@1")?.reasons).toEqual(["hold_disabled"]);
-  const noScreen = { ...facts, agent_version: "2.1.348", screen: false };
+  const noScreen = { ...facts, agent_version: "2.1.353", screen: false };
   expect(Object.keys(resolveProfile(claudeCode, { ...noScreen, hold_hooks: true }).capabilities)).toContain("interaction.question@1");
   expect(Object.keys(resolveProfile(claudeCode, { ...noScreen, hold_hooks: false }).capabilities)).not.toContain("interaction.question@1");
   const untested = resolveProfile(claudeCode, { ...facts, agent_version: "2.1.5" });

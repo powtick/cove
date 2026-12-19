@@ -1,0 +1,1256 @@
+{
+  "session": {
+    "id": "01a28bcc-9db7-772b-ac6a-ce4390b9ba40",
+    "agent": {
+      "id": "codex",
+      "name": "Codex",
+      "version": "0.179.0",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-19T00:56:34.496Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T00:56:49.281Z",
+    "last_activity_at": "2026-12-19T00:56:34.496Z",
+    "title": "Ask Red or Blue preference",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal",
+          "untested_version"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_wake@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "agents",
+        "description": "Open the agent command center",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "approve",
+        "description": "Approve one retry of a recent auto-review denial",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "archive",
+        "description": "Archive this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "cd",
+        "description": "Change the current working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear the terminal and start a new chat",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to prevent hitting the context limit",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Configure Codex preferences",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last response or part of it",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "daemon",
+        "description": "Manage the local background server",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "delete",
+        "description": "Permanently delete this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "Show the git diff (including untracked files)",
+        "source": "builtin"
+      },
+      {
+        "name": "exit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "experimental",
+        "description": "Toggle experimental features",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation as Markdown",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fast",
+        "description": "Toggle the faster service tier",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "feedback",
+        "description": "Send logs to the maintainers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Fork the current chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set or view the goal for a long-running task",
+        "source": "builtin"
+      },
+      {
+        "name": "hooks",
+        "description": "View and manage lifecycle hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ide",
+        "description": "Include context from the IDE",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "import",
+        "description": "Import setup and chats from another agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "init",
+        "description": "Create an AGENTS.md file with instructions for Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "keymap",
+        "description": "Remap TUI shortcuts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out of Codex",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "List MCP tools",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memories",
+        "description": "Configure memory use and generation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mention",
+        "description": "Mention a file",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model and reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "new",
+        "description": "Start a new chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Choose what Codex is allowed to do",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pets",
+        "description": "Choose or hide the terminal pet",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Switch to plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plugins",
+        "description": "Browse plugins",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "presets",
+        "description": "Run or save reusable prompts and slash commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ps",
+        "description": "List background terminals",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pwd",
+        "description": "Show the current working directory",
+        "source": "builtin"
+      },
+      {
+        "name": "quit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "raw",
+        "description": "Toggle raw scrollback mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "recap",
+        "description": "Summarize the current conversation now",
+        "source": "builtin"
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current thread",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume a saved chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the current changes and find issues",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "side",
+        "description": "Start a side conversation in an ephemeral fork",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "skills",
+        "description": "Use skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the session configuration and token usage",
+        "source": "builtin"
+      },
+      {
+        "name": "statusline",
+        "description": "Configure the status line",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "stop",
+        "description": "Stop all background terminals",
+        "source": "builtin"
+      },
+      {
+        "name": "subagents",
+        "description": "Switch between this session's sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "theme",
+        "description": "Choose a syntax highlighting theme",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "title",
+        "description": "Configure the terminal title",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tui",
+        "description": "Choose the TUI mode for the next launch",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "View account usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "vim",
+        "description": "Toggle Vim mode for the input box",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Start or stop voice input",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "warnings",
+        "description": "View retained warnings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "worktree",
+        "description": "Start or continue a conversation in a new worktree",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new thread with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the uncommitted changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permissions",
+        "value": "full-access",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "read-only",
+            "label": "Read Only"
+          },
+          {
+            "value": "ask",
+            "label": "Ask for approval"
+          },
+          {
+            "value": "approve-for-me",
+            "label": "Approve for me"
+          },
+          {
+            "value": "full-access",
+            "label": "Full Access",
+            "full_access": true
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "collaboration",
+        "category": "mode",
+        "label": "Collaboration mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default"
+          },
+          {
+            "value": "plan",
+            "label": "Plan mode"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gpt-6-luna",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a28bcc-a3d6-7f62-9c8b-da76493fd2ab",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 14761,
+      "window_tokens": 258400,
+      "source": "agent",
+      "updated_at": "2026-12-19T00:56:34.199Z"
+    },
+    "limits": [
+      {
+        "name": "7d",
+        "used_percent": 2,
+        "resets_at": "2026-12-25T08:05:49.000Z",
+        "state": "ok"
+      }
+    ],
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 85
+  },
+  "turns": [
+    {
+      "id": "01a28bcc-b366-7b92-a682-53dee9f2a977",
+      "pos": 13,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T00:56:18.027Z",
+      "ended_at": "2026-12-19T00:56:20.537Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 4235,
+        "output_tokens": 40,
+        "cache_read_tokens": 23887,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 2510
+    },
+    {
+      "id": "01a28bcc-c378-71f3-919c-ddbbe339f5e1",
+      "pos": 31,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T00:56:22.142Z",
+      "ended_at": "2026-12-19T00:56:23.913Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 14,
+        "output_tokens": 8,
+        "cache_read_tokens": 14085,
+        "cache_write_tokens": 0,
+        "completeness": "complete"
+      },
+      "duration_ms": 1770
+    },
+    {
+      "id": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 42,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T00:56:25.584Z",
+      "ended_at": "2026-12-19T00:56:34.225Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 669,
+        "output_tokens": 234,
+        "cache_read_tokens": 57119,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 58,
+        "completeness": "complete"
+      },
+      "duration_ms": 8641
+    }
+  ],
+  "items": [
+    {
+      "id": "01a28bcc-b401-7861-8ef4-a722474b8195",
+      "turn": "01a28bcc-b366-7b92-a682-53dee9f2a977",
+      "pos": 17,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T00:56:18.178Z",
+      "final": true,
+      "fallback": "Use request_user_input_async directly to ask me which color I prefer, Red or Blue. No other tools. End your turn after asking.",
+      "body": {
+        "type": "user_message",
+        "text": "Use request_user_input_async directly to ask me which color I prefer, Red or Blue. No other tools. End your turn after asking.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          25
+        ]
+      }
+    },
+    {
+      "id": "call_d307da47806c4a5ea5b2ea5888ef314a",
+      "turn": "01a28bcc-b366-7b92-a682-53dee9f2a977",
+      "pos": 19,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:19.507Z",
+      "updated_at": "2026-12-19T00:56:19.586Z",
+      "final": true,
+      "fallback": "request_user_input_async",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_d307da47806c4a5ea5b2ea5888ef314a",
+        "name": "request_user_input_async",
+        "kind": "other",
+        "title": "request_user_input_async",
+        "status": "completed",
+        "input": {
+          "questions": [
+            {
+              "title": "Which color do you prefer?",
+              "options": [
+                "Red",
+                "Blue"
+              ]
+            }
+          ]
+        },
+        "output": {
+          "text": "{\"accepted\":true}",
+          "bytes": 17
+        },
+        "started_at": "2026-12-19T00:56:19.507Z",
+        "ended_at": "2026-12-19T00:56:19.586Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          28,
+          31,
+          33
+        ]
+      }
+    },
+    {
+      "id": "async-call_d307da47806c4a5ea5b2ea5888ef314a",
+      "turn": "01a28bcc-b366-7b92-a682-53dee9f2a977",
+      "pos": 20,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:19.549Z",
+      "final": true,
+      "fallback": "Which color do you prefer?\n- Red\n- Blue",
+      "body": {
+        "type": "agent_message",
+        "text": "Which color do you prefer?\n- Red\n- Blue",
+        "delivery": "async",
+        "questions": [
+          {
+            "title": "Which color do you prefer?",
+            "options": [
+              "Red",
+              "Blue"
+            ]
+          }
+        ]
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          30
+        ]
+      }
+    },
+    {
+      "id": "01a28bcc-c3a5-7ae0-9733-a51504064158",
+      "turn": "01a28bcc-c378-71f3-919c-ddbbe339f5e1",
+      "pos": 34,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T00:56:22.182Z",
+      "final": true,
+      "fallback": "Blue",
+      "body": {
+        "type": "user_message",
+        "text": "Blue",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          53
+        ]
+      }
+    },
+    {
+      "id": "msg_03e0e3d4693602ca016b25d636fe1487d2b599ce8178efa5ba",
+      "turn": "01a28bcc-c378-71f3-919c-ddbbe339f5e1",
+      "pos": 35,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:23.845Z",
+      "final": true,
+      "fallback": "You prefer Blue.",
+      "body": {
+        "type": "agent_message",
+        "text": "You prefer Blue.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          57
+        ]
+      }
+    },
+    {
+      "id": "01a28bcc-d118-7a63-b459-9f3a591a47e9",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 45,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T00:56:25.625Z",
+      "final": true,
+      "fallback": "Use exec to call tools.message_user__request_user_input to ask me which pet I prefer, Cat or Dog. Wait for the answer and reply with it only.",
+      "body": {
+        "type": "user_message",
+        "text": "Use exec to call tools.message_user__request_user_input to ask me which pet I prefer, Cat or Dog. Wait for the answer and reply with it only.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          74
+        ]
+      }
+    },
+    {
+      "id": "msg_03e0e3d4693602ca016b25d63a2d5087d29c925eaf13bb8103",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 46,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:26.716Z",
+      "final": true,
+      "fallback": "I’ll ask through `exec` and wait for your choice.",
+      "body": {
+        "type": "agent_message",
+        "text": "I’ll ask through `exec` and wait for your choice.",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          76
+        ]
+      }
+    },
+    {
+      "id": "call_73d1c01d30ca45278ff0cbed976897a3",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 47,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:27.322Z",
+      "updated_at": "2026-12-19T00:56:27.434Z",
+      "final": true,
+      "fallback": "Ask:  (failed)",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_73d1c01d30ca45278ff0cbed976897a3",
+        "name": "exec",
+        "kind": "question",
+        "title": "Ask: ",
+        "status": "failed",
+        "input": "const r = await tools.message_user__request_user_input({questions:[{title:\"Which pet do you prefer?\",options:[\"Cat\",\"Dog\"]}]});\ntext(r);\n",
+        "error": "Script error:\nfailed to parse function arguments: invalid type: string \"Cat\", expected struct RequestUserInputQuestionOption at line 1 column 66",
+        "interaction": "question-exec-f488342f-bb46-4df9-aa38-d38436ec49aa",
+        "started_at": "2026-12-19T00:56:27.322Z",
+        "ended_at": "2026-12-19T00:56:27.434Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          79,
+          80,
+          83
+        ]
+      }
+    },
+    {
+      "id": "i-question-exec-f488342f-bb46-4df9-aa38-d38436ec49aa",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 50,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T00:56:27.427Z",
+      "final": true,
+      "fallback": "",
+      "body": {
+        "type": "interaction",
+        "interaction": "question-exec-f488342f-bb46-4df9-aa38-d38436ec49aa"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "hook",
+        "records": [
+          80
+        ]
+      }
+    },
+    {
+      "id": "rs_03e0e3d4693602ca016b25d63bfa3087d290373b0299b123e6",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 55,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:28.920Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": true,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          85
+        ]
+      }
+    },
+    {
+      "id": "call_93d2ea86ed634faea3b987185bd7ce46",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 56,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:29.240Z",
+      "updated_at": "2026-12-19T00:56:29.276Z",
+      "final": true,
+      "fallback": "Run a script",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_93d2ea86ed634faea3b987185bd7ce46",
+        "name": "exec",
+        "kind": "other",
+        "title": "Run a script",
+        "status": "completed",
+        "input": "text(ALL_TOOLS.filter(x=>x.name.includes(\"message_user__request_user_input\")));\n",
+        "output": {
+          "text": "<omitted: 1057 characters>",
+          "bytes": 26
+        },
+        "started_at": "2026-12-19T00:56:29.240Z",
+        "ended_at": "2026-12-19T00:56:29.276Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          88,
+          91
+        ]
+      }
+    },
+    {
+      "id": "rs_03e0e3d4693602ca016b25d63e3b4487d294fa90eedab603f6",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 60,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:30.565Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": true,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          93
+        ]
+      }
+    },
+    {
+      "id": "i-question-exec-a63312da-28a9-4d47-8912-1f169c4b4b28",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 62,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T00:56:31.718Z",
+      "final": true,
+      "fallback": "Which pet do you prefer?",
+      "body": {
+        "type": "interaction",
+        "interaction": "question-exec-a63312da-28a9-4d47-8912-1f169c4b4b28"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "hook",
+        "records": [
+          95
+        ]
+      }
+    },
+    {
+      "id": "call_0426d1fd8e054537a5ee7c9d73950b76",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 65,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:31.692Z",
+      "updated_at": "2026-12-19T00:56:33.415Z",
+      "final": true,
+      "fallback": "Ask: Which pet do you prefer?",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_0426d1fd8e054537a5ee7c9d73950b76",
+        "name": "exec",
+        "kind": "question",
+        "title": "Ask: Which pet do you prefer?",
+        "status": "completed",
+        "input": "const r = await tools.message_user__request_user_input({questions:[{header:\"Pet\",id:\"pet_preference\",question:\"Which pet do you prefer?\",options:[{label:\"Cat\",description:\"Choose a cat.\"},{label:\"Dog\",description:\"Choose a dog.\"}]}]});\ntext(r);\n",
+        "interaction": "question-exec-a63312da-28a9-4d47-8912-1f169c4b4b28",
+        "started_at": "2026-12-19T00:56:31.692Z",
+        "ended_at": "2026-12-19T00:56:33.415Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          95,
+          96,
+          103,
+          106
+        ]
+      }
+    },
+    {
+      "id": "msg_03e0e3d4693602ca016b25d641fb3487d2b43faa2e46d369d3",
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "pos": 74,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T00:56:34.175Z",
+      "final": true,
+      "fallback": "Dog",
+      "body": {
+        "type": "agent_message",
+        "text": "Dog",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          110
+        ]
+      }
+    }
+  ],
+  "interactions": [
+    {
+      "id": "question-exec-f488342f-bb46-4df9-aa38-d38436ec49aa",
+      "occurrence": "question-exec-f488342f-bb46-4df9-aa38-d38436ec49aa#1",
+      "rev": 2,
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "kind": "question",
+      "title": "Question",
+      "prompt": "",
+      "tool_call": "call_73d1c01d30ca45278ff0cbed976897a3",
+      "options": [],
+      "questions": [
+        {
+          "id": "q1",
+          "text": "",
+          "mode": "single",
+          "options": [],
+          "allow_other": true
+        }
+      ],
+      "state": "cancelled",
+      "answerable": [
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "cancelled",
+        "cancel_reason": "turn_ended",
+        "by": {
+          "route": "agent"
+        },
+        "default": true,
+        "at": "2026-12-19T00:56:34.225Z"
+      },
+      "created_at": "2026-12-19T00:56:27.427Z",
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "hook",
+        "records": [
+          80
+        ]
+      }
+    },
+    {
+      "id": "question-exec-a63312da-28a9-4d47-8912-1f169c4b4b28",
+      "occurrence": "question-exec-a63312da-28a9-4d47-8912-1f169c4b4b28#2",
+      "rev": 3,
+      "turn": "01a28bcc-d0e9-7192-91fd-fa6ad676a282",
+      "kind": "question",
+      "title": "Pet",
+      "prompt": "Which pet do you prefer?",
+      "tool_call": "call_0426d1fd8e054537a5ee7c9d73950b76",
+      "options": [],
+      "questions": [
+        {
+          "id": "pet_preference",
+          "header": "Pet",
+          "text": "Which pet do you prefer?",
+          "mode": "single",
+          "options": [
+            {
+              "id": "cat",
+              "label": "Cat",
+              "description": "Choose a cat."
+            },
+            {
+              "id": "dog",
+              "label": "Dog",
+              "description": "Choose a dog."
+            }
+          ],
+          "allow_other": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "answered",
+        "answers": [
+          {
+            "question": "pet_preference",
+            "options": [
+              "dog"
+            ]
+          }
+        ],
+        "by": {
+          "route": "terminal"
+        },
+        "at": "2026-12-19T00:56:33.412Z"
+      },
+      "created_at": "2026-12-19T00:56:31.718Z",
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "hook",
+        "records": [
+          95
+        ]
+      }
+    }
+  ],
+  "inputs": [],
+  "has_more_before": false
+}

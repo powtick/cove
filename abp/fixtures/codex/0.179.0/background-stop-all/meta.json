@@ -1,0 +1,21 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Inspect two live terminals and their completion or bulk stop.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a28bdb-3d2f-7d7b-b2db-9287c81b8429",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

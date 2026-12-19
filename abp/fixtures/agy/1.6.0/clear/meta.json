@@ -1,0 +1,20 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A turn, /clear (the agent starts a new native session in the same process), and a turn after it.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a28b84-05ad-7f2b-b378-369939836ced",
+  "notes": [
+    "hooks after /clear: SessionStart, PreInvocation, PostInvocation, Stop"
+  ]
+}

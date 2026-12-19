@@ -54,7 +54,7 @@ agents:
     note: Set and clear a goal, compact, clear, review (each a slash command); prompt suggestions read from the screen.
   codex:
     mark: ✅
-    note: Goals (`/goal`), compact, clear, review (the uncommitted changes).
+    note: Goals (`/goal`) on 0.167.0 to 0.177.4, compact, clear, review (the uncommitted changes). On 0.179 a new chat disables goals and `/goal` selects a model for persistent mode, so the goal actions are omitted there.
   agy:
     mark: ✅
     note: "Compact and clear; agy has no goals and no review command."

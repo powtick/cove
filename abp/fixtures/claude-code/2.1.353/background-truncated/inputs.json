@@ -1,0 +1,90 @@
+{
+  "actions": [
+    {
+      "at_ms": 2256,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "paste",
+      "text": "Use Bash tool with run_in_background=true three times. Execute each of the following three commands verbatim in order in this directory. Each waits on its own named pipe supplied by the test. Do not poll, check files or wait. Reply only STARTED and the three ids.\nmkdir -p records && printf 'waiting for an external signal in the workspace\\n' && cat gate-alpha\nmkdir -p records && printf 'waiting for an external signal in the workspace\\n' && cat gate-bravo\nmkdir -p records && printf 'waiting for an external signal in the workspace\\n' && cat gate-charlie",
+      "bytes": "G1syMDB+VXNlIEJhc2ggdG9vbCB3aXRoIHJ1bl9pbl9iYWNrZ3JvdW5kPXRydWUgdGhyZWUgdGltZXMuIEV4ZWN1dGUgZWFjaCBvZiB0aGUgZm9sbG93aW5nIHRocmVlIGNvbW1hbmRzIHZlcmJhdGltIGluIG9yZGVyIGluIHRoaXMgZGlyZWN0b3J5LiBFYWNoIHdhaXRzIG9uIGl0cyBvd24gbmFtZWQgcGlwZSBzdXBwbGllZCBieSB0aGUgdGVzdC4gRG8gbm90IHBvbGwsIGNoZWNrIGZpbGVzIG9yIHdhaXQuIFJlcGx5IG9ubHkgU1RBUlRFRCBhbmQgdGhlIHRocmVlIGlkcy4KbWtkaXIgLXAgcmVjb3JkcyAmJiBwcmludGYgJ3dhaXRpbmcgZm9yIGFuIGV4dGVybmFsIHNpZ25hbCBpbiB0aGUgd29ya3NwYWNlXG4nICYmIGNhdCBnYXRlLWFscGhhCm1rZGlyIC1wIHJlY29yZHMgJiYgcHJpbnRmICd3YWl0aW5nIGZvciBhbiBleHRlcm5hbCBzaWduYWwgaW4gdGhlIHdvcmtzcGFjZVxuJyAmJiBjYXQgZ2F0ZS1icmF2bwpta2RpciAtcCByZWNvcmRzICYmIHByaW50ZiAnd2FpdGluZyBmb3IgYW4gZXh0ZXJuYWwgc2lnbmFsIGluIHRoZSB3b3Jrc3BhY2VcbicgJiYgY2F0IGdhdGUtY2hhcmxpZRtbMjAxfg=="
+    },
+    {
+      "at_ms": 2267,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11751,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "paste",
+      "text": "/tasks",
+      "bytes": "G1syMDB+L3Rhc2tzG1syMDF+"
+    },
+    {
+      "at_ms": 11773,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11785,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "keys",
+      "keys": [
+        "down"
+      ],
+      "bytes": "G1tC"
+    },
+    {
+      "at_ms": 11790,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "keys",
+      "keys": [
+        "x"
+      ],
+      "bytes": "eA=="
+    },
+    {
+      "at_ms": 11797,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 11934,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 11939,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 11948,
+      "session": "01a28c2c-ef79-7163-84d8-43eeb9c2488d",
+      "action": "keys",
+      "keys": [
+        "1"
+      ],
+      "bytes": "MQ=="
+    }
+  ]
+}

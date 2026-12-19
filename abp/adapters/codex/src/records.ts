@@ -475,6 +475,12 @@ export function hasAdvancedReasoning(version: string | undefined): boolean {
   return parsed !== undefined && versionInRange({ min: "0.174.0" }, parsed);
 }
 
+/** Whether a new chat offers the goal commands (`/goal <objective>`, `/goal clear`). Codex 0.179 disables goals in new chats and `/goal` selects a model for persistent mode. */
+export function hasGoals(version: string | undefined): boolean {
+  const parsed = version === undefined ? undefined : parseAgentVersion(version);
+  return parsed === undefined || !versionInRange({ min: "0.179.0" }, parsed);
+}
+
 /** An effort as the picker labels it (`Extra high`) or the status line shows it (`xhigh`). */
 export function effortOfLabel(label: string): string | undefined {
   const l = label.trim().toLowerCase();

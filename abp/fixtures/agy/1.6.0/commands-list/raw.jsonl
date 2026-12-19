@@ -1,0 +1,11 @@
+{"seq":1,"channel":"osc","observed_at":"2026-12-18T23:43:50.116Z","label":"blocked","data":{"text":"state=blocked:kind=auth:app=antigravity:msg=U2lnbiBpbiByZXF1aXJlZA=="},"term_seq":4}
+{"seq":2,"channel":"osc","observed_at":"2026-12-18T23:43:53.966Z","label":"idle","data":{"text":"state=idle:app=antigravity"},"term_seq":18}
+{"seq":3,"channel":"screen","observed_at":"2026-12-18T23:43:53.976Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":true},\"observed\":{\"version\":\"1.6.0\",\"model\":\"gemini-neon-low\",\"effort\":\"low\",\"mode\":\"default\"},\"busy\":false}"},"term_seq":19}
+{"seq":4,"channel":"input","observed_at":"2026-12-18T23:43:53.980Z","label":"local_input","data":{"text":"{\"kind\":\"local_input\"}"},"term_seq":19}
+{"seq":5,"channel":"screen","observed_at":"2026-12-18T23:43:54.304Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":false,\"text\":\"/\"},\"observed\":{\"version\":\"1.6.0\"},\"busy\":false}"},"term_seq":20}
+{"seq":6,"channel":"screen","observed_at":"2026-12-18T23:43:55.291Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":false,\"text\":\"/hel\"},\"observed\":{\"version\":\"1.6.0\"},\"busy\":false}"},"term_seq":21}
+{"seq":7,"channel":"screen","observed_at":"2026-12-18T23:43:56.295Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":true},\"observed\":{\"version\":\"1.6.0\",\"model\":\"gemini-neon-low\",\"effort\":\"low\",\"mode\":\"default\"},\"busy\":false}"},"term_seq":22}
+{"seq":8,"channel":"screen","observed_at":"2026-12-18T23:43:56.828Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":true},\"observed\":{\"version\":\"1.6.0\",\"model\":\"gemini-neon-low\",\"effort\":\"low\",\"mode\":\"auto\"},\"busy\":false}"},"term_seq":23}
+{"seq":9,"channel":"input","observed_at":"2026-12-18T23:43:57.731Z","label":"local_input","data":{"text":"{\"kind\":\"local_input\"}"},"term_seq":24}
+{"seq":10,"channel":"osc","observed_at":"2026-12-18T23:43:57.794Z","label":"idle","data":{"text":"state=idle:app=antigravity"},"term_seq":27}
+{"seq":11,"channel":"screen","observed_at":"2026-12-18T23:43:58.099Z","label":"screen@1","data":{"text":"{\"input\":{\"ready\":true,\"empty\":true},\"observed\":{\"version\":\"1.6.0\"},\"busy\":false}"},"term_seq":27}

@@ -1,0 +1,23 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A permission request for a shell command, denied by a client with a reason (at the terminal with the agent's keys for an agent without the step machine; for some agents that also interrupts the turn).",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "ask",
+  "session": "01a28bcc-10a7-7653-98da-c17f48ea5515",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "interaction/respond: ok",
+    "a client answered through the bridge: deny, with a reason",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

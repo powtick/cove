@@ -1,0 +1,31 @@
+{
+  "agent": "agy",
+  "agent_version": "1.6.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The model switched in place with the agent's picker where it does not save a default, then by exiting and resuming with another model; the isolated home's configuration is compared before and after.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "agy",
+          "version": "1.6.0"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gemini-4-neon-low",
+  "permissions": "allow",
+  "session": "01a28b89-2275-7cc3-a09a-2062c9234e36",
+  "notes": [
+    "session/set_config: ok",
+    "session/set_config model gemini-4-carbon: restarted true",
+    "global configuration of the isolated home changed: no"
+  ]
+}

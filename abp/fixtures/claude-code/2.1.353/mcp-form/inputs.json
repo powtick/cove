@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2266,
+      "session": "01a28c29-741c-7f28-b516-b70e5c180ca4",
+      "action": "paste",
+      "text": "Call the ask_details tool of the form MCP server once, then tell me exactly what it returned.",
+      "bytes": "G1syMDB+Q2FsbCB0aGUgYXNrX2RldGFpbHMgdG9vbCBvZiB0aGUgZm9ybSBNQ1Agc2VydmVyIG9uY2UsIHRoZW4gdGVsbCBtZSBleGFjdGx5IHdoYXQgaXQgcmV0dXJuZWQuG1syMDF+"
+    },
+    {
+      "at_ms": 2297,
+      "session": "01a28c29-741c-7f28-b516-b70e5c180ca4",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 13851,
+      "session": "01a28c29-741c-7f28-b516-b70e5c180ca4",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 13854,
+      "session": "01a28c29-741c-7f28-b516-b70e5c180ca4",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

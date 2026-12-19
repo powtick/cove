@@ -1,0 +1,1084 @@
+{
+  "session": {
+    "id": "01a28bdb-d683-72ba-963d-a6a72ed31387",
+    "agent": {
+      "id": "codex",
+      "name": "Codex",
+      "version": "0.179.0",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "01a28bdb-f4a9-7483-a7d8-74e1c4257a24",
+            "kind": "subagent",
+            "status": "completed",
+            "label": "outer",
+            "started_at": "2026-12-19T01:13:00.402Z",
+            "ended_at": "2026-12-19T01:13:10.296Z",
+            "tool_call": "call_d6067cecd6564d97afcc271fccd3e8ed",
+            "stoppable": false
+          },
+          {
+            "id": "01a28bdc-098a-7a41-ab14-550c04c55a96",
+            "kind": "subagent",
+            "status": "completed",
+            "label": "inner",
+            "started_at": "2026-12-19T01:13:05.739Z",
+            "ended_at": "2026-12-19T01:13:09.460Z",
+            "tool_call": "call_d20a912d4c2f42b7b2db0939f079d317",
+            "parent": "01a28bdb-f4a9-7483-a7d8-74e1c4257a24",
+            "stoppable": false
+          }
+        ],
+        "incomplete": true
+      },
+      "subagents": [
+        {
+          "id": "01a28bdb-f4a9-7483-a7d8-74e1c4257a24",
+          "name": "outer",
+          "type": "default",
+          "status": "completed",
+          "started_at": "2026-12-19T01:13:00.402Z",
+          "ended_at": "2026-12-19T01:13:10.296Z",
+          "duration_ms": 9891,
+          "last_activity_at": "2026-12-19T01:13:10.296Z",
+          "current_step": "Wait for sub-agents",
+          "result": "NESTED",
+          "depth": 1
+        },
+        {
+          "id": "01a28bdc-098a-7a41-ab14-550c04c55a96",
+          "name": "inner",
+          "type": "default",
+          "status": "completed",
+          "started_at": "2026-12-19T01:13:05.739Z",
+          "ended_at": "2026-12-19T01:13:09.460Z",
+          "duration_ms": 3719,
+          "last_activity_at": "2026-12-19T01:13:09.460Z",
+          "current_step": "Run echo NESTED",
+          "result": "NESTED",
+          "parent": "01a28bdb-f4a9-7483-a7d8-74e1c4257a24",
+          "depth": 2
+        }
+      ],
+      "since": "2026-12-19T01:13:11.274Z",
+      "fresh": true,
+      "evidence": "transcript"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T01:13:31.912Z",
+    "last_activity_at": "2026-12-19T01:13:11.274Z",
+    "title": "Delegate nested command",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal",
+          "untested_version"
+        ]
+      },
+      {
+        "capability": "item.monitor@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_wake@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "agents",
+        "description": "Open the agent command center",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "approve",
+        "description": "Approve one retry of a recent auto-review denial",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "archive",
+        "description": "Archive this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "cd",
+        "description": "Change the current working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Clear the terminal and start a new chat",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to prevent hitting the context limit",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Configure Codex preferences",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "copy",
+        "description": "Copy the last response or part of it",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "daemon",
+        "description": "Manage the local background server",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "delete",
+        "description": "Permanently delete this session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "diff",
+        "description": "Show the git diff (including untracked files)",
+        "source": "builtin"
+      },
+      {
+        "name": "exit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "experimental",
+        "description": "Toggle experimental features",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation as Markdown",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fast",
+        "description": "Toggle the faster service tier",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "feedback",
+        "description": "Send logs to the maintainers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "fork",
+        "description": "Fork the current chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set or view the goal for a long-running task",
+        "source": "builtin"
+      },
+      {
+        "name": "hooks",
+        "description": "View and manage lifecycle hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ide",
+        "description": "Include context from the IDE",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "import",
+        "description": "Import setup and chats from another agent",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "init",
+        "description": "Create an AGENTS.md file with instructions for Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "keymap",
+        "description": "Remap TUI shortcuts",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "logout",
+        "description": "Log out of Codex",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "List MCP tools",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memories",
+        "description": "Configure memory use and generation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mention",
+        "description": "Mention a file",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model and reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "new",
+        "description": "Start a new chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Choose what Codex is allowed to do",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pets",
+        "description": "Choose or hide the terminal pet",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Switch to plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plugins",
+        "description": "Browse plugins",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "presets",
+        "description": "Run or save reusable prompts and slash commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "ps",
+        "description": "List background terminals",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "pwd",
+        "description": "Show the current working directory",
+        "source": "builtin"
+      },
+      {
+        "name": "quit",
+        "description": "Exit Codex",
+        "source": "builtin"
+      },
+      {
+        "name": "raw",
+        "description": "Toggle raw scrollback mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "recap",
+        "description": "Summarize the current conversation now",
+        "source": "builtin"
+      },
+      {
+        "name": "rename",
+        "description": "Rename the current thread",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume a saved chat",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the current changes and find issues",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "side",
+        "description": "Start a side conversation in an ephemeral fork",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "skills",
+        "description": "Use skills",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the session configuration and token usage",
+        "source": "builtin"
+      },
+      {
+        "name": "statusline",
+        "description": "Configure the status line",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "stop",
+        "description": "Stop all background terminals",
+        "source": "builtin"
+      },
+      {
+        "name": "subagents",
+        "description": "Switch between this session's sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "theme",
+        "description": "Choose a syntax highlighting theme",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "title",
+        "description": "Configure the terminal title",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tui",
+        "description": "Choose the TUI mode for the next launch",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "View account usage",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "vim",
+        "description": "Toggle Vim mode for the input box",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "voice",
+        "description": "Start or stop voice input",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "warnings",
+        "description": "View retained warnings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "worktree",
+        "description": "Start or continue a conversation in a new worktree",
+        "source": "builtin",
+        "interactive": true
+      }
+    ],
+    "actions": [
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start a new thread with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the uncommitted changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permissions",
+        "value": "full-access",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "read-only",
+            "label": "Read Only"
+          },
+          {
+            "value": "ask",
+            "label": "Ask for approval"
+          },
+          {
+            "value": "approve-for-me",
+            "label": "Approve for me"
+          },
+          {
+            "value": "full-access",
+            "label": "Full Access",
+            "full_access": true
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "collaboration",
+        "category": "mode",
+        "label": "Collaboration mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Default"
+          },
+          {
+            "value": "plan",
+            "label": "Plan mode"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "gpt-6-luna",
+        "value_source": "screen",
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Reasoning effort",
+        "value": "low",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a28bdb-dbe7-7750-bb28-161b5fe252e2",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 12479,
+      "window_tokens": 258400,
+      "source": "agent",
+      "updated_at": "2026-12-19T01:13:11.206Z"
+    },
+    "limits": [
+      {
+        "name": "7d",
+        "used_percent": 2,
+        "resets_at": "2026-12-25T08:05:49.000Z",
+        "state": "ok"
+      }
+    ],
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 66
+  },
+  "turns": [
+    {
+      "id": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T01:12:54.194Z",
+      "ended_at": "2026-12-19T01:13:11.230Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 574,
+        "output_tokens": 111,
+        "cache_read_tokens": 36571,
+        "cache_write_tokens": 0,
+        "completeness": "partial"
+      },
+      "duration_ms": 17036
+    }
+  ],
+  "items": [
+    {
+      "id": "01a28bdb-eb83-7a22-8158-47781c914087",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 16,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T01:12:55.429Z",
+      "final": true,
+      "fallback": "Use spawn_agent to create one child named outer. Set its instructions exactly to: Use spawn_agent to start a subagent named inner. Tell inner to run echo NESTED via shell in this directory and return exactly its output. Wait for the result and report it. Do not run the command yourself. Wait for the outer child to report.",
+      "body": {
+        "type": "user_message",
+        "text": "Use spawn_agent to create one child named outer. Set its instructions exactly to: Use spawn_agent to start a subagent named inner. Tell inner to run echo NESTED via shell in this directory and return exactly its output. Wait for the result and report it. Do not run the command yourself. Wait for the outer child to report.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          24
+        ]
+      }
+    },
+    {
+      "id": "call_d6067cecd6564d97afcc271fccd3e8ed",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 19,
+      "rev": 7,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T01:12:57.741Z",
+      "updated_at": "2026-12-19T01:13:00.439Z",
+      "final": true,
+      "fallback": "Sub-agent: outer",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_d6067cecd6564d97afcc271fccd3e8ed",
+        "name": "spawn_agent",
+        "kind": "task",
+        "title": "Sub-agent: outer",
+        "status": "completed",
+        "input": {
+          "task_name": "outer",
+          "fork_turns": "all",
+          "message": "gAAAAABrJdoZcKqXQIAt1hgsnfidLwc0SiuS27L_SzR3ck9luQUBwgiQ24d81zGkn50t_C35FdFsk1Nf5eh3LEsjr5v6RNGOAqxYirg-g4eNsVbnINUdgdu8hGcqZXGIc7MBM_pGEqlTjygYetNv8YY-bJkQDYq3azPgMO1oX6g1HVg5mt6D9pX01eSTB_Onb3spEkQgULeOs9E17bc2iM1TRZMz5Qk9yQKCbuv4UnkKUJunlAGlTfCZKkpRnafK77enj4jBoaEJkUybOTnOUPQsS-yuD1s1faV3GkIEKRG9aufvtmFqp28-d9yyrSc2b1tBAn_D0q32CFCEhhJhl6UPu3rIdmAD9SoocTRGAfwlcP63LbK5JePt3snkdoZ6EfltjYanCzgJH_RtGrYBqlwNDhFKXsrW70aEz4Q_Q03U1c118iu1M10="
+        },
+        "output": {
+          "text": "{\"task_name\":\"/root/outer\"}",
+          "bytes": 27
+        },
+        "subagent": {
+          "id": "01a28bdb-f4a9-7483-a7d8-74e1c4257a24",
+          "name": "outer",
+          "type": "default",
+          "status": "completed",
+          "started_at": "2026-12-19T01:13:00.402Z",
+          "ended_at": "2026-12-19T01:13:10.296Z",
+          "duration_ms": 9891,
+          "result": "NESTED"
+        },
+        "background": true,
+        "started_at": "2026-12-19T01:12:57.741Z",
+        "ended_at": "2026-12-19T01:13:00.439Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          29,
+          32,
+          35
+        ]
+      }
+    },
+    {
+      "id": "call_21ccd09b2b4f43b889b887df8a3f10e7",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 26,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T01:13:01.519Z",
+      "updated_at": "2026-12-19T01:13:10.326Z",
+      "final": true,
+      "fallback": "Wait for sub-agents",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_21ccd09b2b4f43b889b887df8a3f10e7",
+        "name": "wait_agent",
+        "kind": "task",
+        "title": "Wait for sub-agents",
+        "status": "completed",
+        "input": {
+          "timeout_ms": 3600000
+        },
+        "output": {
+          "text": "{\"message\":\"Wait completed.\",\"timed_out\":false}",
+          "bytes": 47
+        },
+        "started_at": "2026-12-19T01:13:01.519Z",
+        "ended_at": "2026-12-19T01:13:10.326Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          39,
+          147,
+          151
+        ]
+      }
+    },
+    {
+      "id": "call_d20a912d4c2f42b7b2db0939f079d317",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 29,
+      "rev": 7,
+      "parent": "call_d6067cecd6564d97afcc271fccd3e8ed",
+      "actor": {
+        "kind": "subagent",
+        "id": "01a28bdb-f4a9-7483-a7d8-74e1c4257a24",
+        "name": "outer"
+      },
+      "created_at": "2026-12-19T01:13:03.087Z",
+      "updated_at": "2026-12-19T01:13:05.772Z",
+      "final": true,
+      "fallback": "Sub-agent: inner",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_d20a912d4c2f42b7b2db0939f079d317",
+        "name": "spawn_agent",
+        "kind": "task",
+        "title": "Sub-agent: inner",
+        "status": "completed",
+        "input": {
+          "task_name": "inner",
+          "fork_turns": "all",
+          "message": "gAAAAABrJdofPz40jcuOS2Az_P-JCbJWXbPJctU0SrrxZaOD5G1NroSgelf7ICD6XNap0hwh3t0afQlphkuxE6ZK0FUTTqPelIjGcKw0h0CcKRdX_3fv6nmYd7-4x0AKBef47I21Q464POzeYLk24eW1FxpxcPnNOOd6F-y-HgBTFd2mYFe6z49jBO6kOmkIzeMj3J2YkrgJZBFU9aaxZaoU8I4SWnU3sQ=="
+        },
+        "output": {
+          "text": "{\"task_name\":\"/root/outer/inner\"}",
+          "bytes": 33
+        },
+        "subagent": {
+          "id": "01a28bdc-098a-7a41-ab14-550c04c55a96",
+          "name": "inner",
+          "type": "default",
+          "status": "completed",
+          "started_at": "2026-12-19T01:13:05.739Z",
+          "ended_at": "2026-12-19T01:13:09.460Z",
+          "duration_ms": 3719,
+          "result": "NESTED"
+        },
+        "background": true,
+        "started_at": "2026-12-19T01:13:03.087Z",
+        "ended_at": "2026-12-19T01:13:05.772Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          72,
+          74,
+          77
+        ]
+      }
+    },
+    {
+      "id": "call_d668378365754d8e9a49783220d36008",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 38,
+      "rev": 3,
+      "parent": "call_d6067cecd6564d97afcc271fccd3e8ed",
+      "actor": {
+        "kind": "subagent",
+        "id": "01a28bdb-f4a9-7483-a7d8-74e1c4257a24",
+        "name": "outer"
+      },
+      "created_at": "2026-12-19T01:13:06.814Z",
+      "updated_at": "2026-12-19T01:13:09.489Z",
+      "final": true,
+      "fallback": "Wait for sub-agents",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_d668378365754d8e9a49783220d36008",
+        "name": "wait_agent",
+        "kind": "task",
+        "title": "Wait for sub-agents",
+        "status": "completed",
+        "input": {
+          "timeout_ms": 300000
+        },
+        "output": {
+          "text": "{\"message\":\"Wait completed.\",\"timed_out\":false}",
+          "bytes": 47
+        },
+        "started_at": "2026-12-19T01:13:06.814Z",
+        "ended_at": "2026-12-19T01:13:09.489Z"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          116,
+          132,
+          141
+        ]
+      }
+    },
+    {
+      "id": "call_6c9ac3a9843242dd917a764c3bb6e14c",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 40,
+      "rev": 3,
+      "parent": "call_d20a912d4c2f42b7b2db0939f079d317",
+      "actor": {
+        "kind": "subagent",
+        "id": "01a28bdc-098a-7a41-ab14-550c04c55a96",
+        "name": "inner"
+      },
+      "created_at": "2026-12-19T01:13:08.475Z",
+      "updated_at": "2026-12-19T01:13:08.607Z",
+      "final": true,
+      "fallback": "Run echo NESTED",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_6c9ac3a9843242dd917a764c3bb6e14c",
+        "name": "exec",
+        "kind": "execute",
+        "title": "Run echo NESTED",
+        "status": "completed",
+        "input": "const r = await tools.exec_command({cmd:\"echo NESTED\",yield_time_ms:10000});\ntext(r.output);\n",
+        "content": [
+          {
+            "type": "command",
+            "command": "echo NESTED",
+            "exit_code": 0,
+            "output": {
+              "text": "NESTED",
+              "bytes": 6
+            },
+            "cwd": {
+              "path": "."
+            }
+          }
+        ],
+        "output": {
+          "text": "NESTED",
+          "bytes": 6
+        },
+        "started_at": "2026-12-19T01:13:08.475Z",
+        "ended_at": "2026-12-19T01:13:08.607Z",
+        "duration_ms": 0
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          125,
+          127,
+          128
+        ]
+      }
+    },
+    {
+      "id": "msg_095983f3ea0ef399016b25da253fc487d1a5273a9375e6e497",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 48,
+      "rev": 1,
+      "parent": "call_d20a912d4c2f42b7b2db0939f079d317",
+      "actor": {
+        "kind": "subagent",
+        "id": "01a28bdc-098a-7a41-ab14-550c04c55a96",
+        "name": "inner"
+      },
+      "created_at": "2026-12-19T01:13:09.409Z",
+      "final": true,
+      "fallback": "NESTED",
+      "body": {
+        "type": "agent_message",
+        "text": "NESTED",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          134
+        ]
+      }
+    },
+    {
+      "id": "msg_095983f3ea0ef399016b25da26161087d1ba2d6bfccbaad77f",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 58,
+      "rev": 1,
+      "parent": "call_d6067cecd6564d97afcc271fccd3e8ed",
+      "actor": {
+        "kind": "subagent",
+        "id": "01a28bdb-f4a9-7483-a7d8-74e1c4257a24",
+        "name": "outer"
+      },
+      "created_at": "2026-12-19T01:13:10.248Z",
+      "final": true,
+      "fallback": "NESTED",
+      "body": {
+        "type": "agent_message",
+        "text": "NESTED",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          155
+        ]
+      }
+    },
+    {
+      "id": "msg_095983f3ea0ef399016b25da26ee2887d18d2fd255150a2ba9",
+      "turn": "01a28bdb-e6ad-71d2-bacb-aa81071e5c53",
+      "pos": 61,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T01:13:11.181Z",
+      "final": true,
+      "fallback": "NESTED",
+      "body": {
+        "type": "agent_message",
+        "text": "NESTED",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "codex/terminal",
+        "decoder_version": "1.1.11",
+        "channel": "transcript",
+        "records": [
+          161
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}
