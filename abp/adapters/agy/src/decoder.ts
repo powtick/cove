@@ -26,6 +26,7 @@ import {
   DecoderCore,
   InputLedger,
   inputMatchText,
+  joinPath,
   optionId,
   recordObject,
   type ScreenDialogRef,
@@ -1100,7 +1101,7 @@ class AgyDecoder implements Decoder {
         if (id) {
           this.#subagents.set(id, { id, call: tool.id, ...(str(args.Role) ? { name: str(args.Role)! } : {}) });
           tool.subagent = { id, name: str(args.Role), type: str(args.TypeName), started_at: tool.started_at, status: "running" };
-          const path = this.#scope.home === undefined ? undefined : `${this.#scope.home}/.gemini/antigravity-cli/brain/${id}/.system_generated/logs/transcript_full.jsonl`;
+          const path = this.#scope.home === undefined ? undefined : joinPath(this.#scope.home, ".gemini/antigravity-cli/brain", id, ".system_generated/logs/transcript_full.jsonl");
           if (path) this.#core.out.follow.push({ path, role: "subagent", key: id });
           // The call ends when the sub-agent is created; the sub-agent runs on.
           tool.status = "running";

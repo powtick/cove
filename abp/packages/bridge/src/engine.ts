@@ -23,6 +23,7 @@ import {
   type InputContext,
   type InputKind,
   type InputStrategy,
+  joinPath,
   MAX_HISTORY_DEPTH,
   MAX_RECORD_BYTES,
   manifestOf,
@@ -30,6 +31,7 @@ import {
   type NativeSessionInfo,
   type Observation,
   type Profile,
+  pathWithin,
   type RewindTurn,
   type RpcOutcome,
   recordDigest,
@@ -629,6 +631,10 @@ interface ImportJob {
   readonly queue: { path: string; agent: AgentDefinition }[];
   /** Files waiting for their head and tail. */
   readonly files: Map<string, { agent: AgentDefinition; size?: number; head?: Uint8Array; tail?: Uint8Array }>;
+}
+
+function withoutTrailingSeparators(dir: string): string {
+  return dir.length > 1 ? dir.replace(/[\\/]+$/, "") : dir;
 }
 
 /**
@@ -4141,9 +4147,9 @@ export class BridgeEngine {
       if (w.first) entries = [];
     }
     for (const name of [...entries].sort()) {
-      if (w.seen.has(name) || name.includes("/")) continue;
+      if (w.seen.has(name) || name.includes("/") || name.includes("\\")) continue;
       w.seen.add(name);
-      const path = `${dir.replace(/\/+$/, "")}/${name}`;
+      const path = joinPath(dir, name);
       if (s.files.has(path) || this.#byPath.has(path) || !source) continue;
       let accepted = false;
       try {
@@ -4183,7 +4189,7 @@ export class BridgeEngine {
     } catch (error) {
       this.#adapterFailed(s, error);
     }
-    for (const path of [...s.commandSets.files.keys()]) if (!dirs.some((d) => path.startsWith(`${d.replace(/\/+$/, "")}/`))) s.commandSets.files.delete(path);
+    for (const path of [...s.commandSets.files.keys()]) if (!dirs.some((d) => pathWithin(path, [withoutTrailingSeparators(d)]))) s.commandSets.files.delete(path);
     for (const dir of new Set(dirs)) {
       const request = this.#request({ kind: "command_dir", session: s.id, dir });
       this.#out.push({ type: "list_dir", request, path: dir, session: s.id });
@@ -4194,9 +4200,9 @@ export class BridgeEngine {
   #commandDirListed(session: string, dir: string, entries: readonly string[]): void {
     const s = this.#sessions.get(session);
     if (!s) return;
-    const base = dir.replace(/\/+$/, "");
-    const paths = new Set(entries.filter((name) => !name.includes("/")).map((name) => `${base}/${name}`));
-    for (const path of [...s.commandSets.files.keys()]) if (path.startsWith(`${base}/`) && !paths.has(path)) s.commandSets.files.delete(path);
+    const base = withoutTrailingSeparators(dir);
+    const paths = new Set(entries.filter((name) => !name.includes("/") && !name.includes("\\")).map((name) => joinPath(dir, name)));
+    for (const path of [...s.commandSets.files.keys()]) if (pathWithin(path, [base]) && !paths.has(path)) s.commandSets.files.delete(path);
     for (const path of [...paths].sort()) {
       this.#commandReads.set(path, s.id);
       this.#out.push({ type: "read_file", path, offset: 0, length: this.#readChunk(), session: s.id });
@@ -6118,7 +6124,7 @@ export class BridgeEngine {
       for (const path of Object.keys(s.cursors)) known.add(path);
     }
     for (const name of [...entries].sort()) {
-      const path = `${dir.replace(/\/+$/, "")}/${name}`;
+      const path = joinPath(dir, name);
       let entry: HistoryEntry = "other";
       try {
         entry = history.classify(path);

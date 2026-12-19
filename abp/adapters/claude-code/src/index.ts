@@ -19,7 +19,7 @@
  * restart, forks are launches. The sdk form is a sketch.
  */
 
-import { ABP_SESSION_ENV, defineAgent, nullDecoder, pathWithin, type SplitResult, splitLines, type TranscriptFile, terminalReferences } from "@agent-bridge/adapter";
+import { ABP_SESSION_ENV, defineAgent, joinPath, nullDecoder, pathWithin, type SplitResult, splitLines, type TranscriptFile, terminalReferences } from "@agent-bridge/adapter";
 import { ok } from "@agent-bridge/protocol";
 
 import { claudeDecoder } from "./decoder.js";
@@ -162,9 +162,9 @@ export const claudeCode = defineAgent({
           roots: ({ home, env }) => [projectsDir(home, env.facts?.claude_config_dir)],
           accepts: (path, { home, env }) => (path.endsWith(".jsonl") || TOOL_RESULT.test(path)) && pathWithin(path, [projectsDir(home, env.facts?.claude_config_dir)]),
           // Sub-agent records sit next to the main file, in `<session>/subagents/`.
-          watch: (main) => [`${main.replace(/\.jsonl$/, "")}${main.includes("\\") && !main.includes("/") ? "\\" : "/"}subagents`],
+          watch: (main) => [joinPath(main.replace(/\.jsonl$/, ""), "subagents")],
           // Only the sub-agent records of this session.
-          belongs: (main, path) => path.startsWith(`${main.replace(/\.jsonl$/, "")}/`),
+          belongs: (main, path) => pathWithin(path, [main.replace(/\.jsonl$/, "")]),
           split,
         },
         // Claude Code reports OSC 7501 status only after its support probe was answered.

@@ -108,6 +108,19 @@ describe("routing", () => {
     expect(identify({ session_id: sessionId })).toBeUndefined();
   });
 
+  test("sub-agent watch directories and belongs follow the main file's path syntax", () => {
+    const transcript = claudeCode.forms.terminal.sources.transcript!;
+    const ctx = { home: "/path/to/user", env: {}, now_ms: 0 };
+    expect(transcript.watch!("/path/to/user/.claude/projects/p/s.jsonl", ctx)).toEqual(["/path/to/user/.claude/projects/p/s/subagents"]);
+    expect(transcript.belongs!("/path/to/user/.claude/projects/p/s.jsonl", "/path/to/user/.claude/projects/p/s/subagents/a.jsonl")).toBe(true);
+    expect(transcript.belongs!("/path/to/user/.claude/projects/p/s.jsonl", "/path/to/user/.claude/projects/p/other/subagents/a.jsonl")).toBe(false);
+    expect(transcript.watch!("C:\\Users\\Me\\.claude\\projects\\p\\s.jsonl", ctx)).toEqual(["C:\\Users\\Me\\.claude\\projects\\p\\s\\subagents"]);
+    expect(transcript.watch!("C:/Users/Me/.claude/projects/p/s.jsonl", ctx)).toEqual(["C:\\Users\\Me\\.claude\\projects\\p\\s\\subagents"]);
+    expect(transcript.belongs!("C:\\Users\\Me\\.claude\\projects\\p\\s.jsonl", "C:\\Users\\Me\\.claude\\projects\\p\\s\\subagents\\a.jsonl")).toBe(true);
+    expect(transcript.belongs!("C:\\Users\\Me\\.claude\\projects\\p\\s.jsonl", "c:/users/me/.claude/projects/p/S/subagents/a.jsonl")).toBe(true);
+    expect(transcript.belongs!("C:\\Users\\Me\\.claude\\projects\\p\\s.jsonl", "C:\\Users\\Me\\.claude\\projects\\p\\other\\subagents\\a.jsonl")).toBe(false);
+  });
+
   test("only record files under the projects directory are accepted", () => {
     const transcript = claudeCode.forms.terminal.sources.transcript!;
     const ctx = { home: "/path/to/user", env: {} };

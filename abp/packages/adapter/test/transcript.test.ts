@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 
-import { baseName, dirName, pathWithin, recordDigest, scopedPath, splitLines, transcriptAccepts, underHome } from "../src/index.js";
+import { baseName, dirName, joinPath, pathWithin, recordDigest, scopedPath, splitLines, transcriptAccepts, underHome } from "../src/index.js";
 
 test("pathWithin accepts only absolute paths strictly inside a root", () => {
   const roots = ["/path/to/user/.agent/projects"];
@@ -45,4 +45,13 @@ test("Windows paths are compared case-insensitively with either separator inside
   expect(scopedPath("C:\\work\\repo\\src\\a.ts", { cwd: "C:\\work\\repo", home: "C:\\Users\\Me" })).toEqual({ path: "src\\a.ts" });
   expect(scopedPath("c:\\work\\repo\\a.ts", { cwd: "C:\\Work\\Repo" })).toEqual({ path: "a.ts" });
   expect(scopedPath("C:\\Users\\Me\\notes.txt", { home: "C:\\Users\\Me" })).toEqual({ path: "~\\notes.txt", outside: true });
+});
+
+test("joinPath uses the base path's separators on POSIX and Windows", () => {
+  expect(joinPath("/path/to/user", ".agent", "projects")).toBe("/path/to/user/.agent/projects");
+  expect(joinPath("/", "a/b", "c")).toBe("/a/b/c");
+  expect(joinPath("C:\\Users\\Me\\", "subagents", "a.jsonl")).toBe("C:\\Users\\Me\\subagents\\a.jsonl");
+  expect(joinPath("C:/Users/Me", ".gemini/config", "hooks.json")).toBe("C:\\Users\\Me\\.gemini\\config\\hooks.json");
+  expect(joinPath("\\\\server\\share", "dir", "file")).toBe("\\\\server\\share\\dir\\file");
+  expect(joinPath("C:\\", "a")).toBe("C:\\a");
 });

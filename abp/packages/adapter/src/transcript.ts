@@ -174,6 +174,23 @@ export function dirName(path: string): string {
   return trimmed.slice(0, trimmed.lastIndexOf("/"));
 }
 
+/** Joins a base path and relative segments in the base path's syntax (Windows bases use `\`, POSIX `/`). */
+export function joinPath(base: string, ...parts: readonly string[]): string {
+  if (parts.length === 0) return base;
+  const windows = isWindowsPath(base);
+  const sep = windows ? "\\" : "/";
+  const names = parts.map((part) => part.replace(windows ? /^[\\/]+|[\\/]+$/g : /^\/+|\/+$/g, "")).filter((part) => part.length > 0);
+  if (names.length === 0) return base;
+  if (windows) {
+    const trimmed = base.replace(/\//g, "\\").replace(/\\+$/, "");
+    const joined = names.map((name) => name.replace(/\//g, "\\")).join(sep);
+    return trimmed.length === 0 ? joined : `${trimmed}${sep}${joined}`;
+  }
+  const trimmed = base.replace(/\/+$/, "");
+  const joined = names.join(sep);
+  return trimmed.length === 0 ? `/${joined}` : `${trimmed}${sep}${joined}`;
+}
+
 /** Joins a home directory and a relative path with the platform's separator (exactly one). */
 export function underHome(home: string, relative: string): string {
   const base = home.replace(/[\\/]+$/, "");
