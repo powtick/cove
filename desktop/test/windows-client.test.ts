@@ -404,6 +404,9 @@ describe("Windows node sessions on the desktop client", () => {
     // Trash checks home case-insensitively and refreshes the Windows parent folder.
     await h.run(active.trash(`${SRC}\\retry copy.ts`));
     expect(h.wire.files.has(pathComparisonKey("windows", `${SRC}\\retry copy.ts`))).toBe(false);
+    // A failed move names the Recycle Bin on Windows.
+    await h.run(active.trash(`${SRC}\\retry copy.ts`));
+    expect(panelOf(WIN_KEY)?.error).toBe("files.recycleFailed");
   });
 
   test("browseFoldersOp, node path helpers, and view naming respect device platform", async () => {

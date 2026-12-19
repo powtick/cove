@@ -88,7 +88,7 @@ private struct DirectoryPage: View {
             case .denied:
                 Label("Access denied", systemImage: "lock")
             case .trash:
-                if recycles {
+                if usesRecycleBin {
                     Text("Couldn't move the file to the Recycle Bin")
                 } else {
                     Text("Couldn't move the file to the Trash")
@@ -160,7 +160,7 @@ private struct DirectoryPage: View {
     }
 
     private func trashButton(_ row: SessionFileRow) -> some View {
-        let title: LocalizedStringKey = recycles ? "Move to Recycle Bin" : "Move to Trash"
+        let title: LocalizedStringKey = usesRecycleBin ? "Move to Recycle Bin" : "Move to Trash"
         return Button(title, systemImage: "trash", role: .destructive) {
             Task { await folder.trash(row) }
         }
@@ -168,7 +168,7 @@ private struct DirectoryPage: View {
     }
 
     /// Windows calls its trash the Recycle Bin.
-    private var recycles: Bool { DevicePath.isWindows(model.devicePlatform) }
+    private var usesRecycleBin: Bool { DevicePath.isWindows(model.devicePlatform) }
 }
 
 extension FsListResult.ItemResult.Git {
