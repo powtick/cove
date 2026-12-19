@@ -1,6 +1,5 @@
 import CoveKit
 import SwiftUI
-import UIKit
 
 /// Renders all items inside a single `TimelineTurn` (`design/components.md` §6).
 struct ChatTurnView: View {
@@ -20,14 +19,14 @@ struct ChatTurnView: View {
     let onOpenSession: (String) -> Void
     let onOpenTask: (String) -> Void
     var switches: [String: ModelSwitchLine] = [:]
-    var locatingReceipt: String?
-    var onReceiptPosition: ((String, CGFloat) -> Void)?
+    var receiptScroll: TimelineListScroll?
     var asyncReplyState: (TimelineAsyncMessage) -> TimelineAsyncReplyState? = { $0.replyState }
     var isAsyncDismissed: (String) -> Bool = { _ in false }
     var onReplyAsync: ((TimelineAsyncMessage) -> Void)?
     var onReopenAsync: ((String) -> Void)?
 
     @State private var stepCache = StepCache()
+    @State private var replyCopied = false
 
     /// Expanding steps, scrolling and adjusting the composer leave the underlying turn unchanged.
     @MainActor private final class StepCache {
@@ -49,7 +48,6 @@ struct ChatTurnView: View {
             let steps = stepCache.groups(for: turn)
             let firstStepID = steps.firstID
             let live = isLive || !turn.isTerminal
-            let reply = ReplyText(id: turn.id, markdown: turn.replyMarkdown)
 
             ForEach(turn.items) { item in
                 switch item {
@@ -82,14 +80,12 @@ struct ChatTurnView: View {
                 case .agentMessage(_, let text, let isStreaming):
                     if !text.isEmpty {
                         ChatMarkdownView(markdown: text, streaming: isStreaming)
-                            .contextMenu { ReplyMenu(reply: reply) }
                     }
 
                 case .asyncMessage(let message, let isStreaming):
                     VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
                         if !message.text.isEmpty {
                             ChatMarkdownView(markdown: message.text, streaming: isStreaming)
-                                .contextMenu { ReplyMenu(reply: reply) }
                         }
                         asyncFooterView(message)
                     }
@@ -122,12 +118,8 @@ struct ChatTurnView: View {
                         .foregroundStyle(CoveTheme.Colors.text3)
                     }
                     .background {
-                        if locatingReceipt == receipt.id {
-                            Color.clear.onGeometryChange(for: CGFloat.self) {
-                                $0.frame(in: .named(TimelineRowFrames.space)).minY
-                            } action: { y in
-                                onReceiptPosition?(receipt.id, y)
-                            }
+                        if let receiptScroll {
+                            TimelineListLine(scroll: receiptScroll, id: receipt.id, isReceipt: true)
                         }
                     }
 
@@ -161,6 +153,15 @@ struct ChatTurnView: View {
                 Text("Couldn't confirm the interruption")
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
+            }
+
+            if !live {
+                let markdown = turn.replyMarkdown
+                if !markdown.isEmpty {
+                    CopyButton(text: markdown, copied: $replyCopied, label: "Copy reply")
+                        // Align the icon with the reply’s left edge while keeping its full hit area.
+                        .padding(.leading, -CoveTheme.Space.s1Half)
+                }
             }
         }
     }
@@ -450,31 +451,6 @@ struct ChatTurnView: View {
         let clock = TimeFormatter.clockTime(iso: receipt.timestampISO)
         if !clock.isEmpty { line += AttributedString(" ·\u{a0}" + clock) }
         return line
-    }
-}
-
-/// The last line while a turn runs (components §6“Working”): what it is doing and the time, with a highlight sweeping
-/// over the words (still, in `text2`, with Reduce Motion).
-struct WorkingStatusRow: View {
-    let detail: String?
-    let sinceISO: String?
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            HStack(spacing: CoveTheme.Space.s1) {
-                Text(detail.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Working"))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let sinceISO, !sinceISO.isEmpty {
-                    Text(TimeFormatter.runTimer(sinceISO: sinceISO, now: context.date))
-                        .monospacedDigit()
-                        .fixedSize()
-                }
-            }
-            .font(CoveTheme.Typography.body)
-            .coveShimmer()
-            .frame(minHeight: CoveTheme.Size.hit, alignment: .leading)
-        }
     }
 }
 

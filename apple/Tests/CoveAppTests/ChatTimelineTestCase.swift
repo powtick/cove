@@ -23,7 +23,15 @@ class ChatTimelineTestCase: XCTestCase {
         }
     }
 
-    func hostTimeline(model: SessionDetailModel) throws -> UIWindow {
+    /// Extra height under the bottom area, standing in for the keyboard.
+    @Observable final class BottomExtra {
+        var height: CGFloat = 0
+    }
+
+    func hostTimeline(
+        model: SessionDetailModel, bottomExtra: BottomExtra = BottomExtra(),
+        scroll: TimelineListScroll = TimelineListScroll()
+    ) throws -> UIWindow {
         let background = BackgroundModel(session: model)
         let root = NavigationStack(path: .constant([true])) {
             Color.clear
@@ -33,10 +41,10 @@ class ChatTimelineTestCase: XCTestCase {
                         onOpenReader: { _ in },
                         onOpenAttachment: { _ in },
                         onOpenSession: { _ in },
-                        onOpenTask: { _ in }
+                        onOpenTask: { _ in }, scroll: scroll
                     )
                     .safeAreaInset(edge: .bottom, spacing: 0) {
-                        Color.clear.frame(height: CoveTheme.Size.composerLine + CoveTheme.Space.s2)
+                        Color.clear.frame(height: CoveTheme.Size.composerLine + CoveTheme.Space.s2 + bottomExtra.height)
                     }
                     .environment(background)
                     .environment(AttachmentThumbnails())
@@ -195,6 +203,7 @@ class ChatTimelineTestCase: XCTestCase {
             },
             evaluatedWith: nil
         )
+        matched.expectationDescription = description
         wait(for: [matched], timeout: timeout)
     }
 

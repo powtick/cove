@@ -21,6 +21,9 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
   Larger files open as read-only source.
 - HTML previews can run scripts from the page, nearby files and CDNs. Pages can make network
   requests from your device while isolated from Cove.
+- On iPhone and iPad, hold reply text to select it in place with the system controls.
+  The custom Copy / Select Text menu and the Select Text sheet are gone. Tap Copy reply
+  below a finished turn to copy the whole reply.
 - The bridge is verified against agy 1.6.0. To-do updates are now recorded; sub-agents can no longer
   ask questions.
 - The bridge is verified against Codex 0.179.0. Goals are disabled in new chats, and the current-model
@@ -30,6 +33,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
+- On iPhone, the conversation no longer goes blank when it opens or when the keyboard appears.
 - × on an Antigravity question card with several questions now dismisses all of them; before, it
   skipped only the first and the card stayed.
 - A Claude Code question card with several questions can be answered from the app after the agent
@@ -39,11 +43,6 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
   traffic lights sit on one surface instead of across the rail's edge.
 - Pointing at the sidebar's or the right panel's edge darkens that edge's line instead of drawing a
   second line beside it.
-
-### Removed
-
-- On iPhone and iPad, the Copy Reply button under each finished turn. Hold a reply for Copy, or
-  Select Text to select across its paragraphs.
 
 ## [0.1.10] - 2026-12-19
 
