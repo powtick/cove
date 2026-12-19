@@ -40,6 +40,28 @@
       "description": "The registered workspace at this directory on the selected device.",
       "type": "string",
       "minLength": 1
+    },
+    "drives": {
+      "description": "Available drive roots on the first home page of a Windows node.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^[A-Z]:\\\\$",
+            "description": "Windows drive root."
+          },
+          "workspace": {
+            "description": "The registered workspace at this directory on the selected device.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "path"
+        ]
+      }
     }
   },
   "required": [

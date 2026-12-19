@@ -212,7 +212,7 @@ export class NodeRuntime {
     const bridge = buildBridge({ options, adapterFacts, defaultAdapters: DEFAULT_AGENT_ADAPTERS, host, store, agentFs, terminals, links, launcher, attachments, agents, refs, makeId });
     refs.bridge = bridge;
 
-    const onOpCall = createOpDispatcher({ terminalHost: options.terminalHost, worktreeOps, pathPolicy, fsOps, setup, runner, launcher, agents, refs, reconcileFiles });
+    const onOpCall = createOpDispatcher({ terminalHost: options.terminalHost, worktreeOps, pathPolicy, scheduler: options.scheduler, fsOps, setup, runner, launcher, agents, refs, reconcileFiles });
     const control = buildControlLink({ options, dialer, identity, host, links, ledger, runner, resources, agents, worktrees, outbox, refs, onOpCall, onDisconnected: () => fsOps.stop(), log });
     refs.control = control;
 

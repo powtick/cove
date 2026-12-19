@@ -12,16 +12,30 @@ const GitMark = openEnum(["A", "M", "D", "U"], "Git status of a path: added, mod
 const FileVersion = z.string().describe("sha256 of the file's content.");
 
 const BrowseEntry = z.object({ name: z.string(), is_repo: z.boolean() });
+const Drive = z.object({
+  path: z
+    .string()
+    .regex(/^[A-Z]:\\$/)
+    .describe("Windows drive root."),
+});
 const WorkspaceId = Id.optional().describe("The registered workspace at this directory on the selected device.");
-export const NodeBrowseResultSchema = page(BrowseEntry.extend({ real_path: Path.optional() })).extend({ path: Path });
+const RealPath = { real_path: Path.optional() };
+export const NodeBrowseResultSchema = page(BrowseEntry.extend(RealPath)).extend({ path: Path, drives: z.array(Drive.extend(RealPath)).optional() });
 
 const near = { callers: ["client"], audit: false } as const;
 
 export const FS_OPS = {
   "fs/browse": defineOp({
-    description: "Lists directories only, starting at the home directory (the new-session “other directory…”).",
+    description: "Lists directories for Import Project, starting at home. On Windows the first home page includes available drive roots (`drives`).",
     params: z.object({ device: Id, path: z.string().optional(), ...pageParams }),
-    result: page(BrowseEntry.extend({ workspace: WorkspaceId })).extend({ path: Path, workspace: WorkspaceId }),
+    result: page(BrowseEntry.extend({ workspace: WorkspaceId })).extend({
+      path: Path,
+      workspace: WorkspaceId,
+      drives: z
+        .array(Drive.extend({ workspace: WorkspaceId }))
+        .optional()
+        .describe("Available drive roots on the first home page of a Windows node."),
+    }),
     errors: ["path_denied", "host_unreachable"],
     callers: ["client"],
     paged: true,

@@ -1,5 +1,5 @@
 // The node's `op_call` dispatcher (docs/architecture/api.md §6) against the local launcher and terminal layer.
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { realpath, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,6 +21,7 @@ import { RepoRegistry } from "../../src/node/worktrees/repos.js";
 import { WorktreeScanner } from "../../src/node/worktrees/scanner.js";
 import type { NodeHttpClient } from "../../src/platform/http.js";
 import type { CommandRunner } from "../../src/platform/process.js";
+import { FS_DRIVE_PROBE_TIMEOUT_MS } from "../../src/shared/constants.js";
 import { FakeClock, FakeScheduler } from "./helpers.js";
 import { FakeTerminalDaemon, FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
@@ -83,11 +84,32 @@ async function dispatcher() {
   const setup = new AgentSetupManager({ terminals, prober: agents, getBridge: () => undefined, generateId: () => "s-setup", homeDir: dir, onLoginHint: () => undefined });
   return {
     terminalHost,
-    dispatch: createOpDispatcher({ terminalHost, reconcileFiles: async () => [], worktreeOps, pathPolicy: policy, fsOps, setup, runner, launcher, agents, refs: {} }),
+    dispatch: createOpDispatcher({ terminalHost, reconcileFiles: async () => [], worktreeOps, pathPolicy: policy, scheduler, fsOps, setup, runner, launcher, agents, refs: {} }),
+    policy,
+    scheduler,
     terminals,
     launcher,
   };
 }
+
+test("fs/browse schedules and cancels the Windows drive deadline on the node scheduler", async () => {
+  const { dispatch, terminals, policy, scheduler } = await dispatcher();
+  try {
+    const browse = policy.browseRules.bind(policy);
+    spyOn(policy, "browseRules").mockImplementation(async (...args) => ({
+      ...(await browse(...args)),
+      platform: "windows",
+      openChild: async () => ({ ok: false, error: "not_found", message: "no drive" }),
+    }));
+    const pending = scheduler.pendingCount();
+    const deadlines = spyOn(scheduler, "scheduleOnce");
+    expect(await dispatch("fs/browse", { device: "dev-1" })).toMatchObject({ ok: true, result: { drives: [] } });
+    expect(deadlines.mock.calls.map(([, delay]) => delay)).toEqual([FS_DRIVE_PROBE_TIMEOUT_MS]);
+    expect(scheduler.pendingCount()).toBe(pending);
+  } finally {
+    terminals.close();
+  }
+});
 
 test("doctor includes a host check when available and passes only an explicit fix through", async () => {
   const { dispatch, terminals, terminalHost } = await dispatcher();

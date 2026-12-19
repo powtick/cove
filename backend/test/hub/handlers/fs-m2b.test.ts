@@ -153,13 +153,14 @@ describe("hub/handlers/fs forwarding", () => {
     expect(await fsGitDiff(deps, "dev-1", { session: "s1", path: "/home/u/proj/a.ts" })).toMatchObject({ ok: true, value: { result: { hunks: [{ old_start: 1 }] } } });
   });
 
-  test("fs/browse matches registered workspaces by the device's joined path", async () => {
+  test("fs/browse matches folders and drive roots by the device's real paths in a single lookup", async () => {
     const { nodes } = createFakeNodes((call) => {
       if (call.op === "fs/browse")
         return {
           kind: "ok",
           result: {
             path: "C:\\Users\\u",
+            drives: [{ path: "C:\\" }, { path: "D:\\" }, { path: "X:\\", real_path: "D:\\code" }],
             items: [
               { name: "proj", is_repo: true },
               { name: "other", is_repo: false },
@@ -170,6 +171,7 @@ describe("hub/handlers/fs forwarding", () => {
     });
     const base = fakeHandlerDeps(nodes, () => 0);
     let deviceQueries = 0;
+    let workspaceQueries = 0;
     const query: HandlerDeps["db"]["query"] = async <Row extends SqlRow = SqlRow>(sql: string, params?: readonly SqlValue[]): Promise<{ rows: readonly Row[]; count: number }> => {
       if (sql.includes("from devices")) {
         deviceQueries += 1;
@@ -192,18 +194,27 @@ describe("hub/handlers/fs forwarding", () => {
         return { rows: rows as readonly Row[], count: rows.length };
       }
       if (sql.includes("from device_workspaces")) {
+        workspaceQueries += 1;
         expect(sql).toContain("where device_id = $1");
-        const rows: unknown[] = params?.[0] === "dev-win" ? [{ path: "c:/USERS/u/PROJ/", id: "ws-win" }] : [];
+        const rows: unknown[] =
+          params?.[0] === "dev-win"
+            ? [
+                { path: "c:/USERS/u/PROJ/", id: "ws-win" },
+                { path: "d:/", id: "ws-drive" },
+                { path: "d:/code/", id: "ws-code" },
+              ]
+            : [];
         return { rows: rows as readonly Row[], count: rows.length };
       }
       return { rows: [], count: 0 };
     };
     const db = { ...base.db, query };
-    expect(await fsBrowse({ ...base, db }, { client: "c1", scope: "c:c1" }, { device: "dev-win", path: "C:\\Users\\u" }, "windows")).toEqual({
+    expect(await fsBrowse({ ...base, db }, { client: "c1", scope: "c:c1" }, { device: "dev-win" }, "windows")).toEqual({
       ok: true,
       value: {
         result: {
           path: "C:\\Users\\u",
+          drives: [{ path: "C:\\" }, { path: "D:\\", workspace: "ws-drive" }, { path: "X:\\", workspace: "ws-code" }],
           items: [
             { name: "proj", is_repo: true, workspace: "ws-win" },
             { name: "other", is_repo: false },
@@ -212,6 +223,7 @@ describe("hub/handlers/fs forwarding", () => {
       },
     });
     expect(deviceQueries).toBe(0);
+    expect(workspaceQueries).toBe(1);
   });
 });
 

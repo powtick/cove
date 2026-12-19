@@ -6,7 +6,9 @@ import { join } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
 
 import { OPS } from "../../ops/index.js";
+import type { Scheduler } from "../../platform/clock.js";
 import { errnoCode, isAccessDeniedErrno } from "../../platform/safe-fs.js";
+import { windowsDrives } from "../../platform/windows-drives.js";
 import { PAGE_DEFAULT_LIMIT } from "../../shared/constants.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import type { PathPolicy } from "./policy.js";
@@ -14,9 +16,25 @@ import { paginateSortedItems } from "./policy-rules.js";
 
 export interface FsBrowseOptions {
   readonly policy: PathPolicy;
+  readonly scheduler?: Scheduler;
 }
 
 type BrowseRules = Awaited<ReturnType<PathPolicy["browseRules"]>>;
+
+async function browseDrives(rules: BrowseRules, scheduler?: Scheduler) {
+  const roots = await windowsDrives(async (root) => {
+    // A denied drive letter may resolve to a different path. Check the letter before following it.
+    if (rules.hides(root)) return;
+    const drive = await rules.openChild(root);
+    if (!drive.ok) return;
+    try {
+      return drive.realPath;
+    } finally {
+      await drive.handle.close().catch(() => undefined);
+    }
+  }, scheduler);
+  return roots.map(({ path, realPath }) => (path === realPath ? { path } : { path, real_path: realPath }));
+}
 
 async function hasGitMarkerInVerifiedDir(dirPath: string, parentDevice: number, rules: BrowseRules): Promise<boolean> {
   if (!rules.probeRepo(dirPath)) return false;
@@ -101,6 +119,7 @@ export async function handleFsBrowse(rawParams: JsonValue, options: FsBrowseOpti
         return { ...dir, is_repo: await hasGitMarkerInVerifiedDir(path, opened.stat.dev, rules) };
       }),
     );
+    const drives = rules.platform === "windows" && !parsed.data.path && parsed.data.after === undefined ? await browseDrives(rules, options.scheduler) : undefined;
 
     if (!(await rules.stillCurrent())) return changed;
 
@@ -109,6 +128,7 @@ export async function handleFsBrowse(rawParams: JsonValue, options: FsBrowseOpti
       result: {
         path: opened.realPath,
         items,
+        ...(drives === undefined ? {} : { drives }),
         ...(page.next === undefined ? {} : { next: page.next }),
       },
     };

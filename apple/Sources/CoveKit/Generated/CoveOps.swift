@@ -94,7 +94,7 @@ public enum CoveOps {
     public static let repoRemove = CoveMethod<RepoRemoveParams, Empty>(name: "_cove/repo/remove")
     /// Registers a directory on a device as a workspace.
     public static let repoAdd = CoveMethod<RepoAddParams, RepoAddResult>(name: "_cove/repo/add")
-    /// Lists directories only, starting at the home directory (the new-session “other directory…”).
+    /// Lists directories for Import Project, starting at home. On Windows the first home page includes available drive roots (`drives`).
     public static let fsBrowse = CoveMethod<FsBrowseParams, FsBrowseResult>(name: "_cove/fs/browse")
     /// Files and directories for `@` in the input box, walking the session folder (`.git` and entries matched by `.gitignore` files skipped). Only the first `limit`.
     public static let fsSearch = CoveMethod<FsSearchParams, FsSearchResult>(name: "_cove/fs/search")
