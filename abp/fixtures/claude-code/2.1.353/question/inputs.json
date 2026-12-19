@@ -1,15 +1,15 @@
 {
   "actions": [
     {
-      "at_ms": 2264,
-      "session": "01a28c1e-a302-7665-8a55-e8eebfdc32a2",
+      "at_ms": 3881,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
       "action": "paste",
       "text": "Use your AskUserQuestion tool to ask me one question: which color do I prefer, with the options Red and Blue. Then reply with my answer only.",
       "bytes": "G1syMDB+VXNlIHlvdXIgQXNrVXNlclF1ZXN0aW9uIHRvb2wgdG8gYXNrIG1lIG9uZSBxdWVzdGlvbjogd2hpY2ggY29sb3IgZG8gSSBwcmVmZXIsIHdpdGggdGhlIG9wdGlvbnMgUmVkIGFuZCBCbHVlLiBUaGVuIHJlcGx5IHdpdGggbXkgYW5zd2VyIG9ubHkuG1syMDF+"
     },
     {
-      "at_ms": 2287,
-      "session": "01a28c1e-a302-7665-8a55-e8eebfdc32a2",
+      "at_ms": 4068,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
       "action": "keys",
       "keys": [
         "enter"
@@ -17,15 +17,15 @@
       "bytes": "DQ=="
     },
     {
-      "at_ms": 13851,
-      "session": "01a28c1e-a302-7665-8a55-e8eebfdc32a2",
+      "at_ms": 45277,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
       "action": "paste",
       "text": "Use your AskUserQuestion tool to ask me one multiple-choice question where I may pick several: which fruits do I like, with the options Apple, Pear and Plum. Then reply with my answer only.",
       "bytes": "G1syMDB+VXNlIHlvdXIgQXNrVXNlclF1ZXN0aW9uIHRvb2wgdG8gYXNrIG1lIG9uZSBtdWx0aXBsZS1jaG9pY2UgcXVlc3Rpb24gd2hlcmUgSSBtYXkgcGljayBzZXZlcmFsOiB3aGljaCBmcnVpdHMgZG8gSSBsaWtlLCB3aXRoIHRoZSBvcHRpb25zIEFwcGxlLCBQZWFyIGFuZCBQbHVtLiBUaGVuIHJlcGx5IHdpdGggbXkgYW5zd2VyIG9ubHkuG1syMDF+"
     },
     {
-      "at_ms": 13856,
-      "session": "01a28c1e-a302-7665-8a55-e8eebfdc32a2",
+      "at_ms": 45296,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
       "action": "keys",
       "keys": [
         "enter"
@@ -33,15 +33,15 @@
       "bytes": "DQ=="
     },
     {
-      "at_ms": 18381,
-      "session": "01a28c1e-a302-7665-8a55-e8eebfdc32a2",
+      "at_ms": 52644,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
       "action": "paste",
       "text": "Use your AskUserQuestion tool once to ask me two questions together: which color do I prefer (Red or Blue), and which pet do I prefer (Cat or Dog). Then reply with my two answers only.",
       "bytes": "G1syMDB+VXNlIHlvdXIgQXNrVXNlclF1ZXN0aW9uIHRvb2wgb25jZSB0byBhc2sgbWUgdHdvIHF1ZXN0aW9ucyB0b2dldGhlcjogd2hpY2ggY29sb3IgZG8gSSBwcmVmZXIgKFJlZCBvciBCbHVlKSwgYW5kIHdoaWNoIHBldCBkbyBJIHByZWZlciAoQ2F0IG9yIERvZykuIFRoZW4gcmVwbHkgd2l0aCBteSB0d28gYW5zd2VycyBvbmx5LhtbMjAxfg=="
     },
     {
-      "at_ms": 18387,
-      "session": "01a28c1e-a302-7665-8a55-e8eebfdc32a2",
+      "at_ms": 52657,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
       "action": "keys",
       "keys": [
         "enter"
@@ -49,8 +49,24 @@
       "bytes": "DQ=="
     },
     {
-      "at_ms": 23169,
-      "session": "01a28c1e-a302-7665-8a55-e8eebfdc32a2",
+      "at_ms": 58464,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
+      "action": "paste",
+      "text": "Use your AskUserQuestion tool once to ask me two questions together: which season do I prefer (Summer or Winter), and which drink do I prefer (Tea or Coffee). Then reply with exactly the answers you received, one per question.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgQXNrVXNlclF1ZXN0aW9uIHRvb2wgb25jZSB0byBhc2sgbWUgdHdvIHF1ZXN0aW9ucyB0b2dldGhlcjogd2hpY2ggc2Vhc29uIGRvIEkgcHJlZmVyIChTdW1tZXIgb3IgV2ludGVyKSwgYW5kIHdoaWNoIGRyaW5rIGRvIEkgcHJlZmVyIChUZWEgb3IgQ29mZmVlKS4gVGhlbiByZXBseSB3aXRoIGV4YWN0bHkgdGhlIGFuc3dlcnMgeW91IHJlY2VpdmVkLCBvbmUgcGVyIHF1ZXN0aW9uLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 58494,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 64029,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
       "action": "keys",
       "keys": [
         "ctrl+c"
@@ -58,8 +74,8 @@
       "bytes": "Aw=="
     },
     {
-      "at_ms": 23172,
-      "session": "01a28c1e-a302-7665-8a55-e8eebfdc32a2",
+      "at_ms": 64039,
+      "session": "01a28e29-bf5d-75ac-8694-4c0ba4687b75",
       "action": "keys",
       "keys": [
         "ctrl+c"

@@ -89,7 +89,10 @@ import {
 } from "./records.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.1.6";
+export const DECODER_VERSION = "1.1.7";
+
+/** What `ask_question` records for a question skipped with Escape (`A1: User Skipped`). */
+const SKIPPED_ANSWER = "User Skipped";
 
 /** How long a step's tool calls wait for their `PreToolUse` hook (it names the call id). */
 export const HOOK_WAIT_MS = 3_000;
@@ -1298,14 +1301,14 @@ class AgyDecoder implements Decoder {
     );
   }
 
-  /** The answers of `ask_question`: `A1: Blue` (one line per question; free text as written). */
+  /** The answers of `ask_question`: `A1: Blue` (one line per question; free text as written; `User Skipped` for a skipped one). */
   #answered(tool: ToolState, text: string, at: string): void {
     const id = tool.interaction;
     const interaction = id === undefined ? undefined : this.#core.interaction(id);
     if (!interaction || !interactionOpen(interaction.state)) return;
     const answers = (interaction.questions ?? []).flatMap((q, index) => {
       const line = new RegExp(`^A${index + 1}:\\s*(.*)$`, "m").exec(text)?.[1]?.trim();
-      if (line === undefined) return [];
+      if (line === undefined || line === SKIPPED_ANSWER) return [];
       const labels = line.split(/,\s*/);
       const options = labels.flatMap((l) => q.options?.find((o) => o.label === l)?.id ?? []);
       return [options.length === labels.length && options.length > 0 ? { question: q.id, options } : { question: q.id, text: line }];

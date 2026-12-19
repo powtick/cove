@@ -98,7 +98,7 @@ export const echo = defineAgent({
       },
       params: { accepts_reason: true },
     },
-    "interaction.question@1": { requires: ["terminal.write", "input:respond"], params: { multi_select: true, multi_question: true, free_text: true } },
+    "interaction.question@1": { requires: ["terminal.write", "input:respond"], params: { multi_select: true, multi_question: true, free_text: true, skip_questions: true } },
     "interaction.form@1": { requires: ["terminal.write", "input:respond"] },
     "interaction.edit_input@1": { requires: ["hook_hold:PermissionRequest", "input:respond"] },
     "interaction.release@1": { requires: [] },

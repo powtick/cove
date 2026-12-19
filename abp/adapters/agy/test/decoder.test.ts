@@ -377,6 +377,27 @@ describe("tools", () => {
     ]);
   });
 
+  test("a question skipped at the terminal (`User Skipped`) has no answer; skipping all of them answers none", () => {
+    const args = {
+      questions: [
+        { question: "Which season?", options: ["Summer", "Winter"] },
+        { question: "Which drink?", options: ["Tea", "Coffee"] },
+      ],
+    };
+    const asked = (result: string) =>
+      decode(
+        new Log()
+          .user("ask")
+          .hook("PreToolUse", { stepIdx: 2, toolCall: { id: "call_q", name: "ask_question", args } })
+          .step("PLANNER_RESPONSE", { tool_calls: [{ name: "ask_question", args }] })
+          .step("GENERIC", { content: result }).records,
+      ).interactions[0]!;
+    const some = asked("A1: User Skipped\nA2: Tea");
+    expect([some.resolution?.outcome, some.resolution?.answers]).toEqual(["answered", [{ question: "q2", options: ["tea"] }]]);
+    const none = asked("A1: User Skipped\nA2: User Skipped");
+    expect([none.resolution?.outcome, none.resolution?.answers]).toEqual(["cancelled", undefined]);
+  });
+
   test("a plan written for review waits after the turn; [Approved] settles it and the plan is approved", () => {
     const args = { Path: "/path/to/user/.gemini/antigravity-cli/brain/x/plan.md", Content: "# Plan", ArtifactMetadata: { RequestFeedback: true, UserFacing: true } };
     const log = new Log()

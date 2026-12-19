@@ -1,5 +1,5 @@
 id: interaction.question
-version: 1.0.0
+version: 1.1.0
 status: preview
 level: session
 summary: Answer or dismiss an agent's question set from a client.
@@ -27,6 +27,10 @@ params:
     type: boolean
     optional: true
     meaning: An answer may be free text.
+  skip_questions:
+    type: boolean
+    optional: true
+    meaning: "`accept` may leave some questions of a set unanswered, as skipping them at the terminal does."
 
 methods:
   - interaction/respond
@@ -39,7 +43,7 @@ errors:
   stale_request: "`occurrence` is not the current one; nothing is answered."
   interaction_resolving: Another answer is being handed to the agent (retryable).
   already_resolved: The interaction already has a resolution; `data.current` is the one in effect.
-  invalid_params: Accept lacks exactly one answer per question, a choice or text is invalid, a required answer is empty, or decline or cancel includes answers. The state stays unchanged.
+  invalid_params: Accept lacks exactly one answer per question (with `skip_questions`, lacks any answer or answers a question twice), names an unknown question, a choice or text is invalid, a required answer is empty, or decline or cancel includes answers. The state stays unchanged.
   unknown_interaction: No interaction with this id.
   dialog_gone: The matching question or its choices could not be confirmed on screen.
   input_draft: A local write-in is active on the matching picker. No key is sent.
@@ -49,8 +53,9 @@ behavior:
   - The rules of `interaction.permission@1` hold; first answer wins, `occurrence`, correction from the agent's record, the terminal first, no decision taken for the user.
   - When the hold expires and a screen route is available, the new `occurrence` stays answerable from a client. An answer to the previous occurrence gets `stale_request` without sending keys.
   - With `accept` or no action, give one answer per question. A single choice takes at most one option and a required answer cannot be empty. Success gives `answered`.
+  - With `skip_questions`, leave out the questions to skip; the agent receives them unanswered, as when they are skipped at the terminal. At least one answer is needed; skipping every question is `decline`. The resolution's `answers` hold only the answered questions.
   - Use `decline` for `denied` or `cancel` for `cancelled` on the whole set. Omit `answers` in both cases. Even an empty array gives `invalid_params`.
-  - Verify the live picker and choices before pressing Escape once. A mismatch gives `dialog_gone` without a key press. Wait for the picker to close before reporting success.
+  - Dismiss as the terminal does: Escape where it closes the set, or Escape on each remaining question where it skips one at a time. Verify the live picker and choices before each key. A mismatch gives `dialog_gone` without a key press. Wait for the picker to close before reporting success.
   - A question beyond what the parameters declare (several options, several questions, free text) is shown, but answerable only at the terminal; a client answer gets `capability_missing`.
   - A parameter is set to true only once the recorded scenario for it passes.
 
@@ -60,6 +65,7 @@ conformance:
     - one answer per question, options from the question; the answer is typed
     - decline settles the whole question without answers
     - cancel settles the whole question without answers
+    - an answer leaves some questions of a set out only where the card declares skip_questions
     - after the question hook expires a client can still answer the new occurrence on screen
     - a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only
   related:
@@ -74,13 +80,13 @@ scenarios:
 agents:
   claude-code:
     mark: ✅
-    note: "Submit answers through the open PermissionRequest hook or by keys on the verified picker, including multiple choices, several tabs and single-choice write-ins. Both decline and cancel use one Escape on the verified picker even while the hook is held. When the picker closes, any held hook ends with no decision or message."
+    note: "Submit answers through the open PermissionRequest hook or by keys on the verified picker, including multiple choices, several tabs and single-choice write-ins. A skipped question is left out of the hook's answers, or passed with → on screen and checked as `Not answered` on the Submit tab. Both decline and cancel use one Escape on the verified picker even while the hook is held. When the picker closes, any held hook ends with no decision or message."
   codex:
     mark: ⚠️
     note: "0.167.0 has a numbered plan-mode dialog with one choice per question and free text. Escape interrupts the turn, so dismissal gives capability_missing. On 0.177.3 and 0.177.4 an asynchronous question takes a normal prompt. A nested question on 0.177.4 takes a number at the terminal."
   agy:
     mark: ✅
-    note: "Use a choice's number, toggle several choices then → or Enter, or enter free text as `Write-in...`. Dismiss with Escape on a verified picker showing the Skip shortcut."
+    note: "Use a choice's number, toggle several choices then → or Enter, or enter free text as `Write-in...`. Escape skips the question on screen (`esc Skip`); a skipped question gets Escape, and a dismissal gets one Escape per remaining question, each on the verified question."
 
 degradation:
   - With no answer route, questions stay visible with `client` absent from `answerable`. Clients direct the user to the terminal.

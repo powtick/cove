@@ -102,6 +102,7 @@
     "interaction.question@1: one answer per question, options from the question; the answer is typed": "codex does not offer interaction.question@1 on 0.179.0",
     "interaction.question@1: decline settles the whole question without answers": "codex does not offer interaction.question@1 on 0.179.0",
     "interaction.question@1: cancel settles the whole question without answers": "codex does not offer interaction.question@1 on 0.179.0",
+    "interaction.question@1: an answer leaves some questions of a set out only where the card declares skip_questions": "codex does not offer interaction.question@1 on 0.179.0",
     "interaction.question@1: after the question hook expires a client can still answer the new occurrence on screen": "codex does not offer interaction.question@1 on 0.179.0",
     "interaction.question@1: a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only": "codex does not offer interaction.question@1 on 0.179.0",
     "interaction.form@1: form values must fit their fields": "codex does not declare interaction.form@1",

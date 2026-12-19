@@ -1,4 +1,4 @@
-{"type":"terminal_write","session":"01a28c1e-a302-7665-8a55-e8eebfdc32a2","bytes":"G103NTAxOz8H"}
+{"type":"terminal_write","session":"01a28e29-bf5d-75ac-8694-4c0ba4687b75","bytes":"G103NTAxOz8H"}
 {"type":"hook_response","hook_id":"h1","status":200,"headers":{},"body":""}
 {"type":"hook_response","hook_id":"h2","status":200,"headers":{},"body":""}
 {"type":"hook_response","hook_id":"h3","status":200,"headers":{},"body":""}
@@ -16,3 +16,8 @@
 {"type":"hook_response","hook_id":"h15","status":200,"headers":{},"body":""}
 {"type":"hook_response","hook_id":"h16","status":200,"headers":{},"body":""}
 {"type":"hook_response","hook_id":"h17","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h18","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h19","status":200,"headers":{"content-type":"application/json"},"body":"eyJob29rU3BlY2lmaWNPdXRwdXQiOnsiaG9va0V2ZW50TmFtZSI6IlBlcm1pc3Npb25SZXF1ZXN0IiwiZGVjaXNpb24iOnsiYmVoYXZpb3IiOiJhbGxvdyIsInVwZGF0ZWRJbnB1dCI6eyJxdWVzdGlvbnMiOlt7InF1ZXN0aW9uIjoiV2hpY2ggc2Vhc29uIGRvIHlvdSBwcmVmZXI/IiwiaGVhZGVyIjoiU2Vhc29uIiwib3B0aW9ucyI6W3sibGFiZWwiOiJTdW1tZXIiLCJkZXNjcmlwdGlvbiI6IlN1bW1lciJ9LHsibGFiZWwiOiJXaW50ZXIiLCJkZXNjcmlwdGlvbiI6IldpbnRlciJ9XSwibXVsdGlTZWxlY3QiOmZhbHNlfSx7InF1ZXN0aW9uIjoiV2hpY2ggZHJpbmsgZG8geW91IHByZWZlcj8iLCJoZWFkZXIiOiJEcmluayIsIm9wdGlvbnMiOlt7ImxhYmVsIjoiVGVhIiwiZGVzY3JpcHRpb24iOiJUZWEifSx7ImxhYmVsIjoiQ29mZmVlIiwiZGVzY3JpcHRpb24iOiJDb2ZmZWUifV0sIm11bHRpU2VsZWN0IjpmYWxzZX1dLCJhbnN3ZXJzIjp7IldoaWNoIGRyaW5rIGRvIHlvdSBwcmVmZXI/IjoiVGVhIn19fX19"}
+{"type":"hook_response","hook_id":"h20","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h21","status":200,"headers":{},"body":""}
+{"type":"hook_response","hook_id":"h22","status":200,"headers":{},"body":""}

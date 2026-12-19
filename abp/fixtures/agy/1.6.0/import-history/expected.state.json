@@ -551,7 +551,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.6",
+        "decoder_version": "1.1.7",
         "channel": "transcript",
         "records": [
           10
@@ -575,7 +575,7 @@
       },
       "source": {
         "decoder": "agy/terminal",
-        "decoder_version": "1.1.6",
+        "decoder_version": "1.1.7",
         "channel": "transcript",
         "records": [
           15

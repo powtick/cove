@@ -5394,7 +5394,12 @@ export class BridgeEngine {
   // ------------------------------------------------------------------ answering interactions
 
   /** Checks an answer against the interaction (7.2); throws `invalid_params` or `persist_not_confirmed`. */
-  #validateAnswer(interaction: Interaction, params: CommandParams<"interaction/respond">): void {
+  /**
+   * A question set takes one answer per question; with `skip_questions` the
+   * answers may leave some questions out (skipped), but never all of them:
+   * skipping every question is `decline`.
+   */
+  #validateAnswer(s: S, interaction: Interaction, params: CommandParams<"interaction/respond">): void {
     const kind = interaction.kind;
     if (kind === "question") {
       if (params.action === "decline" || params.action === "cancel") {
@@ -5403,10 +5408,14 @@ export class BridgeEngine {
       }
       const questions = interaction.questions ?? [];
       const answers = params.answers ?? [];
-      if (answers.length !== questions.length || new Set(answers.map((a) => a.question)).size !== answers.length) throw invalidParams("answer every question exactly once");
+      const skip = (s.tl.session.capabilities["interaction.question@1"] as AnswerParams | undefined)?.skip_questions === true;
+      if (new Set(answers.map((a) => a.question)).size !== answers.length) throw invalidParams("answer each question at most once");
+      const unknown = answers.find((a) => !questions.some((q) => q.id === a.question));
+      if (unknown) throw invalidParams(`no question ${unknown.question}`);
+      if (skip ? answers.length === 0 : answers.length !== questions.length) throw invalidParams(skip ? "answer at least one question; decline skips them all" : "answer every question exactly once");
       for (const q of questions) {
         const a = answers.find((x) => x.question === q.id);
-        if (!a) throw invalidParams(`no answer to ${q.id}`);
+        if (!a) continue;
         const chosen = a.options ?? [];
         if (chosen.some((o) => !(q.options ?? []).some((opt) => opt.id === o))) throw invalidParams(`unknown option for ${q.id}`);
         if (q.mode === "single" && chosen.length > 1) throw invalidParams(`${q.id} takes one option`);
@@ -5464,7 +5473,7 @@ export class BridgeEngine {
     if (!interactionOpen(interaction.state)) throw abpError("already_resolved", "already settled", { current: (interaction.resolution ?? { outcome: "cancelled" }) as unknown as JsonValue });
     if (params.occurrence !== interaction.occurrence) throw abpError("stale_request", "the interaction was shown again since");
     if (!interaction.answerable.includes("client")) throw abpError("capability_missing", "this interaction can only be answered in the terminal");
-    if (edited === undefined) this.#validateAnswer(interaction, params);
+    if (edited === undefined) this.#validateAnswer(s, interaction, params);
     this.#checkExt(params.ext);
     const factory = s.facet.input.respond;
     if (!factory) throw abpError("capability_missing", "the agent cannot be answered here");

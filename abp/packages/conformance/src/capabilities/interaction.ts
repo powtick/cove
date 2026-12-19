@@ -4,7 +4,7 @@
  * plan approvals and other dialogs answered by keys on the screen.
  */
 import { defineAgent } from "@agent-bridge/adapter";
-import type { CommandParams, Interaction, Resolution } from "@agent-bridge/protocol";
+import type { AnswerParams, CommandParams, Interaction, Resolution } from "@agent-bridge/protocol";
 
 import type { Answer, World, WorldClient } from "../world.js";
 import { type CapabilityCase, check, define, equal } from "./case.js";
@@ -257,6 +257,52 @@ export const interactionCases: CapabilityCase[] = [
       },
     }),
   ),
+
+  define({
+    card: "interaction.question@1",
+    title: "an answer leaves some questions of a set out only where the card declares skip_questions",
+    needs: ["deliver", "question"],
+    applies: (script) => {
+      const params = (script.agent.capabilities?.["interaction.question@1"]?.params ?? {}) as AnswerParams;
+      if (params.multi_question !== true) return `${script.agent.id} asks one question at a time`;
+      // Skipping on screen walks the agent's own picker question by question; the adapter's tests check those keys against its recordings.
+      if (params.skip_questions === true && script.takeAnswer !== undefined && script.agent.forms.terminal?.sources.hooks?.holdBudgetMs === undefined) {
+        return `${script.agent.id} skips questions by keys on its picker, checked in its own tests`;
+      }
+      return undefined;
+    },
+    run: async (ctx) => {
+      const { script } = ctx;
+      const declared = script.agent.capabilities!["interaction.question@1"]!;
+      const ask = async (world: World) => {
+        const session = await script.start(world);
+        const phone = await world.connect("phone");
+        await phone.subscribe(session);
+        await script.deliver!(world, session, "ask me");
+        const interaction = await script.question!(world, session, "q-two", { count: 2 });
+        const card = find(world, "phone", session, interaction)!;
+        equal([card.state, card.answerable.includes("client")], ["pending", true], "two questions, answerable from a client");
+        return { session, phone, interaction, card, target: { session, interaction, occurrence: card.occurrence } };
+      };
+      // The same agent without the parameter: every question needs an answer.
+      const strict = defineAgent({ ...script.agent, capabilities: { ...script.agent.capabilities, "interaction.question@1": { ...declared, params: { ...declared.params, skip_questions: false } } } });
+      const other = await ask(ctx.world.another({ adapters: [strict] }));
+      equal(await other.phone.fails("interaction/respond", { ...other.target, answers: answersFor(other.card).slice(1) }), "invalid_params", "a partial answer without skip_questions");
+      if ((declared.params as AnswerParams | undefined)?.skip_questions !== true) return;
+
+      const { world } = ctx;
+      const { session, phone, interaction, card, target } = await ask(world);
+      const [first, second] = answersFor(card);
+      equal(await phone.fails("interaction/respond", { ...target, answers: [] }), "invalid_params", "skipping every question is decline");
+      equal(await phone.fails("interaction/respond", { ...target, answers: [second!, second!] }), "invalid_params", "one answer per question");
+      equal(await phone.fails("interaction/respond", { ...target, answers: [{ ...first!, question: "no-such-question" }] }), "invalid_params", "an unknown question");
+      equal(find(world, "phone", session, interaction), card, "invalid responses leave the question unchanged");
+      const reply = await answerThenTake(script, world, phone, session, interaction, { ...target, answers: [second!] });
+      check(reply.ok, `the second question answered, the first skipped: ${JSON.stringify(reply)}`);
+      const { resolution } = reply.value as { resolution: Resolution };
+      equal([resolution.outcome, resolution.answers], ["answered", [second]], "resolution");
+    },
+  }),
 
   define({
     card: "interaction.question@1",
