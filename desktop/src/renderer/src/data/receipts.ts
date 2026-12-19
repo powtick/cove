@@ -58,7 +58,8 @@ function questionWhat(i: Interaction, r: Resolution): Receipt["what"] {
     const a = r.answers?.find((x) => x.question === q.id);
     const labels = (a?.options ?? []).map((id) => q.options?.find((o) => o.id === id)?.label ?? id);
     const answer = [...labels, ...(a?.text?.trim() ? [a.text.trim()] : [])].join(", ");
-    return { id: q.id, question: q.text, ...(answer ? { answer } : {}), ...(answer && q.secret ? { secret: true } : {}) };
+    // A secret answer is never written back into the conversation.
+    return { id: q.id, question: q.text, ...(answer ? { answer: q.secret ? "••••" : answer } : {}) };
   });
   return rows.some((row) => row.answer !== undefined) ? { kind: "questions", rows } : { kind: "notAnswered" };
 }

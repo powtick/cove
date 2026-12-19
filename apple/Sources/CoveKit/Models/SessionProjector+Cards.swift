@@ -231,7 +231,9 @@ extension SessionProjector {
             let labels = (answer.options ?? []).map { id in
                 question.options?.first(where: { $0.id == id })?.label ?? id
             }
-            let text = answer.text.flatMap { $0.isEmpty ? nil : $0 }
+            let text = answer.text.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap {
+                $0.isEmpty ? nil : $0
+            }
             let parts = labels + (text.map { [$0] } ?? [])
             guard !parts.isEmpty else { return .init(question: question.text, answer: nil) }
             // A secret answer is never written back into the conversation.

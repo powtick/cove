@@ -285,7 +285,7 @@ function ReceiptLine({ session, receipt }: { session: Session; receipt: Receipt 
   return (
     <div className="flex items-start gap-1 text-caption text-text3" data-receipt={receipt.id}>
       {/* The mark stays centred on the first line, above any question rows. */}
-      <span className="flex h-lh shrink-0 items-center">
+      <span className="caption-line flex shrink-0 items-center">
         <Icon icon={Check} className="size-icon-sm" />
       </span>
       <div className="flex min-w-0 flex-col gap-tight">
@@ -300,11 +300,11 @@ function ReceiptLine({ session, receipt }: { session: Session; receipt: Receipt 
         </span>
         {receipt.what.kind === "questions" &&
           receipt.what.rows.map((row) => (
-            // Each question, then what was answered; a skipped one reads “Not answered”, a secret one never shows.
+            // Each question, then what was answered; a skipped one reads “Not answered”.
             <span key={row.id} className="min-w-0 break-words select-text" data-receipt-question="">
               {row.question}
               {"  "}
-              <span className="text-text2">{row.answer === undefined ? t("card.notAnswered") : row.secret ? "••••" : row.answer}</span>
+              <span className="text-text2">{row.answer ?? t("card.notAnswered")}</span>
             </span>
           ))}
       </div>

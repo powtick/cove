@@ -114,6 +114,7 @@ struct ChatTurnView: View {
                                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                                     Text(questionAnswerText(row))
                                         .fixedSize(horizontal: false, vertical: true)
+                                        .textSelection(.enabled)
                                 }
                             }
                         }

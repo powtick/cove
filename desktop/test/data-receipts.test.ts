@@ -100,13 +100,22 @@ describe("a card answered leaves its receipt in the turn it came in (components 
     await h.answer(S.question, card, { kind: "question", action: "accept", answers: [{ question: first.id, options: [option.id] }] });
     const rest = (card.questions ?? []).slice(1).map((x) => ({ id: x.id, question: x.text }));
     expect(receipts(h.view()).map((r) => r.what)).toEqual([{ kind: "questions", rows: [{ id: first.id, question: first.text, answer: option.label }, ...rest] }]);
-    // A secret answer is listed as answered, never shown.
-    const answered = settled(snap, { outcome: "answered", by: { route: "client" }, answers: [{ question: first.id, text: "s3cr3t" }] });
-    const secret = {
-      ...answered,
-      interactions: answered.interactions.map((i) => (i.id === card.id ? { ...i, questions: (i.questions ?? []).map((x, k) => (k === 0 ? { ...x, secret: true } : x)) } : i)),
-    };
-    expect(receipts(h.view(secret))[0]?.what).toEqual({ kind: "questions", rows: [{ id: first.id, question: first.text, answer: "s3cr3t", secret: true }, ...rest] });
+    // Two questions, the second skipped: it is listed without an answer. A secret answer is masked.
+    type Questions = NonNullable<Interaction["questions"]>;
+    const withQuestions = (s: SessionSnapshot, edit: (qs: Questions) => Questions): SessionSnapshot => ({
+      ...s,
+      interactions: s.interactions.map((i) => (i.id === card.id ? { ...i, questions: edit(i.questions ?? []) } : i)),
+    });
+    const partial = withQuestions(settled(snap, { outcome: "answered", by: { route: "client" }, answers: [{ question: first.id, options: [option.id] }] }), (qs) =>
+      qs.flatMap((q, k) => (k === 0 ? [q, { ...q, id: "q-second", text: "And the second?" }] : [q])),
+    );
+    expect(receipts(h.view(partial))[0]?.what).toEqual({
+      kind: "questions",
+      rows: [{ id: first.id, question: first.text, answer: option.label }, { id: "q-second", question: "And the second?" }, ...rest],
+    });
+    const secret = withQuestions(settled(snap, { outcome: "answered", by: { route: "client" }, answers: [{ question: first.id, text: "s3cr3t" }] }), (qs) => qs.map((q) => ({ ...q, secret: true })));
+    expect(receipts(h.view(secret))[0]?.what).toEqual({ kind: "questions", rows: [{ id: first.id, question: first.text, answer: "••••" }, ...rest] });
+    expect(receipts(h.view(settled(snap, { outcome: "answered", by: { route: "client" }, answers: [] })))[0]?.what).toEqual({ kind: "notAnswered" });
 
     const plan = await h.open(S.plan);
     if (!plan.card) throw new Error("no plan");

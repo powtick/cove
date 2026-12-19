@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, CircleHelp, FileText, Folder, Shield, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { QuestionReplyAnswer } from "../data/session-actions";
+import { hasAnswer, type QuestionDraft, questionReply, skipOf } from "../data/question-reply";
 import { useT } from "../i18n";
 import type { Session } from "../shared";
 import { useStore } from "../store";
@@ -12,18 +12,9 @@ import { Button, type Done, HeadButton, Row, rowKeys, Shell, useFocusOnAppear, W
 // ---------------------------------------------------------------------------------------------
 // Questions
 
-interface Answer {
-  picked: number[];
-  /** What was written in the last row; it is the answer when there is one. */
-  text: string;
-  skipped: boolean;
-}
+/** A question's draft; what was written in the last row is the answer when there is one. */
+type Answer = QuestionDraft;
 const UNANSWERED: Answer = { picked: [], text: "", skipped: false };
-const hasAnswer = (a: Answer) => a.picked.length > 0 || a.text.trim() !== "";
-
-/** “Skip”: × on a lone question; on one of several, leaving it out where the agent takes that (`card.skip`). */
-const skipOf = (card: Extract<Card, { kind: "question" }>, dismiss: () => void, leaveOut: () => void): (() => void) | undefined =>
-  card.questions.length === 1 ? dismiss : card.skip === true ? leaveOut : undefined;
 
 /**
  * One question at a time. A single choice picks and moves on (on the last question it submits; a
@@ -46,24 +37,11 @@ export function QuestionCard({ card, done }: { card: Extract<Card, { kind: "ques
   const last = index === questions.length - 1;
   const writable = q.free === true || q.options.length === 0;
 
-  const buildAnswers = (all: Answer[]): QuestionReplyAnswer[] =>
-    all.flatMap((ans, idx) => {
-      const item = questions[idx];
-      if (!item?.id || ans.skipped || !hasAnswer(ans)) return [];
-      const trimmed = ans.text.trim();
-      const optionIds = ans.picked.map((k) => item.options[k]?.id).filter((id): id is string => typeof id === "string");
-      return [{ question: item.id, ...(optionIds.length > 0 ? { options: optionIds } : {}), ...(trimmed ? { text: trimmed } : {}) }];
-    });
   const finish = (all: Answer[]) => {
-    const answered = all.filter((x) => !x.skipped && hasAnswer(x)).length;
+    const { reply, answered } = questionReply(questions, all);
     const skipped = questions.length - answered;
     const what = answered === 0 ? t("detail.skippedAll") : skipped > 0 ? t("detail.answeredSkipped", { n: answered, k: skipped }) : t("detail.answeredMany", { n: answered });
-    const abpAnswers = buildAnswers(all);
-    done(answered === 0 ? "skip" : "answers", what, "running", undefined, {
-      kind: "question",
-      action: answered === 0 ? "decline" : "accept",
-      ...(abpAnswers.length > 0 ? { answers: abpAnswers } : {}),
-    });
+    done(answered === 0 ? "skip" : "answers", what, "running", undefined, reply);
   };
   const go = (to: number) => {
     setIndex(to);
