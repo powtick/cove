@@ -6171,6 +6171,26 @@
         }
       }
     },
+    "Goal: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标：%@"
+          }
+        }
+      }
+    },
+    "Cleared the goal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已清除目标"
+          }
+        }
+      }
+    },
     "Expand steps": {
       "localizations": {
         "zh-Hans": {

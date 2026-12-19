@@ -19,10 +19,6 @@ extension ChatTimelineView {
         model.header.isCached || model.visibleComposerBlock != nil
     }
 
-    var canFork: Bool {
-        model.header.capabilities.canFork && model.canPreviewHistory
-    }
-
     /// Between two steps of a running turn whose latest item sits in a process group, that group's line says what
     /// happens now (components §6 “Process group”): a Working row under it would come and go with every step.
     func betweenSteps(in turn: TimelineTurn) -> String? {
@@ -47,7 +43,7 @@ extension ChatTimelineView {
     }
 
     func forkAction(_ turnID: String) -> (() -> Void)? {
-        guard canFork else { return nil }
+        guard model.canFork(at: turnID) else { return nil }
         return { Task { await model.previewFork(at: turnID) } }
     }
 

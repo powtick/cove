@@ -523,8 +523,10 @@ private actor EventBridge {
 
 extension SessionMockServer {
     /// One prompt per finished turn, with real tail and history boundaries.
-    func showConversation(turns count: Int, epoch: Int = 1) {
+    func showConversation(turns count: Int, epoch: Int = 1, atTurn: Bool? = nil, archived: Bool = false) {
         var snapshot = makeSampleSnapshot()
+        if let atTurn { snapshot.session.capabilities["session.fork@1"] = ["at_turn": .bool(atTurn)] }
+        if archived { snapshot.session.archivedAt = snapshot.session.createdAt }
         snapshot.session.state.activity = .idle
         snapshot.session.state.waitingOn = nil
         snapshot.cursor = Cursor(epoch: epoch, seq: count * 2)

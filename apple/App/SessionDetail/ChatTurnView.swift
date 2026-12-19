@@ -155,7 +155,7 @@ struct ChatTurnView: View {
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
 
-            if !live {
+            if !live && !turn.isCommand {
                 let markdown = turn.replyMarkdown
                 // Rewind and fork start from your message, so they come with turns that have its bubble.
                 let rewind = startsWithBubble ? onRewind : nil
@@ -409,6 +409,7 @@ struct ChatTurnView: View {
             switch kind {
             case "compact": String(localized: "Compacted the context")
             case "clear": String(localized: "Cleared the context")
+            case "goal": text.isEmpty ? String(localized: "Cleared the goal") : String(localized: "Goal: \(text)")
             default: text.isEmpty ? kind : text
             }
         return HStack(spacing: CoveTheme.Space.s1) {

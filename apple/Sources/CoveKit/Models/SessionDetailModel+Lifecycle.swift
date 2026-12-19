@@ -188,8 +188,9 @@ extension SessionDetailModel {
         unknownRequest = nil
     }
 
-    public var canPreviewHistory: Bool {
-        activePreview == nil && !historyActionPending && !header.isCached && visibleComposerBlock == nil
+    private var canPreviewHistory: Bool {
+        activePreview == nil && !historyActionPending && !header.isCached && !header.isArchived
+            && visibleComposerBlock == nil
     }
 
     /// Pending local messages live outside `turns`. ABP's inclusive target is the next confirmed turn.
@@ -253,9 +254,14 @@ extension SessionDetailModel {
         }
     }
 
+    public func canFork(at turnID: String) -> Bool {
+        guard canPreviewHistory, header.capabilities.canFork else { return false }
+        return turns.last?.id == turnID || (header.capabilities.canForkEarlier && turns.contains { $0.id == turnID })
+    }
+
     /// Previews forking a new session from `turnID` (`session/fork { preview: true }`).
     public func previewFork(at turnID: String) async {
-        guard canPreviewHistory else { return }
+        guard canFork(at: turnID) else { return }
         historyActionPending = true
         defer { historyActionPending = false }
         failure = nil

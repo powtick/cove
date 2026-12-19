@@ -612,6 +612,8 @@
   "Cleared steps": { "from": "steps.cleared" },
   "Compacted the context": { "from": "slash.compact" },
   "Cleared the context": { "from": "slash.clear" },
+  "Goal: %@": { "from": "slash.goal", "args": ["text"] },
+  "Cleared the goal": { "from": "slash.goalCleared" },
   "Expand steps": { "from": "steps.expand" },
   "Collapse steps": { "from": "steps.collapse" },
   "In progress": { "from": "steps.status.in_progress" },

@@ -6,6 +6,63 @@ import Testing
 
 @Suite("Session Detail Model & Workspace Actions")
 struct SessionDetailModelTests {
+    @Test(arguments: [nil, false, true] as [Bool?], [false, true])
+    @MainActor func forkRespectsArchiveAndAtTurn(_ atTurn: Bool?, _ archived: Bool) async {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 3, atTurn: atTurn, archived: archived)
+        let detail = h.detail
+        await detail.subscribe()
+        #expect(detail.header.isArchived == archived)
+        await detail.previewFork(at: "t-1")
+        #expect((detail.activePreview != nil) == (!archived && atTurn == true))
+        detail.activePreview = nil
+        await detail.previewFork(at: "t-3")
+        #expect((detail.activePreview != nil) == !archived)
+        let requests = await h.server.receivedMethods.filter { $0 == "session/fork" }
+        #expect(requests.count == (archived ? 0 : atTurn == true ? 2 : 1))
+        await h.client.disconnect()
+    }
+
+    @Test func ownCommandsProduceSingleLinesAndOtherMessagesKeepTheirBubbles() async throws {
+        var snapshot = await SessionMockServer().makeSampleSnapshot()
+        snapshot.interactions = []
+        func project(_ message: ItemBody.UserMessage, followedBy extra: ItemBody? = nil) throws -> TimelineTurn {
+            var item = snapshot.items[0]
+            item.body = .userMessage(message)
+            snapshot.items = [item]
+            if let extra {
+                item.id = "result"
+                item.pos += 1
+                item.body = extra
+                snapshot.items.append(item)
+            }
+            let detail = SessionProjector.project(
+                domainID: "d", sessionID: snapshot.session.id, snapshot: snapshot, coveSession: nil,
+                status: nil, streamedTexts: [:], deviceName: "Mac", deviceOnline: true, domainReachable: true)
+            return try #require(detail.turns.first)
+        }
+        let ts = snapshot.items[0].createdAt.rawValue
+        for (command, kind, text) in [
+            ("/compact keep tests", "compact", ""), ("/clear", "clear", ""),
+            (" /goal   fix tests ", "goal", "fix tests"), ("/goal", "goal", ""),
+        ] {
+            let turn = try project(
+                .init(text: command, origin: .client),
+                followedBy: kind == "compact" ? .compaction(.init(trigger: .manual)) : nil)
+            #expect(turn.isCommand)
+            #expect(!turn.hasUserMessage)
+            #expect(turn.items == [.slashBanner(id: "u-1", kind: kind, text: text, timestampISO: ts)])
+        }
+        for message in [
+            ItemBody.UserMessage(text: "/review", origin: .client), .init(text: "/goals", origin: .client),
+            .init(text: "/clear", origin: .agent), .init(text: "/clear", delivery: .steer, origin: .client),
+        ] {
+            let turn = try project(message)
+            #expect(turn.hasUserMessage)
+            #expect(!turn.isCommand)
+        }
+    }
+
     @Test(arguments: [3, 47, 1003])
     @MainActor func firstForkSubscriptionCoversTheCopiedTurns(_ kept: Int) async throws {
         let h = await DetailHarness.connected(subscribe: false)

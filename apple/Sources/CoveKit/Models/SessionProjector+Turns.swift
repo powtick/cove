@@ -156,6 +156,8 @@ extension SessionProjector {
             if case .userMessage = projected {
                 hasUserMessage = true
             }
+            // A command and the compaction or boundary it produced share one line.
+            if let command = projected?.command, command == projectedItems.first?.command { continue }
             appendItem(
                 projected, backgroundID: backgroundCalls[item.id], creations: creationsByItem[item.id],
                 to: &projectedItems)
@@ -216,6 +218,22 @@ extension SessionProjector {
         }
     }
 
+    private static func commandLine(
+        _ message: ItemBody.UserMessage, origin: TimelineMessageOrigin, item: Item
+    ) -> TimelineItem? {
+        switch origin {
+        case .you, .terminal: break
+        default: return nil
+        }
+        guard message.delivery != .steer,
+            let input = SlashInput(message.text.trimmingCharacters(in: .whitespacesAndNewlines)),
+            let command = TimelineCommand(rawValue: input.name)
+        else { return nil }
+        return .slashBanner(
+            id: item.id, kind: command.rawValue, text: command == .goal ? input.args ?? "" : "",
+            timestampISO: item.createdAt.rawValue)
+    }
+
     static func projectItem(
         _ item: Item,
         streamed: StreamedText?,
@@ -241,6 +259,7 @@ extension SessionProjector {
                 deviceNames: deviceNames,
                 localDeviceID: localDeviceID
             )
+            if let command = commandLine(message, origin: origin, item: item) { return command }
             let attachments = (message.attachments ?? []).enumerated().map { idx, att in
                 TimelineAttachment(
                     id: "\(item.id)-att-\(idx)",
