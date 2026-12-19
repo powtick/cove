@@ -242,6 +242,7 @@ struct CopyButton: View {
     let text: String
     @Binding var copied: Bool
     var showsTitle = false
+    var label: LocalizedStringKey = "Copy"
 
     var body: some View {
         Button {
@@ -262,7 +263,7 @@ struct CopyButton: View {
             .frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
         }
         .buttonStyle(.coveInsetPill)
-        .accessibilityLabel("Copy")
+        .accessibilityLabel(label)
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(CoveTheme.Delay.copied))

@@ -36,11 +36,6 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - Pointing at the sidebar's or the right panel's edge darkens that edge's line instead of drawing a
   second line beside it.
 
-### Removed
-
-- On iPhone and iPad, the Copy Reply button under each finished turn. Hold a reply for Copy, or
-  Select Text to select across its paragraphs.
-
 ## [0.1.10] - 2026-12-19
 
 ### Added

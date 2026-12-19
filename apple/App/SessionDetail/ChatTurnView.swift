@@ -28,6 +28,7 @@ struct ChatTurnView: View {
     var onReopenAsync: ((String) -> Void)?
 
     @State private var stepCache = StepCache()
+    @State private var replyCopied = false
 
     /// Expanding steps, scrolling and adjusting the composer leave the underlying turn unchanged.
     @MainActor private final class StepCache {
@@ -161,6 +162,12 @@ struct ChatTurnView: View {
                 Text("Couldn't confirm the interruption")
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text3)
+            }
+
+            if !live, !reply.markdown.isEmpty {
+                CopyButton(text: reply.markdown, copied: $replyCopied, label: "Copy reply")
+                    // Align the icon with the reply’s left edge while keeping its full hit area.
+                    .padding(.leading, -CoveTheme.Space.s1Half)
             }
         }
     }
@@ -450,31 +457,6 @@ struct ChatTurnView: View {
         let clock = TimeFormatter.clockTime(iso: receipt.timestampISO)
         if !clock.isEmpty { line += AttributedString(" ·\u{a0}" + clock) }
         return line
-    }
-}
-
-/// The last line while a turn runs (components §6“Working”): what it is doing and the time, with a highlight sweeping
-/// over the words (still, in `text2`, with Reduce Motion).
-struct WorkingStatusRow: View {
-    let detail: String?
-    let sinceISO: String?
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            HStack(spacing: CoveTheme.Space.s1) {
-                Text(detail.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Working"))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if let sinceISO, !sinceISO.isEmpty {
-                    Text(TimeFormatter.runTimer(sinceISO: sinceISO, now: context.date))
-                        .monospacedDigit()
-                        .fixedSize()
-                }
-            }
-            .font(CoveTheme.Typography.body)
-            .coveShimmer()
-            .frame(minHeight: CoveTheme.Size.hit, alignment: .leading)
-        }
     }
 }
 
