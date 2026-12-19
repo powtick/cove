@@ -607,6 +607,8 @@
   "%lld / %lld done": { "from": "steps.doneCount", "args": ["done", "total"] },
   "Step %lld / %lld": { "from": "steps.stepOf", "args": ["current", "total"] },
   "Cleared steps": { "from": "steps.cleared" },
+  "Compacted the context": { "from": "slash.compact" },
+  "Cleared the context": { "from": "slash.clear" },
   "Expand steps": { "from": "steps.expand" },
   "Collapse steps": { "from": "steps.collapse" },
   "In progress": { "from": "steps.status.in_progress" },

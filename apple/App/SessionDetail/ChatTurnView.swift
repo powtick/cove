@@ -8,7 +8,7 @@ struct ChatTurnView: View {
     /// Set while this running turn sits between two steps of its last process group: its line says so instead of the
     /// Working row (`ProcessGroupRow.betweenSteps`).
     var betweenSteps: String?
-    /// Rewind and fork as the long-press menu offers them right now (nil when not offered).
+    /// Rewind and fork as the row under the finished turn offers them right now (nil when not offered).
     let onRewind: (() -> Void)?
     let onFork: (() -> Void)?
     @Binding var expandedTurns: Set<String>
@@ -157,10 +157,11 @@ struct ChatTurnView: View {
 
             if !live {
                 let markdown = turn.replyMarkdown
-                if !markdown.isEmpty {
-                    CopyButton(text: markdown, copied: $replyCopied, label: "Copy reply")
-                        // Align the icon with the reply’s left edge while keeping its full hit area.
-                        .padding(.leading, -CoveTheme.Space.s1Half)
+                // Rewind and fork start from your message, so they come with turns that have its bubble.
+                let rewind = startsWithBubble ? onRewind : nil
+                let fork = startsWithBubble ? onFork : nil
+                if !markdown.isEmpty || rewind != nil || fork != nil {
+                    TurnActionsRow(markdown: markdown, copied: $replyCopied, onRewind: rewind, onFork: fork)
                 }
             }
         }
@@ -291,14 +292,21 @@ struct ChatTurnView: View {
                     text: text,
                     attachments: attachments,
                     deviceLabel: senderLabel(origin),
-                    clock: clock,
-                    onRewind: onRewind,
-                    onFork: onFork,
                     onOpenAttachment: onOpenAttachment
                 )
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+
+    /// The turn opens with a message drawn as a bubble (`userMessageView`): any origin but another agent's.
+    private var startsWithBubble: Bool {
+        for item in turn.items {
+            guard case .userMessage(_, _, let origin, _, _) = item else { continue }
+            if case .agent = origin { return false }
+            return true
+        }
+        return false
     }
 
     /// Who sent it, when it is not you on this device (components §6).
@@ -393,16 +401,32 @@ struct ChatTurnView: View {
         }
     }
 
+    /// components §6 “The agent's own commands”: the line's words come before its rules (foundations §Truncation):
+    /// whole when they fit, cut in the middle when the line can't hold them, the time never.
     private func slashBannerView(kind: String, text: String, timestampISO: String) -> some View {
         let clock = TimeFormatter.clockTime(iso: timestampISO)
-        let label = text.isEmpty ? kind : text
+        let label =
+            switch kind {
+            case "compact": String(localized: "Compacted the context")
+            case "clear": String(localized: "Cleared the context")
+            default: text.isEmpty ? kind : text
+            }
         return HStack(spacing: CoveTheme.Space.s1) {
-            Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.hairline)
-            Text(clock.isEmpty ? label : "\(label) · \(clock)")
-                .font(CoveTheme.Typography.footnote)
-                .foregroundStyle(CoveTheme.Colors.text3)
-                .lineLimit(1)
-            Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.hairline)
+            Rectangle().fill(CoveTheme.Colors.hair).frame(minWidth: CoveTheme.Space.s2).frame(
+                height: CoveTheme.Size.hairline)
+            HStack(spacing: CoveTheme.Space.tight) {
+                Text(label)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if !clock.isEmpty {
+                    Text(verbatim: "· \(clock)").fixedSize()
+                }
+            }
+            .font(CoveTheme.Typography.footnote)
+            .foregroundStyle(CoveTheme.Colors.text3)
+            .layoutPriority(1)
+            Rectangle().fill(CoveTheme.Colors.hair).frame(minWidth: CoveTheme.Space.s2).frame(
+                height: CoveTheme.Size.hairline)
         }
         .padding(.vertical, CoveTheme.Space.tight)
     }

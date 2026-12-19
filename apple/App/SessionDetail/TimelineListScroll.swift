@@ -74,6 +74,11 @@ final class TimelineListScroll {
     nonisolated static let endID = "timeline-end"
     @ObservationIgnored private(set) var target: Target?
     private(set) var waitingForHistory = false
+    /// The first placement of a pushed page is still settling: the rows are measured as they reach the screen,
+    /// and each measurement can move the end. The list stays out of sight for those frames so the push never
+    /// shows its top or middle first.
+    private(set) var landing = false
+    @ObservationIgnored private var landings = 0
     @ObservationIgnored private var placedTop: CGFloat?
     @ObservationIgnored private var pendingRead: (TimelineViewport, SessionDetailModel, TimelineRows)?
     @ObservationIgnored private var proxy: ScrollViewProxy?
@@ -117,10 +122,27 @@ final class TimelineListScroll {
                 return
             }
         }
-        followEnd(model)
+        land()
+        // Placed in points once the list is there: List can land a jump by ID on an estimate
+        // and finish it frames later, after the push has shown it.
+        targetEnd(model)
+        schedule()
+    }
+
+    private func land() {
+        landing = true
+        landings += 1
+        let current = landings
+        // A placement that never settles still shows the conversation.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.landingLimit) { [weak self] in
+            guard let self, landings == current else { return }
+            landing = false
+        }
     }
 
     func go(to target: Target) {
+        // A pushed page shows a saved line or a notification's receipt only once it is there.
+        if !opened { land() }
         opened = true
         follows = false
         foldTop = 0
@@ -272,6 +294,7 @@ final class TimelineListScroll {
 
     func phaseChanged(to phase: ScrollPhase, model: SessionDetailModel, rows: TimelineRows) {
         if phase == .interacting {
+            landing = false
             opened = true
             interacting = true
             paging = false
@@ -313,10 +336,14 @@ final class TimelineListScroll {
     private func frames(in list: UIScrollView, receiptID: String? = nil) -> [(String, CGRect)] {
         let cells = (list as? UICollectionView)?.visibleCells
         return lines.allObjects.compactMap { line in
-            guard !line.isReceipt || line.id == receiptID, line.window != nil,
-                cells?.contains(where: { line.isDescendant(of: $0) }) ?? line.isDescendant(of: list)
-            else { return nil }
-            return (line.id, line.convert(line.bounds, to: list))
+            guard !line.isReceipt || line.id == receiptID, line.window != nil else { return nil }
+            let cell = cells?.first(where: { line.isDescendant(of: $0) })
+            guard cell != nil || (cells == nil && line.isDescendant(of: list)) else { return nil }
+            var frame = line.convert(line.bounds, to: list)
+            // A row's line is its cell's top. While a row resizes under an animation, its content is
+            // drawn off by part of the change; the cell is where the row really is.
+            if !line.isReceipt, let cell { frame.origin.y = cell.frame.minY }
+            return (line.id, frame)
         }
     }
 
@@ -414,10 +441,21 @@ final class TimelineListScroll {
             placedTop = top
             list.setContentOffset(CGPoint(x: -insets.left, y: top - insets.top), animated: false)
             if target == .end {
-                // Placing the last cell can itself replace estimates with measured heights.
-                // Keep the destination through that geometry change.
-                list.layoutIfNeeded()
-                let placed = TimelineViewport(list)
+                // Placing the last cells replaces their estimates with measured heights, which moves the
+                // end again. Settle it in this pass, so the next frame already shows the end.
+                var placed = TimelineViewport(list)
+                for _ in 0..<Self.settlePasses {
+                    list.layoutIfNeeded()
+                    // List can start its own animated correction toward an old estimate meanwhile.
+                    if list.isScrollAnimating {
+                        list.stopScrollingAndZooming()
+                        list.layoutIfNeeded()
+                    }
+                    placed = TimelineViewport(list)
+                    guard abs(placed.top - placed.maxTop) > 1 else { break }
+                    placedTop = placed.maxTop
+                    list.setContentOffset(CGPoint(x: -insets.left, y: placed.maxTop - insets.top), animated: false)
+                }
                 if abs(placed.top - placed.maxTop) > 1 || list.isScrollAnimating {
                     if placed.maxTop != viewport.maxTop { schedule() }
                     return
@@ -426,5 +464,11 @@ final class TimelineListScroll {
         }
         target = nil
         waitingForHistory = false
+        landing = false
     }
+
+    /// Enough for a screen of rows measured against their estimates, a few at a time.
+    private static let settlePasses = 8
+    /// Seconds a pushed page may keep its conversation out of sight while the first placement settles.
+    private static let landingLimit = 0.5
 }

@@ -10,6 +10,19 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- On iPhone and iPad, a finished turn ends with a row of icons right under the reply: Copy reply,
+  Rewind to Here and Fork from Here. Sent messages no longer have a long-press menu or show their
+  time; hold one to select its text.
+
+### Fixed
+
+- On iPhone, opening or closing steps or thinking no longer makes the conversation and the
+  composer flicker or move the text above.
+- On iPhone, a conversation no longer shows its top or middle for a moment as it opens.
+- On iPhone, lines such as “Compacted the context” are no longer cut short, and use the app's language.
+
 ## [0.1.11] - 2026-12-20
 
 ### Added

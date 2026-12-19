@@ -26,6 +26,7 @@ struct ChatTimelineView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expandedPlanTOCs: Set<String> = []
     @State var scroll = TimelineListScroll()
+    @State var stepReveal = StepReveal()
 
     @ViewBuilder private func turnView(_ turn: TimelineTurn, index: Int) -> some View {
         if !turn.hasUserMessage, let wake = model.background.wake(for: turn.id) {
@@ -169,9 +170,9 @@ struct ChatTimelineView: View {
         let rows = TimelineRows(turns: model.turns, messages: model.sendingMessages)
         ScrollViewReader { proxy in
             timeline(rows)
-                .opacity(scroll.waitingForHistory ? 0 : 1)
-                .accessibilityHidden(scroll.waitingForHistory)
-                .allowsHitTesting(!scroll.waitingForHistory)
+                .opacity(scroll.waitingForHistory || scroll.landing ? 0 : 1)
+                .accessibilityHidden(scroll.waitingForHistory || scroll.landing)
+                .allowsHitTesting(!scroll.waitingForHistory && !scroll.landing)
                 .overlay(alignment: .top) {
                     if scroll.waitingForHistory {
                         LoadingBarsView()
@@ -185,6 +186,7 @@ struct ChatTimelineView: View {
                         scroll.prepareToggle(closing: closing)
                     }
                 )
+                .environment(stepReveal)
                 .onScrollGeometryChange(for: TimelineViewport.self) {
                     TimelineViewport($0)
                 } action: { old, now in
