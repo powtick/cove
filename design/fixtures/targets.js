@@ -8,6 +8,7 @@
  */
 
 import { attentionOf, branchKey, buildTree, connectionOf } from "./attention.js";
+import { displayNameFor, isWindowsPlatform, joinPathFor, parentPathFor, sameNameFor, samePathFor } from "./path-forms.js";
 
 /** @typedef {import("./attention.js").Snapshot} Snapshot */
 /** @typedef {import("./attention.js").Agent} Agent */
@@ -53,8 +54,8 @@ export const HOME = "~";
 const WORDS_A = ["quiet", "amber", "brave", "misty", "swift", "calm", "lucky", "gentle"];
 const WORDS_B = ["otter", "heron", "fox", "pine", "wren", "lynx", "maple", "comet"];
 
-/** @param {string} path */
-const baseName = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+/** @param {Snapshot} snap @param {string} machine */
+const platformOf = (snap, machine) => snap.machines.find((m) => m.id === machine)?.platform;
 
 /** The local branch a remote one checks out as: `origin/feat/x` → `feat/x`. @param {string} branch */
 const localBranch = (branch) => branch.slice(branch.indexOf("/") + 1);
@@ -119,7 +120,8 @@ export function checkoutsOf(snap, project) {
   const own = snap.worktrees.filter((w) => inProject(project, w));
   /** @param {string} branch */
   const running = (branch) => snap.sessions.some((s) => inProject(project, s) && s.branch === branch && attentionOf(s) === "working");
-  const list = own.map((w) => ({ name: w.main ? project.name : baseName(w.path), branch: w.branch, path: w.path, main: !!w.main, running: running(w.branch) }));
+  const platform = platformOf(snap, project.machine);
+  const list = own.map((w) => ({ name: w.main ? project.name : displayNameFor(platform, w.path), branch: w.branch, path: w.path, main: !!w.main, running: running(w.branch) }));
   return [...list.filter((c) => c.main), ...list.filter((c) => !c.main)];
 }
 
@@ -221,10 +223,11 @@ export function isMain(snap, target) {
  */
 export function placeOf(snap, target) {
   const project = projectOf(snap, target);
-  if (target.fresh) return { name: target.fresh.name, path: `${project?.git?.worktrees_dir ?? ""}/${target.fresh.name}` };
+  const platform = platformOf(snap, target.machine);
+  if (target.fresh) return { name: target.fresh.name, path: joinPathFor(platform, project?.git?.worktrees_dir ?? "", target.fresh.name) };
   if (target.branch === "") return { name: target.repo, path: project?.path ?? "" };
   const w = project && snap.worktrees.find((x) => inProject(project, x) && x.branch === target.branch);
-  return { name: !w || w.main ? target.repo : baseName(w.path), path: w?.path ?? "" };
+  return { name: !w || w.main ? target.repo : displayNameFor(platform, w.path), path: w?.path ?? "" };
 }
 
 /**
@@ -242,7 +245,8 @@ export function nameAt(n) {
  * @param {string} name
  */
 function nameTaken(snap, project, name) {
-  return checkoutsOf(snap, project).some((c) => !c.main && c.name === name) || (project.git?.branches.includes(name) ?? false);
+  const platform = platformOf(snap, project.machine);
+  return checkoutsOf(snap, project).some((c) => !c.main && sameNameFor(platform, c.name, name)) || (project.git?.branches.includes(name) ?? false);
 }
 
 /**
@@ -288,7 +292,8 @@ export function freshName(snap, project, n, names = nameAt) {
  * @returns {{ name: "invalid" | "taken" | null, branch: "invalid" | "exists" | "checked_out" | null }}
  */
 export function formCheck(snap, project, fresh) {
-  const name = !WORKTREE_NAME_RE.test(fresh.name) ? "invalid" : checkoutsOf(snap, project).some((c) => !c.main && c.name === fresh.name) ? "taken" : null;
+  const platform = platformOf(snap, project.machine);
+  const name = !WORKTREE_NAME_RE.test(fresh.name) ? "invalid" : checkoutsOf(snap, project).some((c) => !c.main && sameNameFor(platform, c.name, fresh.name)) ? "taken" : null;
   if (fresh.mode === "checkout") {
     const b = branchesOf(snap, project).find((x) => x.name === fresh.branch);
     return { name, branch: !b ? "invalid" : b.in !== null ? "checked_out" : null };
@@ -340,7 +345,7 @@ export function withWorktree(snap, target) {
   const branches = git.branches.includes(target.branch) ? git.branches : [...git.branches, target.branch];
   const remote = git.remote.filter((r) => localBranch(r) !== target.branch);
   const projects = (snap.projects ?? []).map((p) => (p === project ? { ...p, git: { ...git, branches, remote } } : p));
-  const worktree = { ...targetAt(target), path: `${git.worktrees_dir}/${target.fresh.name}` };
+  const worktree = { ...targetAt(target), path: joinPathFor(platformOf(snap, target.machine), git.worktrees_dir, target.fresh.name) };
   return { ...snap, projects, worktrees: [...snap.worktrees, worktree] };
 }
 
@@ -353,13 +358,17 @@ export function withWorktree(snap, target) {
  * @returns {{ path: string, parent: string | null, folders: Folder[] }}
  */
 export function foldersAt(snap, machine, path) {
-  const level = (snap.folders ?? []).find((f) => f.machine === machine && f.path === path);
-  const imported = new Set(projectsOn(snap, machine).map((p) => p.path));
+  const platform = platformOf(snap, machine);
+  const windows = isWindowsPlatform(platform);
+  /** @param {string} a @param {string} b */
+  const equal = (a, b) => (windows ? a.replace(/\//g, "\\").toLowerCase() === b.replace(/\//g, "\\").toLowerCase() : samePathFor(platform, a, b));
+  const level = (snap.folders ?? []).find((f) => f.machine === machine && equal(f.path, path));
+  const imported = projectsOn(snap, machine).map((p) => p.path);
   const folders = (level?.folders ?? []).map((f) => {
-    const at = `${path}/${f.name}`;
-    return { name: f.name, path: at, git: !!f.git, imported: imported.has(at) };
+    const at = joinPathFor(platform, path, f.name);
+    return { name: f.name, path: at, git: !!f.git, imported: imported.some((p) => equal(p, at)) };
   });
-  return { path, parent: path === HOME ? null : path.slice(0, path.lastIndexOf("/")) || HOME, folders };
+  return { path, parent: path === HOME ? null : (parentPathFor(platform, path) ?? HOME), folders };
 }
 
 /**
@@ -372,10 +381,11 @@ export function foldersAt(snap, machine, path) {
  * @returns {{ snap: Snapshot, target: Target }}
  */
 export function importProject(snap, machine, path, git) {
-  const name = baseName(path);
+  const platform = platformOf(snap, machine);
+  const name = displayNameFor(platform, path);
   const identity = { machine, name, path, id: encodeURIComponent(path) };
   /** @type {Project} */
-  const project = git ? { ...identity, git: { worktrees_dir: `${WORKTREE_ROOT}/${name}`, branches: ["main"], remote: [] } } : identity;
+  const project = git ? { ...identity, git: { worktrees_dir: joinPathFor(platform, WORKTREE_ROOT, name), branches: ["main"], remote: [] } } : identity;
   const worktrees = git ? [...snap.worktrees, { ...checkoutTarget(project, "main"), path, main: true }] : snap.worktrees;
   const next = { ...snap, projects: [...(snap.projects ?? []), project], worktrees };
   return { snap: next, target: mainTarget(next, project) };

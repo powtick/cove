@@ -9,24 +9,49 @@ public struct SessionFileLink: Hashable, Sendable {
     public let anchor: String?
     /// Relative folder path from a reply link, eligible for one git suffix lookup if `path` answers `not_found`.
     public let fallbackSuffix: String?
-    public var name: String { (path as NSString).lastPathComponent }
+    public let platform: Device.Platform
+    public var name: String { DevicePath.displayName(path, platform: platform) }
+    public var directory: String { DevicePath.dirname(path, platform: platform) }
 
-    public init(remotePath: String, line: Int? = nil, anchor: String? = nil) {
+    public init(remotePath: String, line: Int? = nil, anchor: String? = nil, platform: Device.Platform = .linux) {
         path = remotePath
         self.line = line.flatMap { $0 > 0 ? $0 : nil }
         self.anchor = anchor
         fallbackSuffix = nil
+        self.platform = platform
     }
 
-    /// The file `link` (from ``FileLinks/codePath(_:)`` or ``FileLinks/hrefPath(_:)``) names, from `base` (a
-    /// document's folder) or the session folder `root`, or `~/` in `home`; nil for none (a heading alone included).
-    public init?(link: String, root: String?, home: String? = nil, base: String? = nil) {
-        guard let target = FileLinks.linkedFile(link, root: root, home: home, base: base), !target.path.isEmpty
+    /// The file `link` (from ``FileLinks/codePath(_:platform:)`` or ``FileLinks/hrefPath(_:platform:)``) names,
+    /// from `base` (a document's folder) or the session folder `root`, or `~/`/`~\` in `home`; nil for none.
+    public init?(
+        link: String,
+        root: String?,
+        home: String? = nil,
+        base: String? = nil,
+        platform: Device.Platform = .linux
+    ) {
+        guard let target = FileLinks.linkedFile(link, root: root, home: home, base: base, platform: platform),
+            !target.path.isEmpty
         else { return nil }
         path = target.path
         line = target.line > 0 ? target.line : nil
         anchor = target.anchor
-        fallbackSuffix = FileLinks.suffixPath(link, base: base)
+        fallbackSuffix = FileLinks.suffixPath(link, base: base, platform: platform)
+        self.platform = platform
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.path == rhs.path && lhs.line == rhs.line && lhs.anchor == rhs.anchor
+            && lhs.fallbackSuffix == rhs.fallbackSuffix
+            && DevicePath.isWindows(lhs.platform) == DevicePath.isWindows(rhs.platform)
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(path)
+        hasher.combine(line)
+        hasher.combine(anchor)
+        hasher.combine(fallbackSuffix)
+        hasher.combine(DevicePath.isWindows(platform))
     }
 
     /// The URL a rewritten reply links a file with: the link as written, carried whole (`cove-file:`).
@@ -82,7 +107,8 @@ extension SessionDetailModel {
     /// the document's folder `base`: read with the session's own file operations, inside the session folder only,
     /// never from the network. A picture comes back as a `data:` URL, a script or style sheet as text; nil for anything else.
     public func relatedFile(_ url: String, base: String, as kind: RelatedFileKind) async -> String? {
-        guard filesOnline, !Task.isCancelled, let path = FileLinks.linkedResource(url, root: fileRoot, base: base),
+        guard filesOnline, !Task.isCancelled,
+            let path = FileLinks.linkedResource(url, root: fileRoot, base: base, platform: devicePlatform),
             let fileTransfer, let ctx = try? await client.fileTransferContext(),
             let download = try? await client.call(
                 CoveOps.fsDownload, FsDownloadParams(session: sessionID, path: path)),
@@ -114,14 +140,27 @@ extension SessionDetailModel {
 
 extension SessionDetailModel {
     /// The file a tool row names (a read's or write's file, a search hit, a diff's file), at its line: as written
-    /// when absolute, else from the session folder. Nil while files are out of reach.
+    /// when absolute, else from the session folder or home. Nil while files are out of reach.
     public func toolFile(_ path: String, line: Int?) -> SessionFileLink? {
         guard filesOnline, !path.isEmpty else { return nil }
-        if path.hasPrefix("/") { return SessionFileLink(remotePath: path, line: line) }
-        guard let target = FileLinks.linkedFile(path, root: fileRoot, home: nil), !target.path.isEmpty else {
+        if DevicePath.isAbsolute(path, platform: devicePlatform) {
+            return SessionFileLink(remotePath: path, line: line, platform: devicePlatform)
+        }
+        guard
+            let target = FileLinks.linkedFile(
+                path, root: fileRoot, home: fileHome, platform: devicePlatform), !target.path.isEmpty
+        else {
             return nil
         }
-        return SessionFileLink(remotePath: target.path, line: line)
+        return SessionFileLink(
+            remotePath: target.path, line: line ?? (target.line > 0 ? target.line : nil), platform: devicePlatform)
+    }
+
+    /// Resolves a tool-row file path, loading the device's home directory first when `path` is home-relative.
+    public func resolveToolFile(_ path: String, line: Int?) async -> SessionFileLink? {
+        guard filesOnline, !path.isEmpty else { return nil }
+        if DevicePath.isHomeRelative(path, platform: devicePlatform) { await loadFileHome() }
+        return toolFile(path, line: line)
     }
 
     public var fileRoot: String? {

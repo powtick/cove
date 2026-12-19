@@ -52,6 +52,7 @@ struct FilePathButton: View {
 /// `onLink` with the link as written: a heading (`#install`) scrolls here, anything else opens from the document's own
 /// folder. Pictures beside it come through `picture` as data; without one (an attachment) they stay links.
 struct FileDocumentView: View {
+    @Environment(\.sessionDevicePlatform) private var devicePlatform
     let text: String
     let anchor: String?
     let onLink: ((String) -> Void)?
@@ -102,7 +103,7 @@ struct FileDocumentView: View {
             skipped = false
             guard let picture else { return }
             var data: [String: String] = [:]
-            let pictures = MarkdownOutline.relativePictures(text)
+            let pictures = MarkdownOutline.relativePictures(text, platform: devicePlatform)
             var remaining = FileFormats.resourceTotalBytes
             var limited = pictures.skipped
             for url in pictures.urls {

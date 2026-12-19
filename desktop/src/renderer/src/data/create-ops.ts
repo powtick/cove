@@ -5,7 +5,7 @@
 
 import type { InputPart } from "@agent-bridge/protocol";
 import { type CoveWorkspace, type OpParams, type OpResult, type Worktree, WorktreeSchema } from "@cove/backend/ops";
-import type { Target } from "../shared";
+import { joinPathFor, parentPathFor, type Target } from "../shared";
 import { call, PAGE_LIMIT } from "./cove";
 import type { HubDataRuntime } from "./hub";
 import { CoveError } from "./link";
@@ -16,18 +16,13 @@ export type CreatePlace = OpParams<"session/create">["place"];
 export type CreateSessionResult = OpResult<"session/create">;
 
 /** Joins a directory `base` and child `name` on a node path. */
-export function joinNodePath(base: string, name: string): string {
-  if (!base || base === "/") return `/${name}`;
-  return `${base.replace(/\/+$/, "")}/${name}`;
+export function joinNodePath(base: string, name: string, platform?: string): string {
+  return joinPathFor(platform, base, name);
 }
 
 /** Returns the parent directory of `path`, or null when already at the root. */
-export function parentNodePath(path: string): string | null {
-  const clean = path.replace(/\/+$/, "");
-  if (!clean || clean === "/") return null;
-  const slash = clean.lastIndexOf("/");
-  if (slash <= 0) return "/";
-  return clean.slice(0, slash);
+export function parentNodePath(path: string, platform?: string): string | null {
+  return parentPathFor(platform, path);
 }
 
 /** The project a place names on a device: by its id where it has one (two may share a name), else by its name. */
@@ -41,7 +36,7 @@ export function workspaceFor(workspaces: Iterable<CoveWorkspace>, device: string
  * by its project, a new worktree with its name and branch (made with the session). Null when the device has no such
  * project or checkout (any more).
  */
-export function placeFor(workspaces: Iterable<CoveWorkspace>, device: string, target: Target): CreatePlace | null {
+export function placeFor(workspaces: Iterable<CoveWorkspace>, device: string, target: Target, platform?: string): CreatePlace | null {
   const ws = workspaceFor(workspaces, device, target);
   if (!ws) return null;
   const { fresh } = target;
@@ -51,7 +46,7 @@ export function placeFor(workspaces: Iterable<CoveWorkspace>, device: string, ta
     return { new_worktree: { workspace: ws.id, name: fresh.name, branch } };
   }
   if (ws.kind !== "git") return { workspace: ws.id };
-  const tree = ws.worktrees.find((wt) => branchName(wt) === target.branch);
+  const tree = ws.worktrees.find((wt) => branchName(wt, platform) === target.branch);
   return tree ? { worktree: tree.id } : null;
 }
 
@@ -80,6 +75,7 @@ export interface BrowseEntry {
 
 export interface BrowsePage {
   readonly path: string;
+  readonly platform?: string | undefined;
   readonly imported?: boolean;
   readonly items: readonly BrowseEntry[];
   readonly next?: string;
@@ -89,6 +85,7 @@ export interface BrowsePage {
 export async function browseFoldersOp(runtime: HubDataRuntime, hubId: string, deviceId: string, options: { path?: string; after?: string; limit?: number } = {}): Promise<BrowsePage> {
   const link = runtime.link(hubId);
   if (!link?.ready) throw new CoveError("not_connected");
+  const platform = runtime.store.getState().domains[hubId]?.data.devices[deviceId]?.platform;
   const res = await call(link, "fs/browse", {
     device: deviceId,
     ...(options.path ? { path: options.path } : {}),
@@ -97,8 +94,9 @@ export async function browseFoldersOp(runtime: HubDataRuntime, hubId: string, de
   });
   return {
     path: res.path,
+    ...(platform === undefined ? {} : { platform }),
     imported: res.workspace !== undefined,
-    items: res.items.map((item) => ({ name: item.name, path: joinNodePath(res.path, item.name), isRepo: item.is_repo, imported: item.workspace !== undefined })),
+    items: res.items.map((item) => ({ name: item.name, path: joinNodePath(res.path, item.name, platform), isRepo: item.is_repo, imported: item.workspace !== undefined })),
     ...(res.next === undefined ? {} : { next: res.next }),
   };
 }
@@ -125,7 +123,7 @@ export interface FolderSource<T> {
 export function hubFolders(runtime: HubDataRuntime, hubId: string, deviceId: string): FolderSource<Target> {
   return {
     browse: (path, after) => browseFoldersOp(runtime, hubId, deviceId, { ...(path ? { path } : {}), ...(after ? { after } : {}) }),
-    add: async (path) => targetOfWorkspace(hubId, await addRepoOp(runtime, hubId, deviceId, path)),
+    add: async (path) => targetOfWorkspace(hubId, await addRepoOp(runtime, hubId, deviceId, path), runtime.store.getState().domains[hubId]?.data.devices[deviceId]?.platform),
   };
 }
 

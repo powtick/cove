@@ -5,6 +5,8 @@
  * file-kinds.json. Only the name and the first line are read: never the rest of the content.
  */
 
+import { isWindowsPlatform } from "./path-forms.js";
+
 /**
  * The languages the source view colors, by id, with the name the language menu shows. Names are the languages'
  * own and are not translated.
@@ -262,12 +264,16 @@ const BINARIES = new Set([
   "dylib",
 ]);
 
-/** @param {string} name */
-const lower = (name) => (name.slice(name.lastIndexOf("/") + 1) || name).toLowerCase();
+/** @param {string} name @param {string} [platform] */
+function lower(name, platform) {
+  const cut = isWindowsPlatform(platform) ? Math.max(name.lastIndexOf("/"), name.lastIndexOf("\\")) : name.lastIndexOf("/");
+  return (name.slice(cut + 1) || name).toLowerCase();
+}
 
-/** The extension without its dot, lowercased; "" for none (a leading dot names a file, not an extension). @param {string} name */
-export function extensionOf(name) {
-  const base = lower(name);
+/** The extension without its dot, lowercased; "" for none (a leading dot names a file, not an extension).
+ * @param {string} name @param {string} [platform] */
+export function extensionOf(name, platform) {
+  const base = lower(name, platform);
   const dot = base.lastIndexOf(".");
   return dot > 0 ? base.slice(dot + 1) : "";
 }
@@ -296,14 +302,15 @@ function fromFirstLine(first) {
  * when none says (plain text).
  * @param {string} name
  * @param {string} [first]
+ * @param {string} [platform]
  * @returns {Language | null}
  */
-export function languageOf(name, first) {
-  const base = lower(name);
+export function languageOf(name, first, platform) {
+  const base = lower(name, platform);
   if (base in NAMES) return NAMES[base] ?? null;
   if (base.startsWith("dockerfile.") || base.endsWith(".dockerfile")) return "dockerfile";
   if (/^\.env\./.test(base)) return "shell";
-  const ext = extensionOf(base);
+  const ext = extensionOf(base, platform);
   if (ext && ext in EXTENSIONS) return EXTENSIONS[ext] ?? null;
   return fromFirstLine(first);
 }
@@ -312,18 +319,18 @@ export function languageOf(name, first) {
  * How a file opens. `binary` comes from the node (a NUL in the first 8 KB) or from a format that is never text;
  * a picture or PDF opens as such whatever the node says.
  * @param {string} name
- * @param {{ first?: string | undefined, binary?: boolean | undefined }} [what]
+ * @param {{ first?: string | undefined, binary?: boolean | undefined, platform?: string | undefined }} [what]
  * @returns {Kind}
  */
 export function fileKind(name, what = {}) {
-  const ext = extensionOf(name);
-  const base = lower(name);
+  const ext = extensionOf(name, what.platform);
+  const base = lower(name, what.platform);
   if (ext === "pdf") return { view: "pdf", language: null };
   if (ext === "svg") return { view: "svg", language: "xml" };
   if (IMAGES.has(ext)) return { view: "image", language: null };
   if (BINARIES.has(ext)) return { view: "binary", language: null };
   if (what.binary) return { view: "binary", language: null };
-  const language = languageOf(name, what.first);
+  const language = languageOf(name, what.first, what.platform);
   if (ext === "csv") return { view: "csv", language: null };
   if (ext === "tsv" || ext === "tab") return { view: "tsv", language: null };
   if (ext === "mmd" || ext === "mermaid") return { view: "mermaid", language: null };
@@ -409,10 +416,11 @@ export const FILE_LIMITS = Object.freeze({
   tableMaxRows: 20_000,
 });
 
-/** Whether “Open” may hand this file to another app (an extensionless file counts as a possible program). @param {string} name */
-export function mayOpen(name) {
+/** Whether “Open” may hand this file to another app (an extensionless file counts as a possible program).
+ * @param {string} name @param {string} [platform] */
+export function mayOpen(name, platform) {
   // A name ending in a slash is a folder (an app bundle is one): never a file to hand over.
   if (/[/\\]$/.test(name)) return false;
-  const ext = extensionOf(name);
+  const ext = extensionOf(name, platform);
   return ext !== "" && !NOT_OPENED.has(ext);
 }

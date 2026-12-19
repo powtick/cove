@@ -45,7 +45,7 @@ function TreeLayer({ session, panel, docked, enlarged, offline }: { session: Ses
         <div className="contents" inert={offline}>
           <div className="flex min-w-0 items-center gap-tight text-small font-semibold text-text">
             <Icon icon={Folder} className="shrink-0 text-text3" />
-            <MiddleText text={nameOf(panel.root)} />
+            <MiddleText text={nameOf(panel.root, panel.platform ?? disk?.platform)} />
           </div>
           <span className="flex-1" />
           <ReadProgress percent={panel.reading} />

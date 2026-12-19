@@ -25,6 +25,7 @@ public enum SessionWorkspaceService {
                 domainID: domain.id,
                 deviceID: device.id,
                 deviceName: device.name,
+                platform: device.platform,
                 online: domain.isReachable && device.nodeOnline && hostConnected,
                 agents: agents
             )
@@ -169,15 +170,15 @@ public enum SessionWorkspaceService {
         deviceID: String,
         path: String? = nil,
         after: String? = nil,
-        limit: Int? = nil
+        limit: Int? = nil,
+        platform: Device.Platform = .linux
     ) async throws -> (currentPath: String, entries: [DirectoryEntryItem], next: String?, workspaceID: String?) {
         let result = try await client.call(
             CoveOps.fsBrowse,
             FsBrowseParams(device: deviceID, path: path, after: after, limit: limit)
         )
-        let base = result.path.hasSuffix("/") ? String(result.path.dropLast()) : result.path
         let entries = result.items.map { item in
-            let full = base.isEmpty ? "/\(item.name)" : "\(base)/\(item.name)"
+            let full = DevicePath.join(result.path, item.name, platform: platform)
             return DirectoryEntryItem(name: item.name, path: full, isGitRepo: item.isRepo, workspaceID: item.workspace)
         }
         return (result.path, entries, result.next, result.workspace)

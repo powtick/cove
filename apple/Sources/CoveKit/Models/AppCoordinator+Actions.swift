@@ -156,11 +156,13 @@ extension AppCoordinator {
         guard let client = client(for: domainID) else {
             throw CoveCallError.notConnected
         }
+        let platform = runtimes[domainID]?.model.devices[deviceID]?.platform ?? .linux
         return try await SessionWorkspaceService.browseDirectories(
             client: client,
             deviceID: deviceID,
             path: path,
-            after: after
+            after: after,
+            platform: platform
         )
     }
 

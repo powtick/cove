@@ -10,7 +10,7 @@ import { type BrowseEntry, type FolderSource, parentNodePath } from "../data/cre
 import { CoveError } from "../data/link";
 import { operationError } from "../data/messages";
 import { useT } from "../i18n";
-import type { Translate } from "../shared";
+import { samePathFor, type Translate } from "../shared";
 import { Button } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
@@ -52,8 +52,9 @@ function Browser<T>({ source, onSelect, onClose }: { source: FolderSource<T>; on
   useLayoutEffect(() => {
     if (list.current && path) list.current.scrollTop = 0;
   }, [path]);
-  const parent = path === home.current ? null : level.parent === undefined ? parentNodePath(path) : level.parent;
-  const index = items.findIndex((entry) => entry.path === selected);
+  const atHome = home.current !== null && samePathFor(level.platform, path, home.current);
+  const parent = atHome ? null : level.parent === undefined ? parentNodePath(path, level.platform) : level.parent;
+  const index = selected ? items.findIndex((entry) => samePathFor(level.platform, entry.path, selected)) : -1;
   const choice = items[index];
   const target = choice?.path ?? path;
   const busy = loading || adding !== null;
@@ -191,7 +192,7 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
   const home = useRef<string | null>(null);
   const [items, setItems] = useState<readonly BrowseEntry[]>([]);
   /** What the source says of the level itself: what is above it (null: nothing), whether it is a project already. */
-  const [level, setLevel] = useState<{ parent?: string | null | undefined; imported?: boolean | undefined }>({});
+  const [level, setLevel] = useState<{ parent?: string | null | undefined; imported?: boolean | undefined; platform?: string | undefined }>({});
   const [next, setNext] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
@@ -207,7 +208,7 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
         const page = await source.browse(targetPath, after);
         if (seq !== reqSeq.current) return;
         setPath(page.path);
-        setLevel({ parent: page.parent, imported: page.imported });
+        setLevel({ parent: page.parent, imported: page.imported, platform: page.platform });
         home.current ??= page.path;
         if (!after) {
           setSelected(restore ?? null);

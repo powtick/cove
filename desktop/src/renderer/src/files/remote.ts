@@ -7,7 +7,7 @@ import { CoveError } from "../data/link";
 import type { IdGenerator } from "../data/session-actions";
 import { locationOf, type SessionFiles, sessionFiles, UnconfirmedWrite } from "../data/session-file";
 import { unscoped } from "../data/view";
-import { copyName, linkedFile, parentOf, suffixPath, within } from "../shared";
+import { copyName, isHomeRelativeFor, isWindowsPlatform, linkedFile, parentOf, samePathFor, suffixPath, within } from "../shared";
 import { readWithSuffix } from "./link-lookup";
 import { type FileOpenProblem, type FileProblem, isDirty, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, setTree, useFiles } from "./panels";
 
@@ -48,7 +48,8 @@ export class RemotePanels {
       if (!id) return;
       const p = s.panels[id];
       const old = prev.panels[id];
-      if (p?.open !== old?.open || p?.root !== old?.root || p?.expanded !== old?.expanded || p?.file?.path !== old?.file?.path) this.#refresh();
+      const sameOpt = (a: string | undefined, b: string | undefined) => (a === undefined || b === undefined ? a === b : samePathFor(p?.platform ?? old?.platform, a, b));
+      if (p?.open !== old?.open || !sameOpt(p?.root, old?.root) || p?.expanded !== old?.expanded || !sameOpt(p?.file?.path, old?.file?.path)) this.#refresh();
     });
   }
 
@@ -78,21 +79,21 @@ export class RemotePanels {
     return this.#active?.id === id ? this.#active : undefined;
   }
 
-  /** Resolves a link in a live session (relative to `base` or the session root, or `~/` via the node's home). */
+  /** Resolves a link in a live session (relative to `base` or the session root, or `~/`/`~\` via the node's home). */
   async resolveLink(id: string, link: string, base?: string, allowSuffix = !base): Promise<{ path: string; line: number; anchor?: string; suffix?: string } | FileOpenProblem> {
     const loc = locationOf(this.#runtime, id);
     if (!loc?.connection) return "detail.fileUnavailable";
     let home: string | undefined;
-    if (link.startsWith("~/")) {
+    if (isHomeRelativeFor(loc.platform, link)) {
       try {
         home = panelOf(id)?.remote?.home ?? (await sessionFiles(this.#runtime, id, this.#ids, this.#download).home());
       } catch (error) {
         return openProblem(error instanceof CoveError ? error.name : undefined);
       }
     }
-    const target = linkedFile(link, loc.root, home, base);
+    const target = linkedFile(link, loc.root, home, base, loc.platform);
     if (!target?.path) return "detail.fileUnavailable";
-    const suffix = allowSuffix ? suffixPath(link, base) : null;
+    const suffix = allowSuffix ? suffixPath(link, base, loc.platform) : null;
     return suffix ? { ...target, suffix } : target;
   }
 }
@@ -164,7 +165,7 @@ class ActivePanel {
           if (this.#watches.get(path) === token && !(error instanceof CoveError && error.name === "path_denied")) this.#problem("files.watchFailed");
         },
       );
-      if (path !== p.file?.path) this.#list(path);
+      if (!p.file || !samePathFor(this.ops.platform, path, p.file.path)) this.#list(path);
     }
   }
 
@@ -179,7 +180,7 @@ class ActivePanel {
     for (const [path, token] of this.#watches) {
       if (token.id !== watch) continue;
       const file = panelOf(this.id)?.file;
-      if (file?.path !== path) this.#list(path);
+      if (!file || !samePathFor(this.ops.platform, file.path, path)) this.#list(path);
       else if (!isDirty(file) && !file.saving && !file.unknown) this.reload();
       this.#git();
       return;
@@ -235,9 +236,9 @@ class ActivePanel {
       (_, error) => {
         if (!current()) return;
         const p = panelOf(this.id);
-        if (p?.remote && path !== p.root && error instanceof CoveError && error.name === "path_denied") {
+        if (p?.remote && !samePathFor(this.ops.platform, path, p.root) && error instanceof CoveError && error.name === "path_denied") {
           setTree(this.id, { denied: [...p.remote.denied, path] });
-          setPanel(this.id, { expanded: p.expanded.filter((d) => !within(d, path)) });
+          setPanel(this.id, { expanded: p.expanded.filter((d) => !within(d, path, this.ops.platform)) });
         } else this.#problem(readFailure(error), token);
       },
     );
@@ -248,7 +249,7 @@ class ActivePanel {
     if (file.binary || file.paged) return;
     const current = () => {
       const f = panelOf(this.id)?.file;
-      return !this.#closed && request === this.#diff && f?.path === file.path && f.version === file.version;
+      return !this.#closed && request === this.#diff && !!f && samePathFor(this.ops.platform, f.path, file.path) && f.version === file.version;
     };
     runDetached(
       "files.git_diff",
@@ -272,7 +273,8 @@ class ActivePanel {
     const request = ++this.#read;
     const current = () => {
       const f = panelOf(this.id)?.file;
-      return !this.#closed && request === this.#read && prev?.path === f?.path && prev?.text === f?.text && prev?.version === f?.version && !f?.saving;
+      const sameFile = prev?.path === undefined || f?.path === undefined ? prev?.path === f?.path : samePathFor(this.ops.platform, prev.path, f.path);
+      return !this.#closed && request === this.#read && sameFile && prev?.text === f?.text && prev?.version === f?.version && !f?.saving;
     };
     const outcome = await readWithSuffix(this.ops, path, suffix, current, (percent) => {
       if (!current()) return false;
@@ -282,7 +284,7 @@ class ActivePanel {
     if (!this.#closed && request === this.#read) this.#clearProgress();
     if (!outcome || !current()) return;
     if (outcome.kind !== "ok") {
-      const problem = outcome.kind === "problem" ? outcome.problem : readFailure(outcome.error, prev?.path === outcome.path);
+      const problem = outcome.kind === "problem" ? outcome.problem : readFailure(outcome.error, !!prev && samePathFor(this.ops.platform, prev.path, outcome.path));
       if (prev) setFile(this.id, { saveError: problem });
       else this.#problem(problem);
       return;
@@ -306,8 +308,8 @@ class ActivePanel {
       ...(at ? { at } : {}),
       ...(anchor ? { anchor } : {}),
       // Reading the same file again keeps how it is looked at.
-      ...(prev?.path === target && prev.mode ? { mode: prev.mode } : {}),
-      ...(prev?.path === target && prev.language !== undefined ? { language: prev.language } : {}),
+      ...(prev && samePathFor(this.ops.platform, prev.path, target) && prev.mode ? { mode: prev.mode } : {}),
+      ...(prev && samePathFor(this.ops.platform, prev.path, target) && prev.language !== undefined ? { language: prev.language } : {}),
     };
     setPanel(this.id, { file, cursor: target, error: null });
     this.#compare(file);
@@ -339,23 +341,24 @@ class ActivePanel {
 
   async trash(path: string) {
     const p = panelOf(this.id);
-    if (!p?.remote?.home || !within(path, p.remote.home) || p.remote.denied.includes(path)) return;
+    const platform = this.ops.platform;
+    if (!p?.remote?.home || !within(path, p.remote.home, platform) || p.remote.denied.some((d) => samePathFor(platform, d, path))) return;
     try {
       await this.ops.trash(path);
       if (this.#closed) return;
       const now = panelOf(this.id);
       if (!now) return;
-      setPanel(this.id, { expanded: now.expanded.filter((d) => !within(d, path)), error: null });
-      this.#list(parentOf(path) ?? "/");
+      setPanel(this.id, { expanded: now.expanded.filter((d) => !within(d, path, platform)), error: null });
+      this.#list(parentOf(path, platform) ?? this.ops.root);
       this.#git();
     } catch {
-      this.#problem("files.trashFailed");
+      this.#problem(isWindowsPlatform(platform) ? "files.recycleFailed" : "files.trashFailed");
     }
   }
 
   async #write(file: Opened, text: string, base: string | null, copyWord?: string) {
     for (let n = 1; ; n++) {
-      const path = copyWord ? copyName(file.path, copyWord, n) : file.path;
+      const path = copyWord ? copyName(file.path, copyWord, n, this.ops.platform) : file.path;
       try {
         return { path, ...(await this.ops.write(path, text, base, file.limit)) };
       } catch (error) {
@@ -370,7 +373,7 @@ class ActivePanel {
     const raw = f.text.join(f.crlf ? "\r\n" : "\n");
     const current = () => {
       const now = panelOf(id)?.file;
-      return now?.path === f.path && now.version === f.version && now.saving ? now : null;
+      return now && samePathFor(this.ops.platform, now.path, f.path) && now.version === f.version && now.saving ? now : null;
     };
     setFile(id, { saving: true, saveError: null });
     try {
@@ -380,7 +383,7 @@ class ActivePanel {
       const file: Opened = { ...now, path, version, saved: f.unknown?.text ?? f.text, saving: false, unknown: null, conflict: null, diff: null, hunks: [] };
       setPanel(id, { file, cursor: path });
       if (!this.#closed) {
-        this.#list(parentOf(path) ?? "/");
+        this.#list(parentOf(path, this.ops.platform) ?? this.ops.root);
         this.#git();
         this.#compare(file);
       }

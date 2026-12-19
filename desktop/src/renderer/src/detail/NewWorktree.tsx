@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
-import { branchesOf, type Fresh, formCheck, formError, type Project, type Snapshot } from "../shared";
+import { branchesOf, type Fresh, formCheck, formError, isWindowsPlatform, joinPathFor, type Project, type Snapshot } from "../shared";
 import { DropMenu, MenuGroup, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Button, Field, FormFoot, FormHead, Segmented, TextField } from "../ui/Form";
 import { Icon } from "../ui/Icon";
@@ -77,6 +77,10 @@ function WorktreeForm({
   const bad = formCheck(snap, project, fresh);
   const error = formError(t, bad, fresh);
   const ok = bad.name === null && bad.branch === null;
+  const platform = snap.machines.find((m) => m.id === project.machine)?.platform;
+  const dir = project.git?.worktrees_dir ?? "";
+  const sep = isWindowsPlatform(platform) ? "\\" : "/";
+  const location = name ? joinPathFor(platform, dir, name) : dir.endsWith(sep) ? dir : `${dir}${sep}`;
   const setName = (name: string) => setForm((f) => ({ ...f, name, branch: f.edited ? f.branch : name }));
   const done = () => {
     if (ok) onDone(fresh);
@@ -118,8 +122,8 @@ function WorktreeForm({
           <BranchMenu label={t("newSession.branch")} value={checkout} branches={branches} busyOff onPick={(picked) => setForm((f) => ({ ...f, checkout: picked }))} />
         </Field>
       )}
-      <p data-worktree-path="" className="col-span-2 m-0 truncate pt-1 font-mono text-code text-text3" title={`${project.git?.worktrees_dir ?? ""}/${name}`}>
-        {`${project.git?.worktrees_dir ?? ""}/${name}`}
+      <p data-worktree-path="" className="col-span-2 m-0 truncate pt-1 font-mono text-code text-text3" title={location}>
+        {location}
       </p>
       <FormFoot submit={t("newSession.done")} onClose={onClose} onDone={done} ready={ok} />
     </div>

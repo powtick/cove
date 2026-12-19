@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { Children, Fragment, memo, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { Children, createContext, Fragment, memo, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markdown";
 import type { ThemedToken } from "shiki/core";
 import { fadeWhileMore } from "../detail/scroll";
@@ -10,7 +10,9 @@ import { IconButton } from "../ui/IconButton";
 import { ImagePreview } from "../ui/ImagePreview";
 import { useCopied } from "../ui/useCopied";
 import { closeOpen, REMARK_PLUGINS } from "./dialect";
-import { FileLink, LinksContext } from "./FileLink";
+import { FileLink, LinksContext, useSessionPlatform } from "./FileLink";
+
+const PlatformContext = createContext<string | undefined>(undefined);
 
 /*
  * The agent's Markdown as the conversation and the reader draw it (foundations §Type “Conversation body”): the
@@ -61,19 +63,22 @@ function fenceOf(pre: HastNode | undefined): { lang: string; file: string; text:
   return { lang, file: meta.trim(), text: code ? textOf(code).replace(/\n$/, "") : "" };
 }
 
+function InlineCode({ children }: { children: ReactNode }) {
+  const platform = useContext(PlatformContext);
+  const text = typeof children === "string" ? children : "";
+  const link = codePath(text, platform);
+  return link ? (
+    <FileLink link={link} code>
+      {text}
+    </FileLink>
+  ) : (
+    <code className="md-code">{children}</code>
+  );
+}
+
 const COMPONENTS: Components = {
   pre: ({ node }) => <Fence node={node} />,
-  code: ({ children }) => {
-    const text = typeof children === "string" ? children : "";
-    const link = codePath(text);
-    return link ? (
-      <FileLink link={link} code>
-        {text}
-      </FileLink>
-    ) : (
-      <code className="md-code">{children}</code>
-    );
-  },
+  code: ({ children }) => <InlineCode>{children}</InlineCode>,
   a: ({ href, children }) => <Anchor href={href}>{children}</Anchor>,
   input: ({ checked }) => <TaskBox done={checked === true} />,
   // A task's words and code beside its box are one run, so they flow and wrap together (not one column each).
@@ -100,16 +105,14 @@ const REHYPE = [anchorHeadings];
 /** An image the reply carries itself (an agent's chart): the only kind drawn in place. */
 const INLINE_IMAGE = /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i;
 
-/** Links and images keep the default safe schemes; an image may also be inline data. */
-const urlTransform = (url: string, key: string) => (INLINE_IMAGE.test(url) || (key === "href" && hrefPath(url)) ? url : defaultUrlTransform(url));
-
 /**
  * A link: one to a file opens it on the session's device; `#heading` scrolls only inside a document (in the
  * conversation it is plain words); anything else is a web link, opened by the system browser.
  */
 function Anchor({ href, children }: { href: string | undefined; children: ReactNode }) {
   const doc = useContext(LinksContext);
-  const link = href ? hrefPath(href) : null;
+  const platform = useContext(PlatformContext);
+  const link = href ? hrefPath(href, platform) : null;
   if (link && (!link.startsWith("#") || doc)) return <FileLink link={link}>{children}</FileLink>;
   if (!href || link) return <>{children}</>;
   return (
@@ -124,13 +127,22 @@ function Anchor({ href, children }: { href: string | undefined; children: ReactN
  * ends it. Memoized: a finished reply's text does not change, so re-rendering the conversation does not
  * parse it again.
  */
-export const Markdown = memo(function Markdown({ text, live = false }: { text: string; live?: boolean }) {
+export const Markdown = memo(function Markdown({ text, live = false, platform }: { text: string; live?: boolean; platform?: string | undefined }) {
+  const doc = useContext(LinksContext);
+  const sessionPlatform = useSessionPlatform();
+  const devicePlatform = platform ?? doc?.platform ?? sessionPlatform;
+  const transform = useCallback(
+    (url: string, key: string) => (INLINE_IMAGE.test(url) || ((key === "href" || key === "src") && hrefPath(url, devicePlatform)) ? url : defaultUrlTransform(url)),
+    [devicePlatform],
+  );
   return (
-    <div className="md" data-live={live || undefined}>
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE} components={COMPONENTS} urlTransform={urlTransform}>
-        {live ? closeOpen(text) : text}
-      </ReactMarkdown>
-    </div>
+    <PlatformContext.Provider value={devicePlatform}>
+      <div className="md" data-live={live || undefined}>
+        <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE} components={COMPONENTS} urlTransform={transform}>
+          {live ? closeOpen(text) : text}
+        </ReactMarkdown>
+      </div>
+    </PlatformContext.Provider>
   );
 });
 
@@ -240,7 +252,8 @@ function TaskBox({ done }: { done: boolean }) {
  */
 function Picture({ src, alt }: { src: string | undefined; alt: string }) {
   const doc = useContext(LinksContext);
-  const file = src && !INLINE_IMAGE.test(src) ? hrefPath(src) : null;
+  const platform = useContext(PlatformContext);
+  const file = src && !INLINE_IMAGE.test(src) ? hrefPath(src, platform) : null;
   if (src && file && !file.startsWith("#") && doc?.picture) return <DocPicture src={src} link={file} alt={alt} load={doc.picture} />;
   if (file && !file.startsWith("#")) return <FileLink link={file}>{alt || src}</FileLink>;
   if (src && !INLINE_IMAGE.test(src)) {

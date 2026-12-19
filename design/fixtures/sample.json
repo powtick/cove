@@ -42,6 +42,12 @@
       "domain": "lab",
       "name": "build-02",
       "status": "offline"
+    },
+    {
+      "id": "win-pc",
+      "platform": "windows",
+      "domain": "lab",
+      "name": "Windows PC"
     }
   ],
   "worktrees": [
@@ -133,6 +139,14 @@
       "repo": "fieldnotes",
       "branch": "docs/getting-started",
       "path": "~/code/fieldnotes.worktrees/docs-getting-started"
+    },
+    {
+      "id": "wt13",
+      "machine": "win-pc",
+      "repo": "beacon",
+      "branch": "main",
+      "path": "~\\code\\beacon",
+      "main": true
     }
   ],
   "projects": [
@@ -189,6 +203,16 @@
         "worktrees_dir": "~/.cove/worktrees/tidepool",
         "branches": ["main", "perf/virtual-list", "fix/a11y-labels"],
         "remote": []
+      }
+    },
+    {
+      "machine": "win-pc",
+      "name": "beacon",
+      "path": "~\\code\\beacon",
+      "git": {
+        "worktrees_dir": "~\\.cove\\worktrees\\beacon",
+        "branches": ["main", "feat/win-paths"],
+        "remote": ["origin/release/1.0"]
       }
     }
   ],
@@ -315,6 +339,35 @@
         {
           "name": "web",
           "git": true
+        }
+      ]
+    },
+    {
+      "machine": "win-pc",
+      "path": "~",
+      "folders": [
+        {
+          "name": "code"
+        },
+        {
+          "name": "Documents"
+        }
+      ]
+    },
+    {
+      "machine": "win-pc",
+      "path": "~\\code",
+      "folders": [
+        {
+          "name": "beacon",
+          "git": true
+        },
+        {
+          "name": "compass",
+          "git": true
+        },
+        {
+          "name": "scratch"
         }
       ]
     }
@@ -501,6 +554,18 @@
       "phase": "asking",
       "since": "2026-12-05T10:27:00Z",
       "seen_at": "2026-12-05T10:25:00Z"
+    },
+    {
+      "id": "s16",
+      "machine": "win-pc",
+      "repo": "beacon",
+      "branch": "main",
+      "agent": "claude",
+      "title": "排查 Windows 路径同步",
+      "opened_at": "2026-12-05T08:10:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T08:40:00Z",
+      "seen_at": "2026-12-05T08:45:00Z"
     }
   ],
   "archived": [

@@ -88,7 +88,11 @@ private struct DirectoryPage: View {
             case .denied:
                 Label("Access denied", systemImage: "lock")
             case .trash:
-                Text("Couldn't move the file to the Trash")
+                if usesRecycleBin {
+                    Text("Couldn't move the file to the Recycle Bin")
+                } else {
+                    Text("Couldn't move the file to the Trash")
+                }
             }
         }
         .foregroundStyle(CoveTheme.Colors.text2)
@@ -100,7 +104,7 @@ private struct DirectoryPage: View {
             if row.directory {
                 Task { next = await folder.open(row) }
             } else {
-                file = SessionFileLink(remotePath: row.path)
+                file = SessionFileLink(remotePath: row.path, platform: model.devicePlatform)
             }
         } label: {
             HStack(spacing: CoveTheme.Space.s1) {
@@ -156,11 +160,15 @@ private struct DirectoryPage: View {
     }
 
     private func trashButton(_ row: SessionFileRow) -> some View {
-        Button("Move to Trash", systemImage: "trash", role: .destructive) {
+        let title: LocalizedStringKey = usesRecycleBin ? "Move to Recycle Bin" : "Move to Trash"
+        return Button(title, systemImage: "trash", role: .destructive) {
             Task { await folder.trash(row) }
         }
         .tint(CoveTheme.Colors.err)
     }
+
+    /// Windows calls its trash the Recycle Bin.
+    private var usesRecycleBin: Bool { DevicePath.isWindows(model.devicePlatform) }
 }
 
 extension FsListResult.ItemResult.Git {

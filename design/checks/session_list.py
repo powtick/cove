@@ -86,7 +86,7 @@ async def outline(browser, base):
         "b:mini/harbor/feat/export-csv", "s:s04", "b:mini/harbor/fix/retry-backoff", "s:s01",
         "n:mbp", "g:mbp/lantern", "s:s06", "b:mbp/lantern/feat/plugin-api", "s:s07", "g:mbp/harbor", "s:s05", "g:mbp/notes",
         "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s08",
-        "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "n:build-02",
+        "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16",
     ]
     look = await pg.evaluate("""() => {
       const el = (k) => document.querySelector(`#session-tree [data-row-key="${k}"]`);
@@ -205,7 +205,7 @@ async def desktop_fold(browser, base):
     assert await repo.get_attribute("aria-expanded") == "false", "a device unfolding keeps its repositories as they were"
     await domain.click()
     await still(pg)
-    assert await keys(pg) == ["d:studio", "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s08", "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "n:build-02"]
+    assert await keys(pg) == ["d:studio", "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s08", "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16"]
     assert await domain.locator(chevron).is_visible() and await domain.get_attribute("aria-label") == "工坊，已收起"
     assert await pg.evaluate(REQUESTS) == 0
     await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('plugin')")
@@ -416,7 +416,7 @@ async def levels(browser, base):
     pg = await tall(browser, base)
     x, _ = await lift(pg, "d:lab")
     lifted = await pg.evaluate(LIFTED)
-    assert lifted[0] == ["d:lab", "first"] and lifted[-1] == ["n:build-02", "last"] and len(lifted) == 13, lifted
+    assert lifted[0] == ["d:lab", "first"] and lifted[-1] == ["s:s16", "last"] and len(lifted) == 16, lifted
     await over(pg, x, "d:studio")
     await drop(pg)
     assert await keys(pg, "d:") == ["d:lab", "d:studio"]
@@ -424,7 +424,7 @@ async def levels(browser, base):
     x, _ = await lift(pg, "n:mbp")
     await over(pg, x, "n:mini")
     await drop(pg)
-    assert await keys(pg, "n:") == ["n:studio", "n:build-01", "n:build-02", "n:mbp", "n:mini"]
+    assert await keys(pg, "n:") == ["n:studio", "n:build-01", "n:build-02", "n:win-pc", "n:mbp", "n:mini"]
 
     # A worktree moved above the primary checkout: the primary gets its own row, with the branch glyph.
     assert not await row(pg, "b:mini/harbor/main").count()
@@ -543,7 +543,7 @@ async def pins(browser, base):
     assert await pg.get_by_role("status").filter(has_text="harbor").inner_text() == "harbor，已置顶"
     await menu("g:studio/tidepool", "置顶仓库")
     assert (await keys(pg, "g:"))[:2] == ["g:studio/tidepool", "g:mbp/harbor"], "a new pin goes on top"
-    assert await keys(pg, "n:") == ["n:mini", "n:mbp", "n:build-01", "n:build-02"], "a device with every repository pinned leaves"
+    assert await keys(pg, "n:") == ["n:mini", "n:mbp", "n:build-01", "n:build-02", "n:win-pc"], "a device with every repository pinned leaves"
     x, _ = await lift(pg, "g:mbp/harbor")
     await over(pg, x, "g:studio/tidepool")
     await drop(pg)
@@ -556,7 +556,7 @@ async def pins(browser, base):
     await menu("g:mbp/harbor", "取消置顶")
     assert await keys(pg, "g:mbp/") == ["g:mbp/lantern", "g:mbp/harbor", "g:mbp/notes"], "back in its own slot"
     await menu("g:studio/tidepool", "取消置顶")
-    assert "pins" not in await keys(pg) and await keys(pg, "n:") == ["n:mini", "n:mbp", "n:studio", "n:build-01", "n:build-02"]
+    assert "pins" not in await keys(pg) and await keys(pg, "n:") == ["n:mini", "n:mbp", "n:studio", "n:build-01", "n:build-02", "n:win-pc"]
     assert await pg.evaluate(REQUESTS) == 0
     assert not pg.errors, pg.errors
     await pg.close()
@@ -762,7 +762,7 @@ async def desktop_identity(browser, base):
 async def desktop_empty(browser, base):
     """D112: an imported folder with no sessions sits among its device's repositories and starts a session from its row."""
     pg = await tall(browser, base)
-    assert await keys(pg, "g:") == ["g:mini/harbor", "g:mbp/lantern", "g:mbp/harbor", "g:mbp/notes", "g:studio/tidepool", "g:build-01/fieldnotes"]
+    assert await keys(pg, "g:") == ["g:mini/harbor", "g:mbp/lantern", "g:mbp/harbor", "g:mbp/notes", "g:studio/tidepool", "g:build-01/fieldnotes", "g:win-pc/beacon"]
     notes = row(pg, "g:mbp/notes")
     assert await notes.get_attribute("aria-expanded") is None
     await notes.hover()

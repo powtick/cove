@@ -413,6 +413,26 @@
         }
       }
     },
+    "Move to Recycle Bin": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到回收站"
+          }
+        }
+      }
+    },
+    "Couldn't move the file to the Recycle Bin": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能移到回收站"
+          }
+        }
+      }
+    },
     "Antigravity": {
       "localizations": {
         "zh-Hans": {

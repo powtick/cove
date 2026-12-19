@@ -60,6 +60,7 @@ public enum SessionProjector {
         streamedTexts: [String: StreamedText],
         localSending: [SendingMessageProjection] = [],
         deviceName: String,
+        devicePlatform: Device.Platform = .linux,
         deviceOnline: Bool,
         domainReachable: Bool,
         sessionTitles: [String: String] = [:],
@@ -78,6 +79,7 @@ public enum SessionProjector {
             status: status,
             titles: sessionTitles,
             deviceName: deviceName,
+            devicePlatform: devicePlatform,
             deviceOnline: deviceOnline,
             domainReachable: domainReachable,
             cached: cached
@@ -166,6 +168,7 @@ public enum SessionProjector {
         status: SessionStatus?,
         titles: [String: String],
         deviceName: String,
+        devicePlatform: Device.Platform,
         deviceOnline: Bool,
         domainReachable: Bool,
         cached: Bool
@@ -253,6 +256,7 @@ public enum SessionProjector {
             worktreePath: coveSession?.worktree?.path,
             deviceID: coveSession?.device ?? abpSession?.host?.id ?? "",
             deviceName: deviceName,
+            devicePlatform: devicePlatform,
             deviceOnline: deviceOnline,
             domainReachable: domainReachable,
             isArchived: isArchived,

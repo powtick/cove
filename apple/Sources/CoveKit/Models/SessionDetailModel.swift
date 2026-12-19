@@ -46,6 +46,10 @@ public final class SessionDetailModel: AttachmentComposer {
     public internal(set) var canResumeFirstQueuedInput = false
     public internal(set) var latestSentInputID: String?
     public var displayDotState: SessionDotState { visibleComposerBlock == nil ? header.dotState : .offline }
+    public var devicePlatform: Device.Platform {
+        let id = domainModel.sessions[sessionID]?.device ?? header.deviceID
+        return domainModel.devices[id]?.platform ?? header.devicePlatform
+    }
     /// Session-level error details for the timeline tail, hidden when any loaded turn renders the same error.
     public var tailErrorDetails: String? { SessionProjector.tailErrorDetails(header: header, turns: turns) }
     public var awaitingResend: Bool {
@@ -160,6 +164,7 @@ public final class SessionDetailModel: AttachmentComposer {
             status: nil,
             streamedTexts: [:],
             deviceName: device?.name ?? initialSession?.device ?? "",
+            devicePlatform: device?.platform ?? .linux,
             deviceOnline: device?.nodeOnline ?? true,
             domainReachable: domainModel.isReachable,
             sessionTitles: domainModel.peers.titles,
@@ -341,6 +346,7 @@ public final class SessionDetailModel: AttachmentComposer {
             streamedTexts: streamed,
             localSending: localSendingMessages,
             deviceName: device?.name ?? snapshot?.session.host?.name ?? deviceID,
+            devicePlatform: device?.platform ?? .linux,
             deviceOnline: device?.nodeOnline ?? true,
             domainReachable: domainModel.isReachable,
             sessionTitles: domainModel.peers.titles,

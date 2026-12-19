@@ -38,6 +38,8 @@
   "Access denied": "没有访问权限",
   "Move to Trash": { "from": "files.trash" },
   "Couldn't move the file to the Trash": "没能移到废纸篓",
+  "Move to Recycle Bin": { "from": "files.recycle" },
+  "Couldn't move the file to the Recycle Bin": "没能移到回收站",
   "Antigravity": { "from": "agent.agy" },
   "Starting %@": { "from": "working.starting", "args": ["agent"] },
   "Resuming session": "正在恢复会话",

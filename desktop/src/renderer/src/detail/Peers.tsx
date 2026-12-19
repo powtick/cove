@@ -31,7 +31,8 @@ function usePeerSession(id: string): Session | undefined {
   return useMemo(() => {
     const key = unscoped(id);
     if (listed || !peer || !key || !live) return listed;
-    return sessionOf(key.hub, peer, Object.values(live.store.getState().domains[key.hub]?.data.workspaces ?? {}));
+    const domain = live.store.getState().domains[key.hub];
+    return sessionOf(key.hub, peer, Object.values(domain?.data.workspaces ?? {}), domain?.data.devices[peer.device]?.platform);
   }, [listed, peer, id]);
 }
 

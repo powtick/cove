@@ -5,6 +5,8 @@ import UIKit
 
 extension EnvironmentValues {
     @Entry var sessionFilesEnabled = true
+    /// The session device's platform, controlling path syntax for file links and document resources.
+    @Entry var sessionDevicePlatform: Device.Platform = .linux
     /// A Markdown document on the file page draws its Mermaid fences as diagrams; the conversation shows them as code.
     @Entry var isFileDocument = false
 }
@@ -14,6 +16,7 @@ extension EnvironmentValues {
 /// Images from the network are links, never loaded; a fence still open while streaming is drawn closed.
 struct ChatMarkdownView: View {
     @Environment(\.sessionFilesEnabled) private var filesEnabled
+    @Environment(\.sessionDevicePlatform) private var devicePlatform
     @Environment(\.isFileDocument) private var isFileDocument
     let markdown: String
     var streaming = false
@@ -31,7 +34,8 @@ struct ChatMarkdownView: View {
     var body: some View {
         Markdown(
             MarkdownOutline.displaySource(
-                markdown, streaming: streaming, filesEnabled: filesEnabled, document: isFileDocument)
+                markdown, streaming: streaming, filesEnabled: filesEnabled, document: isFileDocument,
+                platform: devicePlatform)
         )
         .markdownTheme(theme)
         .markdownImageProvider(DataImageProvider())

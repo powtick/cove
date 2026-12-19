@@ -2,7 +2,7 @@ import { Check, ChevronRight, Copy, File, Folder, Lock, Trash2 } from "lucide-re
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useT } from "../i18n";
-import { changedFiles, DELAY, type Disk, type Entry, inHome, list, parentOf, type Session, within } from "../shared";
+import { changedFiles, DELAY, type Disk, type Entry, inHome, isWindowsPlatform, list, parentOf, pathComparisonKey, type Session, samePathFor, within } from "../shared";
 import { ContextMenu, type MenuActions, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
@@ -24,15 +24,23 @@ interface Row {
 }
 
 function rowsOf(disk: Disk | undefined, panel: Panel, only: boolean): Row[] {
-  const changed = only && panel.remote ? changedTree(panel.remote, panel.root) : undefined;
-  const keep = only && disk ? new Set(changedFiles(disk, panel.root).flatMap((f) => [f, ...above(f, panel.root)])) : null;
+  const platform = panel.platform ?? disk?.platform;
+  const changed = only && panel.remote ? changedTree(panel.remote, panel.root, platform) : undefined;
+  const keep =
+    only && disk
+      ? new Set(
+          changedFiles(disk, panel.root)
+            .flatMap((f) => [f, ...above(f, panel.root, platform)])
+            .map((p) => pathComparisonKey(platform, p)),
+        )
+      : null;
   const out: Row[] = [];
   const walk = (dir: string, depth: number) => {
-    const got = disk ? list(disk, dir) : { entries: panel.remote ? remoteEntries(panel.remote, dir, changed) : [] };
+    const got = disk ? list(disk, dir) : { entries: panel.remote ? remoteEntries(panel.remote, dir, changed, platform) : [] };
     if ("error" in got) return;
     for (const entry of got.entries) {
-      if (keep && !keep.has(entry.path)) continue;
-      const open = entry.kind === "dir" && !entry.denied && (only || panel.expanded.includes(entry.path));
+      if (keep && !keep.has(pathComparisonKey(platform, entry.path))) continue;
+      const open = entry.kind === "dir" && !entry.denied && (only || panel.expanded.some((d) => samePathFor(platform, d, entry.path)));
       out.push({ entry, depth, open });
       if (open) walk(entry.path, depth + 1);
     }
@@ -42,9 +50,9 @@ function rowsOf(disk: Disk | undefined, panel: Panel, only: boolean): Row[] {
 }
 
 /** The folders between `dir` and `path`. */
-function above(path: string, dir: string): string[] {
+function above(path: string, dir: string, platform?: string): string[] {
   const up: string[] = [];
-  for (let p = parentOf(path); p && p !== dir && within(p, dir); p = parentOf(p)) up.push(p);
+  for (let p = parentOf(path, platform); p && !samePathFor(platform, p, dir) && within(p, dir, platform); p = parentOf(p, platform)) up.push(p);
   return up;
 }
 
@@ -53,8 +61,9 @@ const domId = (path: string) => `file-row-${encodeURIComponent(path)}`;
 export function Tree({ session, panel, disk, only }: { session: Session; panel: Panel; disk: Disk | undefined; only: boolean }) {
   const t = useT();
   const id = session.id;
+  const platform = panel.platform ?? disk?.platform;
   const rows = rowsOf(disk, panel, only);
-  const at = rows.findIndex((r) => r.entry.path === panel.cursor);
+  const at = panel.cursor ? rows.findIndex((r) => samePathFor(platform, r.entry.path, panel.cursor ?? "")) : -1;
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const menu = useRef<MenuActions | null>(null);
@@ -86,7 +95,7 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
       if (!row.open && !only) setExpanded(id, row.entry.path, true);
       else if (rows[at + 1]?.depth === row.depth + 1) move(at + 1);
     } else if (row.open && !only) setExpanded(id, row.entry.path, false);
-    else if (row.depth) setCursor(id, parentOf(row.entry.path));
+    else if (row.depth) setCursor(id, parentOf(row.entry.path, platform));
   };
   const keys = (e: KeyboardEvent) => {
     const row = rows[at];
@@ -110,9 +119,9 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
     e.preventDefault();
   };
 
-  const menuRow = rows.find((r) => r.entry.path === menuPath);
+  const menuRow = menuPath ? rows.find((r) => samePathFor(platform, r.entry.path, menuPath)) : undefined;
   const home = panel.remote?.home;
-  const canTrash = !!menuRow && !menuRow.entry.denied && menuRow.entry.git !== "D" && reachable(id) && (disk ? inHome(disk, menuRow.entry.path) : home && within(menuRow.entry.path, home));
+  const canTrash = !!menuRow && !menuRow.entry.denied && menuRow.entry.git !== "D" && reachable(id) && (disk ? inHome(disk, menuRow.entry.path) : home && within(menuRow.entry.path, home, platform));
   return (
     <ContextMenu
       actions={menu}
@@ -142,7 +151,7 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
               <>
                 <MenuSeparator />
                 <MenuItem icon={Trash2} onClick={() => trashPath(id, menuRow.entry.path)}>
-                  {t("files.trash")}
+                  {t(isWindowsPlatform(platform) ? "files.recycle" : "files.trash")}
                 </MenuItem>
               </>
             )}
@@ -162,7 +171,14 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
       >
         {rows.length === 0 && only && <div className="flex h-row items-center px-3 text-small text-text3">{t("files.noChanges")}</div>}
         {rows.map((row, i) => (
-          <TreeRow key={row.entry.path} row={row} cursor={i === at} selected={!!panel.file && panel.file.path === row.entry.path} menu={menuPath === row.entry.path} onClick={() => act(row)} />
+          <TreeRow
+            key={row.entry.path}
+            row={row}
+            cursor={i === at}
+            selected={!!panel.file && samePathFor(platform, panel.file.path, row.entry.path)}
+            menu={!!menuPath && samePathFor(platform, menuPath, row.entry.path)}
+            onClick={() => act(row)}
+          />
         ))}
       </div>
     </ContextMenu>

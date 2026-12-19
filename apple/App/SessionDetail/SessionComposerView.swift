@@ -21,7 +21,8 @@ struct SessionComposerView: View {
 
     private var mention: WorkspaceMention? {
         guard composerFocused, model.filesOnline, !composing, !completionsHidden, let selection else { return nil }
-        return WorkspaceMention(draft: model.draftText, selection: selection, root: model.fileRoot)
+        return WorkspaceMention(
+            draft: model.draftText, selection: selection, root: model.fileRoot, platform: model.devicePlatform)
     }
 
     private var suggestions: FileResults? {

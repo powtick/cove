@@ -37,9 +37,9 @@ describe("live search snapshot", () => {
   test("a domain's name finds all its conversations, archived ones included", () => {
     const found = searchSnapshot(sample, "实验室", { searched: both, ids: new Set() });
     const keys = listed(found);
-    expect(keys.filter((k) => k.startsWith("g:"))).toEqual(["g:studio/tidepool", "g:build-01/fieldnotes"]);
+    expect(keys.filter((k) => k.startsWith("g:"))).toEqual(["g:studio/tidepool", "g:build-01/fieldnotes", "g:win-pc/beacon"]);
     expect(keys).toContain("s:s10");
     expect(keys).not.toContain("s:s09");
-    expect(found.archived.every((s) => ["studio", "build-01", "build-02"].includes(s.machine))).toBe(true);
+    expect(found.archived.every((s) => ["studio", "build-01", "build-02", "win-pc"].includes(s.machine))).toBe(true);
   });
 });

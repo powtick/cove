@@ -14,6 +14,8 @@ import { useStore } from "../store";
 export interface FileLinks {
   /** Links can be followed now (the device is reachable). */
   readonly available: boolean;
+  /** The device platform whose path syntax applies to links in this view. */
+  readonly platform?: string | undefined;
   /** Follows a link; null when it opened, or the failure key when it could not. */
   open(link: string): Promise<FileOpenProblem | null>;
   /** Inside a document: a picture it names (its `src` as written) as data to draw, or null when it can't be shown. */
@@ -21,6 +23,16 @@ export interface FileLinks {
 }
 
 export const LinksContext = createContext<FileLinks | null>(null);
+
+/** The active session's device platform, or undefined when no session is open. */
+export function useSessionPlatform(): string | undefined {
+  return useStore((s) => {
+    const detail = s.detail;
+    if (detail.kind !== "session") return undefined;
+    const session = s.snap.sessions.find((x) => x.id === detail.id) ?? s.snap.archived.find((x) => x.id === detail.id);
+    return session ? s.snap.machines.find((m) => m.id === session.machine)?.platform : undefined;
+  });
+}
 
 function useConversationLinks(allowSuffix: boolean): FileLinks {
   const available = useStore((s) => {

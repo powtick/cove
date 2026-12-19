@@ -62,12 +62,16 @@ public struct NewWorktreeForm: Hashable, Sendable {
     private var trimmedBranch: String { newBranch.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// Report the first invalid field, or the target to select on Done. With no available branch both are nil.
-    public func validation(in project: NewSessionProject, branches: [NewSessionBranch])
-        -> (issue: Issue?, fresh: FreshWorktree?)
-    {
+    public func validation(
+        in project: NewSessionProject,
+        branches: [NewSessionBranch],
+        platform: Device.Platform = .linux
+    ) -> (issue: Issue?, fresh: FreshWorktree?) {
         let name = trimmedName
         guard WorktreeNameRules.isValid(name) else { return (.invalidName, nil) }
-        if project.worktrees.contains(where: { $0.name == name }) { return (.taken(name), nil) }
+        if project.worktrees.contains(where: { DevicePath.sameName($0.name, name, platform: platform) }) {
+            return (.taken(name), nil)
+        }
         switch mode {
         case .newBranch:
             let branch = trimmedBranch

@@ -24,8 +24,10 @@ export function openTerminalAt(from: PlaceFrom): void {
   }
   const fallback = () => useStore.getState().newSession({ ...from, agent: "shell" });
   const key = unscoped(target.machine);
-  const workspaces = key ? Object.values(live.store.getState().domains[key.hub]?.data.workspaces ?? {}) : [];
-  const place = key ? placeFor(workspaces, key.id, target) : null;
+  const domain = key ? live.store.getState().domains[key.hub] : undefined;
+  const workspaces = Object.values(domain?.data.workspaces ?? {});
+  const platform = key ? domain?.data.devices[key.id]?.platform : undefined;
+  const place = key ? placeFor(workspaces, key.id, target, platform) : null;
   if (!key || !place) return fallback();
   runDetached(
     "terminal.here",

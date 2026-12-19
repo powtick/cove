@@ -1,6 +1,6 @@
 import { File } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type FileKind, hasSource, linkedResource, parentOf } from "../../shared";
+import { type FileKind, hasSource, linkedResource, nameOf, parentOf } from "../../shared";
 import { fileSize } from "../../ui/file-size";
 import { Icon } from "../../ui/Icon";
 import { Editor } from "../Editor";
@@ -33,17 +33,17 @@ export function hasPreview(file: Opened, kind: FileKind): boolean {
  * The page under the bar (files.md §7): a picture, a PDF, a rendered view or the source with its language, or, for a
  * file without a built-in view, its icon, name, size and the ways to open it elsewhere.
  */
-export function FileBody({ id, file, kind, offline }: { id: string; file: Opened; kind: FileKind; offline: boolean }) {
-  const name = file.path.slice(file.path.lastIndexOf("/") + 1);
+export function FileBody({ id, file, kind, offline, platform }: { id: string; file: Opened; kind: FileKind; offline: boolean; platform?: string | undefined }) {
+  const name = nameOf(file.path, platform);
   const mode = modeOf(file, kind);
   const text = useMemo(() => file.text.join("\n"), [file.text]);
   if (file.binary) return <Binary id={id} file={file} kind={kind} name={name} mode={mode} offline={offline} />;
   if (mode === "preview") {
     if (kind.view === "svg") return <SvgPicture text={text} name={name} />;
-    if (kind.view === "markdown") return <MarkdownView id={id} file={file} offline={offline} />;
+    if (kind.view === "markdown") return <MarkdownView id={id} file={file} offline={offline} platform={platform} />;
     if (kind.view === "csv" || kind.view === "tsv") return <TableView text={text} separator={kind.view === "csv" ? "," : "\t"} />;
     if (kind.view === "json") return <JsonView text={text} onSource={() => setView(id, { mode: "source" })} />;
-    if (kind.view === "html") return <PageView id={id} file={file} text={text} name={name} />;
+    if (kind.view === "html") return <PageView id={id} file={file} text={text} name={name} platform={platform} />;
     if (kind.view === "mermaid")
       return (
         <div className="min-h-0 flex-1 overflow-auto p-2" data-file-view="mermaid">
@@ -66,14 +66,14 @@ function SvgPicture({ text, name }: { text: string; name: string }) {
 }
 
 /** An HTML file's page: pictures, scripts and styles it names read from the session folder only (`linkedResource`). */
-function PageView({ id, file, text, name }: { id: string; file: Opened; text: string; name: string }) {
-  const folder = parentOf(file.path) ?? "/";
+function PageView({ id, file, text, name, platform }: { id: string; file: Opened; text: string; name: string; platform?: string | undefined }) {
+  const folder = parentOf(file.path, platform) ?? panelOf(id)?.root ?? "/";
   const neighbor = useCallback<Neighbor>(
     async (url, as) => {
-      const path = linkedResource(url, panelOf(id)?.root, folder);
+      const path = linkedResource(url, panelOf(id)?.root, folder, platform);
       return path ? relatedFile(id, path, as) : null;
     },
-    [id, folder],
+    [id, folder, platform],
   );
   return <HtmlView text={text} name={name} neighbor={neighbor} onSource={() => setView(id, { mode: "source" })} />;
 }

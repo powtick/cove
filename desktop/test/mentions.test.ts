@@ -27,5 +27,7 @@ describe("@ in the input box", () => {
     if (!file || !folder) throw new Error("missing request");
     expect(insertMention(file, { rel: "src/retry.ts", kind: "file" })).toEqual({ text: "see @src/retry.ts ", caret: 18 });
     expect(insertMention(folder, { rel: "src", kind: "dir" })).toEqual({ text: "@src/ and more", caret: 5 });
+    expect(insertMention(folder, { rel: "src", kind: "dir" }, "windows")).toEqual({ text: "@src\\ and more", caret: 5 });
+    expect(insertMention(file, { rel: "src\\retry.ts", kind: "file" }, "windows")).toEqual({ text: "see @src\\retry.ts ", caret: 18 });
   });
 });

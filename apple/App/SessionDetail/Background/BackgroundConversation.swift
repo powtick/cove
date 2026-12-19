@@ -158,7 +158,7 @@ private struct BackgroundThread: View {
                 destination: .plan(title: plan.title, markdown: plan.planMarkdown ?? plan.prompt),
                 pendingCard: current ? card : nil,
                 isResponding: model.isResponding, answerFailure: model.answerFailure,
-                onAnswer: model.respond
+                onAnswer: model.respond, session: model.session
             )
             .onChange(of: current) { _, matches in
                 if !matches { readingPlan = nil }

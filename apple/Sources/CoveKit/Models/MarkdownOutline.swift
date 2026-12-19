@@ -82,9 +82,13 @@ public enum MarkdownOutline {
     /// - while the reply is still streaming, a code fence it has opened but not closed yet is closed, so the
     ///   unfinished block is drawn as code and never flashes as plain text.
     public static func displaySource(
-        _ source: String, streaming: Bool, filesEnabled: Bool = true, document: Bool = false
+        _ source: String,
+        streaming: Bool,
+        filesEnabled: Bool = true,
+        document: Bool = false,
+        platform: Device.Platform = .linux
     ) -> String {
-        var text = rewriteOutsideCode(source, filesEnabled: filesEnabled, document: document)
+        var text = rewriteOutsideCode(source, filesEnabled: filesEnabled, document: document, platform: platform)
         if streaming, let fence = openFence(text) {
             if !text.hasSuffix("\n") { text += "\n" }
             text += fence
@@ -175,7 +179,9 @@ public enum MarkdownOutline {
     ]
 
     /// Images and emphasis, line by line, leaving fenced code alone.
-    private static func rewriteOutsideCode(_ source: String, filesEnabled: Bool, document: Bool) -> String {
+    private static func rewriteOutsideCode(
+        _ source: String, filesEnabled: Bool, document: Bool, platform: Device.Platform
+    ) -> String {
         guard source.contains("![") || source.contains("**") || source.contains("`") || source.contains("](") else {
             return source
         }
@@ -185,7 +191,9 @@ public enum MarkdownOutline {
                 inFence
                     ? line
                     : strongNextToPunctuation(
-                        in: rewriteFiles(in: rewriteImages(in: line), enabled: filesEnabled, document: document)))
+                        in: rewriteFiles(
+                            in: rewriteImages(in: line), enabled: filesEnabled, document: document, platform: platform))
+            )
         }
         return out.joined(separator: "\n")
     }
@@ -258,7 +266,9 @@ public enum MarkdownOutline {
     /// File links as text links (design/files.md §6): a Markdown link to a file keeps its words, an inline code span
     /// that is a path on its own keeps its code type; both link to `cove-file:` with the link as written. Without
     /// files (the device out of reach) they stay plain words. Code blocks and indented code are never touched.
-    private static func rewriteFiles(in line: String, enabled: Bool, document: Bool) -> String {
+    private static func rewriteFiles(
+        in line: String, enabled: Bool, document: Bool, platform: Device.Platform
+    ) -> String {
         guard line.contains("`") || line.contains("]("), !line.hasPrefix("    "), !line.hasPrefix("\t"),
             let pattern = linkPattern
         else { return line }
@@ -269,7 +279,7 @@ public enum MarkdownOutline {
         for link in links where !spans.contains(where: { NSLocationInRange(link.range.location, $0) }) {
             let angled = link.range(at: 2)
             let target = source.substring(with: angled.location != NSNotFound ? angled : link.range(at: 3))
-            guard let file = FileLinks.hrefPath(target) else { continue }
+            guard let file = FileLinks.hrefPath(target, platform: platform) else { continue }
             let title = source.substring(with: link.range(at: 1))
             let active = file.hasPrefix("#") ? document : enabled
             replacements.append((link.range, active ? "[\(title)](\(SessionFileLink.url(carrying: file)))" : title))
@@ -277,7 +287,7 @@ public enum MarkdownOutline {
         for span in spans where enabled && !links.contains(where: { NSIntersectionRange($0.range, span).length > 0 }) {
             let code = source.substring(with: span)
             let inner = code.trimmingCharacters(in: CharacterSet(charactersIn: "`"))
-            guard let file = FileLinks.codePath(inner) else { continue }
+            guard let file = FileLinks.codePath(inner, platform: platform) else { continue }
             replacements.append((span, "[\(code)](\(SessionFileLink.url(carrying: file)))"))
         }
         guard !replacements.isEmpty else { return line }
@@ -352,7 +362,9 @@ extension MarkdownOutline {
 
     /// A document's pictures beside it (`![…](../img/a.png)`), outside code, each once, at most
     /// ``maxDocumentPictures``: what the file page reads from the device before drawing it.
-    public static func relativePictures(_ source: String) -> (urls: [String], skipped: Bool) {
+    public static func relativePictures(
+        _ source: String, platform: Device.Platform = .linux
+    ) -> (urls: [String], skipped: Bool) {
         var found: [String] = []
         forEachLine(source) { line, inFence in
             guard !inFence, line.contains("!["), let pattern = imagePattern else { return }
@@ -362,7 +374,7 @@ extension MarkdownOutline {
             where !spans.contains(where: { NSIntersectionRange($0, match.range).length > 0 }) {
                 let url = pictureURL(match, in: ns)
                 if found.count > maxDocumentPictures { return }
-                if FileLinks.resourcePath(url) != nil, !found.contains(url) {
+                if FileLinks.resourcePath(url, platform: platform) != nil, !found.contains(url) {
                     found.append(url)
                 }
             }

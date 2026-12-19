@@ -5,7 +5,7 @@ import type { Binary, Disk, Entry, Hunk, Language, write } from "../shared";
 type WriteFailure = Extract<ReturnType<typeof write>, { error: string }>;
 type FileError = Exclude<WriteFailure["error"], "file_changed"> | "host_unreachable" | "saveFailed" | "saveUnknown" | "downloadFailed" | "readFailed";
 export type FileOpenProblem = "detail.fileNotFound" | "detail.fileAmbiguous" | "detail.fileDenied" | "detail.fileUnavailable";
-export type FileProblem = `errors.${FileError}` | FileOpenProblem | "files.trashFailed" | "files.watchFailed" | "files.gitFailed" | "files.openFailed";
+export type FileProblem = `errors.${FileError}` | FileOpenProblem | "files.trashFailed" | "files.recycleFailed" | "files.watchFailed" | "files.gitFailed" | "files.openFailed";
 
 /** Maps a file read or open error name to the sentence shown in the panel or beside a link. */
 export function openProblem(code: string | undefined): FileOpenProblem {
@@ -68,6 +68,7 @@ export interface Panel {
   error?: FileProblem | null;
   open: boolean;
   readonly root: string;
+  readonly platform?: string | undefined;
   expanded: string[];
   only: boolean;
   cursor: string | null;
@@ -107,6 +108,16 @@ export function setTree(id: string, change: Partial<RemoteTree>) {
   if (remote) setPanel(id, { remote: { ...remote, ...change } });
 }
 
-export function newPanel(root: string, remote: boolean): Panel {
-  return { open: true, root, expanded: [], only: false, cursor: null, file: null, enlarged: false, ...(remote ? { remote: { folders: {}, denied: [] } } : {}) };
+export function newPanel(root: string, remote: boolean, platform?: string): Panel {
+  return {
+    open: true,
+    root,
+    ...(platform === undefined ? {} : { platform }),
+    expanded: [],
+    only: false,
+    cursor: null,
+    file: null,
+    enlarged: false,
+    ...(remote ? { remote: { folders: {}, denied: [] } } : {}),
+  };
 }

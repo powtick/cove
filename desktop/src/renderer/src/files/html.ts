@@ -12,6 +12,8 @@ export interface InteractivePage {
 
 const isRelative = (url: string) => !!url && !/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("//") && !url.startsWith("#");
 const isRemote = (url: string) => /^(?:https?:)?\/\//i.test(url);
+/** File text keeps a byte order mark for saving. In a page it would be text before the doctype or part of a sheet's first selector. */
+const withoutBom = (text: string) => text.replace(/^\uFEFF/, "");
 const isDataPicture = (url: string) => /^data:image\/(png|jpe?g|gif|webp|avif|bmp|x-icon|svg\+xml)[;,]/i.test(url);
 
 /** Read a neighbor once, but count every copy put into the document, including cache hits. */
@@ -40,9 +42,10 @@ class Budget {
 
 /** Where a style sheet's own url() points, as seen from the page. */
 const fromSheet = (sheet: string, url: string) => {
-  if (url.startsWith("/")) return url;
+  if (url.startsWith("/") || url.startsWith("\\")) return url;
   const path = sheet.split(/[?#]/, 1)[0] ?? "";
-  return path.slice(0, path.lastIndexOf("/") + 1) + url;
+  const sep = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return path.slice(0, sep + 1) + url;
 };
 
 async function localCss(css: string, budget: Budget, sheet = ""): Promise<string> {
@@ -133,7 +136,7 @@ async function localStyles(doc: Document, budget: Budget) {
       continue;
     }
     const style = doc.createElement("style");
-    style.textContent = await localCss(sheet, budget, href);
+    style.textContent = await localCss(withoutBom(sheet), budget, href);
     if (link.hasAttribute("media")) style.setAttribute("media", link.getAttribute("media") ?? "");
     link.replaceWith(style);
   }
@@ -141,7 +144,7 @@ async function localStyles(doc: Document, budget: Budget) {
 
 /** Parse inertly. Only the isolated frame gets to execute handlers and scripts or load remote content. */
 export async function interactivePage(html: string, neighbor: Neighbor): Promise<InteractivePage> {
-  const doc = new DOMParser().parseFromString(html, "text/html");
+  const doc = new DOMParser().parseFromString(withoutBom(html), "text/html");
   const budget = new Budget(neighbor);
   for (const el of doc.querySelectorAll("iframe, frame, frameset, object, embed, applet, portal, base, meta[http-equiv]")) el.remove();
   for (const el of doc.querySelectorAll("a, area, form, [formaction], [formtarget]")) {

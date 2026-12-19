@@ -173,13 +173,24 @@ public enum NewSessionRules {
             }
             return NewSessionPlaceName(name: checkout.isMain ? project.name : checkout.name, path: checkout.path)
         case .fresh(_, let fresh):
-            return NewSessionPlaceName(name: fresh.name, path: freshPath(project, name: fresh.name))
+            let platform = world.device(target.deviceID)?.platform ?? .linux
+            return NewSessionPlaceName(name: fresh.name, path: freshPath(project, name: fresh.name, platform: platform))
         }
     }
 
-    /// Where a new worktree will be: `${worktrees_dir}/${name}` (api.md `Workspace`).
-    public static func freshPath(_ project: NewSessionProject, name: String) -> String? {
-        project.worktreesDir.map { "\($0)/\(name)" }
+    /// Where a new worktree will be: `${worktrees_dir}/${name}` (or `\` on Windows, api.md `Workspace`).
+    public static func freshPath(
+        _ project: NewSessionProject,
+        name: String,
+        platform: Device.Platform = .linux
+    ) -> String? {
+        project.worktreesDir.map { dir in
+            if name.isEmpty {
+                let sep = DevicePath.isWindows(platform) ? "\\" : "/"
+                return dir.hasSuffix(sep) ? dir : dir + sep
+            }
+            return DevicePath.join(dir, name, platform: platform)
+        }
     }
 
     // MARK: Creating

@@ -189,4 +189,31 @@ describe("navigating and @", () => {
     expect(rel("")).toHaveLength(FS_SEARCH_LIMIT);
     expect(search(disk, fix, "", 3).map((h) => h.path.slice(fix.length + 1))).toEqual(["src", "docs", "test"]);
   });
+
+  test("Windows sample disks keep native backslashes, fold case on reads and protect Windows secret folders", () => {
+    const winSnap: Snapshot = {
+      ...snap,
+      machines: [...snap.machines, { id: "win", platform: "windows", domain: "studio", name: "Windows PC" }],
+      worktrees: [...snap.worktrees, { id: "wt-win", machine: "win", repo: "harbor", branch: "main", path: "~\\code\\harbor", main: true }],
+    };
+    const winData: FilesData = {
+      ...data,
+      home: { ...data.home, win: "C:\\Users\\mira" },
+      around_windows: {
+        "~\\AppData\\Roaming\\Microsoft": { dirs: ["Credentials"], files: {} },
+        "C:\\Windows\\System32\\drivers\\etc": { dirs: [], files: { hosts: ["127.0.0.1 localhost"] } },
+      },
+    };
+    const disk = diskOf(winData, winSnap, "win");
+    const root = "C:\\Users\\mira\\code\\harbor";
+    expect(disk.platform).toBe("windows");
+    expect(names(disk, root)).toContain("/src");
+    expect(text(disk, "c:\\users\\mira\\code\\harbor\\src\\RETRY.TS").editable).toBe(true);
+    expect(list(disk, "C:\\Users\\mira\\AppData\\Roaming\\Microsoft\\Credentials")).toEqual({ error: "path_denied" });
+    expect(text(disk, "C:\\Windows\\System32\\drivers\\etc\\hosts").editable).toBe(false);
+    expect(write(disk, "C:\\Windows\\System32\\drivers\\etc\\hosts", ["x"], text(disk, "C:\\Windows\\System32\\drivers\\etc\\hosts").version)).toEqual({ error: "read_only_path" });
+    expect(copyPath(disk, `${root}\\src\\retry.ts`, "copy")).toBe(`${root}\\src\\retry copy.ts`);
+    expect(search(disk, root, "src\\retry").map((h) => h.path)).toEqual([`${root}\\src\\retry.ts`, `${root}\\src\\retry-legacy.ts`]);
+    expect(search(disk, root, "src/retry").map((h) => h.path)).toEqual([`${root}\\src\\retry.ts`, `${root}\\src\\retry-legacy.ts`]);
+  });
 });

@@ -34,7 +34,7 @@ describe("attention", () => {
   });
 
   test("project groups follow the device list, then branches and sessions follow opening order", () => {
-    expect(groupKeys(sample)).toEqual(["mbp/lantern", "mbp/harbor", "mbp/notes", "mini/harbor", "build-01/fieldnotes", "studio/tidepool"]);
+    expect(groupKeys(sample)).toEqual(["mbp/lantern", "mbp/harbor", "mbp/notes", "mini/harbor", "build-01/fieldnotes", "studio/tidepool", "win-pc/beacon"]);
     const tide = buildTree(sample).groups.find((g) => g.key === "studio/tidepool")!;
     expect(tide.branches.map((b) => b.worktree.branch)).toEqual(["main", "perf/virtual-list", "fix/a11y-labels"]);
     expect(tide.branches[1]!.sessions.map((s) => s.session.id)).toEqual(["s09", "s08"]);
