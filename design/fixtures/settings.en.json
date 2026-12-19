@@ -195,6 +195,21 @@
             "logged_in": true
           }
         ]
+      },
+      "win-pc": {
+        "node": "0.1.1",
+        "agents": [
+          {
+            "agent": "claude",
+            "version": "2.4.1",
+            "logged_in": true
+          },
+          {
+            "agent": "codex",
+            "version": "0.98.0",
+            "logged_in": true
+          }
+        ]
       }
     },
     "devices": {
@@ -262,6 +277,20 @@
         "platform": "linux",
         "os": "Ubuntu 24.04",
         "arch": "x86_64"
+      },
+      "win-pc": {
+        "name": "Windows PC",
+        "platform": "windows",
+        "os": "Windows 11",
+        "arch": "x86_64",
+        "usage": {
+          "cpu": 18,
+          "memory": [12.4, 32],
+          "disk": [196, 1024],
+          "cores": [28, 12, 22, 10, 31, 14, 19, 8],
+          "load": [0.9, 0.8, 0.7],
+          "uptime_s": 259200
+        }
       },
       "iphone": {
         "name": "iPhone",

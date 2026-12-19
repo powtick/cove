@@ -5,9 +5,28 @@
     "mbp": "/Users/mira",
     "studio": "/Users/mira",
     "build-01": "/home/mira",
-    "build-02": "/home/mira"
+    "build-02": "/home/mira",
+    "win-pc": "C:\\Users\\mira"
   },
   "default_home": "/Users/mira",
+  "around_windows": {
+    "C:\\Windows\\System32\\drivers\\etc": {
+      "dirs": [],
+      "files": {
+        "hosts": ["127.0.0.1\tlocalhost", "::1\tlocalhost"]
+      }
+    },
+    "\\\\fileserver\\team": {
+      "dirs": [],
+      "files": {
+        "spec.md": ["# Team Spec", "", "Shared design notes over UNC."]
+      }
+    },
+    "~\\AppData\\Roaming\\Microsoft": {
+      "dirs": ["Credentials"],
+      "files": {}
+    }
+  },
   "around": {
     "~": {
       "dirs": [".config", ".ssh", "Documents", "Downloads", "Library"],
@@ -589,6 +608,44 @@
         }
       }
     },
+    "beacon": {
+      "files": {
+        "Dockerfile": ["FROM oven/bun:1", "WORKDIR /app", "COPY . .", "CMD [\"bun\", \"run\", \"src/index.ts\"]"],
+        "README.md": [
+          "# beacon",
+          "",
+          "Windows build monitor and path sync daemon.",
+          "",
+          "## Sync",
+          "",
+          "See [retry logic](src\\retry.ts:3) and the architecture diagram below.",
+          "",
+          "![Arch](docs\\arch.png)"
+        ],
+        "package.json": ["{", "  \"name\": \"beacon\",", "  \"version\": \"0.1.0\",", "  \"private\": true,", "  \"type\": \"module\"", "}"],
+        "docs/preview.html": [
+          "<!doctype html>",
+          "<html><head><title>Beacon Preview</title><link rel=\"stylesheet\" href=\"styles\\theme.css\"></head>",
+          "<body><div class=\"banner\"><h1>Beacon</h1></div><img src=\"arch.png\" alt=\"Arch\"></body></html>"
+        ],
+        "docs/styles/theme.css": [
+          "body { font-family: system-ui; margin: 16px; }",
+          "h1 { color: #1f62d0; background: url(../arch.png) no-repeat; }",
+          ".banner { background: url(\\docs\\arch.png) no-repeat; }"
+        ],
+        "src/index.ts": ["export const name = \"beacon\";", "export { retryDelay } from \"./retry\";"],
+        "src/retry.ts": ["export function retryDelay(attempt: number): number {", "  return Math.min(30_000, 100 * 2 ** attempt);", "}", "export const maxRetries = 5;"],
+        "src/worker/queue/job.ts": ["export interface Job {", "  id: string;", "  attempts: number;", "}"]
+      },
+      "binary": {
+        "docs/arch.png": {
+          "mime": "image/png",
+          "size": 396,
+          "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAABwCAIAAADHdOglAAABU0lEQVR42u3SsRGAIBBFQcqxMGsiIbYYG4IhowWVAOfYmZf+5G5TbV36XHICASSABJAAkgASQAoFKJfLpQSQABJAAkizHef9sB/OAQIIIIAAAgggAQQQQAABBBBAAAkggAACCCCAAAJIAAEEEEAAAQQQQAJIAAEEEEAAAQQQQAIIIIAAAggggAASQAABBBBAAAEEkAACKLAAgAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAggYggAACCCCAAAIIIIAAAgggAgACCCCAAAIIIIAAAggggAACCCCAAAIIIIAAAggggMwBIgAggAAiACCAAALIHCACAAIIIIAAAsgcIAL2A+SFAAEEEEDmAJkD5IUAAQTQK0B+ABBA5gCZA2QOkB8ABJA5QOYAmYcDpM2bAiQBJIAEkACSABJAAkgACSAJIK1pAKvu++a+aI8tAAAAAElFTkSuQmCC"
+        }
+      },
+      "ignored": ["node_modules/", "dist/"]
+    },
     "*": {
       "files": {
         "README.md": ["# {repo}", "", "Work in progress."],
@@ -598,6 +655,20 @@
     }
   },
   "checkouts": {
+    "win-pc:~\\code\\beacon": {
+      "modified": {
+        "src/retry.ts": [
+          "export function retryDelay(attempt: number): number {",
+          "  const cap = Math.min(30_000, 100 * 2 ** attempt);",
+          "  return Math.floor(cap / 2);",
+          "}",
+          "export const maxRetries = 5;"
+        ]
+      },
+      "added": {
+        "src/windows.ts": ["export const isWin = true;"]
+      }
+    },
     "mini:~/code/harbor.worktrees/fix-retry-backoff": {
       "modified": {
         "src/retry.ts": [

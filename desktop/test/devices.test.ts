@@ -47,14 +47,14 @@ describe("devices", () => {
     expect(studio.nodes[1]?.device).toEqual(studio.clients[0]?.device);
     const lab = connectionsOf(sample, data, "lab");
     expect(lab.hub?.device.id).toBe("studio");
-    expect(ids(lab.nodes)).toEqual(["studio", "build-01", "build-02"]);
+    expect(ids(lab.nodes)).toEqual(["studio", "build-01", "build-02", "win-pc"]);
     expect(ids(lab.clients)).toEqual(["mbp", "iphone"]);
     expect(connectionsOf(sample, data, "nowhere")).toEqual({ hub: null, nodes: [], clients: [] });
   });
 
   test("a card's status is its role's: the hub online or out of reach, a node its own, a client only seen", () => {
     const lab = connectionsOf(sample, data, "lab");
-    expect(lab.nodes.map((c) => c.status)).toEqual(["online", "online", "offline"]);
+    expect(lab.nodes.map((c) => c.status)).toEqual(["online", "online", "offline", "online"]);
     expect(lab.clients.map((c) => c.status)).toEqual(["seen", "seen"]);
     const out = connectionsOf(withConnection(sample, "hub", "mini"), data, "studio");
     expect(out.hub?.status).toBe("unreachable");
@@ -72,7 +72,7 @@ describe("devices", () => {
         .filter((c) => c.usage)
         .map((c) => `${c.role}:${c.device.id}`);
     expect(carrying("studio")).toEqual(["node:mini", "node:mbp"]);
-    expect(carrying("lab")).toEqual(["node:studio", "node:build-01"]);
+    expect(carrying("lab")).toEqual(["node:studio", "node:build-01", "node:win-pc"]);
     const hubOnly = {
       ...data,
       domains: { ...data.domains, studio: { hub: { device: "iphone", runtime: "docker" as const } } },

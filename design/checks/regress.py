@@ -24,6 +24,7 @@ import projects
 import navigation
 import agent_name
 import task_form
+import windows_paths
 import desktop_commands
 import desktop_layout
 import desktop_motion
@@ -3107,6 +3108,7 @@ CASES = collect_cases(
     desktop_process_groups.CASES,
     desktop_close_wait.CASES,
     desktop_surfaces.CASES,
+    windows_paths.CASES,
 )
 
 

@@ -102,6 +102,9 @@ describe("navigation", () => {
       "      s12",
       "      s14",
       "- build-02",
+      "- Windows PC",
+      "  beacon · main",
+      "      s16",
     ]);
   });
 
@@ -159,7 +162,7 @@ describe("navigation", () => {
   test("a device whose every repository is pinned leaves the list; a domain with no device left does too", () => {
     const layout = togglePin(togglePin(emptyLayout(), "studio/tidepool"), "build-01/fieldnotes");
     const domainKeys = keys(rowsOf(sample, layout)).filter((k) => k.startsWith("d:") || k.startsWith("n:"));
-    expect(domainKeys).toEqual(["d:studio", "n:mini", "n:mbp", "d:lab", "n:build-02"]);
+    expect(domainKeys).toEqual(["d:studio", "n:mini", "n:mbp", "d:lab", "n:build-02", "n:win-pc"]);
     expect(layout.pins).toEqual(["build-01/fieldnotes", "studio/tidepool"]);
   });
 
@@ -168,10 +171,10 @@ describe("navigation", () => {
     const nav = navigation(sample, pinned);
     const buildTwo = navRows(nav, { expanded: {}, archiveOpen: false, searching: false }).find((r) => r.key === "n:build-02")!;
     const place = sortableOf(nav, pinned, buildTwo)!;
-    expect(place).toEqual({ key: "devices/lab", id: "build-02", all: ["studio", "build-01", "build-02"], visible: ["build-01", "build-02"] });
+    expect(place).toEqual({ key: "devices/lab", id: "build-02", all: ["studio", "build-01", "build-02", "win-pc"], visible: ["build-01", "build-02", "win-pc"] });
     const moved = moveItem(pinned, place.key, place.all, place.visible, 1, 0)!;
-    expect(moved.orders["devices/lab"]).toEqual(["studio", "build-02", "build-01"]);
-    expect(navigation(sample, togglePin(moved, "studio/tidepool")).domains[1]?.devices.map((d) => d.key)).toEqual(["studio", "build-02", "build-01"]);
+    expect(moved.orders["devices/lab"]).toEqual(["studio", "build-02", "build-01", "win-pc"]);
+    expect(navigation(sample, togglePin(moved, "studio/tidepool")).domains[1]?.devices.map((d) => d.key)).toEqual(["studio", "build-02", "build-01", "win-pc"]);
     // A domain whose every repository is pinned is still counted among the domains.
     const studio = navigation(sample, emptyLayout()).domains[0]!.devices.flatMap((d) => d.order);
     const hidden = studio.reduce((layout, group) => togglePin(layout, group), emptyLayout());
@@ -253,7 +256,7 @@ describe("navigation", () => {
     // A domain's name finds its repositories whole, archived conversations included; a plain terminal stays out.
     const domain = navigation(sample, emptyLayout(), "实验室");
     expect(domain.domains.map((d) => d.key)).toEqual(["lab"]);
-    expect(navRows(domain, { expanded: {}, archiveOpen: true, searching: true }).filter((r) => r.kind === "session").length).toBe(5);
+    expect(navRows(domain, { expanded: {}, archiveOpen: true, searching: true }).filter((r) => r.kind === "session").length).toBe(6);
     expect(domain.archived.length).toBeGreaterThan(0);
     expect(domain.archived.every((n) => n.session.agent !== "shell")).toBe(true);
     // Also on a device with no repository listed now.

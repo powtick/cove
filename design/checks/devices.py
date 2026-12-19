@@ -161,8 +161,8 @@ async def desktop(browser, base: str, ok) -> None:
         and g_s["wires"] == sorted(g_s["left"] + g_s["right"]) and g_s["local"] == ["node:mbp", "client:mbp"]
         and g_s["usage"] == ["node:mini", "node:mbp"]
         and all(logo == LOGO_OF[platforms[card.split(":")[1]]] for g in (g_s, g_l) for card, logo in g["logos"].items())
-        and g_l["left"] == ["node:studio", "node:build-01", "node:build-02"] and g_l["right"] == ["client:mbp", "client:iphone"]
-        and g_l["usage"] == ["node:studio", "node:build-01"],
+        and g_l["left"] == ["node:studio", "node:build-01", "node:build-02", "node:win-pc"] and g_l["right"] == ["client:mbp", "client:iphone"]
+        and g_l["usage"] == ["node:studio", "node:build-01", "node:win-pc"],
         (g_s, g_l),
     )
 
