@@ -137,7 +137,8 @@ public struct QueuedInputProjection: Identifiable, Hashable, Sendable {
 
 extension TimelineTurn {
     /// The turn's reply as the agent wrote it (Markdown): its replies, async messages and plans in order, a blank line
-    /// apart; what “Copy reply” and “Select Text” take (components §6 “Reply body”), the same text desktop copies.
+    /// apart; what “Copy” and “Select Text” in a reply's long-press menu take (components §6 “Reply body”), the same
+    /// text desktop copies.
     public var replyMarkdown: String {
         items.compactMap { item -> String? in
             switch item {

@@ -1423,16 +1423,6 @@
         }
       }
     },
-    "Copy reply": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "复制回复"
-          }
-        }
-      }
-    },
     "Copy Session ID": {
       "localizations": {
         "zh-Hans": {
