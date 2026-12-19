@@ -835,6 +835,7 @@
     "mode": "Permission",
     "model": "Model",
     "importProject": "Import Project…",
+    "thisPC": "This PC",
     "done": "Done",
     "parentFolder": "Parent folder",
     "folderPath": "Folder path",

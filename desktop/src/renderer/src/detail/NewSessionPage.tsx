@@ -65,6 +65,7 @@ function useSampleFolders(machine: string) {
           path: level.path,
           ...(platform === undefined ? {} : { platform }),
           parent: level.parent,
+          ...(level.drives ? { drives: level.drives } : {}),
           imported,
           items: level.folders.map((f) => ({ name: f.name, path: f.path, isRepo: f.git, imported: f.imported })),
         });

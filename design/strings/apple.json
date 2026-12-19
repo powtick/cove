@@ -502,6 +502,7 @@
   "Choose Environment": { "from": "newSession.env" },
   "Projects": { "from": "newSession.projects" },
   "Import Project…": { "from": "newSession.importProject" },
+  "This PC": { "from": "newSession.thisPC" },
   "New Worktree…": { "from": "newSession.newWorktree" },
   "New Worktree": { "from": "newSession.newWorktreeTitle" },
   "Worktrees": { "from": "newSession.worktrees" },

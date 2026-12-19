@@ -7,7 +7,7 @@ import { encodeFrame, FrameDecoder, FrameKind } from "@agent-bridge/wire";
 import { MOCK_DEFAULTS } from "@cove/mock-hub";
 import * as z from "zod";
 import { memoryBackend } from "../src/renderer/src/data/cache";
-import { browseFoldersOp, joinNodePath, parentNodePath, placeFor } from "../src/renderer/src/data/create-ops";
+import { browseFoldersOp, browseParent, hubFolders, joinNodePath, parentNodePath, placeFor } from "../src/renderer/src/data/create-ops";
 import { startHubData } from "../src/renderer/src/data/hub";
 import { locationOf, sessionFiles } from "../src/renderer/src/data/session-file";
 import { branchName, scoped, sessionOf, snapshotOf, targetOfWorkspace } from "../src/renderer/src/data/view";
@@ -124,6 +124,7 @@ class WindowsWire extends MockWire {
   #seedFiles(): void {
     const add = (f: WinFile) => this.files.set(pathComparisonKey("windows", f.path), f);
     add({ path: HOME, kind: "dir" });
+    add({ path: "D:\\code", kind: "dir" });
     add({ path: `${HOME}\\code`, kind: "dir" });
     add({ path: `${HOME}\\code\\compass`, kind: "dir", isRepo: true });
     add({ path: `${HOME}\\Documents`, kind: "dir" });
@@ -198,7 +199,8 @@ class WindowsWire extends MockWire {
         const items = [...this.files.values()]
           .filter((f) => f.kind === "dir" && samePathFor("windows", parentPathFor("windows", f.path) ?? "", dir))
           .map((f) => ({ name: f.path.slice(f.path.lastIndexOf("\\") + 1), is_repo: !!f.isRepo, ...(samePathFor("windows", f.path, ROOT) ? { workspace: WIN_WS } : {}) }));
-        return ok({ path: dir, items });
+        const drives = [{ path: "C:\\", workspace: "ws-drive" }, { path: "D:\\" }];
+        return ok({ path: dir, items, ...(params.path === undefined ? { drives } : {}) });
       }
       case "list": {
         const dir = String(params.path);
@@ -407,6 +409,37 @@ describe("Windows node sessions on the desktop client", () => {
     // A failed move names the Recycle Bin on Windows.
     await h.run(active.trash(`${SRC}\\retry copy.ts`));
     expect(panelOf(WIN_KEY)?.error).toBe("files.recycleFailed");
+  });
+
+  test("Import Project goes from home or drive roots to This PC locally and browses a drive by absolute path", async () => {
+    const h = await setup();
+    const folders = hubFolders(h.runtime, HUB_ID, WIN_DEV);
+    const home = await h.run(folders.browse(undefined));
+    const pc = browseParent(home, home);
+    if (!pc || typeof pc === "string") throw new Error("missing drive list");
+    expect(pc.path).toBeNull();
+    expect(pc.items).toEqual([
+      { name: "C:\\", path: "C:\\", imported: true, isRepo: false },
+      { name: "D:\\", path: "D:\\", imported: false, isRepo: false },
+    ]);
+    expect(browseParent(pc, home)).toBeNull();
+    const drive = await h.run(folders.browse(pc.items[1]?.path));
+    expect(drive.drives).toBeUndefined();
+    expect(drive.items.map((i) => i.path)).toEqual(["D:\\code"]);
+    expect(browseParent(drive, home)).toEqual(pc);
+    expect(browseParent({ ...drive, path: "D:\\code" }, home)).toBe("D:\\");
+    expect(browseParent({ ...home, path: "c:/users/MIRA/" }, home)).toEqual(pc);
+    expect(h.wire.requests.filter((r) => r.method === "_cove/fs/browse").map((r) => r.params)).toEqual([{ device: WIN_DEV }, { device: WIN_DEV, path: "D:\\" }]);
+  });
+
+  test("home stays the top folder without available Windows drives", () => {
+    const home = { path: HOME, platform: "windows", items: [] };
+    expect(browseParent(home, home)).toBeNull();
+    expect(browseParent(home, { ...home, drives: [] })).toBeNull();
+    for (const platform of ["macos", "linux"]) {
+      const posix = { path: "/home/dev", platform, items: [], drives: [{ path: "C:\\", imported: false }] };
+      expect(browseParent(posix, posix)).toBeNull();
+    }
   });
 
   test("browseFoldersOp, node path helpers, and view naming respect device platform", async () => {

@@ -127,7 +127,7 @@ async def windows_files_and_links(browser, base):
 
 
 async def windows_mention_and_new_session(browser, base):
-    """D221: Windows @ search inserts backslashes, Import Project browses Windows folders, New Worktree joins with backslash."""
+    """D221 covers Windows @ search, worktree paths, importing across drives via This PC and the Mac home boundary."""
     async with session(browser, base, sid="s16") as p:
         # 1. `@` file search on Windows session.
         box = p.locator(".bottom-area textarea").last
@@ -194,6 +194,73 @@ async def windows_mention_and_new_session(browser, base):
         imports = await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'import_project').map(x => [x.machine, x.path])")
         assert imports == [["win-pc", r"~\code\compass"]], imports
         assert await pg.locator("main [data-target-row] button").all_text_contents() == ["Windows PC", "compass"]
+        # This PC is local and can't itself be imported. A drive is selectable and enterable.
+        up = dialog.get_by_role("button", name="上一级目录")
+        action = dialog.locator("footer button")
+        title = dialog.locator(".font-mono").first
+        await pg.click('main [aria-label="项目"]')
+        await pg.get_by_role("menuitem", name="导入项目…").click()
+        await code_row.wait_for()
+        await expect_ui(up).to_be_enabled()
+        assert await action.inner_text() == "使用当前目录" and await action.is_disabled()
+        await pg.keyboard.press("Enter")
+        await expect_ui(title).to_have_text("~")
+        await up.click()
+        await expect_ui(title).to_have_text("此电脑")
+        await expect_ui(up).to_have_count(0)
+        await expect_ui(dialog.locator(".lucide-hard-drive")).to_have_count(3)
+        assert await action.inner_text() == "使用当前目录" and await action.is_disabled()
+        await pg.keyboard.press("Enter")
+        drive = by_attr(dialog, "data-browse-entry", "D:\\")
+        await drive.click()
+        assert await action.inner_text() == "选择" and await action.is_enabled()
+        assert await dialog.locator("footer [title]").get_attribute("title") == "D:\\"
+        await pg.keyboard.press("ArrowRight")
+        await expect_ui(title).to_have_text("D:\\")
+        await pg.keyboard.press("ArrowLeft")
+        await expect_ui(drive).to_have_attribute("aria-selected", "true")
+        await drive.dblclick()
+        await by_attr(dialog, "data-browse-entry", r"D:\code").dblclick()
+        await by_attr(dialog, "data-browse-entry", r"D:\code\atlas").click()
+        await pg.keyboard.press("Enter")
+        await dialog.wait_for(state="detached")
+        assert await pg.locator("main [data-target-row] button").all_text_contents() == ["Windows PC", "atlas"]
+
+        # Import a root directly, then re-open it without being able to import it twice.
+        await pg.click('main [aria-label="项目"]')
+        await pg.get_by_role("menuitem", name="导入项目…").click()
+        await code_row.wait_for()
+        await pg.keyboard.press("ArrowLeft")
+        root = by_attr(dialog, "data-browse-entry", "E:\\")
+        await root.click()
+        await action.click()
+        await dialog.wait_for(state="detached")
+        assert await pg.locator("main [data-target-row] button").all_text_contents() == ["Windows PC", "E:\\"]
+        await pg.click('main [aria-label="项目"]')
+        await pg.get_by_role("menuitem", name="导入项目…").click()
+        await up.click()
+        await root.click()
+        assert "已导入" in await root.inner_text() and await action.is_disabled()
+        await root.dblclick()
+        await expect_ui(title).to_have_text("E:\\")
+        await expect_ui(action).to_be_disabled()
+        await up.click()
+        await expect_ui(root).to_have_attribute("aria-selected", "true")
+        await pg.keyboard.press("Escape")
+        await dialog.wait_for(state="detached")
+        imports = await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'import_project').map(x => [x.machine, x.path])")
+        assert imports == [["win-pc", r"~\code\compass"], ["win-pc", r"D:\code\atlas"], ["win-pc", "E:\\"]], imports
+
+        # A Mac still stops at its home directory.
+        await pg.evaluate(f"{ST}.newSession({{ kind: 'project', machine: 'mini', repo: 'harbor' }})")
+        await still(pg)
+        await pg.click('main [aria-label="项目"]')
+        await pg.get_by_role("menuitem", name="导入项目…").click()
+        await by_attr(dialog, "data-browse-entry", "~/code").wait_for()
+        await expect_ui(up).to_be_disabled()
+        await pg.keyboard.press("ArrowLeft")
+        await expect_ui(title).to_have_text("~")
+        await expect_ui(action).to_be_disabled()
         assert not pg.errors, pg.errors
     finally:
         await pg.close()
@@ -201,5 +268,5 @@ async def windows_mention_and_new_session(browser, base):
 
 CASES = {
     "D220": ("Windows session file panel (tree, title, git marks, Markdown/HTML relative resources, edit/save) and every reply/tool file link form", windows_files_and_links),
-    "D221": ("Windows session @ search (trailing backslash for folders), New Worktree backslash path and Import Project folder browsing", windows_mention_and_new_session),
+    "D221": ("Windows @ search, New Worktree paths and Import Project across drives via This PC, with Mac browsing stopping at home", windows_mention_and_new_session),
 }

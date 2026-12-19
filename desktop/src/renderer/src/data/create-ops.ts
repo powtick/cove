@@ -5,7 +5,7 @@
 
 import type { InputPart } from "@agent-bridge/protocol";
 import { type CoveWorkspace, type OpParams, type OpResult, type Worktree, WorktreeSchema } from "@cove/backend/ops";
-import { joinPathFor, parentPathFor, type Target } from "../shared";
+import { isWindowsPlatform, joinPathFor, parentPathFor, samePathFor, type Target } from "../shared";
 import { call, PAGE_LIMIT } from "./cove";
 import type { HubDataRuntime } from "./hub";
 import { CoveError } from "./link";
@@ -76,9 +76,31 @@ export interface BrowseEntry {
 export interface BrowsePage {
   readonly path: string;
   readonly platform?: string | undefined;
+  readonly parent?: string | null;
   readonly imported?: boolean;
   readonly items: readonly BrowseEntry[];
   readonly next?: string;
+  readonly drives?: readonly { path: string; imported: boolean }[];
+}
+
+/** This PC has rows but no path that can be browsed or imported. */
+interface DriveList {
+  readonly path: null;
+  readonly platform: string | undefined;
+  readonly items: readonly BrowseEntry[];
+  readonly next?: never;
+  readonly imported?: never;
+}
+
+export type BrowseLevel = BrowsePage | DriveList;
+
+/** Keep the initial drive list as folders and subsequent pages replace the current listing. */
+export function browseParent(level: BrowseLevel, home: BrowsePage): string | DriveList | null {
+  if (level.path === null) return null;
+  const { platform, drives } = home;
+  const parent = samePathFor(platform, level.path, home.path) ? null : level.parent === undefined ? parentNodePath(level.path, platform) : level.parent;
+  if (parent !== null || !isWindowsPlatform(platform) || !drives?.length) return parent;
+  return { path: null, platform, items: drives.map(({ path, imported }) => ({ path, name: path, isRepo: false, imported })) };
 }
 
 /** Lists directories on a node via `_cove/fs/browse` (starts at home directory when `path` is omitted). */
@@ -97,6 +119,7 @@ export async function browseFoldersOp(runtime: HubDataRuntime, hubId: string, de
     ...(platform === undefined ? {} : { platform }),
     imported: res.workspace !== undefined,
     items: res.items.map((item) => ({ name: item.name, path: joinNodePath(res.path, item.name, platform), isRepo: item.is_repo, imported: item.workspace !== undefined })),
+    ...(res.drives === undefined ? {} : { drives: res.drives.map(({ path, workspace }) => ({ path, imported: workspace !== undefined })) }),
     ...(res.next === undefined ? {} : { next: res.next }),
   };
 }
@@ -111,11 +134,10 @@ export async function addRepoOp(runtime: HubDataRuntime, hubId: string, deviceId
 
 /**
  * Where “Import Project…” finds folders (components §11): one level of a folder (`undefined`: the device's home), and adding
- * one as a project. A level may say it has no parent (nothing above it is offered, nor the level itself) and whether it
- * is a project already. Keep one per device (its identity reloads the browser).
+ * one as a project. Keep one per device (its identity reloads the browser).
  */
 export interface FolderSource<T> {
-  browse(path: string | undefined, after?: string): Promise<BrowsePage & { readonly parent?: string | null }>;
+  browse(path: string | undefined, after?: string): Promise<BrowsePage>;
   add(path: string): Promise<T>;
 }
 
