@@ -17,6 +17,7 @@ import { FsWatchHub } from "../../../src/hub/handlers/fs-watch.js";
 import { handleClientFsDownloadGet, handleNodeBlobPut } from "../../../src/hub/http/fs-downloads.js";
 import type { SqlRow, SqlValue } from "../../../src/platform/db.js";
 import { FS_DOWNLOAD_TTL_MS } from "../../../src/shared/constants.js";
+import { posixHost } from "../../support/platform.js";
 
 const dirs: string[] = [];
 
@@ -260,8 +261,10 @@ describe("hub/handlers/fs-downloads", () => {
       new Request("https://hub/node/blobs/dl-1", { method: "PUT", body: "0123456789", headers: { "content-type": "application/octet-stream" } }),
     );
     expect(okPut.status).toBe(204);
-    expect(statSync(join(root, ".downloads")).mode & 0o777).toBe(0o700);
-    expect(statSync(join(root, ".downloads", "dl-1")).mode & 0o777).toBe(0o600);
+    if (posixHost) {
+      expect(statSync(join(root, ".downloads")).mode & 0o777).toBe(0o700);
+      expect(statSync(join(root, ".downloads", "dl-1")).mode & 0o777).toBe(0o600);
+    }
 
     const dupPut = await handleNodeBlobPut(registry, { device: "dev-1" }, "dl-1", new Request("https://hub/node/blobs/dl-1", { method: "PUT", body: "0123456789" }));
     expect(dupPut.status).toBe(409);
