@@ -20,6 +20,24 @@ extension ChatTimelineView {
         model.header.capabilities.canFork && !blocked
     }
 
+    /// Between two steps of a running turn whose latest item sits in a process group, that group's line says what
+    /// happens now (components §6 “Process group”): a Working row under it would come and go with every step.
+    func betweenSteps(in turn: TimelineTurn) -> String? {
+        guard turn.id == liveTurnID, turn.endsInProcessGroup, !turn.hasInlineRunningWork, model.header.isWorking,
+            !model.header.isStarting, model.resumingSince == nil, !blocked, model.pendingCard == nil,
+            !model.header.startupBlocked
+        else { return nil }
+        return model.isInterrupting ? String(localized: "Interrupting") : String(localized: "Thinking")
+    }
+
+    func progressLabel(_ activity: TurnActivity?) -> String? {
+        if model.isInterrupting { return String(localized: "Interrupting") }
+        if model.header.isStarting, !model.header.agentName.isEmpty {
+            return String(localized: "Starting \(model.header.agentName)")
+        }
+        return activity.map(ToolLabels.progress) ?? model.header.activityDetail
+    }
+
     func rewindAction(_ turnID: String) -> (() -> Void)? {
         guard canRewind else { return nil }
         return { Task { await model.previewRewind(to: turnID) } }
@@ -105,11 +123,28 @@ struct TimelineExtent: Equatable {
     let overflows: Bool
 }
 
+/// Where the view is, in content coordinates: the visible top, how far the leading edge sits sideways (0 at rest),
+/// and the furthest top the content allows now.
+struct TimelinePlace: Equatable {
+    let top: CGFloat
+    let sideways: CGFloat
+    let maxTop: CGFloat
+
+    init(_ geometry: ScrollGeometry) {
+        top = geometry.contentOffset.y + geometry.contentInsets.top
+        sideways = geometry.contentOffset.x + geometry.contentInsets.leading
+        maxTop = max(0, geometry.contentSize.height - geometry.containerSize.height)
+    }
+}
+
 /// Content coordinates stay fixed during a drag. Only laid-out rows need tracking, outside view observation.
 final class TimelineRowFrames {
     static let space = "timeline-row-frames"
     var frames: [String: CGRect] = [:]
     var top: CGFloat = 0
+    var maxTop: CGFloat = 0
+    /// The origin of the receipt a notification opened, once laid out.
+    var receiptY: CGFloat?
 
     func firstVisible(at top: CGFloat) -> (String, CGRect)? {
         frames.lazy.filter { $0.value.maxY > top }.min { $0.value.minY < $1.value.minY }
@@ -139,6 +174,8 @@ final class TimelineScrollState {
     var pendingRecovery: PendingRecovery?
     var initialLandingTask: Task<Void, Never>?
     var recoveryTask: Task<Void, Never>?
+    var afterLayoutTask: Task<Void, Never>?
+    var targetDeadline: Task<Void, Never>?
 
     func cancelInitialLanding() {
         initialLandingTask?.cancel()
@@ -155,6 +192,47 @@ final class TimelineScrollState {
     func cancelTasks() {
         cancelInitialLanding()
         cancelRecovery()
+        afterLayoutTask?.cancel()
+        afterLayoutTask = nil
+        targetDeadline?.cancel()
+        targetDeadline = nil
+    }
+
+    /// Cancels every pending landing, recovery and target step, and forgets the one-time point.
+    func startOver() {
+        cancelTasks()
+        clampedTop = nil
+    }
+
+    /// Runs `end` after `lifetime` unless cancelled first, replacing an earlier one.
+    func endTarget(after lifetime: Duration, _ end: @escaping @MainActor () -> Void) {
+        targetDeadline?.cancel()
+        targetDeadline = Task { @MainActor in
+            try? await Task.sleep(for: lifetime)
+            guard !Task.isCancelled else { return }
+            end()
+        }
+    }
+
+    /// Runs `body` one main-queue turn from now, once the layout in progress has landed, replacing a run not yet
+    /// started: a row reached by ID first reports where SwiftUI estimated it while that scroll lands.
+    func afterLayout(_ body: @escaping @MainActor () -> Void) {
+        afterLayoutTask?.cancel()
+        afterLayoutTask = Task { @MainActor in
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            body()
+        }
+    }
+
+    /// Whether the one-time point (`clampedTop`, its leading edge at 0 too) has been reached at `place`; a reached
+    /// one is cleared.
+    func arrived(at place: TimelinePlace, tolerance: CGFloat) -> Bool {
+        guard let clampedTop, abs(place.top - clampedTop) <= tolerance, abs(place.sideways) <= tolerance else {
+            return false
+        }
+        self.clampedTop = nil
+        return true
     }
 
     func resetForDisappear() {
