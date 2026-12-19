@@ -129,7 +129,7 @@ describe("Windows runtime platform", () => {
         return { exitCode: 127, stdout: "", stderr: "", notFound: true };
       },
     };
-    const prober = new AgentProber({ runner, clock, scheduler, platform: "win32", env: { PATH: dir, PATHEXT: ".CMD" }, onChanged: () => undefined });
+    const prober = new AgentProber({ runner, clock, scheduler, platform: "win32", env: { PATH: dir, PATHEXT: ".cmd" }, onChanged: () => undefined });
     await prober.probeNow();
     const bridge = {
       openSession: async () => undefined,
@@ -145,7 +145,7 @@ describe("Windows runtime platform", () => {
       getBridge: () => bridge as never,
       generateId: () => "s-setup",
       homeDir: dir,
-      baseEnv: { PATH: dir, PATHEXT: ".CMD" },
+      baseEnv: { PATH: dir, PATHEXT: ".cmd" },
       platform: "win32",
       onLoginHint: () => undefined,
     });
@@ -162,7 +162,7 @@ describe("Windows runtime platform", () => {
         getBridge: () => bridge as never,
         generateId: () => "s-install",
         homeDir: dir,
-        baseEnv: { PATH: dir, PATHEXT: ".CMD" },
+        baseEnv: { PATH: dir, PATHEXT: ".cmd" },
         platform: "win32",
         onLoginHint: () => undefined,
         catalog: { codex: codexWithoutWindowsInstall },

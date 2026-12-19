@@ -82,7 +82,7 @@ test("exec resolves a bare Windows program through PATH and PATHEXT before spawn
   if (posixHost) chmodSync(tool, 0o755);
   const result = await createBunCommandRunner().exec("codex", ["--version"], {
     platform: "win32",
-    env: { PATH: dir, PATHEXT: ".CMD", ...(posixHost ? {} : { SystemRoot: "C:\\Windows" }) },
+    env: { PATH: dir, PATHEXT: ".cmd", ...(posixHost ? {} : { SystemRoot: "C:\\Windows" }) },
   });
   expect(result.exitCode).toBe(0);
   expect(result.notFound).toBeUndefined();
