@@ -211,7 +211,7 @@ One name per role, values in `radius` in `tokens.json` (CSS `--radius-*`, deskto
 
 ## Materials and elevation
 
-- **The desktop sidebar uses a solid `side`**: the icon rail and sidebar are both solid, with a permanent `hair` vertical line between them and the details area (`win`); no system sidebar material (vibrancy).
+- **The desktop sidebar uses a solid `side`**: the icon rail and sidebar are both solid, with a permanent `hair` vertical line between them and the details area (`win`); no system sidebar material (vibrancy). With the sidebar folded away (and in the devices module) the icon rail takes the main area's ground instead, keeping its `hair` line ([modules](modules.md) §1).
 - **The iPhone and iPad sidebar uses a solid `side`**, not the floating glass sidebar that 26 enables by default (when implementing, turn off `NavigationSplitView`'s default background and use `side`).
 - **The rest of the shell uses system materials**: toolbars, system sheets, popovers use system defaults. Desktop menus are hand-drawn, frosted glass by default ([states.md §7](states.md#7-menus)).
 - **Module page backing**: the page background of settings, devices, and scheduled tasks is `canvas`, groups and cards are `surface`: in light, white cards on light grey, in dark, on brighter surfaces. The conversation page and new session page remain `win`.

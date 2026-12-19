@@ -14,16 +14,16 @@ export function useLightsOverMain(): boolean {
 }
 
 /**
- * The ground of the rail's top cell, under the start of the controls' row. Beside a sidebar (docked, or called
- * over the main area) it is the rail's own `side`, as the sidebar's top is. With no sidebar the row runs on into
- * the main area's bar, so the cell takes the main area's ground (the conversation's `win`, a module page's
- * `canvas`; foundations "Module page backing") and the lights sit on one surface instead of across the rail's edge.
+ * The icon rail's ground. Beside a sidebar (docked, or called over the main area) it is `side`, one column with the
+ * sidebar. With no sidebar beside it (folded away, or the devices module) the controls' row runs on into the main
+ * area's bar, and the rail takes the main area's own ground (the conversation's `win`, a module page's `canvas`;
+ * foundations "Module page backing"), parted from it only by its hairline: the lights sit on one surface, and no
+ * grey block hangs under the row. The rail called over a narrow window stays `side`.
  */
-export function useRailTopGround(): string {
-  const over = useLightsOverMain();
-  const bare = useStore((s) => s.sidebar === "rail" || s.module === "devices");
+export function useRailGround(): string {
+  const bare = useStore((s) => s.tier !== "narrow" && (s.sidebar === "rail" || s.module === "devices"));
   const page = useStore((s) => s.module !== "sessions");
-  if (!over || !bare) return "";
+  if (!bare) return "side-panel";
   return page ? "bg-canvas" : "bg-win";
 }
 
