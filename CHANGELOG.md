@@ -10,6 +10,16 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-20
+
+### Added
+
+- A node runs natively on Windows x64, on herdr-core named pipes as a per-user logon task, with the
+  same features as on macOS and Linux. There is no Windows release binary or installer yet: build
+  `cove.exe` from source as the [deploy guide](deploy/README.md#windows-logon-task) describes.
+- Desktop and iPhone use a Windows device's sessions like a Mac's: Windows paths in files, file links,
+  `@` search, new worktrees and Import Project, and deleted files go to the Recycle Bin.
+
 ### Changed
 
 - On iPhone and iPad, a finished turn ends with a row of icons right under the reply: Copy reply,
@@ -22,6 +32,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
   composer flicker or move the text above.
 - On iPhone, a conversation no longer shows its top or middle for a moment as it opens.
 - On iPhone, lines such as “Compacted the context” are no longer cut short, and use the app's language.
+- HTML previews of files saved with a byte order mark no longer start with a stray character.
 
 ## [0.1.11] - 2026-12-20
 
@@ -293,7 +304,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.11...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.12...HEAD
+[0.1.12]: https://github.com/powtick/cove/compare/v0.1.11...v0.1.12
 [0.1.11]: https://github.com/powtick/cove/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/powtick/cove/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/powtick/cove/compare/v0.1.8...v0.1.9
