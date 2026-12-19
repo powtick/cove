@@ -32,7 +32,7 @@ final class ChatTimelineScrollTests: ChatTimelineTestCase {
         model.turns = turns
         model.isSubscribing = false
 
-        // Wait until the rebuilt scroll view has laid out with history and landed at the bottom.
+        // Wait until the list has laid out the last turn.
         waitUntil("history laid out at bottom", timeout: 10) {
             window.layoutIfNeeded()
             guard let scrollView = self.timelineScrollView(in: window),
@@ -43,7 +43,7 @@ final class ChatTimelineScrollTests: ChatTimelineTestCase {
                 && bottom <= scrollView.contentSize.height + CoveTheme.Space.s1
         }
 
-        // Flush pending main-actor tasks so initial landing has completed before perturbing the offset.
+        // Flush pending main-actor tasks so the list has settled before perturbing the offset.
         flushMainQueue(in: window)
 
         let scrollView = try XCTUnwrap(timelineScrollView(in: window), "Missing timeline UIScrollView")
@@ -200,5 +200,91 @@ final class ChatTimelineScrollTests: ChatTimelineTestCase {
             viewportHasRenderedContent(in: window, rect: clampedViewportInWindow),
             "Expected non-blank rendered pixels after clamping into content"
         )
+    }
+
+    func testLoadingBarsAndEarlierPageKeepTheLineDuringADrag() throws {
+        let model = try makeDetailModel()
+        let scroll = TimelineListScroll()
+        model.hasMoreBefore = true
+        model.turns = (20..<40).map { makeTurn($0, replyParagraphs: 2, replyPrefix: "Reply") }
+        model.readingPosition = SessionReadingPosition(rowID: "turn-turn20", offset: -45, followsBottom: false)
+        let window = try hostTimeline(model: model, scroll: scroll)
+        defer { window.isHidden = true }
+        let list = try XCTUnwrap(timelineScrollView(in: window) as? UICollectionView)
+        func gap(_ index: Int) -> CGFloat? {
+            list.cellForItem(at: IndexPath(item: index, section: 0)).map {
+                $0.frame.minY - self.visibleRange(of: list).top
+            }
+        }
+        waitUntil("first loaded turn at the reading line") { abs((gap(1) ?? 0) + 45) < 1 }
+        scroll.phaseChanged(to: .interacting, model: model, rows: TimelineRows(turns: model.turns, messages: []))
+        list.contentOffset.y += 15
+        flushMainQueue(in: window)
+        let before = try XCTUnwrap(gap(1))
+        let header = IndexPath(item: 0, section: 0)
+        let height = try XCTUnwrap(list.cellForItem(at: header)).frame.height
+        model.isLoadingHistory = true
+        waitUntil("loading bars in the header") { (list.cellForItem(at: header)?.frame.height ?? 0) > height }
+        flushMainQueue(in: window)
+        XCTAssertEqual(try XCTUnwrap(gap(1)), before, accuracy: 1)
+        model.turns.insert(contentsOf: (0..<20).map { makeTurn($0, replyParagraphs: 3, replyPrefix: "Earlier") }, at: 0)
+        model.isLoadingHistory = false
+        waitUntil("same line after insert") { abs((gap(21) ?? 0) - before) < 1 }
+        scroll.phaseChanged(to: .idle, model: model, rows: TimelineRows(turns: model.turns, messages: []))
+        flushMainQueue(in: window)
+        XCTAssertEqual(try XCTUnwrap(gap(21)), before, accuracy: 1)
+    }
+
+    func testReadingLineStaysPutAcrossPagingOutputAndKeyboard() throws {
+        let model = try makeDetailModel()
+        let bottom = BottomExtra()
+        let saved = SessionReadingPosition(rowID: "turn-turn29", offset: -105, followsBottom: false, turnPosition: 29)
+        model.readingPosition = saved
+        model.turns = (20..<60).map { makeTurn($0, replyParagraphs: $0 % 5, replyPrefix: "Reply \($0)") }
+        let window = try hostTimeline(model: model, bottomExtra: bottom)
+        defer { window.isHidden = true }
+        let list = try XCTUnwrap(timelineScrollView(in: window) as? UICollectionView)
+        func checkLine(_ label: String, _ row: Int) {
+            waitUntil(label) {
+                window.layoutIfNeeded()
+                let indexPath = IndexPath(item: row + 1, section: 0)
+                guard let cell = list.cellForItem(at: indexPath) else { return false }
+                return abs(cell.frame.minY - self.visibleRange(of: list).top - saved.offset) <= 1
+            }
+        }
+        checkLine("saved line restored", 9)
+        model.turns.insert(contentsOf: (0..<20).map { makeTurn($0, replyParagraphs: 6, replyPrefix: "Earlier") }, at: 0)
+        checkLine("same line after paging", 29)
+        model.turns.append(makeTurn(60, replyParagraphs: 10, replyPrefix: "New reply"))
+        bottom.height = 300
+        flushMainQueue(in: window)
+        checkLine("same line above keyboard after new output", 29)
+    }
+
+    func testFollowsGrowingReplyAndNewTurns() throws {
+        let model = try makeDetailModel()
+        model.turns = (0..<300).map { makeTurn($0, replyParagraphs: 1, replyPrefix: "Reply \($0)") }
+        let window = try hostTimeline(model: model)
+        defer { window.isHidden = true }
+        let list = try XCTUnwrap(timelineScrollView(in: window) as? UICollectionView)
+        func checkEnd(_ label: String) {
+            waitUntil(label) {
+                window.layoutIfNeeded()
+                let last = IndexPath(item: model.turns.count, section: 0)
+                return list.indexPathsForVisibleItems.contains(last)
+                    && abs(self.visibleRange(of: list).bottom - list.contentSize.height) <= 1
+            }
+        }
+        checkEnd("last of 300 turns")
+        let lastReply = IndexPath(item: 300, section: 0)
+        let height = try XCTUnwrap(list.cellForItem(at: lastReply)).frame.height
+        model.turns[299] = makeTurn(299, replyParagraphs: 20, replyPrefix: "Longer reply")
+        waitUntil("reply grew") {
+            guard let cell = list.cellForItem(at: lastReply) else { return false }
+            return cell.frame.height > height + 400
+        }
+        checkEnd("end of growing reply")
+        model.turns.append(makeTurn(300, replyParagraphs: 1, replyPrefix: "New reply"))
+        checkEnd("end of new turn")
     }
 }

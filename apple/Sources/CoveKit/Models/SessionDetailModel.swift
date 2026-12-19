@@ -200,6 +200,10 @@ public final class SessionDetailModel: AttachmentComposer {
         // Look once in the projected snapshot. Never jump later when a pending request is answered.
         guard let receiptID = requestedReceipt else { return }
         requestedReceipt = nil
+        locateNotificationReceipt(receiptID)
+    }
+
+    func locateNotificationReceipt(_ receiptID: String) {
         guard
             let turn = turns.last(where: { turn in
                 turn.items.contains { item in

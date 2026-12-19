@@ -26,6 +26,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
+- On iPhone, the conversation no longer goes blank when it opens or when the keyboard appears.
 - × on an Antigravity question card with several questions now dismisses all of them; before, it
   skipped only the first and the card stayed.
 - A Claude Code question card with several questions can be answered from the app after the agent

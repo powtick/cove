@@ -20,8 +20,7 @@ struct ChatTurnView: View {
     let onOpenSession: (String) -> Void
     let onOpenTask: (String) -> Void
     var switches: [String: ModelSwitchLine] = [:]
-    var locatingReceipt: String?
-    var onReceiptPosition: ((String, CGFloat) -> Void)?
+    var receiptScroll: TimelineListScroll?
     var asyncReplyState: (TimelineAsyncMessage) -> TimelineAsyncReplyState? = { $0.replyState }
     var isAsyncDismissed: (String) -> Bool = { _ in false }
     var onReplyAsync: ((TimelineAsyncMessage) -> Void)?
@@ -123,12 +122,8 @@ struct ChatTurnView: View {
                         .foregroundStyle(CoveTheme.Colors.text3)
                     }
                     .background {
-                        if locatingReceipt == receipt.id {
-                            Color.clear.onGeometryChange(for: CGFloat.self) {
-                                $0.frame(in: .named(TimelineRowFrames.space)).minY
-                            } action: { y in
-                                onReceiptPosition?(receipt.id, y)
-                            }
+                        if let receiptScroll {
+                            TimelineListLine(scroll: receiptScroll, id: receipt.id, isReceipt: true)
                         }
                     }
 
