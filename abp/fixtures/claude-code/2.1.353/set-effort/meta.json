@@ -1,0 +1,32 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The reasoning effort switched in place where the agent has a command or picker for it, or by exiting and resuming with the model id of another effort; the isolated home's configuration is compared before and after.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "claude-code",
+          "version": "2.1.353"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a28c26-7dc3-7fc8-ba0c-9de64f4d5aed",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "session/set_config: ok",
+    "the effort after session/set_config medium: medium",
+    "global configuration of the isolated home changed: no"
+  ]
+}

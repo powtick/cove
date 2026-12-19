@@ -50,7 +50,7 @@ test("the queued command in the recorded child transcript takes the client's tex
       .split("\n")
       .flatMap((line) => {
         const { attachment } = JSON.parse(line);
-        return attachment?.type === "queued_command" ? [attachment.prompt] : [];
+        return attachment?.type === "queued_command" && attachment.isMeta !== true ? [attachment.prompt] : [];
       });
   });
   expect(queued).toEqual([text]);

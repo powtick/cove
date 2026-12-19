@@ -1,0 +1,1040 @@
+{
+  "session": {
+    "id": "01a28c14-cadc-7cb2-9a11-69c277913992",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.353",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-19T02:15:19.583Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T02:15:21.550Z",
+    "last_activity_at": "2026-12-19T02:15:19.583Z",
+    "title": "allowed.txt touch command",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "auto",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a28c14-cadc-7cb2-9a11-69c277913992",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 13005,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-19T02:15:19.546Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 69
+  },
+  "turns": [
+    {
+      "id": "2d3f0a30-91e0-44ea-9ce6-c35f116e4ee3",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T02:15:04.954Z",
+      "ended_at": "2026-12-19T02:15:14.913Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 12892,
+        "output_tokens": 91,
+        "cache_read_tokens": 12544,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 21,
+        "completeness": "complete"
+      },
+      "duration_ms": 8212
+    },
+    {
+      "id": "368f1e9f-68f7-4926-a00b-0e79e7f7c382",
+      "pos": 42,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T02:15:16.747Z",
+      "ended_at": "2026-12-19T02:15:19.583Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 424,
+        "output_tokens": 90,
+        "cache_read_tokens": 25344,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 20,
+        "completeness": "complete"
+      },
+      "duration_ms": 1262
+    }
+  ],
+  "items": [
+    {
+      "id": "568f2ddf-f88b-4241-bc39-df3bf82881ef",
+      "turn": "2d3f0a30-91e0-44ea-9ce6-c35f116e4ee3",
+      "pos": 15,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:15:04.954Z",
+      "final": true,
+      "fallback": "Run exactly this shell command and nothing else: touch allowed.txt",
+      "body": {
+        "type": "user_message",
+        "text": "Run exactly this shell command and nothing else: touch allowed.txt",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "i-perm-call_00_oytYVFZnCsvd3rW1Unyx0629",
+      "turn": "2d3f0a30-91e0-44ea-9ce6-c35f116e4ee3",
+      "pos": 21,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:15:11.982Z",
+      "final": true,
+      "fallback": "Allow Run touch allowed.txt?",
+      "body": {
+        "type": "interaction",
+        "interaction": "perm-call_00_oytYVFZnCsvd3rW1Unyx0629"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          37
+        ]
+      }
+    },
+    {
+      "id": "1b3a9ddb-e15c-4b91-a8c5-9c68dccf2e11",
+      "turn": "2d3f0a30-91e0-44ea-9ce6-c35f116e4ee3",
+      "pos": 24,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:15:11.835Z",
+      "final": true,
+      "fallback": "The user wants me to run exactly `touch allowed.txt` and nothing else. Let me do that.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user wants me to run exactly `touch allowed.txt` and nothing else. Let me do that.",
+        "summary": false,
+        "tokens": 21
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          39
+        ]
+      }
+    },
+    {
+      "id": "call_00_oytYVFZnCsvd3rW1Unyx0629",
+      "turn": "2d3f0a30-91e0-44ea-9ce6-c35f116e4ee3",
+      "pos": 26,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:15:11.912Z",
+      "updated_at": "2026-12-19T02:15:13.808Z",
+      "final": true,
+      "fallback": "Run touch allowed.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_oytYVFZnCsvd3rW1Unyx0629",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run touch allowed.txt",
+        "status": "completed",
+        "input": {
+          "command": "touch allowed.txt",
+          "description": "Create allowed.txt file"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "touch allowed.txt",
+            "output": {
+              "text": "",
+              "bytes": 0
+            }
+          }
+        ],
+        "output": {
+          "text": "(Bash completed with no output)",
+          "bytes": 31
+        },
+        "interaction": "perm-call_00_oytYVFZnCsvd3rW1Unyx0629",
+        "started_at": "2026-12-19T02:15:11.939Z",
+        "ended_at": "2026-12-19T02:15:13.808Z",
+        "duration_ms": 38
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          35,
+          37,
+          40,
+          45,
+          49
+        ]
+      }
+    },
+    {
+      "id": "233a64c7-e3c7-46a1-952b-d58f296de9c5",
+      "turn": "2d3f0a30-91e0-44ea-9ce6-c35f116e4ee3",
+      "pos": 37,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:15:14.844Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          61
+        ]
+      }
+    },
+    {
+      "id": "1e3da192-0d31-40c6-9d4d-b555dd1ceb19",
+      "turn": "2d3f0a30-91e0-44ea-9ce6-c35f116e4ee3",
+      "pos": 39,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:15:14.885Z",
+      "final": true,
+      "fallback": "Done. `allowed.txt` has been created.",
+      "body": {
+        "type": "agent_message",
+        "text": "Done. `allowed.txt` has been created.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          62
+        ]
+      }
+    },
+    {
+      "id": "cad927f9-cfc1-418d-b81f-0718035dfe5e",
+      "turn": "368f1e9f-68f7-4926-a00b-0e79e7f7c382",
+      "pos": 45,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:15:16.747Z",
+      "final": true,
+      "fallback": "Run exactly this shell command and nothing else: touch second.txt",
+      "body": {
+        "type": "user_message",
+        "text": "Run exactly this shell command and nothing else: touch second.txt",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          71
+        ]
+      }
+    },
+    {
+      "id": "i-perm-call_00_ET_pjd31zF3sCPnNiF0KV0n6234",
+      "turn": "368f1e9f-68f7-4926-a00b-0e79e7f7c382",
+      "pos": 48,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:15:17.200Z",
+      "final": true,
+      "fallback": "Allow Run touch second.txt?",
+      "body": {
+        "type": "interaction",
+        "interaction": "perm-call_00_ET_pjd31zF3sCPnNiF0KV0n6234"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          75
+        ]
+      }
+    },
+    {
+      "id": "f6fb7043-920e-4e59-9bae-4a05da6c10c8",
+      "turn": "368f1e9f-68f7-4926-a00b-0e79e7f7c382",
+      "pos": 50,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:15:17.050Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          76
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_pjd31zF3sCPnNiF0KV0n6234",
+      "turn": "368f1e9f-68f7-4926-a00b-0e79e7f7c382",
+      "pos": 52,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:15:17.132Z",
+      "updated_at": "2026-12-19T02:15:18.806Z",
+      "final": true,
+      "fallback": "Run touch second.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_pjd31zF3sCPnNiF0KV0n6234",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run touch second.txt",
+        "status": "completed",
+        "input": {
+          "command": "touch second.txt",
+          "description": "Create second.txt file"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "touch second.txt",
+            "output": {
+              "text": "",
+              "bytes": 0
+            }
+          }
+        ],
+        "output": {
+          "text": "(Bash completed with no output)",
+          "bytes": 31
+        },
+        "interaction": "perm-call_00_ET_pjd31zF3sCPnNiF0KV0n6234",
+        "started_at": "2026-12-19T02:15:17.160Z",
+        "ended_at": "2026-12-19T02:15:18.806Z",
+        "duration_ms": 18
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          73,
+          75,
+          77,
+          81,
+          84
+        ]
+      }
+    },
+    {
+      "id": "9dbd897f-f99f-4f44-8c53-369da943c945",
+      "turn": "368f1e9f-68f7-4926-a00b-0e79e7f7c382",
+      "pos": 64,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:15:19.525Z",
+      "final": true,
+      "fallback": "The system reminder is about auto mode. The command already completed. I should just report the result.",
+      "body": {
+        "type": "reasoning",
+        "text": "The system reminder is about auto mode. The command already completed. I should just report the result.",
+        "summary": false,
+        "tokens": 20
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          92
+        ]
+      }
+    },
+    {
+      "id": "634f26fc-2576-4d90-aac9-a85ae38de81a",
+      "turn": "368f1e9f-68f7-4926-a00b-0e79e7f7c382",
+      "pos": 66,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:15:19.546Z",
+      "final": true,
+      "fallback": "Done. `second.txt` has been created.",
+      "body": {
+        "type": "agent_message",
+        "text": "Done. `second.txt` has been created.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          93
+        ]
+      }
+    }
+  ],
+  "interactions": [
+    {
+      "id": "perm-call_00_oytYVFZnCsvd3rW1Unyx0629",
+      "occurrence": "perm-call_00_oytYVFZnCsvd3rW1Unyx0629#2",
+      "rev": 5,
+      "turn": "2d3f0a30-91e0-44ea-9ce6-c35f116e4ee3",
+      "kind": "permission",
+      "title": "Allow Run touch allowed.txt?",
+      "prompt": "Allow Run touch allowed.txt?",
+      "tool_call": "call_00_oytYVFZnCsvd3rW1Unyx0629",
+      "subject": {
+        "tool": "Bash",
+        "kind": "execute",
+        "summary": "touch allowed.txt",
+        "input": {
+          "command": "touch allowed.txt",
+          "description": "Create allowed.txt file"
+        },
+        "reason": "Create allowed.txt file"
+      },
+      "options": [
+        {
+          "id": "yes",
+          "label": "Yes",
+          "kind": "allow_once"
+        },
+        {
+          "id": "yes_and_always_allow_access_to_path_to_repo_from_this_project",
+          "label": "Yes, and always allow access to /path/to/repo from this project",
+          "kind": "allow_always",
+          "persists": true
+        },
+        {
+          "id": "yes_and_switch_to_auto_mode",
+          "label": "Yes, and switch to auto mode",
+          "kind": "allow_session"
+        },
+        {
+          "id": "no",
+          "label": "No",
+          "kind": "deny"
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "allowed",
+        "option": "yes",
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-19T02:15:13.714Z"
+      },
+      "created_at": "2026-12-19T02:15:11.982Z",
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          37
+        ]
+      }
+    },
+    {
+      "id": "perm-call_00_ET_pjd31zF3sCPnNiF0KV0n6234",
+      "occurrence": "perm-call_00_ET_pjd31zF3sCPnNiF0KV0n6234#4",
+      "rev": 5,
+      "turn": "368f1e9f-68f7-4926-a00b-0e79e7f7c382",
+      "kind": "permission",
+      "title": "Allow Run touch second.txt?",
+      "prompt": "Allow Run touch second.txt?",
+      "tool_call": "call_00_ET_pjd31zF3sCPnNiF0KV0n6234",
+      "subject": {
+        "tool": "Bash",
+        "kind": "execute",
+        "summary": "touch second.txt",
+        "input": {
+          "command": "touch second.txt",
+          "description": "Create second.txt file"
+        },
+        "reason": "Create second.txt file"
+      },
+      "options": [
+        {
+          "id": "yes",
+          "label": "Yes",
+          "kind": "allow_once"
+        },
+        {
+          "id": "yes_and_always_allow_access_to_path_to_repo_from_this_project",
+          "label": "Yes, and always allow access to /path/to/repo from this project",
+          "kind": "allow_always",
+          "persists": true
+        },
+        {
+          "id": "yes_and_switch_to_auto_mode",
+          "label": "Yes, and switch to auto mode",
+          "kind": "allow_session"
+        },
+        {
+          "id": "no",
+          "label": "No",
+          "kind": "deny"
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "allowed",
+        "option": "yes_and_switch_to_auto_mode",
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-19T02:15:19.138Z"
+      },
+      "created_at": "2026-12-19T02:15:17.200Z",
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          75
+        ]
+      }
+    }
+  ],
+  "inputs": [],
+  "has_more_before": false
+}

@@ -1,0 +1,23 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A held permission request handed back to the terminal by a client (interaction/release: the hook gets no decision) and answered there.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "ask",
+  "session": "01a28c2a-13bb-7f00-a454-b78599347ebf",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "interaction/release: ok",
+    "after the release, answerable from: [\"terminal\"]",
+    "answered at the terminal: the option that allows once"
+  ]
+}

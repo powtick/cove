@@ -1,0 +1,21 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Text typed locally and left in the input box (the input draft), while a client attached to the terminal sends input that is not typed (no terminal.input@1 for an untested version); then the text is cleared.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a28c24-08d8-7573-a9ef-41b3fca50523",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "a client's prompt over the draft: accepted, then queued"
+  ]
+}

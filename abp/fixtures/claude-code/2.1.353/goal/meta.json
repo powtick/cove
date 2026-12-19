@@ -1,0 +1,24 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A goal set with /goal <condition>, the turns it drives, and the goal view (/goal) and cleared, where the agent has goals.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a28c2a-5900-73a5-8602-6e1bd7f28c56",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "session/action: ok",
+    "after the set_goal action: a turn ended with done",
+    "clear_goal available: true",
+    "session/action: ok"
+  ]
+}

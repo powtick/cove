@@ -1,0 +1,21 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "Input added early in a tool call that runs longer than 15 seconds; it is taken only when the tool call ends.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true
+  },
+  "model": "deepseek-flash[1m] low (the gateway's current Flash alias)",
+  "permissions": "allow",
+  "session": "01a28c1f-d90c-7a78-980f-55e14d2bea3f",
+  "notes": [
+    "animations off (the setting prefersReducedMotion)",
+    "session/steer: ok"
+  ]
+}

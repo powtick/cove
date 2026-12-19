@@ -146,7 +146,7 @@ test("a queued child message joins text blocks and keeps image references on the
   });
 });
 
-test("a prompt and steer written before either user line keep their own receipts in transcript order", () => {
+test("a prompt and a steer written back to back keep their own receipts in transcript order", () => {
   const snapshot = decode(raw("prompt-and-steer"));
   expect(snapshot.items).toMatchObject([
     { body: { type: "user_message", origin: "client", input_id: "first", delivery: "prompt" }, ext: { _app: { from: "phone" } } },
@@ -160,6 +160,8 @@ test.each([
   { type: "system", subtype: "agents_killed" },
   { type: "attachment", attachment: { type: "auto_mode" } },
   { type: "attachment", attachment: { type: "read_truncation_notice" } },
+  { type: "call-started" },
+  { type: "declined-call" },
 ])("bookkeeping produces neither timeline events nor unknown-record diagnostics for %j", (line) => {
   const decoder = terminalDecoder("2.1.348");
   // The first record publishes the session's actions.
@@ -224,8 +226,8 @@ test.each(scenarios)("%s decodes twice to the same timeline and keeps the agent'
 test("a title can arrive after the first prompt and change later in the same transcript", () => {
   const records = raw("plan-approval");
   const firstTitle = records.findIndex((record) => record.channel === "transcript" && rawRecordText(record)?.includes('"type":"ai-title"'));
-  expect(decode(records.slice(0, firstTitle + 1)).session).toMatchObject({ title: "plan.txt creation plan", title_source: "agent" });
-  expect(decode(records).session).toMatchObject({ title: "append-line-to-plan", title_source: "agent" });
+  expect(decode(records.slice(0, firstTitle + 1)).session).toMatchObject({ title: "plan.txt with planned content", title_source: "agent" });
+  expect(decode(records).session).toMatchObject({ title: "append-planned-line", title_source: "agent" });
   const rename: RawRecord = { seq: records.at(-1)!.seq + 1, channel: "transcript", data: { text: JSON.stringify({ type: "custom-title", customTitle: "New name" }) } };
   expect(decode([...records, rename]).session).toMatchObject({ title: "New name", title_source: "agent" });
 });
@@ -541,7 +543,7 @@ describe("screen rules", () => {
     const dialog = screens("permission-allow")
       .map(parseScreen)
       .find((s) => s.dialog)?.dialog;
-    expect(dialog?.rule).toBe("permission@4");
+    expect(dialog?.rule).toBe("permission@5");
     expect(dialog?.options.map((o) => [o.id, o.kind, o.persists === true, o.keys])).toEqual([
       ["yes", "allow_once", false, ["1"]],
       ["yes_and_always_allow_access_to_path_to_repo_from_this_project", "allow_always", true, ["2"]],
@@ -623,7 +625,7 @@ describe("history and commands", () => {
     const bytes = utf8Encode(text);
     const info = history.summarize(bytes.slice(0, 64 * 1024), bytes.slice(Math.max(0, bytes.length - 64 * 1024)));
     expect(info?.native_id).toBe(JSON.parse(rawRecordText(records[0]!)!).sessionId);
-    expect([info?.cwd, info?.title, info?.resumable]).toEqual(["/path/to/repo", "Ping-pong exchange", true]);
+    expect([info?.cwd, info?.title, info?.resumable]).toEqual(["/path/to/repo", "One-word pong reply", true]);
     const withoutTitle = utf8Encode(
       text
         .split("\n")
@@ -912,10 +914,7 @@ describe("background recordings", () => {
 
   test("a child's kill notification withdraws its permission and ends the pending call", () => {
     const records = raw("permission-subagent");
-    const prefix = records.slice(
-      0,
-      records.findIndex((r) => r.label === "SessionEnd"),
-    );
+    const prefix = records.slice(0, records.findIndex((r) => r.label === "PermissionRequest") + 1);
     const before = decode(prefix);
     const card = before.interactions[0]!;
     const owner = before.session.state.background!.tasks![0]!;

@@ -145,8 +145,9 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
   expect(await prompt("second")).toMatchObject({ state: "queued" });
   await client.call("input/resume", { session, retry: { input_id: failed.id, expected_rev: failed.rev } });
   await world.output(session, "\x1b]7501;state=working:app=claude-code\x07");
-  const steer = raw.findIndex((r) => r.label === "steer");
-  await kit.play(world, session, raw.slice(0, steer));
+  const transcript = raw.findIndex((r) => r.channel === "transcript" && recordObject(r).type === "user");
+  expect(raw.some((r) => r.label === "steer")).toBe(true);
+  await kit.play(world, session, raw.slice(0, transcript));
   expect(world.typed(session)).not.toContain("Add green.");
   await client.call("input/send_now", { session, input_id: "second" });
   expect(view().inputs.map((i) => i.state)).toEqual(["sending", "sending"]);
@@ -156,7 +157,7 @@ test("only send_now steers the follower past a retry awaiting its transcript, an
     { kind: "steer", input_id: "second" },
   ]);
   const dequeue = raw.findIndex((r) => recordObject(r).operation === "dequeue");
-  await kit.play(world, session, raw.slice(steer, dequeue));
+  await kit.play(world, session, raw.slice(transcript, dequeue));
   await world.advance(210_000);
   expect(view().inputs).toMatchObject([{ id: "second", state: "sending" }]);
   expect(view().session.queue_paused).toBeUndefined();

@@ -1,0 +1,1023 @@
+{
+  "session": {
+    "id": "01a28c2a-5900-73a5-8602-6e1bd7f28c56",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.353",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-19T02:38:49.854Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T02:38:51.729Z",
+    "last_activity_at": "2026-12-19T02:38:49.854Z",
+    "title": "Claude Code",
+    "title_source": "auto",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "native": {
+      "id": "01a28c2a-5900-73a5-8602-6e1bd7f28c56",
+      "confidence": "confirmed"
+    },
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "context": {
+      "used_tokens": 14516,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-19T02:38:46.688Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 63
+  },
+  "turns": [
+    {
+      "id": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 14,
+      "initiator": {
+        "kind": "user"
+      },
+      "input": "goal-1",
+      "status": "completed",
+      "started_at": "2026-12-19T02:38:37.527Z",
+      "ended_at": "2026-12-19T02:38:46.719Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 14512,
+        "output_tokens": 418,
+        "cache_read_tokens": 42496,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 116,
+        "completeness": "complete"
+      },
+      "duration_ms": 9795
+    },
+    {
+      "id": "fedbf157-f8fc-4599-aa8d-80c3ce9348fb",
+      "pos": 52,
+      "initiator": {
+        "kind": "user"
+      },
+      "input": "goal-2",
+      "status": "completed",
+      "started_at": "2026-12-19T02:38:49.631Z",
+      "ended_at": "2026-12-19T02:38:49.631Z",
+      "stop_reason": "end_turn"
+    }
+  ],
+  "items": [
+    {
+      "id": "c71e49f0-14af-4812-8d07-a5789c8b6162",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 17,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:38:37.527Z",
+      "final": true,
+      "fallback": "/goal the file goal.txt exists and contains the word done",
+      "body": {
+        "type": "user_message",
+        "text": "/goal the file goal.txt exists and contains the word done",
+        "input_id": "goal-1",
+        "delivery": "prompt",
+        "origin": "client"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "7c9f9da4-1ec4-43e2-9ba1-1358a31141ff",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 19,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:38:37.527Z",
+      "final": true,
+      "fallback": "Goal set: the file goal.txt exists and contains the word done",
+      "body": {
+        "type": "notice",
+        "level": "info",
+        "name": "command_output",
+        "text": "Goal set: the file goal.txt exists and contains the word done"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          13
+        ]
+      }
+    },
+    {
+      "id": "f1bd0331-474a-4aa4-b206-5de8bedea766",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 24,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:44.475Z",
+      "final": true,
+      "fallback": "The goal is: the file goal.txt exists and contains the word \"done\". Let me check the working directory. The primary working directory is /path/to/repo. Let me check if goal.txt exists.\n\nI should be careful: goal.txt might exist in the ws/goal directory rather than the repo. Let me look.",
+      "body": {
+        "type": "reasoning",
+        "text": "The goal is: the file goal.txt exists and contains the word \"done\". Let me check the working directory. The primary working directory is /path/to/repo. Let me check if goal.txt exists.\n\nI should be careful: goal.txt might exist in the ws/goal directory rather than the repo. Let me look.",
+        "summary": false,
+        "tokens": 80
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          38
+        ]
+      }
+    },
+    {
+      "id": "57981154-bb88-41cd-9257-ebaf1d276598",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 26,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:44.628Z",
+      "final": true,
+      "fallback": "I'll work toward the goal: ensure `/path/to/repo/goal.txt` exists and contains \"done\". Let me first check the current state.",
+      "body": {
+        "type": "agent_message",
+        "text": "I'll work toward the goal: ensure `/path/to/repo/goal.txt` exists and contains \"done\". Let me first check the current state.",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          39
+        ]
+      }
+    },
+    {
+      "id": "call_00_isavRp40R6TDxfrtVnDh6346",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 28,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:44.772Z",
+      "updated_at": "2026-12-19T02:38:44.872Z",
+      "final": true,
+      "fallback": "Run pwd && ls -la && echo \"---\" && ls -la .. && echo \"--- goal.txt ---\" && cat goal.txt 2>&1 || true",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_isavRp40R6TDxfrtVnDh6346",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run pwd && ls -la && echo \"---\" && ls -la .. && echo \"--- goal.txt ---\" && cat goal.txt 2>&1 || true",
+        "status": "completed",
+        "input": {
+          "command": "pwd && ls -la && echo \"---\" && ls -la .. && echo \"--- goal.txt ---\" && cat goal.txt 2>&1 || true",
+          "description": "Check working directory and goal.txt state"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "pwd && ls -la && echo \"---\" && ls -la .. && echo \"--- goal.txt ---\" && cat goal.txt 2>&1 || true",
+            "output": {
+              "text": "/path/to/repo\ntotal 0\ndrwxr-xr-x@  3 user  wheel   96 Dec 19 02:38 .\ndrwxr-xr-x@  3 user  wheel   96 Dec 19 02:38 ..\ndrwxr-xr-x@ 12 user  wheel  384 Dec 19 02:38 .git\n---\ntotal 0\ndrwxr-xr-x@  3 user  wheel    96 Dec 19 02:38 .\ndrwxr-xr-x@ 79 user  wheel  2528 Dec 19 02:38 ..\ndrwxr-xr-x@  3 user  wheel    96 Dec 19 02:38 repo\n--- goal.txt ---\ncat: goal.txt: No such file or directory",
+              "bytes": 384
+            }
+          }
+        ],
+        "output": {
+          "text": "/path/to/repo\ntotal 0\ndrwxr-xr-x@  3 user  wheel   96 Dec 19 02:38 .\ndrwxr-xr-x@  3 user  wheel   96 Dec 19 02:38 ..\ndrwxr-xr-x@ 12 user  wheel  384 Dec 19 02:38 .git\n---\ntotal 0\ndrwxr-xr-x@  3 user  wheel    96 Dec 19 02:38 .\ndrwxr-xr-x@ 79 user  wheel  2528 Dec 19 02:38 ..\ndrwxr-xr-x@  3 user  wheel    96 Dec 19 02:38 repo\n--- goal.txt ---\ncat: goal.txt: No such file or directory",
+          "bytes": 384
+        },
+        "started_at": "2026-12-19T02:38:44.801Z",
+        "ended_at": "2026-12-19T02:38:44.872Z",
+        "duration_ms": 37
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          35,
+          36,
+          40,
+          41
+        ]
+      }
+    },
+    {
+      "id": "f3e98def-6706-4f8d-9880-fd6b5cfdb116",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 31,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:45.225Z",
+      "final": true,
+      "fallback": "Create goal.txt in the repo with \"done\". The condition says \"the file goal.txt exists and contains the word done\". Relative to cwd presumably. Let me write it.",
+      "body": {
+        "type": "reasoning",
+        "text": "Create goal.txt in the repo with \"done\". The condition says \"the file goal.txt exists and contains the word done\". Relative to cwd presumably. Let me write it.",
+        "summary": false,
+        "tokens": 36
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          53
+        ]
+      }
+    },
+    {
+      "id": "8bda96c7-010d-41cf-bb8e-5d0a2d5ae116",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 33,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:45.276Z",
+      "final": true,
+      "fallback": "The file doesn't exist yet. Creating it now.",
+      "body": {
+        "type": "agent_message",
+        "text": "The file doesn't exist yet. Creating it now.",
+        "phase": "commentary"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          54
+        ]
+      }
+    },
+    {
+      "id": "call_00_ObDz8eLcXa0QlSk6iAGf8370",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 35,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:45.409Z",
+      "updated_at": "2026-12-19T02:38:45.488Z",
+      "final": true,
+      "fallback": "Write goal.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ObDz8eLcXa0QlSk6iAGf8370",
+        "name": "Write",
+        "kind": "edit",
+        "title": "Write goal.txt",
+        "status": "completed",
+        "input": {
+          "file_path": "/path/to/repo/goal.txt",
+          "content": "done\n"
+        },
+        "locations": [
+          {
+            "path": {
+              "path": "goal.txt"
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "goal.txt"
+            },
+            "change": "add",
+            "new_text": {
+              "text": "done\n",
+              "bytes": 5
+            }
+          }
+        ],
+        "output": {
+          "text": "File created successfully at: /path/to/repo/goal.txt (file state is current in your context — no need to Read it back)",
+          "bytes": 120
+        },
+        "started_at": "2026-12-19T02:38:45.444Z",
+        "ended_at": "2026-12-19T02:38:45.488Z",
+        "duration_ms": 7
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          49,
+          50,
+          55,
+          57
+        ]
+      }
+    },
+    {
+      "id": "63f4a59d-36fb-43d2-83c1-6b5e8fde4ea8",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 38,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:45.712Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          61
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_QwCgITO9y2pNKVQ8qpMA1860",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 40,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:45.805Z",
+      "updated_at": "2026-12-19T02:38:45.876Z",
+      "final": true,
+      "fallback": "Run cat goal.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_QwCgITO9y2pNKVQ8qpMA1860",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run cat goal.txt",
+        "status": "completed",
+        "input": {
+          "command": "cat goal.txt",
+          "description": "Verify goal.txt contents"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "cat goal.txt",
+            "output": {
+              "text": "done",
+              "bytes": 4
+            }
+          }
+        ],
+        "output": {
+          "text": "done",
+          "bytes": 4
+        },
+        "started_at": "2026-12-19T02:38:45.832Z",
+        "ended_at": "2026-12-19T02:38:45.876Z",
+        "duration_ms": 14
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          59,
+          60,
+          62,
+          63
+        ]
+      }
+    },
+    {
+      "id": "18ec23e7-1f42-4cc7-9d04-205f5ab4e3d0",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 45,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:46.672Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          66
+        ]
+      }
+    },
+    {
+      "id": "6ba2066a-2c0c-413f-b9c8-92867f469c0e",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 47,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:38:46.688Z",
+      "final": true,
+      "fallback": "Goal met: `goal.txt` exists in the repo root and contains the word `done`.",
+      "body": {
+        "type": "agent_message",
+        "text": "Goal met: `goal.txt` exists in the repo root and contains the word `done`.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          67
+        ]
+      }
+    },
+    {
+      "id": "3058bcc1-29e1-4bd7-b222-f0fc41b5d4ec",
+      "turn": "0cc95a40-1834-443f-8c68-53cd075c9046",
+      "pos": 49,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:38:47.317Z",
+      "final": true,
+      "fallback": "Goal achieved: the file goal.txt exists and contains the word done",
+      "body": {
+        "type": "card",
+        "kind": "goal",
+        "title": "Goal achieved",
+        "text": "the file goal.txt exists and contains the word done",
+        "data": {
+          "condition": "the file goal.txt exists and contains the word done",
+          "met": true,
+          "reason": "The assistant created /path/to/repo/goal.txt with content `done` (Write tool: \"File created successfully\") and verified it with `cat goal.txt`, which returned `done`."
+        }
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          69
+        ]
+      }
+    },
+    {
+      "id": "fedbf157-f8fc-4599-aa8d-80c3ce9348fb",
+      "turn": "fedbf157-f8fc-4599-aa8d-80c3ce9348fb",
+      "pos": 55,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:38:49.631Z",
+      "final": true,
+      "fallback": "/goal clear",
+      "body": {
+        "type": "user_message",
+        "text": "/goal clear",
+        "input_id": "goal-2",
+        "delivery": "prompt",
+        "origin": "client"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          74
+        ]
+      }
+    },
+    {
+      "id": "e7c158ea-9608-4a78-97ee-d3e685615e81",
+      "turn": "fedbf157-f8fc-4599-aa8d-80c3ce9348fb",
+      "pos": 58,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:38:49.631Z",
+      "final": true,
+      "fallback": "No goal set",
+      "body": {
+        "type": "notice",
+        "level": "info",
+        "name": "command_output",
+        "text": "No goal set"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          75
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

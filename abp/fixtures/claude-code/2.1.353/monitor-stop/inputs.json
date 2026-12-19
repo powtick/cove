@@ -1,0 +1,88 @@
+{
+  "actions": [
+    {
+      "at_ms": 2260,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "paste",
+      "text": "Call the Monitor tool once (not Bash). Set description to Watch Orchard, command to 'cat channel', timeout_ms to 120000. This streams a named pipe the test controls. Reply WATCHING immediately. Do not inspect files.",
+      "bytes": "G1syMDB+Q2FsbCB0aGUgTW9uaXRvciB0b29sIG9uY2UgKG5vdCBCYXNoKS4gU2V0IGRlc2NyaXB0aW9uIHRvIFdhdGNoIE9yY2hhcmQsIGNvbW1hbmQgdG8gJ2NhdCBjaGFubmVsJywgdGltZW91dF9tcyB0byAxMjAwMDAuIFRoaXMgc3RyZWFtcyBhIG5hbWVkIHBpcGUgdGhlIHRlc3QgY29udHJvbHMuIFJlcGx5IFdBVENISU5HIGltbWVkaWF0ZWx5LiBEbyBub3QgaW5zcGVjdCBmaWxlcy4bWzIwMX4="
+    },
+    {
+      "at_ms": 2272,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11281,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "paste",
+      "text": "/tasks",
+      "bytes": "G1syMDB+L3Rhc2tzG1syMDF+"
+    },
+    {
+      "at_ms": 11302,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11314,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "keys",
+      "keys": [
+        "x"
+      ],
+      "bytes": "eA=="
+    },
+    {
+      "at_ms": 11320,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 11336,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "paste",
+      "text": "Only reply OK.",
+      "bytes": "G1syMDB+T25seSByZXBseSBPSy4bWzIwMX4="
+    },
+    {
+      "at_ms": 11340,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 12372,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 12379,
+      "session": "01a28c31-19a7-72a8-befa-2c69daccfcbf",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

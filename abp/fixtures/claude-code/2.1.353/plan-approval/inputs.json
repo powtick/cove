@@ -1,0 +1,90 @@
+{
+  "actions": [
+    {
+      "at_ms": 2241,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 3028,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 3533,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "paste",
+      "text": "Plan how to create a file named plan.txt containing the word planned. One step is enough; do not ask me questions.",
+      "bytes": "G1syMDB+UGxhbiBob3cgdG8gY3JlYXRlIGEgZmlsZSBuYW1lZCBwbGFuLnR4dCBjb250YWluaW5nIHRoZSB3b3JkIHBsYW5uZWQuIE9uZSBzdGVwIGlzIGVub3VnaDsgZG8gbm90IGFzayBtZSBxdWVzdGlvbnMuG1syMDF+"
+    },
+    {
+      "at_ms": 3541,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 15857,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 16357,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "keys",
+      "keys": [
+        "shift+tab"
+      ],
+      "bytes": "G1ta"
+    },
+    {
+      "at_ms": 16863,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "paste",
+      "text": "Plan how to append the line again to plan.txt. One step is enough; do not ask me questions.",
+      "bytes": "G1syMDB+UGxhbiBob3cgdG8gYXBwZW5kIHRoZSBsaW5lIGFnYWluIHRvIHBsYW4udHh0LiBPbmUgc3RlcCBpcyBlbm91Z2g7IGRvIG5vdCBhc2sgbWUgcXVlc3Rpb25zLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 16868,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 23156,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 23159,
+      "session": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

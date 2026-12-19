@@ -1,0 +1,6 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "description": "Decoder excerpt. A client prompt and an immediate steer written while it is being delivered. The second input is queued for the next turn."
+}

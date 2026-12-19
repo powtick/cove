@@ -1,0 +1,6 @@
+{
+  "agent": "claude-code",
+  "agent_version": "2.1.353",
+  "source": "terminal",
+  "description": "Decoder excerpt. Two five-line pastes surrounding a staged image in the same client prompt."
+}

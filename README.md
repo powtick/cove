@@ -30,7 +30,7 @@ Cove is a personal workbench for coding agents. Claude Code, Codex and Antigravi
 
 | Agent | Latest tested | Differences |
 |---|---|---|
-| Claude Code | 2.1.348 | Messages to a single subagent; monitors; stops background tasks one at a time; subscription or third-party providers |
+| Claude Code | 2.1.353 | Messages to a single subagent; monitors; stops background tasks one at a time; subscription or third-party providers |
 | Codex | 0.179.0 | Its asynchronous questions are answered with a normal message, not a question card; background tasks stop only all at once; goals are disabled in new chats (`/goal` selects a model for persistent mode); subscription or providers configured in `config.toml`; adopting a hand-started session needs `codex --no-daemon` |
 | Antigravity (`agy`) | 1.6.0 | Schedules; stops background tasks one at a time; sub-agents cannot ask questions; Google sign-in only, no third-party providers; adopting a signed-in, hand-started session is not yet verified |
 

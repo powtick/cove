@@ -1,0 +1,63 @@
+{
+  "actions": [
+    {
+      "at_ms": 2265,
+      "session": "01a28c33-3695-7db5-9573-861bdf36c9b2",
+      "action": "paste",
+      "text": "Use Agent once with description Orchard. Its sole task is to run cat inbox in the foreground, then return the result. This named pipe will receive input externally. Keep it in the background and reply STARTED now. Do not wait or poll.",
+      "bytes": "G1syMDB+VXNlIEFnZW50IG9uY2Ugd2l0aCBkZXNjcmlwdGlvbiBPcmNoYXJkLiBJdHMgc29sZSB0YXNrIGlzIHRvIHJ1biBjYXQgaW5ib3ggaW4gdGhlIGZvcmVncm91bmQsIHRoZW4gcmV0dXJuIHRoZSByZXN1bHQuIFRoaXMgbmFtZWQgcGlwZSB3aWxsIHJlY2VpdmUgaW5wdXQgZXh0ZXJuYWxseS4gS2VlcCBpdCBpbiB0aGUgYmFja2dyb3VuZCBhbmQgcmVwbHkgU1RBUlRFRCBub3cuIERvIG5vdCB3YWl0IG9yIHBvbGwuG1syMDF+"
+    },
+    {
+      "at_ms": 2280,
+      "session": "01a28c33-3695-7db5-9573-861bdf36c9b2",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10116,
+      "session": "01a28c33-3695-7db5-9573-861bdf36c9b2",
+      "action": "paste",
+      "text": "/tasks",
+      "bytes": "G1syMDB+L3Rhc2tzG1syMDF+"
+    },
+    {
+      "at_ms": 10138,
+      "session": "01a28c33-3695-7db5-9573-861bdf36c9b2",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10152,
+      "session": "01a28c33-3695-7db5-9573-861bdf36c9b2",
+      "action": "keys",
+      "keys": [
+        "x"
+      ],
+      "bytes": "eA=="
+    },
+    {
+      "at_ms": 17161,
+      "session": "01a28c33-3695-7db5-9573-861bdf36c9b2",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 17181,
+      "session": "01a28c33-3695-7db5-9573-861bdf36c9b2",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

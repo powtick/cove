@@ -1,0 +1,99 @@
+{
+  "actions": [
+    {
+      "at_ms": 2262,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "paste",
+      "text": "Reply with exactly: one",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5OiBvbmUbWzIwMX4="
+    },
+    {
+      "at_ms": 2275,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10834,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "paste",
+      "text": "Reply with exactly: two",
+      "bytes": "G1syMDB+UmVwbHkgd2l0aCBleGFjdGx5OiB0d28bWzIwMX4="
+    },
+    {
+      "at_ms": 10839,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 13853,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 14354,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 15110,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "up"
+      ],
+      "bytes": "G1tB"
+    },
+    {
+      "at_ms": 15614,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 16622,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "1"
+      ],
+      "bytes": "MQ=="
+    },
+    {
+      "at_ms": 18385,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 18389,
+      "session": "01a28c22-6157-7e64-b8ba-3183bf12b92b",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

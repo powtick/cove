@@ -43,6 +43,11 @@ export const LINE_TYPES: Readonly<Record<string, Handling>> = {
   "api-request-shape": "ignored",
   "api-request-blob": "ignored",
   summary: "ignored",
+  // 2.1.353: bookkeeping lines that repeat a tool call's PreToolUse hook or
+  // permission denial; the tool call and its permission interaction are
+  // decoded from the assistant line and the user line's permissionDecision.
+  "call-started": "ignored",
+  "declined-call": "ignored",
 };
 
 /** Subtypes of `system` lines. */
@@ -76,6 +81,7 @@ export const ATTACHMENT_TYPES: Readonly<Record<string, Handling>> = {
   mcp_instructions_delta: "ignored",
   instructions: "ignored",
   file: "ignored",
+  edited_text_file: "ignored",
   plan_mode: "ignored",
   plan_mode_exit: "ignored",
   plan_mode_reentry: "ignored",

@@ -1,0 +1,1450 @@
+{
+  "session": {
+    "id": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.353",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-19T02:26:35.922Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T02:26:37.846Z",
+    "last_activity_at": "2026-12-19T02:26:35.922Z",
+    "title": "append-planned-line",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "auto",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a28c1f-0ae9-7782-aa3b-3c348ac5e943",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 17505,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-19T02:26:35.895Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 98
+  },
+  "turns": [
+    {
+      "id": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 14,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T02:26:17.928Z",
+      "ended_at": "2026-12-19T02:26:28.208Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 15526,
+        "output_tokens": 412,
+        "cache_read_tokens": 44928,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 87,
+        "completeness": "complete"
+      },
+      "duration_ms": 8751
+    },
+    {
+      "id": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 60,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T02:26:31.244Z",
+      "ended_at": "2026-12-19T02:26:35.922Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 1923,
+        "output_tokens": 421,
+        "cache_read_tokens": 65920,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 49,
+        "completeness": "complete"
+      },
+      "duration_ms": 3097
+    }
+  ],
+  "items": [
+    {
+      "id": "43d4913a-3055-4031-a9ba-5bd50758bd4b",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 17,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:26:17.928Z",
+      "final": true,
+      "fallback": "Plan how to create a file named plan.txt containing the word planned. One step is enough; do not ask me questions.",
+      "body": {
+        "type": "user_message",
+        "text": "Plan how to create a file named plan.txt containing the word planned. One step is enough; do not ask me questions.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          14
+        ]
+      }
+    },
+    {
+      "id": "c3f7e275-0ff1-4b3c-8a06-2a3e78b3a8b6",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 23,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:24.447Z",
+      "final": true,
+      "fallback": "The user wants a plan to create plan.txt containing \"planned\". One step is enough. I'm in plan mode. I should write the plan file and call ExitPlanMode. Need to load ExitPlanMode schema via ToolSearch first? It's a deferred tool. Let me write the plan file and fetch ExitPlanMode.\n\nThe task is trivial; no exploration needed. Write plan file, then ToolSearch for ExitPlanMode.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user wants a plan to create plan.txt containing \"planned\". One step is enough. I'm in plan mode. I should write the plan file and call ExitPlanMode. Need to load ExitPlanMode schema via ToolSearch first? It's a deferred tool. Let me write the plan file and fetch ExitPlanMode.\n\nThe task is trivial; no exploration needed. Write plan file, then ToolSearch for ExitPlanMode.",
+        "summary": false,
+        "tokens": 87
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          48
+        ]
+      }
+    },
+    {
+      "id": "call_00_ytOkvgDwJPzNMyNN0Gdg0137",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 25,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:24.848Z",
+      "updated_at": "2026-12-19T02:26:24.996Z",
+      "final": true,
+      "fallback": "Write ~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ytOkvgDwJPzNMyNN0Gdg0137",
+        "name": "Write",
+        "kind": "edit",
+        "title": "Write ~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+        "status": "completed",
+        "input": {
+          "file_path": "/path/to/user/.claude/plans/plan-how-to-create-glimmering-heron.md",
+          "content": "# Plan: create plan.txt containing \"planned\"\n\n## Context\nThe user wants a single file, `plan.txt`, in the repo root containing the word `planned`.\n\n## Steps\n1. Create `/path/to/repo/plan.txt` with the content:\n   ```\n   planned\n   ```\n\n## Verification\n- Read `plan.txt` and confirm its content is `planned`.\n"
+        },
+        "locations": [
+          {
+            "path": {
+              "path": "~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+              "outside": true
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+              "outside": true
+            },
+            "change": "add",
+            "new_text": {
+              "text": "# Plan: create plan.txt containing \"planned\"\n\n## Context\nThe user wants a single file, `plan.txt`, in the repo root containing the word `planned`.\n\n## Steps\n1. Create `/path/to/repo/plan.txt` with the content:\n   ```\n   planned\n   ```\n\n## Verification\n- Read `plan.txt` and confirm its content is `planned`.\n",
+              "bytes": 308
+            }
+          }
+        ],
+        "output": {
+          "text": "File created successfully at: /path/to/user/.claude/plans/plan-how-to-create-glimmering-heron.md (file state is current in your context — no need to Read it back)",
+          "bytes": 164
+        },
+        "started_at": "2026-12-19T02:26:24.897Z",
+        "ended_at": "2026-12-19T02:26:24.996Z",
+        "duration_ms": 25
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          44,
+          45,
+          49,
+          53
+        ]
+      }
+    },
+    {
+      "id": "call_01_u7i3xW4PSg2yclTSwNYX0414",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 27,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:24.915Z",
+      "updated_at": "2026-12-19T02:26:25.109Z",
+      "final": true,
+      "fallback": "Load tools",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_01_u7i3xW4PSg2yclTSwNYX0414",
+        "name": "ToolSearch",
+        "kind": "other",
+        "title": "Load tools",
+        "status": "completed",
+        "input": {
+          "query": "select:ExitPlanMode"
+        },
+        "output": {
+          "text": "ExitPlanMode",
+          "bytes": 12
+        },
+        "started_at": "2026-12-19T02:26:24.915Z",
+        "ended_at": "2026-12-19T02:26:25.109Z",
+        "duration_ms": 2
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          50,
+          54,
+          55,
+          56
+        ]
+      }
+    },
+    {
+      "id": "i-plan-call_00_ET_saizIuYiQr2PlGJvf5Y30719",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 33,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:26:25.450Z",
+      "final": true,
+      "fallback": "Would you like to proceed with this plan?",
+      "body": {
+        "type": "interaction",
+        "interaction": "plan-call_00_ET_saizIuYiQr2PlGJvf5Y30719"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          68
+        ]
+      }
+    },
+    {
+      "id": "5f7bb88f-1a8c-4800-b1ab-aacd038c8993",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 35,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:25.376Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          71
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_saizIuYiQr2PlGJvf5Y30719",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 37,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:25.384Z",
+      "updated_at": "2026-12-19T02:26:26.991Z",
+      "final": true,
+      "fallback": "Plan",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_saizIuYiQr2PlGJvf5Y30719",
+        "name": "ExitPlanMode",
+        "kind": "plan",
+        "title": "Plan",
+        "status": "completed",
+        "input": {
+          "plan": "# Plan: create plan.txt containing \"planned\"\n\n## Context\nThe user wants a single file, `plan.txt`, in the repo root containing the word `planned`.\n\n## Steps\n1. Create `/path/to/repo/plan.txt` with the content:\n   ```\n   planned\n   ```\n\n## Verification\n- Read `plan.txt` and confirm its content is `planned`.\n",
+          "planFilePath": "/path/to/user/.claude/plans/plan-how-to-create-glimmering-heron.md"
+        },
+        "output": {
+          "text": "User has approved your plan. You can now start coding. Start with updating your todo list if applicable\n\nYour plan has been saved to: /path/to/user/.claude/plans/plan-how-to-create-glimmering-heron.md\nYou can refer back to it if needed during implementation.\n\n## Approved Plan:\n# Plan: create plan.txt containing \"planned\"\n\n## Context\nThe user wants a single file, `plan.txt`, in the repo root containing the word `planned`.\n\n## Steps\n1. Create `/path/to/repo/plan.txt` with the content:\n   ```\n   planned\n   ```\n\n## Verification\n- Read `plan.txt` and confirm its content is `planned`.\n",
+          "bytes": 586
+        },
+        "interaction": "plan-call_00_ET_saizIuYiQr2PlGJvf5Y30719",
+        "started_at": "2026-12-19T02:26:25.413Z",
+        "ended_at": "2026-12-19T02:26:26.991Z",
+        "duration_ms": 1
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          66,
+          68,
+          72,
+          76,
+          78
+        ]
+      }
+    },
+    {
+      "id": "plan-call_00_ET_saizIuYiQr2PlGJvf5Y30719",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 38,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:25.384Z",
+      "final": true,
+      "fallback": "# Plan: create plan.txt containing \"planned\"",
+      "body": {
+        "type": "plan_document",
+        "text": "# Plan: create plan.txt containing \"planned\"\n\n## Context\nThe user wants a single file, `plan.txt`, in the repo root containing the word `planned`.\n\n## Steps\n1. Create `/path/to/repo/plan.txt` with the content:\n   ```\n   planned\n   ```\n\n## Verification\n- Read `plan.txt` and confirm its content is `planned`.\n",
+        "path": {
+          "path": "~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+          "outside": true
+        },
+        "status": "proposed"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          72
+        ]
+      }
+    },
+    {
+      "id": "ea3333e2-82b3-4ed7-af4b-1f9fa0c2683a",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 44,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:27.362Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          86
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_b3UY4hvj0O3ZlaH4jMgy8328",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 46,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:27.493Z",
+      "updated_at": "2026-12-19T02:26:27.569Z",
+      "final": true,
+      "fallback": "Write plan.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_b3UY4hvj0O3ZlaH4jMgy8328",
+        "name": "Write",
+        "kind": "edit",
+        "title": "Write plan.txt",
+        "status": "completed",
+        "input": {
+          "file_path": "/path/to/repo/plan.txt",
+          "content": "planned\n"
+        },
+        "locations": [
+          {
+            "path": {
+              "path": "plan.txt"
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "plan.txt"
+            },
+            "change": "add",
+            "new_text": {
+              "text": "planned\n",
+              "bytes": 8
+            }
+          }
+        ],
+        "output": {
+          "text": "File created successfully at: /path/to/repo/plan.txt (file state is current in your context — no need to Read it back)",
+          "bytes": 120
+        },
+        "started_at": "2026-12-19T02:26:27.522Z",
+        "ended_at": "2026-12-19T02:26:27.569Z",
+        "duration_ms": 8
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          83,
+          84,
+          87,
+          89
+        ]
+      }
+    },
+    {
+      "id": "3f2dd09e-a8ec-4f73-b2c3-91ff5f9cb5be",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 53,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:27.935Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          94
+        ]
+      }
+    },
+    {
+      "id": "4291edea-c47b-4ef2-bacf-34f6acd95a7c",
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "pos": 55,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:28.160Z",
+      "final": true,
+      "fallback": "Created `plan.txt` in the repo root containing `planned`.",
+      "body": {
+        "type": "agent_message",
+        "text": "Created `plan.txt` in the repo root containing `planned`.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          95
+        ]
+      }
+    },
+    {
+      "id": "a5448a6d-45dc-40af-948c-03e3652bb382",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 63,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:26:31.244Z",
+      "final": true,
+      "fallback": "Plan how to append the line again to plan.txt. One step is enough; do not ask me questions.",
+      "body": {
+        "type": "user_message",
+        "text": "Plan how to append the line again to plan.txt. One step is enough; do not ask me questions.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          104
+        ]
+      }
+    },
+    {
+      "id": "ffa6d1ce-a8fd-4a21-be8d-635483f6a6ef",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 65,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:31.997Z",
+      "final": true,
+      "fallback": "This is a new task (append a line again), so overwrite the plan file. Edit it. Then ExitPlanMode (schema already loaded).\n\n\"append the line again\" — append \"planned\" as a second line to plan.txt.",
+      "body": {
+        "type": "reasoning",
+        "text": "This is a new task (append a line again), so overwrite the plan file. Edit it. Then ExitPlanMode (schema already loaded).\n\n\"append the line again\" — append \"planned\" as a second line to plan.txt.",
+        "summary": false,
+        "tokens": 49
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          120
+        ]
+      }
+    },
+    {
+      "id": "call_00_Wv1fsjToGRUvaOkL78I44744",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 67,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:32.493Z",
+      "updated_at": "2026-12-19T02:26:32.563Z",
+      "final": true,
+      "fallback": "Write ~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_Wv1fsjToGRUvaOkL78I44744",
+        "name": "Write",
+        "kind": "edit",
+        "title": "Write ~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+        "status": "completed",
+        "input": {
+          "file_path": "/path/to/user/.claude/plans/plan-how-to-create-glimmering-heron.md",
+          "content": "# Plan: append \"planned\" to plan.txt\n\n## Context\n`plan.txt` already exists in the repo root containing \"planned\". The user wants the line appended again so the file has it twice.\n\n## Steps\n1. Append a new line `planned` to `/path/to/repo/plan.txt` (preserving the existing content), e.g. with `printf 'planned\\n' >> plan.txt`.\n\n## Verification\n- Read `plan.txt` and confirm it contains two lines, each `planned`.\n"
+        },
+        "locations": [
+          {
+            "path": {
+              "path": "~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+              "outside": true
+            }
+          }
+        ],
+        "content": [
+          {
+            "type": "diff",
+            "path": {
+              "path": "~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+              "outside": true
+            },
+            "change": "modify",
+            "patch": {
+              "text": "--- a/~/.claude/plans/plan-how-to-create-glimmering-heron.md\n+++ b/~/.claude/plans/plan-how-to-create-glimmering-heron.md\n@@ -1,13 +1,10 @@\n-# Plan: create plan.txt containing \"planned\"\n+# Plan: append \"planned\" to plan.txt\n \n ## Context\n-The user wants a single file, `plan.txt`, in the repo root containing the word `planned`.\n+`plan.txt` already exists in the repo root containing \"planned\". The user wants the line appended again so the file has it twice.\n \n ## Steps\n-1. Create `/path/to/repo/plan.txt` with the content:\n-   ```\n-   planned\n-   ```\n+1. Append a new line `planned` to `/path/to/repo/plan.txt` (preserving the existing content), e.g. with `printf 'planned\\n' >> plan.txt`.\n \n ## Verification\n-- Read `plan.txt` and confirm its content is `planned`.\n+- Read `plan.txt` and confirm it contains two lines, each `planned`.\n",
+              "bytes": 839
+            }
+          }
+        ],
+        "output": {
+          "text": "The file /path/to/user/.claude/plans/plan-how-to-create-glimmering-heron.md has been updated successfully. (file state is current in your context — no need to Read it back)",
+          "bytes": 174
+        },
+        "started_at": "2026-12-19T02:26:32.521Z",
+        "ended_at": "2026-12-19T02:26:32.563Z",
+        "duration_ms": 6
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          117,
+          118,
+          121,
+          122
+        ]
+      }
+    },
+    {
+      "id": "i-plan-call_00_ET_2TlMM7xIa8kr37Icl9cN7765",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 71,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:26:32.953Z",
+      "final": true,
+      "fallback": "Would you like to proceed with this plan?",
+      "body": {
+        "type": "interaction",
+        "interaction": "plan-call_00_ET_2TlMM7xIa8kr37Icl9cN7765"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          126
+        ]
+      }
+    },
+    {
+      "id": "3c60544a-1176-4b4f-aad5-485f5103869b",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 73,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:32.884Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          127
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_2TlMM7xIa8kr37Icl9cN7765",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 75,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:32.895Z",
+      "updated_at": "2026-12-19T02:26:34.542Z",
+      "final": true,
+      "fallback": "Plan",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_2TlMM7xIa8kr37Icl9cN7765",
+        "name": "ExitPlanMode",
+        "kind": "plan",
+        "title": "Plan",
+        "status": "completed",
+        "input": {
+          "plan": "# Plan: append \"planned\" to plan.txt\n\n## Context\n`plan.txt` already exists in the repo root containing \"planned\". The user wants the line appended again so the file has it twice.\n\n## Steps\n1. Append a new line `planned` to `/path/to/repo/plan.txt` (preserving the existing content), e.g. with `printf 'planned\\n' >> plan.txt`.\n\n## Verification\n- Read `plan.txt` and confirm it contains two lines, each `planned`.\n",
+          "planFilePath": "/path/to/user/.claude/plans/plan-how-to-create-glimmering-heron.md"
+        },
+        "output": {
+          "text": "User has approved your plan. You can now start coding. Start with updating your todo list if applicable\n\nYour plan has been saved to: /path/to/user/.claude/plans/plan-how-to-create-glimmering-heron.md\nYou can refer back to it if needed during implementation.\n\n## Approved Plan:\n# Plan: append \"planned\" to plan.txt\n\n## Context\n`plan.txt` already exists in the repo root containing \"planned\". The user wants the line appended again so the file has it twice.\n\n## Steps\n1. Append a new line `planned` to `/path/to/repo/plan.txt` (preserving the existing content), e.g. with `printf 'planned\\n' >> plan.txt`.\n\n## Verification\n- Read `plan.txt` and confirm it contains two lines, each `planned`.\n",
+          "bytes": 691
+        },
+        "interaction": "plan-call_00_ET_2TlMM7xIa8kr37Icl9cN7765",
+        "started_at": "2026-12-19T02:26:32.921Z",
+        "ended_at": "2026-12-19T02:26:34.542Z",
+        "duration_ms": 1
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          124,
+          126,
+          128,
+          132,
+          134
+        ]
+      }
+    },
+    {
+      "id": "plan-call_00_ET_2TlMM7xIa8kr37Icl9cN7765",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 76,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:32.895Z",
+      "final": true,
+      "fallback": "# Plan: append \"planned\" to plan.txt",
+      "body": {
+        "type": "plan_document",
+        "text": "# Plan: append \"planned\" to plan.txt\n\n## Context\n`plan.txt` already exists in the repo root containing \"planned\". The user wants the line appended again so the file has it twice.\n\n## Steps\n1. Append a new line `planned` to `/path/to/repo/plan.txt` (preserving the existing content), e.g. with `printf 'planned\\n' >> plan.txt`.\n\n## Verification\n- Read `plan.txt` and confirm it contains two lines, each `planned`.\n",
+        "path": {
+          "path": "~/.claude/plans/plan-how-to-create-glimmering-heron.md",
+          "outside": true
+        },
+        "status": "proposed"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          128
+        ]
+      }
+    },
+    {
+      "id": "0d6fc258-0851-4dba-a55a-dd3895789e93",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 86,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:35.113Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          149
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_XO7fHE9wXXbi8XHL8NUw8339",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 88,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:35.358Z",
+      "updated_at": "2026-12-19T02:26:35.456Z",
+      "final": true,
+      "fallback": "Run printf 'planned\\n' >> /path/to/repo/plan.txt && cat /path/to/repo/plan.txt",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_XO7fHE9wXXbi8XHL8NUw8339",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run printf 'planned\\n' >> /path/to/repo/plan.txt && cat /path/to/repo/plan.txt",
+        "status": "completed",
+        "input": {
+          "command": "printf 'planned\\n' >> /path/to/repo/plan.txt && cat /path/to/repo/plan.txt",
+          "description": "Append \"planned\" line to plan.txt and show contents"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "printf 'planned\\n' >> /path/to/repo/plan.txt && cat /path/to/repo/plan.txt",
+            "output": {
+              "text": "planned\nplanned",
+              "bytes": 15
+            }
+          }
+        ],
+        "output": {
+          "text": "planned\nplanned",
+          "bytes": 15
+        },
+        "started_at": "2026-12-19T02:26:35.385Z",
+        "ended_at": "2026-12-19T02:26:35.456Z",
+        "duration_ms": 26
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          143,
+          144,
+          150,
+          152
+        ]
+      }
+    },
+    {
+      "id": "9460b78d-5cde-45a6-9dae-275cd26e7687",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 93,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:35.840Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          159
+        ]
+      }
+    },
+    {
+      "id": "c66cc1d9-fb42-451c-b25f-b3eeaadf4f97",
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "pos": 95,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:26:35.895Z",
+      "final": true,
+      "fallback": "Appended `planned` to `plan.txt`. The file now contains two lines, each `planned`.",
+      "body": {
+        "type": "agent_message",
+        "text": "Appended `planned` to `plan.txt`. The file now contains two lines, each `planned`.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          160
+        ]
+      }
+    }
+  ],
+  "interactions": [
+    {
+      "id": "plan-call_00_ET_saizIuYiQr2PlGJvf5Y30719",
+      "occurrence": "plan-call_00_ET_saizIuYiQr2PlGJvf5Y30719#1",
+      "rev": 4,
+      "turn": "a73d6797-35ca-4020-833d-7772a1ac2406",
+      "kind": "plan_approval",
+      "title": "Approve the plan?",
+      "prompt": "Would you like to proceed with this plan?",
+      "tool_call": "call_00_ET_saizIuYiQr2PlGJvf5Y30719",
+      "subject": {
+        "tool": "ExitPlanMode",
+        "kind": "plan",
+        "plan": "# Plan: create plan.txt containing \"planned\"\n\n## Context\nThe user wants a single file, `plan.txt`, in the repo root containing the word `planned`.\n\n## Steps\n1. Create `/path/to/repo/plan.txt` with the content:\n   ```\n   planned\n   ```\n\n## Verification\n- Read `plan.txt` and confirm its content is `planned`.\n"
+      },
+      "options": [
+        {
+          "id": "yes_and_use_auto_mode",
+          "label": "Yes, and use auto mode",
+          "kind": "allow_once",
+          "next_mode": "auto"
+        },
+        {
+          "id": "yes_manually_approve_edits",
+          "label": "Yes, manually approve edits",
+          "kind": "allow_once",
+          "next_mode": "default"
+        },
+        {
+          "id": "tell_claude_what_to_change",
+          "label": "Tell Claude what to change",
+          "kind": "deny",
+          "requires_text": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "allowed",
+        "option": "yes_manually_approve_edits",
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-19T02:26:28.527Z"
+      },
+      "created_at": "2026-12-19T02:26:25.450Z",
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          68
+        ]
+      }
+    },
+    {
+      "id": "plan-call_00_ET_2TlMM7xIa8kr37Icl9cN7765",
+      "occurrence": "plan-call_00_ET_2TlMM7xIa8kr37Icl9cN7765#2",
+      "rev": 4,
+      "turn": "62249db4-aad1-4444-b9dd-10788e680458",
+      "kind": "plan_approval",
+      "title": "Approve the plan?",
+      "prompt": "Would you like to proceed with this plan?",
+      "tool_call": "call_00_ET_2TlMM7xIa8kr37Icl9cN7765",
+      "subject": {
+        "tool": "ExitPlanMode",
+        "kind": "plan",
+        "plan": "# Plan: append \"planned\" to plan.txt\n\n## Context\n`plan.txt` already exists in the repo root containing \"planned\". The user wants the line appended again so the file has it twice.\n\n## Steps\n1. Append a new line `planned` to `/path/to/repo/plan.txt` (preserving the existing content), e.g. with `printf 'planned\\n' >> plan.txt`.\n\n## Verification\n- Read `plan.txt` and confirm it contains two lines, each `planned`.\n"
+      },
+      "options": [
+        {
+          "id": "yes_and_use_auto_mode",
+          "label": "Yes, and use auto mode",
+          "kind": "allow_once",
+          "next_mode": "auto"
+        },
+        {
+          "id": "yes_manually_approve_edits",
+          "label": "Yes, manually approve edits",
+          "kind": "allow_once",
+          "next_mode": "default"
+        },
+        {
+          "id": "tell_claude_what_to_change",
+          "label": "Tell Claude what to change",
+          "kind": "deny",
+          "requires_text": true
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "allowed",
+        "option": "yes_and_use_auto_mode",
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-19T02:26:34.950Z"
+      },
+      "created_at": "2026-12-19T02:26:32.953Z",
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          126
+        ]
+      }
+    }
+  ],
+  "inputs": [],
+  "has_more_before": false
+}

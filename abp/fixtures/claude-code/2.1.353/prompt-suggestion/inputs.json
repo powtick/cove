@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2233,
+      "session": "01a28c2b-6043-7253-bbbe-10473963bbbd",
+      "action": "paste",
+      "text": "Create a file named idea.txt containing: an idea. Then reply DONE.",
+      "bytes": "G1syMDB+Q3JlYXRlIGEgZmlsZSBuYW1lZCBpZGVhLnR4dCBjb250YWluaW5nOiBhbiBpZGVhLiBUaGVuIHJlcGx5IERPTkUuG1syMDF+"
+    },
+    {
+      "at_ms": 2267,
+      "session": "01a28c2b-6043-7253-bbbe-10473963bbbd",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 16865,
+      "session": "01a28c2b-6043-7253-bbbe-10473963bbbd",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 16869,
+      "session": "01a28c2b-6043-7253-bbbe-10473963bbbd",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2255,
+      "session": "01a28c22-b64d-72f2-8ff7-09b41a1aac21",
+      "action": "paste",
+      "text": "Use the Agent tool (a sub-agent) to run the shell command `echo from-subagent` and report its output. Then reply with that output only.",
+      "bytes": "G1syMDB+VXNlIHRoZSBBZ2VudCB0b29sIChhIHN1Yi1hZ2VudCkgdG8gcnVuIHRoZSBzaGVsbCBjb21tYW5kIGBlY2hvIGZyb20tc3ViYWdlbnRgIGFuZCByZXBvcnQgaXRzIG91dHB1dC4gVGhlbiByZXBseSB3aXRoIHRoYXQgb3V0cHV0IG9ubHkuG1syMDF+"
+    },
+    {
+      "at_ms": 2274,
+      "session": "01a28c22-b64d-72f2-8ff7-09b41a1aac21",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 20899,
+      "session": "01a28c22-b64d-72f2-8ff7-09b41a1aac21",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 20902,
+      "session": "01a28c22-b64d-72f2-8ff7-09b41a1aac21",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

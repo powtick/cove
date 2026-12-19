@@ -63,7 +63,7 @@ A bridge replay builds its engine from the fixture: `home` and `hook_token`, the
 
 ### Decoder excerpts
 
-An excerpt contains just `meta.json`, `raw.jsonl` and `expected.items.jsonl`. The Claude Code 2.1.348 excerpts cover a multiline bracketed paste (`pasted-input`), two pastes surrounding an image (`pasted-image`), and two overlapping writes with the second delivered on the next turn (`prompt-and-steer`). The last also drives the bridge retry and `input/send_now` test in [delivery.test.ts](../adapters/claude-code/test/delivery.test.ts).
+An excerpt contains just `meta.json`, `raw.jsonl` and `expected.items.jsonl`. The Claude Code 2.1.353 excerpts cover a multiline bracketed paste (`pasted-input`), two pastes surrounding an image (`pasted-image`), and two overlapping writes with the second delivered on the next turn (`prompt-and-steer`). The last also drives the bridge retry and `input/send_now` test in [delivery.test.ts](../adapters/claude-code/test/delivery.test.ts).
 
 ## Standard scenarios
 
@@ -74,7 +74,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 - ★ marks the scenarios needed by features that are new in phase 1 with this contract.
 - Permission scenarios are recorded with launch arguments that override the user's global allow rules, and only in a scratch directory.
 
-| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.179.0 | agy 1.6.0 |
+| Scenario | New | What it records | Claude Code 2.1.353 | Codex 0.179.0 | agy 1.6.0 |
 | --- | --- | --- | --- | --- | --- |
 | `prompt-and-answer` |  | One ordinary turn: a prompt and an answer | ✅ | ✅ | ✅ |
 | `tool-call` |  | The agent runs a command | ✅ | ✅ | ✅ |
@@ -104,7 +104,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `external-session` |  | A session the user started is discovered, read-only | ✅ global hooks in its (isolated) settings | ✅ global hooks | ✅ global hooks |
 | `local-typing` |  | Remote input is held back while someone types locally; also the screen with leftover text in the input box (`input_draft`) | ✅ | ✅ | ✅ |
 | `session-end` |  | The agent exits | ✅ `/exit` | ✅ `/quit` | ✅ `/quit`, no hook |
-| `untested-version` |  | A version outside the tested list; write capabilities are narrowed | ✅ the product reports `2.1.348-untested` | ✅ | ✅ |
+| `untested-version` |  | A version outside the tested list; write capabilities are narrowed | ✅ the product reports `2.1.353-untested` | ✅ | ✅ |
 | `create-session` | ★ | A client creates a session with a first input | ✅ the first input typed by the bridge once the agent is ready | ✅ as Claude Code | ✅ |
 | `close-session` | ★ | Closing: `detach` and `terminate` once each (the keys for a normal exit) | ✅ `terminate` types `/exit` | ✅ | ✅ |
 | `adopt-external` | ★ | A client takes over a session the user started, after it exits | ✅ adopted after its process exited, resumed under the bridge | ⚠️ as Claude Code | ✅ |

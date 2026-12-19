@@ -1,0 +1,815 @@
+{
+  "session": {
+    "id": "01a28c29-741c-7f28-b516-b70e5c180ca4",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.353",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "since": "2026-12-19T02:37:48.032Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T02:37:50.893Z",
+    "last_activity_at": "2026-12-19T02:37:48.032Z",
+    "title": "Form MCP server ask_details tool",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a28c29-741c-7f28-b516-b70e5c180ca4",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 14056,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-19T02:37:48.003Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 45
+  },
+  "turns": [
+    {
+      "id": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T02:37:38.990Z",
+      "ended_at": "2026-12-19T02:37:48.032Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 14194,
+        "output_tokens": 173,
+        "cache_read_tokens": 27520,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 45,
+        "completeness": "complete"
+      },
+      "duration_ms": 7786
+    }
+  ],
+  "items": [
+    {
+      "id": "46eead90-2d32-4836-b9ad-813d0ebd46fe",
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 15,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:37:38.990Z",
+      "final": true,
+      "fallback": "Call the ask_details tool of the form MCP server once, then tell me exactly what it returned.",
+      "body": {
+        "type": "user_message",
+        "text": "Call the ask_details tool of the form MCP server once, then tell me exactly what it returned.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "38803ce5-80c8-4485-bc51-b9f811c58b67",
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 21,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:37:45.744Z",
+      "final": true,
+      "fallback": "The user wants me to call the ask_details tool of the form MCP server. The MCP server is still connecting. I should use ToolSearch to find the tool first.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user wants me to call the ask_details tool of the form MCP server. The MCP server is still connecting. I should use ToolSearch to find the tool first.",
+        "summary": false,
+        "tokens": 36
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          38
+        ]
+      }
+    },
+    {
+      "id": "call_00_U1JQPirBNwFONQVPkFMT6653",
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 23,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:37:45.816Z",
+      "updated_at": "2026-12-19T02:37:45.876Z",
+      "final": true,
+      "fallback": "Load tools",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_U1JQPirBNwFONQVPkFMT6653",
+        "name": "ToolSearch",
+        "kind": "other",
+        "title": "Load tools",
+        "status": "completed",
+        "input": {
+          "query": "select:mcp__form__ask_details"
+        },
+        "output": {
+          "text": "mcp__form__ask_details",
+          "bytes": 22
+        },
+        "started_at": "2026-12-19T02:37:45.845Z",
+        "ended_at": "2026-12-19T02:37:45.876Z",
+        "duration_ms": 1
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          35,
+          36,
+          39,
+          40
+        ]
+      }
+    },
+    {
+      "id": "4376ab59-9e50-4516-a39e-b798f0aa0656",
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 26,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:37:46.216Z",
+      "final": true,
+      "fallback": "The tool is available. Call it once.",
+      "body": {
+        "type": "reasoning",
+        "text": "The tool is available. Call it once.",
+        "summary": false,
+        "tokens": 9
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          57
+        ]
+      }
+    },
+    {
+      "id": "call_00_XT0iIgXvyFQHch14ksRK6915",
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 28,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:37:46.224Z",
+      "updated_at": "2026-12-19T02:37:47.612Z",
+      "final": true,
+      "fallback": "form: ask_details",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_XT0iIgXvyFQHch14ksRK6915",
+        "name": "mcp__form__ask_details",
+        "kind": "other",
+        "title": "form: ask_details",
+        "status": "completed",
+        "input": {},
+        "output": {
+          "text": "form answer: {\"action\":\"accept\",\"content\":{\"name\":\"Ada\",\"count\":3}}",
+          "bytes": 67
+        },
+        "mcp": {
+          "server": "form",
+          "tool": "ask_details"
+        },
+        "started_at": "2026-12-19T02:37:46.251Z",
+        "ended_at": "2026-12-19T02:37:47.612Z",
+        "duration_ms": 1330
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          51,
+          58,
+          65,
+          66
+        ]
+      }
+    },
+    {
+      "id": "i-form-52",
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 31,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:37:46.284Z",
+      "final": true,
+      "fallback": "Please enter your details",
+      "body": {
+        "type": "interaction",
+        "interaction": "form-52"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          58
+        ]
+      }
+    },
+    {
+      "id": "92c8cb26-0308-4e2e-80ad-f00a917e52ca",
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 39,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:37:47.831Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          70
+        ]
+      }
+    },
+    {
+      "id": "eca1dfd7-bce5-4b77-9930-41f4dc5e05ff",
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "pos": 41,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:37:48.003Z",
+      "final": true,
+      "fallback": "The `ask_details` tool returned:\n\n```\nform answer: {\"action\":\"accept\",\"content\":{\"name\":\"Ada\",\"count\":3}}\n```\n\nIn other words: the form was accepted, with `name` = `\"Ada\"` and `count` = `3`.",
+      "body": {
+        "type": "agent_message",
+        "text": "The `ask_details` tool returned:\n\n```\nform answer: {\"action\":\"accept\",\"content\":{\"name\":\"Ada\",\"count\":3}}\n```\n\nIn other words: the form was accepted, with `name` = `\"Ada\"` and `count` = `3`.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          71
+        ]
+      }
+    }
+  ],
+  "interactions": [
+    {
+      "id": "form-52",
+      "occurrence": "form-52#1",
+      "rev": 4,
+      "turn": "0c54b537-0136-4625-aebd-630192fe5369",
+      "kind": "form",
+      "title": "form asks for input",
+      "prompt": "Please enter your details",
+      "tool_call": "call_00_XT0iIgXvyFQHch14ksRK6915",
+      "options": [],
+      "fields": [
+        {
+          "id": "name",
+          "label": "Name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "id": "count",
+          "label": "Count",
+          "type": "integer"
+        }
+      ],
+      "state": "resolved",
+      "answerable": [
+        "client",
+        "terminal"
+      ],
+      "resolution": {
+        "outcome": "answered",
+        "values": {
+          "name": "Ada",
+          "count": 3
+        },
+        "by": {
+          "route": "client"
+        },
+        "at": "2026-12-19T02:37:48.348Z"
+      },
+      "created_at": "2026-12-19T02:37:46.284Z",
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "hook",
+        "records": [
+          52
+        ]
+      }
+    }
+  ],
+  "inputs": [],
+  "has_more_before": false
+}

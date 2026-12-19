@@ -1,0 +1,883 @@
+{
+  "session": {
+    "id": "01a28c2e-c994-7400-8416-6270b41ff5f8",
+    "agent": {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "version": "2.1.353",
+      "support": "supported"
+    },
+    "source": "terminal",
+    "state": {
+      "presence": "exited",
+      "activity": "idle",
+      "background": {
+        "count": 0,
+        "tasks": [],
+        "ended": [
+          {
+            "id": "b0jsw8rpk",
+            "kind": "shell",
+            "status": "failed",
+            "label": "Read named pipe 'back' in background",
+            "command": "cat back; exit 3",
+            "description": "Read named pipe 'back' in background",
+            "started_at": "2026-12-19T02:43:36.258Z",
+            "ended_at": "2026-12-19T02:43:37.136Z",
+            "exit_code": 3,
+            "tool_call": "call_00_KlN1SGRnUeDD3IsRhG0O1330",
+            "stoppable": false
+          }
+        ]
+      },
+      "since": "2026-12-19T02:43:38.978Z",
+      "fresh": true,
+      "evidence": "hook"
+    },
+    "capabilities": {
+      "history.fold@1": {},
+      "interaction.release@1": {},
+      "item.full_content@1": {},
+      "item.monitor@1": {},
+      "item.subagent@1": {},
+      "session.adopt@1": {},
+      "session.background_wake@1": {},
+      "session.fork@1": {
+        "at_turn": true
+      },
+      "session.meta@1": {},
+      "session.status@1": {},
+      "status.background@1": {},
+      "sync.filter@1": {},
+      "terminal.view@1": {}
+    },
+    "created_at": "1970-01-01T00:00:00.000Z",
+    "updated_at": "2026-12-19T02:43:39.374Z",
+    "last_activity_at": "2026-12-19T02:43:38.978Z",
+    "title": "Named pipe cat back and cat front",
+    "title_source": "agent",
+    "withheld": [
+      {
+        "capability": "input.attachments@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "input.mentions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.dialog@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.edit_input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.form@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.permission@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.plan_approval@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "interaction.question@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "item.schedule@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "session.actions@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.agent_message@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.background_stop@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.commands@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.config@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.interrupt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.prompt@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.queue_edit@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.rewind@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.steering@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      },
+      {
+        "capability": "session.todos@1",
+        "reasons": [
+          "condition_failed"
+        ]
+      },
+      {
+        "capability": "stream.delta@1",
+        "reasons": [
+          "not_supported_by_agent"
+        ]
+      },
+      {
+        "capability": "terminal.input@1",
+        "reasons": [
+          "read_only_terminal"
+        ]
+      }
+    ],
+    "commands": [
+      {
+        "name": "add-dir",
+        "description": "Add a working directory",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "agents",
+        "description": "Manage sub-agents",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "clear",
+        "description": "Start over with an empty context",
+        "source": "builtin"
+      },
+      {
+        "name": "compact",
+        "description": "Summarize the conversation to free context",
+        "source": "builtin"
+      },
+      {
+        "name": "config",
+        "description": "Open the settings",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "context",
+        "description": "Show the context usage",
+        "source": "builtin"
+      },
+      {
+        "name": "cost",
+        "description": "Show the cost and usage of the session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "effort",
+        "description": "Set the reasoning effort",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "exit",
+        "description": "Leave Claude Code",
+        "source": "builtin"
+      },
+      {
+        "name": "export",
+        "description": "Export the conversation",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "goal",
+        "description": "Set a goal to work towards until it is met",
+        "source": "builtin"
+      },
+      {
+        "name": "help",
+        "description": "Show help and the commands",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "hooks",
+        "description": "Manage hooks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "mcp",
+        "description": "Manage MCP servers",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "memory",
+        "description": "Edit memory files",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "model",
+        "description": "Choose the model",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "permissions",
+        "description": "Manage permission rules",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "plan",
+        "description": "Enter plan mode",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "rename",
+        "description": "Rename the session",
+        "source": "builtin"
+      },
+      {
+        "name": "resume",
+        "description": "Resume another session",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "review",
+        "description": "Review the changes",
+        "source": "builtin"
+      },
+      {
+        "name": "rewind",
+        "description": "Rewind the conversation or the code",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "status",
+        "description": "Show the status: version, model, account",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "tasks",
+        "description": "List the background tasks",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "usage",
+        "description": "Show the plan usage and limits",
+        "source": "builtin",
+        "interactive": true
+      },
+      {
+        "name": "dataviz",
+        "source": "skill"
+      },
+      {
+        "name": "update-config",
+        "source": "skill"
+      },
+      {
+        "name": "keybindings-help",
+        "source": "skill"
+      },
+      {
+        "name": "code-review",
+        "source": "skill"
+      },
+      {
+        "name": "simplify",
+        "source": "skill"
+      },
+      {
+        "name": "fewer-permission-prompts",
+        "source": "skill"
+      },
+      {
+        "name": "loop",
+        "source": "skill"
+      },
+      {
+        "name": "claude-api",
+        "source": "skill"
+      },
+      {
+        "name": "workflow-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "run",
+        "source": "skill"
+      },
+      {
+        "name": "plugin-authoring",
+        "source": "skill"
+      },
+      {
+        "name": "init",
+        "source": "skill"
+      },
+      {
+        "name": "security-review",
+        "source": "skill"
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_goal",
+        "kind": "set_goal",
+        "label": "Set a goal",
+        "description": "Work towards a condition until it is met (/goal)",
+        "params": [
+          {
+            "id": "text",
+            "label": "Condition",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "available": true
+      },
+      {
+        "id": "clear_goal",
+        "kind": "clear_goal",
+        "label": "Clear the goal",
+        "available": false,
+        "unavailable_reason": "no goal is set"
+      },
+      {
+        "id": "compact",
+        "kind": "compact",
+        "label": "Compact the conversation",
+        "available": true
+      },
+      {
+        "id": "clear",
+        "kind": "clear",
+        "label": "Clear the conversation",
+        "description": "Start over with an empty context; the agent's own session id changes",
+        "available": true
+      },
+      {
+        "id": "review",
+        "kind": "review",
+        "label": "Review the changes",
+        "available": true
+      }
+    ],
+    "config": [
+      {
+        "id": "model",
+        "category": "model",
+        "label": "Model",
+        "value": "deepseek-flash",
+        "value_source": "reported",
+        "settable": true,
+        "applies": "restart"
+      },
+      {
+        "id": "mode",
+        "category": "mode",
+        "label": "Permission mode",
+        "value": "default",
+        "value_source": "screen",
+        "choices": [
+          {
+            "value": "default",
+            "label": "Manual"
+          },
+          {
+            "value": "acceptEdits",
+            "label": "Accept edits"
+          },
+          {
+            "value": "plan",
+            "label": "Plan"
+          },
+          {
+            "value": "auto",
+            "label": "Auto"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      },
+      {
+        "id": "effort",
+        "category": "effort",
+        "label": "Effort",
+        "value": "low",
+        "value_source": "reported",
+        "choices": [
+          {
+            "value": "low"
+          },
+          {
+            "value": "medium"
+          },
+          {
+            "value": "high"
+          },
+          {
+            "value": "xhigh"
+          },
+          {
+            "value": "max"
+          }
+        ],
+        "settable": true,
+        "applies": "now"
+      }
+    ],
+    "native": {
+      "id": "01a28c2e-c994-7400-8416-6270b41ff5f8",
+      "confidence": "confirmed"
+    },
+    "context": {
+      "used_tokens": 14761,
+      "window_tokens": 1000000,
+      "source": "agent",
+      "updated_at": "2026-12-19T02:43:38.951Z"
+    },
+    "resumable": true
+  },
+  "cursor": {
+    "epoch": 1,
+    "seq": 47
+  },
+  "turns": [
+    {
+      "id": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 12,
+      "initiator": {
+        "kind": "user"
+      },
+      "status": "completed",
+      "started_at": "2026-12-19T02:43:28.530Z",
+      "ended_at": "2026-12-19T02:43:38.978Z",
+      "stop_reason": "end_turn",
+      "usage": {
+        "input_tokens": 14611,
+        "output_tokens": 575,
+        "cache_read_tokens": 42368,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 265,
+        "completeness": "complete"
+      },
+      "duration_ms": 10462
+    }
+  ],
+  "items": [
+    {
+      "id": "8970fcd0-7b6f-4a32-94e4-da4d3998cdaa",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 15,
+      "rev": 1,
+      "actor": {
+        "kind": "user"
+      },
+      "created_at": "2026-12-19T02:43:28.530Z",
+      "final": true,
+      "fallback": "Run exactly two Bash commands in order. Start 'cat back; exit 3' with run_in_background=true, then 'cat front' in the foreground. Named pipes are controlled externally. Wait for the foreground command and report both results briefly.",
+      "body": {
+        "type": "user_message",
+        "text": "Run exactly two Bash commands in order. Start 'cat back; exit 3' with run_in_background=true, then 'cat front' in the foreground. Named pipes are controlled externally. Wait for the foreground command and report both results briefly.",
+        "delivery": "prompt",
+        "origin": "terminal"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          12
+        ]
+      }
+    },
+    {
+      "id": "ac8334a6-422a-44ed-aeae-1405e283b27c",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 22,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:43:36.064Z",
+      "final": true,
+      "fallback": "The user wants me to run exactly two Bash commands in order. First: 'cat back; exit 3' with run_in_background=true. Then 'cat front' in the foreground. Named pipes are controlled externally. I should run them sequentially — first the background command, then the foreground command. Let me do the first one, then the second.\n\nShould I invoke them in the same block? The instruction says \"in order\" — the first must start in background before the second runs. I can call them in separate messages or same message; to be safe, call the first with run_in_background=true, then call the second in foreground. Let me do the first call, then second.",
+      "body": {
+        "type": "reasoning",
+        "text": "The user wants me to run exactly two Bash commands in order. First: 'cat back; exit 3' with run_in_background=true. Then 'cat front' in the foreground. Named pipes are controlled externally. I should run them sequentially — first the background command, then the foreground command. Let me do the first one, then the second.\n\nShould I invoke them in the same block? The instruction says \"in order\" — the first must start in background before the second runs. I can call them in separate messages or same message; to be safe, call the first with run_in_background=true, then call the second in foreground. Let me do the first call, then second.",
+        "summary": false,
+        "tokens": 142
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          40
+        ]
+      }
+    },
+    {
+      "id": "call_00_KlN1SGRnUeDD3IsRhG0O1330",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 24,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:43:36.227Z",
+      "updated_at": "2026-12-19T02:43:36.313Z",
+      "final": true,
+      "fallback": "Run cat back; exit 3",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_KlN1SGRnUeDD3IsRhG0O1330",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run cat back; exit 3",
+        "status": "completed",
+        "input": {
+          "command": "cat back; exit 3",
+          "description": "Read named pipe 'back' in background",
+          "run_in_background": true
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "cat back; exit 3",
+            "output": {
+              "text": "",
+              "bytes": 0
+            }
+          }
+        ],
+        "output": {
+          "text": "Command running in background with ID: b0jsw8rpk. Output is being written to: /path/to/lab/tmp/claude-501/-path-to-repo/01a28c2e-c994-7400-8416-6270b41ff5f8/tasks/b0jsw8rpk.output. You will be notified when it completes — do not poll that file or sleep while waiting. Read the file only if the user asks for progress, or if you need a line it prints before you can go on, such as a server's ready line or port.",
+          "bytes": 412
+        },
+        "background": true,
+        "started_at": "2026-12-19T02:43:36.258Z",
+        "ended_at": "2026-12-19T02:43:36.313Z",
+        "duration_ms": 20
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          35,
+          37,
+          41,
+          43
+        ]
+      }
+    },
+    {
+      "id": "2c37c070-82a3-4566-a92c-20425621c39c",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 27,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:43:37.009Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          54
+        ]
+      }
+    },
+    {
+      "id": "call_00_ET_NXyHTxkD3GVoexpwLYuR4001",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 29,
+      "rev": 3,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:43:37.098Z",
+      "updated_at": "2026-12-19T02:43:37.355Z",
+      "final": true,
+      "fallback": "Run cat front",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ET_NXyHTxkD3GVoexpwLYuR4001",
+        "name": "Bash",
+        "kind": "execute",
+        "title": "Run cat front",
+        "status": "completed",
+        "input": {
+          "command": "cat front",
+          "description": "Read named pipe 'front'"
+        },
+        "content": [
+          {
+            "type": "command",
+            "command": "cat front",
+            "output": {
+              "text": "READY",
+              "bytes": 5
+            }
+          }
+        ],
+        "output": {
+          "text": "READY",
+          "bytes": 5
+        },
+        "started_at": "2026-12-19T02:43:37.127Z",
+        "ended_at": "2026-12-19T02:43:37.355Z",
+        "duration_ms": 197
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          52,
+          55,
+          57,
+          59
+        ]
+      }
+    },
+    {
+      "id": "acbe3a48-edd3-410e-8894-a5eb3b6ce797",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 32,
+      "rev": 1,
+      "actor": {
+        "kind": "system"
+      },
+      "created_at": "2026-12-19T02:43:37.136Z",
+      "final": true,
+      "fallback": "Background command \"Read named pipe 'back' in background\" failed with exit code 3",
+      "body": {
+        "kind": "background",
+        "task": "b0jsw8rpk",
+        "type": "background_event",
+        "text": "Background command \"Read named pipe 'back' in background\" failed with exit code 3"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          61
+        ]
+      }
+    },
+    {
+      "id": "5bfaa863-7b21-481a-9c04-a49219cf4f4b",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 35,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:43:38.229Z",
+      "final": true,
+      "fallback": "The background command failed with exit code 3 as expected (exit 3). The user asked to wait for the foreground command and report both results briefly. Foreground returned \"READY\". Background failed with exit code 3. Let me check the background output? The user said \"report both results briefly\" — I could read the output file since it's completed now and I need the result (the content of back). The instruction says read the file only if user asks for progress, or if you need a line it prints. Reporting the result seems to warrant reading it. Let me read the output file.",
+      "body": {
+        "type": "reasoning",
+        "text": "The background command failed with exit code 3 as expected (exit 3). The user asked to wait for the foreground command and report both results briefly. Foreground returned \"READY\". Background failed with exit code 3. Let me check the background output? The user said \"report both results briefly\" — I could read the output file since it's completed now and I need the result (the content of back). The instruction says read the file only if user asks for progress, or if you need a line it prints. Reporting the result seems to warrant reading it. Let me read the output file.",
+        "summary": false,
+        "tokens": 123
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          67
+        ]
+      }
+    },
+    {
+      "id": "call_00_ETX8LLX1GaMgfQtiD3q19666",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 37,
+      "rev": 2,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:43:38.419Z",
+      "updated_at": "2026-12-19T02:43:38.487Z",
+      "final": true,
+      "fallback": "Read /path/to/lab/tmp/claude-501/-path-to-repo/01a28c2e-c994-7400-8416-6270b41ff5f8/tasks/b0jsw8rpk.output",
+      "body": {
+        "type": "tool_call",
+        "call_id": "call_00_ETX8LLX1GaMgfQtiD3q19666",
+        "name": "Read",
+        "kind": "read",
+        "title": "Read /path/to/lab/tmp/claude-501/-path-to-repo/01a28c2e-c994-7400-8416-6270b41ff5f8/tasks/b0jsw8rpk.output",
+        "status": "completed",
+        "input": {
+          "file_path": "/path/to/lab/tmp/claude-501/-path-to-repo/01a28c2e-c994-7400-8416-6270b41ff5f8/tasks/b0jsw8rpk.output"
+        },
+        "locations": [
+          {
+            "path": {
+              "path": "/path/to/lab/tmp/claude-501/-path-to-repo/01a28c2e-c994-7400-8416-6270b41ff5f8/tasks/b0jsw8rpk.output",
+              "outside": true
+            }
+          }
+        ],
+        "output": {
+          "text": "1\treceived\n2\t\n3\t[exited with code 3]\n4\t",
+          "bytes": 39
+        },
+        "started_at": "2026-12-19T02:43:38.444Z",
+        "ended_at": "2026-12-19T02:43:38.487Z",
+        "duration_ms": 5
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          64,
+          65,
+          68,
+          69
+        ]
+      }
+    },
+    {
+      "id": "83bb4b83-543a-40a4-9cd4-135b97d22bc6",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 42,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:43:38.805Z",
+      "final": true,
+      "fallback": "Thinking",
+      "body": {
+        "type": "reasoning",
+        "summary": false,
+        "redacted": true
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          77
+        ]
+      }
+    },
+    {
+      "id": "e1a619fa-2807-4d75-9f5c-80f2b9e05379",
+      "turn": "319e132e-082b-44d7-a8d0-d969ed8ef7e2",
+      "pos": 44,
+      "rev": 1,
+      "actor": {
+        "kind": "agent"
+      },
+      "created_at": "2026-12-19T02:43:38.951Z",
+      "final": true,
+      "fallback": "Both commands ran in order:\n\n- Background `cat back; exit 3`: printed `received` and exited with code 3 (as expected from the explicit `exit 3`).\n- Foreground `cat front`: printed `READY` and exited successfully.",
+      "body": {
+        "type": "agent_message",
+        "text": "Both commands ran in order:\n\n- Background `cat back; exit 3`: printed `received` and exited with code 3 (as expected from the explicit `exit 3`).\n- Foreground `cat front`: printed `READY` and exited successfully.",
+        "phase": "final"
+      },
+      "source": {
+        "decoder": "claude-code/terminal",
+        "decoder_version": "1.3.11",
+        "channel": "transcript",
+        "records": [
+          78
+        ]
+      }
+    }
+  ],
+  "interactions": [],
+  "inputs": [],
+  "has_more_before": false
+}

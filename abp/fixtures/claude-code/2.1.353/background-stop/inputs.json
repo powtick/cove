@@ -1,0 +1,88 @@
+{
+  "actions": [
+    {
+      "at_ms": 2258,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "paste",
+      "text": "Use Bash tool with run_in_background=true to launch two independent background shell commands in this workspace: 'cat signal-a; echo OUTPUT_ALPHA' and 'cat signal-b; echo OUTPUT_BETA'. Both wait for external input via named pipes. Do not run other commands, do not wait for results and do not poll. Reply STARTED with their ids immediately.",
+      "bytes": "G1syMDB+VXNlIEJhc2ggdG9vbCB3aXRoIHJ1bl9pbl9iYWNrZ3JvdW5kPXRydWUgdG8gbGF1bmNoIHR3byBpbmRlcGVuZGVudCBiYWNrZ3JvdW5kIHNoZWxsIGNvbW1hbmRzIGluIHRoaXMgd29ya3NwYWNlOiAnY2F0IHNpZ25hbC1hOyBlY2hvIE9VVFBVVF9BTFBIQScgYW5kICdjYXQgc2lnbmFsLWI7IGVjaG8gT1VUUFVUX0JFVEEnLiBCb3RoIHdhaXQgZm9yIGV4dGVybmFsIGlucHV0IHZpYSBuYW1lZCBwaXBlcy4gRG8gbm90IHJ1biBvdGhlciBjb21tYW5kcywgZG8gbm90IHdhaXQgZm9yIHJlc3VsdHMgYW5kIGRvIG5vdCBwb2xsLiBSZXBseSBTVEFSVEVEIHdpdGggdGhlaXIgaWRzIGltbWVkaWF0ZWx5LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 2273,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10609,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "paste",
+      "text": "/tasks",
+      "bytes": "G1syMDB+L3Rhc2tzG1syMDF+"
+    },
+    {
+      "at_ms": 10629,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 10641,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "keys",
+      "keys": [
+        "x"
+      ],
+      "bytes": "eA=="
+    },
+    {
+      "at_ms": 10649,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "keys",
+      "keys": [
+        "escape"
+      ],
+      "bytes": "Gw=="
+    },
+    {
+      "at_ms": 10713,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "paste",
+      "text": "Report the status of these two tasks in one line without launching more work.",
+      "bytes": "G1syMDB+UmVwb3J0IHRoZSBzdGF0dXMgb2YgdGhlc2UgdHdvIHRhc2tzIGluIG9uZSBsaW5lIHdpdGhvdXQgbGF1bmNoaW5nIG1vcmUgd29yay4bWzIwMX4="
+    },
+    {
+      "at_ms": 10717,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11577,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 16579,
+      "session": "01a28c2d-59f7-7ca3-bced-1b6e70950127",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

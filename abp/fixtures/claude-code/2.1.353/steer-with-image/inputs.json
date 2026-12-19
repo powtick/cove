@@ -1,0 +1,38 @@
+{
+  "actions": [
+    {
+      "at_ms": 2241,
+      "session": "01a28c2c-509f-7611-abcd-c6c704e8d782",
+      "action": "paste",
+      "text": "Run 'cat gate' once in the foreground with Bash. This named pipe is controlled by the test. Reply only with its output.",
+      "bytes": "G1syMDB+UnVuICdjYXQgZ2F0ZScgb25jZSBpbiB0aGUgZm9yZWdyb3VuZCB3aXRoIEJhc2guIFRoaXMgbmFtZWQgcGlwZSBpcyBjb250cm9sbGVkIGJ5IHRoZSB0ZXN0LiBSZXBseSBvbmx5IHdpdGggaXRzIG91dHB1dC4bWzIwMX4="
+    },
+    {
+      "at_ms": 2262,
+      "session": "01a28c2c-509f-7611-abcd-c6c704e8d782",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 11043,
+      "session": "01a28c2c-509f-7611-abcd-c6c704e8d782",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 11048,
+      "session": "01a28c2c-509f-7611-abcd-c6c704e8d782",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}
