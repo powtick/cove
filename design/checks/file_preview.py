@@ -1,6 +1,9 @@
 """Desktop file page views (files.md §7): rendered views, source and language, and what a page or diagram may never do."""
 
+import json
+
 from file_session import PANEL, TREE, session, writes
+from harness import ROOT as REPO
 
 ROOT = "/Users/mira/code/harbor.worktrees/feat-export-csv"
 BODY = f"{PANEL} [data-file-view], {PANEL} [data-language-bar]"
@@ -247,6 +250,26 @@ async def desktop_attachments(browser, base):
         assert "service,status" in await page.locator(".cm-content").inner_text()
         await page.get_by_role("button", name="关闭").click()
         assert await p.locator("[data-attachment-page]").count() == 0
+
+        # This one-page PDF has valid UTF-8 and no NULs. A text sniff alone would show its source.
+        files = json.loads((REPO / "design/fixtures/files.json").read_text())
+        pdf = files["repos"]["harbor"]["binary"]["docs/architecture.pdf"]
+        await p.evaluate("""pdf => {
+            const bytes = Uint8Array.from(atob(pdf.src.split(",")[1]), c => c.charCodeAt(0));
+            const mime = pdf.mime;
+            window.cove = {hub: {
+              fileApps: async () => null,
+              downloadFile: async () => ({ok: true, value: {bytes, mime}}),
+            }};
+            window.coveDebug.state().openReader({kind: "attachment", id: "s15",
+              attachment: {hubId: "sample", ref: "pdf", name: "architecture.pdf", size: bytes.length, mime}});
+        }""", pdf)
+        frame = page.locator("iframe[data-file-view=pdf]")
+        if await p.evaluate("navigator.pdfViewerEnabled"):
+            assert (await frame.get_attribute("src")).startswith("blob:")
+        else:
+            await page.locator("[data-file-view=none]").wait_for()
+        assert await page.locator(".cm-content").count() == 0
 
 
 async def desktop_doc_links(browser, base):

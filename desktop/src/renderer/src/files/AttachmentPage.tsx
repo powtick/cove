@@ -39,10 +39,10 @@ import { TableView } from "./views/TableView";
  */
 type Loaded = { text: string } | { blob: Blob; mime: string; tooLarge: boolean } | { failed: true } | { none: true } | { tooLarge: true };
 
-/** Text when the bytes are UTF-8 without NUL and not too big; otherwise the bytes for a picture, a PDF or the open actions. */
+/** Keep known binary formats intact. Even a valid PDF can consist entirely of ASCII. */
 function readBytes(bytes: Uint8Array, mime: string, name: string): Loaded {
   const textual = !["binary", "image", "pdf"].includes(fileKind(name).view);
-  if (bytes.byteLength <= FILE_LIMITS.attachmentTextBytes && !bytes.subarray(0, 8192).includes(0)) {
+  if (textual && bytes.byteLength <= FILE_LIMITS.attachmentTextBytes && !bytes.subarray(0, 8192).includes(0)) {
     try {
       return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/\r\n/g, "\n") };
     } catch {
