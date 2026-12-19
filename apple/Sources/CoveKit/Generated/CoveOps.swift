@@ -96,7 +96,7 @@ public enum CoveOps {
     public static let repoAdd = CoveMethod<RepoAddParams, RepoAddResult>(name: "_cove/repo/add")
     /// Lists directories only, starting at the home directory (the new-session “other directory…”).
     public static let fsBrowse = CoveMethod<FsBrowseParams, FsBrowseResult>(name: "_cove/fs/browse")
-    /// Files and directories for `@` in the input box, from git's file list (ignored files skipped). Only the first `limit`.
+    /// Files and directories for `@` in the input box, walking the session folder (`.git` and entries matched by `.gitignore` files skipped). Only the first `limit`.
     public static let fsSearch = CoveMethod<FsSearchParams, FsSearchResult>(name: "_cove/fs/search")
     /// One directory of the file panel.
     public static let fsList = CoveMethod<FsListParams, FsListResult>(name: "_cove/fs/list")

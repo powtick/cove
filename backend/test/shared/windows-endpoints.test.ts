@@ -37,14 +37,14 @@ test("a node directory maps to one stable named pipe on Windows and keeps cli.so
   expect(pipe).toBe(cliSocketPath("C:\\USERS\\ME\\APPDATA\\LOCAL\\COVE\\NODE", "win32"));
   expect(pipe).not.toBe(cliSocketPath("C:\\Users\\Me\\AppData\\Local\\cove\\other", "win32"));
   expect(cliSocketPath("/Users/me/.cove/node", "darwin")).toBe("/Users/me/.cove/node/cli.sock");
-  expect(cliSocketPath("/Users/me/.cove/node")).toBe("/Users/me/.cove/node/cli.sock");
   expect(cliSocketPath("C:\\Users\\me\\.cove\\node", "win32")).not.toBe(cliSocketPath("C:\\Users\\me\\.cove\\node", "linux"));
 });
 
 test("the hook pointer file records the node directory and resolves to its pipe", () => {
   const home = makeTempDir();
+  expect(hookSocketPointerPath("C:\\Users\\me", "win32")).toBe("C:\\Users\\me\\.cove\\hook.json");
   expect(hookSocketTargetFile(home, "win32")).toBe(hookSocketPointerPath(home));
-  expect(hookSocketTargetFile(home, "linux")).toBe(join(home, ".cove", "hook.sock"));
+  expect(hookSocketTargetFile("/Users/me", "linux")).toBe("/Users/me/.cove/hook.sock");
   expect(readHookSocketPointer(home)).toBeUndefined();
   const nodeDir = "C:\\Users\\me\\custom node";
   mkdirSync(join(home, ".cove"), { recursive: true });
@@ -73,7 +73,7 @@ test("hook environment uses the pipe when the platform is Windows", () => {
   mkdirSync(join(home, ".cove"), { recursive: true });
   writeFileSync(join(home, ".cove", "hook.json"), encodeHookSocketPointer("C:\\custom\\node"));
   expect(readHookEnvironment({ HC_TERMINAL_ID: "t1", HOME: home }, "win32")?.socketPath).toBe(cliSocketPath("C:\\custom\\node", "win32"));
-  expect(readHookEnvironment({ HC_TERMINAL_ID: "t1", HOME: home }, "linux")?.socketPath).toBe(join(home, ".cove", "node", "cli.sock"));
+  expect(readHookEnvironment({ HC_TERMINAL_ID: "t1", HOME: "/home/me" }, "linux")?.socketPath).toBe("/home/me/.cove/node/cli.sock");
 });
 
 test("Windows environment names are case-insensitive while POSIX keeps exact names", () => {

@@ -55,7 +55,7 @@ export async function domainRename(deps: HandlerDeps, params: OpParams<"domain/r
 
 export async function domainUpdateSettings(deps: HandlerDeps, params: OpParams<"domain/update_settings">): Promise<Outcome<Handled<OpResult<"domain/update_settings">>>> {
   if (params.key === "backup") {
-    const problem = backupProblem(params.value);
+    const problem = backupProblem(params.value, process.platform);
     if (problem !== undefined) return refuse(problem.error, { field: problem.field });
     if (!(await deps.dirWritable(params.value.path))) return refuse("dir_unwritable", { field: "path" });
   }

@@ -3,16 +3,17 @@
 // pointer file (`hook.json`) for discovery without symlinks.
 import { createHash } from "node:crypto";
 import { readFileSync, readlinkSync } from "node:fs";
-import { basename, join, win32 } from "node:path";
+import { basename, win32 } from "node:path";
 
 import { isJsonObject } from "@agent-bridge/protocol";
+import { isAbsolutePathFor, joinPathFor } from "./path-forms.js";
 
 const socketName = "cli.sock";
 const PIPE_PREFIX = "\\\\.\\pipe\\";
 const HOOK_POINTER_FORMAT = 1;
 
-export function defaultNodeDirectory(home: string): string {
-  return join(home, ".cove", "node");
+export function defaultNodeDirectory(home: string, platform: NodeJS.Platform = process.platform): string {
+  return joinPathFor(platform, home, ".cove", "node");
 }
 
 export function isNamedPipePath(path: string): boolean {
@@ -31,21 +32,21 @@ export function nodePipePath(nodeDir: string): string {
 
 export function cliSocketPath(nodeDir: string, platform: NodeJS.Platform = process.platform): string {
   if (platform === "win32") return nodePipePath(nodeDir);
-  return join(nodeDir, socketName);
+  return joinPathFor(platform, nodeDir, socketName);
 }
 
-export function hookSocketLink(home: string): string {
-  return join(home, ".cove", "hook.sock");
+export function hookSocketLink(home: string, platform: NodeJS.Platform = process.platform): string {
+  return joinPathFor(platform, home, ".cove", "hook.sock");
 }
 
 /** Windows discovery file for a non-default node directory. */
-export function hookSocketPointerPath(home: string): string {
-  return join(home, ".cove", "hook.json");
+export function hookSocketPointerPath(home: string, platform: NodeJS.Platform = process.platform): string {
+  return joinPathFor(platform, home, ".cove", "hook.json");
 }
 
 /** The file or link that selects the node for hooks without `COVE_NODE_DIR`. */
 export function hookSocketTargetFile(home: string, platform: NodeJS.Platform = process.platform): string {
-  return platform === "win32" ? hookSocketPointerPath(home) : hookSocketLink(home);
+  return platform === "win32" ? hookSocketPointerPath(home, platform) : hookSocketLink(home, platform);
 }
 
 export function encodeHookSocketPointer(nodeDir: string): string {
@@ -53,11 +54,11 @@ export function encodeHookSocketPointer(nodeDir: string): string {
 }
 
 /** Read the link itself so an offline custom node never falls through to the default node. */
-export function readHookSocketLink(home: string): string | undefined {
-  const link = hookSocketLink(home);
+export function readHookSocketLink(home: string, platform: NodeJS.Platform = process.platform): string | undefined {
+  const link = hookSocketLink(home, platform);
   try {
     const target = readlinkSync(link);
-    if (!isAbsolutePath(target, "posix") || basename(target) !== socketName) throw new Error(`Unrecognized hook socket link: ${link}`);
+    if (!isAbsolutePathFor("posix", target) || basename(target) !== socketName) throw new Error(`Unrecognized hook socket link: ${link}`);
     return target;
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
@@ -66,8 +67,8 @@ export function readHookSocketLink(home: string): string | undefined {
 }
 
 /** Read the pointer file of a non-default node directory on Windows. */
-export function readHookSocketPointer(home: string): string | undefined {
-  const file = hookSocketPointerPath(home);
+export function readHookSocketPointer(home: string, platform: NodeJS.Platform = process.platform): string | undefined {
+  const file = hookSocketPointerPath(home, platform);
   let text: string;
   try {
     text = readFileSync(file, "utf8");
@@ -81,18 +82,12 @@ export function readHookSocketPointer(home: string): string | undefined {
   } catch {
     throw new Error(`Unrecognized hook socket pointer: ${file}`);
   }
-  if (!isJsonObject(raw) || raw.format !== HOOK_POINTER_FORMAT || typeof raw.node_dir !== "string" || !win32.isAbsolute(raw.node_dir)) {
+  if (!isJsonObject(raw) || raw.format !== HOOK_POINTER_FORMAT || typeof raw.node_dir !== "string" || !isAbsolutePathFor("win32", raw.node_dir)) {
     throw new Error(`Unrecognized hook socket pointer: ${file}`);
   }
   return cliSocketPath(raw.node_dir, "win32");
 }
 
 export function readHookSocketTarget(home: string, platform: NodeJS.Platform = process.platform): string | undefined {
-  return platform === "win32" ? readHookSocketPointer(home) : readHookSocketLink(home);
-}
-
-export type PathPlatform = NodeJS.Platform | "posix";
-
-export function isAbsolutePath(path: string, platform: PathPlatform): boolean {
-  return platform === "win32" ? win32.isAbsolute(path) : path.startsWith("/");
+  return platform === "win32" ? readHookSocketPointer(home, platform) : readHookSocketLink(home, platform);
 }

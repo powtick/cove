@@ -152,6 +152,8 @@ beforeAll(async () => {
     await insertDevice(db, { id, hardware_id: `hw-${id}`, name: id, platform: "macos" }, now);
     await insertNode(db, { device_id: id, host_id: `host-${id}`, version: "0.1.0", protocol: 1, install: "direct" }, now);
   }
+  await insertDevice(db, { id: "d3", hardware_id: "hw-d3", name: "Windows PC", platform: "windows" }, now);
+  await insertNode(db, { device_id: "d3", host_id: "host-d3", version: "0.1.0", protocol: 1, install: "direct" }, now);
   await replaceWorkspaces(
     db,
     "d1",
@@ -175,6 +177,24 @@ beforeAll(async () => {
     now,
   );
   await replaceWorkspaces(db, "d2", [{ id: "ws2", device: "d2", kind: "dir", name: "notes", path: "/notes", worktrees: [] }], now);
+  await replaceWorkspaces(
+    db,
+    "d3",
+    [
+      {
+        id: "win-ws",
+        device: "d3",
+        kind: "git",
+        name: "Project",
+        path: "C:\\Users\\Me\\Project",
+        worktrees: [
+          { id: "wt-win-main", name: "Project", path: "C:\\Users\\Me\\Project", branch: "main", main: true, live_sessions: 0 },
+          { id: "wt-win-topic", name: "Topic", path: "C:\\Users\\Me\\worktrees\\Project\\topic", branch: "topic", main: false, live_sessions: 0 },
+        ],
+      },
+    ],
+    now,
+  );
 });
 
 afterAll(async () => {
@@ -247,6 +267,55 @@ describe("cliCreateParams", () => {
   for (const { label, params, expected } of cases) {
     test(label, async () => expect(await cliCreateParams({ db, nodes: new ScriptedNode() }, principal, { ...base, ...params })).toEqual(expected));
   }
+});
+
+describe("Windows node directories", () => {
+  const remote = { kind: "person" as const, device: "d1" };
+  const local = { kind: "person" as const, device: "d3" };
+  const base = { request_id: "req-win", agent: "echo" };
+  test("cliCreateParams matches drive paths case-insensitively and splits the subdir", async () => {
+    expect(await cliCreateParams({ db, nodes: new ScriptedNode() }, remote, { ...base, device: "d3", place: { cwd: "c:\\users\\me\\project\\src" } })).toEqual({
+      ok: true,
+      value: { ...base, device: "d3", place: { worktree: "wt-win-main" }, subdir: "src" },
+    });
+    expect(await cliCreateParams({ db, nodes: new ScriptedNode() }, remote, { ...base, device: "d3", place: { cwd: "C:/Users/Me/Project" } })).toEqual({
+      ok: true,
+      value: { ...base, device: "d3", place: { worktree: "wt-win-main" } },
+    });
+    expect(await cliCreateParams({ db, nodes: new ScriptedNode() }, remote, { ...base, device: "d3", place: { cwd: "c:/users/me/WORKTREES/project/topic/lib", worktree: "Topic" } })).toEqual({
+      ok: true,
+      value: { ...base, device: "d3", place: { worktree: "wt-win-topic" } },
+    });
+  });
+  test("cliCreateParams uses local_cwd only for the caller's own Windows device", async () => {
+    expect(
+      await cliCreateParams({ db, nodes: new ScriptedNode() }, local, {
+        ...base,
+        device: "d3",
+        place: { cwd: "C:\\alias", local_cwd: "C:\\Users\\Me\\Project\\app" },
+      }),
+    ).toEqual({ ok: true, value: { ...base, device: "d3", place: { worktree: "wt-win-main" }, subdir: "app" } });
+    expect(
+      await cliCreateParams({ db, nodes: new ScriptedNode() }, remote, {
+        ...base,
+        device: "d3",
+        place: { cwd: "C:\\Users\\Me\\Project", local_cwd: "/work/project" },
+      }),
+    ).toEqual({ ok: true, value: { ...base, device: "d3", place: { worktree: "wt-win-main" } } });
+  });
+  test("cliCreateParams refuses relative paths and paths in another platform's syntax", async () => {
+    expect(await cliCreateParams({ db, nodes: new ScriptedNode() }, remote, { ...base, device: "d3", place: { cwd: "project\\src" } })).toEqual({ ok: false, error: "invalid_params" });
+    expect(await cliCreateParams({ db, nodes: new ScriptedNode() }, remote, { ...base, device: "d3", place: { cwd: "/Users/Me/Project" } })).toEqual({ ok: false, error: "invalid_params" });
+    expect(await cliCreateParams({ db, nodes: new ScriptedNode() }, remote, { ...base, place: { cwd: "C:\\Users\\Me\\Project" } })).toEqual({ ok: false, error: "invalid_params" });
+    expect(await cliRepoBranchesParams(db, remote, { device: "d3", cwd: "/Users/Me/Project" })).toEqual({ ok: false, error: "invalid_params" });
+  });
+  test("branches and worktrees resolve Windows directories", async () => {
+    expect(await cliRepoBranchesParams(db, remote, { device: "d3", cwd: "C:\\Users\\Me\\Project\\src" })).toEqual({ ok: true, value: { workspace: "win-ws" } });
+    expect(await cliWorktreeCreateParams(db, remote, { request_id: "req-win", device: "d3", cwd: "c:/users/me/worktrees/project/topic" })).toEqual({
+      ok: true,
+      value: { request_id: "req-win", workspace: "win-ws", branch: { base: "topic" } },
+    });
+  });
 });
 
 describe("cliRepoBranchesParams", () => {

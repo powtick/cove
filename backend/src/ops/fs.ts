@@ -29,7 +29,7 @@ export const FS_OPS = {
     audit: false,
   }),
   "fs/search": defineOp({
-    description: "Files and directories for `@` in the input box, from git's file list (ignored files skipped). Only the first `limit`.",
+    description: "Files and directories for `@` in the input box, walking the session folder (`.git` and entries matched by `.gitignore` files skipped). Only the first `limit`.",
     params: z.object({ session: Id, query: z.string(), limit: z.int().min(1).max(PAGE_MAX_LIMIT).optional().describe(`Default ${FS_SEARCH_DEFAULT_LIMIT}.`) }),
     result: z.object({ items: z.array(z.object({ path: Path, kind: openEnum(["file", "dir"], "What the path is.") })) }),
     errors: ["host_unreachable"],

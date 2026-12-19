@@ -1,14 +1,15 @@
 // Turn the CLI's device and directory into ordinary params before dispatch through the gateway: the session's place
 // for `session/create`, the repository for `repo/branches` and `worktree/create`, the worktree for `worktree/remove`.
-import { posix } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
 import { CliCreateParamsSchema } from "../../ops/cli-create.js";
 import { type CliHere, CliRepoBranchesParamsSchema, CliWorktreeCreateParamsSchema, CliWorktreeRemoveParamsSchema } from "../../ops/cli-worktree.js";
 import type { NewWorktree, OpParams, Place } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { cliLaunchMode } from "../../shared/agent-modes.js";
+import { isAbsolutePathFor, pathComparisonKey, relativePathFor } from "../../shared/path-forms.js";
 import { RepoDiscoverResultSchema } from "../../shared/schemas/node.js";
 import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
+import { getDevice } from "../db/repos/devices.js";
 import { nodeDeviceByRef } from "../db/repos/nodes.js";
 import { workspacesOf, worktreeDevice } from "../db/repos/workspaces.js";
 import type { NodeDeps } from "../handlers/context.js";
@@ -27,15 +28,24 @@ interface Directory extends Root {
   subdir: string;
 }
 
-/** Nested repositories and linked checkouts belong to the closest registered root. */
-function closestDirectory(workspaces: readonly CoveWorkspace[], cwd: string): Directory | undefined {
+function platformOf(db: SqlRunner, device: string): Promise<string> {
+  return getDevice(db, device).then((row) => row?.platform ?? "linux");
+}
+
+/** Nested repositories and linked checkouts belong to the closest registered root, in the device's path syntax. */
+function closestDirectory(workspaces: readonly CoveWorkspace[], cwd: string, platform: string): Directory | undefined {
   let closest: Directory | undefined;
+  let closestLength = -1;
   for (const workspace of workspaces) {
     const roots: Root[] = workspace.kind === "dir" ? [{ root: workspace.path, workspace }] : workspace.worktrees.map((wt) => ({ root: wt.path, workspace, worktree: wt.id }));
     for (const root of roots) {
-      const subdir = posix.relative(root.root, cwd);
-      if (subdir === ".." || subdir.startsWith("../") || posix.isAbsolute(subdir)) continue;
-      if (closest === undefined || root.root.length > closest.root.length) closest = { ...root, subdir };
+      const subdir = relativePathFor(platform, root.root, cwd);
+      if (subdir === undefined) continue;
+      const length = pathComparisonKey(platform, root.root).length;
+      if (closest === undefined || length > closestLength) {
+        closest = { ...root, subdir };
+        closestLength = length;
+      }
     }
   }
   return closest;
@@ -95,7 +105,10 @@ function cliCwd(principal: Principal, device: string, here: { readonly cwd: stri
 async function cliDirectory(db: SqlRunner, principal: Principal, here: CliHere): Promise<Outcome<Directory>> {
   const device = await cliDevice(db, principal, here.device);
   if (device === undefined) return refuse("not_found");
-  const closest = closestDirectory(await workspacesOf(db, device), cliCwd(principal, device, here));
+  const platform = await platformOf(db, device);
+  const cwd = cliCwd(principal, device, here);
+  if (!isAbsolutePathFor(platform, cwd)) return refuse("invalid_params");
+  const closest = closestDirectory(await workspacesOf(db, device), cwd, platform);
   return closest === undefined ? refuse("not_found") : ok(closest);
 }
 
@@ -112,12 +125,14 @@ export async function cliCreateParams(deps: NodeDeps & { db: SqlRunner }, princi
   if (!("cwd" in place)) return ok({ ...rest, device, agent, place });
   if (rest.subdir !== undefined || (place.worktree !== undefined && place.new_worktree !== undefined)) return refuse("invalid_params");
   const cwd = cliCwd(principal, device, place);
-  let dir = closestDirectory(await workspacesOf(db, device), cwd);
+  const platform = await platformOf(db, device);
+  if (!isAbsolutePathFor(platform, cwd)) return refuse("invalid_params");
+  let dir = closestDirectory(await workspacesOf(db, device), cwd, platform);
   if (dir === undefined) {
     const found = await forwardToNode(deps, { device, op: "repo/discover", result: RepoDiscoverResultSchema, params: { cwd } });
     if (!found.ok) return found;
     const registered = found.value.result;
-    dir = closestDirectory([registered.workspace], registered.cwd);
+    dir = closestDirectory([registered.workspace], registered.cwd, platform);
     if (dir === undefined) return refuse("not_found");
   }
   const where = placeAt(dir, place);

@@ -95,7 +95,7 @@ An attachment is a file that is not on the agent's device: it is uploaded from t
 The file is already in the session directory on the agent's device, so no upload is needed.
 
 - Typing `@` in the composer pops up files under the session directory, searching as you type, and the selection inserts `@path`. Both clients list files and directories with paths relative to the session directory, and get `fs_search_default_limit` results by default (one of the [shared constants](api.md#2-version-negotiation-and-connection-setup)). A result belongs to the search that asked for it: the session directory, the draft and the cursor position must still match when it is shown and when it is inserted, so moving the cursor to another word with the same text also dismisses the old suggestions.
-- Searching is an operation on the node: it searches the git file list, skipping ignored files, with a result limit. It is forwarded through the hub and authorized like other operations.
+- Searching is an operation on the node: it walks the session folder with the file system alone, skipping `.git` and paths matched by `.gitignore` files, with a result limit. It is forwarded through the hub and authorized like other operations.
 - What is sent is exactly the text in the composer, and the agent handles `@` itself: Claude Code reads it into context; agents that do not recognize `@` also see a path. ABP needs no change.
 
 ### How hooks attach, and agents started by hand

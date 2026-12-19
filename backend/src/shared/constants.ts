@@ -128,6 +128,9 @@ export const FS_WATCH_COALESCE_MS = 500;
 /** `fs/search` returns at most this many candidates when the caller gives no limit. */
 export const FS_SEARCH_DEFAULT_LIMIT = 20;
 
+/** A walk stops after this many directory entries so searching a huge folder stays bounded. */
+export const FS_SEARCH_MAX_ENTRIES = 50_000;
+
 /** Moving a path to the operating system's trash must finish within this time. */
 export const TRASH_TIMEOUT_MS = 30 * SECOND_MS;
 

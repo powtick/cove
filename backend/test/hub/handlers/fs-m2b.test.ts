@@ -6,6 +6,7 @@ import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
+import * as z from "zod";
 
 import { ResourceBoard } from "../../../src/hub/devices/resources.js";
 import { LocalFsBlobStore } from "../../../src/hub/files/fs-blob-store.js";
@@ -14,6 +15,7 @@ import { fsBrowse, fsGitDiff, fsGitStatus, fsList, fsRead, fsTrash, fsWrite, rep
 import { FsDownloadRegistry } from "../../../src/hub/handlers/fs-downloads.js";
 import { FsWatchHub } from "../../../src/hub/handlers/fs-watch.js";
 import { handleClientFsDownloadGet, handleNodeBlobPut } from "../../../src/hub/http/fs-downloads.js";
+import type { SqlRow, SqlValue } from "../../../src/platform/db.js";
 import { FS_DOWNLOAD_TTL_MS } from "../../../src/shared/constants.js";
 
 const dirs: string[] = [];
@@ -149,6 +151,65 @@ describe("hub/handlers/fs forwarding", () => {
     expect(await fsTrash(deps, "dev-1", { session: "s1", path: "/home/u/proj/a.ts" })).toEqual({ ok: true, value: { result: {} } });
     expect(await fsGitStatus(deps, "dev-1", { session: "s1" })).toMatchObject({ ok: true, value: { result: { branch: "main" } } });
     expect(await fsGitDiff(deps, "dev-1", { session: "s1", path: "/home/u/proj/a.ts" })).toMatchObject({ ok: true, value: { result: { hunks: [{ old_start: 1 }] } } });
+  });
+
+  test("fs/browse matches registered workspaces by the device's joined path", async () => {
+    const { nodes } = createFakeNodes((call) => {
+      if (call.op === "fs/browse")
+        return {
+          kind: "ok",
+          result: {
+            path: "C:\\Users\\u",
+            items: [
+              { name: "proj", is_repo: true },
+              { name: "other", is_repo: false },
+            ],
+          },
+        };
+      return { kind: "unreachable" };
+    });
+    const base = fakeHandlerDeps(nodes, () => 0);
+    const query: HandlerDeps["db"]["query"] = async <Row extends SqlRow = SqlRow>(sql: string, params?: readonly SqlValue[]): Promise<{ rows: readonly Row[]; count: number }> => {
+      if (sql.includes("from devices")) {
+        const rows: unknown[] = [
+          {
+            id: "dev-win",
+            hardware_id: null,
+            name: "PC",
+            platform: "windows",
+            arch: null,
+            os_version: null,
+            model: null,
+            is_hub: false,
+            last_seen_at: null,
+            removed_at: null,
+            version: 1,
+            created_at: "2026-12-07T10:00:00.000Z",
+          },
+        ];
+        return { rows: rows as readonly Row[], count: rows.length };
+      }
+      if (sql.includes("from device_workspaces")) {
+        const parsedPaths = z.array(z.string()).safeParse(JSON.parse(typeof params?.[0] === "string" ? params[0] : "[]"));
+        const paths = parsedPaths.success ? parsedPaths.data : [];
+        const rows: unknown[] = paths.includes("C:\\Users\\u\\proj") ? [{ path: "C:\\Users\\u\\proj", id: "ws-win" }] : [];
+        return { rows: rows as readonly Row[], count: rows.length };
+      }
+      return { rows: [], count: 0 };
+    };
+    const db = { ...base.db, query };
+    expect(await fsBrowse({ ...base, db }, { client: "c1", scope: "c:c1" }, { device: "dev-win", path: "C:\\Users\\u" })).toEqual({
+      ok: true,
+      value: {
+        result: {
+          path: "C:\\Users\\u",
+          items: [
+            { name: "proj", is_repo: true, workspace: "ws-win" },
+            { name: "other", is_repo: false },
+          ],
+        },
+      },
+    });
   });
 });
 

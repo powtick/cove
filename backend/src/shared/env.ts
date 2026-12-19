@@ -19,21 +19,28 @@ export function envValue(env: Environment, name: string, platform: NodeJS.Platfo
 }
 
 function homeDirectory(env: Environment, platform: NodeJS.Platform): string {
-  return nonEmpty(envValue(env, "COVE_HOME", platform)) ?? nonEmpty(envValue(env, "HOME", platform)) ?? nonEmpty(envValue(env, "USERPROFILE", platform)) ?? homedir();
+  const coveHome = nonEmpty(envValue(env, "COVE_HOME", platform));
+  if (coveHome !== undefined) return coveHome;
+  const names = platform === "win32" ? ["USERPROFILE", "HOME"] : ["HOME", "USERPROFILE"];
+  for (const name of names) {
+    const value = nonEmpty(envValue(env, name, platform));
+    if (value !== undefined) return value;
+  }
+  return homedir();
 }
 
 function hookSocketPath(env: Environment, platform: NodeJS.Platform): string {
   const nodeDir = nonEmpty(envValue(env, NODE_DIR_ENV, platform));
   if (nodeDir) return cliSocketPath(nodeDir, platform);
   const home = homeDirectory(env, platform);
-  return readHookSocketTarget(home, platform) ?? cliSocketPath(defaultNodeDirectory(home), platform);
+  return readHookSocketTarget(home, platform) ?? cliSocketPath(defaultNodeDirectory(home, platform), platform);
 }
 
 /** Read the launch identity before looking up a socket, loading adapters or consuming stdin. */
 export function readHookEnvironment(env: Environment = process.env, platform: NodeJS.Platform = process.platform) {
   const session = nonEmpty(envValue(env, "ABP_SESSION_ID", platform));
   if (session) return { session, socketPath: hookSocketPath(env, platform) };
-  const terminal = herdrCoreTerminal(env);
+  const terminal = herdrCoreTerminal(env, platform);
   if (terminal) return { terminal, socketPath: hookSocketPath(env, platform) };
 }
 
@@ -54,7 +61,7 @@ function nonEmpty(value: string | undefined): string | undefined {
 
 export function readProcessEnv(env: Environment = process.env, platform: NodeJS.Platform = process.platform): ProcessEnvConfig {
   const home = homeDirectory(env, platform);
-  const nodeDir = nonEmpty(envValue(env, NODE_DIR_ENV, platform)) ?? defaultNodeDirectory(home);
+  const nodeDir = nonEmpty(envValue(env, NODE_DIR_ENV, platform)) ?? defaultNodeDirectory(home, platform);
   const joinToken = nonEmpty(envValue(env, "COVE_JOIN_TOKEN", platform));
   const sessionId = nonEmpty(envValue(env, "ABP_SESSION_ID", platform));
   const installRaw = nonEmpty(envValue(env, "COVE_INSTALL", platform));

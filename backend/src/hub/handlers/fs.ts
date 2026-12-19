@@ -4,10 +4,12 @@
 // Like `worktrees.ts`, the gateway has already authenticated the caller and checked the operation.
 // who may call it (`gateway/policy/`), validated params against `ops/`, claimed `request_id` (`fs/write`), and
 // records the audit entry for `audit: true` operations (`repo/add`, `fs/write`, `fs/trash`).
-import { posix } from "node:path";
+
 import { NodeBrowseResultSchema } from "../../ops/fs.js";
 import { OPS, type OpParams, type OpResult } from "../../ops/index.js";
 import { FS_CHUNK_BYTES, FS_LEGACY_EDIT_MAX_BYTES } from "../../shared/constants.js";
+import { joinPathFor } from "../../shared/path-forms.js";
+import { getDevice } from "../db/repos/devices.js";
 import { workspacesAtPaths } from "../db/repos/workspaces.js";
 import { type Outcome, ok } from "../outcome.js";
 import type { Caller, CallRequest, Handled, HandlerDeps, NodeDeps } from "./context.js";
@@ -18,7 +20,8 @@ export async function fsBrowse(deps: NodeDeps & Pick<HandlerDeps, "db">, _caller
   const out = await forwardToNode(deps, { device: params.device, op: "fs/browse", result: NodeBrowseResultSchema, params });
   if (!out.ok) return out;
   const page = out.value.result;
-  const entries = page.items.map(({ name, is_repo, real_path }) => ({ name, is_repo, path: real_path ?? posix.join(page.path, name) }));
+  const platform = (await getDevice(deps.db, params.device))?.platform ?? "linux";
+  const entries = page.items.map(({ name, is_repo, real_path }) => ({ name, is_repo, path: real_path ?? joinPathFor(platform, page.path, name) }));
   const known = await workspacesAtPaths(deps.db, params.device, [page.path, ...entries.map((entry) => entry.path)]);
   const workspace = known.get(page.path);
   const items = entries.map(({ name, is_repo, path }) => {

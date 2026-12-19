@@ -4,6 +4,7 @@
 import type * as z from "zod";
 
 import { type BackupSettingsSchema, type ConnectionSettingsSchema, SETTING_DEFAULTS } from "../../ops/index.js";
+import { isAbsolutePathFor } from "../../shared/path-forms.js";
 
 export type BackupSettings = z.infer<typeof BackupSettingsSchema>;
 export type ConnectionSettings = z.infer<typeof ConnectionSettingsSchema>;
@@ -15,8 +16,8 @@ export interface SettingProblem {
 }
 
 /** The backup directory has to be an absolute path on the hub's device. */
-export function backupProblem(value: BackupSettings): SettingProblem | undefined {
-  if (!value.path.startsWith("/") || value.path.includes("\0")) return { error: "invalid_settings", field: "path" };
+export function backupProblem(value: BackupSettings, platform: string): SettingProblem | undefined {
+  if (!isAbsolutePathFor(platform, value.path) || value.path.includes("\0")) return { error: "invalid_settings", field: "path" };
   return undefined;
 }
 
