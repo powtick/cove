@@ -22,10 +22,16 @@ function endpointExists(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isSocket() === true;
 }
 
-export async function runSessionHook(rest: readonly string[], env?: Readonly<Record<string, string | undefined>>, forward = send, hasSocket = endpointExists): Promise<void> {
+export async function runSessionHook(
+  rest: readonly string[],
+  env?: Readonly<Record<string, string | undefined>>,
+  forward = send,
+  hasSocket = endpointExists,
+  platform: NodeJS.Platform = process.platform,
+): Promise<void> {
   if (rest.length !== 1 || !rest[0]) return;
   try {
-    const session = readHookEnvironment(env);
+    const session = readHookEnvironment(env, platform);
     if (!session || !hasSocket(session.socketPath)) return;
     await forward(rest[0], session);
   } catch {

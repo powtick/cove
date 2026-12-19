@@ -5,8 +5,9 @@ import { join } from "node:path";
 
 import { createBunCommandRunner } from "../../src/platform/process.js";
 import { callUnixRpc, listenUnixRpc } from "../../src/platform/unix-rpc.js";
+import { posixHost } from "../support/platform.js";
 
-test("takes over a stale Unix socket, never a live socket or a non-socket, and cleans up on stop", async () => {
+test.skipIf(!posixHost)("takes over a stale Unix socket, never a live socket or a non-socket, and cleans up on stop", async () => {
   const dir = await mkdtemp(join(tmpdir(), "cove-rpc-"));
   const path = join(dir, "admin.sock");
   try {

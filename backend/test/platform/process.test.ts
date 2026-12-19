@@ -2,7 +2,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import {
   augmentWindowsPath,
@@ -16,6 +16,7 @@ import {
   sameProgramName,
   signalProcess,
 } from "../../src/platform/process.js";
+import { posixHost } from "../support/platform.js";
 
 const dirs: string[] = [];
 
@@ -64,16 +65,28 @@ test("bounded output accepts the byte limit and drops oversized output", async (
 });
 
 test("resolves Windows programs with PATHEXT and treats backslash or drive paths as literal", () => {
+  const files = new Set(["C:\\tools\\claude.exe", "C:\\tools\\codex.CMD"]);
+  const options = { platform: "win32" as const, env: { PATHEXT: ".COM;.exe;.CMD" }, fileExists: (path: string) => files.has(path) };
+  expect(resolveProgram("claude", "C:\\tools", options)).toBe("C:\\tools\\claude.exe");
+  expect(resolveProgram("codex", "C:\\empty;C:\\tools", options)).toBe("C:\\tools\\codex.CMD");
+  expect(resolveProgram("C:\\tools\\cove.exe", "C:\\tools", options)).toBe("C:\\tools\\cove.exe");
+  expect(resolveProgram("C:/tools/cove.exe", "C:\\tools", options)).toBe("C:/tools/cove.exe");
+  expect(resolveProgram("bin\\tool", "C:\\tools", options)).toBe("bin\\tool");
+  expect(() => resolveProgram("missing-tool", "C:\\tools", options)).toThrow(/not found on PATH/);
+});
+
+test("exec resolves a bare Windows program through PATH and PATHEXT before spawning", async () => {
   const dir = makeTempDir();
-  writeFileSync(join(dir, "claude.exe"), "");
-  writeFileSync(join(dir, "codex.CMD"), "");
-  const options = { platform: "win32" as const, env: { PATHEXT: ".COM;.exe;.CMD" } };
-  expect(resolveProgram("claude", dir, options)).toBe(join(dir, "claude.exe"));
-  expect(resolveProgram("codex", dir, options)).toBe(join(dir, "codex.CMD"));
-  expect(resolveProgram("C:\\tools\\cove.exe", dir, options)).toBe("C:\\tools\\cove.exe");
-  expect(resolveProgram("C:/tools/cove.exe", dir, options)).toBe("C:/tools/cove.exe");
-  expect(resolveProgram("bin\\tool", dir, options)).toBe("bin\\tool");
-  expect(() => resolveProgram("missing-tool", dir, options)).toThrow(/not found on PATH/);
+  const tool = join(dir, "codex.cmd");
+  writeFileSync(tool, posixHost ? "#!/bin/sh\nprintf 'codex 1.2.3\\n'\n" : "@echo off\r\necho codex 1.2.3\r\n");
+  if (posixHost) chmodSync(tool, 0o755);
+  const result = await createBunCommandRunner().exec("codex", ["--version"], {
+    platform: "win32",
+    env: { PATH: dir, PATHEXT: ".CMD", ...(posixHost ? {} : { SystemRoot: "C:\\Windows" }) },
+  });
+  expect(result.exitCode).toBe(0);
+  expect(result.notFound).toBeUndefined();
+  expect(result.stdout.trim()).toBe("codex 1.2.3");
 });
 
 test("prepares a Windows terminal launch: resolves the program and replaces the POSIX login shell", () => {
@@ -94,8 +107,8 @@ test("names programs by platform and matches Windows programs with or without th
   expect(sameProgramName("codex.cmd", "codex", "win32")).toBe(true);
   expect(sameProgramName("claude", "claude", "linux")).toBe(true);
   expect(sameProgramName("claude.exe", "claude", "linux")).toBe(false);
-  expect(defaultCoveBinary("C:\\Users\\me", "win32")).toBe(join("C:\\Users\\me", ".cove/bin/cove.exe"));
-  expect(defaultCoveBinary("/Users/me", "linux")).toBe(join("/Users/me", ".cove/bin/cove"));
+  expect(defaultCoveBinary("C:\\Users\\me", "win32")).toBe("C:\\Users\\me\\.cove\\bin\\cove.exe");
+  expect(defaultCoveBinary("/Users/me", "linux")).toBe("/Users/me/.cove/bin/cove");
 });
 
 test("signals processes on Windows through taskkill without/with force and ignores failures", () => {
@@ -127,7 +140,7 @@ test("a compiled Bun binary is not taken for the source entry on Windows or Unix
   const compiled = resolveSelfLaunch({ argv1: "B:\\~BUN\\root\\cove.exe", execPath: "C:\\cove\\cove.exe", fileExists: () => true });
   expect(compiled).toEqual({ selfBin: "C:\\cove\\cove.exe", selfPrefixArgs: [] });
   const fromSource = resolveSelfLaunch({ argv1: "/src/backend/src/cli.ts", execPath: "/bin/bun", fileExists: () => true });
-  expect(fromSource).toEqual({ selfBin: "/bin/bun", selfPrefixArgs: ["--conditions=source", "/src/backend/src/cli.ts"] });
+  expect(fromSource).toEqual({ selfBin: "/bin/bun", selfPrefixArgs: ["--conditions=source", resolve("/src/backend/src/cli.ts")] });
 });
 
 test("Windows terminal environments prepend the per-user agent and herdr-core bins to PATH", () => {

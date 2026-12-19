@@ -486,15 +486,18 @@ describe("node/cli", () => {
   });
 
   test("sanitizeChildBaseEnv preserves PATH/HOME, defaults TERM/COLORTERM, upgrades TERM=dumb, and strips Cove bootstrap secrets", () => {
-    const clean = sanitizeChildBaseEnv({
-      PATH: "/Users/me/.local/bin:/usr/bin",
-      HOME: "/Users/me",
-      COVE_NODE_DIR: "/Users/me/.cove/node",
-      COVE_JOIN_TOKEN: "secret-join",
-      ABP_SESSION_ID: "parent-session",
-      COVE_DATABASE_URL: "postgres://secret",
-      COVE_HUB_INIT_PASSWORD: "secret-password",
-    });
+    const clean = sanitizeChildBaseEnv(
+      {
+        PATH: "/Users/me/.local/bin:/usr/bin",
+        HOME: "/Users/me",
+        COVE_NODE_DIR: "/Users/me/.cove/node",
+        COVE_JOIN_TOKEN: "secret-join",
+        ABP_SESSION_ID: "parent-session",
+        COVE_DATABASE_URL: "postgres://secret",
+        COVE_HUB_INIT_PASSWORD: "secret-password",
+      },
+      "linux",
+    );
     expect(clean).toEqual({
       PATH: "/Users/me/.local/bin:/usr/bin",
       HOME: "/Users/me",
@@ -502,8 +505,8 @@ describe("node/cli", () => {
       TERM: "xterm-256color",
       COLORTERM: "truecolor",
     });
-    expect(sanitizeChildBaseEnv({ PATH: "/bin", TERM: "vt100" }).TERM).toBe("vt100");
-    expect(sanitizeChildBaseEnv({ PATH: "/bin", TERM: "dumb" }).TERM).toBe("xterm-256color");
+    expect(sanitizeChildBaseEnv({ PATH: "/bin", TERM: "vt100" }, "linux").TERM).toBe("vt100");
+    expect(sanitizeChildBaseEnv({ PATH: "/bin", TERM: "dumb" }, "linux").TERM).toBe("xterm-256color");
   });
 
   test("starts without a usable terminal host, and reports the fixed error names when a session is started", async () => {
@@ -595,6 +598,7 @@ describe("node/cli", () => {
       { nodeDir, homeDir },
       {
         nodeVersion: "0.1.0",
+        platform: "linux",
         selfBin: "/usr/local/bin/cove",
         baseEnv: { ...parent, PATH: "/custom/bin:/usr/bin", HOME: homeDir, COVE_JOIN_TOKEN: "must-strip", HC_SOCKET: "/core.sock", STYLE: "kept" },
         clock,

@@ -3,7 +3,7 @@ import { posix, win32 } from "node:path";
 import { ABP_SESSION_ENV, AGENT_ID_RE, type HookSource, type HookTarget } from "@agent-bridge/adapter";
 import { BUN_EXECUTABLE, BUN_SOURCE_FLAG } from "../../platform/process.js";
 import { NODE_DIR_ENV } from "../../shared/constants.js";
-import { isAbsolutePath } from "../../shared/node-socket.js";
+import { isAbsolutePathFor } from "../../shared/path-forms.js";
 import { commandWord, shellWord, windowsShellWord } from "../../shared/shell-word.js";
 import { TERMINAL_ID_ENV } from "../../shared/terminal-hosts/herdr-core.js";
 
@@ -82,24 +82,24 @@ function ownsWindowsHookCommand(command: string): boolean {
   return words.length === 5 && validHookBinary(words[0] ?? "", words.slice(1, 3), true, "win32");
 }
 
-function ownsPosixHookCommand(source: string): boolean {
+function ownsPosixHookCommand(source: string, platform: NodeJS.Platform): boolean {
   let command = source;
   if (command.startsWith(prefix)) {
     const offset = command.lastIndexOf(guard);
     if (offset < prefix.length) return false;
     const dir = command.slice(prefix.length, offset);
     const words = commandWords(dir);
-    if (words?.length !== 1 || shellWord(words[0] ?? "") !== dir || !isAbsolutePath(words[0] ?? "", "posix")) return false;
+    if (words?.length !== 1 || shellWord(words[0] ?? "") !== dir || !isAbsolutePathFor("posix", words[0] ?? "")) return false;
     command = command.slice(offset + guard.length);
   }
   const words = commandWords(command);
   if (words?.at(-2) !== "hook" || !AGENT_ID_RE.test(words.at(-1) ?? "")) return false;
-  if (words.length === 3) return validHookBinary(words[0] ?? "", [], false);
-  return words.length === 5 && validHookBinary(words[0] ?? "", words.slice(1, 3));
+  if (words.length === 3) return validHookBinary(words[0] ?? "", [], false, platform);
+  return words.length === 5 && validHookBinary(words[0] ?? "", words.slice(1, 3), true, platform);
 }
 
 export function ownsHookCommand(command: string, platform: NodeJS.Platform = process.platform): boolean {
-  return platform === "win32" ? ownsWindowsHookCommand(command) : ownsPosixHookCommand(command);
+  return platform === "win32" ? ownsWindowsHookCommand(command) : ownsPosixHookCommand(command, platform);
 }
 
 export interface HookFile {
@@ -128,7 +128,7 @@ export function planHooks(file: HookFile, existing: string | undefined, mode: Re
 }
 
 export function validHookBinary(bin: string, args: readonly string[] = [], absolute = true, platform: NodeJS.Platform = process.platform): boolean {
-  if ((absolute && !isAbsolutePath(bin, platform)) || /[\r\n]/.test(bin)) return false;
+  if ((absolute && !isAbsolutePathFor(platform, bin)) || /[\r\n]/.test(bin)) return false;
   if (platform === "win32") {
     const name = win32.basename(bin).toLowerCase();
     if (args.length === 0) return name === "cove" || name === "cove.exe";
@@ -138,7 +138,7 @@ export function validHookBinary(bin: string, args: readonly string[] = [], absol
       (name === BUN_EXECUTABLE || name === `${BUN_EXECUTABLE}.exe`) &&
       flag === BUN_SOURCE_FLAG &&
       !!script &&
-      isAbsolutePath(script, "win32") &&
+      isAbsolutePathFor("win32", script) &&
       win32.basename(script).toLowerCase() === "cli.ts" &&
       !/[\r\n]/.test(script)
     );
@@ -150,7 +150,7 @@ export function validHookBinary(bin: string, args: readonly string[] = [], absol
     posix.basename(bin) === BUN_EXECUTABLE &&
     flag === BUN_SOURCE_FLAG &&
     !!script &&
-    isAbsolutePath(script, "posix") &&
+    isAbsolutePathFor("posix", script) &&
     posix.basename(script) === "cli.ts" &&
     !/[\r\n]/.test(script)
   );

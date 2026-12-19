@@ -1,25 +1,32 @@
 // Exercise the process boundary, including writes still queued when the command returns.
 import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
 import { createBunUnixTransport } from "../../src/platform/socket.js";
+import { cliSocketPath } from "../../src/shared/node-socket.js";
+import { posixHost } from "../support/platform.js";
 
-const entry = new URL("../../src/cli.ts", import.meta.url).pathname;
+const entry = fileURLToPath(new URL("../../src/cli.ts", import.meta.url));
 
 test("cove get writes a complete JSON response larger than 64 KiB through a pipe", async () => {
-  const dir = await mkdtemp("/tmp/cv-pipe-");
+  const dir = await mkdtemp(posixHost ? "/tmp/cv-pipe-" : join(tmpdir(), "cv-pipe-"));
   const size = 1024 * 1024;
   const result = { session: { id: "s1" }, items: [{ body: { type: "agent_message", text: "x".repeat(size) } }], interactions: [] };
   const server = new CliSocketServer({
-    socketPath: join(dir, "cli.sock"),
+    socketPath: cliSocketPath(dir),
     transport: createBunUnixTransport(),
     control: { requestCliCall: async () => result },
   });
   try {
     await server.start();
-    // Use a shell pipe between the CLI and cat. Bun's own subprocess stream can mask the short write.
-    const child = Bun.spawn(["/bin/bash", "-o", "pipefail", "-c", '"$@" | cat', "cli-pipe", process.execPath, "--conditions=source", entry, "get", "s1", "--json"], {
+    // Use a shell pipe between the CLI and cat on POSIX. Bun's own subprocess stream can mask the short write.
+    const command = posixHost
+      ? ["/bin/bash", "-o", "pipefail", "-c", '"$@" | cat', "cli-pipe", process.execPath, "--conditions=source", entry, "get", "s1", "--json"]
+      : [process.execPath, "--conditions=source", entry, "get", "s1", "--json"];
+    const child = Bun.spawn(command, {
       env: { HOME: dir, COVE_NODE_DIR: dir },
       stdout: "pipe",
       stderr: "pipe",

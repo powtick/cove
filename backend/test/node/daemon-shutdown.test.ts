@@ -2,12 +2,14 @@ import { expect, onTestFinished, test } from "bun:test";
 import { once } from "node:events";
 import { chmod, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { IdentityStore } from "../../src/node/storage/identity.js";
 import { createNodePaths } from "../../src/node/storage/paths.js";
 import { TerminalRecords } from "../../src/node/terminal/records.js";
 import { NODE_LOCAL_FORMAT_VERSION, UPDATE_RESTART_EXIT } from "../../src/shared/constants.js";
 import { SECURE_FILE_MODE } from "../../src/shared/json-file.js";
+import { posixHost } from "../support/platform.js";
 import { createFixtureCove } from "./helpers.js";
 import { FakeByteTransport } from "./terminal-hosts/fake-bytes.js";
 import { FakeHcServer } from "./terminal-hosts/fake-hc.js";
@@ -53,7 +55,7 @@ async function runDaemon(home: string, hc: FakeHcServer, mode: "upgrade" | "stop
 }
 
 async function setup() {
-  const home = await mkdtemp("/tmp/cv-restart-");
+  const home = await mkdtemp(posixHost ? "/tmp/cv-restart-" : join(tmpdir(), "cv-restart-"));
   const hc = new FakeHcServer(new FakeByteTransport());
   onTestFinished(async () => {
     hc.stop();
@@ -71,7 +73,7 @@ async function setup() {
   return { home, hc, paths, bin };
 }
 
-test("a self-update exits naturally and the same terminal survives a failed restart and a clean stop", async () => {
+test.skipIf(!posixHost)("a self-update exits naturally and the same terminal survives a failed restart and a clean stop", async () => {
   const { home, hc, paths, bin } = await setup();
   await runDaemon(home, hc, "upgrade", UPDATE_RESTART_EXIT);
   expect(await readFile(bin, "utf8")).toBe("fixture upgrade");

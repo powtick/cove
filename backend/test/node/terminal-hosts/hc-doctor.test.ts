@@ -95,7 +95,7 @@ function fixture(statuses: unknown[] = [idle, idle, replaced], closeOnRestart = 
       }
     });
   });
-  const options = { socketPath, runner, scheduler, dialer };
+  const options = { socketPath, runner, scheduler, dialer, platform: "darwin" as const };
   const host = new HerdrCoreTerminalHost({ ...options, launchd: { uid, homeDir } });
   const writes = () => calls.filter((call) => !call.startsWith("launchctl print ") && !call.startsWith("ps ") && !["hello", "server.status"].includes(call));
   return { host, calls, writes, output, options, restarted, probes };

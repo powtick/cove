@@ -8,9 +8,9 @@ import type { AgentFileStatus } from "../../shared/schemas/device.js";
 import type { ReconcileMode } from "./plan.js";
 
 async function updateLink(home: string, nodeDir: string, mode: ReconcileMode, platform: NodeJS.Platform) {
-  const link = hookSocketLink(home);
-  const current = readHookSocketLink(home);
-  const target = mode === "uninstall" || nodeDir === defaultNodeDirectory(home) ? undefined : cliSocketPath(nodeDir, platform);
+  const link = hookSocketLink(home, platform);
+  const current = readHookSocketLink(home, platform);
+  const target = mode === "uninstall" || nodeDir === defaultNodeDirectory(home, platform) ? undefined : cliSocketPath(nodeDir, platform);
   if (current === target) return "ok";
   if (mode === "check") return "needs_repair";
   if (!target) {
@@ -24,7 +24,7 @@ async function updateLink(home: string, nodeDir: string, mode: ReconcileMode, pl
     try {
       const staged = join(dir, "socket");
       await symlink(target, staged);
-      if (readHookSocketLink(home) !== current) throw new Error("hook socket link changed during update");
+      if (readHookSocketLink(home, platform) !== current) throw new Error("hook socket link changed during update");
       await rename(staged, link);
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -33,10 +33,10 @@ async function updateLink(home: string, nodeDir: string, mode: ReconcileMode, pl
   return "repaired";
 }
 
-async function updatePointer(home: string, nodeDir: string, mode: ReconcileMode) {
-  const file = hookSocketPointerPath(home);
-  const current = readHookSocketPointer(home);
-  const target = mode === "uninstall" || nodeDir === defaultNodeDirectory(home) ? undefined : cliSocketPath(nodeDir, "win32");
+async function updatePointer(home: string, nodeDir: string, mode: ReconcileMode, platform: NodeJS.Platform) {
+  const file = hookSocketPointerPath(home, platform);
+  const current = readHookSocketPointer(home, platform);
+  const target = mode === "uninstall" || nodeDir === defaultNodeDirectory(home, platform) ? undefined : cliSocketPath(nodeDir, "win32");
   if (current === target) return "ok";
   if (mode === "check") return "needs_repair";
   if (!target) {
@@ -47,7 +47,7 @@ async function updatePointer(home: string, nodeDir: string, mode: ReconcileMode)
     try {
       const staged = join(dir, "hook.json");
       await writeFile(staged, encodeHookSocketPointer(nodeDir), { mode: 0o600 });
-      if (readHookSocketPointer(home) !== current) throw new Error("hook socket link changed during update");
+      if (readHookSocketPointer(home, platform) !== current) throw new Error("hook socket link changed during update");
       await rename(staged, file);
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -61,7 +61,7 @@ export async function reconcileHookSocket(home: string, nodeDir: string, mode: R
   const hooks = files.filter((file) => file.kind === "hooks" && (file.state === "ok" || file.state === "repaired" || file.state === "needs_trust"));
   if (!hooks.length && mode !== "uninstall") return;
   try {
-    const state = platform === "win32" ? await updatePointer(home, nodeDir, mode) : await updateLink(home, nodeDir, mode, platform);
+    const state = platform === "win32" ? await updatePointer(home, nodeDir, mode, platform) : await updateLink(home, nodeDir, mode, platform);
     for (const file of hooks) if (file.state === "ok") file.state = state;
   } catch (error) {
     for (const file of hooks) {

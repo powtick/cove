@@ -19,6 +19,7 @@ import { type NodeToHub, NodeToHubSchema } from "../../src/ops/node-control.js";
 import type { CommandResult, CommandRunner } from "../../src/platform/process.js";
 import type { WsConnection } from "../../src/platform/socket.js";
 import type { RawSystemSnapshot, SystemStatsReader } from "../../src/platform/system.js";
+import { posixHost } from "../support/platform.js";
 import { createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer } from "./helpers.js";
 import { type FakeProgram, type FakeProgramExit, type FakeStartRequest, FakeTerminalDaemon, FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
@@ -384,7 +385,7 @@ describe("node P10 (updateCapabilities -> hosts/changed) and P11 (external_auth)
       expect(harness.runtime.bridge.engine.session(extSession)?.state.presence).toBe("live");
       const settingsPath = harness.paths.launchSettingsFile(extSession);
       expect(existsSync(settingsPath)).toBe(true);
-      expect(statSync(settingsPath).mode & 0o777).toBe(0o600);
+      if (posixHost) expect(statSync(settingsPath).mode & 0o777).toBe(0o600);
       expect(readFileSync(settingsPath, "utf8")).toContain("fixture-ext-auth-key");
 
       // Without product credentials, the create reply reports the refusal rather than a starting session.
