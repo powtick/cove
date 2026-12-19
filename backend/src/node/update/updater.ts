@@ -1,16 +1,18 @@
 // Node self-updater: downloads from hub `/releases` over pinned TLS (`hub-tls.ts`), verifies SHA-256 and
-// Ed25519 signature, preflight-probes the new binary, swaps atomically with `.prev` backup, rolls back if
+// Ed25519 signature, preflight-probes the new binary, switches the installed version, rolls back if
 // the new binary fails to start, and never restarts or kills the programs running in the terminal manager.
 import { chmod, copyFile, open, rename, stat } from "node:fs/promises";
+import { basename } from "node:path";
 import { timestampFromMillis } from "@agent-bridge/protocol";
 
 import type { Clock } from "../../platform/clock.js";
 import { sha256Hex, verifyEd25519Signature } from "../../platform/crypto.js";
 import type { NodeHttpClient } from "../../platform/http.js";
 import type { CommandRunner } from "../../platform/process.js";
-import { NODE_LOCAL_FORMAT_VERSION } from "../../shared/constants.js";
+import { NODE_LOCAL_FORMAT_VERSION, UPDATE_PROBE_MS, WINDOWS_UPDATE_PROBE_MS } from "../../shared/constants.js";
 import { readJsonFile, removeIfExists, SECURE_FILE_MODE, writeJsonAtomic } from "../../shared/json-file.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
+import { isReleaseVersion, WINDOWS_BINARY } from "../../shared/release-path.js";
 import { buildHttpUrl } from "../hub-link/links.js";
 import {
   decidePendingUpdateOutcome,
@@ -22,6 +24,7 @@ import {
   type UpdateRequest,
   type UpdateStatusReport,
 } from "./machine.js";
+import { WindowsBinaries, type WindowsUpdateIO } from "./windows.js";
 
 export interface UpdateHubSource {
   readonly baseAddr: string;
@@ -39,6 +42,7 @@ export interface NodeUpdaterOptions {
   readonly pendingFile: string;
   readonly binPath?: string;
   readonly platform?: ReleasePlatform;
+  readonly windowsIO?: WindowsUpdateIO;
   readonly arch?: ReleaseArch;
   /** Compiled-in or configured Ed25519 SPKI public key PEM used to verify release signatures. */
   readonly releasePublicKeyPem?: string;
@@ -47,7 +51,7 @@ export interface NodeUpdaterOptions {
   readonly clock: Clock;
   readonly getSource: () => UpdateHubSource | undefined;
   readonly reportStatus: (status: UpdateStatusReport) => void;
-  /** Invoked after atomic swap & probe pass; should stop node with `{ detachTerminals: true }` so service manager restarts it. */
+  /** Invoked after swap & probe pass; should stop node with `{ detachTerminals: true }` so service manager restarts it. */
   readonly onRestartForUpdate?: () => Promise<void>;
   /** Custom startup probe for tests or supervisors; defaults to running `<bin> version`. */
   readonly probeBinary?: (binPath: string, expectedVersion: string) => Promise<BinaryProbeResult>;
@@ -81,6 +85,7 @@ export class NodeUpdater {
   readonly #binPath: string | undefined;
   readonly #platform: ReleasePlatform;
   readonly #arch: ReleaseArch;
+  readonly #windows?: WindowsBinaries;
   readonly #releasePublicKeyPem: string | undefined;
   readonly #http: NodeHttpClient;
   readonly #runner: CommandRunner;
@@ -99,6 +104,7 @@ export class NodeUpdater {
     this.#binPath = options.binPath;
     this.#platform = options.platform ?? detectPlatform();
     this.#arch = options.arch ?? detectArch();
+    if (this.#platform === "windows" && this.#binPath && basename(this.#binPath).toLowerCase() === WINDOWS_BINARY.installed) this.#windows = new WindowsBinaries(this.#binPath, options.windowsIO);
     this.#releasePublicKeyPem = options.releasePublicKeyPem;
     this.#http = options.http;
     this.#runner = options.runner;
@@ -114,21 +120,32 @@ export class NodeUpdater {
     return this.#inProgress;
   }
 
+  async cleanupAtStartup(): Promise<void> {
+    if (!this.#windows || this.#inProgress) return;
+    await this.#windows.discardStaged();
+    await this.cleanupOldBinaries();
+  }
+
+  async cleanupOldBinaries(): Promise<void> {
+    await this.#windows?.prune(this.#pendingFile);
+  }
+
   /** Reports completion or external rollback of any pending update once the node connects to hub. */
   async reconcileOnConnect(): Promise<UpdateStatusReport | undefined> {
     const loaded = await readJsonFile(this.#pendingFile, PendingUpdateSchema);
     if (!loaded.ok) return undefined;
     const report = decidePendingUpdateOutcome(loaded.value, this.#nodeVersion);
     await removeIfExists(this.#pendingFile);
-    if (report.state === "done") {
+    if (!this.#windows && report.state === "done") {
       await removeIfExists(loaded.value.prev_bin_path);
     }
     this.#reportStatus(report);
+    if (this.#windows) await this.cleanupOldBinaries();
     this.#log.info("node_update_reconciled", { version: report.version, state: report.state, ...(report.error === undefined ? {} : { error: report.error }) });
     return report;
   }
 
-  /** Executes a full self-update cycle: download -> SHA-256 + Ed25519 verify -> probe -> atomic swap -> restart or rollback. */
+  /** Executes a full self-update cycle: download -> SHA-256 + Ed25519 verify -> probe -> swap -> restart or rollback. */
   async applyUpdate(request: UpdateRequest): Promise<UpdateStatusReport> {
     if (this.#inProgress) {
       return this.#fail(request, "update_in_progress");
@@ -149,9 +166,9 @@ export class NodeUpdater {
   }
 
   async #runUpdate(request: UpdateRequest): Promise<UpdateStatusReport> {
-    // A running cove.exe cannot be replaced in place, and swapping it from a helper risks a half-updated binary.
-    if (this.#platform === "windows") return this.#fail(request, "update_unsupported");
     if (!this.#binPath) return this.#fail(request, "update_unsupported");
+    if (this.#platform === "windows" && (!this.#windows || this.#arch !== "x64" || !isReleaseVersion(this.#nodeVersion))) return this.#fail(request, "update_unsupported");
+    if (this.#windows && !isReleaseVersion(request.version)) return this.#fail(request, "download_failed");
     const currentBinExists = await stat(this.#binPath)
       .then((s) => s.isFile())
       .catch(() => false);
@@ -163,6 +180,8 @@ export class NodeUpdater {
 
     const downloaded = await this.#downloadAndVerify(request, source, this.#releasePublicKeyPem);
     if (!downloaded.ok) return this.#fail(request, downloaded.error);
+
+    if (this.#windows) return this.#installWindows(request, downloaded.bytes, this.#windows);
 
     const stagedPath = `${this.#binPath}.new`;
     const prevPath = `${this.#binPath}.prev`;
@@ -177,16 +196,7 @@ export class NodeUpdater {
       await copyFile(this.#binPath, prevPath);
       await chmod(prevPath, 0o755);
 
-      const pendingRecord: PendingUpdateRecord = {
-        format: NODE_LOCAL_FORMAT_VERSION,
-        ...(request.round === undefined ? {} : { round: request.round }),
-        version: request.version,
-        previous_version: this.#nodeVersion,
-        bin_path: this.#binPath,
-        prev_bin_path: prevPath,
-        started_at: timestampFromMillis(this.#clock.now()),
-      };
-      await writeJsonAtomic(this.#pendingFile, pendingRecord, SECURE_FILE_MODE);
+      await this.#recordPending(request, this.#binPath, prevPath);
       await rename(stagedPath, this.#binPath);
 
       const postSwap = await this.#verifyAndRestart(request, this.#binPath, prevPath);
@@ -195,6 +205,48 @@ export class NodeUpdater {
       await removeIfExists(stagedPath);
       this.#log.error("node_update_io_failed", { version: request.version, code: errorCodeForLog(error, "io_error") });
       return this.#fail(request, "download_failed");
+    }
+  }
+
+  async #recordPending(request: UpdateRequest, binPath: string, prevPath: string): Promise<void> {
+    const pendingRecord: PendingUpdateRecord = {
+      format: NODE_LOCAL_FORMAT_VERSION,
+      ...(request.round === undefined ? {} : { round: request.round }),
+      version: request.version,
+      previous_version: this.#nodeVersion,
+      bin_path: binPath,
+      prev_bin_path: prevPath,
+      started_at: timestampFromMillis(this.#clock.now()),
+    };
+    await writeJsonAtomic(this.#pendingFile, pendingRecord, SECURE_FILE_MODE);
+  }
+
+  async #installWindows(request: UpdateRequest, bytes: Uint8Array, binaries: WindowsBinaries): Promise<UpdateStatusReport> {
+    const { cli, staged } = binaries;
+    try {
+      await writeExecutableFile(staged, bytes);
+      const check = await this.#probeBinary(staged, request.version);
+      if (!check.ok) return this.#fail(request, check.error ?? "rollback_start_failed");
+      const previous = await binaries.backupPath(this.#nodeVersion);
+      await this.#recordPending(request, cli, previous);
+      try {
+        await binaries.move(cli, previous);
+      } catch (error) {
+        await removeIfExists(this.#pendingFile);
+        throw error;
+      }
+      try {
+        await binaries.move(staged, cli);
+      } catch (error) {
+        await this.#rollback(cli, previous);
+        throw error;
+      }
+      return await this.#verifyAndRestart(request, cli, previous);
+    } catch (error) {
+      this.#log.error("node_update_io_failed", { version: request.version, code: errorCodeForLog(error, "io_error") });
+      return this.#fail(request, "download_failed");
+    } finally {
+      await binaries.discardStaged();
     }
   }
 
@@ -252,12 +304,13 @@ export class NodeUpdater {
   }
 
   async #rollback(binPath: string, prevPath: string): Promise<void> {
-    await rename(prevPath, binPath).catch(() => undefined);
+    if (this.#windows) await this.#windows.move(prevPath, binPath);
+    else await rename(prevPath, binPath).catch(() => undefined);
     await removeIfExists(this.#pendingFile);
   }
 
   async #defaultProbe(binPath: string, expectedVersion: string): Promise<BinaryProbeResult> {
-    const res = await this.#runner.exec(binPath, ["version"], { timeoutMs: 5000 });
+    const res = await this.#runner.exec(binPath, ["version"], { timeoutMs: this.#windows ? WINDOWS_UPDATE_PROBE_MS : UPDATE_PROBE_MS });
     if (res.exitCode !== 0) {
       return { ok: false, error: "rollback_start_failed" };
     }

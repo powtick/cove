@@ -295,6 +295,7 @@ export class NodeRuntime {
     this.#stopping = undefined;
     this.#started = true;
 
+    await this.updater.cleanupAtStartup();
     await this.#reconcileFiles("install");
     this.#reattached = await this.terminals.reattachAll();
     // Records not attached yet (the host is not up) still own their launch files; clean only the rest.
@@ -437,6 +438,8 @@ export class NodeRuntime {
   }
 
   async #reopenReattachedSession(terminal: ReattachedTerminal): Promise<void> {
+    // An exit while the host was unavailable bypasses the live terminal callback.
+    if (!terminal.alive) runDetached("session_exit_cleanup", this.updater.cleanupOldBinaries());
     if (terminal.record.setup !== undefined) {
       await this.setup.reattach(terminal);
       return;

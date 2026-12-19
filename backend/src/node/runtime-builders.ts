@@ -195,6 +195,7 @@ export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): Ter
       runDetached("terminal_check", recheckOnFirstInventory(host, refs));
     },
     onExited: (session, info) => {
+      if (refs.updater) runDetached("session_exit_cleanup", refs.updater.cleanupOldBinaries());
       const reason = exitReason(info);
       const handled = (async () => {
         if (refs.setup?.isSetupSession(session)) {

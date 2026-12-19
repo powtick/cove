@@ -5,6 +5,7 @@ export const RELEASE_TARGETS = [DESKTOP_TARGET, "macos-x64", "linux-arm64", "lin
 export type ReleaseTarget = (typeof RELEASE_TARGETS)[number];
 
 export const RELEASE_BINARY = "cove";
+export const WINDOWS_BINARY = { installed: `${RELEASE_BINARY}.exe`, staged: `${RELEASE_BINARY}.new.exe` } as const;
 const RAW_SUFFIX = ".sig";
 export const SSH_SUFFIX = ".sshsig";
 
