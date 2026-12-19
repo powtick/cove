@@ -55,7 +55,7 @@ export { parseScreen, pickerOf, rewindSelection, SCREEN_RULES, screen } from "./
 const APP_SERVER_DECODER_VERSION = "0.0.0";
 
 /** The versions whose recorded scenarios pass (`fixtures/codex/<version>/`). */
-export const TESTED_VERSIONS = ["0.167.0", "0.177.3", "0.177.4"];
+export const TESTED_VERSIONS = ["0.167.0", "0.177.3", "0.177.4", "0.179.0"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

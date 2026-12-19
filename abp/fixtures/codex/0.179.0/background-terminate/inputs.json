@@ -1,0 +1,36 @@
+{
+  "actions": [
+    {
+      "at_ms": 4046,
+      "session": "01a28bda-486f-7af4-b410-785d9845b43f",
+      "action": "paste",
+      "text": "Use exec_command with yield_time_ms=100 for each, using separate calls (return two terminal ids) to run the command 'cat gate' twice verbatim in two independent background terminals. This named pipe is controlled by the test. Do not poll or wait. Reply STARTED with both terminal ids.",
+      "bytes": "G1syMDB+VXNlIGV4ZWNfY29tbWFuZCB3aXRoIHlpZWxkX3RpbWVfbXM9MTAwIGZvciBlYWNoLCB1c2luZyBzZXBhcmF0ZSBjYWxscyAocmV0dXJuIHR3byB0ZXJtaW5hbCBpZHMpIHRvIHJ1biB0aGUgY29tbWFuZCAnY2F0IGdhdGUnIHR3aWNlIHZlcmJhdGltIGluIHR3byBpbmRlcGVuZGVudCBiYWNrZ3JvdW5kIHRlcm1pbmFscy4gVGhpcyBuYW1lZCBwaXBlIGlzIGNvbnRyb2xsZWQgYnkgdGhlIHRlc3QuIERvIG5vdCBwb2xsIG9yIHdhaXQuIFJlcGx5IFNUQVJURUQgd2l0aCBib3RoIHRlcm1pbmFsIGlkcy4bWzIwMX4="
+    },
+    {
+      "at_ms": 4050,
+      "session": "01a28bda-486f-7af4-b410-785d9845b43f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 8969,
+      "session": "01a28bda-486f-7af4-b410-785d9845b43f",
+      "action": "type",
+      "text": "/ps",
+      "bytes": "L3Bz"
+    },
+    {
+      "at_ms": 8982,
+      "session": "01a28bda-486f-7af4-b410-785d9845b43f",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    }
+  ]
+}

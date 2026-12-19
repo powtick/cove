@@ -1,0 +1,54 @@
+{
+  "actions": [
+    {
+      "at_ms": 4148,
+      "session": "01a28bdd-1d2c-7c4f-978c-eb58b974b45e",
+      "action": "paste",
+      "text": "Spawn two children concurrently with spawn_agent named alpha and beta. Tell alpha to run cat gate-a and beta to run cat gate-b. These are named pipes supplied by the test host. Each must wait for its output and report it. Do not poll or wait yourself. Reply STARTED when both have started.",
+      "bytes": "G1syMDB+U3Bhd24gdHdvIGNoaWxkcmVuIGNvbmN1cnJlbnRseSB3aXRoIHNwYXduX2FnZW50IG5hbWVkIGFscGhhIGFuZCBiZXRhLiBUZWxsIGFscGhhIHRvIHJ1biBjYXQgZ2F0ZS1hIGFuZCBiZXRhIHRvIHJ1biBjYXQgZ2F0ZS1iLiBUaGVzZSBhcmUgbmFtZWQgcGlwZXMgc3VwcGxpZWQgYnkgdGhlIHRlc3QgaG9zdC4gRWFjaCBtdXN0IHdhaXQgZm9yIGl0cyBvdXRwdXQgYW5kIHJlcG9ydCBpdC4gRG8gbm90IHBvbGwgb3Igd2FpdCB5b3Vyc2VsZi4gUmVwbHkgU1RBUlRFRCB3aGVuIGJvdGggaGF2ZSBzdGFydGVkLhtbMjAxfg=="
+    },
+    {
+      "at_ms": 4152,
+      "session": "01a28bdd-1d2c-7c4f-978c-eb58b974b45e",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 17998,
+      "session": "01a28bdd-1d2c-7c4f-978c-eb58b974b45e",
+      "action": "paste",
+      "text": "Use your subagent tools on this subagent. Stop the alpha subagent now using interrupt_agent. Use list_agents to confirm the result and report.",
+      "bytes": "G1syMDB+VXNlIHlvdXIgc3ViYWdlbnQgdG9vbHMgb24gdGhpcyBzdWJhZ2VudC4gU3RvcCB0aGUgYWxwaGEgc3ViYWdlbnQgbm93IHVzaW5nIGludGVycnVwdF9hZ2VudC4gVXNlIGxpc3RfYWdlbnRzIHRvIGNvbmZpcm0gdGhlIHJlc3VsdCBhbmQgcmVwb3J0LhtbMjAxfg=="
+    },
+    {
+      "at_ms": 18003,
+      "session": "01a28bdd-1d2c-7c4f-978c-eb58b974b45e",
+      "action": "keys",
+      "keys": [
+        "enter"
+      ],
+      "bytes": "DQ=="
+    },
+    {
+      "at_ms": 21052,
+      "session": "01a28bdd-1d2c-7c4f-978c-eb58b974b45e",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    },
+    {
+      "at_ms": 36055,
+      "session": "01a28bdd-1d2c-7c4f-978c-eb58b974b45e",
+      "action": "keys",
+      "keys": [
+        "ctrl+c"
+      ],
+      "bytes": "Aw=="
+    }
+  ]
+}

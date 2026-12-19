@@ -336,6 +336,49 @@ describe("the rewind", () => {
     expect(strategy.step(obs(ready, status("idle"))).type).toBe("done");
   });
 
+  test("repeats Esc while a new footer warning reports permissions updating", () => {
+    const strategy = input.rewind!(ctx(), { to: "t2", files: "keep", removed: [turn("t2", "Reply with exactly: two")] });
+    const ready = edited("ready", [/⚠ 2 warnings/, "⚠ 3 warnings"]);
+    const warned = { ...ready, lines: ready.lines.map((line) => line.replace("⚠ 3 warnings", "⚠ 4 warnings")) };
+    const hint = { ...ready, lines: ready.lines.map((line) => line.replace(/← for agents · \? for shortcuts/, "esc again to edit previous message")) };
+    const done: string[] = [];
+    const step = (s: ScreenSnapshot) => done.push(...acts(strategy.step(obs(s, status("idle")))));
+    step(ready);
+    step(warned);
+    for (let i = 0; i < 6; i++) step(warned);
+    expect(done).toEqual(["keys:escape", "keys:escape"]);
+    step(hint);
+    step(screen("rewind-view"));
+    expect(done).toEqual(["keys:escape", "keys:escape", "keys:escape", "keys:enter"]);
+  });
+
+  test("a slow hint without a new warning waits up to three seconds and sends no extra Esc", () => {
+    const strategy = input.rewind!(ctx(), { to: "t2", files: "keep", removed: [turn("t2", "Reply with exactly: two")] });
+    const ready = screen("ready");
+    const hint = edited("ready", [/← for agents · \? for shortcuts/, "esc again to edit previous message"]);
+    const done: string[] = [];
+    let last: Step = { type: "done" };
+    const step = (s: ScreenSnapshot) => {
+      last = strategy.step(obs(s, status("idle")));
+      done.push(...acts(last));
+    };
+    step(ready);
+    for (let i = 0; i < 15; i++) step(ready);
+    expect(done).toEqual(["keys:escape"]);
+    expect(last).toMatchObject({ type: "wait", timeout_ms: 3000 });
+    step(hint);
+    expect(done).toEqual(["keys:escape", "keys:escape"]);
+  });
+
+  test("a first Esc that shows nothing without a new warning times out instead of repeating it", () => {
+    const strategy = input.rewind!(ctx(), { to: "t2", files: "keep", removed: [turn("t2", "Reply with exactly: two")] });
+    const ready = screen("ready");
+    const done = acts(strategy.step(obs(ready, status("idle"))));
+    const timedOut = strategy.step(obs(ready, { ...status("idle"), timed_out: true }));
+    expect(done).toEqual(["keys:escape"]);
+    expect(timedOut).toEqual({ type: "abort", abort: { reason: "timed_out", message: "the first Esc showed nothing" } });
+  });
+
   test("Esc, Esc, ← until the turn's prompt is selected, Enter; the prompt given back is cleared, then the resend typed", () => {
     const s = input.rewind!(ctx(), { to: "t1", files: "keep", removed: [turn("t1", "Reply with exactly: one"), turn("t2", "Reply with exactly: two")], resend: text("Reply with exactly: edited") });
     const ready = screen("ready");
@@ -529,6 +572,27 @@ describe("settings", () => {
     const s = input.set_config!(ctx([{ id: "effort", value: "low" }]), { id: "effort", value: "medium" });
     const result = run(s, [screen("ready"), screen("ready"), screen("model-picker"), screen("model-picker"), levelsAt(1), levelsAt(1), levelsAt(2), done, done]);
     expect(result.done).toEqual(["paste:/model", "keys:enter", "keys:enter", "keys:down", "keys:s"]);
+    expect(result.last.type).toBe("done");
+  });
+
+  test("0.179 applies the effort to this session with Enter when the level picker offers only that", () => {
+    const levels: ScreenSnapshot = {
+      cols: 100,
+      cursor: { row: 0, col: 0 },
+      rows: 30,
+      lines: [
+        "  Select Reasoning Level for GPT-6-Luna",
+        "› 1. Low (current)     Fast responses with lighter reasoning",
+        "  2. Medium (default)  Balances speed and reasoning depth",
+        "  3. High              Greater reasoning depth",
+        "  enter session · esc back",
+      ],
+    };
+    const at = (row: number): ScreenSnapshot => ({ ...levels, lines: levels.lines.map((l, i) => (i >= 1 && i <= 3 ? `${i === row ? "›" : " "}${l.slice(1)}` : l)) });
+    const done = edited("ready", [/GPT-6-Luna low/, "GPT-6-Luna medium"]);
+    const s = input.set_config!(ctx([{ id: "effort", value: "low" }]), { id: "effort", value: "medium" });
+    const result = run(s, [screen("ready"), screen("ready"), screen("model-picker"), screen("model-picker"), at(1), at(1), at(2), done, done]);
+    expect(result.done).toEqual(["paste:/model", "keys:enter", "keys:enter", "keys:down", "keys:enter"]);
     expect(result.last.type).toBe("done");
   });
 

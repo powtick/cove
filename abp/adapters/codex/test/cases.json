@@ -1,5 +1,5 @@
 {
-  "version": "0.177.4",
+  "version": "0.179.0",
   "failing": {},
   "passing": [
     "protocol: a snapshot holds the session and its turns; live events follow it",
@@ -99,9 +99,9 @@
     "session.agent_message@1: a directed message reaches the selected child without entering the parent queue": "codex does not declare session.agent_message@1",
     "interaction.permission@1: a held hook that runs out of budget goes back with no decision and the interaction is a new occurrence": "codex holds no hook for a remote answer",
     "interaction.edit_input@1: approving with edited parameters answers the hook with them and marks the resolution edited": "codex does not declare interaction.edit_input@1",
-    "interaction.question@1: one answer per question, options from the question; the answer is typed": "codex does not offer interaction.question@1 on 0.177.4",
-    "interaction.question@1: after the question hook expires a client can still answer the new occurrence on screen": "codex does not offer interaction.question@1 on 0.177.4",
-    "interaction.question@1: a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only": "codex does not offer interaction.question@1 on 0.177.4",
+    "interaction.question@1: one answer per question, options from the question; the answer is typed": "codex does not offer interaction.question@1 on 0.179.0",
+    "interaction.question@1: after the question hook expires a client can still answer the new occurrence on screen": "codex does not offer interaction.question@1 on 0.179.0",
+    "interaction.question@1: a question beyond the card's parameters (multiple choice, several questions, free text) is answered at the terminal only": "codex does not offer interaction.question@1 on 0.179.0",
     "interaction.form@1: form values must fit their fields": "codex does not declare interaction.form@1",
     "session.commands@1: Session.commands: the built-in commands, the command files where the agent keeps them, and the commands its records name": "the codex script has no commandFile, skill"
   }

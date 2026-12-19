@@ -14,6 +14,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - The bridge is verified against agy 1.6.0. To-do updates are now recorded; sub-agents can no longer
   ask questions.
+- The bridge is verified against Codex 0.179.0. Goals are disabled in new chats, and the current-model
+  reasoning picker applies the chosen level to the session with Enter.
 
 ## [0.1.10] - 2026-12-19
 

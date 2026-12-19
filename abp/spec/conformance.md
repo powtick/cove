@@ -74,7 +74,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 - ★ marks the scenarios needed by features that are new in phase 1 with this contract.
 - Permission scenarios are recorded with launch arguments that override the user's global allow rules, and only in a scratch directory.
 
-| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.177.4 | agy 1.6.0 |
+| Scenario | New | What it records | Claude Code 2.1.348 | Codex 0.179.0 | agy 1.6.0 |
 | --- | --- | --- | --- | --- | --- |
 | `prompt-and-answer` |  | One ordinary turn: a prompt and an answer | ✅ | ✅ | ✅ |
 | `tool-call` |  | The agent runs a command | ✅ | ✅ | ✅ |
@@ -126,7 +126,7 @@ These scenarios are recorded for Claude Code, Codex and agy, in their terminal f
 | `trust-dialog-remote` | ★ | The trust dialog of a new directory answered by a client (with `allow_persist`); also a directory trusted in advance | ✅ a client trusts it (`allow_persist`; refused without it) | ✅ a client trusts it with `allow_persist` | ✅ |
 | `permission-edit` | ★ | Approval with changed arguments (the hook returns the changed arguments; Tab edits them in the dialog) | ✅ a client's `interaction/approve_edited` through the held hook (`updatedInput`); Tab only adds an instruction | ❌ | ❌ |
 | `permission-release` | ★ | A held request handed back to the terminal and answered there | ✅ a client releases the held hook; answered at the terminal | — | — |
-| `goal` | ★ | A goal set and cleared (first confirm the agent has goals) | ✅ a client's `set_goal` and `clear_goal` actions | ✅ `/goal <objective>`, `/goal clear` | ❌ no goals |
+| `goal` | ★ | A goal set and cleared (first confirm the agent has goals) | ✅ a client's `set_goal` and `clear_goal` actions | ⚠️ 0.167.0–0.177.4 `/goal <objective>`, `/goal clear`; 0.179 disables goals in new chats and `/goal` selects a model for persistent mode, so the scenario is skipped | ❌ no goals |
 | `review` | ★ | The review command, to see the shape of the records it produces | ✅ a client's `review` action | ✅ `/review` asks for a preset first | ❌ no review command |
 | `prompt-suggestion` | ★ | The suggested prompt in the input box after a turn (read from the screen by its dim style) | ✅ with `CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=1` for that launch (D51) | ❌ | ❌ |
 | `local-command-output` | ★ | The output of a local command (for example `/cost`) | ✅ `/context` (`/cost` opens a panel and writes nothing to the record) | ✅ `/status` (account details scrubbed) | ✅ `/usage` |

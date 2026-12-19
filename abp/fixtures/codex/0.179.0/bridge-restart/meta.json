@@ -1,0 +1,33 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "The product restarts while the agent runs: a new bridge on the same store reattaches the live terminal, and a turn goes on after it. (A session that exited and is resumed is the resume scenario.)",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": true,
+    "lifecycle": {
+      "agents": [
+        {
+          "id": "codex",
+          "version": "0.179.0"
+        }
+      ]
+    },
+    "hook_url": "http://127.0.0.1:47600/hooks"
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a28bd4-3260-7a32-8df9-ddaa66b00b23",
+  "restarts": [
+    63
+  ],
+  "notes": [
+    "animations off (tui.animations=false)",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}

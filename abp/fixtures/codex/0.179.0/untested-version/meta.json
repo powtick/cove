@@ -1,0 +1,22 @@
+{
+  "agent": "codex",
+  "agent_version": "0.179.0",
+  "source": "terminal",
+  "cols": 100,
+  "rows": 30,
+  "description": "A version that is not in the tested list (the product reports the version as a pre-release of the one that runs): the bridge withholds every capability that writes to the agent; a client's prompt is refused.",
+  "home": "/path/to/user",
+  "hook_token": "fixture-token",
+  "config": {
+    "transcript_poll_ms": 0,
+    "allow_untested_writes": false
+  },
+  "model": "gpt-6-luna low",
+  "permissions": "allow",
+  "session": "01a28bd3-2fe4-7a99-934e-6f0e499f5948",
+  "notes": [
+    "animations off (tui.animations=false)",
+    "session/prompt from a client: {\"code\":-32003,\"message\":\"the session does not offer session.prompt@1\",\"data\":{\"name\":\"capability_missing\",\"capability\":\"session.prompt@1\"}}",
+    "The macOS sandbox denies reads of the real home and confines regular file writes to the lab."
+  ]
+}
