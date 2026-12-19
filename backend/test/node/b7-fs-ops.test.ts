@@ -11,7 +11,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import echo from "@agent-bridge/adapter-echo";
 import { utf8Encode } from "@agent-bridge/protocol";
 
@@ -25,6 +25,7 @@ import type { WsConnection } from "../../src/platform/socket.js";
 import type { RawSystemSnapshot, SystemStatsReader } from "../../src/platform/system.js";
 import type { FsWatchFactory } from "../../src/platform/watch.js";
 import { FS_CHUNK_BYTES, FS_DIFF_MAX_BYTES, FS_EDIT_MAX_BYTES, FS_WATCH_COALESCE_MS, FS_WRITE_IDLE_MS, FS_WRITE_MAX_SLOTS, SECOND_MS } from "../../src/shared/constants.js";
+import { posixHost } from "../support/platform.js";
 import { createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, flushMicrotasks } from "./helpers.js";
 import { FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
@@ -43,7 +44,7 @@ function git(cwd: string, ...args: string[]): void {
   execFileSync("git", ["-C", cwd, ...args], {
     stdio: "pipe",
     env: {
-      PATH: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
+      ...(posixHost ? { PATH: "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" } : {}),
       GIT_AUTHOR_NAME: "Cove Test",
       GIT_AUTHOR_EMAIL: "test@cove.local",
       GIT_COMMITTER_NAME: "Cove Test",
@@ -297,8 +298,8 @@ describe("B7 acceptance: path policy, read-only boundary, concurrent writes, lar
       expect(loser.outcome.error).toMatchObject({ name: "file_changed", current_version: winnerVersion });
       expect(readFileSync(scriptFile, "utf8")).toBe(winner.text);
     }
-    // Atomic rewrite preserved executable mode 0o755.
-    expect(statSync(scriptFile).mode & 0o777).toBe(0o755);
+    // Atomic rewrite preserved executable mode 0o755 on POSIX hosts.
+    if (posixHost) expect(statSync(scriptFile).mode & 0o777).toBe(0o755);
 
     // 2. Create new file (`base_version: null`) succeeds once, second returns `file_exists`.
     const createdPath = join(homeDir, "notes.md");
@@ -641,7 +642,7 @@ describe("B7 git integration (`fs/list`, `fs/git_status`, `fs/git_diff`) and wat
     const changes = hubRx.filter((m): m is Extract<NodeToHub, { type: "fs_changed" }> => m.type === "fs_changed");
     expect(changes).toHaveLength(1);
     expect(changes[0]?.watch).toBe(watchId);
-    expect(changes[0]?.paths.map((p) => p.split("/").at(-1))).toEqual(["a.ts", "b.ts"]);
+    expect(changes[0]?.paths.map((p) => basename(p))).toEqual(["a.ts", "b.ts"]);
 
     // Hub sends `op_call fs/unwatch` -> closes watcher cleanly.
     controlServer?.sendText(JSON.stringify({ type: "op_call", id: "op-w2", op: "fs/unwatch", params: { watch: watchId } }));
@@ -653,4 +654,26 @@ describe("B7 git integration (`fs/list`, `fs/git_status`, `fs/git_diff`) and wat
     // Ensure utf8Encode import is exercised cleanly.
     expect(utf8Encode("ok").byteLength).toBe(2);
   });
+});
+
+test("fs/read normalizes a trailing Windows separator before opening", async () => {
+  const homeDir = makeTempDir("cove-b7-trailing-");
+  const nodeDir = join(homeDir, ".cove", "node");
+  mkdirSync(nodeDir, { recursive: true });
+  const file = join(homeDir, "notes.txt");
+  writeFileSync(file, "hello\n", "utf8");
+  const clock = new FakeClock();
+  const scheduler = new FakeScheduler(clock);
+  const ops = new FsOps({
+    policy: new PathPolicy({ homeDir, nodeDir, platform: "windows" }),
+    platform: "win32",
+    runner: createBunCommandRunner(),
+    clock,
+    scheduler,
+    generateId: () => "r-trailing",
+    resolveSessionCwd: () => homeDir,
+    onFsChanged: () => undefined,
+  });
+  const out = await ops.read({ session: "s1", path: `${file}\\` });
+  expect(out).toMatchObject({ ok: true, result: { total_bytes: 6, binary: false, editable: true, eof: true } });
 });

@@ -42,6 +42,8 @@ export interface AgentDescriptor {
   readonly loginCheck?: AgentLoginCheck;
   /** Official install command executed in a temporary setup terminal (`agent/install`). */
   readonly installCommand?: AgentSetupCommand;
+  /** Install command on Windows, where the POSIX shell installers are not available. */
+  readonly windowsInstallCommand?: AgentSetupCommand;
   /** Official interactive login command executed in a temporary setup terminal (`agent/login`). */
   readonly loginCommand?: AgentSetupCommand;
   /** CLI flag used to pass a temporary 0600 settings JSON file (e.g. `--settings`). */
@@ -79,6 +81,10 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
       program: "/bin/sh",
       args: ["-lc", "curl -fsSL https://claude.ai/install.sh | bash"],
     },
+    windowsInstallCommand: {
+      program: "powershell.exe",
+      args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"],
+    },
     loginCommand: {
       program: "claude",
       args: ["auth", "login"],
@@ -108,6 +114,10 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
     installCommand: {
       program: "/bin/sh",
       args: ["-lc", "npm install -g @openai/codex"],
+    },
+    windowsInstallCommand: {
+      program: "cmd.exe",
+      args: ["/d", "/s", "/c", "npm install -g @openai/codex"],
     },
     loginCommand: {
       program: "codex",

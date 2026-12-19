@@ -70,8 +70,9 @@ export const num = (v: JsonValue | undefined): number | undefined => (typeof v =
 /** The last segment of a path. */
 export function baseName(path: string | undefined): string | undefined {
   if (path === undefined) return undefined;
-  const trimmed = path.replace(/\/+$/, "");
-  return trimmed.slice(trimmed.lastIndexOf("/") + 1) || path;
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const at = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  return trimmed.slice(at + 1) || path;
 }
 
 /** Text cut to `max` characters with an ellipsis. */

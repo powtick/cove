@@ -1,11 +1,15 @@
 // Device identity, errors and command payloads shared with local platform and CLI code.
 import { ErrorDataSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
+import { isAbsolutePathAnyPlatform } from "../path-forms.js";
 import { InstallKindSchema, PlatformSchema } from "./device.js";
 
 import { CoveWorkspaceSchema } from "./workspace.js";
 
-export const RepoDiscoverParamsSchema = z.object({ cwd: z.string().startsWith("/") });
+/** An absolute path in either node syntax (POSIX `/...` or Windows drive/UNC); the node resolves it natively. */
+export const NodeAbsolutePathSchema = z.string().min(1).refine(isAbsolutePathAnyPlatform, { message: "must be an absolute path on the node" });
+
+export const RepoDiscoverParamsSchema = z.object({ cwd: NodeAbsolutePathSchema });
 export const RepoDiscoverResultSchema = RepoDiscoverParamsSchema.extend({ workspace: CoveWorkspaceSchema });
 
 const Id = z.string().min(1);
@@ -23,7 +27,7 @@ export const NodeFactsSchema = z.object({
   arch: z.string(),
   os_version: z.string(),
   model: z.string().optional(),
-  hardware_id: z.string().optional().describe("macOS hardware UUID or Linux machine-id; absent when unreadable."),
+  hardware_id: z.string().optional().describe("macOS hardware UUID, Linux machine-id or Windows MachineGuid; absent when unreadable."),
   install: InstallKindSchema,
 });
 

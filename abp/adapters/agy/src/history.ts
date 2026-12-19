@@ -12,7 +12,7 @@
  * (`conversation_summaries.db`, `history.jsonl`, the `conversations/`
  * databases) are never read.
  */
-import { type CommandSource, type HistorySource, jsonLines, type NativeSessionInfo, underHome } from "@agent-bridge/adapter";
+import { type CommandSource, type HistorySource, joinPath, jsonLines, type NativeSessionInfo, underHome } from "@agent-bridge/adapter";
 import type { SlashCommand } from "@agent-bridge/protocol";
 
 import { shorten, str, systemMessage, userInput } from "./records.js";
@@ -24,18 +24,18 @@ export function brainDir(home: string): string {
 
 /** The record file of a conversation: the complete one (the short `transcript.jsonl` next to it cuts long fields). */
 export function transcriptPath(home: string, conversation: string): string {
-  return `${brainDir(home)}/${conversation}/.system_generated/logs/transcript_full.jsonl`;
+  return joinPath(brainDir(home), conversation, ".system_generated/logs/transcript_full.jsonl");
 }
 
 /** The end of every record file's path. */
 export const RECORD_FILE = "/.system_generated/logs/transcript_full.jsonl";
 
 /** A conversation's directory name (agy's ids are UUIDs). */
-const ID = "[^/]+";
-/** A conversation's directory and the directories on the way to its record file. */
-const CONVERSATION_DIR = new RegExp(`/brain/${ID}(/\\.system_generated(/logs)?)?$`);
-/** A record file's path. */
-const RECORD_PATH = new RegExp(`/brain/(${ID})${RECORD_FILE.replace(/\./g, "\\.")}$`);
+const ID = "[^/\\\\]+";
+/** A conversation's directory and the directories on the way to its record file (either separator). */
+const CONVERSATION_DIR = new RegExp(`[\\\\/]brain[\\\\/]${ID}([\\\\/]\\.system_generated([\\\\/]logs)?)?$`);
+/** A record file's path (either separator). */
+const RECORD_PATH = new RegExp(`[\\\\/]brain[\\\\/](${ID})[\\\\/]\\.system_generated[\\\\/]logs[\\\\/]transcript_full\\.jsonl$`);
 
 /** The conversation a record file belongs to. */
 export function conversationOfPath(path: string): string | undefined {

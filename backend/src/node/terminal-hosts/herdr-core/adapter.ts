@@ -2,10 +2,8 @@
 // session, one plain connection for calls, one for events, one framed connection for terminal streams.
 // Programs run in hc; the node only watches, writes automatic input and asks for resizes when a Cove client
 // takes the terminal face over.
-import { basename } from "node:path";
-
 import type { Scheduler, TimerHandle } from "../../../platform/clock.js";
-import { type CommandRunner, signalProcess } from "../../../platform/process.js";
+import { type CommandRunner, programBaseName, signalProcess } from "../../../platform/process.js";
 import type { ByteStream, ByteStreamDialer } from "../../../platform/socket.js";
 import {
   DEFAULT_TERMINAL_DISPLAY,
@@ -35,7 +33,8 @@ import {
   type TerminalRecord,
 } from "../host.js";
 import { HcConnection, type HcHello, type HcJson, HcRpcError } from "./connection.js";
-import { diagnoseHc, hcLaunchTarget, hcRegistrationError } from "./doctor.js";
+import { diagnoseHc, diagnoseHcPipe, HC_PIPE_CHECK, hcLaunchTarget, hcRegistrationError } from "./doctor.js";
+import { asUnavailable, isConnectionFailure } from "./errors.js";
 import { HcAttachResultSchema, HcEndDataSchema, type HcEventData, HcEventParamsSchema, HcRemoveResultSchema, type HcTerminal, HcTerminalListSchema, HcTerminalSchema } from "./schema.js";
 
 export interface HerdrCoreHostOptions {
@@ -50,24 +49,25 @@ export interface HerdrCoreHostOptions {
   readonly signalProcess?: typeof signalProcess;
   readonly minVersion?: string;
   readonly timeoutMs?: number;
+  readonly platform?: NodeJS.Platform;
   readonly log?: Logger;
 }
 
 /** The labels a Cove session gets in hc: its own, plus the ones herdr-app groups spaces and tabs by. */
-function herdrLabels(labels: Readonly<Record<string, string>>, cwd: string | undefined): Record<string, string> {
+function herdrLabels(labels: Readonly<Record<string, string>>, cwd: string | undefined, platform: NodeJS.Platform): Record<string, string> {
   const out: Record<string, string> = { ...labels };
   const session = labels[TERMINAL_SESSION_LABEL] ?? "";
-  out["herdr.space"] = cwd !== undefined && cwd.length > 0 ? basename(cwd) : "cove";
+  out["herdr.space"] = cwd !== undefined && cwd.length > 0 ? programBaseName(cwd, platform) : "cove";
   out["herdr.tab"] = session.length > 0 ? `cove-${session.slice(-8)}` : "cove";
   return out;
 }
 
-function readTerminal(value: unknown): TerminalRecord | undefined {
+function readTerminal(value: unknown, platform: NodeJS.Platform): TerminalRecord | undefined {
   const parsed = HcTerminalSchema.safeParse(value);
-  return parsed.success ? terminalRecord(parsed.data) : undefined;
+  return parsed.success ? terminalRecord(parsed.data, platform) : undefined;
 }
 
-function terminalRecord(terminal: HcTerminal): TerminalRecord {
+function terminalRecord(terminal: HcTerminal, platform: NodeJS.Platform): TerminalRecord {
   return {
     terminal: terminal.address,
     state: terminal.state,
@@ -76,18 +76,22 @@ function terminalRecord(terminal: HcTerminal): TerminalRecord {
     rows: terminal.rows,
     ...(terminal.pid == null ? {} : { pid: terminal.pid }),
     ...(terminal.foreground && {
-      foreground: { pid: terminal.foreground.pid, program: basename(terminal.foreground.argv?.[0] || terminal.foreground.name || ""), cwd: terminal.foreground.cwd ?? "" },
+      foreground: {
+        pid: terminal.foreground.pid,
+        program: programBaseName(terminal.foreground.argv?.[0] || terminal.foreground.name || "", platform),
+        cwd: terminal.foreground.cwd ?? "",
+      },
     }),
     ...(terminal.keep === undefined ? {} : { keep: terminal.keep }),
     ...readEnd(terminal),
   };
 }
 
-function readTerminals(value: unknown): TerminalRecord[] {
+function readTerminals(value: unknown, platform: NodeJS.Platform): TerminalRecord[] {
   const parsed = HcTerminalListSchema.safeParse(value);
   // A malformed reply proves nothing about which programs survived the restart.
   if (!parsed.success) throw new Error("herdr-core terminal.list returned an unexpected result");
-  return parsed.data.terminals.map(terminalRecord);
+  return parsed.data.terminals.map((terminal) => terminalRecord(terminal, platform));
 }
 
 function readEvent(message: HcJson): { readonly type: string; readonly terminal: string; readonly data: HcEventData } | undefined {
@@ -111,6 +115,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
   readonly #log: Logger;
   readonly #minVersion: string;
   readonly #timeoutMs: number;
+  readonly #platform: NodeJS.Platform;
   readonly #events = new Set<(event: TerminalHostEvent) => void>();
   // Track sockets before hello so close also reaches unfinished connections and health checks.
   readonly #streams = new Set<ByteStream>();
@@ -132,6 +137,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     this.#log = options.log ?? noopLogger;
     this.#minVersion = options.minVersion ?? MIN_HC_VERSION;
     this.#timeoutMs = options.timeoutMs ?? TERMINAL_HOST_TIMEOUT_MS;
+    this.#platform = options.platform ?? process.platform;
   }
 
   async registrationError() {
@@ -144,15 +150,20 @@ export class HerdrCoreTerminalHost implements TerminalHost {
   }
 
   async diagnose(fix: boolean) {
+    if (this.#closed) return undefined;
     const { launchd, runner, socketPath, scheduler } = this.#options;
-    if (this.#closed || !launchd || !runner) return undefined;
+    if (this.#platform === "win32") {
+      if (this.online) return { name: HC_PIPE_CHECK, ok: true };
+      return diagnoseHcPipe({ socketPath, dialer: this.#options.dialer });
+    }
+    if (!launchd || !runner) return undefined;
     return diagnoseHc({ ...launchd, runner, socketPath, dialer: { dial: (path) => this.#dial(path) }, scheduler }, fix);
   }
 
   async start(command: StartTerminalCommand): Promise<TerminalRecord> {
     await this.#ensure();
     const calls = this.#requireCalls();
-    const labels = herdrLabels(command.labels, command.cwd);
+    const labels = herdrLabels(command.labels, command.cwd, this.#platform);
     const result = await calls.call("terminal.run", {
       argv: [...command.command],
       ...(command.cwd === undefined ? {} : { cwd: command.cwd }),
@@ -162,7 +173,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
       size: { cols: command.cols, rows: command.rows },
       display: command.display ?? DEFAULT_TERMINAL_DISPLAY,
     });
-    const record = readTerminal(result);
+    const record = readTerminal(result, this.#platform);
     if (record === undefined) throw new Error("herdr-core terminal.run returned an unexpected result");
     this.#log.info("terminal_host_started", { terminal: record.terminal, pid: record.pid ?? 0 });
     return record;
@@ -173,14 +184,14 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     const calls = this.#requireCalls();
     const params: HcJson = { all: filter?.all === true };
     if (filter?.labels !== undefined && Object.keys(filter.labels).length > 0) params.labels = { ...filter.labels };
-    return readTerminals(await calls.call("terminal.list", params));
+    return readTerminals(await calls.call("terminal.list", params), this.#platform);
   }
 
   async inspect(terminal: string): Promise<TerminalRecord | undefined> {
     await this.#ensure();
     try {
       const value = await this.#requireCalls().call("terminal.get", { terminal });
-      const record = readTerminal(value);
+      const record = readTerminal(value, this.#platform);
       if (!record) throw new Error("herdr-core terminal.get returned an unexpected result");
       return record.terminal === terminal ? record : undefined;
     } catch (error) {
@@ -243,7 +254,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     const calls = this.#requireCalls();
     try {
       const result = await calls.call("terminal.kill", { terminal });
-      const record = readTerminal(result);
+      const record = readTerminal(result, this.#platform);
       if (record === undefined) return {};
       return {
         ...(record.exitCode === undefined ? {} : { exitCode: record.exitCode }),
@@ -275,7 +286,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     };
   }
 
-  readonly recognize = herdrCoreTerminal;
+  readonly recognize = (env: Readonly<Record<string, string>>) => herdrCoreTerminal(env, this.#platform);
 
   close(): void {
     if (this.#closed) return;
@@ -327,7 +338,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
       await this.#connectOnce();
     } catch (error) {
       this.#assertOpen();
-      const wrapped = asUnavailable(error);
+      const wrapped = asUnavailable(error, this.#platform);
       const { launchd, startCommand } = this.#options;
       const start = launchd ? ["launchctl", "kickstart", hcLaunchTarget(launchd.uid)] : startCommand;
       const runner = this.#options.runner;
@@ -342,7 +353,7 @@ export class HerdrCoreTerminalHost implements TerminalHost {
           await this.#connectOnce();
         } catch (retryError) {
           this.#retryLater();
-          throw asUnavailable(retryError);
+          throw asUnavailable(retryError, this.#platform);
         }
       } else {
         this.#retryLater();
@@ -479,15 +490,4 @@ function readEnd(value: unknown): { readonly exitCode?: number; readonly signal?
     ...(parsed.data.signal == null ? {} : { signal: parsed.data.signal }),
     ...(parsed.data.reason == null ? {} : { reason: parsed.data.reason }),
   };
-}
-
-function asUnavailable(error: unknown): TerminalHostError {
-  if (error instanceof TerminalHostError) return error;
-  return new TerminalHostError(TERMINAL_HOST_UNAVAILABLE, error instanceof Error ? error.message : String(error));
-}
-
-function isConnectionFailure(error: unknown): boolean {
-  if (error instanceof TerminalHostError) return error.code === TERMINAL_HOST_UNAVAILABLE;
-  const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : "";
-  return code === "ENOENT" || code === "ECONNREFUSED";
 }

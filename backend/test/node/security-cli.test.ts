@@ -10,11 +10,13 @@ import { runThinCli } from "../../src/cli/index.js";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
 import { createBunUnixTransport, type UnixLineConnection } from "../../src/platform/socket.js";
 import { readHookEnvironment, readProcessEnv } from "../../src/shared/env.js";
+import { cliSocketPath } from "../../src/shared/node-socket.js";
+import { posixHost } from "../support/platform.js";
 import { FakeClock, FakeScheduler, FakeUnixTransport } from "./helpers.js";
 
 test("cove send on a private socket identifies a running local session or the device owner", async () => {
   const root = mkdtempSync(join(tmpdir(), "cove-s-"));
-  const socketPath = join(root, "cli.sock");
+  const socketPath = cliSocketPath(root);
   const transport = createBunUnixTransport();
   const forwarded: unknown[] = [];
   const live = new Map([["session-a", "claude-code"]]);
@@ -49,10 +51,14 @@ test("cove send on a private socket identifies a running local session or the de
     chmodSync(root, 0o755);
     await server.start();
     try {
-      const socket = lstatSync(socketPath);
-      expect(socket.isSocket()).toBe(true);
-      expect(socket.mode & 0o777).toBe(0o600);
-      expect(statSync(root).mode & 0o777).toBe(0o700);
+      if (posixHost) {
+        const socket = lstatSync(socketPath);
+        expect(socket.isSocket()).toBe(true);
+        expect(socket.mode & 0o777).toBe(0o600);
+        expect(statSync(root).mode & 0o777).toBe(0o700);
+      } else {
+        expect(existsSync(socketPath)).toBe(true);
+      }
 
       expect(await send("session-a")).toMatchObject({ code: 0 });
       expect(await send("other-node-session")).toEqual({ code: 4, error: "invalid_credentials" });
@@ -74,7 +80,7 @@ test("cove send on a private socket identifies a running local session or the de
 
 test("a global hook carries a session id over the private socket and preserves the decision", async () => {
   const root = mkdtempSync(join(tmpdir(), "cove-hook-"));
-  const socketPath = join(root, "cli.sock");
+  const socketPath = cliSocketPath(root);
   try {
     const received: unknown[] = [];
     const transport = createBunUnixTransport();

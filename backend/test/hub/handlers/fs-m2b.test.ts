@@ -14,7 +14,9 @@ import { fsBrowse, fsGitDiff, fsGitStatus, fsList, fsRead, fsTrash, fsWrite, rep
 import { FsDownloadRegistry } from "../../../src/hub/handlers/fs-downloads.js";
 import { FsWatchHub } from "../../../src/hub/handlers/fs-watch.js";
 import { handleClientFsDownloadGet, handleNodeBlobPut } from "../../../src/hub/http/fs-downloads.js";
+import type { SqlRow, SqlValue } from "../../../src/platform/db.js";
 import { FS_DOWNLOAD_TTL_MS } from "../../../src/shared/constants.js";
+import { posixHost } from "../../support/platform.js";
 
 const dirs: string[] = [];
 
@@ -150,6 +152,67 @@ describe("hub/handlers/fs forwarding", () => {
     expect(await fsGitStatus(deps, "dev-1", { session: "s1" })).toMatchObject({ ok: true, value: { result: { branch: "main" } } });
     expect(await fsGitDiff(deps, "dev-1", { session: "s1", path: "/home/u/proj/a.ts" })).toMatchObject({ ok: true, value: { result: { hunks: [{ old_start: 1 }] } } });
   });
+
+  test("fs/browse matches registered workspaces by the device's joined path", async () => {
+    const { nodes } = createFakeNodes((call) => {
+      if (call.op === "fs/browse")
+        return {
+          kind: "ok",
+          result: {
+            path: "C:\\Users\\u",
+            items: [
+              { name: "proj", is_repo: true },
+              { name: "other", is_repo: false },
+            ],
+          },
+        };
+      return { kind: "unreachable" };
+    });
+    const base = fakeHandlerDeps(nodes, () => 0);
+    let deviceQueries = 0;
+    const query: HandlerDeps["db"]["query"] = async <Row extends SqlRow = SqlRow>(sql: string, params?: readonly SqlValue[]): Promise<{ rows: readonly Row[]; count: number }> => {
+      if (sql.includes("from devices")) {
+        deviceQueries += 1;
+        const rows: unknown[] = [
+          {
+            id: "dev-win",
+            hardware_id: null,
+            name: "PC",
+            platform: "windows",
+            arch: null,
+            os_version: null,
+            model: null,
+            is_hub: false,
+            last_seen_at: null,
+            removed_at: null,
+            version: 1,
+            created_at: "2026-12-07T10:00:00.000Z",
+          },
+        ];
+        return { rows: rows as readonly Row[], count: rows.length };
+      }
+      if (sql.includes("from device_workspaces")) {
+        expect(sql).toContain("where device_id = $1");
+        const rows: unknown[] = params?.[0] === "dev-win" ? [{ path: "c:/USERS/u/PROJ/", id: "ws-win" }] : [];
+        return { rows: rows as readonly Row[], count: rows.length };
+      }
+      return { rows: [], count: 0 };
+    };
+    const db = { ...base.db, query };
+    expect(await fsBrowse({ ...base, db }, { client: "c1", scope: "c:c1" }, { device: "dev-win", path: "C:\\Users\\u" }, "windows")).toEqual({
+      ok: true,
+      value: {
+        result: {
+          path: "C:\\Users\\u",
+          items: [
+            { name: "proj", is_repo: true, workspace: "ws-win" },
+            { name: "other", is_repo: false },
+          ],
+        },
+      },
+    });
+    expect(deviceQueries).toBe(0);
+  });
 });
 
 describe("hub/handlers/fs-downloads", () => {
@@ -199,8 +262,10 @@ describe("hub/handlers/fs-downloads", () => {
       new Request("https://hub/node/blobs/dl-1", { method: "PUT", body: "0123456789", headers: { "content-type": "application/octet-stream" } }),
     );
     expect(okPut.status).toBe(204);
-    expect(statSync(join(root, ".downloads")).mode & 0o777).toBe(0o700);
-    expect(statSync(join(root, ".downloads", "dl-1")).mode & 0o777).toBe(0o600);
+    if (posixHost) {
+      expect(statSync(join(root, ".downloads")).mode & 0o777).toBe(0o700);
+      expect(statSync(join(root, ".downloads", "dl-1")).mode & 0o777).toBe(0o600);
+    }
 
     const dupPut = await handleNodeBlobPut(registry, { device: "dev-1" }, "dl-1", new Request("https://hub/node/blobs/dl-1", { method: "PUT", body: "0123456789" }));
     expect(dupPut.status).toBe(409);

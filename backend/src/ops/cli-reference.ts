@@ -60,7 +60,7 @@ export const OP_USAGE = {
   "update/start": "To roll out an advertised release.",
   "update/retry": "After an upgrade leaves devices behind.",
   "audit/list": "To identify the actor behind a write.",
-  "doctor/run": "To diagnose hub connectivity, agent integrations, macOS hc registration and the login session.",
+  "doctor/run": "To diagnose hub connectivity, agent integrations and the hc terminal host (macOS registration, login session and keychain; Windows pipe access).",
   "provider/list": "Before selecting a provider or model.",
   "provider/create": "To connect a third-party service for launches.",
   "provider/update": "To rotate credentials or change the service endpoint.",

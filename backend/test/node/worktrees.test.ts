@@ -2,10 +2,11 @@
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "bun:test";
 import { cp, lstat, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
 import { RequestLedger } from "../../src/node/requests/ledger.js";
-import { listBranches } from "../../src/node/worktrees/git-parse.js";
+import { listBranches, parseGitWorktreePorcelain } from "../../src/node/worktrees/git-parse.js";
+import { makeWorktree } from "../../src/node/worktrees/make.js";
 import { WorktreeOps } from "../../src/node/worktrees/ops.js";
 import { RepoRegistry } from "../../src/node/worktrees/repos.js";
 import { WorktreeScanner } from "../../src/node/worktrees/scanner.js";
@@ -286,7 +287,8 @@ describe("worktree/create", () => {
     expect(workspace.worktrees_dir).toBe(directory);
     expect(tree.path).toBe(join(directory, "topic"));
     expect(f.scanner.findWorktree(tree.id)?.worktree).toEqual(tree);
-    expect(await git(f.repo, "worktree", "list", "--porcelain")).toContain(`worktree ${tree.path}\n`);
+    const listed = parseGitWorktreePorcelain(await git(f.repo, "worktree", "list", "--porcelain")).map((entry) => resolve(entry.path));
+    expect(listed).toContain(tree.path);
 
     const cwd = join(f.root, "worktrees", "repo", "topic", "src");
     await mkdir(cwd);
@@ -623,5 +625,29 @@ describe("scans", () => {
         ?.find((ws) => ws.id === workspace.id)
         ?.worktrees.map((wt) => wt.id),
     ).toContain(fresh?.id ?? "");
+  });
+});
+
+test("worktree names compare case-insensitively on Windows", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cove-make-win-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const runner = {
+    async exec(_program: string, args: readonly string[]) {
+      if (args.includes("worktree") && args.includes("list")) {
+        return {
+          exitCode: 0,
+          stdout: "worktree C:\\repo\nHEAD aaa\nbranch refs/heads/main\n\nworktree C:\\worktrees\\repo\\Feature\nHEAD bbb\nbranch refs/heads/feature\n\n",
+          stderr: "",
+        };
+      }
+      return { exitCode: 0, stdout: "", stderr: "" };
+    },
+  };
+  const repos = new RepoRegistry({ path: join(dir, "repos.json"), clock: new FakeClock(), generateId: () => "ws-1", platform: "win32" });
+  await repos.register("C:\\repo", "added", "ws-1");
+  const scanner = new WorktreeScanner({ deviceId: "dev-1", repos, runner, worktreesDir: join(dir, "worktrees"), liveSessionsForPath: () => 0, platform: "win32" });
+  expect(await makeWorktree({ repos, scanner, runner }, { request_id: "r1", workspace: "ws-1", name: "feature" })).toMatchObject({
+    ok: false,
+    error: { name: "file_exists", message: "a worktree named feature already exists" },
   });
 });

@@ -235,3 +235,47 @@ describe("session/resume", () => {
     expect(await sessionResume(deps(abp), { request_id: "r-service", session: "s-here", service: "svc-1" })).toEqual({ ok: false, error: "not_found" });
   });
 });
+
+test("offline Windows resume matches a checkout and worktree by the device platform", async () => {
+  const now = clock.now();
+  await insertDevice(db, { id: "d3", hardware_id: "hw-d3", name: "PC", platform: "windows" }, now);
+  await insertNode(db, { device_id: "d3", host_id: "host-d3", version: "0.1.0", protocol: 1, install: "direct" }, now);
+  const winWorkspace: ReportedWorkspace = {
+    id: "ws-win",
+    device: "d3",
+    kind: "git",
+    name: "Project",
+    path: "C:\\Work\\Project",
+    worktrees: [
+      { id: "wt-win-main", name: "Project", path: "C:\\Work\\Project", branch: "main", main: true, live_sessions: 0 },
+      { id: "wt-win-feature", name: "Feature", path: "C:\\Work\\Feature", branch: "feature-x", main: false, live_sessions: 0 },
+    ],
+    local_branches: ["main", "feature-x"],
+  };
+  await replaceWorkspaces(db, "d3", [winWorkspace], now);
+  const id = "s-win-offline";
+  await insertSession(db, { id, device: "d3", created_by: caller.actor, worktree_id: "wt-win-feature", subdir: "pkg" }, now);
+  await archiveSession(db, id, now);
+  await new PostgresAbpStore(db).putSummary(
+    SessionSummarySchema.parse({
+      id,
+      agent: { id: "codex", name: "Codex", support: "supported" },
+      source: "terminal",
+      workspace: { id: winWorkspace.id, name: winWorkspace.name, branch: "feature-x" },
+      ext: { [COVE_EXT]: { checkout: { workspace: "old-ws-id", path: "c:/work/feature", project_path: "c:\\WORK\\project", branch: "feature-x" } } },
+      state: { presence: "exited", activity: "idle", since: OPENED, fresh: true },
+      created_at: OPENED,
+      updated_at: OPENED,
+      last_activity_at: OPENED,
+      archived_at: OPENED,
+      pending_interactions: 0,
+      pending_inputs: 0,
+      read_only: false,
+    }),
+  );
+  const offline = { ...deps(new ScriptedAbp()), online: () => false };
+  expect(await sessionResumePreview(offline, { session: id })).toEqual({
+    ok: true,
+    value: { result: { needs: "ready", device_online: false, service_removed: false } },
+  });
+});

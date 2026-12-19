@@ -168,3 +168,19 @@ test("the slash commands are agy's built-in ones; pickers and panels are interac
   expect(list.find((c) => c.name === "model")?.interactive).toBe(true);
   expect(list.find((c) => c.name === "automation")?.source).toBe("skill");
 });
+
+test("Windows paths keep native separators for hook targets, transcript paths and history", () => {
+  const targets = hooks.targets({ facts: { home: "C:\\Users\\Me", cwd: "C:/Users/Me/Repo/" } });
+  expect(targets).toEqual([
+    { scope: "user", path: "C:\\Users\\Me\\.gemini\\config\\hooks.json", format: "json" },
+    { scope: "workspace", path: "C:\\Users\\Me\\Repo\\.agents\\hooks.json", format: "json" },
+  ]);
+  const path = transcriptPath("C:\\Users\\Me", "c1");
+  expect(path).toBe("C:\\Users\\Me\\.gemini\\antigravity-cli\\brain\\c1\\.system_generated\\logs\\transcript_full.jsonl");
+  const source = agy.forms.terminal!.sources.transcript!;
+  expect(source.accepts!(path, { home: "C:\\Users\\Me", env: {} } as never)).toBe(true);
+  expect(source.accepts!("C:\\Users\\Me\\.gemini\\antigravity-cli\\brain\\c1\\.system_generated\\logs\\transcript.jsonl", { home: "C:\\Users\\Me", env: {} } as never)).toBe(false);
+  expect(history.classify(path)).toBe("session");
+  expect(history.classify("C:\\Users\\Me\\.gemini\\antigravity-cli\\brain\\c1")).toBe("directory");
+  expect(history.classify("C:\\Users\\Me\\.gemini\\antigravity-cli\\brain\\c1\\.system_generated\\logs\\transcript.jsonl")).toBe("other");
+});

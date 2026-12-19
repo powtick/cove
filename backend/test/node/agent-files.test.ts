@@ -8,7 +8,10 @@ import { REQUIRED_HOOKS } from "@agent-bridge/adapter-codex";
 import { ownsHookCommand, planHooks } from "../../src/node/integrations/plan.js";
 import { reconcileAgentFiles } from "../../src/node/integrations/reconcile.js";
 import { AGENT_HOOKS } from "../../src/shared/agent-hooks.js";
-import { shellWord } from "../../src/shared/shell-word.js";
+import { commandWord, shellWord } from "../../src/shared/shell-word.js";
+import { posixHost } from "../support/platform.js";
+
+const hookPlatform = "linux" as const;
 
 function guarded(command: string) {
   return (
@@ -18,9 +21,9 @@ function guarded(command: string) {
 
 test("only a managed executable, source invocation or exact shell guard belongs to the installer", () => {
   const source = "'/bun dir/bun' --conditions=source '/code dir/cli.ts' hook codex";
-  for (const command of [source, guarded(source), guarded("/old/cove hook agy")]) expect(ownsHookCommand(command)).toBe(true);
+  for (const command of [source, guarded(source), guarded("/old/cove hook agy")]) expect(ownsHookCommand(command, hookPlatform)).toBe(true);
   for (const command of ["cove hook retired-agent", "  '/old disk/cove' hook a1-b  ", '"/a/cove" "hook" codex', "/an\\ old/cove hook claude-code", shellWord("/it's here/cove") + " hook agy"]) {
-    expect(ownsHookCommand(command)).toBe(true);
+    expect(ownsHookCommand(command, hookPlatform)).toBe(true);
   }
   for (const command of [
     "x-cove hook agy",
@@ -70,7 +73,7 @@ for (const [agent, source] of AGENT_HOOKS) {
   ] as const) {
     test(agent + " reconciles " + label + " idempotently and removes only owned entries", () => {
       const run = (input: string | undefined, mode: "install" | "uninstall") => {
-        const result = planHooks({ source, target, agent, bin: "/new path/cove" }, input, mode);
+        const result = planHooks({ source, target, agent, bin: "/new path/cove" }, input, mode, hookPlatform);
         if (!result.ok) throw new Error(result.error);
         return result.value;
       };
@@ -89,7 +92,7 @@ for (const [agent, source] of AGENT_HOOKS) {
 test("unrelated source spellings, key order and whitespace survive hook edits", () => {
   const source = AGENT_HOOKS.get("claude-code")!;
   const raw = String.raw`{"z" : 9007199254740993123,  "hooks" : {"Stop":[{"hooks":[{"type":"command","command":"cove hook old"},{"type":"command", "command":"user\u002fscript"}]}]}, "2" : {"string":"a\u0062"}}`;
-  const plan = planHooks({ source, target: source.targets({})[0]!, agent: "claude-code", bin: "/bin/cove" }, raw, "install");
+  const plan = planHooks({ source, target: source.targets({})[0]!, agent: "claude-code", bin: "/bin/cove" }, raw, "install", hookPlatform);
   expect(plan.ok && plan.value.after).toContain('"z" : 9007199254740993123,  "hooks" : ');
   expect(plan.ok && plan.value.after).toContain(String.raw`{"type":"command", "command":"user\u002fscript"}`);
   expect(plan.ok && plan.value.after).toContain(String.raw`, "2" : {"string":"a\u0062"}`);
@@ -126,8 +129,8 @@ test("a symlinked installation and the running executable produce identical hook
     const hooks = join(codexHome, "hooks.json");
     const skill = join(codexHome, "skills", "cove", "SKILL.md");
     await reconcileAgentFiles({ homeDir, clock, bin: alias }, "install");
-    expect(await readFile(hooks, "utf8")).toContain(shellWord(bin) + " hook codex");
-    expect(await readFile(skill, "utf8")).toContain(shellWord(bin));
+    expect(JSON.parse(await readFile(hooks, "utf8")).hooks.SessionStart[0].hooks[0].command).toBe(commandWord(bin, process.platform) + " hook codex");
+    expect(await readFile(skill, "utf8")).toContain(commandWord(bin, process.platform));
     const before = [(await stat(hooks)).ino, (await stat(skill)).ino];
     for (const path of [join(linkedDir, "cove"), bin]) {
       const statuses = await reconcileAgentFiles({ homeDir, clock, bin: path }, "install");
@@ -166,7 +169,7 @@ test("temporary homes, permission-preserving atomic updates, concurrent edits, b
     );
     expect(await readFile(path, "utf8")).toContain("1000000000000000001");
     expect(await readFile(join(codexHome, "hooks.json.cove-backup-1000"), "utf8")).toBe(external);
-    expect((await stat(path)).mode & 0o777).toBe(0o640);
+    if (posixHost) expect((await stat(path)).mode & 0o777).toBe(0o640);
     for (const prefix of ["b", "c", "d", "e"]) await reconcileAgentFiles({ ...options, bin: await executable(homeDir, prefix) }, "install");
     const backups = () => readdir(codexHome).then((names) => names.filter((n) => n.startsWith("hooks.json.cove-backup-")));
     expect(await backups()).toHaveLength(3);
@@ -210,7 +213,7 @@ test("corrupt configuration retains every byte and reports the reason in all mod
     }
   }));
 
-test("source hooks invoke only the literal Bun entry and hook arguments, without setting the node directory", () =>
+test.skipIf(!posixHost)("source hooks invoke only the literal Bun entry and hook arguments, without setting the node directory", () =>
   withHome(async (homeDir) => {
     const dir = "a ' quoted $ path";
     const bin = await executable(homeDir, dir, "bun");
@@ -228,8 +231,8 @@ test("source hooks invoke only the literal Bun entry and hook arguments, without
     await reconcileAgentFiles(options, "install");
     const command = JSON.parse(await readFile(config, "utf8")).hooks.Stop[0].hooks[0].command;
     expect(command).toBe([shellWord(await realpath(bin)), "--conditions=source", shellWord(script), "hook", "claude-code"].join(" "));
-    expect(ownsHookCommand(command)).toBe(true);
-    expect(ownsHookCommand(command + "; echo mine")).toBe(false);
+    expect(ownsHookCommand(command, hookPlatform)).toBe(true);
+    expect(ownsHookCommand(command + "; echo mine", process.platform)).toBe(false);
     const run = (env: Record<string, string>) => execFileSync("/bin/sh", ["-c", command], { env, encoding: "utf8" });
     expect(run({})).toBe([...options.args, "hook", "claude-code", "", ""].join("\n"));
     expect(run({ COVE_NODE_DIR: homeDir })).toBe([...options.args, "hook", "claude-code", homeDir, ""].join("\n"));
@@ -238,9 +241,10 @@ test("source hooks invoke only the literal Bun entry and hook arguments, without
     expect((await reconcileAgentFiles(options, "check"))[0]?.state).toBe("error");
     await reconcileAgentFiles(options, "uninstall");
     expect(await readFile(config, "utf8")).not.toContain("hook claude-code");
-  }));
+  }),
+);
 
-test("reconciliation changes the hook socket independently of the command and the trust hash", () =>
+test.skipIf(!posixHost)("reconciliation changes the hook socket independently of the command and the trust hash", () =>
   withHome(async (homeDir) => {
     const codexHome = join(homeDir, ".codex");
     await mkdir(codexHome);
@@ -252,7 +256,7 @@ test("reconciliation changes the hook socket independently of the command and th
     await mkdir(dirname(link));
     await chmod(dirname(link), 0o755);
     expect(await run("install", custom)).toBe("repaired");
-    expect((await stat(dirname(link))).mode & 0o777).toBe(0o700);
+    if (posixHost) expect((await stat(dirname(link))).mode & 0o777).toBe(0o700);
     expect(await readlink(link)).toBe(join(custom, "cli.sock"));
     const config = join(codexHome, "hooks.json");
     const trust = join(codexHome, "config.toml");
@@ -274,7 +278,8 @@ test("reconciliation changes the hook socket independently of the command and th
     expect(await run("install", moved)).toBe("error");
     await run("uninstall");
     expect(await readFile(link, "utf8")).toBe("user data");
-  }));
+  }),
+);
 
 test("trust follows only exact installed slots, preserves foreign and disabled entries and is removed by hash", () =>
   withHome(async (homeDir) => {
@@ -282,15 +287,20 @@ test("trust follows only exact installed slots, preserves foreign and disabled e
     await mkdir(codexHome);
     const hooks = join(codexHome, "hooks.json");
     const toml = join(codexHome, "config.toml");
-    const base = `# settings\n[hooks.state."${hooks}:stop:0:0"]\ntrusted_hash = "keep"\n\n[hooks.state."${hooks}:stop:1:0"]\nenabled = false\n`;
+    const slots = `[hooks.state.${JSON.stringify(`${hooks}:stop:0:0`)}]\ntrusted_hash = "keep"\n\n[hooks.state.${JSON.stringify(`${hooks}:stop:1:0`)}]\nenabled = false\n`;
+    const base = `# settings\n${slots}`;
     await writeFile(toml, base + 'trusted_hash = "old" # managed\n');
-    const managed = { type: "command", command: guarded("/old/cove hook codex"), timeout: 5 };
+    const managed = {
+      type: "command",
+      command: process.platform === "win32" ? commandWord("C:\\old\\cove.exe", process.platform) + " hook codex" : guarded("/old/cove hook codex"),
+      timeout: 5,
+    };
     await writeFile(hooks, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "other" }] }, { hooks: [managed] }] } }));
     const options = { homeDir, clock, codexHome, bin: await executable(homeDir, "bin") };
     const run = async (mode: "check" | "install" | "uninstall") => (await reconcileAgentFiles(options, mode)).find((f) => f.agent === "codex" && f.kind === "hooks");
     expect(await run("install")).toMatchObject({ state: "repaired" });
     const command = JSON.parse(await readFile(hooks, "utf8")).hooks.Stop[1].hooks[0].command;
-    expect(command).toBe(shellWord(await realpath(options.bin)) + " hook codex");
+    expect(command).toBe(commandWord(await realpath(options.bin), process.platform) + " hook codex");
     const value = createHash("sha256")
       .update(`{"event_name":"stop","hooks":[{"async":false,"command":${JSON.stringify(command)},"timeout":5,"type":"command"}]}`)
       .digest("hex");

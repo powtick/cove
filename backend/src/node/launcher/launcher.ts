@@ -3,7 +3,8 @@
 // preserves workspace+subdir across `session/close` → `session/resume` (service switch & rollback),
 // serializes per-session exit/relaunch cleanup, and starts terminals through the terminal host.
 import { readdir } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
+
 import type { LaunchRequest, LaunchSpec } from "@agent-bridge/adapter";
 import type { Launcher } from "@agent-bridge/bridge";
 import type { Ext } from "@agent-bridge/protocol";
@@ -11,9 +12,11 @@ import type { ScreenSnapshot } from "@agent-bridge/term";
 import type * as z from "zod";
 import { TOML_PROFILE } from "../../ops/model-profile.js";
 import type { NODE_REQUESTS } from "../../ops/node-control.js";
+import { programBaseName, resolveLaunchProgram, sameProgramName } from "../../platform/process.js";
 import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS, NODE_LOCAL_FORMAT_VERSION } from "../../shared/constants.js";
 import { ensureSecureDir, removeIfExists, SECURE_FILE_MODE, writeJsonAtomic } from "../../shared/json-file.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
+import { isAbsolutePathFor, isPathWithinFor, samePathFor } from "../../shared/path-forms.js";
 import type { LaunchEnvFile } from "../../shared/schemas/launch.js";
 import { AGENT_CATALOG, type AgentDescriptor } from "../agents/catalog.js";
 import type { NodePaths } from "../storage/paths.js";
@@ -21,7 +24,7 @@ import type { SessionTerminals } from "../terminal/sessions.js";
 import type { RepoRegistry } from "../worktrees/repos.js";
 import { assembleLaunchArgs, assembleTerminalCommand, extractLoggableLaunchKeyNames, type SettingsMerger, type TerminalCommandAssembly } from "./assemble.js";
 import type { AttachmentStager } from "./attachments.js";
-import { externalCredentialsRequired, launchStamp, resolveSafeSubdir, type SessionLaunchContext } from "./launch-helpers.js";
+import { deriveBaseCwd, externalCredentialsRequired, launchStamp, resolveSafeSubdir, type SessionLaunchContext } from "./launch-helpers.js";
 export type LaunchParamsRequest = z.input<typeof NODE_REQUESTS.launch_params.params>;
 export type LaunchParamsResult = z.output<typeof NODE_REQUESTS.launch_params.result>;
 type LaunchOutcome = { ok: boolean; run?: string; terminal?: { writable: boolean; cols: number; rows: number; screen?: boolean }; reason?: string };
@@ -44,6 +47,7 @@ export interface NodeLauncherOptions {
   readonly onLaunched?: (session: string, workspaceId: string, subdir?: string) => void;
   readonly onLiveSessionsChanged?: () => void;
   readonly beforeLaunch?: () => Promise<void>;
+  readonly platform?: NodeJS.Platform;
   readonly log?: Logger;
 }
 
@@ -64,6 +68,7 @@ export class NodeLauncher implements Launcher {
   readonly #onLaunched: NodeLauncherOptions["onLaunched"];
   readonly #onLiveSessionsChanged: (() => void) | undefined;
   readonly #beforeLaunch: (() => Promise<void>) | undefined;
+  readonly #platform: NodeJS.Platform;
   readonly #log: Logger;
 
   readonly #liveSessionCwds = new Map<string, string>();
@@ -89,6 +94,7 @@ export class NodeLauncher implements Launcher {
     this.#onLaunched = options.onLaunched;
     this.#onLiveSessionsChanged = options.onLiveSessionsChanged;
     this.#beforeLaunch = options.beforeLaunch;
+    this.#platform = options.platform ?? process.platform;
     this.#log = options.log ?? noopLogger;
   }
 
@@ -97,7 +103,7 @@ export class NodeLauncher implements Launcher {
     const resolvedCwd = resolve(cwd);
     this.#liveSessionCwds.set(session, resolvedCwd);
     this.#onLiveSessionsChanged?.();
-    const baseCwd = subdir !== undefined && subdir.length > 0 ? this.#deriveBaseCwd(resolvedCwd, subdir) : resolvedCwd;
+    const baseCwd = subdir !== undefined && subdir.length > 0 ? deriveBaseCwd(resolvedCwd, subdir, this.#platform) : resolvedCwd;
     this.#lastSessionContext.set(session, {
       baseCwd,
       ...(workspaceId === undefined ? {} : { workspaceId }),
@@ -112,6 +118,10 @@ export class NodeLauncher implements Launcher {
     return this.#liveSessionCwds.get(session);
   }
 
+  get platform(): NodeJS.Platform {
+    return this.#platform;
+  }
+
   /** The visible screen of a session's terminal, as the node's emulator has it (`session/screen`). */
   screen(session: string): ScreenSnapshot | undefined {
     return this.#terminals.snapshot(session);
@@ -124,8 +134,8 @@ export class NodeLauncher implements Launcher {
     for (const [session, cwd] of this.#liveSessionCwds) {
       if (projectIds) {
         const context = this.#lastSessionContext.get(session);
-        if (context?.baseCwd === target && (!context.workspaceId || projectIds.has(context.workspaceId))) count++;
-      } else if (cwd === target || cwd.startsWith(`${target}/`)) count++;
+        if (context !== undefined && samePathFor(this.#platform, context.baseCwd, target) && (!context.workspaceId || projectIds.has(context.workspaceId))) count++;
+      } else if (isPathWithinFor(this.#platform, cwd, target)) count++;
     }
     return count;
   }
@@ -305,9 +315,10 @@ export class NodeLauncher implements Launcher {
     readonly launchParams: LaunchParamsResult;
     readonly envPath: string;
   }): Promise<TerminalCommandAssembly> {
+    const resolved = resolveLaunchProgram(input.spec.program, input.args, { ...this.#baseEnv, ...input.spec.env }, this.#platform);
     const command = assembleTerminalCommand({
-      program: input.spec.program,
-      args: input.args,
+      program: resolved.program,
+      args: resolved.args,
       baseEnv: this.#baseEnv,
       specEnv: input.spec.env,
       serviceEnv: input.launchParams.env,
@@ -317,6 +328,7 @@ export class NodeLauncher implements Launcher {
       writesStartupEnv: this.#terminals.capabilities.writesStartupEnv,
       ...(this.#selfCommand === undefined ? {} : { selfCommand: this.#selfCommand }),
       envPath: input.envPath,
+      platform: this.#platform,
     });
     if (!command.ok || !command.writeEnvFile) return command;
     const file: LaunchEnvFile = { format: NODE_LOCAL_FORMAT_VERSION, env: input.launchParams.env, ...(input.launchParams.scrub ? { scrub: input.launchParams.scrub } : {}) };
@@ -426,21 +438,20 @@ export class NodeLauncher implements Launcher {
       if (wtPath !== undefined) return resolve(wtPath);
       const repo = this.#repos.getById(workspaceId);
       if (repo) return resolve(repo.path);
-      if (workspaceId.startsWith("/")) return resolve(workspaceId);
+      if (isAbsolutePathFor(this.#platform, workspaceId)) {
+        if (this.#platform === "win32") return workspaceId;
+        return resolve(workspaceId);
+      }
     }
     if (prevCtx !== undefined) return prevCtx.baseCwd;
     return this.#defaultCwd;
   }
 
-  #deriveBaseCwd(fullCwd: string, subdir: string): string {
-    const suffix = `/${subdir.replace(/^\/+|\/+$/g, "")}`;
-    return fullCwd.endsWith(suffix) ? fullCwd.slice(0, fullCwd.length - suffix.length) || "/" : fullCwd;
-  }
-
   #findDescriptor(program: string): AgentDescriptor | undefined {
-    const base = basename(program);
+    const base = programBaseName(program, this.#platform);
+    const matches = (binary: string) => programBaseName(binary, this.#platform) === base || sameProgramName(program, binary, this.#platform);
     for (const descriptor of Object.values(this.#catalog)) {
-      if (descriptor.id === program || descriptor.binary === program || basename(descriptor.binary) === base || descriptor.extraBinaries?.includes(base) === true) {
+      if (descriptor.id === program || descriptor.binary === program || matches(descriptor.binary) || descriptor.extraBinaries?.some(matches) === true) {
         return descriptor;
       }
     }

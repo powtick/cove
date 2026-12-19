@@ -2,13 +2,14 @@
 // remote one (api.md §3.3). Every refusal is checked before git makes anything. The request ledger keeps, beside the
 // answer, the commit it started at and the branch it made, for `worktree/discard`.
 import { lstat } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { type JsonValue, JsonValueSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { OPS } from "../../ops/index.js";
 import type { CommandResult, CommandRunner } from "../../platform/process.js";
 import { GIT_INSPECT_TIMEOUT_MS, GIT_WORKTREE_TIMEOUT_MS } from "../../shared/constants.js";
+import { basenameFor, sameNameFor, samePathFor } from "../../shared/path-forms.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import { parseGitWorktreePorcelain, remoteOf } from "./git-parse.js";
 import type { RepoEntry, RepoRegistry } from "./repos.js";
@@ -64,7 +65,8 @@ export async function makeWorktree(deps: MakeDeps, rawParams: JsonValue): Promis
   const target = join(await deps.scanner.worktreesDirOf(repo.path), name);
   if (await exists(target)) return fail("file_exists", `${target} already exists`);
   const entries = parseGitWorktreePorcelain((await git("worktree", "list", "--porcelain")).stdout);
-  if (entries.some((tree) => basename(tree.path) === name)) return fail("file_exists", `a worktree named ${name} already exists`);
+  const platform = deps.scanner.platform;
+  if (entries.some((tree) => sameNameFor(platform, basenameFor(platform, tree.path), name))) return fail("file_exists", `a worktree named ${name} already exists`);
   const plan = "existing" in branch ? await checkOut(deps, git, workspace, branch.existing, target) : await newBranch(git, target, branch.new ?? name, branch.base);
   if (!plan.ok) return plan.refusal;
   return addWorktree(deps, repo, target, plan);
@@ -81,7 +83,7 @@ async function addWorktree({ runner, scanner }: MakeDeps, repo: RepoEntry, targe
     if (head.exitCode !== 0 || !head.stdout.trim()) return fail("git_failed", head.stderr.trim() || "cannot read the new worktree's HEAD");
     start = head.stdout.trim();
     const scanned = (await scanner.scanNow()).find((ws) => ws.id === repo.id);
-    const created = scanned?.worktrees.find((wt) => wt.path === target);
+    const created = scanned?.worktrees.find((wt) => samePathFor(scanner.platform, wt.path, target));
     if (created === undefined) return fail("git_failed", "the new worktree is not in git worktree list");
     const result = JsonValueSchema.parse({ worktree: created });
     const memo = JsonValueSchema.parse({ workspace: repo.id, start, ...(creates && { branch: creates.name }) });

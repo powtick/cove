@@ -90,14 +90,14 @@ function render(text: string, entries: Entry[], remove: boolean) {
   return next;
 }
 
-export async function reconcileTrust(file: HookFile & { target: { path: string } }, installed: string, mode: ReconcileMode, now: number) {
+export async function reconcileTrust(file: HookFile & { target: { path: string } }, installed: string, mode: ReconcileMode, now: number, platform: NodeJS.Platform = process.platform) {
   const trust = file.source.tomlTrust;
   if (!trust || !installed) return "ok";
   const parsed = parseJson(installed);
   if (!parsed.ok || !isJsonObject(parsed.value)) return "needs_trust";
   const remove = mode === "uninstall";
-  const command = hookCommand(file);
-  const plan = trust(file.target.path, parsed.value, remove ? ownsHookCommand : (cmd) => cmd === command, digest);
+  const command = hookCommand(file, platform);
+  const plan = trust(file.target.path, parsed.value, remove ? (cmd) => ownsHookCommand(cmd, platform) : (cmd) => cmd === command, digest);
   if (!remove && plan.entries.length !== file.source.required.length) return "needs_trust";
   if (!plan.entries.length) return "ok";
   return publish(plan, mode, now);

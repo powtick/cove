@@ -253,6 +253,19 @@ export interface PathScope {
  * written as `~`, and marked `outside`.
  */
 export function scopedPath(path: string, scope: PathScope): Path {
+  const windows = /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
+  if (windows) {
+    const fold = (value: string) => value.toLowerCase().replace(/\\/g, "/").replace(/\/+$/, "");
+    const folded = fold(path);
+    const cwd = scope.cwd === undefined || scope.cwd === "" ? "" : fold(scope.cwd);
+    if (cwd !== "") {
+      if (folded === cwd) return { path: "." };
+      if (folded.startsWith(`${cwd}/`)) return { path: path.slice(scope.cwd!.replace(/[\\/]+$/, "").length + 1) };
+    }
+    const home = scope.home === undefined || scope.home === "" ? "" : fold(scope.home);
+    if (home !== "" && (folded === home || folded.startsWith(`${home}/`))) return { path: `~${path.slice(scope.home!.replace(/[\\/]+$/, "").length)}`, outside: true };
+    return { path, outside: true };
+  }
   const cwd = scope.cwd?.replace(/\/+$/, "");
   if (cwd !== undefined && cwd !== "") {
     if (path === cwd) return { path: "." };

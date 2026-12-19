@@ -35,7 +35,8 @@ The macOS directory chooser requests the relevant system file access only when t
 - **Can modify**: files inside the home directory can be modified; outside the home directory they are read-only.
 - **Delete**: files deleted in the pane go to the trash, not deleted outright.
   - macOS moves them to the system trash;
-  - Linux follows the freedesktop specification and uses `~/.local/share/Trash`.
+  - Linux follows the freedesktop specification and uses `~/.local/share/Trash`;
+  - Windows sends files and directories to the Recycle Bin through PowerShell (`Microsoft.VisualBasic.FileIO.FileSystem`).
 - **Never openable**: the locations below cannot be listed, read or written, and always return `path_denied`.
 
   | What | macOS | Linux |
@@ -46,7 +47,7 @@ The macOS directory chooser requests the relevant system file access only when t
   | Cove credentials and data | `~/.cove/node` (node credential, temporary settings files at launch), the hub data directory (master key, recovery key, certificate key) | Same |
   | Agent login credentials | files where agents store logins, such as `~/.codex/auth.json` | Same, plus `~/.claude/.credentials.json` |
 
-  - the list is a per-platform constant in node code; to add another browser or agent, only add to this constant.
+  - the list is a per-platform constant in node code; to add another browser or agent, only add to this constant. Windows compares drive-letter and UNC paths case-insensitively and adds the Windows credential, vault and browser profile directories under `AppData` to the list.
   - the check first resolves the path to its real path (unwrapping symlinks too), then compares against the list and the home directory. So a link in a repository pointing at `~/.ssh` is equally unopenable.
 - **This is not a security boundary**:
   - connecting to a session means the terminal, where any file can be read and written.
@@ -69,8 +70,9 @@ The operations below are registered in the `ops/` table, with a `_cove/` prefix 
 | `fs/git_diff` | Which hunks of a file changed relative to HEAD; both the marks beside line numbers and the comparison shown on click come from here |
 
 - **Paths**:
-  - always absolute paths on the node.
+  - always absolute paths on the node, in its platform's syntax: POSIX paths, or on Windows drive-letter and UNC paths, which compare case-insensitively and accept either separator. The node reads and writes them natively (closing a file handle before replacing the file) and the hub joins and matches them by the device's platform.
   - every request the node receives re-resolves the real path and checks section 2's scope, not trusting client-side judgement.
+  - `fs/search` walks the session folder with the file system alone, skipping `.git` and paths matched by `.gitignore` files; it does not need git; on a Windows node the query may use either separator.
 - **Versions and conflicts**:
   - the version is the SHA-256 of the file content. Each chunk must match the first version and total size. The node caches the 128 most recently used digests by device, inode, size and nanosecond modification and change times. Each read checks these fields on the verified descriptor before and after reading and returns `conflict` if they changed mid-read. A save always streams a fresh hash for its version check. Successful writes clear the cache.
   - if the version does not match on write, it returns `file_changed` along with the current on-disk version. The client offers three choices:

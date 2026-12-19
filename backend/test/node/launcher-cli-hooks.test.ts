@@ -11,6 +11,7 @@ import * as z from "zod";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
 import { deliverSessionHook } from "../../src/node/hooks/session.js";
 import { AttachmentStager } from "../../src/node/launcher/attachments.js";
+import { deriveBaseCwd } from "../../src/node/launcher/launch-helpers.js";
 import { type LaunchParamsRequest, type LaunchParamsResult, NodeLauncher } from "../../src/node/launcher/launcher.js";
 import { createNodePaths, type NodePaths } from "../../src/node/storage/paths.js";
 import { TerminalRecords } from "../../src/node/terminal/records.js";
@@ -19,6 +20,7 @@ import { RepoRegistry } from "../../src/node/worktrees/repos.js";
 import type { NodeDownloadRequest, NodeDownloadResponse, NodeHttpClient } from "../../src/platform/http.js";
 import { createLogger } from "../../src/shared/log.js";
 import { CliSocketResponseSchema } from "../../src/shared/schemas/cli-socket.js";
+import { posixHost } from "../support/platform.js";
 import { FakeClock, FakeScheduler, FakeUnixTransport, flushMicrotasks } from "./helpers.js";
 import { type FakeHostOptions, type FakeProgram, type FakeStartRequest, FakeTerminalDaemon, FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
@@ -70,6 +72,18 @@ async function openTerminals(paths: NodePaths, capabilities: FakeHostOptions["ca
   const terminals = await SessionTerminals.open({ records: new TerminalRecords(paths.terminalsFile), host, scheduler: new FakeScheduler(new FakeClock()) });
   return { starts, daemon, host, terminals };
 }
+
+test("deriveBaseCwd strips a recorded subdir case-sensitively on POSIX and handles Windows roots", () => {
+  expect(deriveBaseCwd("/work/project/src", "src", "linux")).toBe("/work/project");
+  expect(deriveBaseCwd("/work/Project/Src", "src", "linux")).toBe("/work/Project/Src");
+  expect(deriveBaseCwd("C:\\Project\\Src", "src", "win32")).toBe("C:\\Project");
+  expect(deriveBaseCwd("C:\\Project\\Src", "SRC/packages", "win32")).toBe("C:\\Project\\Src");
+  expect(deriveBaseCwd("C:\\Project\\Src\\packages", "SRC\\packages", "win32")).toBe("C:\\Project");
+  expect(deriveBaseCwd("C:\\sub", "sub", "win32")).toBe("C:\\");
+  expect(deriveBaseCwd("C:/sub", "sub", "win32")).toBe("C:/");
+  expect(deriveBaseCwd("\\\\server\\share\\sub", "sub", "win32")).toBe("\\\\server\\share");
+  expect(deriveBaseCwd("/sub", "sub", "linux")).toBe("/");
+});
 
 describe("node/launcher", () => {
   test("removes temporary settings when preparation fails after writing settings but before starting the terminal", async () => {
@@ -187,7 +201,7 @@ describe("node/launcher", () => {
     // 0600 settings file merges inline hooks + launch_params settings_file env!
     const settingsPath = paths.launchSettingsFile("s1");
     expect(existsSync(settingsPath)).toBe(true);
-    expect(statSync(settingsPath).mode & 0o777).toBe(0o600);
+    if (posixHost) expect(statSync(settingsPath).mode & 0o777).toBe(0o600);
     const settingsJson = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(settingsPath, "utf8")));
     expect(settingsJson.hooks).toEqual({
       PreToolUse: [],
@@ -294,7 +308,7 @@ describe("node/launcher", () => {
     expect(started?.env.CUSTOM_ENDPOINT).toBeUndefined();
     expect(started?.env.ABP_SESSION_ID).toBe("s-wrap");
     expect(existsSync(envPath)).toBe(true);
-    expect(statSync(envPath).mode & 0o777).toBe(0o600);
+    if (posixHost) expect(statSync(envPath).mode & 0o777).toBe(0o600);
     const envFile = JSON.parse(readFileSync(envPath, "utf8"));
     expect(envFile.env).toEqual({ PROVIDER_API_KEY: providerKey, CUSTOM_ENDPOINT: "https://model.example" });
 
@@ -334,7 +348,7 @@ describe("node/launcher/attachments", () => {
     expect(requests[0]?.url).toBe("https://hub.local:47600/node/files/ref-abc");
     expect(requests[0]?.bearerToken).toBe("node-cred");
     expect(readFileSync(stagedPath ?? "", "utf8")).toBe("log line 1\n");
-    expect(statSync(stagedPath ?? "").mode & 0o777).toBe(0o600);
+    if (posixHost) expect(statSync(stagedPath ?? "").mode & 0o777).toBe(0o600);
 
     // Unsafe ref rejected without hitting HTTP.
     expect(await stager.stage("s1", "../secret")).toBeUndefined();
@@ -344,7 +358,7 @@ describe("node/launcher/attachments", () => {
     nextResponse = { ok: true, status: 200, bytes: new Uint8Array([0xff, 0xd8, 0xff]), contentType: "image/jpeg; charset=binary" };
     const photo = await stager.stage("s1", "photo-ref");
     expect(photo).toBe(join(paths.stagedSessionDir("s1"), "photo-ref.jpg"));
-    expect(statSync(photo ?? "").mode & 0o777).toBe(0o600);
+    if (posixHost) expect(statSync(photo ?? "").mode & 0o777).toBe(0o600);
 
     // HTTP 404 returns undefined so Bridge reports attachment_unavailable.
     nextResponse = { ok: false, status: 404 };

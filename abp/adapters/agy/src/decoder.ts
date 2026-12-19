@@ -26,6 +26,7 @@ import {
   DecoderCore,
   InputLedger,
   inputMatchText,
+  joinPath,
   optionId,
   recordObject,
   type ScreenDialogRef,
@@ -358,8 +359,8 @@ class AgyDecoder implements Decoder {
   #learnScope(cwd: string | undefined, path: string | undefined): void {
     if (cwd !== undefined && this.#scope.cwd === undefined) this.#scope = { ...this.#scope, cwd };
     if (path !== undefined && this.#scope.home === undefined) {
-      const at = path.indexOf("/.gemini/");
-      if (at > 0) this.#scope = { ...this.#scope, home: path.slice(0, at) };
+      const match = /[\\/]\.gemini[\\/]/.exec(path);
+      if (match && match.index > 0) this.#scope = { ...this.#scope, home: path.slice(0, match.index) };
     }
   }
 
@@ -800,7 +801,7 @@ class AgyDecoder implements Decoder {
     const attachments = input.images.map((image, i) => ({
       kind: "image" as const,
       ...(image.mime ? { mime: image.mime } : {}),
-      name: image.path.split("/").at(-1) ?? "image",
+      name: image.path.split(/[\\/]/).at(-1) ?? "image",
       ref: `raw:${record.seq}:${i}`,
     }));
     const body = {
@@ -911,7 +912,7 @@ class AgyDecoder implements Decoder {
     const artifact = obj(obj(tool.input)?.ArtifactMetadata);
     if (tool.kind === "edit" && artifact?.UserFacing === true) {
       const path = str(obj(tool.input)?.Path);
-      this.#artifact = { text: str(obj(tool.input)?.Content) ?? "", turn: tool.turn, ...(path ? { file: path.split("/").at(-1)! } : {}) };
+      this.#artifact = { text: str(obj(tool.input)?.Content) ?? "", turn: tool.turn, ...(path ? { file: path.split(/[\\/]/).at(-1)! } : {}) };
     }
     // A permission request the screen or OSC showed before the call was known.
     const open = this.#core.openInteractions().find((i) => i.kind === "permission" && i.tool_call === undefined && i.turn === tool.turn);
@@ -1100,7 +1101,7 @@ class AgyDecoder implements Decoder {
         if (id) {
           this.#subagents.set(id, { id, call: tool.id, ...(str(args.Role) ? { name: str(args.Role)! } : {}) });
           tool.subagent = { id, name: str(args.Role), type: str(args.TypeName), started_at: tool.started_at, status: "running" };
-          const path = this.#scope.home === undefined ? undefined : `${this.#scope.home}/.gemini/antigravity-cli/brain/${id}/.system_generated/logs/transcript_full.jsonl`;
+          const path = this.#scope.home === undefined ? undefined : joinPath(this.#scope.home, ".gemini/antigravity-cli/brain", id, ".system_generated/logs/transcript_full.jsonl");
           if (path) this.#core.out.follow.push({ path, role: "subagent", key: id });
           // The call ends when the sub-agent is created; the sub-agent runs on.
           tool.status = "running";

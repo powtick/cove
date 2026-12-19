@@ -22,7 +22,7 @@ import { ABP_SESSION_ENV, defineAgent, pathWithin, terminalReferences } from "@a
 import { ok } from "@agent-bridge/protocol";
 
 import { agyDecoder } from "./decoder.js";
-import { brainDir, commands, history, RECORD_FILE } from "./history.js";
+import { brainDir, commands, conversationOfPath, history } from "./history.js";
 import { AGENT_ID, hooks } from "./hooks.js";
 import { input, rewindPlan } from "./input.js";
 import { splitModel } from "./records.js";
@@ -109,7 +109,7 @@ export const agy = defineAgent({
         transcript: {
           roots: ({ home }) => [brainDir(home)],
           // Only the complete record file of a conversation's directory.
-          accepts: (path, { home }) => path.endsWith(RECORD_FILE) && pathWithin(path, [brainDir(home)]),
+          accepts: (path, { home }) => conversationOfPath(path) !== undefined && pathWithin(path, [brainDir(home)]),
         },
         // agy reports OSC 7501 status only after its support probe was answered (a late answer works too).
         osc: { answerProbe: true },

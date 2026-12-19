@@ -2,7 +2,7 @@
 // /run/user/<uid> when it exists, else the state dir (herdr-core docs/security.md).
 import { expect, test } from "bun:test";
 
-import { herdrCoreSocketPath } from "../../../src/node/terminal-hosts/herdr-core/endpoint.js";
+import { herdrCoreSocketPath, herdrCoreStartCommand } from "../../../src/node/terminal-hosts/herdr-core/endpoint.js";
 
 const base = { home: "/home/me", uid: 501, dirExists: () => true };
 
@@ -42,4 +42,33 @@ test("uses /run/user/<uid> when the runtime directory exists", () => {
 test("falls back to the session's state directory", () => {
   expect(herdrCoreSocketPath({ env: {}, home: "/Users/me", uid: 501, dirExists: () => false })).toBe("/Users/me/.local/state/herdr-core/default/default.sock");
   expect(herdrCoreSocketPath({ env: { XDG_STATE_HOME: "/tmp/state" }, home: "/Users/me", uid: 501, dirExists: () => false })).toBe("/tmp/state/herdr-core/default/default.sock");
+});
+
+const winBase = { home: "C:\\Users\\yazho", uid: 0, platform: "win32" as const, env: { USERNAME: "yazho", APPDATA: "C:\\Users\\yazho\\AppData\\Roaming" }, dirExists: () => false };
+
+test("Windows defaults to the hc named pipe and accepts HC_SOCKET", () => {
+  expect(herdrCoreSocketPath({ ...winBase, env: { ...winBase.env, HC_SOCKET: "\\\\.\\pipe\\custom-hc" } })).toBe("\\\\.\\pipe\\custom-hc");
+  expect(herdrCoreSocketPath(winBase)).toBe("\\\\.\\pipe\\herdr-core-yazho-default.sock");
+  expect(herdrCoreSocketPath({ ...winBase, env: { ...winBase.env, USERNAME: "Ya_zho-1" } })).toBe("\\\\.\\pipe\\herdr-core-Yazho1-default.sock");
+});
+
+test("Windows reads the top-level socket from %APPDATA% or XDG_CONFIG_HOME", () => {
+  const seen: string[] = [];
+  const readFile = (path: string) => {
+    seen.push(path);
+    return path === "C:\\Users\\yazho\\AppData\\Roaming\\herdr-core\\config.toml" || path === "D:\\cfg\\herdr-core\\config.toml" ? "socket = '\\\\.\\pipe\\from-config'\n" : undefined;
+  };
+  expect(herdrCoreSocketPath({ ...winBase, readFile })).toBe("\\\\.\\pipe\\from-config");
+  expect(seen).toEqual(["C:\\Users\\yazho\\AppData\\Roaming\\herdr-core\\config.toml"]);
+  expect(herdrCoreSocketPath({ ...winBase, env: { ...winBase.env, XDG_CONFIG_HOME: "D:\\cfg" }, readFile })).toBe("\\\\.\\pipe\\from-config");
+  expect(seen.at(-1)).toBe("D:\\cfg\\herdr-core\\config.toml");
+});
+
+test("the start command finds hc under %LOCALAPPDATA% on Windows and uses the LaunchAgent on macOS", () => {
+  const local = "C:\\Users\\yazho\\AppData\\Local";
+  const hc = "C:\\Users\\yazho\\AppData\\Local\\Programs\\herdr-core\\hc.exe";
+  expect(herdrCoreStartCommand({ platform: "win32", env: { LOCALAPPDATA: local }, exists: (path) => path === hc })).toEqual([hc, "server", "start"]);
+  expect(herdrCoreStartCommand({ platform: "win32", env: { LOCALAPPDATA: local }, exists: () => false })).toEqual(["hc", "server", "start"]);
+  expect(herdrCoreStartCommand({ platform: "linux", env: {}, exists: () => false })).toEqual(["hc", "server", "start"]);
+  expect(herdrCoreStartCommand({ platform: "darwin", env: {}, exists: () => false })).toBeUndefined();
 });

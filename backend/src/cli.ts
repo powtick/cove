@@ -90,13 +90,12 @@ async function main(): Promise<number> {
     );
   }
 
-  const { join } = await import("node:path");
-  const { DEFAULT_COVE_BIN } = await import("./shared/constants.js");
-  const { shellWord } = await import("./shared/shell-word.js");
+  const { defaultCoveBinary } = await import("./platform/process.js");
+  const { commandWord } = await import("./shared/shell-word.js");
   const self = resolveSelfLaunch();
   const { runThinCli } = await import("./cli/index.js");
   return runThinCli(argv, {
-    executable: shellWord(self.selfPrefixArgs.length ? join(env.home, DEFAULT_COVE_BIN) : self.selfBin),
+    executable: commandWord(self.selfPrefixArgs.length ? defaultCoveBinary(env.home) : self.selfBin, process.platform),
     nodeDir: env.nodeDir,
     ...(env.sessionId === undefined ? {} : { sessionId: env.sessionId }),
     isTTY: Boolean(process.stdout.isTTY),

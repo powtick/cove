@@ -11,6 +11,7 @@ import { constantTimeEqual, normalizeFingerprint, randomToken, sha256Hex } from 
 import { readJsonFile, removeIfExists, writeJsonAtomic } from "../../src/shared/json-file.js";
 import { closeReasonCode, createLogger, errorCodeForLog } from "../../src/shared/log.js";
 import { CliSocketRequestSchema, CliSocketResponseSchema } from "../../src/shared/schemas/index.js";
+import { posixHost } from "../support/platform.js";
 import { FakeClock } from "./helpers.js";
 
 const dirs: string[] = [];
@@ -122,8 +123,10 @@ describe("shared/json-file", () => {
     const target = join(base, "secure", "state.json");
     await writeJsonAtomic(target, { format: 1, value: "hello" });
 
-    expect(statSync(join(base, "secure")).mode & 0o777).toBe(0o700);
-    expect(statSync(target).mode & 0o777).toBe(0o600);
+    if (posixHost) {
+      expect(statSync(join(base, "secure")).mode & 0o777).toBe(0o700);
+      expect(statSync(target).mode & 0o777).toBe(0o600);
+    }
 
     const ok = await readJsonFile(target, SampleSchema);
     expect(ok).toEqual({ ok: true, value: { format: 1, value: "hello" } });

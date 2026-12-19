@@ -1,5 +1,6 @@
 // Session checkout identity persisted by the hub and verified against the node's Git registry on restore.
 import * as z from "zod";
+import { samePathFor } from "../../shared/path-forms.js";
 import { CoveWorkspaceSchema, type Worktree } from "../../shared/schemas/workspace.js";
 import { Id } from "./common.js";
 
@@ -13,9 +14,9 @@ export function checkoutOf(workspace: string, root: string, tree?: Pick<Worktree
 }
 
 /** A new registration of the same project has a different workspace ID. */
-export function workspaceForCheckout(workspaces: readonly ReportedWorkspace[], checkout: Checkout): ReportedWorkspace | undefined {
+export function workspaceForCheckout(workspaces: readonly ReportedWorkspace[], checkout: Checkout, platform: string): ReportedWorkspace | undefined {
   const root = checkout.project_path ?? checkout.path;
-  return workspaces.find((ws) => ws.id === checkout.workspace || ws.path === root);
+  return workspaces.find((ws) => ws.id === checkout.workspace || samePathFor(platform, ws.path, root));
 }
 
 export const RestoreCheckoutParams = z.object({ checkout: CheckoutSchema, worktree: Id.optional(), preview: z.boolean(), location: z.enum(["main", "new_branch"]).optional() });

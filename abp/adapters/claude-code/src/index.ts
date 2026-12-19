@@ -19,7 +19,7 @@
  * restart, forks are launches. The sdk form is a sketch.
  */
 
-import { ABP_SESSION_ENV, defineAgent, nullDecoder, pathWithin, type SplitResult, splitLines, type TranscriptFile, terminalReferences } from "@agent-bridge/adapter";
+import { ABP_SESSION_ENV, defineAgent, joinPath, nullDecoder, pathWithin, type SplitResult, splitLines, type TranscriptFile, terminalReferences } from "@agent-bridge/adapter";
 import { ok } from "@agent-bridge/protocol";
 
 import { claudeDecoder } from "./decoder.js";
@@ -46,7 +46,7 @@ const SDK_DECODER_VERSION = "0.0.0";
 export const TESTED_VERSIONS = ["2.1.322", "2.1.336", "2.1.348", "2.1.353"];
 
 /** Large outputs Claude Code saved next to the session record: `<session>/tool-results/<id>.<ext>`. */
-const TOOL_RESULT = /\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/tool-results\/[^/]+$/;
+const TOOL_RESULT = /[\\/][0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[\\/]tool-results[\\/][^\\/]+$/;
 /** A saved output is read in pieces of at most this many bytes. */
 const CHUNK = 1024 * 1024;
 
@@ -162,9 +162,9 @@ export const claudeCode = defineAgent({
           roots: ({ home, env }) => [projectsDir(home, env.facts?.claude_config_dir)],
           accepts: (path, { home, env }) => (path.endsWith(".jsonl") || TOOL_RESULT.test(path)) && pathWithin(path, [projectsDir(home, env.facts?.claude_config_dir)]),
           // Sub-agent records sit next to the main file, in `<session>/subagents/`.
-          watch: (main) => [`${main.replace(/\.jsonl$/, "")}/subagents`],
+          watch: (main) => [joinPath(main.replace(/\.jsonl$/, ""), "subagents")],
           // Only the sub-agent records of this session.
-          belongs: (main, path) => path.startsWith(`${main.replace(/\.jsonl$/, "")}/`),
+          belongs: (main, path) => pathWithin(path, [main.replace(/\.jsonl$/, "")]),
           split,
         },
         // Claude Code reports OSC 7501 status only after its support probe was answered.

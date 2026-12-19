@@ -19,9 +19,9 @@ export function projectsDir(home: string, configDir?: string): string {
 }
 
 /** A session's record file: `<projects>/<project>/<session>.jsonl`. */
-const SESSION_FILE = /\/projects\/[^/]+\/[^/.][^/]*\.jsonl$/;
+const SESSION_FILE = /[\\/]projects[\\/][^\\/]+[\\/][^\\/.][^\\/]*\.jsonl$/;
 /** A project directory: `<projects>/<project>` (a name, not a file of the projects directory itself). */
-const PROJECT_DIR = /\/projects\/[^/.][^/]*$/;
+const PROJECT_DIR = /[\\/]projects[\\/][^\\/.][^\\/]*$/;
 
 const firstLine = (text: string, max = 80): string => shorten(text.split("\n", 1)[0]!.trim(), max);
 

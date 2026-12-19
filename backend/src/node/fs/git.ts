@@ -1,12 +1,13 @@
 // Node-side git helpers for B7 file panel: `fs/git_status`, `fs/git_diff`, and git-mark lookup for `fs/list`.
 import { stat } from "node:fs/promises";
-import { dirname, relative } from "node:path";
+import { dirname } from "node:path";
 import type { JsonValue } from "@agent-bridge/protocol";
 
 import { OPS } from "../../ops/index.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { hashFileHandle, readSliceFromHandle } from "../../platform/safe-fs.js";
 import { FS_BINARY_SNIFF_BYTES, FS_CHUNK_BYTES, FS_DIFF_MAX_BYTES, FS_EDIT_MAX_BYTES } from "../../shared/constants.js";
+import { pathComparisonKey, relativePathFor } from "../../shared/path-forms.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import { buildUntrackedFileHunks, type GitMark, isBinaryContent, type ParsedGitStatusItem, parseGitStatusPorcelainZ, parseUnifiedDiffHunks } from "./git-diff-parse.js";
 import { type PathPolicy, resolveCanonicalPath } from "./policy.js";
@@ -18,6 +19,7 @@ export interface FsGitDeps {
   readonly runner: CommandRunner;
   readonly policy: PathPolicy;
   readonly resolveSessionCwd: (session: string) => string | undefined;
+  readonly platform?: NodeJS.Platform;
 }
 
 export interface RepoGitStatusSnapshot {
@@ -37,19 +39,19 @@ export async function findGitRepoRoot(dir: string, runner: CommandRunner): Promi
 }
 
 /** Runs `git status --porcelain=v1 -b -uall -z` for the repo containing `dir`, filtering denied paths. */
-export async function readRepoGitStatus(dir: string, runner: CommandRunner, policy: PathPolicy): Promise<RepoGitStatusSnapshot | undefined> {
+export async function readRepoGitStatus(dir: string, runner: CommandRunner, policy: PathPolicy, platform: NodeJS.Platform = process.platform): Promise<RepoGitStatusSnapshot | undefined> {
   const repoRoot = await findGitRepoRoot(dir, runner);
   if (repoRoot === undefined) return undefined;
   const run = await runner.exec("git", ["-C", repoRoot, "status", "--porcelain=v1", "-b", "-uall", "-z"], { timeoutMs: 5000 });
   if (run.exitCode !== 0) return undefined;
-  const parsed = parseGitStatusPorcelainZ(run.stdout, repoRoot);
+  const parsed = parseGitStatusPorcelainZ(run.stdout, repoRoot, platform);
 
   const visibleItems: ParsedGitStatusItem[] = [];
   const byPath = new Map<string, GitMark>();
   for (const item of parsed.items) {
     if (await policy.isDenied(item.path)) continue;
     visibleItems.push(item);
-    byPath.set(item.path, item.status);
+    byPath.set(pathComparisonKey(platform, item.path), item.status);
   }
   return {
     repoRoot,
@@ -70,7 +72,7 @@ export async function handleFsGitStatus(rawParams: JsonValue, deps: FsGitDeps): 
     return { ok: false, error: { name: "not_found", retryable: false, message: `session ${parsed.data.session} cwd is unknown` } };
   }
 
-  const status = await readRepoGitStatus(cwd, deps.runner, deps.policy);
+  const status = await readRepoGitStatus(cwd, deps.runner, deps.policy, deps.platform ?? process.platform);
   if (status === undefined) {
     return { ok: false, error: { name: "not_a_repo", retryable: false, message: "session directory is not a git repository" } };
   }
@@ -128,8 +130,9 @@ export async function handleFsGitDiff(rawParams: JsonValue, deps: FsGitDeps): Pr
     return { ok: false, error: { name: "not_a_repo", retryable: false, message: "path is not inside a git repository" } };
   }
 
-  const relPath = relative(repoRoot, checked.realPath);
-  if (relPath.startsWith("..") || relPath.length === 0) {
+  const platform = deps.platform ?? process.platform;
+  const relPath = relativePathFor(platform, repoRoot, checked.realPath);
+  if (relPath === undefined || relPath.length === 0) {
     return { ok: false, error: { name: "not_a_repo", retryable: false, message: "path is outside git repository" } };
   }
 

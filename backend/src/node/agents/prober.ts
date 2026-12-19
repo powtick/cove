@@ -28,6 +28,7 @@ export interface AgentProberOptions {
   readonly catalog?: Readonly<Record<string, AgentDescriptor>>;
   readonly intervalMs?: number;
   readonly env?: Readonly<Record<string, string>>;
+  readonly platform?: NodeJS.Platform;
   readonly readConfig?: (path: string, format: "toml" | "json") => Promise<unknown>;
 }
 
@@ -79,6 +80,7 @@ export class AgentProber {
   readonly #getActiveSetup: ((agentId: string) => ActiveAgentSetup | undefined) | undefined;
   readonly #intervalMs: number;
   readonly #env: Readonly<Record<string, string>> | undefined;
+  readonly #platform: NodeJS.Platform;
 
   #timer: TimerHandle | undefined;
   #lastAgents: DeviceAgent[] = [];
@@ -99,6 +101,7 @@ export class AgentProber {
     this.#getActiveSetup = options.getActiveSetup;
     this.#intervalMs = options.intervalMs ?? AGENT_PROBE_INTERVAL_MS;
     this.#env = options.env;
+    this.#platform = options.platform ?? process.platform;
     this.#readConfig = options.readConfig ?? (() => Promise.resolve(undefined));
   }
 
@@ -201,6 +204,7 @@ export class AgentProber {
 
     const versionRun = await this.#runner.exec(descriptor.binary, descriptor.versionArgs, {
       timeoutMs: 5000,
+      platform: this.#platform,
       ...(this.#env === undefined ? {} : { env: this.#env }),
     });
     const installed = !versionRun.notFound && versionRun.exitCode !== 127;
@@ -250,6 +254,7 @@ export class AgentProber {
     const command = this.#runner
       .exec(descriptor.binary, args, {
         timeoutMs: AGENT_MODEL_PROBE_TIMEOUT_MS,
+        platform: this.#platform,
         ...(this.#env === undefined ? {} : { env: this.#env }),
       })
       .then((run) => {
@@ -267,6 +272,7 @@ export class AgentProber {
     if (!descriptor.loginCheck) return { state: "unknown" };
     const run = await this.#runner.exec(descriptor.binary, descriptor.loginCheck.args, {
       timeoutMs: 5000,
+      platform: this.#platform,
       ...(this.#env === undefined ? {} : { env: this.#env }),
     });
     if (run.notFound || run.timedOut) return { state: "unknown" };

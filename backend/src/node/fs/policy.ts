@@ -6,7 +6,7 @@ import { type FileHandle, lstat, readdir, readlink, realpath } from "node:fs/pro
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { errnoCode, type FileIdentity, isAccessDeniedErrno, openDirNoFollow, openFileNoFollow, sameFileIdentity } from "../../platform/safe-fs.js";
-import { canProbeBrowseRepo, deniedRelativePathsFor, isDeniedCanonicalPath, isPathWithin, type NodeFsPlatform, normalizePosixPath } from "./policy-rules.js";
+import { canProbeBrowseRepo, deniedRelativePathsFor, isDeniedCanonicalPath, isPathWithin, type NodeFsPlatform, normalizeFsPath } from "./policy-rules.js";
 
 const PROTECTED_WALK_MAX_DEPTH = 16;
 const PROTECTED_WALK_MAX_ENTRIES = 20_000;
@@ -36,18 +36,20 @@ export type VerifiedDirResult =
   | { readonly ok: false; readonly error: "invalid_params" | "path_denied" | "read_only_path" | "not_found"; readonly message: string };
 
 function detectPlatform(): NodeFsPlatform {
-  return process.platform === "darwin" ? "macos" : "linux";
+  if (process.platform === "darwin") return "macos";
+  if (process.platform === "win32") return "windows";
+  return "linux";
 }
 
 /**
  * Resolves a path to its canonical real path even when the leaf does not exist yet or is a dangling symlink.
  * Guards against symlinks pointing into nonexistent entries under denied roots (e.g. `~/.ssh/new_key`).
  */
-export async function resolveCanonicalPath(rawPath: string, depth = 0): Promise<string> {
-  if (depth > 32) return normalizePosixPath(resolve(rawPath));
-  const abs = normalizePosixPath(resolve(rawPath));
+export async function resolveCanonicalPath(rawPath: string, depth = 0, platform: NodeFsPlatform = detectPlatform()): Promise<string> {
+  if (depth > 32) return normalizeFsPath(resolve(rawPath), platform);
+  const abs = normalizeFsPath(resolve(rawPath), platform);
   try {
-    return normalizePosixPath(await realpath(abs));
+    return normalizeFsPath(await realpath(abs), platform);
   } catch {
     // Path does not exist yet or is a broken symlink; inspect lstat first.
   }
@@ -57,15 +59,16 @@ export async function resolveCanonicalPath(rawPath: string, depth = 0): Promise<
     const linkTarget = await readlink(abs).catch(() => undefined);
     if (linkTarget !== undefined) {
       const next = isAbsolute(linkTarget) ? linkTarget : resolve(dirname(abs), linkTarget);
-      return resolveCanonicalPath(next, depth + 1);
+      return resolveCanonicalPath(next, depth + 1, platform);
     }
   }
 
   const parent = dirname(abs);
   if (parent === abs) return abs;
-  const resolvedParent = await resolveCanonicalPath(parent, depth + 1);
-  const leaf = abs.slice(parent === "/" ? 1 : parent.length + 1);
-  return normalizePosixPath(join(resolvedParent, leaf));
+  const resolvedParent = await resolveCanonicalPath(parent, depth + 1, platform);
+  const separator = parent.endsWith("/") || parent.endsWith("\\") ? 0 : 1;
+  const leaf = abs.slice(parent === "/" ? 1 : parent.length + separator);
+  return normalizeFsPath(join(resolvedParent, leaf), platform);
 }
 
 interface WalkBudget {
@@ -120,16 +123,16 @@ export class PathPolicy {
   readonly #onBeforeOpen: ((realPath: string) => Promise<void> | void) | undefined;
 
   constructor(options: PathPolicyOptions) {
-    this.#homeDir = normalizePosixPath(resolve(options.homeDir));
-    this.#nodeDir = normalizePosixPath(resolve(options.nodeDir));
-    this.#hubDataDir = options.hubDataDir === undefined ? undefined : normalizePosixPath(resolve(options.hubDataDir));
-    this.#extraDeniedPaths = (options.extraDeniedPaths ?? []).map((p) => normalizePosixPath(resolve(p)));
     this.#platform = options.platform ?? detectPlatform();
+    this.#homeDir = normalizeFsPath(resolve(options.homeDir), this.#platform);
+    this.#nodeDir = normalizeFsPath(resolve(options.nodeDir), this.#platform);
+    this.#hubDataDir = options.hubDataDir === undefined ? undefined : normalizeFsPath(resolve(options.hubDataDir), this.#platform);
+    this.#extraDeniedPaths = (options.extraDeniedPaths ?? []).map((p) => normalizeFsPath(resolve(p), this.#platform));
     this.#onBeforeOpen = options.onBeforeOpen;
   }
 
   async canonicalHomeDir(): Promise<string> {
-    return resolveCanonicalPath(this.#homeDir);
+    return resolveCanonicalPath(this.#homeDir, 0, this.#platform);
   }
 
   /** Computes canonical denied roots dynamically so newly created symlinks or dirs are always matched. */
@@ -140,8 +143,8 @@ export class PathPolicy {
       ...this.#extraDeniedPaths,
       ...deniedRelativePathsFor(this.#platform).map((rel) => join(canonicalHome, rel)),
     ];
-    const resolved = await Promise.all(rawRoots.map((root) => resolveCanonicalPath(root)));
-    return [...new Set([...rawRoots.map(normalizePosixPath), ...resolved])];
+    const resolved = await Promise.all(rawRoots.map((root) => resolveCanonicalPath(root, 0, this.#platform)));
+    return [...new Set([...rawRoots.map((path) => normalizeFsPath(path, this.#platform)), ...resolved])];
   }
 
   /** Only the roots are shared within a page. Each child retains its own path and descriptor checks. */
@@ -149,8 +152,8 @@ export class PathPolicy {
     const home = await this.canonicalHomeDir();
     const denied = await this.#deniedRoots(home);
     const hides = (path: string) => isDeniedCanonicalPath(path, denied);
-    const resolveChild = async (path: string) => this.#checkRead(await resolveCanonicalPath(path), home, denied);
-    const verifyIdentity = async (path: string, identity: FileIdentity) => !hides(path) && matchesPathIdentity(path, identity);
+    const resolveChild = async (path: string) => this.#checkRead(await resolveCanonicalPath(path, 0, this.#platform), home, denied);
+    const verifyIdentity = async (path: string, identity: FileIdentity) => !hides(path) && matchesPathIdentity(path, identity, this.#platform);
     return {
       hides,
       probeRepo: (path: string) => canProbeBrowseRepo(this.#platform, home, path),
@@ -183,7 +186,7 @@ export class PathPolicy {
     if (!isAbsolute(rawPath)) {
       return { ok: false, error: "invalid_params", message: `path must be absolute: ${rawPath}` };
     }
-    const [canonicalHome, realPath] = await Promise.all([this.canonicalHomeDir(), resolveCanonicalPath(rawPath)]);
+    const [canonicalHome, realPath] = await Promise.all([this.canonicalHomeDir(), resolveCanonicalPath(rawPath, 0, this.#platform)]);
     return this.#checkRead(realPath, canonicalHome, await this.#deniedRoots(canonicalHome));
   }
 
@@ -323,17 +326,17 @@ export class PathPolicy {
 
   /** Re-verifies that `realPath` still resolves to the exact `(dev, ino)` identity and remains outside denied roots. */
   async verifyPathIdentity(realPath: string, expected: FileIdentity): Promise<boolean> {
-    const [canonicalHome, matches] = await Promise.all([this.canonicalHomeDir(), matchesPathIdentity(realPath, expected)]);
+    const [canonicalHome, matches] = await Promise.all([this.canonicalHomeDir(), matchesPathIdentity(realPath, expected, this.#platform)]);
     if (!matches) return false;
     const denied = await this.#deniedRoots(canonicalHome);
     return !isDeniedCanonicalPath(realPath, denied);
   }
 }
 
-async function matchesPathIdentity(realPath: string, expected: FileIdentity): Promise<boolean> {
+async function matchesPathIdentity(realPath: string, expected: FileIdentity, platform: NodeFsPlatform): Promise<boolean> {
   const [currentReal, ls] = await Promise.all([
     realpath(realPath)
-      .then(normalizePosixPath)
+      .then((path) => normalizeFsPath(path, platform))
       .catch(() => undefined),
     lstat(realPath).catch(() => undefined),
   ]);

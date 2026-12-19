@@ -39,7 +39,7 @@ test("an unconditional service launch after identity removal stops once; a foreg
   const homeDir = await mkdtemp(join(tmpdir(), "cove-service-test-"));
   const nodeDir = join(homeDir, "node");
   const { calls, runner } = serviceManager(process.pid);
-  const deps = { nodeVersion: "1.0.0", selfBin: "/fixture/cove", runner };
+  const deps = { nodeVersion: "1.0.0", selfBin: "/fixture/cove", runner, platform: "linux" as const };
   try {
     await expect(runNodeCommand(["run"], { homeDir, nodeDir }, deps)).rejects.toThrow("node identity not found");
     expect(calls).toHaveLength(0);

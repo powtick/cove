@@ -20,7 +20,7 @@
  * forwarding command always exits 0 and prints nothing unless the bridge
  * answers with a body.
  */
-import { forwardCommand, type HookCommandOwner, type HookSource, type HookTarget, isAbpCommandHook, isProductHook, planHookFile, type RequiredHook, underHome } from "@agent-bridge/adapter";
+import { forwardCommand, type HookCommandOwner, type HookSource, type HookTarget, isAbpCommandHook, isProductHook, joinPath, planHookFile, type RequiredHook, underHome } from "@agent-bridge/adapter";
 import { err, isJsonObject, type JsonObject, type JsonValue, ok, type Result } from "@agent-bridge/protocol";
 
 /** Agent id; also the value of the marker header. */
@@ -114,9 +114,9 @@ function editSets(config: JsonObject, owner: HookCommandOwner | undefined, group
 /** Where agy's hooks go: the user's global file, or a workspace file when the product names the workspace (`cwd` fact). */
 function targets(env: { readonly facts?: Readonly<Record<string, string>> }): HookTarget[] {
   const home = env.facts?.home ?? "/path/to/user";
-  const out: HookTarget[] = [{ scope: "user", path: `${geminiDir(home)}/config/hooks.json`, format: "json" }];
+  const out: HookTarget[] = [{ scope: "user", path: joinPath(geminiDir(home), "config", "hooks.json"), format: "json" }];
   const cwd = env.facts?.cwd;
-  if (cwd !== undefined) out.push({ scope: "workspace", path: `${cwd.replace(/\/+$/, "")}/.agents/hooks.json`, format: "json" });
+  if (cwd !== undefined) out.push({ scope: "workspace", path: joinPath(cwd, ".agents", "hooks.json"), format: "json" });
   return out;
 }
 

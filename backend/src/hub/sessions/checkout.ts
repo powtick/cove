@@ -1,6 +1,8 @@
 // Locate an archived conversation using the project and checkout recorded when it launched.
 import type { SessionSummary } from "@agent-bridge/protocol";
 import { type Checkout, CheckoutSchema, checkoutOf, RestoreCheckoutResult, workspaceForCheckout } from "../../ops/types/checkout.js";
+import { samePathFor } from "../../shared/path-forms.js";
+import { getDevice } from "../db/repos/devices.js";
 import type { SessionLocation } from "../db/repos/session-location.js";
 import { findWorktree, workspacesOf } from "../db/repos/workspaces.js";
 import { type CallRequest, jsonObject } from "../handlers/context.js";
@@ -31,8 +33,9 @@ export async function resumePlace(
   const checkout = recordedCheckout(summary);
   if (checkout && options.offline) {
     if (!loc.worktree_id) return ok({ needs: "ready", worktree: null });
-    const ws = workspaceForCheckout(await workspacesOf(deps.db, loc.device), checkout);
-    const original = ws?.worktrees.find((tree) => tree.path === checkout.path);
+    const platform = (await getDevice(deps.db, loc.device))?.platform ?? "linux";
+    const ws = workspaceForCheckout(await workspacesOf(deps.db, loc.device), checkout, platform);
+    const original = ws?.worktrees.find((tree) => samePathFor(platform, tree.path, checkout.path));
     if (original) return ok({ needs: "ready", worktree: original.id });
     const available = checkout.branch && ws?.local_branches?.includes(checkout.branch) && !ws.worktrees.some((tree) => tree.branch === checkout.branch);
     return ok({ needs: available ? "checkout" : "location", worktree: null, branch: checkout.branch });

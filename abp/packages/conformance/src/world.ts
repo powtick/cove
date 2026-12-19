@@ -291,9 +291,11 @@ export class World {
           return bytes ? { size: bytes.length, file_id: "1" } : undefined;
         },
         list: async (dir) => {
-          const prefix = dir.endsWith("/") ? dir : `${dir}/`;
+          const trailing = dir.endsWith("/") || dir.endsWith("\\");
+          const separator = dir.includes("\\") && !dir.endsWith("/") ? "\\" : "/";
+          const prefix = trailing ? dir : `${dir}${separator}`;
           // Files directly in the directory, and the directories holding the others.
-          const names = [...new Set([...this.files.keys()].filter((p) => p.startsWith(prefix)).map((p) => p.slice(prefix.length).split("/")[0]!))];
+          const names = [...new Set([...this.files.keys()].filter((p) => p.startsWith(prefix)).map((p) => p.slice(prefix.length).split(/[\\/]/)[0]!))];
           return names.length > 0 ? names : undefined;
         },
         write: async (path, data) => void this.files.set(path, data),

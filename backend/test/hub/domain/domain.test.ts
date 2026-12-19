@@ -46,8 +46,10 @@ describe("settings", () => {
   });
 
   test("the backup directory must be absolute", () => {
-    expect(backupProblem(settings.backup)).toBeUndefined();
-    expect(backupProblem({ ...settings.backup, path: "backups" })).toEqual({ error: "invalid_settings", field: "path" });
+    expect(backupProblem(settings.backup, "linux")).toBeUndefined();
+    expect(backupProblem({ ...settings.backup, path: "C:\\backups" }, "win32")).toBeUndefined();
+    expect(backupProblem({ ...settings.backup, path: "backups" }, "linux")).toEqual({ error: "invalid_settings", field: "path" });
+    expect(backupProblem({ ...settings.backup, path: "C:\\backups" }, "linux")).toEqual({ error: "invalid_settings", field: "path" });
   });
 
   test("a domain name is trimmed and not blank", () => {

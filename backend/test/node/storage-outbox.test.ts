@@ -14,6 +14,7 @@ import { assertSafeSegment, createNodePaths } from "../../src/node/storage/paths
 import { RepoRegistry } from "../../src/node/worktrees/repos.js";
 import { REQUEST_KEEP_MS } from "../../src/shared/constants.js";
 import { runDetached } from "../../src/shared/detached.js";
+import { posixHost } from "../support/platform.js";
 import { FakeClock, flushMicrotasks } from "./helpers.js";
 
 const dirs: string[] = [];
@@ -51,7 +52,7 @@ describe("node/storage/identity", () => {
       credential: "cred-a",
       hub: { id: "hub1", addrs: ["wss://hub.local:47600"], fingerprint: "sha256:aa" },
     });
-    expect(statSync(paths.identityFile).mode & 0o777).toBe(0o600);
+    if (posixHost) expect(statSync(paths.identityFile).mode & 0o777).toBe(0o600);
 
     await store.updateHub(["wss://hub2.local:47600"], "sha256:bb");
     await store.rotateCredential("cred-b");

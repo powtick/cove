@@ -7,6 +7,7 @@ export {
   type AttachOptions,
   type EndTerminalResult,
   type StartTerminalCommand,
+  TERMINAL_HOST_ACCESS_DENIED,
   TERMINAL_HOST_INCOMPATIBLE,
   TERMINAL_HOST_UNAVAILABLE,
   TERMINAL_SESSION_LABEL,

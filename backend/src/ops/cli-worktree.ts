@@ -3,11 +3,12 @@
 // directory's branch.
 import * as z from "zod";
 
+import { NodeAbsolutePathSchema } from "../shared/schemas/node.js";
 import { Id } from "./types/index.js";
 import { WORKTREE_OPS } from "./worktree.js";
 
 /** Where the CLI runs: `cwd` as typed, and `local_cwd` with links resolved when `device` is named. */
-const CliHereSchema = z.object({ device: Id.optional(), cwd: z.string().startsWith("/"), local_cwd: z.string().startsWith("/").optional() });
+const CliHereSchema = z.object({ device: Id.optional(), cwd: NodeAbsolutePathSchema, local_cwd: NodeAbsolutePathSchema.optional() });
 export type CliHere = z.infer<typeof CliHereSchema>;
 
 export const CliRepoBranchesParamsSchema = WORKTREE_OPS["repo/branches"].params.omit({ workspace: true }).extend(CliHereSchema.shape);

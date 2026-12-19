@@ -1,5 +1,4 @@
 // `cove node` subcommand runner (`run`, `status`, `join`) wiring `NodeRuntime` and the herdr-core terminal host.
-import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ABP_SESSION_ENV } from "@agent-bridge/adapter";
 
@@ -7,11 +6,11 @@ import { NODE_ROUTES } from "../ops/http.js";
 import { type Clock, type Scheduler, systemClock, systemScheduler } from "../platform/clock.js";
 import { createNodeJsonPoster, type NodeJsonPoster } from "../platform/node-join.js";
 import { ensureHcLaunchAgent, manageNodeService, stopManagedNodeService } from "../platform/node-service.js";
-import { type CommandRunner, createBunCommandRunner } from "../platform/process.js";
-import { createBunByteStreamDialer } from "../platform/socket.js";
+import { augmentWindowsPath, type CommandRunner, createBunCommandRunner, defaultCoveBinary } from "../platform/process.js";
 import { readNodeFacts } from "../platform/system.js";
 import { RELEASE_PUBLIC_KEY } from "../shared/build.js";
-import { DEFAULT_COVE_BIN, NODE_DIR_ENV, NODE_LOCAL_FORMAT_VERSION, UPDATE_RESTART_EXIT } from "../shared/constants.js";
+import { NODE_DIR_ENV, NODE_LOCAL_FORMAT_VERSION, UPDATE_RESTART_EXIT } from "../shared/constants.js";
+import { envValue } from "../shared/env.js";
 import { scrubEnv } from "../shared/launch-env.js";
 import { createLogger, type Logger } from "../shared/log.js";
 import { TERMINAL_ID_ENV } from "../shared/terminal-hosts/herdr-core.js";
@@ -23,8 +22,7 @@ import { IdentityStore, MissingNodeIdentity } from "./storage/identity.js";
 import { createNodePaths } from "./storage/paths.js";
 import { recordNodeRun } from "./storage/run.js";
 import { TerminalRecords } from "./terminal/records.js";
-import { HerdrCoreTerminalHost } from "./terminal-hosts/herdr-core/adapter.js";
-import { herdrCoreSocketPath } from "./terminal-hosts/herdr-core/endpoint.js";
+import { createHerdrCoreHost } from "./terminal-hosts/herdr-core/setup.js";
 
 export type NodeJoinTokenSource = { readonly kind: "stdin" } | { readonly kind: "env"; readonly token: string } | { readonly kind: "auto" };
 
@@ -77,6 +75,7 @@ export interface NodeCommandDeps {
   readonly runtimeOverrides?: Partial<NodeRuntimeOptions>;
   readonly onRuntimeCreated?: (runtime: NodeRuntime) => void;
   readonly registerSignals?: (onStop: (signal?: NodeJS.Signals) => void) => () => void;
+  readonly platform?: NodeJS.Platform;
 }
 
 function flagValue(args: readonly string[], name: string): string | undefined {
@@ -325,48 +324,43 @@ const STRIPPED_CHILD_ENV = [
 ];
 
 /** Removes bootstrap secrets, the parent session id, and the launching terminal's identity before the node prepares a fresh terminal environment. */
-export function sanitizeChildBaseEnv(env: Readonly<Record<string, string>>): Record<string, string> {
-  return withTerminalEnv(scrubEnv(env, STRIPPED_CHILD_ENV));
+export function sanitizeChildBaseEnv(env: Readonly<Record<string, string>>, platform: NodeJS.Platform = process.platform): Record<string, string> {
+  return withTerminalEnv(augmentWindowsPath(scrubEnv(env, STRIPPED_CHILD_ENV, platform), platform), platform);
 }
 
 function runsAsManagedService(deps: NodeCommandDeps, nodeDir: string): boolean {
-  return deps.baseEnv?.[NODE_DIR_ENV] === nodeDir;
+  return deps.baseEnv !== undefined && envValue(deps.baseEnv, NODE_DIR_ENV, deps.platform ?? process.platform) === nodeDir;
 }
 
 function stopRegisteredService(nodeDir: string, deps: NodeCommandDeps): Promise<boolean> {
   if (!runsAsManagedService(deps, nodeDir)) return Promise.resolve(false);
-  return stopManagedNodeService({ platform: process.platform, pid: process.pid, uid: process.getuid?.() }, deps.runner ?? createBunCommandRunner());
-}
-
-function createTerminalHost(homeDir: string, baseEnv: NodeCommandDeps["baseEnv"], scheduler: Scheduler, runner: CommandRunner, log: Logger) {
-  const uid = process.getuid?.() ?? 0;
-  const mac = process.platform === "darwin";
-  return new HerdrCoreTerminalHost({
-    socketPath: herdrCoreSocketPath({
-      env: baseEnv ?? {},
-      home: homeDir,
-      uid,
-      dirExists: (path) => existsSync(path),
-      readFile: (path) => {
-        try {
-          return readFileSync(path, "utf8");
-        } catch {
-          return undefined;
-        }
-      },
-    }),
-    dialer: createBunByteStreamDialer(),
-    scheduler,
-    runner,
-    ...(mac ? { launchd: { uid, homeDir } } : { startCommand: ["hc", "server", "start"] }),
-    log,
-  });
+  const platform = deps.platform ?? process.platform;
+  return stopManagedNodeService({ platform, pid: process.pid, uid: process.getuid?.(), nodeDir }, deps.runner ?? createBunCommandRunner());
 }
 
 async function reconcileManagedHc(cmd: Extract<NodeCliCommand, { action: "run" }>, deps: NodeCommandDeps, runner: CommandRunner, log: Logger) {
-  if (process.platform !== "darwin" || !runsAsManagedService(deps, cmd.nodeDir) || deps.runtimeOverrides?.terminalHost) return;
+  if ((deps.platform ?? process.platform) !== "darwin" || !runsAsManagedService(deps, cmd.nodeDir) || deps.runtimeOverrides?.terminalHost) return;
   const registered = await ensureHcLaunchAgent(cmd.homeDir, runner).catch(() => undefined);
   if (registered?.exitCode !== 0) log.warn("hc_service_registration_failed", {});
+}
+
+function nodeTerminalHost(
+  cmd: Extract<NodeCliCommand, { action: "run" }>,
+  deps: NodeCommandDeps,
+  platform: NodeJS.Platform,
+  tools: { readonly scheduler: Scheduler; readonly runner: CommandRunner; readonly log: Logger },
+) {
+  return (
+    deps.runtimeOverrides?.terminalHost ??
+    createHerdrCoreHost({
+      homeDir: cmd.homeDir,
+      ...(deps.baseEnv === undefined ? {} : { baseEnv: deps.baseEnv }),
+      platform,
+      scheduler: tools.scheduler,
+      runner: tools.runner,
+      log: tools.log,
+    })
+  );
 }
 
 async function runNodeDaemon(cmd: Extract<NodeCliCommand, { action: "run" }>, deps: NodeCommandDeps): Promise<number> {
@@ -375,10 +369,11 @@ async function runNodeDaemon(cmd: Extract<NodeCliCommand, { action: "run" }>, de
   const writeErr = deps.writeErr;
   const log = deps.log ?? createLogger({ now: () => clock.now(), ...(writeErr && { write: (line: string) => writeErr(`${line}\n`) }) });
   const runner = deps.runner ?? createBunCommandRunner();
-  const injectedHost = deps.runtimeOverrides?.terminalHost;
-  const terminalHost = injectedHost ?? createTerminalHost(cmd.homeDir, deps.baseEnv, scheduler, runner, log);
+  const platform = deps.platform ?? process.platform;
+  const terminalHost = nodeTerminalHost(cmd, deps, platform, { scheduler, runner, log });
+  const ownsHost = terminalHost !== deps.runtimeOverrides?.terminalHost;
 
-  const sanitizedBaseEnv = deps.baseEnv === undefined ? undefined : sanitizeChildBaseEnv(deps.baseEnv);
+  const sanitizedBaseEnv = deps.baseEnv === undefined ? undefined : sanitizeChildBaseEnv(deps.baseEnv, platform);
 
   const shutdown = Promise.withResolvers<number>();
   const unregister = (deps.registerSignals ?? defaultRegisterSignals)((signal?: NodeJS.Signals) => {
@@ -392,6 +387,7 @@ async function runNodeDaemon(cmd: Extract<NodeCliCommand, { action: "run" }>, de
       ...(cmd.hubDataDir === undefined ? {} : { hubDataDir: cmd.hubDataDir }),
       worktreesDir: cmd.worktreesDir ?? join(cmd.homeDir, ".cove", "worktrees"),
       nodeVersion: deps.nodeVersion,
+      platform,
       ...(deps.selfPrefixArgs && deps.selfPrefixArgs.length > 0 ? {} : { selfBin: deps.selfBin }),
       ...(sanitizedBaseEnv === undefined ? {} : { baseEnv: sanitizedBaseEnv }),
       install: cmd.install,
@@ -434,8 +430,24 @@ async function runNodeDaemon(cmd: Extract<NodeCliCommand, { action: "run" }>, de
     return 0;
   } finally {
     unregister();
-    if (!injectedHost) terminalHost.close();
+    if (ownsHost) terminalHost.close();
   }
+}
+
+function runServiceCommand(cmd: Extract<NodeCliCommand, { action: "service" }>, deps: NodeCommandDeps, platform: NodeJS.Platform) {
+  const bin = deps.selfPrefixArgs?.length ? defaultCoveBinary(cmd.homeDir, platform) : deps.selfBin;
+  const codexHome = (deps.baseEnv === undefined ? undefined : envValue(deps.baseEnv, "CODEX_HOME", platform)) ?? join(cmd.homeDir, ".codex");
+  return manageNodeService(
+    {
+      ...cmd,
+      bin,
+      platform,
+      codexHome,
+      ...(deps.selfPrefixArgs?.length ? { args: deps.selfPrefixArgs } : {}),
+      ...(deps.baseEnv === undefined ? {} : { env: deps.baseEnv }),
+    },
+    deps.runner ?? createBunCommandRunner(),
+  );
 }
 
 export async function runNodeCommand(args: readonly string[], defaults: NodeCliDefaults, deps: NodeCommandDeps): Promise<number> {
@@ -447,9 +459,7 @@ export async function runNodeCommand(args: readonly string[], defaults: NodeCliD
   }
   switch (parsed.command.action) {
     case "service": {
-      const cmd = parsed.command;
-      const bin = deps.selfPrefixArgs?.length ? join(cmd.homeDir, DEFAULT_COVE_BIN) : deps.selfBin;
-      const result = await manageNodeService({ ...cmd, bin, platform: process.platform }, deps.runner ?? createBunCommandRunner());
+      const result = await runServiceCommand(parsed.command, deps, deps.platform ?? process.platform);
       (deps.writeOut ?? ((text) => process.stdout.write(text)))(result.stdout);
       writeErr(result.stderr);
       return result.exitCode;
@@ -478,7 +488,8 @@ async function runAgentFiles(cmd: Extract<NodeCliCommand, { action: "agent-files
       bin: cmd.bin ?? deps.selfBin,
       args: cmd.bin ? undefined : deps.selfPrefixArgs,
       nodeDir: cmd.homeDir === defaults.homeDir ? defaults.nodeDir : undefined,
-      codexHome: deps.baseEnv?.CODEX_HOME,
+      codexHome: deps.baseEnv === undefined ? undefined : envValue(deps.baseEnv, "CODEX_HOME", deps.platform ?? process.platform),
+      platform: deps.platform ?? process.platform,
       clock: deps.clock ?? systemClock,
     },
     cmd.mode,

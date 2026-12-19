@@ -13,7 +13,7 @@ import type { NodeRuntime, NodeRuntimeOptions } from "../../src/node/runtime.js"
 import { IdentityStore } from "../../src/node/storage/identity.js";
 import { createNodePaths } from "../../src/node/storage/paths.js";
 import { HerdrCoreTerminalHost } from "../../src/node/terminal-hosts/herdr-core/adapter.js";
-import { TERMINAL_HOST_INCOMPATIBLE, TERMINAL_HOST_UNAVAILABLE, type TerminalHost, TerminalHostError } from "../../src/node/terminal-hosts/host.js";
+import { TERMINAL_HOST_ACCESS_DENIED, TERMINAL_HOST_INCOMPATIBLE, TERMINAL_HOST_UNAVAILABLE, type TerminalHost, TerminalHostError } from "../../src/node/terminal-hosts/host.js";
 import type { NodeJsonPoster } from "../../src/platform/node-join.js";
 import { HC_LAUNCHD_LABEL, NODE_LOCAL_FORMAT_VERSION } from "../../src/shared/constants.js";
 import { noopLogger } from "../../src/shared/log.js";
@@ -486,15 +486,18 @@ describe("node/cli", () => {
   });
 
   test("sanitizeChildBaseEnv preserves PATH/HOME, defaults TERM/COLORTERM, upgrades TERM=dumb, and strips Cove bootstrap secrets", () => {
-    const clean = sanitizeChildBaseEnv({
-      PATH: "/Users/me/.local/bin:/usr/bin",
-      HOME: "/Users/me",
-      COVE_NODE_DIR: "/Users/me/.cove/node",
-      COVE_JOIN_TOKEN: "secret-join",
-      ABP_SESSION_ID: "parent-session",
-      COVE_DATABASE_URL: "postgres://secret",
-      COVE_HUB_INIT_PASSWORD: "secret-password",
-    });
+    const clean = sanitizeChildBaseEnv(
+      {
+        PATH: "/Users/me/.local/bin:/usr/bin",
+        HOME: "/Users/me",
+        COVE_NODE_DIR: "/Users/me/.cove/node",
+        COVE_JOIN_TOKEN: "secret-join",
+        ABP_SESSION_ID: "parent-session",
+        COVE_DATABASE_URL: "postgres://secret",
+        COVE_HUB_INIT_PASSWORD: "secret-password",
+      },
+      "linux",
+    );
     expect(clean).toEqual({
       PATH: "/Users/me/.local/bin:/usr/bin",
       HOME: "/Users/me",
@@ -502,12 +505,12 @@ describe("node/cli", () => {
       TERM: "xterm-256color",
       COLORTERM: "truecolor",
     });
-    expect(sanitizeChildBaseEnv({ PATH: "/bin", TERM: "vt100" }).TERM).toBe("vt100");
-    expect(sanitizeChildBaseEnv({ PATH: "/bin", TERM: "dumb" }).TERM).toBe("xterm-256color");
+    expect(sanitizeChildBaseEnv({ PATH: "/bin", TERM: "vt100" }, "linux").TERM).toBe("vt100");
+    expect(sanitizeChildBaseEnv({ PATH: "/bin", TERM: "dumb" }, "linux").TERM).toBe("xterm-256color");
   });
 
   test("starts without a usable terminal host, and reports the fixed error names when a session is started", async () => {
-    for (const code of [TERMINAL_HOST_UNAVAILABLE, TERMINAL_HOST_INCOMPATIBLE]) {
+    for (const code of [TERMINAL_HOST_UNAVAILABLE, TERMINAL_HOST_ACCESS_DENIED, TERMINAL_HOST_INCOMPATIBLE]) {
       const clock = new FakeClock();
       const scheduler = new FakeScheduler(clock);
       const dir = makeTempDir();
@@ -595,6 +598,7 @@ describe("node/cli", () => {
       { nodeDir, homeDir },
       {
         nodeVersion: "0.1.0",
+        platform: "linux",
         selfBin: "/usr/local/bin/cove",
         baseEnv: { ...parent, PATH: "/custom/bin:/usr/bin", HOME: homeDir, COVE_JOIN_TOKEN: "must-strip", HC_SOCKET: "/core.sock", STYLE: "kept" },
         clock,

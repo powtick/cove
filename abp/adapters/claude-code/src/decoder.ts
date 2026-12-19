@@ -248,14 +248,14 @@ function planOptionFields(label: string, kind: string | undefined): Partial<Inte
 
 /** The sub-agent id of a sub-agent record file (`…/subagents/agent-<id>.jsonl`). */
 function subagentFileId(path: string | undefined): string | undefined {
-  return path === undefined ? undefined : /\/subagents\/agent-([^/]+)\.jsonl$/.exec(path)?.[1];
+  return path === undefined ? undefined : /[\\/]subagents[\\/]agent-([^\\/]+)\.jsonl$/.exec(path)?.[1];
 }
 
 /** The home directory, from a record file path under `<home>/.claude/projects/`. */
 function homeOf(transcript: string | undefined): string | undefined {
   if (transcript === undefined) return undefined;
-  const at = transcript.indexOf("/.claude/projects/");
-  return at > 0 ? transcript.slice(0, at) : undefined;
+  const match = /[\\/]\.claude[\\/]projects[\\/]/.exec(transcript);
+  return match && match.index > 0 ? transcript.slice(0, match.index) : undefined;
 }
 
 /** Makes the terminal decoder for one session. */

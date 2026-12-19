@@ -1,5 +1,5 @@
 // Inspect only the existing local socket. On macOS even the "hc server status" CLI may start a core.
-import { join } from "node:path";
+import { posix } from "node:path";
 
 import { ERROR_GUIDE } from "../../../ops/cli-errors.js";
 import type { Scheduler } from "../../../platform/clock.js";
@@ -7,8 +7,9 @@ import type { CommandRunner } from "../../../platform/process.js";
 import type { ByteStream, ByteStreamDialer } from "../../../platform/socket.js";
 import { HC_LAUNCHD_LABEL, HC_PROTOCOL_GENERATION, MIN_HC_VERSION, TERMINAL_HOST_RECONNECT_INITIAL_MS, TERMINAL_HOST_TIMEOUT_MS } from "../../../shared/constants.js";
 import { olderThan } from "../../../shared/version.js";
-import type { TerminalHostCheck } from "../host.js";
+import { TERMINAL_HOST_ACCESS_DENIED, TERMINAL_HOST_UNAVAILABLE, type TerminalHostCheck } from "../host.js";
 import { HcConnection } from "./connection.js";
+import { hostAccessDenied } from "./errors.js";
 import { HcRestartSchema, type HcStatus, HcStatusSchema, HcWaitedExitSchema } from "./schema.js";
 
 interface Options {
@@ -79,7 +80,7 @@ async function launchctl(runner: CommandRunner, ...args: string[]) {
 /** A matching label loaded from a different plist does not belong to this installation. */
 export async function hcRegistrationError({ uid, homeDir, runner }: Pick<Options, "uid" | "homeDir" | "runner">) {
   const job = await launchctl(runner, "print", hcLaunchTarget(uid));
-  const plist = join(homeDir, "Library/LaunchAgents", `${HC_LAUNCHD_LABEL}.plist`);
+  const plist = posix.join(homeDir, "Library/LaunchAgents", `${HC_LAUNCHD_LABEL}.plist`);
   if (job.split("\n").some((line) => line.trim() === `path = ${plist}`)) return undefined;
   const name = "hc_service_not_registered";
   return { name, action: ERROR_GUIDE[name][1] };
@@ -220,5 +221,26 @@ export async function diagnoseHc(options: Options, fix: boolean): Promise<Termin
     });
   } catch {
     return problem("unknown");
+  }
+}
+
+/** Doctor check row for the Windows named pipe. */
+export const HC_PIPE_CHECK = "hc_pipe_access";
+
+/** On Windows the named pipe is the whole reachability check; Bun reports access denied and a busy pipe alike. */
+export async function diagnoseHcPipe(options: { readonly socketPath: string; readonly dialer: ByteStreamDialer }): Promise<TerminalHostCheck> {
+  try {
+    const stream = await options.dialer.dial(options.socketPath);
+    stream.close();
+    return { name: HC_PIPE_CHECK, ok: true };
+  } catch (error) {
+    const denied = hostAccessDenied(error, "win32");
+    return {
+      name: HC_PIPE_CHECK,
+      ok: false,
+      reason: denied
+        ? `${TERMINAL_HOST_ACCESS_DENIED} • hc is running with higher privileges or the pipe is busy; start it from a normal terminal or let the node start it.`
+        : `${TERMINAL_HOST_UNAVAILABLE} • hc is not reachable; start it or let the node start it.`,
+    };
   }
 }

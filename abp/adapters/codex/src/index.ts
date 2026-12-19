@@ -143,8 +143,9 @@ export const codex = defineAgent({
             const offset = Number(env.facts?.utc_offset_minutes ?? 0);
             const day = new Date(now_ms + (Number.isFinite(offset) ? offset : 0) * 60_000);
             const dir = dirName(main);
-            const root = dir.split("/").slice(0, -3).join("/");
-            return [dir, `${root}/${day.getUTCFullYear()}/${pad(day.getUTCMonth() + 1)}/${pad(day.getUTCDate())}`];
+            const sep = dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
+            const root = dir.split(/[\\/]/).slice(0, -3).join(sep);
+            return [dir, `${root}${sep}${day.getUTCFullYear()}${sep}${pad(day.getUTCMonth() + 1)}${sep}${pad(day.getUTCDate())}`];
           },
           // A date directory holds every session's files: only segments of the same thread belong.
           belongs: (main, path) => {

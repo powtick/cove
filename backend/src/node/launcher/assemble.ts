@@ -218,10 +218,17 @@ export function extractLoggableLaunchKeyNames(
  * The terminal an agent runs in, as its environment says: `TERM` stays what was inherited unless it is
  * missing or `dumb` (a launchd or systemd service has no terminal of its own); `COLORTERM` says 24-bit color.
  */
-export function withTerminalEnv(env: Readonly<Record<string, string>>): Record<string, string> {
+export function withTerminalEnv(env: Readonly<Record<string, string>>, platform?: NodeJS.Platform): Record<string, string> {
   const out = { ...env };
-  if (!out.TERM || out.TERM === "dumb") out.TERM = CHILD_TERM;
-  if (!out.COLORTERM) out.COLORTERM = CHILD_COLORTERM;
+  const value = (name: string) => {
+    if (platform !== "win32") return out[name];
+    const key = Object.keys(out).find((candidate) => candidate.toLowerCase() === name.toLowerCase());
+    return key === undefined ? undefined : out[key];
+  };
+  const termKey = platform === "win32" ? (Object.keys(out).find((candidate) => candidate.toLowerCase() === "term") ?? "TERM") : "TERM";
+  if (!value("TERM") || value("TERM") === "dumb") out[termKey] = CHILD_TERM;
+  const colorKey = platform === "win32" ? (Object.keys(out).find((candidate) => candidate.toLowerCase() === "colorterm") ?? "COLORTERM") : "COLORTERM";
+  if (!value("COLORTERM")) out[colorKey] = CHILD_COLORTERM;
   return out;
 }
 
@@ -238,6 +245,7 @@ export interface TerminalCommandInput {
   readonly selfCommand?: readonly string[];
   /** Where the wrapper `cove exec` reads the long-term keys. */
   readonly envPath: string;
+  readonly platform?: NodeJS.Platform;
 }
 
 export type TerminalCommandAssembly =
@@ -259,7 +267,9 @@ export function assembleTerminalCommand(input: TerminalCommandInput): TerminalCo
         [NODE_DIR_ENV]: input.nodeDir,
       },
       input.scrub,
+      input.platform,
     ),
+    input.platform,
   );
   if (!input.scrub?.length && (!input.writesStartupEnv || Object.keys(input.serviceEnv).length === 0)) {
     return { ok: true, program: input.program, args: input.args, env: { ...terminalEnv, ...input.serviceEnv }, writeEnvFile: false };

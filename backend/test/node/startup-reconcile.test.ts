@@ -445,7 +445,7 @@ test("CLI doctor inspects then repairs the calling device through the hub", asyn
     expect(await doctor({ device: ids.personalDevice, fix: true })).toContainEqual({ scope: "node", name: "hooks/claude-code", ok: true, reason: "repaired" });
     const repaired = await readFile(path, "utf8");
     expect(repaired).toContain('"model":"custom"');
-    expect(repaired).toContain(f.selfBin);
+    expect(JSON.parse(repaired).hooks.Stop[0].hooks[0].command).toContain(f.selfBin);
     expect(await readFile(skill, "utf8")).toBe(original);
     const denied = await cli.call({ op: "device/rename", params: { device: ids.personalDevice, name: "blocked", version: 1 } });
     expect(denied).toMatchObject({ ok: false, error: { name: "forbidden" } });

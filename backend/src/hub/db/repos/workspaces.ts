@@ -3,8 +3,9 @@
 import { type ReportedWorkspace, ReportedWorkspaceSchema } from "../../../ops/types/checkout.js";
 import { COVE_EXT } from "../../../ops/types/session.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
+import { pathComparisonKey } from "../../../shared/path-forms.js";
 import { type CoveWorkspace, CoveWorkspaceSchema } from "../../../shared/schemas/workspace.js";
-import { first, IDS, idList, int, json, text } from "./row.js";
+import { first, int, json, text } from "./row.js";
 
 type PositionedWorkspace = CoveWorkspace & { position: number };
 
@@ -12,10 +13,17 @@ function workspace(row: SqlRow): PositionedWorkspace {
   return { ...CoveWorkspaceSchema.parse(json(row, "data")), position: int(row, "position") };
 }
 
-/** Matches one page of physical directory paths, including the directory being browsed. */
-export async function workspacesAtPaths(db: SqlRunner, device: string, paths: string[]): Promise<Map<string, string>> {
-  const { rows } = await db.query(`select path, id from device_workspaces where path in ${IDS} and device_id = $2`, [idList(paths), device]);
-  return new Map(rows.map((row) => [text(row, "path"), text(row, "id")]));
+/** Matches one page of physical directory paths, including the directory being browsed, keyed by platform path. */
+export async function workspacesAtPaths(db: SqlRunner, device: string, paths: string[], platform: string): Promise<Map<string, string>> {
+  const wanted = new Set(paths.map((path) => pathComparisonKey(platform, path)));
+  if (wanted.size === 0) return new Map();
+  const { rows } = await db.query("select path, id from device_workspaces where device_id = $1", [device]);
+  const known = new Map<string, string>();
+  for (const row of rows) {
+    const key = pathComparisonKey(platform, text(row, "path"));
+    if (wanted.has(key)) known.set(key, text(row, "id"));
+  }
+  return known;
 }
 
 /** Where a workspace is, by its ABP workspace id. */

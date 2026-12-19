@@ -9,6 +9,7 @@ import { parseNodeArgs, runNodeCommand } from "../../src/node/cli.js";
 import { ensureHcLaunchAgent, manageNodeService } from "../../src/platform/node-service.js";
 import { createBunCommandRunner } from "../../src/platform/process.js";
 import { HC_LAUNCHD_LABEL, MIN_HC_VERSION } from "../../src/shared/constants.js";
+import { posixHost } from "../support/platform.js";
 
 const REPO_ROOT = resolve(import.meta.dir, "../../..");
 const SERVICE_HOME_READER = join(REPO_ROOT, "deploy/registered-codex-home.py");
@@ -31,7 +32,7 @@ function serviceFixture(platform: string, sandbox: string) {
   return { homeDir, nodeDir, bin, calls, registered, env, runner, mac, service };
 }
 
-describe("deploy service templates and scripts", () => {
+describe.skipIf(!posixHost)("deploy service templates and scripts", () => {
   // Share only the shell's temporary HOME (including macOS Python caches). Each --home is independent.
   let sandbox: string;
   beforeAll(() => {

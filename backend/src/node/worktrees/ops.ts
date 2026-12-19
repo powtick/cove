@@ -5,6 +5,7 @@ import { type JsonValue, JsonValueSchema } from "@agent-bridge/protocol";
 import { CoveWorkspaceSchema, OPS } from "../../ops/index.js";
 import type { CommandRunner } from "../../platform/process.js";
 import { GIT_WORKTREE_TIMEOUT_MS } from "../../shared/constants.js";
+import { samePathFor } from "../../shared/path-forms.js";
 import { RepoDiscoverParamsSchema } from "../../shared/schemas/node.js";
 import type { PathPolicy } from "../fs/policy.js";
 import { paginateSortedItems } from "../fs/policy-rules.js";
@@ -159,7 +160,7 @@ export class WorktreeOps {
     return this.#withDirectory(parsed.data.cwd, async (cwd, verifyCwd) => {
       const root = await this.#scanner.projectRoot(cwd);
       const registration = { source: "discovered", reportCwd: cwd } as const;
-      if (root === cwd) return this.#registerVerifiedRepo(cwd, verifyCwd, registration);
+      if (samePathFor(this.#scanner.platform, root, cwd)) return this.#registerVerifiedRepo(cwd, verifyCwd, registration);
       return this.#withDirectory(root, (path, verifyRoot) => this.#registerVerifiedRepo(path, async () => (await verifyCwd()) && (await verifyRoot()), registration));
     });
   }

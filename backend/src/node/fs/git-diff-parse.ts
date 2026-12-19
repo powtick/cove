@@ -1,6 +1,7 @@
 // Pure parsers for `git status --porcelain=v1 -b -uall -z`, unified `git diff` hunks,
 // binary sniffing (8 KiB NUL check), and MIME type detection for B7 node `fs/*` operations.
 import { FS_BINARY_SNIFF_BYTES } from "../../shared/constants.js";
+import { isWindowsAbsolutePath, joinRelativePathFor } from "../../shared/path-forms.js";
 
 export type GitMark = "A" | "M" | "D" | "U";
 
@@ -22,10 +23,8 @@ export interface DiffHunk {
   readonly lines: readonly string[];
 }
 
-function joinPosix(root: string, rel: string): string {
-  const cleanRoot = root.endsWith("/") && root.length > 1 ? root.slice(0, -1) : root;
-  const cleanRel = rel.startsWith("/") ? rel.slice(1) : rel;
-  return cleanRoot === "/" ? `/${cleanRel}` : `${cleanRoot}/${cleanRel}`;
+function joinGitPath(root: string, rel: string, platform: string): string {
+  return joinRelativePathFor(platform, root, rel.replace(/^[\\/]+/, ""));
 }
 
 function parseBranchHeader(header: string): string | undefined {
@@ -55,7 +54,7 @@ function classifyPorcelainCode(x: string, y: string): GitMark | undefined {
   return undefined;
 }
 
-function applyPorcelainEntry(tokens: readonly string[], index: number, repoRoot: string, byPath: Map<string, GitMark>): number {
+function applyPorcelainEntry(tokens: readonly string[], index: number, repoRoot: string, platform: string, byPath: Map<string, GitMark>): number {
   const entry = tokens[index] ?? "";
   if (entry.length < 4) return index;
   const x = entry[0] ?? " ";
@@ -66,22 +65,22 @@ function applyPorcelainEntry(tokens: readonly string[], index: number, repoRoot:
   if (x === "R" || x === "C") {
     // In `-z` porcelain v1 format, rename/copy emits `XY <new>\0<old>\0`.
     const oldRel = tokens[index + 1] ?? "";
-    byPath.set(joinPosix(repoRoot, relPath), "A");
+    byPath.set(joinGitPath(repoRoot, relPath, platform), "A");
     if (x === "R" && oldRel.length > 0) {
-      byPath.set(joinPosix(repoRoot, oldRel), "D");
+      byPath.set(joinGitPath(repoRoot, oldRel, platform), "D");
     }
     return index + 1;
   }
 
   const mark = classifyPorcelainCode(x, y);
   if (mark !== undefined) {
-    byPath.set(joinPosix(repoRoot, relPath), mark);
+    byPath.set(joinGitPath(repoRoot, relPath, platform), mark);
   }
   return index;
 }
 
 /** Parses `git status --porcelain=v1 -b -uall -z` output into absolute paths relative to `repoRoot`. */
-export function parseGitStatusPorcelainZ(stdout: string, repoRoot: string): ParsedGitStatus {
+export function parseGitStatusPorcelainZ(stdout: string, repoRoot: string, platform: string = isWindowsAbsolutePath(repoRoot) ? "win32" : "linux"): ParsedGitStatus {
   const tokens = stdout.split("\0");
   let branch: string | undefined;
   const byPath = new Map<string, GitMark>();
@@ -93,7 +92,7 @@ export function parseGitStatusPorcelainZ(stdout: string, repoRoot: string): Pars
       branch = parseBranchHeader(entry);
       continue;
     }
-    i = applyPorcelainEntry(tokens, i, repoRoot, byPath);
+    i = applyPorcelainEntry(tokens, i, repoRoot, platform, byPath);
   }
 
   const items: ParsedGitStatusItem[] = [...byPath.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([path, status]) => ({ path, status }));

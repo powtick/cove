@@ -1,8 +1,9 @@
 // Pure path-containment rules, platform secret-path catalog (docs/architecture/files.md §2),
 // and deterministic cursor pagination shared across node `fs/*` operations.
 import { PAGE_DEFAULT_LIMIT, PAGE_MAX_LIMIT } from "../../shared/constants.js";
+import { isPathWithinFor, isWindowsAbsolutePath } from "../../shared/path-forms.js";
 
-export type NodeFsPlatform = "macos" | "linux";
+export type NodeFsPlatform = "macos" | "linux" | "windows";
 
 const COMMON_SECRET_RELATIVE_PATHS: readonly string[] = [".ssh", ".aws", ".gnupg", ".cove/node", ".cove/hub", ".codex/auth.json", ".claude/.credentials.json"];
 
@@ -19,6 +20,15 @@ const PLATFORM_SECRET_RELATIVE_PATHS: Readonly<Record<NodeFsPlatform, readonly s
     "Library/Application Support/Microsoft Edge",
   ],
   linux: [...COMMON_SECRET_RELATIVE_PATHS, ".local/share/keyrings", ".config/google-chrome", ".config/chromium", ".mozilla", ".config/BraveSoftware/Brave-Browser", ".config/microsoft-edge"],
+  windows: [
+    ...COMMON_SECRET_RELATIVE_PATHS,
+    "AppData/Local/Microsoft/Credentials",
+    "AppData/Roaming/Microsoft/Credentials",
+    "AppData/Local/Microsoft/Vault",
+    "AppData/Local/Google/Chrome/User Data",
+    "AppData/Local/Microsoft/Edge/User Data",
+    "AppData/Roaming/Mozilla/Firefox",
+  ],
 };
 
 // Avoid asking the OS for access just to decorate a row with a Git badge.
@@ -47,12 +57,21 @@ export function normalizePosixPath(path: string): string {
   return path.slice(0, end);
 }
 
-/** True when `candidate` equals `root` or lies strictly underneath `root`. */
+/** Strips trailing separators for canonical comparison, handling `\\` as a separator on Windows paths. */
+export function normalizeFsPath(path: string, platform: NodeFsPlatform): string {
+  if (platform !== "windows") return normalizePosixPath(path);
+  if (!isWindowsAbsolutePath(path) && !path.includes("\\")) return normalizePosixPath(path);
+  let out = path;
+  while (out.length > 1 && (out.endsWith("/") || out.endsWith("\\"))) {
+    if (/^[A-Za-z]:[\\/]$/.test(out) || /^\\\\[^\\/]+[\\/][^\\/]+[\\/]$/.test(out)) break;
+    out = out.slice(0, -1);
+  }
+  return out;
+}
+
+/** True when `candidate` equals `root` or lies strictly underneath `root` (Windows paths compare case-insensitively). */
 export function isPathWithin(candidate: string, root: string): boolean {
-  const normCandidate = normalizePosixPath(candidate);
-  const normRoot = normalizePosixPath(root);
-  if (normRoot === "/") return normCandidate.startsWith("/");
-  return normCandidate === normRoot || normCandidate.startsWith(`${normRoot}/`);
+  return isPathWithinFor(isWindowsAbsolutePath(candidate) ? "win32" : "linux", candidate, root);
 }
 
 /** True when `realTarget` matches or sits inside any canonical denied root. */

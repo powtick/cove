@@ -17,6 +17,7 @@ export interface WorktreeScannerOptions {
   readonly worktreesDir: string;
   readonly physicalPath?: (path: string) => Promise<string>;
   readonly liveSessionsForPath: (absPath: string) => number;
+  readonly platform?: NodeJS.Platform;
   readonly onChanged?: (workspaces: ReportedWorkspace[]) => void;
 }
 
@@ -28,6 +29,7 @@ export function worktreeIdOf(workspaceId: string, absPath: string): string {
 export class WorktreeScanner {
   /** Bring paths supplied by the node or terminal into the same form as Git's checkout paths. */
   readonly physicalPath: (path: string) => Promise<string>;
+  readonly platform: NodeJS.Platform;
   readonly #deviceId: string;
   readonly #repos: RepoRegistry;
   readonly #runner: CommandRunner;
@@ -46,6 +48,7 @@ export class WorktreeScanner {
     this.#runner = options.runner;
     this.#worktreesDir = resolve(options.worktreesDir);
     this.physicalPath = options.physicalPath ?? resolveCanonicalPath;
+    this.platform = options.platform ?? process.platform;
     this.#liveSessionsForPath = options.liveSessionsForPath;
     this.#onChanged = options.onChanged;
   }
@@ -59,7 +62,8 @@ export class WorktreeScanner {
   async projectRoot(cwd: string): Promise<string> {
     const git = await this.#runner.exec("git", ["-C", cwd, "worktree", "list", "--porcelain"], { timeoutMs: GIT_INSPECT_TIMEOUT_MS });
     if (git.exitCode !== 0) return cwd;
-    return parseGitWorktreePorcelain(git.stdout).find((tree) => !tree.bare)?.path ?? cwd;
+    const main = parseGitWorktreePorcelain(git.stdout).find((tree) => !tree.bare);
+    return main === undefined ? cwd : resolve(main.path);
   }
 
   get latest(): readonly ReportedWorkspace[] {

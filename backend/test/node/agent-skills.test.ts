@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import type { ReconcileMode } from "../../src/node/integrations/plan.js";
 import { reconcileAgentFiles } from "../../src/node/integrations/reconcile.js";
 import { renderSkillDoc, SKILL_MARKER } from "../../src/ops/cli-reference.js";
-import { shellWord } from "../../src/shared/shell-word.js";
+import { commandWord } from "../../src/shared/shell-word.js";
 
 async function withHome(run: (homeDir: string) => Promise<void>) {
   const dir = await mkdtemp(join(tmpdir(), "cove-skill-"));
@@ -33,7 +33,7 @@ test("all installed agents receive the rendered skill once, upgrade in place wit
     expect(await run("install")).toEqual(Array(3).fill("ok"));
     for (const [i, path] of paths.entries()) {
       const data = await readFile(path, "utf8");
-      expect(data).toEqual(renderSkillDoc(shellWord(bin)));
+      expect(data).toEqual(renderSkillDoc(commandWord(bin, process.platform)));
       expect(data.startsWith("---\nname: cove\ndescription:")).toBe(true);
       expect(data.split("\n")).toContain(SKILL_MARKER);
       expect((await stat(path)).ino).toBe(versions[i]!.ino);
@@ -41,7 +41,7 @@ test("all installed agents receive the rendered skill once, upgrade in place wit
     bin = join(homeDir, "new", "cove");
     expect(await run("install")).toEqual(Array(3).fill("repaired"));
     for (const path of paths) {
-      expect(await readFile(path, "utf8")).toContain(shellWord(bin));
+      expect(await readFile(path, "utf8")).toContain(commandWord(bin, process.platform));
       expect(await readdir(dirname(path))).toEqual(["SKILL.md"]);
     }
     expect(await run("uninstall")).toEqual(Array(3).fill("repaired"));

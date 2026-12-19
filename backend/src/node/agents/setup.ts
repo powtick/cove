@@ -4,6 +4,7 @@
 import type { Bridge } from "@agent-bridge/bridge";
 import type { JsonValue } from "@agent-bridge/protocol";
 
+import { resolveLaunchProgram } from "../../platform/process.js";
 import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS } from "../../shared/constants.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import { AgentSetupParamsSchema } from "../../shared/schemas/node.js";
@@ -29,6 +30,7 @@ export interface AgentSetupManagerOptions {
   readonly onLoginHint: (hint: LoginHintEvent) => void;
   readonly catalog?: Readonly<Record<string, AgentDescriptor>>;
   readonly baseEnv?: Readonly<Record<string, string>>;
+  readonly platform?: NodeJS.Platform;
   readonly log?: Logger;
 }
 
@@ -53,6 +55,7 @@ export class AgentSetupManager {
   readonly #onLoginHint: (hint: LoginHintEvent) => void;
   readonly #catalog: Readonly<Record<string, AgentDescriptor>>;
   readonly #baseEnv: Readonly<Record<string, string>>;
+  readonly #platform: NodeJS.Platform;
   readonly #log: Logger;
 
   readonly #byAgent = new Map<string, ActiveSetupRecord>();
@@ -67,6 +70,7 @@ export class AgentSetupManager {
     this.#onLoginHint = options.onLoginHint;
     this.#catalog = options.catalog ?? AGENT_CATALOG;
     this.#baseEnv = options.baseEnv ?? {};
+    this.#platform = options.platform ?? process.platform;
     this.#log = options.log ?? noopLogger;
   }
 
@@ -241,26 +245,27 @@ export class AgentSetupManager {
     kind: "install" | "login",
     descriptor: AgentDescriptor,
   ): Promise<{ readonly ok: true; readonly command: AgentSetupCommand } | { readonly ok: false; readonly error: OpCallOutcome }> {
+    let command: AgentSetupCommand | undefined;
     if (kind === "install") {
-      if (!descriptor.installable || !descriptor.installCommand) {
+      command = this.#platform === "win32" ? descriptor.windowsInstallCommand : descriptor.installCommand;
+      if (!descriptor.installable || !command) {
         return { ok: false, error: fail("not_installable", `${descriptor.id} cannot be installed automatically`) };
       }
-      return { ok: true, command: descriptor.installCommand };
+    } else {
+      if (!descriptor.loginCommand) {
+        return { ok: false, error: fail("login_not_supported", `${descriptor.id} does not support login`) };
+      }
+      let known = this.#prober.latest.find((a) => a.agent === descriptor.id);
+      if (!known?.installed) {
+        const refreshed = await this.#prober.probeNow();
+        known = refreshed.find((a) => a.agent === descriptor.id);
+      }
+      if (!known?.installed) {
+        return { ok: false, error: fail("not_installed", `${descriptor.id} is not installed on this device`) };
+      }
+      command = descriptor.loginCommand;
     }
-
-    if (!descriptor.loginCommand) {
-      return { ok: false, error: fail("login_not_supported", `${descriptor.id} does not support login`) };
-    }
-
-    let known = this.#prober.latest.find((a) => a.agent === descriptor.id);
-    if (!known?.installed) {
-      const refreshed = await this.#prober.probeNow();
-      known = refreshed.find((a) => a.agent === descriptor.id);
-    }
-    if (!known?.installed) {
-      return { ok: false, error: fail("not_installed", `${descriptor.id} is not installed on this device`) };
-    }
-
-    return { ok: true, command: descriptor.loginCommand };
+    const resolved = resolveLaunchProgram(command.program, command.args, this.#baseEnv, this.#platform);
+    return { ok: true, command: resolved };
   }
 }

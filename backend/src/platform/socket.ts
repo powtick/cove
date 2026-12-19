@@ -1,9 +1,11 @@
-// Unix domain socket (line-framed NDJSON) and WebSocket client abstractions isolated in `platform/`.
+// Local line-framed NDJSON sockets (Unix domain sockets or Windows named pipes) and WebSocket client
+// abstractions isolated in `platform/`.
 import { chmod } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Socket } from "bun";
 
 import { ensureSecureDir, removeIfExists, SECURE_FILE_MODE } from "../shared/json-file.js";
+import { isNamedPipePath } from "../shared/node-socket.js";
 import { dialPinnedWebSocket } from "./pinned-websocket.js";
 
 export interface UnixLineConnection {
@@ -140,8 +142,13 @@ function wrapBunSocket(socket: Socket<SocketState>, state: SocketState): UnixLin
 export function createBunUnixTransport(): UnixSocketTransport {
   return {
     async listen(path, onConnection) {
-      await ensureSecureDir(dirname(path));
-      await removeIfExists(path);
+      // Bun 1.4.5 listens on Windows named pipes through the same `unix` field; only file sockets
+      // have a directory, a mode and a leftover entry to remove.
+      const pipe = isNamedPipePath(path);
+      if (!pipe) {
+        await ensureSecureDir(dirname(path));
+        await removeIfExists(path);
+      }
       const listener = Bun.listen<SocketState>({
         unix: path,
         socket: {
@@ -162,12 +169,12 @@ export function createBunUnixTransport(): UnixSocketTransport {
           },
         },
       });
-      await chmod(path, SECURE_FILE_MODE);
+      if (!pipe) await chmod(path, SECURE_FILE_MODE);
       return {
         path,
         async stop() {
           listener.stop(true);
-          await removeIfExists(path);
+          if (!pipe) await removeIfExists(path);
         },
       };
     },

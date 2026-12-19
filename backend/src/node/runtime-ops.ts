@@ -15,6 +15,7 @@ import type { AgentSetupManager } from "./agents/setup.js";
 import { handleFsBrowse } from "./fs/browse.js";
 import { FsOps } from "./fs/ops.js";
 import { PathPolicy } from "./fs/policy.js";
+import type { NodeFsPlatform } from "./fs/policy-rules.js";
 import { handleFsSearch } from "./fs/search.js";
 import type { OpCallOutcome } from "./hub-link/control.js";
 import type { NodeOpName } from "./hub-link/control-machine.js";
@@ -34,6 +35,12 @@ import { WorktreeScanner } from "./worktrees/scanner.js";
 /** `session/screen`: which session's visible screen the hub asks for. */
 const SessionScreenParamsSchema = z.object({ session: z.string().min(1) });
 
+function fsPlatformOf(platform: NodeJS.Platform): NodeFsPlatform {
+  if (platform === "win32") return "windows";
+  if (platform === "darwin") return "macos";
+  return "linux";
+}
+
 export function buildUpdater(deps: {
   readonly paths: NodePaths;
   readonly options: NodeRuntimeOptions;
@@ -47,7 +54,7 @@ export function buildUpdater(deps: {
     nodeVersion: deps.options.nodeVersion,
     pendingFile: deps.paths.updatePendingFile,
     ...(deps.options.selfBin === undefined ? {} : { binPath: deps.options.selfBin }),
-    ...(deps.options.releasePlatform === undefined ? {} : { platform: deps.options.releasePlatform }),
+    ...(deps.options.releasePlatform === undefined ? (deps.options.platform === "win32" ? { platform: "windows" as const } : {}) : { platform: deps.options.releasePlatform }),
     ...(deps.options.releaseArch === undefined ? {} : { arch: deps.options.releaseArch }),
     ...(deps.options.releasePublicKeyPem === undefined ? {} : { releasePublicKeyPem: deps.options.releasePublicKeyPem }),
     http: deps.http,
@@ -85,12 +92,15 @@ export function buildWorkspaceSubsystems(deps: {
   readonly refs: LateRefs;
   readonly log: Logger;
 }) {
+  const platform = deps.options.platform ?? process.platform;
+  const fsPlatform = deps.options.fsPlatform ?? fsPlatformOf(platform);
   const worktrees = new WorktreeScanner({
     deviceId: deps.deviceId,
     repos: deps.repos,
     runner: deps.runner,
     worktreesDir: deps.options.worktreesDir ?? join(deps.options.homeDir, ".cove", "worktrees"),
     liveSessionsForPath: (p) => deps.launcher.liveSessionsAt(p),
+    platform,
     onChanged: (list) => deps.refs.control?.sendWorktrees(list),
   });
   deps.refs.worktrees = worktrees;
@@ -98,7 +108,7 @@ export function buildWorkspaceSubsystems(deps: {
     homeDir: deps.options.homeDir,
     nodeDir: deps.paths.root,
     ...(deps.options.hubDataDir === undefined ? {} : { hubDataDir: deps.options.hubDataDir }),
-    ...(deps.options.fsPlatform === undefined ? {} : { platform: deps.options.fsPlatform }),
+    platform: fsPlatform,
   });
   const worktreeOps = new WorktreeOps({
     repos: deps.repos,
@@ -130,6 +140,7 @@ export function buildFsOps(deps: {
   readonly makeId: () => string;
   readonly log: Logger;
 }): FsOps {
+  const fsPlatform = deps.options.fsPlatform ?? fsPlatformOf(deps.options.platform ?? process.platform);
   return new FsOps({
     policy: deps.pathPolicy,
     runner: deps.runner,
@@ -147,7 +158,8 @@ export function buildFsOps(deps: {
       return id && addr ? { baseAddr: addr, bearerToken: id.credential, fingerprint: id.hub.fingerprint } : undefined;
     },
     ...(deps.options.trashMover === undefined ? {} : { trashMover: deps.options.trashMover }),
-    ...(deps.options.fsPlatform === undefined ? {} : { trashPlatform: deps.options.fsPlatform }),
+    trashPlatform: fsPlatform,
+    platform: deps.options.platform ?? process.platform,
     ...(deps.options.watchFactory === undefined ? {} : { watchFactory: deps.options.watchFactory }),
     log: deps.log,
   });
@@ -205,7 +217,11 @@ export function createOpDispatcher(deps: {
       case "fs/browse":
         return handleFsBrowse(params, { policy: deps.pathPolicy });
       case "fs/search":
-        return handleFsSearch(params, { runner: deps.runner, resolveSessionCwd: (s) => deps.launcher.cwdOf(s) });
+        return handleFsSearch(params, {
+          resolveSessionCwd: (s) => deps.launcher.cwdOf(s),
+          isDenied: (path) => deps.pathPolicy.isDenied(path),
+          platform: deps.launcher.platform,
+        });
       case "fs/list":
         return deps.fsOps.list(params);
       case "fs/read":

@@ -1,7 +1,8 @@
 // Tests for the thin CLI layer (`backend/src/cli/`): catalog, parser, agent aliases, socket client, output & exit codes.
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, posix } from "node:path";
 import { isJsonObject } from "@agent-bridge/protocol";
 import { CLI_OPS, type CliAction, type CliError, formatCliSuccess, parseCliArgs, renderHelpText, renderSkillDoc, runThinCli } from "../../src/cli/index.js";
 import { formatCliError, formatCreateWait, formatSendWait, replyOfNewestTurn } from "../../src/cli/output.js";
@@ -12,12 +13,14 @@ import { ERROR_GUIDE } from "../../src/ops/cli-errors.js";
 import { AGENT_ALIASES, OPS, resolveAgentAlias } from "../../src/ops/index.js";
 import { createBunUnixTransport } from "../../src/platform/socket.js";
 import { CLI_WAIT_DEFAULT_TIMEOUT_S } from "../../src/shared/constants.js";
+import { cliSocketPath } from "../../src/shared/node-socket.js";
 import { FakeClock, FakeScheduler } from "../node/helpers.js";
+import { posixHost } from "../support/platform.js";
 
 const tempDirs: string[] = [];
 function makeShortTempDir(prefix: string): string {
   // Short path under /tmp so macOS 104-byte Unix domain socket paths never overflow.
-  const dir = mkdtempSync(join("/tmp", prefix));
+  const dir = mkdtempSync(posixHost ? join("/tmp", prefix) : join(tmpdir(), prefix));
   tempDirs.push(dir);
   return dir;
 }
@@ -28,8 +31,7 @@ afterEach(() => {
     if (dir) rmSync(dir, { recursive: true, force: true });
   }
 });
-
-const resolveCwd = (path = ".") => resolve("/repo/src", path);
+const resolveCwd = (path = ".") => posix.resolve("/repo/src", path);
 
 describe("CLI catalog and agent aliases", () => {
   test("resolves agent aliases case-insensitively and passes through unknown ids", () => {
@@ -516,7 +518,7 @@ describe("cove read defaults", () => {
     const transport = createBunUnixTransport();
     const calls: { op: string; params: unknown }[] = [];
     const server = new CliSocketServer({
-      socketPath: join(dir, "cli.sock"),
+      socketPath: cliSocketPath(dir),
       transport,
       control: {
         async requestCliCall(req) {
@@ -568,7 +570,7 @@ describe("runThinCli end-to-end over CliSocketServer", () => {
     let nextError: CliError | undefined;
     const server = new CliSocketServer({
       sessionAgent: (id) => (id === "sess-42" ? "echo" : undefined),
-      socketPath: join(dir, "cli.sock"),
+      socketPath: cliSocketPath(dir),
       transport,
       control: {
         async requestCliCall(req) {
@@ -667,7 +669,7 @@ describe("cove create --wait", () => {
       opened_at: now,
     };
     const server = new CliSocketServer({
-      socketPath: join(dir, "cli.sock"),
+      socketPath: cliSocketPath(dir),
       transport,
       control: {
         async requestCliCall(req) {
@@ -721,7 +723,7 @@ describe("cove close's report", () => {
     const dir = makeShortTempDir("cv-close-");
     const transport = createBunUnixTransport();
     const server = new CliSocketServer({
-      socketPath: join(dir, "cli.sock"),
+      socketPath: cliSocketPath(dir),
       transport,
       control: {
         async requestCliCall(req) {
@@ -761,7 +763,7 @@ describe("cove send --now's steering failure", () => {
     const dir = makeShortTempDir("cv-now-");
     const transport = createBunUnixTransport();
     const server = new CliSocketServer({
-      socketPath: join(dir, "cli.sock"),
+      socketPath: cliSocketPath(dir),
       transport,
       control: {
         async requestCliCall(req) {
