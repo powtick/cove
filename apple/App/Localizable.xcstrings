@@ -6101,6 +6101,26 @@
         }
       }
     },
+    "Compacted the context": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已压缩上下文"
+          }
+        }
+      }
+    },
+    "Cleared the context": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已清空上下文"
+          }
+        }
+      }
+    },
     "Expand steps": {
       "localizations": {
         "zh-Hans": {

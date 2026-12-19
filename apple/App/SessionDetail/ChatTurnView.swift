@@ -401,16 +401,32 @@ struct ChatTurnView: View {
         }
     }
 
+    /// components §6 “The agent's own commands”: the line's words come before its rules (foundations §Truncation):
+    /// whole when they fit, cut in the middle when the line can't hold them, the time never.
     private func slashBannerView(kind: String, text: String, timestampISO: String) -> some View {
         let clock = TimeFormatter.clockTime(iso: timestampISO)
-        let label = text.isEmpty ? kind : text
+        let label =
+            switch kind {
+            case "compact": String(localized: "Compacted the context")
+            case "clear": String(localized: "Cleared the context")
+            default: text.isEmpty ? kind : text
+            }
         return HStack(spacing: CoveTheme.Space.s1) {
-            Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.hairline)
-            Text(clock.isEmpty ? label : "\(label) · \(clock)")
-                .font(CoveTheme.Typography.footnote)
-                .foregroundStyle(CoveTheme.Colors.text3)
-                .lineLimit(1)
-            Rectangle().fill(CoveTheme.Colors.hair).frame(height: CoveTheme.Size.hairline)
+            Rectangle().fill(CoveTheme.Colors.hair).frame(minWidth: CoveTheme.Space.s2).frame(
+                height: CoveTheme.Size.hairline)
+            HStack(spacing: CoveTheme.Space.tight) {
+                Text(label)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if !clock.isEmpty {
+                    Text(verbatim: "· \(clock)").fixedSize()
+                }
+            }
+            .font(CoveTheme.Typography.footnote)
+            .foregroundStyle(CoveTheme.Colors.text3)
+            .layoutPriority(1)
+            Rectangle().fill(CoveTheme.Colors.hair).frame(minWidth: CoveTheme.Space.s2).frame(
+                height: CoveTheme.Size.hairline)
         }
         .padding(.vertical, CoveTheme.Space.tight)
     }
