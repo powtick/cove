@@ -124,7 +124,7 @@ describe("hub/handlers/fs forwarding", () => {
     });
     expect(await repoAdd(deps, caller, { device: "dev-1", path: "/home/u/proj" })).toMatchObject({ ok: true, value: { result: { workspace: { id: "ws-1" } } } });
     expect(await fsList(deps, "dev-1", { session: "s1", path: "/home/u/proj" })).toMatchObject({ ok: true, value: { result: { items: [{ name: "a.ts", git: "M" }] } } });
-    expect(await fsRead(deps, "dev-1", { session: "s1", path: "/home/u/proj/a.ts" })).toMatchObject({ ok: true, value: { result: { version: "v1", editable: true } } });
+    expect(await fsRead(deps, "dev-1", { session: "s1", path: "/home/u/proj/a.ts" })).toMatchObject({ ok: true, value: { result: { version: "v1", editable: true, fs_edit_max_bytes: 1024 * 1024 } } });
 
     const req: CallRequest = { scope: "c:c1", request_id: "req-w1" };
     expect(await fsWrite(deps, "dev-1", { request_id: "req-w1", session: "s1", path: "/home/u/proj/a.ts", text: "hi", base_version: "v1" }, req)).toEqual({

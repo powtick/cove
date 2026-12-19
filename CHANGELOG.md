@@ -17,6 +17,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Changed
 
+- Desktop and iPhone now preview and edit text files up to 32 MiB, with progress as they load.
+  Larger files open as read-only source.
 - The bridge is verified against agy 1.6.0. To-do updates are now recorded; sub-agents can no longer
   ask questions.
 - The bridge is verified against Codex 0.179.0. Goals are disabled in new chats, and the current-model

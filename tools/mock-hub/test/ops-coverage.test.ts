@@ -347,11 +347,18 @@ describe("mock-hub complete OPS coverage", () => {
     callOk("fs/list", { session: created.session.id, path: "/home/dev/code/harbor" });
     const readRes = callOk<{ version: string; editable: boolean }>("fs/read", { session: created.session.id, path: "/home/dev/code/harbor/README.md" });
     expect(readRes.editable).toBe(true);
+    const { upload } = callOk<{ upload: string }>("fs/write_chunk", {
+      session: created.session.id,
+      path: "/home/dev/code/harbor/notes.txt",
+      offset: 0,
+      total_bytes: 6,
+      content_base64: "aGVsbG8K",
+    });
     callOk("fs/write", {
       request_id: "0190a8ff-0000-7000-8000-000000000107",
       session: created.session.id,
       path: "/home/dev/code/harbor/notes.txt",
-      text: "hello\n",
+      upload,
       base_version: null,
     });
     callErr("fs/write", { request_id: "0190a8ff-0000-7000-8000-000000000108", session: created.session.id, path: "/home/dev/.ssh/id_ed25519", text: "nope", base_version: null }, "path_denied");

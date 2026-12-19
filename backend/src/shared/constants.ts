@@ -112,7 +112,16 @@ export const AGENT_PROBE_INTERVAL_MS = 10 * MINUTE_MS;
 export const AGENT_MODEL_PROBE_TIMEOUT_MS = 15_000;
 
 /** File panel: larger files are read-only and read in chunks; a NUL byte in the first bytes marks a file binary. */
-export const FS_EDIT_MAX_BYTES = MIB;
+export const FS_EDIT_MAX_BYTES = 32 * MIB;
+/** A node without a per-read limit accepts one MiB, independent of the current transfer size. */
+export const FS_LEGACY_EDIT_MAX_BYTES = MIB;
+export const FS_VERSION_CACHE_ENTRIES = 128;
+/** Clients send at most this much source per call, before escaping or base64 encoding. */
+export const FS_CHUNK_BYTES = MIB;
+/** Leave space for the envelope in the client's 16 MiB frame. A comparison is a single reply. */
+export const FS_DIFF_MAX_BYTES = 12 * MIB;
+export const FS_WRITE_MAX_SLOTS = 4;
+export const FS_WRITE_IDLE_MS = 2 * MINUTE_MS;
 export const FS_BINARY_SNIFF_BYTES = 8 * 1024;
 /** File panel watches merge changes within this window. */
 export const FS_WATCH_COALESCE_MS = 500;

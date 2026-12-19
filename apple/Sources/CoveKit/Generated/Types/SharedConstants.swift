@@ -15,6 +15,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
     public var pageMaxLimit: Int
     public var itemContentMaxBytes: Int?
     public var fsEditMaxBytes: Int
+    public var fsChunkBytes: Int?
     public var fsSearchDefaultLimit: Int?
     public var notifyHeartbeatMs: Int?
     public var presenceReportIntervalMs: Int?
@@ -30,6 +31,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         pageMaxLimit: Int,
         itemContentMaxBytes: Int? = nil,
         fsEditMaxBytes: Int,
+        fsChunkBytes: Int? = nil,
         fsSearchDefaultLimit: Int? = nil,
         notifyHeartbeatMs: Int? = nil,
         presenceReportIntervalMs: Int? = nil,
@@ -44,6 +46,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         self.pageMaxLimit = pageMaxLimit
         self.itemContentMaxBytes = itemContentMaxBytes
         self.fsEditMaxBytes = fsEditMaxBytes
+        self.fsChunkBytes = fsChunkBytes
         self.fsSearchDefaultLimit = fsSearchDefaultLimit
         self.notifyHeartbeatMs = notifyHeartbeatMs
         self.presenceReportIntervalMs = presenceReportIntervalMs
@@ -60,6 +63,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         case pageMaxLimit = "page_max_limit"
         case itemContentMaxBytes = "item_content_max_bytes"
         case fsEditMaxBytes = "fs_edit_max_bytes"
+        case fsChunkBytes = "fs_chunk_bytes"
         case fsSearchDefaultLimit = "fs_search_default_limit"
         case notifyHeartbeatMs = "notify_heartbeat_ms"
         case presenceReportIntervalMs = "presence_report_interval_ms"
@@ -77,6 +81,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         self.pageMaxLimit = try c.decode(Int.self, forKey: .pageMaxLimit)
         self.itemContentMaxBytes = try c.decodeIfPresent(Int.self, forKey: .itemContentMaxBytes)
         self.fsEditMaxBytes = try c.decode(Int.self, forKey: .fsEditMaxBytes)
+        self.fsChunkBytes = try c.decodeIfPresent(Int.self, forKey: .fsChunkBytes)
         self.fsSearchDefaultLimit = try c.decodeIfPresent(Int.self, forKey: .fsSearchDefaultLimit)
         self.notifyHeartbeatMs = try c.decodeIfPresent(Int.self, forKey: .notifyHeartbeatMs)
         self.presenceReportIntervalMs = try c.decodeIfPresent(Int.self, forKey: .presenceReportIntervalMs)
@@ -99,8 +104,12 @@ public struct SharedConstants: Codable, Hashable, Sendable {
             if v <= 0 { throw schemaViolation("item_content_max_bytes must be more than 0", at: c.codingPath + [CodingKeys.itemContentMaxBytes]) }
             if v > 9007199254740991 { throw schemaViolation("item_content_max_bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.itemContentMaxBytes]) }
         }
-        if self.fsEditMaxBytes < -9007199254740991 { throw schemaViolation("fs_edit_max_bytes must be at least -9007199254740991", at: c.codingPath + [CodingKeys.fsEditMaxBytes]) }
+        if self.fsEditMaxBytes <= 0 { throw schemaViolation("fs_edit_max_bytes must be more than 0", at: c.codingPath + [CodingKeys.fsEditMaxBytes]) }
         if self.fsEditMaxBytes > 9007199254740991 { throw schemaViolation("fs_edit_max_bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.fsEditMaxBytes]) }
+        if let v = self.fsChunkBytes {
+            if v <= 0 { throw schemaViolation("fs_chunk_bytes must be more than 0", at: c.codingPath + [CodingKeys.fsChunkBytes]) }
+            if v > 9007199254740991 { throw schemaViolation("fs_chunk_bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.fsChunkBytes]) }
+        }
         if let v = self.fsSearchDefaultLimit {
             if v <= 0 { throw schemaViolation("fs_search_default_limit must be more than 0", at: c.codingPath + [CodingKeys.fsSearchDefaultLimit]) }
             if v > 9007199254740991 { throw schemaViolation("fs_search_default_limit must be at most 9007199254740991", at: c.codingPath + [CodingKeys.fsSearchDefaultLimit]) }
@@ -130,6 +139,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         try c.encode(self.pageMaxLimit, forKey: .pageMaxLimit)
         try c.encodeIfPresent(self.itemContentMaxBytes, forKey: .itemContentMaxBytes)
         try c.encode(self.fsEditMaxBytes, forKey: .fsEditMaxBytes)
+        try c.encodeIfPresent(self.fsChunkBytes, forKey: .fsChunkBytes)
         try c.encodeIfPresent(self.fsSearchDefaultLimit, forKey: .fsSearchDefaultLimit)
         try c.encodeIfPresent(self.notifyHeartbeatMs, forKey: .notifyHeartbeatMs)
         try c.encodeIfPresent(self.presenceReportIntervalMs, forKey: .presenceReportIntervalMs)

@@ -225,12 +225,99 @@ struct SessionFileDocumentTests {
         #expect(await h.server.calls[CoveOps.fsWrite.name]?.count == 1)
     }
 
+    @Test func busyUploadWithoutAdvertisedChunkSizeKeepsTheDraftForRetry() async throws {
+        let h = try await MenuHarness.connected()
+        var hello = try #require(h.domain.hello)
+        hello.constants.fsChunkBytes = nil
+        h.domain.apply(.connected(hello))
+        let file = try await open(h)
+        file.draft = String(repeating: "x", count: 1024 * 1024 + 1)
+        try await h.server.reject(
+            CoveOps.fsWriteChunk.name, with: CoveErrorData(name: "rate_limited", retryAfterS: 5))
+        await file.save()
+        #expect(file.failure == .rateLimited && file.editing && file.dirty && file.canSave)
+    }
+
+    @Test func largeHTMLAssemblesBeforeEditingAndStagesOneSave() async throws {
+        let h = try await MenuHarness.connected()
+        #expect(h.domain.constants.fsEditMaxBytes == 32 * 1024 * 1024)
+        let file = SessionFileDocument(session: h.detail, link: SessionFileLink(remotePath: "/work/prototype.html"))
+        let chunk = try #require(h.domain.constants.fsChunkBytes)
+        let html = String(repeating: "a", count: chunk - 1) + "🦦<script>run()</script>"
+        let bytes = Data(html.utf8)
+        for part in [bytes.prefix(chunk), bytes.dropFirst(chunk)] {
+            try await h.server.reply(
+                CoveOps.fsRead.name,
+                with: FsReadResult(
+                    contentBase64: part, totalBytes: bytes.count,
+                    version: old, binary: false, editable: true, eof: part.count < chunk))
+        }
+        try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: [], untrackedVersion: old))
+        await file.reload()
+        #expect(file.changes.mark(at: 1)?.kind == .added)
+        try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: [], untrackedVersion: current))
+        await file.refreshDiff()
+        #expect(file.changes.diffs.isEmpty)
+        #expect(file.editable && !file.hasMore && file.previewSource == html && file.readProgress == nil)
+        file.edit()
+        file.draft += "!"
+        for offset in [chunk, bytes.count + 1] {
+            try await h.server.reply(CoveOps.fsWriteChunk.name, with: FsWriteChunkResult(upload: "u", offset: offset))
+        }
+        try await expectWrite(h)
+        await file.save()
+        let calls = await h.server.calls
+        #expect(calls[CoveOps.fsRead.name]?.map { $0["offset"]?.intValue } == [0, chunk])
+        #expect(calls[CoveOps.fsWriteChunk.name]?.map { $0["offset"]?.intValue } == [0, chunk])
+        #expect(calls[CoveOps.fsWrite.name]?.count == 1)
+        #expect(calls[CoveOps.fsWrite.name]?.first?["upload"]?.stringValue == "u")
+        #expect(calls[CoveOps.fsWrite.name]?.first?["text"] == nil)
+        #expect(!file.editing && file.version == saved && file.previewSource == html + "!")
+    }
+
+    @Test func lowerNodeOrHubLimitStaysSourceOnlyEvenAfterEOF() async throws {
+        for node in [true, false] {
+            let h = try await MenuHarness.connected()
+            if !node {
+                var hello = try #require(h.domain.hello)
+                hello.constants.fsEditMaxBytes = 3
+                h.domain.apply(.connected(hello))
+            }
+            let file = SessionFileDocument(session: h.detail, link: link)
+            for part in ["abc", "d"] {
+                try await h.server.reply(
+                    CoveOps.fsRead.name,
+                    with: FsReadResult(
+                        contentBase64: Data(part.utf8), totalBytes: 4, version: old, binary: false, editable: false,
+                        fsEditMaxBytes: node ? 3 : nil, eof: part == "d"))
+            }
+            await file.reload()
+            #expect(file.paged && file.hasMore && file.loadedBytes == 3)
+            await file.readMore()
+            #expect(!file.hasMore && !file.editable && file.previewSource == nil && file.text?.lines == ["abcd"])
+        }
+    }
+
+    @Test func versionChangeDuringReadNeverPublishesAPartialDraft() async throws {
+        let h = try await MenuHarness.connected()
+        let file = SessionFileDocument(session: h.detail, link: link)
+        for version in [old, current] {
+            try await h.server.reply(
+                CoveOps.fsRead.name,
+                with: FsReadResult(
+                    contentBase64: Data([65]), totalBytes: 2,
+                    version: version, binary: false, editable: true, eof: version == current))
+        }
+        await file.reload()
+        #expect(file.failure == .open && !file.editable && file.text == nil && file.readProgress == nil)
+    }
+
     @Test func linkedLineStopsAfterTenPagesAndScrollingCanContinue() async throws {
         let h = try await MenuHarness.connected()
         let target = try #require(SessionFileLink(link: "/work/huge.log#L1000000", root: "/work"))
         let file = SessionFileDocument(session: h.detail, link: target)
         let page = FsReadResult(
-            contentBase64: Data("row\n".utf8), totalBytes: 8_000_000, version: old,
+            contentBase64: Data("row\n".utf8), totalBytes: h.domain.constants.fsEditMaxBytes + 1, version: old,
             binary: false, editable: false, eof: false)
         for _ in 0..<11 { try await h.server.reply(CoveOps.fsRead.name, with: page) }
         try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
@@ -251,7 +338,8 @@ struct SessionFileDocumentTests {
             try await h.server.reply(
                 CoveOps.fsRead.name,
                 with: FsReadResult(
-                    contentBase64: Data(part.utf8), totalBytes: 256, version: old, binary: false,
+                    contentBase64: Data(part.utf8), totalBytes: h.domain.constants.fsEditMaxBytes + 1, version: old,
+                    binary: false,
                     editable: false, eof: false))
         }
         try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
@@ -314,9 +402,7 @@ struct SessionFileDocumentTests {
         }
         try await h.server.reply(CoveOps.fsGitDiff.name, with: FsGitDiffResult(hunks: []))
         await file.reload()
-        #expect(file.hasMore && !file.editable)
-        await file.readMore()
-        await file.readMore()
+        #expect(!file.hasMore && !file.editable && file.previewSource == "a\r\n🦦b\n")
         #expect(!file.hasMore && file.text?.lines == ["a", "🦦b", ""])
         let calls = await h.server.calls
         #expect(calls[CoveOps.fsRead.name]?.compactMap { $0["offset"] } == [.number(0), .number(2), .number(5)])

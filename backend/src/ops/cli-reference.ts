@@ -36,6 +36,7 @@ export const OP_USAGE = {
   "fs/search": "To find files for an input mention.",
   "fs/list": "To populate a directory in the file panel.",
   "fs/read": "To inspect text or continue a chunked read.",
+  "fs/write_chunk": "To stage a large edit in order before saving it.",
   "fs/write": "To create text or save an edit against its known version.",
   "fs/trash": "When the owner removes a file or directory from the workspace.",
   "fs/download": "To retrieve the contents of a binary or large file.",

@@ -42,7 +42,8 @@ struct SessionTextChunk: Sendable {
 @Observable
 public final class SessionFileDocument {
     public enum Failure: Equatable, Sendable {
-        case open, download, missing, ambiguous, denied, save, readOnly, tooLarge, writeDenied, offline, exists
+        case open, download, missing, ambiguous, denied, save, rateLimited, readOnly, tooLarge, writeDenied, offline,
+            exists
 
         init(_ error: any Error, saving: Bool = false) {
             guard case CoveCallError.rpc(let rpc) = error else {
@@ -50,6 +51,7 @@ public final class SessionFileDocument {
                 return
             }
             switch rpc.name {
+            case CoveErrorName.rateLimited.rawValue where saving: self = .rateLimited
             case CoveErrorName.readOnlyPath.rawValue: self = .readOnly
             case CoveErrorName.fileTooLarge.rawValue: self = .tooLarge
             case CoveErrorName.fileExists.rawValue: self = .exists
@@ -82,6 +84,11 @@ public final class SessionFileDocument {
     private static let linkedPageLimit = 10
     private var original: String?
     public private(set) var loadedBytes = 0
+    public private(set) var readProgress: Double?
+    public private(set) var paged = false
+    public private(set) var previewSource: String?
+    private var nodeLimit: Int?
+    private var totalBytes = 0
     private var suffix = Data()
     private var generation = 0
     private var diskChanged = false
@@ -93,7 +100,14 @@ public final class SessionFileDocument {
 
     public var editable: Bool { original != nil && !hasMore }
     public var dirty: Bool { editing && draft != original }
-    private var limit: Int { session.domainModel.constants.fsEditMaxBytes }
+    private func editLimit(for node: Int?) -> Int {
+        min(node ?? .max, session.domainModel.constants.fsEditMaxBytes, SharedConstants.defaults.fsEditMaxBytes)
+    }
+    private var limit: Int { editLimit(for: nodeLimit) }
+    private static let defaultChunkBytes = SharedConstants.defaults.fsChunkBytes ?? 1024 * 1024
+    private var chunkSize: Int {
+        min(session.domainModel.constants.fsChunkBytes ?? Self.defaultChunkBytes, Self.defaultChunkBytes)
+    }
     public var tooLarge: Bool { editing && draft.utf8.count > limit }
     public var canSave: Bool {
         editing && session.filesOnline && !loading && !saving && !tooLarge && conflictVersion == nil
@@ -145,29 +159,46 @@ public final class SessionFileDocument {
     private func loadContent(_ request: Int, discardingConflict: Bool) async {
         loading = true
         failure = nil
-        defer { if generation == request { loading = false } }
+        defer {
+            if generation == request {
+                loading = false
+                readProgress = nil
+            }
+        }
         do {
             guard let page = try await loadFirstPage(request) else { return }
             guard generation == request, session.filesOnline, !Task.isCancelled else { return }
             if page.binary {
                 if version != page.version { invalidateDownload() }
                 binarySize = page.totalBytes
+                paged = false
+                previewSource = nil
                 text = nil
                 original = nil
                 hasMore = false
                 changes = FileChanges()
-            } else if page.version != version || text == nil || discardingConflict {
-                let chunk = try await SessionTextChunk.decode(
-                    page.contentBase64, eof: page.eof, editable: page.editable)
-                guard generation == request, session.filesOnline, !Task.isCancelled else { return }
-                binarySize = nil
-                invalidateDownload()
-                text = chunk.text
-                loadedBytes = page.contentBase64.count
-                suffix = chunk.suffix
-                hasMore = !page.eof
-                original = page.editable && page.eof && page.totalBytes <= limit ? chunk.source : nil
-                changes = FileChanges()
+            } else {
+                let large = page.totalBytes > editLimit(for: page.fsEditMaxBytes)
+                if page.version != version || text == nil || discardingConflict || paged != large
+                    || editable != (page.editable && !large)
+                {
+                    guard let bytes = try await content(page, paged: large, request: request) else { return }
+                    let chunk = try await SessionTextChunk.decode(
+                        bytes, eof: !large || page.eof, editable: page.editable && !large)
+                    guard generation == request, session.filesOnline, !Task.isCancelled else { return }
+                    binarySize = nil
+                    invalidateDownload()
+                    text = chunk.text
+                    totalBytes = page.totalBytes
+                    loadedBytes = bytes.count
+                    suffix = chunk.suffix
+                    paged = large
+                    hasMore = loadedBytes < totalBytes
+                    previewSource = large ? nil : chunk.source
+                    original = page.editable && !large ? chunk.source : nil
+                    changes = FileChanges()
+                }
+                nodeLimit = page.fsEditMaxBytes
             }
             version = page.version
             closeEditor()
@@ -175,6 +206,28 @@ public final class SessionFileDocument {
             if request == generation, session.filesOnline, !Task.isCancelled { failure = Failure(error) }
             return
         }
+    }
+
+    // Keep the last complete document (and any conflict draft) until every byte of one version has arrived.
+    private func content(_ first: FsReadResult, paged: Bool, request: Int) async throws -> Data? {
+        var bytes = first.contentBase64
+        guard bytes.count <= first.totalBytes, first.eof == (bytes.count == first.totalBytes),
+            first.eof || !bytes.isEmpty
+        else { throw FileTransferError.decodingFailed }
+        if paged || first.eof { return bytes }
+        bytes.reserveCapacity(first.totalBytes)
+        while bytes.count < first.totalBytes {
+            readProgress = Double(bytes.count) / Double(first.totalBytes)
+            let page = try await read(at: bytes.count)
+            guard generation == request, session.filesOnline, !Task.isCancelled else { return nil }
+            guard page.version == first.version, page.totalBytes == first.totalBytes, !page.binary,
+                page.editable == first.editable, !page.contentBase64.isEmpty,
+                page.contentBase64.count <= first.totalBytes - bytes.count,
+                page.eof == (bytes.count + page.contentBase64.count == first.totalBytes)
+            else { throw FileTransferError.decodingFailed }
+            bytes.append(page.contentBase64)
+        }
+        return bytes
     }
 
     private func loadFirstPage(_ request: Int) async throws -> FsReadResult? {
@@ -217,7 +270,8 @@ public final class SessionFileDocument {
 
     private func read(at offset: Int) async throws -> FsReadResult {
         try await session.client.call(
-            CoveOps.fsRead, .init(session: session.sessionID, path: link.path, offset: offset, length: limit))
+            CoveOps.fsRead,
+            .init(session: session.sessionID, path: link.path, offset: offset, length: min(chunkSize, limit)))
     }
 
     public func readMore() async {
@@ -225,7 +279,12 @@ public final class SessionFileDocument {
         let request = generation
         loading = true
         failure = nil
-        defer { if generation == request { loading = false } }
+        defer {
+            if generation == request {
+                loading = false
+                readProgress = nil
+            }
+        }
         do {
             let page = try await read(at: loadedBytes)
             guard request == generation, session.filesOnline, !Task.isCancelled else { return }
@@ -233,7 +292,10 @@ public final class SessionFileDocument {
                 await reload()
                 return
             }
-            guard page.eof || !page.contentBase64.isEmpty else { throw FileTransferError.decodingFailed }
+            guard !page.binary, page.totalBytes == totalBytes, !page.contentBase64.isEmpty,
+                page.contentBase64.count <= totalBytes - loadedBytes,
+                page.eof == (loadedBytes + page.contentBase64.count == totalBytes)
+            else { throw FileTransferError.decodingFailed }
             let chunk = try await SessionTextChunk.decode(
                 suffix + page.contentBase64, eof: page.eof, editable: original != nil)
             guard request == generation, session.filesOnline, !Task.isCancelled else { return }
@@ -276,12 +338,25 @@ public final class SessionFileDocument {
     }
 
     public func refreshDiff() async {
-        guard text != nil, !editing, session.filesOnline, !Task.isCancelled else { return }
+        guard text != nil, !paged, !editing, session.filesOnline, !Task.isCancelled else { return }
         let request = generation
         let result = try? await session.client.call(
             CoveOps.fsGitDiff, .init(session: session.sessionID, path: link.path))
         guard request == generation, !editing, !Task.isCancelled, session.filesOnline else { return }
-        if let result { changes = FileChanges(path: link.path, hunks: result.hunks) }
+        guard let result, let text, let version else { return }
+        let comparison = await Self.comparison(result, path: link.path, text: text, version: version)
+        guard request == generation, !editing, !Task.isCancelled, session.filesOnline else { return }
+        changes = comparison
+    }
+
+    @concurrent private static func comparison(
+        _ result: FsGitDiffResult, path: String, text: SessionFileText, version: String
+    ) async -> FileChanges {
+        guard result.untrackedVersion == version else { return FileChanges(path: path, hunks: result.hunks) }
+        let lines = text.lines.dropLast(text.lines.last == "" ? 1 : 0)
+        let hunk = FsGitDiffResult.Hunk(
+            oldStart: 0, oldLines: 0, newStart: 1, newLines: lines.count, lines: lines.map { "+" + $0 })
+        return FileChanges(path: path, hunks: [hunk])
     }
 
     public func save() async {
@@ -306,6 +381,29 @@ public final class SessionFileDocument {
         return "\(path.dropLast(name.count))\(name[..<dot]) \(word)\(suffix)\(name[dot...])"
     }
 
+    @concurrent private static func savedText(_ source: String) async -> SessionFileText { SessionFileText(source) }
+
+    private func stage(_ source: String, path: String) async throws -> String? {
+        let size = chunkSize
+        guard source.utf8.count > size else { return nil }
+        let data = Data(source.utf8)
+        var upload: String?
+        for offset in stride(from: 0, to: data.count, by: size) {
+            try Task.checkCancellation()
+            let end = min(offset + size, data.count)
+            let ack = try await session.client.call(
+                CoveOps.fsWriteChunk,
+                .init(
+                    session: session.sessionID, path: path, upload: upload,
+                    totalBytes: data.count, offset: offset, contentBase64: data[offset..<end]))
+            guard ack.offset == end, upload == nil || upload == ack.upload else {
+                throw FileTransferError.decodingFailed
+            }
+            upload = ack.upload
+        }
+        return upload
+    }
+
     private func write(base: String?, copyWord: String? = nil) async {
         guard editing, !saving, !loading, !tooLarge, session.filesOnline else { return }
         saving = true
@@ -316,16 +414,21 @@ public final class SessionFileDocument {
         while session.filesOnline && !Task.isCancelled {
             let path = copyWord.map { Self.copyPath(link.path, word: $0, number: number) } ?? link.path
             do {
+                let upload = try await stage(source, path: path)
+                try Task.checkCancellation()
                 let result = try await session.client.call(
                     CoveOps.fsWrite,
                     .init(
                         requestID: UUIDv7.generate(), session: session.sessionID, path: path,
-                        text: source, baseVersion: base))
+                        text: upload == nil ? source : nil, upload: upload, baseVersion: base))
                 generation += 1
                 if path != link.path { link = SessionFileLink(remotePath: path) }
                 invalidateDownload()
                 version = result.version
-                text = SessionFileText(source)
+                text = await Self.savedText(source)
+                previewSource = source
+                loadedBytes = source.utf8.count
+                totalBytes = loadedBytes
                 original = source
                 changes = FileChanges()
                 closeEditor()

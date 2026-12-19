@@ -64,7 +64,7 @@
     },
     "errors": {
       "host_unreachable": "Can't save while the device is unreachable",
-      "file_too_large": "The file exceeds the 1 MB save limit",
+      "file_too_large": "This file is too large to save",
       "read_only_path": "Can't save in a read-only location",
       "path_denied": "You don't have permission to save here",
       "file_exists": "A file with the same name already exists",
@@ -1180,7 +1180,7 @@
     },
     "errors": {
       "host_unreachable": "无法连接设备，文件未保存",
-      "file_too_large": "文件超过 1 MB，无法保存",
+      "file_too_large": "文件过大，无法保存",
       "read_only_path": "这个位置只读，无法保存文件",
       "path_denied": "没有访问权限，无法保存文件",
       "file_exists": "同名文件已存在，无法保存副本",

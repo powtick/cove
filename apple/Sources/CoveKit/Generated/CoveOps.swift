@@ -100,9 +100,11 @@ public enum CoveOps {
     public static let fsSearch = CoveMethod<FsSearchParams, FsSearchResult>(name: "_cove/fs/search")
     /// One directory of the file panel.
     public static let fsList = CoveMethod<FsListParams, FsListResult>(name: "_cove/fs/list")
-    /// Reads a file in chunks. Files over 1 MiB are view-only; a NUL byte in the first 8 KB means binary (use `fs/download`).
+    /// Reads a file in chunks. Text over the reported fs_edit_max_bytes (32 MiB) is view-only; a NUL byte in the first 8 KB means binary (use `fs/download`).
     public static let fsRead = CoveMethod<FsReadParams, FsReadResult>(name: "_cove/fs/read")
-    /// Writes a text file. `base_version: null` creates it. Paths outside the home directory are read-only.
+    /// Stages consecutive UTF-8 bytes for one save. Omit upload at offset zero. Only fs/write can publish a complete upload.
+    public static let fsWriteChunk = CoveMethod<FsWriteChunkParams, FsWriteChunkResult>(name: "_cove/fs/write_chunk")
+    /// Writes a text file from exactly one of text or a completed upload. `base_version: null` creates it. Paths outside the home directory are read-only.
     public static let fsWrite = CoveMethod<FsWriteParams, FsWriteResult>(name: "_cove/fs/write")
     /// Moves a file or directory to the trash.
     public static let fsTrash = CoveMethod<FsTrashParams, Empty>(name: "_cove/fs/trash")
@@ -310,7 +312,7 @@ extension CoveErrorName {
 
 extension SharedConstants {
     /// Used until `_cove/hello` gives the hub's.
-    public static let defaults = SharedConstants(resourceWarnPercent: 70, resourceCriticalPercent: 90, attachmentMaxBytes: 524288000, maxAttachmentsPerMessage: 10, photoMaxLongEdgePx: 2048, pageDefaultLimit: 50, pageMaxLimit: 200, itemContentMaxBytes: 8388608, fsEditMaxBytes: 1048576, fsSearchDefaultLimit: 20, notifyHeartbeatMs: 30000, presenceReportIntervalMs: 30000, pushEscalateMs: 180000)
+    public static let defaults = SharedConstants(resourceWarnPercent: 70, resourceCriticalPercent: 90, attachmentMaxBytes: 524288000, maxAttachmentsPerMessage: 10, photoMaxLongEdgePx: 2048, pageDefaultLimit: 50, pageMaxLimit: 200, itemContentMaxBytes: 8388608, fsEditMaxBytes: 33554432, fsChunkBytes: 1048576, fsSearchDefaultLimit: 20, notifyHeartbeatMs: 30000, presenceReportIntervalMs: 30000, pushEscalateMs: 180000)
 }
 
 /// New worktrees' names: the new-worktree form offers one word of each list joined by `-`, and picks again on request.

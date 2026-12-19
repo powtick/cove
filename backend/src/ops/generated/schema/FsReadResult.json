@@ -25,6 +25,12 @@
     "editable": {
       "type": "boolean"
     },
+    "fs_edit_max_bytes": {
+      "description": "This node’s limit for whole-file previews and edits.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
+    },
     "eof": {
       "type": "boolean"
     }

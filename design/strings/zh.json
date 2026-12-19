@@ -62,7 +62,7 @@
   },
   "errors": {
     "host_unreachable": "无法连接设备，文件未保存",
-    "file_too_large": "文件超过 1 MB，无法保存",
+    "file_too_large": "文件过大，无法保存",
     "read_only_path": "这个位置只读，无法保存文件",
     "path_denied": "没有访问权限，无法保存文件",
     "file_exists": "同名文件已存在，无法保存副本",

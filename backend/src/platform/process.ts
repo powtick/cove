@@ -20,6 +20,8 @@ export interface CommandOptions {
   readonly cwd?: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly timeoutMs?: number;
+  /** Stop the command when either pipe exceeds this many bytes. */
+  readonly maxOutputBytes?: number;
 }
 
 export interface CommandResult {
@@ -29,14 +31,34 @@ export interface CommandResult {
   /** True when the executable could not be found or spawned. */
   readonly notFound?: boolean;
   readonly timedOut?: boolean;
+  readonly outputExceeded?: boolean;
 }
 
 export interface CommandRunner {
   exec(program: string, args: readonly string[], options?: CommandOptions): Promise<CommandResult>;
 }
 
-function readStreamText(stream: ReadableStream<Uint8Array> | number | undefined): Promise<string> {
-  return stream instanceof ReadableStream ? new Response(stream).text() : Promise.resolve("");
+async function readStreamText(stream: ReadableStream<Uint8Array> | number | undefined, limit: number | undefined, stop: () => void): Promise<string> {
+  if (!(stream instanceof ReadableStream)) return "";
+  if (limit === undefined) return new Response(stream).text();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return Buffer.concat(chunks, size).toString("utf8");
+      size += value.byteLength;
+      if (size > limit) {
+        stop();
+        await reader.cancel();
+        return "";
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 function errorCodeOf(error: unknown): string {
@@ -69,9 +91,14 @@ async function execCommand(program: string, args: readonly string[], options?: C
           proc.kill("SIGKILL");
         }, options.timeoutMs)
       : undefined;
+  let outputExceeded = false;
+  const stop = () => {
+    if (!outputExceeded) proc.kill("SIGKILL");
+    outputExceeded = true;
+  };
   try {
-    const [stdout, stderr, exitCode] = await Promise.all([readStreamText(proc.stdout), readStreamText(proc.stderr), proc.exited]);
-    return { exitCode, stdout, stderr, ...(timedOut ? { timedOut } : {}) };
+    const [stdout, stderr, exitCode] = await Promise.all([readStreamText(proc.stdout, options?.maxOutputBytes, stop), readStreamText(proc.stderr, options?.maxOutputBytes, stop), proc.exited]);
+    return { exitCode, stdout, stderr, ...(timedOut ? { timedOut } : {}), ...(outputExceeded ? { outputExceeded } : {}) };
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }

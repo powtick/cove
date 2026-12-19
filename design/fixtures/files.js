@@ -11,7 +11,7 @@ import { branchKey, groupKey } from "./attention.js";
 /** @typedef {import("./attention.js").Session} Session */
 
 /** Files over this many bytes are view-only; the same as the backend's `FS_EDIT_MAX_BYTES` (desktop/test/files.test.ts). */
-export const FS_EDIT_MAX_BYTES = 1024 * 1024;
+export const FS_EDIT_MAX_BYTES = 32 * 1024 * 1024;
 
 /** How many hits `@` lists; the same as the backend's `FS_SEARCH_DEFAULT_LIMIT`. */
 export const FS_SEARCH_LIMIT = 20;
@@ -298,7 +298,7 @@ export function read(disk, path) {
 }
 
 /** Check the draft in bytes before offering to save it on exit. @param {string[]} text */
-export const exceedsEditLimit = (text) => sizeOf({ text }) > FS_EDIT_MAX_BYTES;
+export const exceedsEditLimit = (text, limit = FS_EDIT_MAX_BYTES, crlf = false) => sizeOf({ text }) + (crlf ? Math.max(text.length - 1, 0) : 0) > limit;
 
 /**
  * `fs/write`: the whole file, against the version it was read at (`null`: a new file).
@@ -306,9 +306,10 @@ export const exceedsEditLimit = (text) => sizeOf({ text }) > FS_EDIT_MAX_BYTES;
  * @param {string} path
  * @param {string[]} text
  * @param {string | null} base
+ * @param {number} [limit]
  * @returns {{ disk: Disk, version: string } | { error: "file_changed", version: string } | { error: "file_exists" | "file_too_large" | "read_only_path" | "path_denied" }}
  */
-export function write(disk, path, text, base) {
+export function write(disk, path, text, base, limit) {
   if (isDenied(disk, path)) return { error: "path_denied" };
   if (!within(path, disk.home)) return { error: "read_only_path" };
   const node = disk.files[path];
@@ -317,7 +318,7 @@ export function write(disk, path, text, base) {
     const now = node.binary ? null : versionOf(node.text ?? []);
     if (now !== base) return { error: "file_changed", version: now ?? "" };
   }
-  if (exceedsEditLimit(text)) return { error: "file_too_large" };
+  if (exceedsEditLimit(text, limit)) return { error: "file_too_large" };
   const files = { ...disk.files, [path]: { text } };
   const dirs = new Set(disk.dirs);
   for (let d = parentOf(path); d && !dirs.has(d); d = parentOf(d)) dirs.add(d);

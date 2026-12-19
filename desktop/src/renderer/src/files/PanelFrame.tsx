@@ -63,6 +63,17 @@ export function PanelBar({ docked, enlarged, loose = false, children }: { docked
   );
 }
 
+/** A multi-part read keeps the current tree or file in place until the entire version is ready. */
+export function ReadProgress({ percent }: { percent: number | null | undefined }) {
+  const t = useT();
+  if (percent == null) return null;
+  return (
+    <span role="progressbar" aria-label={t("files.title")} aria-valuenow={percent} className="shrink-0 font-mono text-caption text-text2">
+      {percent}%
+    </span>
+  );
+}
+
 /** What a compact bar lets go of: the file's icon, an attachment's word. */
 export function Decoration({ children }: { children: ReactNode }) {
   return use(CompactBar) ? null : children;

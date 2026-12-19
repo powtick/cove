@@ -7,6 +7,7 @@
 import { posix } from "node:path";
 import { NodeBrowseResultSchema } from "../../ops/fs.js";
 import { OPS, type OpParams, type OpResult } from "../../ops/index.js";
+import { FS_CHUNK_BYTES, FS_LEGACY_EDIT_MAX_BYTES } from "../../shared/constants.js";
 import { workspacesAtPaths } from "../db/repos/workspaces.js";
 import { type Outcome, ok } from "../outcome.js";
 import type { Caller, CallRequest, Handled, HandlerDeps, NodeDeps } from "./context.js";
@@ -38,8 +39,17 @@ export function fsList(deps: NodeDeps, device: string, params: OpParams<"fs/list
 }
 
 /** `_cove/fs/read` (`audit: false`). */
-export function fsRead(deps: NodeDeps, device: string, params: OpParams<"fs/read">): Promise<Outcome<Handled<OpResult<"fs/read">>>> {
-  return forwardToNode(deps, { device, op: "fs/read", result: OPS["fs/read"].result, params });
+export async function fsRead(deps: NodeDeps, device: string, params: OpParams<"fs/read">): Promise<Outcome<Handled<OpResult<"fs/read">>>> {
+  // Even a client requesting the entire edit limit must get a reply that fits a single frame.
+  const read = params.length && params.length > FS_CHUNK_BYTES ? { ...params, length: FS_CHUNK_BYTES } : params;
+  const out = await forwardToNode(deps, { device, op: "fs/read", result: OPS["fs/read"].result, params: read });
+  if (!out.ok) return out;
+  const result = out.value.result;
+  return ok({ result: { ...result, fs_edit_max_bytes: result.fs_edit_max_bytes ?? FS_LEGACY_EDIT_MAX_BYTES } });
+}
+
+export function fsWriteChunk(deps: NodeDeps, device: string, params: OpParams<"fs/write_chunk">): Promise<Outcome<Handled<OpResult<"fs/write_chunk">>>> {
+  return forwardToNode(deps, { device, op: "fs/write_chunk", result: OPS["fs/write_chunk"].result, params });
 }
 
 /**

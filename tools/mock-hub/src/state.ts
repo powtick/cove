@@ -148,6 +148,7 @@ export interface MockRequestRecord {
 }
 
 export interface MockFsEntry {
+  editLimit?: number;
   /** A directory and its checkouts survive removal from a device's registry. */
   projects?: Map<string, MockWorkspace>;
   /** Local and remote refs of a Git directory, including branches without a checkout. */
@@ -197,6 +198,7 @@ export interface MockState {
   downloads: Map<string, MockDownload>;
   requests: Map<string, MockRequestRecord>;
   fs: Map<string, MockFsEntry>;
+  fsUploads: Map<string, { session: string; path: string; chunks: Buffer[]; total: number; offset: number }>;
   fsWatches: Map<string, { watch: string; conn: string; session: string; path: string }>;
   audit: { id: string; at: string; actor: CoveActor; op: string; session?: string; target?: string; outcome: "ok" | "error"; error?: string; request_id?: string }[];
   topicLog: TopicLog;

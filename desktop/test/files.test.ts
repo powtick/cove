@@ -92,10 +92,10 @@ describe("the sample disk", () => {
     expect(list(disk, "/Users/mira/.ssh")).toEqual({ error: "path_denied" });
   });
 
-  test("what can be changed: text in the home up to 1 MB", () => {
+  test("what can be changed: text in the home up to 32 MiB", () => {
     const disk = mini();
     expect(text(disk, `${fix}/src/retry.ts`).editable).toBe(true);
-    expect(text(disk, `${fix}/bun.lock`).editable).toBe(false);
+    expect(text(disk, `${fix}/bun.lock`).editable).toBe(true);
     expect(text(disk, "/etc/hosts").editable).toBe(false);
     const png = read(disk, `${fix}/docs/backoff.png`);
     expect("binary" in png && png.binary?.mime).toBe("image/png");

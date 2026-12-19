@@ -9,7 +9,7 @@ import { MiddleText } from "../ui/MiddleText";
 import { Presence } from "../ui/Presence";
 import { setEnlarged } from "./enlarge";
 import { OpenActions } from "./OpenActions";
-import { Decoration, EnlargeButton, PanelBar } from "./PanelFrame";
+import { Decoration, EnlargeButton, PanelBar, ReadProgress } from "./PanelFrame";
 import type { FileProblem } from "./panels";
 import { closeFile, closePanel, handOffFailed, isDirty, leave, type Opened, overwriteFile, reloadFile, saveCopy, saveFile, setView, stageFile, useFiles } from "./store";
 import { GIT_TONE } from "./Tree";
@@ -27,7 +27,7 @@ export function FileAlert({ problem }: { problem: FileProblem }) {
 
 /*
  * One file (files.md §2, second level): ‹ back to the tree, its name (middle-truncated) and git's letter, a lock when it
- * can only be read (outside the home, over 1 MB), docked “Enlarge Preview” (files.md §1), × at the end; × holds a dot
+ * can only be read (outside the home, over the edit limit), docked “Enlarge Preview” (files.md §1), × at the end; × holds a dot
  * while there are unsaved changes (as a macOS document window) and turns back into × under the pointer. A save refused
  * because the file changed elsewhere puts one line under the bar with three ways out. A file with a rendered view
  * (Markdown, a table, JSON, an SVG) has “Source” in the bar to switch to its text and back (files.md §7), and every file
@@ -37,6 +37,7 @@ export function FileView({ session, file, docked, enlarged, offline }: { session
   const t = useT();
   const id = session.id;
   const disk = useFiles((s) => s.disks[session.machine]);
+  const reading = useFiles((s) => s.panels[id]?.reading);
   const mark = useFiles((s) => s.panels[id]?.remote?.marks?.[file.path]);
   const git = disk ? gitStatus(disk, file.path)[file.path] : mark;
   const dirty = isDirty(file);
@@ -65,6 +66,7 @@ export function FileView({ session, file, docked, enlarged, offline }: { session
           </span>
         )}
         <span className="flex-1" />
+        <ReadProgress percent={reading} />
         {hasPreview(file, kind) && <IconButton icon={CodeXml} label={t("files.source")} pressed={mode === "source"} onClick={() => setView(id, { mode: mode === "source" ? "preview" : "source" })} />}
         <span className="contents" inert={offline}>
           <OpenActions target={target} onFailed={(failed) => handOffFailed(id, file.path, failed)} />

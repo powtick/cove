@@ -62,7 +62,7 @@
   },
   "errors": {
     "host_unreachable": "Can't save while the device is unreachable",
-    "file_too_large": "The file exceeds the 1 MB save limit",
+    "file_too_large": "This file is too large to save",
     "read_only_path": "Can't save in a read-only location",
     "path_denied": "You don't have permission to save here",
     "file_exists": "A file with the same name already exists",

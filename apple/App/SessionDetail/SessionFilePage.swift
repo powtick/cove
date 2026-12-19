@@ -42,7 +42,7 @@ struct SessionFilePage: View {
     }
     /// A rendered view needs the whole text: a file read in pages shows its source.
     private var rendered: Bool {
-        file.text != nil && !file.hasMore && [.markdown, .csv, .tsv, .json, .html, .mermaid, .svg].contains(kind.view)
+        file.previewSource != nil && [.markdown, .csv, .tsv, .json, .html, .mermaid, .svg].contains(kind.view)
     }
     private var sourceShown: Bool { !rendered || (showSource ?? (file.link.line != nil)) }
     private var language: String? { pickedLanguage ?? kind.language }
@@ -51,6 +51,10 @@ struct SessionFilePage: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let progress = file.readProgress {
+                ProgressView(value: progress).progressViewStyle(.linear).accessibilityLabel(
+                    Text(verbatim: file.link.name))
+            }
             if file.tooLarge {
                 failureLine(.tooLarge)
             } else if let failure = file.failure {
@@ -61,9 +65,9 @@ struct SessionFilePage: View {
             } else if let content = file.text {
                 if sourceShown {
                     SessionFilePreview(file: file, text: content, language: language)
-                } else {
+                } else if let source = file.previewSource {
                     FileRenderedContent(
-                        text: content.lines.joined(separator: "\n"), kind: kind, anchor: file.link.anchor,
+                        text: source, kind: kind, anchor: file.link.anchor,
                         onLink: { link in
                             Task { if let target = await file.session.replyFile(link, base: folder) { next = target } }
                         },
@@ -288,7 +292,8 @@ extension SessionFileDocument.Failure {
         case .missing: "File not found"
         case .ambiguous: "Couldn't open the file: several files match this path"
         case .save: "Couldn't save the file"
-        case .tooLarge: "Files over 1 MB can't be saved"
+        case .rateLimited: "Couldn’t save the file. Try again later."
+        case .tooLarge: "This file is too large to save"
         case .writeDenied: "You don't have permission to save this file"
         case .readOnly: "This location is read-only. The file wasn't saved"
         case .offline: "The device is offline. The file wasn't saved"

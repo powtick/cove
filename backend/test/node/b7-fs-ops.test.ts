@@ -2,7 +2,7 @@
 // - Secret directories and symlinks pointing to them return `path_denied` across every `fs/*` op.
 // - Writes and trash outside home directory return `read_only_path`; reads outside home return `editable: false`.
 // - Concurrent writes with the same `base_version` yield one winner and one `file_changed { current_version }`.
-// - Files over 1 MiB return `editable: false` on `fs/read` (with chunked paging) and `file_too_large` on `fs/write`.
+// - Files over 32 MiB return `editable: false` on `fs/read` (with chunked paging) and `file_too_large` on `fs/write`.
 // - Binary files (NUL byte in first 8 KiB) return `binary: true`, `editable: false`, and upload via `PUT /node/blobs/{download}`.
 // - `fs/trash` moves into macOS `~/.Trash` or Linux FreeDesktop `~/.local/share/Trash` (with `.trashinfo`), without following safe symlinks.
 // - `fs/watch` / `fs/unwatch` coalesces events within 500ms on a fake clock, skips denied paths, and emits `fs_changed` over `ControlLink`.
@@ -24,7 +24,7 @@ import { createBunCommandRunner } from "../../src/platform/process.js";
 import type { WsConnection } from "../../src/platform/socket.js";
 import type { RawSystemSnapshot, SystemStatsReader } from "../../src/platform/system.js";
 import type { FsWatchFactory } from "../../src/platform/watch.js";
-import { FS_EDIT_MAX_BYTES, FS_WATCH_COALESCE_MS } from "../../src/shared/constants.js";
+import { FS_CHUNK_BYTES, FS_DIFF_MAX_BYTES, FS_EDIT_MAX_BYTES, FS_WATCH_COALESCE_MS, FS_WRITE_IDLE_MS, FS_WRITE_MAX_SLOTS, SECOND_MS } from "../../src/shared/constants.js";
 import { createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, flushMicrotasks } from "./helpers.js";
 import { FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
@@ -126,7 +126,110 @@ describe("B7 acceptance: path policy, read-only boundary, concurrent writes, lar
     expect(await ops.trash({ session: "s1", path: outsideFile })).toMatchObject({ ok: false, error: { name: "read_only_path" } });
   });
 
-  test("handles concurrent fs/write (`file_changed`), mode preservation, >1MiB `editable: false`, and binary `fs/download` blob upload", async () => {
+  test("32 MiB is editable and one extra UTF-8 byte is rejected", async () => {
+    const homeDir = makeTempDir("cove-b7-limit-");
+    const clock = new FakeClock();
+    const ops = new FsOps({
+      policy: new PathPolicy({ homeDir, nodeDir: join(homeDir, ".cove", "node"), platform: "macos" }),
+      runner: createBunCommandRunner(),
+      clock,
+      scheduler: new FakeScheduler(clock),
+      generateId: () => "upload",
+      resolveSessionCwd: () => homeDir,
+      onFsChanged: () => undefined,
+    });
+    const target = { session: "s", path: join(homeDir, "prototype.html") };
+    const size = 32 * 1024 * 1024;
+    const text = "é".repeat(size / 2);
+    const version = sha256Hex(text);
+    expect(await ops.write({ ...target, request_id: "w", base_version: null, text })).toEqual({ ok: true, result: { version } });
+    expect(await ops.read({ ...target, offset: size - 2, length: 2 })).toMatchObject({
+      ok: true,
+      result: { total_bytes: size, editable: true, eof: true, content_base64: "w6k=", version },
+    });
+    expect(await ops.write({ ...target, request_id: "w2", base_version: version, text: text + "!" })).toMatchObject({ ok: false, error: { name: "file_too_large" } });
+    expect(statSync(target.path).size).toBe(size);
+  });
+
+  test("restarting a save replaces only that session's upload for that path, even at capacity", async () => {
+    const homeDir = makeTempDir("cove-b7-restart-");
+    const clock = new FakeClock();
+    const scheduler = new FakeScheduler(clock);
+    let serial = 0;
+    const ops = new FsOps({
+      policy: new PathPolicy({ homeDir, nodeDir: join(homeDir, ".cove", "node"), platform: "macos" }),
+      runner: createBunCommandRunner(),
+      clock,
+      scheduler,
+      generateId: () => "u" + ++serial,
+      resolveSessionCwd: () => homeDir,
+      onFsChanged: () => undefined,
+    });
+    const start = { session: "s", path: join(homeDir, "page.html"), total_bytes: 2, offset: 0, content_base64: "YQ==" };
+    expect(await ops.writeChunk(start)).toMatchObject({ result: { upload: "u1" } });
+    await scheduler.advanceBy(SECOND_MS);
+    expect(await ops.writeChunk({ ...start, session: "other" })).toMatchObject({ result: { upload: "u2" } });
+    for (let i = 2; i < FS_WRITE_MAX_SLOTS; i++) {
+      expect(await ops.writeChunk({ ...start, path: start.path + i })).toMatchObject({ ok: true });
+    }
+    await scheduler.advanceBy(SECOND_MS + 1);
+    const busy = { ...start, path: start.path + "new" };
+    expect(await ops.writeChunk(busy)).toMatchObject({ error: { name: "rate_limited", retryable: true, retry_after_s: FS_WRITE_IDLE_MS / SECOND_MS - 2 } });
+    const upload = "u" + (FS_WRITE_MAX_SLOTS + 1);
+    expect(await ops.writeChunk({ ...start, content_base64: "Yg==" })).toMatchObject({ result: { upload } });
+    expect(await ops.writeChunk(busy)).toMatchObject({ error: { name: "rate_limited", retry_after_s: FS_WRITE_IDLE_MS / SECOND_MS - 1 } });
+    const end = { ...start, offset: 1 };
+    expect(await ops.writeChunk({ ...end, upload: "u1" })).toMatchObject({ error: { name: "invalid_params" } });
+    expect(await ops.writeChunk({ ...end, upload: "u2", session: "other" })).toMatchObject({ ok: true });
+    expect(await ops.writeChunk({ ...end, upload })).toMatchObject({ ok: true });
+    expect(await ops.write({ session: start.session, path: start.path, request_id: "retry", base_version: null, upload })).toMatchObject({ ok: true });
+    expect(readFileSync(start.path, "utf8")).toBe("ba");
+    expect(await ops.writeChunk(busy)).toMatchObject({ ok: true });
+    ops.stop();
+  });
+
+  test("32 MiB of escaped source travels in order, scoped to its path and session, with no partial writes", async () => {
+    const homeDir = makeTempDir("cove-b7-stage-");
+    const clock = new FakeClock();
+    const scheduler = new FakeScheduler(clock);
+    const ops = new FsOps({
+      policy: new PathPolicy({ homeDir, nodeDir: join(homeDir, ".cove", "node"), platform: "macos" }),
+      runner: createBunCommandRunner(),
+      clock,
+      scheduler,
+      generateId: () => "upload",
+      resolveSessionCwd: () => homeDir,
+      onFsChanged: () => undefined,
+    });
+    const target = { session: "s", path: join(homeDir, "prototype.html") };
+    const save = { ...target, request_id: "w", base_version: null, upload: "upload" };
+    const invalid = { ok: false, error: { name: "invalid_params" } };
+    const start = { ...target, total_bytes: 2, content_base64: "YQ==", offset: 0 };
+    expect(await ops.writeChunk({ ...start, total_bytes: FS_EDIT_MAX_BYTES + 1 })).toMatchObject({ ok: false, error: { name: "file_too_large" } });
+    expect(await ops.writeChunk(start)).toMatchObject({ ok: true });
+    const next = { ...start, offset: 1, upload: "upload" };
+    expect(await ops.writeChunk({ ...next, session: "other" })).toMatchObject(invalid);
+    expect(await ops.writeChunk({ ...next, path: target.path + ".txt" })).toMatchObject(invalid);
+    expect(await ops.writeChunk({ ...next, offset: 0 })).toMatchObject(invalid);
+    expect(await ops.write(save)).toMatchObject(invalid);
+    await scheduler.advanceBy(FS_WRITE_IDLE_MS);
+    expect(await ops.writeChunk(next)).toMatchObject(invalid);
+    expect(await ops.writeChunk({ ...start, total_bytes: 1, content_base64: "/w==" })).toMatchObject({ ok: true });
+    expect(await ops.write(save)).toMatchObject(invalid);
+    const chunk = Buffer.alloc(FS_CHUNK_BYTES, 9).toString("base64");
+    for (let offset = 0; offset < FS_EDIT_MAX_BYTES; offset += FS_CHUNK_BYTES) {
+      const result = await ops.writeChunk({ ...target, ...(offset ? { upload: "upload" } : {}), total_bytes: FS_EDIT_MAX_BYTES, offset, content_base64: chunk });
+      expect(result).toEqual({ ok: true, result: { upload: "upload", offset: offset + FS_CHUNK_BYTES } });
+      await scheduler.advanceBy(FS_WRITE_IDLE_MS / 2);
+    }
+    expect(existsSync(target.path)).toBe(false);
+    expect(await ops.write({ ...save, text: "wrong" })).toMatchObject(invalid);
+    expect(await ops.write(save)).toMatchObject({ ok: true });
+    expect(readFileSync(target.path).equals(Buffer.alloc(FS_EDIT_MAX_BYTES, 9))).toBe(true);
+    expect(await ops.write(save)).toMatchObject(invalid);
+  });
+
+  test("handles concurrent fs/write (`file_changed`), mode preservation, >32MiB `editable: false`, and binary `fs/download` blob upload", async () => {
     const homeDir = makeTempDir("cove-b7-rw-");
     const nodeDir = join(homeDir, ".cove", "node");
     mkdirSync(nodeDir, { recursive: true });
@@ -202,7 +305,7 @@ describe("B7 acceptance: path policy, read-only boundary, concurrent writes, lar
     expect(await ops.write({ request_id: "w-3", session: "s1", path: createdPath, text: "# Hi\n", base_version: null })).toMatchObject({ ok: true });
     expect(await ops.write({ request_id: "w-4", session: "s1", path: createdPath, text: "# Again\n", base_version: null })).toMatchObject({ ok: false, error: { name: "file_exists" } });
 
-    // 3. Large file (> 1 MiB): `editable: false`, chunked reads paginate cleanly, write returns `file_too_large`.
+    // 3. Large file (> 32 MiB): `editable: false`, chunked reads paginate cleanly, write returns `file_too_large`.
     const chunk1 = await ops.read({ session: "s1", path: largeFile, offset: 0, length: 4096 });
     expect(chunk1.ok).toBe(true);
     if (chunk1.ok) {
@@ -394,6 +497,16 @@ describe("B7 git integration (`fs/list`, `fs/git_status`, `fs/git_diff`) and wat
       expect(hunks).toEqual([{ old_start: 0, old_lines: 0, new_start: 1, new_lines: 2, lines: ["+brand new", "+two lines"] }]);
     }
 
+    // The untracked version reuses the whole file the client just read, even at the exact limit.
+    const prototype = { session: "s-repo", path: join(repoDir, "prototype.html") };
+    const source = Buffer.alloc(FS_EDIT_MAX_BYTES, 9);
+    writeFileSync(prototype.path, source);
+    expect(await ops.gitDiff(prototype)).toEqual({ ok: true, result: { hunks: [], untracked_version: sha256Hex(source) } });
+    writeFileSync(join(repoDir, "README.md"), "x".repeat(FS_DIFF_MAX_BYTES + 1));
+    expect(await ops.gitDiff({ session: "s-repo", path: join(repoDir, "README.md") })).toEqual({ ok: true, result: { hunks: [] } });
+    // An escaped tracked diff must still fit the transport.
+    writeFileSync(join(repoDir, "README.md"), "\t".repeat(FS_DIFF_MAX_BYTES / 2));
+    expect(await ops.gitDiff({ session: "s-repo", path: join(repoDir, "README.md") })).toEqual({ ok: true, result: { hunks: [] } });
     const plainFile = join(plainDir, "x.txt");
     writeFileSync(plainFile, "hi", "utf8");
     expect(await ops.gitDiff({ session: "s-plain", path: plainFile })).toMatchObject({ ok: false, error: { name: "not_a_repo" } });

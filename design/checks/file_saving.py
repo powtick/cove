@@ -120,7 +120,11 @@ async def offline(browser, base):
 async def oversize(browser, base):
     async with session(browser, base) as p:
         version = await editor(p)
-        # More than 1 MiB in UTF-8, well under a million characters.
+        # A device reporting a smaller limit. The draft exceeds it in bytes only.
+        await p.evaluate("""async () => {
+            const {setFile} = await import('/src/files/panels.ts');
+            setFile("s01", {limit: 1024 ** 2});
+        }""")
         line = "界" * 512 + "\n"
         await change(p, line * (1024**2 // len(line.encode()) + 1))
         dialog = await discard_dialog(p)
@@ -131,7 +135,7 @@ async def oversize(browser, base):
         await settled(p)
         assert await writes(p) == [(FILE, version)]
         error = p.locator(f"{PANEL} header + * [role=alert]")
-        assert await error.all_text_contents() == ["文件超过 1 MB，无法保存"]
+        assert await error.all_text_contents() == ["文件过大，无法保存"]
         assert not await p.locator("[data-confirm]").count() and await p.locator("[data-dirty]").count()
         dialog = await discard_dialog(p)
         await p.keyboard.press("Escape")

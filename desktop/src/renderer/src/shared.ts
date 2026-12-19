@@ -56,6 +56,7 @@ export {
   diskOf,
   type Entry,
   exceedsEditLimit,
+  FS_EDIT_MAX_BYTES,
   gitStatus,
   type Hunk,
   hunkHeader,

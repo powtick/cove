@@ -5,8 +5,8 @@ import type { JsonValue } from "@agent-bridge/protocol";
 
 import { OPS } from "../../ops/index.js";
 import type { CommandRunner } from "../../platform/process.js";
-import { readAllFromHandle } from "../../platform/safe-fs.js";
-import { FS_EDIT_MAX_BYTES } from "../../shared/constants.js";
+import { hashFileHandle, readSliceFromHandle } from "../../platform/safe-fs.js";
+import { FS_BINARY_SNIFF_BYTES, FS_CHUNK_BYTES, FS_DIFF_MAX_BYTES, FS_EDIT_MAX_BYTES } from "../../shared/constants.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import { buildUntrackedFileHunks, type GitMark, isBinaryContent, type ParsedGitStatusItem, parseGitStatusPorcelainZ, parseUnifiedDiffHunks } from "./git-diff-parse.js";
 import { type PathPolicy, resolveCanonicalPath } from "./policy.js";
@@ -100,8 +100,11 @@ async function diffUntrackedFile(rawPath: string, policy: PathPolicy) {
   if (!opened.ok) return [];
   try {
     if (opened.stat.size > FS_EDIT_MAX_BYTES) return [];
-    const raw = await readAllFromHandle(opened.handle, FS_EDIT_MAX_BYTES);
-    if (isBinaryContent(raw)) return [];
+    const head = await readSliceFromHandle(opened.handle, 0, Math.min(opened.stat.size, FS_BINARY_SNIFF_BYTES));
+    if (isBinaryContent(head)) return [];
+    // An untracked file is entirely new. Its reader already has all these lines.
+    if (opened.stat.size > FS_CHUNK_BYTES) return await hashFileHandle(opened.handle);
+    const raw = opened.stat.size <= head.length ? head : await readSliceFromHandle(opened.handle, 0, opened.stat.size);
     return buildUntrackedFileHunks(Buffer.from(raw).toString("utf8"));
   } finally {
     await opened.handle.close().catch(() => undefined);
@@ -132,19 +135,26 @@ export async function handleFsGitDiff(rawParams: JsonValue, deps: FsGitDeps): Pr
 
   const headCheck = await deps.runner.exec("git", ["-C", repoRoot, "rev-parse", "--verify", "HEAD"], { timeoutMs: 5000 });
   const baseRef = headCheck.exitCode === 0 ? "HEAD" : EMPTY_GIT_TREE_SHA;
-  const diffRun = await deps.runner.exec("git", ["-C", repoRoot, "diff", baseRef, "--unified=3", "--no-color", "--", relPath], { timeoutMs: 10_000 });
+  const diffRun = await deps.runner.exec("git", ["-C", repoRoot, "diff", baseRef, "--unified=3", "--no-color", "--", relPath], { timeoutMs: 10_000, maxOutputBytes: FS_DIFF_MAX_BYTES });
+  if (diffRun.outputExceeded) return { ok: true, result: { hunks: [] } };
   if (diffRun.exitCode !== 0) {
     return { ok: false, error: { name: "not_a_repo", retryable: false, message: diffRun.stderr.trim() || "git diff failed" } };
   }
 
+  // Never send a comparison that would disconnect the file page. Check the raw size before
+  // splitting a large diff and the JSON size after escaping, including added line prefixes.
+  if (Buffer.byteLength(diffRun.stdout) > FS_DIFF_MAX_BYTES) return { ok: true, result: { hunks: [] } };
   let hunks = parseUnifiedDiffHunks(diffRun.stdout);
   if (hunks.length === 0) {
     const statusRun = await deps.runner.exec("git", ["-C", repoRoot, "status", "--porcelain=v1", "-z", "--", relPath], { timeoutMs: 5000 });
     if (statusRun.exitCode === 0 && statusRun.stdout.startsWith("?? ")) {
-      hunks = await diffUntrackedFile(checked.realPath, deps.policy);
+      const untracked = await diffUntrackedFile(checked.realPath, deps.policy);
+      if (typeof untracked === "string") return { ok: true, result: { hunks: [], untracked_version: untracked } };
+      hunks = untracked;
     }
   }
 
+  if (Buffer.byteLength(JSON.stringify(hunks)) > FS_DIFF_MAX_BYTES) return { ok: true, result: { hunks: [] } };
   return {
     ok: true,
     result: {

@@ -55,8 +55,9 @@ The operations below are registered in the `ops/` table, with a `_cove/` prefix 
 | Operation | What it does |
 |---|---|
 | `fs/list` | Lists a directory, paginated (cursor per page plus a per-page limit); each item carries name, type, size, modification time and git status |
-| `fs/read` | Chunked read (offset plus length), returning this chunk's content, the total file size, the version, and whether it is text or binary |
-| `fs/write` | Writes the whole file back with the version read; the version is empty when writing a new file |
+| `fs/read` | Chunked read (offset plus length), returning this chunk's content, the total file size, the version, `binary`, `editable` and the node's `fs_edit_max_bytes` |
+| `fs/write_chunk` | Stages ordered bytes for a single session and path in node memory |
+| `fs/write` | Commits one text string or completed upload against the version read. A null version creates a file |
 | `fs/trash` | Moves the file to the trash |
 | `fs/download` | Opens a one-time download address for binaries and large files (via the hub's HTTP, resumable) |
 | `fs/watch`, `fs/unwatch` | Starts or stops watching an open directory or file |
@@ -67,7 +68,7 @@ The operations below are registered in the `ops/` table, with a `_cove/` prefix 
   - always absolute paths on the node.
   - every request the node receives re-resolves the real path and checks section 2's scope, not trusting client-side judgement.
 - **Versions and conflicts**:
-  - the version is the sha256 of the file content. Editable files are at most 1 MB, so hashing is cheap; comparing only modification times is unreliable.
+  - the version is the SHA-256 of the file content. Each chunk must match the first version and total size. The node caches the 128 most recently used digests by device, inode, size and nanosecond modification and change times. Each read checks these fields on the verified descriptor before and after reading and returns `conflict` if they changed mid-read. A save always streams a fresh hash for its version check. Successful writes clear the cache.
   - if the version does not match on write, it returns `file_changed` along with the current on-disk version. The client offers three choices:
     - **Reload**: abandon one's own changes and read the new content from disk;
     - **Overwrite anyway**: write again carrying the new version;
@@ -81,7 +82,9 @@ The operations below are registered in the `ops/` table, with a `_cove/` prefix 
   - binaries always go through `fs/download`; content is not put in operation messages.
 - **Download relay**: the node uploads in chunks from a verified file descriptor, and the hub stages it outside the backup directory. A complete read that arrives before the first chunk can be relayed in real time; after it lands on disk, Range resume is supported. Download numbers expire and become void. Staging has concurrency slots and a per-file size limit, proactively reclaims on expiry, and the hub clears leftovers on restart.
 - **Desktop download** has the main process pop up the system save dialog. The renderer passes only the download number, domain, suggested file name and size. The main process fetches the file using that domain's credential over the pinned-public-key connection, streams it to a temporary file next to the target, and renames it only if the length matches.
-- **Large files**: anything over 1 MB is view-only and read in chunks; forcing a write returns `file_too_large`. The phone positions at the line from a reply link, stops once found, and automatically reads up to 10 pages (including the first). Beyond that it keeps reading as the user scrolls.
+- **File size and progress**. Both clients take the lower of the hub hello and node `fs/read` limits (`fs_edit_max_bytes`, 32 MiB). The hub reports 1 MiB for a node that gives no limit. Reads show progress by bytes and assemble the whole version before rendering or enabling edits. Text over the limit stays view-only, paged source. A write over the limit returns `file_too_large`. For an untracked file larger than one chunk, `fs/git_diff` returns `untracked_version`. The clients mark every saved line as new only if their version matches. The node stops `git diff` as soon as output exceeds 12 MiB. A tracked comparison exceeding 12 MiB in raw or JSON-escaped form omits its hunks to keep the connection open.
+- **Large saves**. A 32 MiB string plus JSON escaping exceeds the 32 MiB WebSocket limit and the client's 16 MiB frame limit. Reads and large saves use at most `fs_chunk_bytes` (1 MiB raw) per call. Base64 keeps each chunk near 1.34 MiB on both links and through a relay, with a separate timeout per call. Small edits go directly as text. Larger edits stage ordered bytes via `fs/write_chunk`. The node keeps only chunks received, with four upload slots and two minutes of idle time per slot. A restart from offset zero without an upload ID replaces the previous upload for that session and path, even at capacity. Other requests for a full set of slots receive `rate_limited` with `retry_after_s` until the earliest expiry. Only a complete UTF-8 upload for the same session and path can be consumed by `fs/write`. That single operation checks the path and base version, replaces atomically and owns the save receipt. A lost staging acknowledgement leaves the file untouched.
+- **Paged source**. The phone positions at the line from a reply link, stops once found, and automatically reads up to 10 pages (including the first). Beyond that it keeps reading as the user scrolls.
 - **Watching**:
   - only directories and files open in a client are watched; the whole repository is not watched recursively.
   - when several clients open the same place, the hub merges it into one subscription. Each connection has its own watch number and can only cancel its own watches on that connection. The watch on the node is removed only when the last subscription leaves. Disconnects and archiving clear the corresponding subscriptions.

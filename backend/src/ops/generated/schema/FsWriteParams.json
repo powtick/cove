@@ -21,6 +21,10 @@
     "text": {
       "type": "string"
     },
+    "upload": {
+      "type": "string",
+      "minLength": 1
+    },
     "base_version": {
       "anyOf": [
         {
@@ -37,7 +41,6 @@
     "request_id",
     "session",
     "path",
-    "text",
     "base_version"
   ]
 }

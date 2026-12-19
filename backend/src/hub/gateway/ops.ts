@@ -14,7 +14,7 @@ import { type Caller, type CallRequest, type Effects, type Handled, jsonObject, 
 import { deviceGet, deviceList, deviceRename } from "../handlers/devices.js";
 import { doctorRun } from "../handlers/doctor.js";
 import { backupRun, domainGet, domainRename, domainUpdateSettings } from "../handlers/domain.js";
-import { fsBrowse, fsGitDiff, fsGitStatus, fsList, fsRead, fsTrash, fsWrite, repoAdd } from "../handlers/fs.js";
+import { fsBrowse, fsGitDiff, fsGitStatus, fsList, fsRead, fsTrash, fsWrite, fsWriteChunk, repoAdd } from "../handlers/fs.js";
 import type { FsDownloadRegistry } from "../handlers/fs-downloads.js";
 import type { FsWatchCaller, FsWatchHub } from "../handlers/fs-watch.js";
 import { nodeCreateJoin, nodeRemove } from "../handlers/nodes.js";
@@ -162,6 +162,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("fs/search", OPS["fs/search"].params, (c, p) => onSessionDevice(c, (device) => fsSearch(c.deps, device, p))),
   entry("fs/list", OPS["fs/list"].params, (c, p) => onSessionDevice(c, (device) => fsList(c.deps, device, p))),
   entry("fs/read", OPS["fs/read"].params, (c, p) => onSessionDevice(c, (device) => fsRead(c.deps, device, p))),
+  entry("fs/write_chunk", OPS["fs/write_chunk"].params, (c, p) => onSessionDevice(c, (device) => fsWriteChunk(c.deps, device, p))),
   entry("fs/write", OPS["fs/write"].params, (c, p) => onSessionDevice(c, (device) => fsWrite(c.deps, device, p, c.request))),
   entry("fs/trash", OPS["fs/trash"].params, (c, p) => onSessionDevice(c, (device) => fsTrash(c.deps, device, p))),
   entry("fs/download", OPS["fs/download"].params, (c, p) => onSessionDevice(c, (device) => c.deps.fsDownloads.prepare(device, c.caller, p))),
