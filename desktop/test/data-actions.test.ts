@@ -206,7 +206,7 @@ describe("D2b session write actions", () => {
     const rwPrev = await h.run(previewRewind(h.runtime, key, betaTurnId));
     expect(rwPrev.files).toContain("restore");
     expect(rwPrev.returns_text).toBe("turn beta");
-    await h.run(confirmRewind(h.runtime, key, rwPrev.token, "restore", { ids: h.ids, feed: h.feed }));
+    await h.run(confirmRewind(h.runtime, key, rwPrev, "restore", { ids: h.ids, feed: h.feed }));
     expect(h.view()?.transcript.turns).toHaveLength(count - 1);
     expect(h.view()?.transcript.turns.at(-1)?.text).toBe("turn alpha");
   });

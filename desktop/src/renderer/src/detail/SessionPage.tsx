@@ -339,7 +339,7 @@ function PreviewBar({ preview, session, transcript }: { preview: Preview; sessio
   const [files, setFiles] = useState(true);
   const rewind = preview.kind === "rewind";
   const restorable = rewind && (preview.hub ? Array.isArray(preview.hub.files) && preview.hub.files.includes("restore") : canRestoreFiles(session.agent));
-  const after = preview.hub?.turns ? preview.hub.turns.length : transcript.turns.length - 1 - preview.turn;
+  const after = rewind && preview.hub ? preview.hub.turns.length : transcript.turns.length - 1 - preview.turn;
   const text = !rewind
     ? t("history.forkStop")
     : restorable

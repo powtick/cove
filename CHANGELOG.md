@@ -14,6 +14,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - Install a signed Windows x64 node from Add Node on desktop or iPhone. Choose Windows, run the command in PowerShell and enter the join code. Update All now upgrades Windows nodes while agent sessions keep running.
 
+### Fixed
+
+- Rewinding a conversation on desktop, iPhone or iPad keeps earlier pages and the composer visible while the chat refreshes.
+
 ## [0.1.12] - 2026-12-20
 
 ### Added

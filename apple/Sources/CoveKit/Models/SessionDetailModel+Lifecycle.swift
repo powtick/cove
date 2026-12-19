@@ -212,7 +212,9 @@ extension SessionDetailModel {
 
     /// Confirms the active rewind preview (`session/rewind { token }`), files as `rewindRestoresFiles` says.
     public func confirmRewind() async {
-        guard case .rewind(_, let token, _, let canRestoreFiles, let returnsText) = activePreview else { return }
+        guard case .rewind(_, let token, let affected, let canRestoreFiles, let returnsText) = activePreview else {
+            return
+        }
         failure = nil
         do {
             let params = SessionRewindParams(
@@ -221,12 +223,14 @@ extension SessionDetailModel {
                 files: canRestoreFiles && rewindRestoresFiles ? .restore : .keep,
                 idempotencyKey: UUIDv7.generate()
             )
-            let _: JSONValue = try await client.callABP(.sessionRewind(params))
+            let epoch = currentEpoch
+            let removed = Set(affected)
+            try await client.confirmRewind(params, epoch: epoch, removed: removed)
+            if currentEpoch == epoch { turns.removeAll { removed.contains($0.id) } }
             activePreview = nil
             if let returnsText, !returnsText.isEmpty, draftText.isEmpty {
                 draftText = returnsText
             }
-            await refreshFromClient()
         } catch {
             failure = SessionFailure(action: .rewind, error: error, machine: header.deviceName)
         }

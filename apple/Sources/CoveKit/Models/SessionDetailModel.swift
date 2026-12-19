@@ -221,7 +221,7 @@ public final class SessionDetailModel: AttachmentComposer {
     }
 
     /// Subscribes to the session snapshot and live event stream.
-    public func subscribe(tailTurns: Int = 20) async {
+    public func subscribe(tailTurns: Int = SharedConstants.sessionTailTurns) async {
         guard !hasSubscribed, !isSubscribing else { return }
         isSubscribing = true
         failure = nil
@@ -463,13 +463,12 @@ public final class SessionDetailModel: AttachmentComposer {
             await refreshFromClient()
 
         case .resync(let sid, _, let after) where sid == sessionID:
-            let params = SubscribeParams(
-                session: sessionID,
-                after: after,
-                tailTurns: 20
-            )
-            _ = try? await client.callABP(.sessionSubscribe(params)) as SubscribeResult
-            await refreshFromClient()
+            do {
+                // The snapshot's sessionChanged (or replay's synced) publishes the result once.
+                try await client.resyncDetail(sessionID: sid, after: after)
+            } catch {
+                await finishSubscription(.failure(error))
+            }
 
         default:
             break

@@ -259,18 +259,19 @@ export async function previewRewind(runtime: HubDataRuntime, sessionKey: string,
   return expectSchema(RewindPreviewSchema, raw, "session/rewind");
 }
 
-/** Step 2 of `session/rewind`: confirms the rewind token and refreshes the active feed if provided. */
+/** Step 2 of `session/rewind`: hide the removed turns on success. Only reset can request the new epoch. */
 export async function confirmRewind(
   runtime: HubDataRuntime,
   sessionKey: string,
-  token: string,
+  preview: Pick<RewindPreview, "token" | "turns">,
   files: "restore" | "keep",
   options: { ids?: IdGenerator; idempotencyKey?: string; feed?: SessionFeed | null } = {},
 ): Promise<void> {
-  const { id, link } = readyLinkFor(runtime, sessionKey);
+  const { hubId, id, link } = readyLinkFor(runtime, sessionKey);
+  const epoch = link.engine?.session(id)?.cursor.epoch;
   const key = options.idempotencyKey ?? (options.ids ?? DEFAULT_IDS).next();
-  await link.command({ method: "session/rewind", params: { session: id, token, files, idempotency_key: key } });
-  options.feed?.resubscribe();
+  await link.command({ method: "session/rewind", params: { session: id, token: preview.token, files, idempotency_key: key } });
+  if (epoch !== undefined) options.feed?.confirmedRewind(hubId, id, epoch, preview.turns);
 }
 
 /** Step 1 of `session/fork`: previews forking from `atTurnId`. */

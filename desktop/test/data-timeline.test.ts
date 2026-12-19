@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Item, SessionSnapshot } from "@agent-bridge/protocol";
 import { memoryBackend } from "../src/renderer/src/data/cache";
-import { SessionFeed } from "../src/renderer/src/data/feed";
+import { afterRewind, SessionFeed } from "../src/renderer/src/data/feed";
 import { startHubData } from "../src/renderer/src/data/hub";
 import { sections } from "../src/renderer/src/data/process";
 import { historyActions, timelineOf } from "../src/renderer/src/data/timeline";
@@ -67,6 +67,16 @@ function withTurn(snap: SessionSnapshot, bodies: Item["body"][], running = false
 }
 
 const lastTurn = (snap: SessionSnapshot) => timelineOf(snap, ctx).transcript.turns.at(-1);
+
+test("rewind removes all items in the preview and preserves the retained message keys", async () => {
+  const kept = await base();
+  const full = withTurn(kept, [{ type: "agent_message", text: "withdrawn reply" }]);
+  const visible = afterRewind(full, new Set(["turn-extra"]));
+  expect(timelineOf(visible, ctx).transcript.turns).toEqual(timelineOf(kept, ctx).transcript.turns);
+  expect(visible.items).toEqual(kept.items);
+  expect(full.turns).toHaveLength(kept.turns.length + 1);
+  expect(visible.turns[0]).toBe(full.turns[0]);
+});
 
 describe("the goal above the composer (components §7)", () => {
   test.each([{}, { status: "active" }, { status: "paused" }])("shows a goal with %j", async (fields) => {

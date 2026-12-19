@@ -311,6 +311,8 @@ extension CoveErrorName {
 }
 
 extension SharedConstants {
+    public static let sessionTailTurns = 20
+    public static let sessionTailMax = 1000
     /// Used until `_cove/hello` gives the hub's.
     public static let defaults = SharedConstants(resourceWarnPercent: 70, resourceCriticalPercent: 90, attachmentMaxBytes: 524288000, maxAttachmentsPerMessage: 10, photoMaxLongEdgePx: 2048, pageDefaultLimit: 50, pageMaxLimit: 200, itemContentMaxBytes: 8388608, fsEditMaxBytes: 33554432, fsChunkBytes: 1048576, fsSearchDefaultLimit: 20, notifyHeartbeatMs: 30000, presenceReportIntervalMs: 30000, pushEscalateMs: 180000)
 }

@@ -5,7 +5,7 @@
 
 import type { ClientOutput } from "@agent-bridge/client";
 import { type Cursor, type SessionSnapshot, type SessionStatus, type TerminalInfo, TerminalInfoSchema, type TerminalState } from "@agent-bridge/protocol";
-import type { ServiceSwitchReceipt, TerminalDisplay } from "@cove/backend/ops";
+import { SESSION_TAIL_MAX, SESSION_TAIL_TURNS, type ServiceSwitchReceipt, type TerminalDisplay } from "@cove/backend/ops";
 import { retainMissing } from "@design/fixtures/background.js";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { runDetached } from "../../../shared/detached";
@@ -16,7 +16,7 @@ import { readSwitches } from "./switches";
 import { scoped } from "./view";
 
 /** How many turns a subscription starts with; older ones come a page at a time. */
-export const TAIL_TURNS = 20;
+export const TAIL_TURNS = SESSION_TAIL_TURNS;
 const RECENT_SESSIONS = 8;
 
 /**
@@ -56,11 +56,34 @@ export interface FeedHost {
   onDropped(listener: (hubId: string) => void): () => void;
 }
 
+interface Rewind {
+  readonly epoch: number;
+  readonly loaded: number;
+  readonly removed: ReadonlySet<string>;
+}
+
+interface SavedSession {
+  readonly snapshot: SessionSnapshot;
+  readonly rewind?: Rewind;
+}
+
+/** Leave the engine's replay base intact while the hub prepares the new epoch. */
+export function afterRewind(snapshot: SessionSnapshot, removed: ReadonlySet<string>): SessionSnapshot {
+  return {
+    ...snapshot,
+    turns: snapshot.turns.filter((turn) => !removed.has(turn.id)),
+    items: snapshot.items.filter((item) => !removed.has(item.turn)),
+    interactions: snapshot.interactions.filter((interaction) => !removed.has(interaction.turn)),
+    ...(snapshot.folds ? { folds: snapshot.folds.filter((fold) => !removed.has(fold.turn)) } : {}),
+  };
+}
+
 export class SessionFeed {
   readonly store: StoreApi<FeedState> = createStore<FeedState>()(() => EMPTY_FEED);
   readonly #host: FeedHost;
   /** Only closed pages. The cursor always travels with its snapshot and all browsed turns. */
-  readonly #recent = new Map<string, Map<string, SessionSnapshot>>();
+  readonly #recent = new Map<string, Map<string, SavedSession>>();
+  #rewind: Rewind | undefined;
   /** Whether the page wants the terminal too. */
   #terminal = false;
   /** Bumped on every subscribe and close: answers to an older one are dropped. */
@@ -122,7 +145,9 @@ export class SessionFeed {
     this.close();
     this.#terminal = terminal;
     const recent = this.#recent.get(hubId);
-    const snapshot = recent?.get(id);
+    const saved = recent?.get(id);
+    this.#rewind = saved?.rewind;
+    const snapshot = saved?.snapshot;
     recent?.delete(id);
     this.store.setState({ ...EMPTY_FEED, open: { hubId, id }, snapshot, phase: this.#ready(hubId) ? "loading" : "away" });
     this.#resume();
@@ -134,7 +159,22 @@ export class SessionFeed {
     this.#subscribe(snapshot?.cursor);
   }
 
-  /** Re-subscribes for a fresh snapshot (e.g. after a rewind advances the session epoch). */
+  /** A late confirmation belongs to the original page and epoch, even if another chat is open now. */
+  confirmedRewind(hubId: string, id: string, epoch: number, turns: readonly string[]): void {
+    const state = this.store.getState();
+    const active = state.open?.hubId === hubId && state.open.id === id;
+    const recent = this.#recent.get(hubId);
+    const snapshot = active ? state.snapshot : recent?.get(id)?.snapshot;
+    if (!snapshot || epoch !== snapshot.cursor.epoch) return;
+    const rewind = { epoch, loaded: snapshot.turns.length, removed: new Set(turns) };
+    const visible = afterRewind(snapshot, rewind.removed);
+    if (active) {
+      this.#rewind = rewind;
+      this.#set({ snapshot: visible });
+    } else recent?.set(id, { snapshot: visible, rewind });
+  }
+
+  /** Re-subscribes for a fresh snapshot. */
   resubscribe(): void {
     if (this.store.getState().open) this.#subscribe(undefined);
   }
@@ -147,12 +187,13 @@ export class SessionFeed {
   #close(remember: boolean): void {
     const { open, snapshot } = this.store.getState();
     if (remember && open && snapshot) {
-      const recent = this.#recent.get(open.hubId) ?? new Map<string, SessionSnapshot>();
-      recent.set(open.id, snapshot);
+      const recent = this.#recent.get(open.hubId) ?? new Map<string, SavedSession>();
+      recent.set(open.id, { snapshot, ...(this.#rewind && { rewind: this.#rewind }) });
       const oldest = recent.keys().next().value;
       if (recent.size > RECENT_SESSIONS && oldest !== undefined) recent.delete(oldest);
       this.#recent.set(open.hubId, recent);
     }
+    this.#rewind = undefined;
     this.#generation += 1;
     this.#forgetTerminal();
     this.#want = undefined;
@@ -201,7 +242,7 @@ export class SessionFeed {
         if (output.session === open.id) this.#read();
         return;
       case "resync":
-        if (output.session === open.id) this.#subscribe(output.after);
+        if (output.session === open.id) this.#subscribe(output.after, output.reason === "rewound");
         return;
       case "terminal":
         return this.#screen(output.channel, output.bytes);
@@ -321,14 +362,16 @@ export class SessionFeed {
   }
 
   /** Subscribes to the open session: from `after` when the engine still has it, else for a new snapshot. */
-  #subscribe(after: Cursor | undefined): void {
-    const open = this.store.getState().open;
+  #subscribe(after: Cursor | undefined, rewound = false): void {
+    const { open, snapshot, phase } = this.store.getState();
     const link = open ? this.#ready(open.hubId) : undefined;
     if (!open || !link) return;
     this.#switchHistory();
     const generation = ++this.#generation;
-    const params = { session: open.id, tail_turns: TAIL_TURNS, ...(after ? { after } : {}), ...(this.#terminal ? { terminal: true } : {}) };
-    this.#set({ older: false, phase: "loading" });
+    // A resume can also cross a rewind that happened while the client was away.
+    const tail = Math.min(SESSION_TAIL_MAX, Math.max(TAIL_TURNS, this.#rewind?.loaded ?? 0, snapshot?.turns.length ?? 0));
+    const params = { session: open.id, tail_turns: tail, ...(after ? { after } : {}), ...(this.#terminal ? { terminal: true } : {}) };
+    this.#set({ older: false, phase: rewound && snapshot ? phase : "loading" });
     link.command({ method: "session/subscribe", params }).then(
       (result) => {
         if (generation !== this.#generation) return;
@@ -402,8 +445,10 @@ export class SessionFeed {
     const engine = link?.engine;
     // A replay response precedes the missed events. Publish them together at session/synced.
     if (!link || !engine?.isSessionSynced(open.id)) return;
-    const snapshot = engine.session(open.id);
-    if (!snapshot) return;
+    const raw = engine.session(open.id);
+    if (!raw) return;
+    if (this.#rewind?.epoch !== raw.cursor.epoch) this.#rewind = undefined;
+    const snapshot = this.#rewind ? afterRewind(raw, this.#rewind.removed) : raw;
     const streams: Record<string, string> = {};
     for (const item of snapshot.items) {
       const text = engine.streamText(open.id, item.id)?.text;

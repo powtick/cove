@@ -69,11 +69,50 @@ extension DomainClient {
     ) {
         if let live = sessionSnapshot(for: sessionID) {
             return (
-                snapshot: live, status: sessionStatus(for: sessionID), streamed: streamedItemTexts(for: sessionID),
+                snapshot: visibleHistory(live), status: sessionStatus(for: sessionID),
+                streamed: streamedItemTexts(for: sessionID),
                 synced: isSessionSynced(sessionID)
             )
         }
-        return (snapshot: closedDetailSnapshot(for: sessionID), status: nil, streamed: [:], synced: false)
+        return (
+            snapshot: closedDetailSnapshot(for: sessionID).map(visibleHistory), status: nil, streamed: [:],
+            synced: false
+        )
+    }
+
+    /// Confirm can arrive on either side of reset. Keep the engine's cursor and full window intact
+    /// for reconnect and resubscription, hiding only the removed turns of that epoch in the meantime.
+    func confirmRewind(_ params: SessionRewindParams, epoch: Int, removed: Set<String>) async throws {
+        let _: JSONValue = try await callABP(.sessionRewind(params))
+        let snapshot = sessionSnapshot(for: params.session) ?? closedDetailSnapshot(for: params.session)
+        if snapshot?.cursor.epoch == epoch {
+            confirmedRewinds[params.session] = (epoch, removed)
+        }
+    }
+
+    private func visibleHistory(_ snapshot: SessionSnapshot) -> SessionSnapshot {
+        let id = snapshot.session.id
+        guard let rewind = confirmedRewinds[id] else { return snapshot }
+        guard snapshot.cursor.epoch == rewind.epoch else {
+            confirmedRewinds[id] = nil
+            return snapshot
+        }
+        var visible = snapshot
+        visible.turns.removeAll { rewind.removed.contains($0.id) }
+        visible.items.removeAll { rewind.removed.contains($0.turn) }
+        visible.interactions.removeAll { rewind.removed.contains($0.turn) }
+        visible.folds?.removeAll { rewind.removed.contains($0.turn) }
+        return visible
+    }
+
+    private func snapshotTail(_ count: Int) -> Int {
+        min(SharedConstants.sessionTailMax, max(SharedConstants.sessionTailTurns, count))
+    }
+
+    func resyncDetail(sessionID: String, after: Cursor?) async throws {
+        let loaded = sessionSnapshot(for: sessionID)?.turns.count ?? 0
+        let params = SubscribeParams(session: sessionID, after: after, tailTurns: snapshotTail(loaded))
+        let _: SubscribeResult = try await callABP(.sessionSubscribe(params))
     }
 
     private func closedDetailSnapshot(for sessionID: String) -> SessionSnapshot? {
@@ -116,8 +155,10 @@ extension DomainClient {
         while detail.attemptsLeft > 0 {
             detail.attemptsLeft -= 1
             detailOwners[sessionID] = detail
+            let saved = sessionSnapshot(for: sessionID)
             let params = SubscribeParams(
-                session: sessionID, after: sessionCursor(for: sessionID), tailTurns: detail.tailTurns)
+                session: sessionID, after: saved?.cursor,
+                tailTurns: snapshotTail(max(detail.tailTurns, saved?.turns.count ?? 0)))
             let reply: Result<SubscribeResult, any Error>
             do {
                 reply = .success(try await callABP(.sessionSubscribe(params)))
@@ -163,7 +204,9 @@ extension DomainClient {
         if let live = sessionSnapshot(for: sessionID) {
             closedDetailSnapshots.removeAll { $0.session.id == sessionID }
             closedDetailSnapshots.append(live)
-            if closedDetailSnapshots.count > Self.closedDetailLimit { closedDetailSnapshots.removeFirst() }
+            if closedDetailSnapshots.count > Self.closedDetailLimit {
+                confirmedRewinds[closedDetailSnapshots.removeFirst().session.id] = nil
+            }
         }
         let closing = Task<Void, Never> {
             try? await callABPVoid(.sessionUnsubscribe(SessionUnsubscribeParams(session: sessionID)))

@@ -4,6 +4,7 @@ import { confirmForkOnHub, confirmRewindOnHub, previewForkOnHub, previewRewindOn
 import { live } from "../data/live";
 import { outgoingTranscript, useOutgoing } from "../data/outbox";
 import { useSessionLaunch, useSummaryError, type useTimeline } from "../data/page";
+import type { ForkPreview, RewindPreview } from "../data/session-actions";
 import { unscoped } from "../data/view";
 import {
   asSent,
@@ -31,21 +32,8 @@ import { type Picked, putBack } from "./drafts";
  * and forks, and the preview a rewind or a fork shows before it is confirmed.
  */
 
-/** Hub-provided preview payload for two-step rewind / fork. */
-export interface HubHistoryPreview {
-  readonly token: string;
-  readonly turns?: readonly string[];
-  readonly files?: readonly ("restore" | "keep")[] | "shared" | "copied" | "unknown";
-  readonly returnsText?: string;
-}
-
 /** A rewind or a fork waiting for its confirmation: the conversation marks the turns after `turn`. */
-export interface Preview {
-  id: string;
-  turn: number;
-  kind: "rewind" | "fork";
-  hub?: HubHistoryPreview;
-}
+export type Preview = { id: string; turn: number } & ({ kind: "rewind"; hub?: RewindPreview } | { kind: "fork"; hub?: ForkPreview });
 
 interface ExtrasState {
   sent: Record<string, Turn[]>;
@@ -114,7 +102,7 @@ function startHubPreview(id: string, turn: number, kind: "rewind" | "fork", turn
       "session.rewind_preview",
       previewRewindOnHub(id, toTurn).then((res) => {
         if (!res) return;
-        setPreview({ id, turn, kind, hub: { token: res.token, turns: res.turns, files: res.files, ...(res.returns_text ? { returnsText: res.returns_text } : {}) } });
+        setPreview({ id, turn, kind, hub: res });
       }),
     );
     return;
@@ -124,17 +112,18 @@ function startHubPreview(id: string, turn: number, kind: "rewind" | "fork", turn
   runDetached(
     "session.fork_preview",
     previewForkOnHub(id, atTurn).then((res) => {
-      if (res) setPreview({ id, turn, kind, hub: { token: res.token, files: res.files } });
+      if (res) setPreview({ id, turn, kind, hub: res });
     }),
   );
 }
 
-function runHubConfirm(p: Preview & { hub: HubHistoryPreview }, files: "restore" | "keep" | undefined): void {
+function runHubConfirm(p: Preview, files: "restore" | "keep" | undefined): void {
+  if (!p.hub) return;
   if (p.kind === "rewind") {
     runDetached(
       "session.rewind",
-      confirmRewindOnHub(p.id, p.hub.token, files ?? "keep").then((ok) => {
-        if (ok && p.hub.returnsText) putBack(p.id, p.hub.returnsText);
+      confirmRewindOnHub(p.id, p.hub, files ?? "keep").then((ok) => {
+        if (ok && p.hub?.returns_text) putBack(p.id, p.hub.returns_text);
       }),
     );
     return;
@@ -245,7 +234,7 @@ export const useExtras = create<ExtrasState>()((set, get) => ({
     if (!p) return;
     if (live && unscoped(p.id) && p.hub) {
       set({ preview: null });
-      return runHubConfirm({ ...p, hub: p.hub }, files);
+      return runHubConfirm(p, files);
     }
     const main = useStore.getState();
     const session = main.snap.sessions.find((x) => x.id === p.id);

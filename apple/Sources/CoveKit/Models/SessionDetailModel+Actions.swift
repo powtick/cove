@@ -16,7 +16,7 @@ extension SessionDetailModel {
     // MARK: History & Full Content
 
     /// Loads one older page of turns via `session/history`.
-    public func loadOlderHistory(turns limit: Int = 20) async {
+    public func loadOlderHistory(turns limit: Int = SharedConstants.sessionTailTurns) async {
         guard hasMoreBefore, let before = beforeCursor, !isLoadingHistory else { return }
         historyFailed = false
         isLoadingHistory = true
