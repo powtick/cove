@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { runDetached } from "../../../shared/detached";
 import { confirmForkOnHub, confirmRewindOnHub, previewForkOnHub, previewRewindOnHub } from "../data/actions";
+import { commandLine } from "../data/command-line";
 import { live } from "../data/live";
 import { outgoingTranscript, useOutgoing } from "../data/outbox";
 import { useSessionLaunch, useSummaryError, type useTimeline } from "../data/page";
@@ -85,15 +86,6 @@ const fresh = () => ({ sent: {}, rewound: {}, forks: {}, goals: {}, firsts: {}, 
 const query = new URLSearchParams(location.search);
 const asked = query.get("interrupt");
 
-/** What was written in the box: one of the agent's own commands (/goal with its text, /compact, /clear), or a plain message. */
-function commandOf(trimmed: string): { command: NonNullable<Turn["command"]> | null; text: string } {
-  const goal = /^\/goal(?:\s+([\s\S]*))?$/.exec(trimmed);
-  if (goal) return { command: "goal", text: (goal[1] ?? "").trim() };
-  if (trimmed === "/compact") return { command: "compact", text: trimmed };
-  if (trimmed === "/clear") return { command: "clear", text: trimmed };
-  return { command: null, text: trimmed };
-}
-
 function startHubPreview(id: string, turn: number, kind: "rewind" | "fork", turnIds: readonly string[], setPreview: (preview: Preview) => void): void {
   if (kind === "rewind") {
     const toTurn = turnIds.slice(turn + 1).find(Boolean);
@@ -145,7 +137,7 @@ function unsentCode(p: Problem): string {
  */
 function sending(session: Session, text: string, attachments: Picked[]): { turn: Turn; goes: "now" | "waits" | "refused"; snap: Snapshot } {
   const main = useStore.getState();
-  const { command, text: line } = commandOf(text.trim());
+  const { command, text: line } = commandLine(text.trim());
   const problem = problemOf(main.snap, session.machine);
   const goes = problem === null ? "now" : problem.kind === "unreachable" ? "waits" : "refused";
   const rejected = goes === "now" && commandsOf(main.lang).some((c) => c.interactive && c.name === text.trim().split(/\s+/, 1)[0]);

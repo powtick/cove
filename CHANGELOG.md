@@ -21,6 +21,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - On iPhone and iPad a failed rewind or fork closes its preview so a retry uses a fresh confirmation.
 - A fork opens with the copied conversation through the chosen turn on both clients, up to 1000 turns at once.
 - On iPhone and iPad, Fork appears only on supported turns in unarchived sessions. Your `/compact`, `/clear` and `/goal` commands appear as a single line without action buttons.
+- Desktop shows the goal text once and labels a bare `/goal` as clearing the goal.
 
 ## [0.1.12] - 2026-12-20
 

@@ -7,6 +7,7 @@ import { addCreations, backgroundStep, createdAfter, sessionWork, wakeLine } fro
 import type { Work } from "../background/state";
 import type { AsyncMessageInfo, AsyncReplyState, Block, ProcessItem, Receipt, SessionError, SteeredMessage, Step, Turn, TurnEntry } from "../conversation";
 import { asyncAllowsReply, asyncReplyStatesOf } from "./async-replies";
+import { commandLine } from "./command-line";
 import { awaitingInteraction, currentStep } from "./process";
 import { receiptOf } from "./receipts";
 import { type Body, lines, stepOf } from "./steps";
@@ -24,13 +25,6 @@ function fromOf(item: Item, message: Body<"user_message">, ctx: TimelineContext,
   if (message.origin === "agent" && message.from?.session) return { kind: "letter", session: scoped(ctx.hubId, message.from.session), at };
   if (actor.success && actor.data.kind === "device") return { kind: "you", device: ctx.deviceName(actor.data.device), deviceId: scoped(ctx.hubId, actor.data.device), at };
   return { kind: "you", ...fallback, at };
-}
-
-const COMMANDS: Readonly<Record<string, Turn["command"]>> = { "/compact": "compact", "/clear": "clear", "/goal": "goal" };
-
-function commandOf(text: string): Turn["command"] | undefined {
-  const word = text.trim().split(/\s+/)[0] ?? "";
-  return Object.hasOwn(COMMANDS, word) ? COMMANDS[word] : undefined;
 }
 
 /** The line an item of the agent's own leaves: the context compacted, or cleared. */
@@ -295,7 +289,7 @@ function receiptsInto(drafts: readonly Draft[], snapshot: SessionSnapshot, ctx: 
 /** The turn on screen a message starts: who sent it, what, with which files; a /compact, /clear or /goal is its line. */
 function messageTurn(item: Item, body: Body<"user_message">, ctx: TimelineContext, sessionDevice: { device: string; deviceId?: string }): Turn {
   const text = letterText(body.text, item.ext);
-  const command = commandOf(body.text);
+  const from = fromOf(item, body, ctx, sessionDevice);
   const attachments = (body.attachments ?? []).map((a) => ({
     name: a.name ?? "",
     size: 0,
@@ -305,9 +299,8 @@ function messageTurn(item: Item, body: Body<"user_message">, ctx: TimelineContex
   }));
   return {
     ...(body.input_id ? { key: `input:${body.input_id}` } : {}),
-    from: fromOf(item, body, ctx, sessionDevice),
-    text,
-    ...(command ? { command } : {}),
+    from,
+    ...(from.kind === "you" && body.delivery !== "steer" ? commandLine(text) : { text }),
     ...(attachments.length > 0 ? { attachments } : {}),
   };
 }

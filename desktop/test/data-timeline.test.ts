@@ -131,6 +131,14 @@ describe("the agent's thinking is a step of its turn (components §6 Thinking)",
 });
 
 describe("the agent's own commands leave a line, not a message (components §6)", () => {
+  test.each([
+    [" /goal    finish the review ", "finish the review"],
+    ["/goal", ""],
+  ] as const)("a recorded %s supplies only its argument to the goal label", async (text, goal) => {
+    const snap = withTurn(await base(), [{ type: "user_message", text, origin: "client" }]);
+    expect(lastTurn(snap)).toMatchObject({ command: "goal", text: goal });
+  });
+
   test("a compaction is the “Compacted the context” line, apart from the turn before it", async () => {
     const snap = withTurn(await base(), [
       { type: "agent_message", text: "Working on it." },
