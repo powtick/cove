@@ -7,7 +7,7 @@ import { encodeFrame, FrameDecoder, FrameKind } from "@agent-bridge/wire";
 import { MOCK_DEFAULTS } from "@cove/mock-hub";
 import * as z from "zod";
 import { memoryBackend } from "../src/renderer/src/data/cache";
-import { browseFoldersOp, browseParent, hubFolders, joinNodePath, parentNodePath, placeFor } from "../src/renderer/src/data/create-ops";
+import { browseFoldersOp, browseParent, folderLevel, hubFolders, joinNodePath, parentNodePath, placeFor } from "../src/renderer/src/data/create-ops";
 import { startHubData } from "../src/renderer/src/data/hub";
 import { locationOf, sessionFiles } from "../src/renderer/src/data/session-file";
 import { branchName, scoped, sessionOf, snapshotOf, targetOfWorkspace } from "../src/renderer/src/data/view";
@@ -430,6 +430,22 @@ describe("Windows node sessions on the desktop client", () => {
     expect(browseParent({ ...drive, path: "D:\\code" }, home)).toBe("D:\\");
     expect(browseParent({ ...home, path: "c:/users/MIRA/" }, home)).toEqual(pc);
     expect(h.wire.requests.filter((r) => r.method === "_cove/fs/browse").map((r) => r.params)).toEqual([{ device: WIN_DEV }, { device: WIN_DEV, path: "D:\\" }]);
+  });
+
+  test("a drive mapped to a subdirectory returns to This PC even after visiting a child", () => {
+    const letter = "Z:\\";
+    const home = { path: HOME, platform: "windows", items: [], drives: [{ path: letter, imported: false }] };
+    const pc = browseParent(home, home);
+    if (!pc || typeof pc === "string") throw new Error("missing drive list");
+    const resolved = { path: UNC_ROOT, platform: "windows", items: [] };
+    const drive = folderLevel(pc, letter, resolved, false);
+    expect(browseParent(drive, home)).toEqual(pc);
+    const path = `${UNC_ROOT}\\code`;
+    const child = folderLevel(drive, path, { ...resolved, path }, false);
+    expect(browseParent(child, home)).toBe(UNC_ROOT);
+    const back = folderLevel(child, UNC_ROOT, resolved, false);
+    expect(back.path).toBe(letter);
+    expect(browseParent(back, home)).toEqual(pc);
   });
 
   test("home stays the top folder without available Windows drives", () => {

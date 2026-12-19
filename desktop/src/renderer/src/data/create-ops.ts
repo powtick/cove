@@ -92,7 +92,21 @@ interface DriveList {
   readonly imported?: never;
 }
 
-export type BrowseLevel = BrowsePage | DriveList;
+interface FolderLevel extends BrowsePage {
+  readonly drive?: { path: string; realPath: string };
+}
+
+export type BrowseLevel = FolderLevel | DriveList;
+
+/** A mapped drive may resolve to a subdirectory. Remember its letter when returning from a child. */
+export function folderLevel(previous: BrowseLevel, requested: string | undefined, page: BrowsePage, append: boolean): FolderLevel {
+  const items = append ? [...previous.items, ...page.items] : page.items;
+  if (!requested) return { ...page, items };
+  const drive = previous.path === null ? { path: requested, realPath: page.path } : previous.drive;
+  if (!drive) return { ...page, items };
+  const path = samePathFor(page.platform, page.path, drive.realPath) ? drive.path : page.path;
+  return { ...page, path, items, drive };
+}
 
 /** Keep the initial drive list as folders and subsequent pages replace the current listing. */
 export function browseParent(level: BrowseLevel, home: BrowsePage): string | DriveList | null {

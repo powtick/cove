@@ -6,7 +6,7 @@ import { Presence } from "../ui/Presence";
 import { AlertCircle, ChevronLeft, ChevronRight, Folder, FolderGit, HardDrive } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
-import { type BrowseEntry, type BrowseLevel, type BrowsePage, browseParent, type FolderSource } from "../data/create-ops";
+import { type BrowseEntry, type BrowseLevel, type BrowsePage, browseParent, type FolderSource, folderLevel } from "../data/create-ops";
 import { CoveError } from "../data/link";
 import { operationError } from "../data/messages";
 import { useT } from "../i18n";
@@ -201,7 +201,7 @@ function useFolders<T>(source: FolderSource<T>, onSelect: (made: T) => void) {
         if (seq !== reqSeq.current) return;
         if (targetPath === undefined) setHome(page);
         if (!after) setSelected(restore ?? null);
-        setLevel((prev) => (after ? { ...page, items: [...prev.items, ...page.items] } : page));
+        setLevel((prev) => folderLevel(prev, targetPath, page, !!after));
       } catch (err) {
         if (seq !== reqSeq.current) return;
         setError(browseErrorText(t, err));
