@@ -267,7 +267,6 @@
       "thinking": "Thinking",
       "jumpToBottom": "Jump to bottom",
       "copyReply": "Copy reply",
-      "selectText": "Select Text",
       "replyTo": "Reply to {agent}",
       "appOutdatedComposer": "Update the app to send",
       "hubOutdatedComposer": "You can send once the hub is updated"
@@ -1383,7 +1382,6 @@
       "thinking": "正在思考",
       "jumpToBottom": "回到底部",
       "copyReply": "复制回复",
-      "selectText": "选择文本",
       "replyTo": "回复 {agent}",
       "appOutdatedComposer": "更新 App 后可发送",
       "hubOutdatedComposer": "中枢更新后可发送"

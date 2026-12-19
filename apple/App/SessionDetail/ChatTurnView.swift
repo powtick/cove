@@ -1,6 +1,5 @@
 import CoveKit
 import SwiftUI
-import UIKit
 
 /// Renders all items inside a single `TimelineTurn` (`design/components.md` §6).
 struct ChatTurnView: View {
@@ -49,7 +48,6 @@ struct ChatTurnView: View {
             let steps = stepCache.groups(for: turn)
             let firstStepID = steps.firstID
             let live = isLive || !turn.isTerminal
-            let reply = ReplyText(id: turn.id, markdown: turn.replyMarkdown)
 
             ForEach(turn.items) { item in
                 switch item {
@@ -82,14 +80,12 @@ struct ChatTurnView: View {
                 case .agentMessage(_, let text, let isStreaming):
                     if !text.isEmpty {
                         ChatMarkdownView(markdown: text, streaming: isStreaming)
-                            .contextMenu { ReplyMenu(reply: reply) }
                     }
 
                 case .asyncMessage(let message, let isStreaming):
                     VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
                         if !message.text.isEmpty {
                             ChatMarkdownView(markdown: message.text, streaming: isStreaming)
-                                .contextMenu { ReplyMenu(reply: reply) }
                         }
                         asyncFooterView(message)
                     }
@@ -159,10 +155,13 @@ struct ChatTurnView: View {
                     .foregroundStyle(CoveTheme.Colors.text3)
             }
 
-            if !live, !reply.markdown.isEmpty {
-                CopyButton(text: reply.markdown, copied: $replyCopied, label: "Copy reply")
-                    // Align the icon with the reply’s left edge while keeping its full hit area.
-                    .padding(.leading, -CoveTheme.Space.s1Half)
+            if !live {
+                let markdown = turn.replyMarkdown
+                if !markdown.isEmpty {
+                    CopyButton(text: markdown, copied: $replyCopied, label: "Copy reply")
+                        // Align the icon with the reply’s left edge while keeping its full hit area.
+                        .padding(.leading, -CoveTheme.Space.s1Half)
+                }
             }
         }
     }

@@ -38,7 +38,6 @@
   "Move to Trash": { "from": "files.trash" },
   "Couldn't move the file to the Trash": "没能移到废纸篓",
   "Antigravity": { "from": "agent.agy" },
-  "Select Text": { "from": "detail.selectText" },
   "Starting %@": { "from": "working.starting", "args": ["agent"] },
   "Resuming session": "正在恢复会话",
   "Creating session": { "from": "working.creating" },

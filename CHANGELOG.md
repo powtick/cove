@@ -17,6 +17,9 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Changed
 
+- On iPhone and iPad, hold reply text to select it in place with the system controls.
+  The custom Copy / Select Text menu and the Select Text sheet are gone. Tap Copy reply
+  below a finished turn to copy the whole reply.
 - The bridge is verified against agy 1.6.0. To-do updates are now recorded; sub-agents can no longer
   ask questions.
 - The bridge is verified against Codex 0.179.0. Goals are disabled in new chats, and the current-model

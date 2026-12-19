@@ -136,8 +136,8 @@ public struct QueuedInputProjection: Identifiable, Hashable, Sendable {
 }
 
 extension TimelineTurn {
-    /// “Copy reply” and the long-press menu's “Copy” and “Select Text” use the same Markdown as desktop
-    /// (components §6 “Reply body”). Replies, async messages and plans appear in order, a blank line apart.
+    /// “Copy reply” uses the same Markdown as desktop (components §6 “Reply body”).
+    /// Replies, async messages and plans appear in order, a blank line apart.
     public var replyMarkdown: String {
         items.compactMap { item -> String? in
             switch item {
