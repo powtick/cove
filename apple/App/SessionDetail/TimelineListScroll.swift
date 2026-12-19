@@ -184,17 +184,21 @@ final class TimelineListScroll {
         schedule()
     }
 
-    /// A collapse close to the end can leave too little content to fill the viewport below the
-    /// tapped line. Keep the top fixed and let the bottom spacer give way as the reader scrolls up.
+    /// List can move the offset by the height added to a tall last turn. Capture the reading
+    /// line before expanding, even at the end. A collapse may also need space below that line.
     func prepareToggle(closing: Bool) {
         pendingRead = nil
         follows = false
         target = nil
         reading = nil
         if extraHeight == 0 { foldTop = 0 }
-        guard closing, let list else { return }
-        let viewport = TimelineViewport(list)
-        foldTop = max(0, viewport.top)
+        guard let list else { return }
+        let top = TimelineViewport(list).top
+        if closing {
+            foldTop = max(0, top)
+        } else {
+            reading = firstVisible(in: list, at: top)
+        }
     }
 
     func outputChanged() {
@@ -392,11 +396,12 @@ final class TimelineListScroll {
                 top = viewport.clamp(row.minY - reading.gap)
             }
         } else if foldTop > 0 {
-            resizeFloor(viewport)
-            top = viewport.clamp(foldTop > 0 ? foldTop : viewport.top)
+            top = viewport.clamp(foldTop)
         } else {
             top = follows ? viewport.maxTop : viewport.clamp(viewport.top)
         }
+        // Reopening can use up the spacer even while a reading line is holding the position.
+        if foldTop > 0 { resizeFloor(viewport) }
         // Start a long jump by ID. If the first jump landed on an estimate, List can ignore
         // another request for the same ID. Correct the remaining distance in points below.
         if follows && target != .end && top > 0 && abs(viewport.top - top) > viewport.height {
