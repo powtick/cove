@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import type { FixtureFs } from "../src/index.js";
 
@@ -21,4 +22,4 @@ export const nodeFs: FixtureFs = {
 };
 
 /** Repository root. */
-export const ROOT = new URL("../../../", import.meta.url).pathname.replace(/\/$/, "");
+export const ROOT = fileURLToPath(new URL("../../../", import.meta.url)).replace(/[\\/]$/, "");

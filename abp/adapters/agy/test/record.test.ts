@@ -1,17 +1,21 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { agentLab, scrubRules } from "../../../tools/dev/src/record/lab.js";
 import type { Run } from "../../../tools/dev/src/record/profile.js";
 import { KIT } from "../../../tools/dev/src/record/profiles.js";
 import { Scrubber } from "../../../tools/dev/src/record/scrub.js";
 import record from "./record.js";
 
+function joinLike(base: string, ...parts: string[]): string {
+  return base.startsWith("/") ? posix.join(base, ...parts) : join(base, ...parts);
+}
+
 function linkScrubber(path: string) {
   const lab = agentLab(path, "agy");
-  const parent = join(lab.root, "ws", "rewind-remote");
-  const ws = { parent, cwd: join(parent, "repo") };
+  const parent = joinLike(lab.root, "ws", "rewind-remote");
+  const ws = { parent, cwd: joinLike(parent, "repo") };
   return new Scrubber(scrubRules(lab, ws, {}, record(KIT).scrub!(lab, ws)));
 }
 

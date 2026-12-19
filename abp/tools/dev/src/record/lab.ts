@@ -10,7 +10,7 @@
 // global instructions, memories, hooks, plugins or skills reach it.
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { hostname, release, userInfo } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 
 import type { AgentLab, RecordProfile, Workspace } from "./profile.js";
 import { type SandboxPlatform, sandboxPlan } from "./sandbox.js";
@@ -26,9 +26,14 @@ export function realHome(): string {
   return realpathSync(process.env.HOME ?? userInfo().homedir);
 }
 
+/** Joins lab paths in the style of the given lab root (POSIX paths stay `/` on any host). */
+function labJoin(base: string, ...parts: string[]): string {
+  return base.startsWith("/") || base.startsWith("\\") ? posix.join(base, ...parts) : join(base, ...parts);
+}
+
 export function agentLab(lab: string, short: string): AgentLab {
-  const root = join(lab, short);
-  return { lab, short, root, home: join(root, "home") };
+  const root = labJoin(lab, short);
+  return { lab, short, root, home: labJoin(root, "home") };
 }
 
 /** A new, empty git repository with one empty commit, by a neutral author. Removes an older one of the same name. */

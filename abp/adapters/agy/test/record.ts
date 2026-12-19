@@ -8,7 +8,7 @@
  * Only types come from the recorder; its helpers arrive in the kit.
  */
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, posix, relative, resolve } from "node:path";
 import type { AgentLab, RecordKit, RecordProfile, Run, ScrubRule } from "../../../tools/dev/src/record/profile.js";
 import agy from "../src/index.js";
 import { backgroundScenarios } from "./background-record.js";
@@ -19,20 +19,26 @@ function workspacesOf(ws: { readonly cwd: string }): string[] {
   return resolved === ws.cwd ? [ws.cwd] : [ws.cwd, resolved];
 }
 
+/** Path syntax of a lab string: POSIX paths stay `/` on any host (recordings run on Linux or macOS). */
+function pathOps(lab: string): Pick<typeof posix, "basename" | "dirname" | "join" | "relative" | "resolve"> {
+  return lab.startsWith("/") ? posix : { basename, dirname, join, relative, resolve };
+}
+
 /** Animated links may draw the temporary directory, the lab name and the workspace in separate frames. */
 function linkRules({ lab, short }: AgentLab): ScrubRule[] {
-  const paths = new Set([resolve(lab)]);
+  const path = pathOps(lab);
+  const paths = new Set([path.resolve(lab)]);
   if (existsSync(lab)) paths.add(realpathSync(lab));
   const rules: ScrubRule[] = [];
   const tails = new Set<string>();
-  for (const path of paths) {
-    const parent = dirname(path);
-    tails.add(join(basename(dirname(parent)), basename(parent), basename(path)));
-    for (const prefix of [parent, dirname(parent)]) {
+  for (const item of paths) {
+    const parent = path.dirname(item);
+    tails.add(path.join(path.basename(path.dirname(parent)), path.basename(parent), path.basename(item)));
+    for (const prefix of [parent, path.dirname(parent)]) {
       if (prefix === "/") continue;
-      const dir = dirname(prefix);
-      const name = basename(prefix);
-      const rest = relative(prefix, path);
+      const dir = path.dirname(prefix);
+      const name = path.basename(prefix);
+      const rest = path.relative(prefix, item);
       rules.push({ from: `://${prefix}/`, to: ":///path/to/" }, { from: `${rest}/${short}/`, to: `lab/${short}/` });
       // A redraw ends at a line break and resumes after cursor forward/back or a wrapped line.
       for (const end of ["\n", "\r\n"]) {
@@ -52,18 +58,18 @@ function linkRules({ lab, short }: AgentLab): ScrubRule[] {
       }
     }
   }
-  for (const tail of tails) rules.push(...linkRedraws(tail, short));
+  for (const tail of tails) rules.push(...linkRedraws(tail, short, path));
   return rules;
 }
 
 /** One agy link update can contain just the middle of a long directory, with a two-space indent if it wraps. */
-function linkRedraws(lab: string, short: string): ScrubRule[] {
+function linkRedraws(lab: string, short: string, path: ReturnType<typeof pathOps> = pathOps(lab)): ScrubRule[] {
   const rules: ScrubRule[] = [];
   // The file-edit, plan and rewind recordings stream Markdown in twelve-column updates.
   // A cursor move or erase-to-end can clip a redraw. Avoid matching short pieces of ordinary text.
   const width = 12;
   const minFragment = 4;
-  const link = join(lab, short);
+  const link = path.join(lab, short);
   for (let i = 0; i + minFragment <= link.length; i++) {
     const chunk = link.slice(i, i + width);
     for (let n = minFragment; n <= chunk.length; n++) {
@@ -74,7 +80,7 @@ function linkRedraws(lab: string, short: string): ScrubRule[] {
     if (chunk.length < width) continue;
     for (let j = 1; j < width; j++) rules.push({ from: `${chunk.slice(0, j)}\r\n  ${chunk.slice(j)}`, to: "lab\r\n  dir" });
   }
-  for (const name of [basename(dirname(lab)), basename(lab)]) {
+  for (const name of [path.basename(path.dirname(lab)), path.basename(lab)]) {
     for (let i = 0; i <= name.length - minFragment; i++) rules.push({ from: `C${name.slice(i)}/`, to: "Clab/" });
   }
   return rules;

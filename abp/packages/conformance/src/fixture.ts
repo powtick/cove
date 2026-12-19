@@ -83,8 +83,13 @@ export interface Fixture {
   readonly screens: readonly { readonly name: string; readonly screen: ScreenSnapshot }[];
 }
 
-const join = (...parts: string[]) => parts.join("/").replace(/\/+/g, "/");
-const base = (path: string) => path.split("/").filter(Boolean).at(-1) ?? "";
+const join = (...parts: string[]) =>
+  parts
+    .filter((part) => part.length > 0)
+    .join("/")
+    .replace(/\/+/g, "/");
+const pathParts = (path: string) => path.split(/[\\/]+/).filter(Boolean);
+const base = (path: string) => pathParts(path).at(-1) ?? "";
 
 function subdirs(fs: FixtureFs, dir: string): string[] {
   return (fs.list(dir) ?? [])
@@ -124,7 +129,7 @@ function json(path: string, text: string): Result<JsonValue, string> {
 
 /** Loads the scenario directory `dir`. */
 export function loadFixture(fs: FixtureFs, dir: string): Result<Fixture, string> {
-  const parts = dir.split("/").filter(Boolean);
+  const parts = pathParts(dir);
   const id: FixtureId = { agent: parts.at(-3) ?? "", version: parts.at(-2) ?? "", scenario: parts.at(-1) ?? "" };
 
   const metaPath = join(dir, LAYOUT.META);
