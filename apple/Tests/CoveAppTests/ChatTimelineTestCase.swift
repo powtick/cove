@@ -30,7 +30,7 @@ class ChatTimelineTestCase: XCTestCase {
 
     func hostTimeline(
         model: SessionDetailModel, bottomExtra: BottomExtra = BottomExtra(),
-        scroll: TimelineListScroll = TimelineListScroll()
+        scroll: TimelineListScroll = TimelineListScroll(), reveal: StepReveal = StepReveal()
     ) throws -> UIWindow {
         let background = BackgroundModel(session: model)
         let root = NavigationStack(path: .constant([true])) {
@@ -41,7 +41,7 @@ class ChatTimelineTestCase: XCTestCase {
                         onOpenReader: { _ in },
                         onOpenAttachment: { _ in },
                         onOpenSession: { _ in },
-                        onOpenTask: { _ in }, scroll: scroll
+                        onOpenTask: { _ in }, scroll: scroll, stepReveal: reveal
                     )
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         Color.clear.frame(height: CoveTheme.Size.composerLine + CoveTheme.Space.s2 + bottomExtra.height)

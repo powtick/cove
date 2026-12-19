@@ -7,6 +7,7 @@ struct TurnStepsView: View {
     let turnID: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.prepareStepToggle) private var prepareToggle
+    @Environment(StepReveal.self) private var reveal: StepReveal?
     @Environment(BackgroundModel.self) private var background: BackgroundModel?
     let blocks: [TurnBlock]
     let activity: TurnActivity?
@@ -27,9 +28,10 @@ struct TurnStepsView: View {
         let row = StepRowContext(
             isLive: isLive, activity: activity, betweenSteps: betweenSteps, expanded: expandedSteps,
             background: background,
-            toggle: Self.toggler($expandedSteps, prepare: prepareToggle, reduceMotion: reduceMotion),
+            toggle: Self.toggler($expandedSteps, prepare: prepareToggle, reduceMotion: reduceMotion, reveal: reveal),
             openTool: onOpenToolReader, openSession: onOpenSession)
-        let toggleTurn = Self.toggler($expandedTurns, prepare: prepareToggle, reduceMotion: reduceMotion)
+        let toggleTurn = Self.toggler(
+            $expandedTurns, prepare: prepareToggle, reduceMotion: reduceMotion, reveal: reveal)
         let turnID = turnID
         let visible = isTurnExpanded ? blocks : blocks.filter(\.staysVisible)
         let firstID = blocks.first?.id
@@ -49,15 +51,22 @@ struct TurnStepsView: View {
                 TurnBlockView(
                     block: block, row: row,
                     topPadding: block.id == firstID && flushTop ? 0 : CoveTheme.Space.s2,
-                    bottomPadding: block.id == lastID ? 0 : CoveTheme.Space.s2)
+                    bottomPadding: block.id == lastID ? 0 : CoveTheme.Space.s2
+                )
+                // The steps “Worked for” folds away, here and in the turn's other runs.
+                .stepReveal(block.staysVisible ? nil : turnID)
             }
         }
     }
 
     private static func toggler(
-        _ set: Binding<Set<String>>, prepare: PrepareStepToggle, reduceMotion: Bool
+        _ set: Binding<Set<String>>, prepare: PrepareStepToggle, reduceMotion: Bool, reveal: StepReveal?
     ) -> (String) -> Void {
         { id in
+            if let reveal {
+                reveal.toggle(id, in: set, prepare: prepare, reduceMotion: reduceMotion)
+                return
+            }
             let closing = set.wrappedValue.contains(id)
             prepare.perform(closing)
             // motion: Tool row, thinking expanding / collapsing
@@ -119,6 +128,7 @@ private struct TurnBlockView: View {
                         }
                     }
                     .padding(.leading, CoveTheme.Space.s2)
+                    .stepReveal(id)
                     // motion: Tool row, thinking expanding / collapsing
                     .transition(.opacity)
                 }
@@ -183,7 +193,8 @@ private struct TurnStepView: View {
                 isRunning: row.isLive && durationMs == nil,
                 startedAtISO: startedAtISO,
                 isExpanded: row.expanded.contains(id),
-                onToggle: { toggle(id) }
+                onToggle: { toggle(id) },
+                revealID: id
             )
         }
     }
@@ -227,6 +238,7 @@ struct ThinkingStepView: View {
     let startedAtISO: String?
     let isExpanded: Bool
     let onToggle: () -> Void
+    let revealID: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -272,6 +284,7 @@ struct ThinkingStepView: View {
                             .frame(width: CoveTheme.Size.thinkingRule)
                     }
                     .padding(.bottom, CoveTheme.Space.s1)
+                    .stepReveal(revealID)
                     // motion: Tool row, thinking expanding / collapsing
                     .transition(.opacity)
             }
@@ -365,6 +378,7 @@ struct ToolStepRowView: View {
                 }
                 .padding(.leading, CoveTheme.Space.s2)
                 .padding(.bottom, CoveTheme.Space.s1)
+                .stepReveal(step.id)
                 // motion: Tool row, thinking expanding / collapsing
                 .transition(.opacity)
             }

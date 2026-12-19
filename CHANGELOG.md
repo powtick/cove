@@ -10,6 +10,12 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- On iPhone, opening or closing steps or thinking no longer makes the conversation and the
+  composer flicker or moves the text above.
+- On iPhone, a conversation no longer shows its top or middle for a moment as it opens.
+
 ## [0.1.11] - 2026-12-20
 
 ### Added
