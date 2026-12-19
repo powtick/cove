@@ -15,6 +15,7 @@ import type { EventEnvelope, Interaction, Item, RawRecord, SessionSummary, Turn 
 import type { TermEntry } from "@agent-bridge/raw";
 
 import { isUnreachable, type SqlDatabase, type SqlRunner, type SqlValue } from "../../../platform/db.js";
+import { BATCH_WRITES, type DataWrite, writeRows } from "./batch.js";
 
 /** The schema version of the `abp_…` tables this store writes (`abp_meta.schema_version`). */
 export const ABP_STORE_SCHEMA = 1;
@@ -61,17 +62,6 @@ const LOCK_SESSION = `with locked as (
   on conflict (session) do update set epoch = abp_sessions.epoch returning epoch
 ) select epoch from locked union all select epoch from created`;
 
-/** The tail check and insert share one statement, after LOCK_SESSION has acquired the row. */
-function appendAfterTail(table: string, columns: string, values: string, scope: string): string {
-  return `with tail as (select max(seq) as seq from ${table} where ${scope}),
-    appended as (insert into ${table} (${columns}) select ${values} from tail where seq is null or seq < $2::bigint)
-    select seq from tail where seq >= $2::bigint`;
-}
-
-const APPEND_RAW = appendAfterTail("abp_raw", "session, seq, record", "$1, $2, $3", "session = $1");
-const APPEND_TERM = appendAfterTail("abp_term", "session, seq, entry, bytes", "$1, $2, $3, $4", "session = $1");
-const APPEND_EVENT = appendAfterTail("abp_events", "session, seq, epoch, envelope", "$1, $2, $3, $4", "session = $1 and epoch = $3");
-
 const SESSION_TABLES = ["abp_raw", "abp_term", "abp_events", "abp_epochs", "abp_cursors", "abp_turns", "abp_items", "abp_interactions", "abp_summaries", "abp_sessions"] as const;
 
 /** A payload column, as it was written. */
@@ -87,13 +77,6 @@ function bytesOf(value: unknown): Uint8Array {
   return value instanceof Uint8Array ? new Uint8Array(value) : new Uint8Array();
 }
 
-/** The terminal entry without its bytes, which go in their own column. */
-function withoutBytes(entry: TermEntry): Record<string, unknown> {
-  const rest: Record<string, unknown> = { ...entry };
-  delete rest.bytes;
-  return rest;
-}
-
 export class PostgresAbpStore implements Store {
   readonly #db: SqlDatabase;
   readonly #writes = new Map<string, Promise<void>>();
@@ -105,67 +88,65 @@ export class PostgresAbpStore implements Store {
   // ---------------------------------------------------------------- writes
 
   appendRaw(session: string, record: RawRecord): Promise<void> {
-    return this.#write(session, (tx) => this.#appendRaw(tx, session, record));
+    return this.#write(session, [{ type: "store_raw", session, record }]);
   }
 
   appendTerm(session: string, entry: TermEntry): Promise<void> {
-    return this.#write(session, (tx) => this.#appendTerm(tx, session, entry));
+    return this.#write(session, [{ type: "store_term", session, entry }]);
   }
 
   appendEvent(session: string, envelope: EventEnvelope): Promise<void> {
-    return this.#write(session, (tx, state) => this.#appendEvent(tx, session, state, envelope));
+    return this.#write(session, [{ type: "store_event", session, envelope }]);
   }
 
   beginEpoch(session: string, epoch: number, decoder: string): Promise<void> {
-    return this.#write(session, (tx, state) => this.#beginEpoch(tx, session, state, epoch, decoder));
+    return this.#write(session, [{ type: "begin_epoch", session, epoch, decoder }]);
   }
 
   writeCursor(session: string, path: string, cursor: FileCursor): Promise<void> {
-    return this.#write(session, (tx) => this.#writeCursor(tx, session, path, cursor));
+    return this.#write(session, [{ type: "store_cursor", session, path, cursor }]);
   }
 
   putTurn(session: string, epoch: number, turn: Turn): Promise<void> {
-    return this.#write(session, (tx, state) => this.#putTurn(tx, session, state, epoch, turn));
+    return this.#write(session, [{ type: "store_turn", session, epoch, turn }]);
   }
 
   putItem(session: string, epoch: number, item: Item): Promise<void> {
-    return this.#write(session, (tx, state) => this.#putItem(tx, session, state, epoch, item));
+    return this.#write(session, [{ type: "store_item", session, epoch, item }]);
   }
 
   putInteraction(session: string, epoch: number, interaction: Interaction): Promise<void> {
-    return this.#write(session, (tx, state) => this.#putInteraction(tx, session, state, epoch, interaction));
+    return this.#write(session, [{ type: "store_interaction", session, epoch, interaction }]);
   }
 
-  /** Several writes of one session, in order, in one transaction: all of them or none. */
   writeBatch(session: string, writes: readonly StoreWrite[]): Promise<void> {
-    return this.#write(session, async (tx, state) => {
-      for (const write of writes) {
-        if (write.session !== session) throw new Error(`a write of session ${write.session} in a batch of ${session}`);
-        await this.#writeOne(tx, session, state, write);
-      }
-    });
+    return this.#write(session, writes);
   }
 
-  /** One write of a batch, under the same rule as its own method. */
-  #writeOne(tx: SqlRunner, session: string, state: SessionEpoch, write: StoreWrite): Promise<void> {
-    switch (write.type) {
-      case "store_raw":
-        return this.#appendRaw(tx, session, write.record);
-      case "store_event":
-        return this.#appendEvent(tx, session, state, write.envelope);
-      case "store_term":
-        return this.#appendTerm(tx, session, write.entry);
-      case "begin_epoch":
-        return this.#beginEpoch(tx, session, state, write.epoch, write.decoder);
-      case "store_cursor":
-        return this.#writeCursor(tx, session, write.path, write.cursor);
-      case "store_turn":
-        return this.#putTurn(tx, session, state, write.epoch, write.turn);
-      case "store_item":
-        return this.#putItem(tx, session, state, write.epoch, write.item);
-      case "store_interaction":
-        return this.#putInteraction(tx, session, state, write.epoch, write.interaction);
+  /** Respect epoch changes in input order. Beginning an epoch inspects and prunes the preceding rows. */
+  async #apply(tx: SqlRunner, session: string, state: SessionEpoch, writes: readonly StoreWrite[]): Promise<void> {
+    const pending: DataWrite[] = [];
+    for (const write of writes) {
+      if (write.session !== session) throw new Error(`a write of session ${write.session} in a batch of ${session}`);
+      if (write.type === "begin_epoch") {
+        await writeRows(tx, pending);
+        pending.length = 0;
+        await this.#beginEpoch(tx, session, state, write.epoch, write.decoder);
+        continue;
+      }
+      const epoch = write.type === "store_event" ? write.envelope.epoch : "epoch" in write ? write.epoch : state.epoch;
+      if (write.type === "store_event" && epoch < state.epoch) throw new Error(`epoch ${epoch} is older than the current one`);
+      if (epoch > state.epoch || pending.length === BATCH_WRITES) {
+        await writeRows(tx, pending);
+        pending.length = 0;
+      }
+      if (epoch > state.epoch) {
+        await this.#advance(tx, session, epoch);
+        state.epoch = epoch;
+      }
+      pending.push(write);
     }
+    await writeRows(tx, pending);
   }
 
   /** Overwrites a session's summary row. Its own statement: the summary table is not part of a stream. */
@@ -182,26 +163,6 @@ export class PostgresAbpStore implements Store {
     );
   }
 
-  async #appendRaw(tx: SqlRunner, session: string, record: RawRecord): Promise<void> {
-    const { rows } = await tx.query<{ seq: string }>(APPEND_RAW, [session, record.seq, JSON.stringify(record)]);
-    if (rows[0]) throw new Error(`raw record seq ${record.seq} does not follow ${rows[0].seq}`);
-  }
-
-  async #appendTerm(tx: SqlRunner, session: string, entry: TermEntry): Promise<void> {
-    const bytes = "bytes" in entry ? entry.bytes : null;
-    const { rows } = await tx.query<{ seq: string }>(APPEND_TERM, [session, entry.seq, JSON.stringify(withoutBytes(entry)), bytes]);
-    if (rows[0]) throw new Error(`terminal entry seq ${entry.seq} does not follow ${rows[0].seq}`);
-  }
-
-  async #appendEvent(tx: SqlRunner, session: string, state: SessionEpoch, envelope: EventEnvelope): Promise<void> {
-    const { epoch, seq } = envelope;
-    if (epoch < state.epoch) throw new Error(`epoch ${epoch} is older than the current one`);
-    if (epoch > state.epoch) await this.#advance(tx, session, epoch);
-    const { rows } = await tx.query<{ seq: string }>(APPEND_EVENT, [session, seq, epoch, JSON.stringify(envelope)]);
-    if (rows[0]) throw new Error(`event seq ${seq} does not follow ${rows[0].seq}`);
-    state.epoch = epoch;
-  }
-
   async #beginEpoch(tx: SqlRunner, session: string, state: SessionEpoch, epoch: number, decoder: string): Promise<void> {
     if (epoch <= state.epoch && (await this.#lastEvent(tx, session, epoch)) !== undefined) throw new Error(`epoch ${epoch} already has events`);
     // The epoch starts empty, and epochs before the previous one may go.
@@ -211,40 +172,6 @@ export class PostgresAbpStore implements Store {
     await tx.query("insert into abp_epochs (session, epoch, decoder) values ($1, $2, $3)", [session, epoch, decoder]);
     await tx.query("update abp_sessions set epoch = $2 where session = $1", [session, epoch]);
     state.epoch = epoch;
-  }
-
-  async #writeCursor(tx: SqlRunner, session: string, path: string, cursor: FileCursor): Promise<void> {
-    await tx.query("insert into abp_cursors (session, path, cursor) values ($1, $2, $3) on conflict (session, path) do update set cursor = excluded.cursor", [session, path, JSON.stringify(cursor)]);
-  }
-
-  #putTurn(tx: SqlRunner, session: string, state: SessionEpoch, epoch: number, turn: Turn): Promise<void> {
-    return this.#put(tx, session, state, epoch, () =>
-      tx.query(
-        `insert into abp_turns (session, epoch, id, pos, turn) values ($1, $2, $3, $4, $5)
-         on conflict (session, epoch, id) do update set pos = excluded.pos, turn = excluded.turn`,
-        [session, epoch, turn.id, turn.pos, JSON.stringify(turn)],
-      ),
-    );
-  }
-
-  #putItem(tx: SqlRunner, session: string, state: SessionEpoch, epoch: number, item: Item): Promise<void> {
-    return this.#put(tx, session, state, epoch, () =>
-      tx.query(
-        `insert into abp_items (session, epoch, id, turn, pos, item) values ($1, $2, $3, $4, $5, $6)
-         on conflict (session, epoch, id) do update set turn = excluded.turn, pos = excluded.pos, item = excluded.item`,
-        [session, epoch, item.id, item.turn, item.pos, JSON.stringify(item)],
-      ),
-    );
-  }
-
-  #putInteraction(tx: SqlRunner, session: string, state: SessionEpoch, epoch: number, interaction: Interaction): Promise<void> {
-    return this.#put(tx, session, state, epoch, () =>
-      tx.query(
-        `insert into abp_interactions (session, epoch, id, turn, interaction) values ($1, $2, $3, $4, $5)
-         on conflict (session, epoch, id) do update set turn = excluded.turn, interaction = excluded.interaction`,
-        [session, epoch, interaction.id, interaction.turn ?? null, JSON.stringify(interaction)],
-      ),
-    );
   }
 
   // ---------------------------------------------------------------- reads
@@ -380,13 +307,13 @@ export class PostgresAbpStore implements Store {
   // ---------------------------------------------------------------- internals
 
   /** Take a place in session order before the pool can hand a later write a connection first. */
-  #write(session: string, work: (tx: SqlRunner, state: SessionEpoch) => Promise<void>): Promise<void> {
+  #write(session: string, writes: readonly StoreWrite[]): Promise<void> {
     const run = () =>
       this.#db.transaction(async (tx) => {
         const { rows } = await tx.query<{ epoch: number }>(LOCK_SESSION, [session]);
         const state = rows[0];
         if (!state) throw new Error("could not lock the stored session");
-        await work(tx, state);
+        await this.#apply(tx, session, state, writes);
       });
     const previous = this.#writes.get(session);
     const written = previous === undefined ? run() : previous.then(run, run);
@@ -404,15 +331,6 @@ export class PostgresAbpStore implements Store {
       if (isUnreachable(error)) throw new StoreUnavailableError(error instanceof Error ? error.message : String(error));
       throw error;
     }
-  }
-
-  /** A projection write; a newer epoch becomes the current one. */
-  async #put(tx: SqlRunner, session: string, state: SessionEpoch, epoch: number, upsert: () => Promise<unknown>): Promise<void> {
-    if (epoch > state.epoch) {
-      await this.#advance(tx, session, epoch);
-      state.epoch = epoch;
-    }
-    await upsert();
   }
 
   /** Makes `epoch` the current one, without naming its decoder when it has none yet. */
