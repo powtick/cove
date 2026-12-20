@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Changed
+
+- Plain terminals appear alongside conversations on desktop, iPhone and iPad, including in search and the archive. Open them from the session list. While an agent runs in a shell, its row takes the shell’s place.
+
 ## [0.1.14] - 2026-12-20
 
 ### Fixed

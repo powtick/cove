@@ -154,29 +154,100 @@ struct SessionNavigationTests {
         #expect(listed() == before, "a rename moves no device")
     }
 
-    @Test func aPlainTerminalIsNoConversationButItsSheetHasIt() {
-        let shell = "shell"
+    @Test func terminalRowsIncludeTheirCheckoutAndArchiveButDoNotLead() throws {
         let tree = SessionTreeBuilder.build(
             sessions: [
-                homeSessionEntry("c1", "harbor", "main", domain: "lab", worktree: "harbor-main"),
-                homeSessionEntry("t1", "harbor", "main", domain: "lab", worktree: "harbor-main", agent: shell),
+                homeSessionEntry("c1", "harbor", "main", domain: "lab", worktree: "harbor-main", state: .running),
                 homeSessionEntry(
-                    "t2", "harbor", "feat", domain: "lab", worktree: "harbor-feat", opened: "2026-01-02T00:00:00Z",
-                    agent: shell),
-                homeSessionEntry("t3", "harbor", "main", domain: "lab", agent: shell, archived: true),
-            ], worktrees: [])
-        let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init())
-        let rows = NavigationRow.rows(nav, expanded: ["archive": true], archiveOpen: true, searching: false)
-        #expect(rows.compactMap(\.sessionID).map(\.sessionID) == ["c1"])
-        #expect(!rows.contains { if case .branch = $0 { true } else { false } }, "a checkout with only a terminal")
-        let harbor = nav.domains.first { $0.id == "lab" }?.devices.first?.repos.first
-        #expect(harbor?.terminals.map(\.scopedID.sessionID) == ["t1", "t2"])
-        #expect(harbor?.branches.first?.terminals.map(\.scopedID.sessionID) == ["t1"])
-        #expect(nav.archived.isEmpty)
-        let found = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: "t2")
-        #expect(
-            NavigationRow.rows(found, expanded: [:], archiveOpen: false, searching: true).compactMap(\.sessionID)
-                .isEmpty)
+                    "t1", "harbor", "main", domain: "lab", worktree: "harbor-main", state: .waiting, agent: "shell"),
+                homeSessionEntry(
+                    "t2", "harbor", "feat", domain: "lab", worktree: "harbor-feat", state: .error, agent: "shell"),
+                homeSessionEntry("t3", "harbor", "main", domain: "lab", agent: "shell", archived: true),
+            ])
+        func nav(_ query: String = "") -> SessionNavigation {
+            SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: query)
+        }
+        let all = nav()
+        let rows = NavigationRow.rows(all, expanded: [:], archiveOpen: true, searching: false)
+        #expect(rows.compactMap(\.sessionID).map(\.sessionID) == ["c1", "t1", "t2", "t3"])
+        let harbor = try #require(all.domains.first { $0.id == "lab" }?.devices.first?.repos.first)
+        #expect(harbor.lead == .running)
+        let branch = try #require(harbor.branches.first { $0.group.branch == "feat" })
+        #expect(branch.lead == .none)
+        #expect(rows.contains { $0.id == "b:\(branch.id)" })
+        #expect(nav("t2").domains.first?.devices.first?.repos.first?.sessions.map(\.scopedID.sessionID) == ["t2"])
+        #expect(all.archived.map(\.scopedID.sessionID) == ["t3"])
+        #expect(nav("t3").archived.map(\.scopedID.sessionID) == ["t3"])
+    }
+
+    @Test func onlyAnActiveAgentHidesItsOwnDomainsShellEvenWhenSearching() throws {
+        let fixture = try MockHubFixture.loadDefault()
+        let shell = try #require(fixture.sessions.first { $0.summary.agent.id == "shell" })
+        var agent = try #require(fixture.sessions.first)
+        agent.summary.ext = ["_cove": .object(["shell_session": .string(shell.summary.id)])]
+        func entry(_ row: CoveSession, _ domain: String) -> SessionListEntry {
+            SessionListEntry(
+                domainID: domain, session: row, deviceName: "Mac", domainReachable: true, deviceOnline: true)
+        }
+        let lab = entry(shell, "lab")
+        let work = entry(shell, "work")
+        func listed(_ query: String = "", retained: Set<ScopedSessionID> = []) -> [ScopedSessionID] {
+            let tree = SessionTreeBuilder.build(sessions: [work, lab, entry(agent, "work")], retainedInPlace: retained)
+            let nav = SessionNavigation.build(sources: hubs.sources, tree: tree, layout: .init(), query: query)
+            return NavigationRow.rows(nav, expanded: [:], archiveOpen: false, searching: !query.isEmpty).compactMap(
+                \.sessionID)
+        }
+        let shared = entry(agent, "work")
+        #expect(listed() == [shared.id, lab.id])
+        #expect(listed(work.title) == [lab.id])
+        agent.archivedAt = agent.openedAt
+        #expect(listed() == [work.id, lab.id])
+        #expect(listed(work.title, retained: [shared.id]) == [work.id, lab.id])
+    }
+
+    @Test func spokenRowNameSkipsAnAgentAlreadyNamedByItsTitle() {
+        let entry = homeSessionEntry("Codex", "harbor", "main", agent: "codex")
+        #expect(entry.spokenLabel(state: "running") == "Codex, running")
+    }
+
+    @Test func listAndDetailUseTheSameTrimmedTitleBeforeAndAfterTheSnapshot() throws {
+        let fixture = try MockHubFixture.loadDefault()
+        var shell = try #require(fixture.sessions.first { $0.summary.agent.id == "shell" })
+        var snapshot = try #require(fixture.abpSnapshots[shell.summary.id])
+        for (raw, expected) in [(" \t\n", "Terminal"), ("  Build logs\n", "Build logs")] {
+            shell.summary.title = raw
+            snapshot.session.title = raw
+            let entry = SessionListEntry(
+                domainID: "lab", session: shell, deviceName: "Mac", domainReachable: true, deviceOnline: true)
+            #expect(entry.displayTitle == expected)
+            let spoken = expected == "Terminal" ? "Terminal, idle" : "Build logs, Terminal, idle"
+            #expect(entry.spokenLabel(state: "idle") == spoken)
+            for current in [nil, snapshot] {
+                let header = SessionProjector.project(
+                    domainID: "lab", sessionID: shell.summary.id, snapshot: current, coveSession: shell,
+                    status: nil, streamedTexts: [:], deviceName: "Mac", deviceOnline: true, domainReachable: true
+                ).header
+                #expect(header.displayTitle == entry.displayTitle)
+            }
+        }
+    }
+
+    @Test func unnamedTerminalsOpenTheDesktopNoticeWithOrWithoutASnapshot() throws {
+        let fixture = try MockHubFixture.loadDefault()
+        var shell = try #require(fixture.sessions.first { $0.summary.agent.id == "shell" })
+        shell.summary.title = nil
+        let row = SessionListEntry(
+            domainID: "lab", session: shell, deviceName: "Mac", domainReachable: true, deviceOnline: true)
+        #expect(row.displayTitle == "Terminal")
+        #expect(row.matches(query: "Terminal"))
+        for snapshot in [nil, try #require(fixture.abpSnapshots[shell.summary.id])] {
+            let header = SessionProjector.project(
+                domainID: "lab", sessionID: shell.summary.id, snapshot: snapshot, coveSession: shell,
+                status: nil, streamedTexts: [:], deviceName: "Mac", deviceOnline: true, domainReachable: true
+            ).header
+            #expect(!header.capabilities.hasChat)
+            if snapshot == nil { #expect(header.displayTitle == "Terminal") }
+        }
     }
 
     @Test func pinningMovesTheSubtreeAndUnpinningRestoresItsSlot() throws {

@@ -1,7 +1,7 @@
 import { ArchiveRestore, Check, Copy, PencilLine, Pin, PinOff, SquarePen, SquareTerminal, Trash2, X } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { currentPlatform } from "../platform";
-import { connectionOf, DELAY, type NavRow, restoreNeeds, type Snapshot, type Translate, terminalLabel, terminalsAt } from "../shared";
+import { connectionOf, DELAY, hasChat, type NavRow, restoreNeeds, type Session, type Snapshot, type Translate } from "../shared";
 import { shortcutLabel } from "../shortcuts";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
@@ -11,7 +11,7 @@ import { openTerminalAt } from "./terminal-here";
 
 /*
  * The session list's context menu (components §1 “Operations”): a repository's or worktree's Open Terminal Here,
- * running terminals, Pin and Remove; a session's title menu; an archived session's Resume.
+ * Pin and Remove; a session's title menu; an archived session's Resume.
  */
 
 /** The list's one context menu: the row under the pointer decides what is in it. */
@@ -67,7 +67,7 @@ export function rowMenu({
   pin: (group: string, name: string) => void;
 }): ReactNode {
   const s = useStore.getState();
-  if (row?.kind === "session") return sessionMenu(row.node.session.id, { t, copied, setCopied, afterClose, closing });
+  if (row?.kind === "session") return sessionMenu(row.node.session, { t, copied, setCopied, afterClose, closing });
   // A session whose branch is gone opens instead: its page asks where it goes back.
   if (row?.kind === "archived")
     return (
@@ -78,7 +78,6 @@ export function rowMenu({
   if (row?.kind !== "group" && row?.kind !== "branch") return null;
   const { group } = row;
   const online = reachable(s.snap, group.machine.id);
-  const branch = row.kind === "group" ? row.repo.mainBranch : row.branch.worktree.branch;
   const from: Extract<NewFrom, { kind: "branch" | "project" }> =
     row.kind === "group" ? { kind: "project", machine: group.machine.id, repo: group.repo, project: group.project } : { kind: "branch", key: row.branch.key };
   return (
@@ -86,12 +85,6 @@ export function rowMenu({
       <MenuItem icon={SquareTerminal} disabled={!online} onClick={() => openTerminalAt(from)}>
         {t("menu.terminalHere")}
       </MenuItem>
-      {/* Its terminals already running, opened again where they are; they are never rows of the list. */}
-      {terminalsAt(s.snap, row.kind === "group" ? { repo: row.repo.key } : { branch: row.branch.key }).map((terminal) => (
-        <MenuItem key={terminal.id} icon={SquareTerminal} onClick={() => s.openSession(terminal.id, "terminal")}>
-          {terminalLabel(terminal, row.kind === "group" ? branch : terminal.branch)}
-        </MenuItem>
-      ))}
       {row.kind === "group" && (
         <>
           <MenuSeparator />
@@ -115,22 +108,24 @@ function hasMenu(row: NavRow): boolean {
 
 const reachable = (snap: Snapshot, machine: string) => connectionOf(snap, machine) === "online";
 
-/** A session's menu: a new session there, rename, open its terminal, copy its id, close it (components §5). */
+/** A session's menu: a new session there, a conversation’s terminal, rename, copy its id, close it (components §5). */
 function sessionMenu(
-  id: string,
+  { id, agent, machine }: Session,
   { t, copied, setCopied, afterClose, closing }: { t: Translate; copied: boolean; setCopied: (copied: boolean) => void; afterClose: RefObject<(() => void) | null>; closing: boolean },
 ): ReactNode {
   const s = useStore.getState();
   return (
     <>
-      {reachable(s.snap, s.snap.sessions.find((session) => session.id === id)?.machine ?? "") && (
+      {reachable(s.snap, machine) && (
         <MenuItem icon={SquarePen} onClick={() => s.newSession({ kind: "session", id })}>
           {t("menu.newHere")}
         </MenuItem>
       )}
-      <MenuItem icon={SquareTerminal} onClick={() => s.openSession(id, "terminal")}>
-        {t("menu.openTerminal")}
-      </MenuItem>
+      {hasChat(agent) && (
+        <MenuItem icon={SquareTerminal} onClick={() => s.openSession(id, "terminal")}>
+          {t("menu.openTerminal")}
+        </MenuItem>
+      )}
       <MenuItem icon={PencilLine} onClick={() => (afterClose.current = () => s.startRename(id))}>
         {t("menu.rename")}
       </MenuItem>

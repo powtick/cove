@@ -5,7 +5,6 @@ import {
   closeSession,
   connectionOf,
   createSession,
-  filterTree,
   markSeen,
   mostUrgent,
   restoreNeeds,
@@ -41,13 +40,22 @@ describe("attention", () => {
   });
 
   test("a session that starts needing you keeps its place, and so do its branch and group", () => {
-    const next = setPhase(sample, "s13", "asking");
+    const next = setPhase(sample, "s04", "asking");
     expect(groupKeys(next)).toEqual(groupKeys(sample));
     expect(sessionIds(next)).toEqual(sessionIds(sample));
     const branch = buildTree(next)
+      .groups.find((g) => g.key === "mini/harbor")!
+      .branches.find((b) => b.worktree.branch === "feat/export-csv");
+    expect(branch?.lead?.attention).toBe("needs_you");
+  });
+
+  test("a terminal cannot lead its checkout or be the first session opened", () => {
+    const snap = setPhase(sample, "s13", "asking");
+    const branch = buildTree(snap)
       .groups.find((g) => g.key === "build-01/fieldnotes")!
       .branches.find((b) => b.worktree.branch === "docs/getting-started");
-    expect(branch?.lead?.attention).toBe("needs_you");
+    expect(branch?.lead).toBeNull();
+    expect(mostUrgent({ ...snap, sessions: [branch!.sessions[0]!.session] })).toBeNull();
   });
 
   test("a new session goes to the end of its branch; nothing else moves", () => {
@@ -69,13 +77,6 @@ describe("attention", () => {
     const tree = (snap: Snapshot) => buildTree(snap).groups.flatMap((g) => g.branches.flatMap((b) => b.sessions));
     expect(tree(sample).find((s) => s.session.id === "s04")?.attention).toBe("done");
     expect(tree(markSeen(sample, "s04")).find((s) => s.session.id === "s04")?.attention).toBe("idle");
-  });
-
-  test("search keeps the tree's shape: a repository or device hit keeps its group, a branch hit its branch", () => {
-    const found = filterTree(buildTree(sample), "plugin");
-    expect(found.groups.map((g) => g.key)).toEqual(["mbp/lantern"]);
-    expect(found.groups.flatMap((g) => g.branches.flatMap((b) => b.sessions))).toHaveLength(1);
-    expect(filterTree(buildTree(sample), "no such thing").groups).toHaveLength(0);
   });
 
   test("close and restore", () => {

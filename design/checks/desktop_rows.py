@@ -66,12 +66,15 @@ async def menus(browser, base):
         ("g:mbp/harbor", "在此处打开终端", "移除项目"),
         ("b:mbp/lantern/feat/plugin-api", "在此处打开终端", None),
         ("s:s07", "在此处新建会话", "关闭会话"),
+        ("s:s02", "在此处新建会话", "关闭会话"),
     ]:
         right = await show(key, False)
         await escape()
         more = await show(key, True)
         await escape()
         assert right == more and more[0][0] == first, (key, right, more)
+        if key.startswith("s:"):
+            assert ("在终端面打开" in [item[0] for item in more]) == (key == "s:s07"), (key, more)
         if last:
             assert more[-1][0].startswith(last) and more[-1][-1], more
             if key.startswith("g:"):
@@ -82,8 +85,7 @@ async def menus(browser, base):
     await pg.evaluate(f"{ST}.setConnection('machine')")
     await still(pg)
     away = [["在此处打开终端", True, False]]
-    # Its running terminal (zsh) still opens: its page says the device is away.
-    assert await show("g:mini/harbor", True, offline=True) == [*away, ["zsh", False, False], ["置顶仓库", False, False], ["移除项目", True, True]]
+    assert await show("g:mini/harbor", True, offline=True) == [*away, ["置顶仓库", False, False], ["移除项目", True, True]]
     await escape()
     row = pg.locator("[data-row-key='b:mini/harbor/feat/export-csv']")
     await row.hover()

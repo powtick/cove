@@ -82,11 +82,11 @@ async def outline(browser, base):
     """D33: the levels and their look; D36: the marks each level carries."""
     pg = await tall(browser, base, "theme=light")
     assert await keys(pg) == [
-        "d:studio", "n:mini", "g:mini/harbor", "s:s03", "s:s15",
+        "d:studio", "n:mini", "g:mini/harbor", "s:s02", "s:s03", "s:s15",
         "b:mini/harbor/feat/export-csv", "s:s04", "b:mini/harbor/fix/retry-backoff", "s:s01",
         "n:mbp", "g:mbp/lantern", "s:s06", "b:mbp/lantern/feat/plugin-api", "s:s07", "g:mbp/harbor", "s:s05", "g:mbp/notes",
-        "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s08",
-        "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16",
+        "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s09", "s:s08",
+        "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "b:build-01/fieldnotes/docs/getting-started", "s:s13", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16",
     ]
     look = await pg.evaluate("""() => {
       const el = (k) => document.querySelector(`#session-tree [data-row-key="${k}"]`);
@@ -205,7 +205,7 @@ async def desktop_fold(browser, base):
     assert await repo.get_attribute("aria-expanded") == "false", "a device unfolding keeps its repositories as they were"
     await domain.click()
     await still(pg)
-    assert await keys(pg) == ["d:studio", "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s08", "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16"]
+    assert await keys(pg) == ["d:studio", "d:lab", "n:studio", "g:studio/tidepool", "s:s11", "b:studio/tidepool/perf/virtual-list", "s:s09", "s:s08", "b:studio/tidepool/fix/a11y-labels", "s:s10", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14", "b:build-01/fieldnotes/docs/getting-started", "s:s13", "n:build-02", "n:win-pc", "g:win-pc/beacon", "s:s16"]
     assert await domain.locator(chevron).is_visible() and await domain.get_attribute("aria-label") == "工坊，已收起"
     assert await pg.evaluate(REQUESTS) == 0
     await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('plugin')")
@@ -258,7 +258,7 @@ async def desktop_fold_keys(browser, base):
     await cursor("Home", "d:studio")
     await cursor("ArrowDown", "n:mini")
     await cursor("ArrowDown", "g:mini/harbor")
-    await cursor("ArrowRight", "s:s03")
+    await cursor("ArrowRight", "s:s02")
     await cursor("ArrowLeft", "g:mini/harbor")
     await cursor("ArrowLeft", "g:mini/harbor")
     assert await row(pg, "g:mini/harbor").get_attribute("aria-expanded") == "false"
@@ -272,10 +272,11 @@ async def desktop_fold_keys(browser, base):
     await cursor("ArrowDown", "g:mini/harbor")
     await cursor("ArrowRight", "g:mini/harbor")
     assert await row(pg, "g:mini/harbor").get_attribute("aria-expanded") == "true"
+    await cursor("ArrowDown", "s:s02")
     await cursor("ArrowDown", "s:s03")
     await cursor("ArrowDown", "s:s15")
     await cursor("ArrowLeft", "g:mini/harbor")
-    for _ in range(3):
+    for _ in range(4):
         await pg.keyboard.press("ArrowDown")
     await cursor("ArrowDown", "s:s04")
     await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
@@ -288,8 +289,9 @@ async def desktop_fold_keys(browser, base):
     await cursor("ArrowLeft", "b:mini/harbor/feat/export-csv")
     assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "false" and not await row(pg, "s:s04").count()
     await cursor("ArrowLeft", "g:mini/harbor")
-    for _ in range(2):
-        await pg.keyboard.press("ArrowDown")
+    await cursor("ArrowDown", "s:s02")
+    await cursor("ArrowDown", "s:s03")
+    await cursor("ArrowDown", "s:s15")
     await cursor("ArrowDown", "b:mini/harbor/feat/export-csv")
     await cursor("ArrowRight", "b:mini/harbor/feat/export-csv")
     assert await row(pg, "b:mini/harbor/feat/export-csv").get_attribute("aria-expanded") == "true"
@@ -416,7 +418,7 @@ async def levels(browser, base):
     pg = await tall(browser, base)
     x, _ = await lift(pg, "d:lab")
     lifted = await pg.evaluate(LIFTED)
-    assert lifted[0] == ["d:lab", "first"] and lifted[-1] == ["s:s16", "last"] and len(lifted) == 16, lifted
+    assert lifted[0] == ["d:lab", "first"] and lifted[-1] == ["s:s16", "last"] and len(lifted) == 19, lifted
     await over(pg, x, "d:studio")
     await drop(pg)
     assert await keys(pg, "d:") == ["d:lab", "d:studio"]
@@ -429,7 +431,7 @@ async def levels(browser, base):
     # A worktree moved above the primary checkout: the primary gets its own row, with the branch glyph.
     assert not await row(pg, "b:mini/harbor/main").count()
     x, _ = await lift(pg, "b:mini/harbor/fix/retry-backoff")
-    await over(pg, x, "s:s03")
+    await over(pg, x, "s:s02")
     await drop(pg)
     assert await keys(pg, "b:mini/harbor/") == ["b:mini/harbor/fix/retry-backoff", "b:mini/harbor/main", "b:mini/harbor/feat/export-csv"]
     assert await row(pg, "b:mini/harbor/main").locator(".lucide-git-branch").count() == 1
@@ -562,8 +564,58 @@ async def pins(browser, base):
     await pg.close()
 
 
+async def terminals(browser, base):
+    """One row per live terminal. Ordinary rows open, close, search and archive it."""
+    pg = await tall(browser, base, "lang=en")
+    try:
+        assert await row(pg, "s:s02").is_visible()
+        assert await row(pg, "s:s02").get_attribute("aria-label") == "zsh, Terminal, idle"
+        assert await row(pg, "s:s02").locator(".mark[data-agent=shell] svg [stroke=currentColor]").count() == 1
+        assert await row(pg, "s:s03").is_visible() and not await row(pg, "s:s17").count()
+        await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('dev shell')")
+        await still(pg)
+        assert not await keys(pg, "s:")
+        await pg.evaluate(f"{ST}.close('s03')")
+        await still(pg)
+        assert await keys(pg, "s:") == ["s:s17"]
+        await pg.evaluate(f"{ST}.setSearchOpen(false)")
+        await still(pg)
+        terminal = row(pg, "s:s13")
+        await terminal.click()
+        await still(pg)
+        opened = await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'open')")
+        assert opened == [{"action": "open", "session": "s13", "machine": "build-01", "face": "terminal"}], opened
+        assert await pg.evaluate(f"{ST}.domain") == "lab"
+        await terminal.click(button="right")
+        await pg.get_by_role("menuitem", name="Close Session").click()
+        await still(pg)
+        assert not await row(pg, "b:build-01/fieldnotes/docs/getting-started").count()
+        assert await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'close' && x.session === 's13')") == [
+            {"action": "close", "session": "s13", "machine": "build-01"}]
+        await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('zsh')")
+        await still(pg)
+        assert await keys(pg, "s:") == ["s:s02"]
+        assert await keys(pg, "a:") == ["a:s13", "a:a03"]
+        # Empty titles from a hub use the localized terminal name in both the label and the visible text.
+        await pg.evaluate("""async () => {
+            const {useStore} = await import('/src/store.ts');
+            const blank = x => x.agent === 'shell' ? {...x, title: ''} : x;
+            useStore.setState(({snap}) => ({query: 'Terminal', archiveOpen: true,
+              snap: {...snap, sessions: snap.sessions.map(blank), archived: snap.archived.map(blank)}}));
+        }""")
+        await still(pg)
+        assert "s:s02" in await keys(pg, "s:") and "a:a03" in await keys(pg, "a:")
+        for key in ("s:s02", "a:a03"):
+            assert await row(pg, key).inner_text() == "Terminal"
+            label = await row(pg, key).get_attribute("aria-label")
+            assert label == "Terminal, idle", (key, label)
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
 async def menus(browser, base):
-    """D209: a repository's or worktree's menu has no caption and no New Session Here, offering Open Terminal there and running terminals; whole-row hover shows the place hint."""
+    """D209: a repository's or worktree's menu has no caption and no New Session Here, offering Open Terminal Here; whole-row hover shows the place hint."""
     pg = await tall(browser, base)
     caption = "() => document.querySelectorAll('[role=menu] [data-menu-caption]').length"
     items = "() => [...document.querySelectorAll('[role=menu] [role=menuitem]')].map((i) => [i.textContent.trim(), i.matches('[aria-disabled=true], [data-disabled]')])"
@@ -576,27 +628,28 @@ async def menus(browser, base):
 
     caps, listed = await opened("g:mini/harbor")
     assert caps == 0, "repository menu must have no caption"
-    # Its terminal already running (zsh) is in the menu, never a row of the list; no New Session Here.
-    assert listed == [["在此处打开终端", False], ["zsh", False], ["置顶仓库", False], ["移除项目", True]], listed
-    assert not await row(pg, "s:s02").count()
+    assert listed == [["在此处打开终端", False], ["置顶仓库", False], ["移除项目", True]], listed
+    assert await row(pg, "s:s02").is_visible()
     await pg.get_by_role("menuitem", name="在此处打开终端").click()
     await still(pg)
     made = await pg.evaluate("window.coveDebug.log().filter((x) => x.action === 'create')")
     assert len(made) == 1 and made[0]["agent"] == "shell" and made[0]["machine"] == "mini", made
     assert await pg.evaluate(f"[{ST}.detail.id, {ST}.detail.face]") == [made[0]["session"], "terminal"]
-    assert not await row(pg, f"s:{made[0]['session']}").count(), "a new terminal is not a row of the list"
+    assert await row(pg, f"s:{made[0]['session']}").get_attribute("aria-selected") == "true"
 
     # Another domain's checkout: its terminal opens there and the window works in that domain; a running one reopens.
     assert await pg.evaluate(f"{ST}.domain") == "studio"
     caps, listed = await opened("b:studio/tidepool/perf/virtual-list")
-    assert caps == 0 and [x[0] for x in listed] == ["在此处打开终端", "bun run bench"], (caps, listed)
+    assert caps == 0 and [x[0] for x in listed] == ["在此处打开终端"], (caps, listed)
     await pg.get_by_role("menuitem", name="在此处打开终端").click()
     await still(pg)
     made = await pg.evaluate("window.coveDebug.log().filter((x) => x.action === 'create')")
     assert len(made) == 2 and made[1]["machine"] == "studio" and await pg.evaluate(f"{ST}.domain") == "lab", made
     caps, listed = await opened("g:studio/tidepool")
-    assert caps == 0 and sorted(x[0] for x in listed[1:3]) == ["bun run bench · perf/virtual-list", "终端 · perf/virtual-list"], (caps, listed)
-    await pg.get_by_role("menuitem", name="bun run bench · perf/virtual-list").click()
+    assert caps == 0 and [x[0] for x in listed] == ["在此处打开终端", "置顶仓库", "移除项目"], (caps, listed)
+    await pg.keyboard.press("Escape")
+    await still(pg)
+    await row(pg, "s:s09").click()
     await still(pg)
     assert await pg.evaluate(f"[{ST}.detail.id, {ST}.detail.face]") == ["s09", "terminal"]
     caps, listed = await opened("b:mbp/lantern/feat/plugin-api")
@@ -623,7 +676,7 @@ async def menus(browser, base):
     await pg.evaluate(f"{ST}.setConnection('machine')")
     await still(pg)
     caps, listed = await opened("g:mini/harbor")
-    assert caps == 0 and listed == [["在此处打开终端", True], ["zsh", False], ["终端", False], ["置顶仓库", False], ["移除项目", True]], (caps, listed)
+    assert caps == 0 and listed == [["在此处打开终端", True], ["置顶仓库", False], ["移除项目", True]], (caps, listed)
     await pg.keyboard.press("Escape")
     await still(pg)
     await pg.evaluate(f"{ST}.setConnection('sample')")
@@ -775,6 +828,7 @@ async def desktop_empty(browser, base):
     # Search spans every domain: 实验室's fieldnotes matches too, whole.
     assert await keys(pg) == [
         "d:studio", "n:mbp", "g:mbp/notes", "d:lab", "n:build-01", "g:build-01/fieldnotes", "s:s12", "s:s14",
+        "b:build-01/fieldnotes/docs/getting-started", "s:s13",
     ], await keys(pg)
     assert not pg.errors, pg.errors
     await pg.close()
@@ -837,5 +891,6 @@ CASES = {
     "D120": ("← folds then climbs, → unfolds then steps in, Return toggles, Tab leaves the list", desktop_fold_keys),
     "D207": ("domains, devices, branches with the primary checkout, and sessions reorder among their siblings and persist", levels),
     "D208": ("pinning puts a repository under Pinned with its domain and device, hidden where it was, devices emptied by pins leave, unpinning restores the slot", pins),
-    "D209": ("repository and worktree menus drop the caption and New Session Here, keeping Open Terminal there and running terminals; whole-row hover shows the place hint", menus),
+    "D209a": ("the session list opens and closes terminals, hides a shared shell only while its agent runs and searches the archive", terminals),
+    "D209": ("repository and worktree menus drop the caption and New Session Here, keeping Open Terminal Here; whole-row hover shows the place hint", menus),
 }

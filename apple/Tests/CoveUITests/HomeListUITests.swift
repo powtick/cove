@@ -188,6 +188,8 @@ final class HomeListUITests: XCTestCase {
         let repo = app.buttons[harborRepoLabel].firstMatch
         XCTAssertTrue(repo.waitForExistence(timeout: 5))
 
+        let terminal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "zsh, Terminal,")).firstMatch
+        XCTAssertTrue(terminal.waitForExistence(timeout: 5))
         let repoMidY = repo.frame.midY
         repo.swipeLeft()
         XCTAssertTrue(waitFor(timeout: 5) { self.swipeActionButton(named: "More", near: repoMidY, in: app) != nil })
@@ -197,6 +199,7 @@ final class HomeListUITests: XCTestCase {
         }
         repoMore.tap()
         XCTAssertTrue(app.buttons["New Session Here"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["zsh"].exists)
         XCTAssertTrue(app.buttons["Pin Repository"].exists)
         XCTAssertTrue(app.buttons["Remove Project"].exists)
         app.buttons["Close"].firstMatch.tap()

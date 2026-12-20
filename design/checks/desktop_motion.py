@@ -284,13 +284,13 @@ async def spin_sync(browser, base):
     pg = await open_desktop(browser, base, "theme=dark")
     await settled(pg)
     # Start a second and third running row right away, then advance several frames so the document clock moves on
-    # before mounting a brand-new spinner (s06 idle -> running) and transitioning an existing dot (s04 done -> running).
+    # before mounting a brand-new spinner (terminal s02 idle -> running) and transitioning an existing dot (s04 done -> running).
     await pg.evaluate("window.coveDebug.simulate('s01', 'running'); window.coveDebug.simulate('s05', 'running')")
     await settled(pg)
     await assert_in_step(pg, 3, '.tree-scroll .dot[data-attention="working"]')
 
     await frames(pg, 8)
-    await pg.evaluate("window.coveDebug.simulate('s06', 'running'); window.coveDebug.simulate('s04', 'running')")
+    await pg.evaluate("window.coveDebug.simulate('s02', 'running'); window.coveDebug.simulate('s04', 'running')")
     await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
 
     # Folding a repository mounts its row's running spinner later (its most urgent session, s05);

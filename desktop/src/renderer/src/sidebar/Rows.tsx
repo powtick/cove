@@ -4,7 +4,7 @@ import { useT } from "../i18n";
 import { AgentMark, StatusMark } from "../marks/AgentMark";
 import { HardwareMark } from "../marks/HardwareMark";
 import { rowDomId } from "../rows";
-import { type Attention, connectionOf, DELAY, groupKey, hardwareOf, type NavRow, type SessionNode, type Snapshot } from "../shared";
+import { type Attention, connectionOf, DELAY, groupKey, hardwareOf, type NavRow, type Session, type SessionNode, type Snapshot, sessionTitle, type Translate } from "../shared";
 import { useStore } from "../store";
 import { HoverHint } from "../ui/Hint";
 import { Icon } from "../ui/Icon";
@@ -332,6 +332,13 @@ function StatusEnd({ attention, offline }: { attention: Attention; offline?: boo
   );
 }
 
+function sessionNames(session: Session, state: string, t: Translate) {
+  const title = sessionTitle(session, t);
+  const agent = t(`agent.${session.agent}`);
+  const label = title === agent ? t("a11y.detail", { name: title, detail: state }) : t("a11y.session", { title, agent, state });
+  return { title, label };
+}
+
 /**
  * Session: one shared inset, the agent's logo lined up with the worktree's and the repository's names, the title,
  * its state mark at the end (no time, components §1). A seen session's logo fades, keeping its colors, and its title
@@ -344,6 +351,7 @@ export function SessionRow({ row, st }: { row: RowOf<"session">; st: RowState })
   const machineOffline = useStore((s) => connectionOf(s.snap, row.node.session.machine) === "offline");
   const { session, attention } = row.node;
   const state = row.node.offline ? t(machineOffline ? "conn.deviceOffline" : "conn.unknown") : t(`state.${attention}`);
+  const { title, label } = sessionNames(session, state, t);
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
     <div
@@ -352,7 +360,7 @@ export function SessionRow({ row, st }: { row: RowOf<"session">; st: RowState })
       role="treeitem"
       aria-level={(row.repo.pinned ? 3 : 4) + (row.headed ? 1 : 0)}
       aria-selected={st.selected}
-      aria-label={t("a11y.session", { title: session.title || t("detail.untitled"), agent: t(`agent.${session.agent}`), state })}
+      aria-label={label}
       className={rowClass(st, "text-base")}
     >
       <span className="w-indent shrink-0" aria-hidden="true" />
@@ -362,7 +370,7 @@ export function SessionRow({ row, st }: { row: RowOf<"session">; st: RowState })
       {renaming ? (
         <RenameField id={session.id} title={session.title} />
       ) : (
-        <span className={`min-w-0 flex-1 truncate ${!st.selected && attention === "idle" ? "text-text2" : "text-text"}`}>{session.title || t("detail.untitled")}</span>
+        <span className={`min-w-0 flex-1 truncate ${!st.selected && attention === "idle" ? "text-text2" : "text-text"}`}>{title}</span>
       )}
       <span className="relative flex w-hit shrink-0 items-center justify-end">
         <span className={`flex ${!st.narrow && !renaming ? "group-hover/row:invisible" : ""}`}>
@@ -401,20 +409,14 @@ export function ArchiveRow({ row, st }: { row: RowOf<"archive">; st: RowState })
 export function ArchivedRow({ row, st }: { row: RowOf<"archived">; st: RowState }) {
   const t = useT();
   const { session } = row.node;
+  const { title, label } = sessionNames(session, t("state.idle"), t);
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the tree keeps the focus and points at its rows with aria-activedescendant; a row never takes it.
-    <div
-      {...attrs(row, st)}
-      role="treeitem"
-      aria-level={2}
-      aria-selected={st.selected}
-      aria-label={t("a11y.session", { title: session.title || t("detail.untitled"), agent: t(`agent.${session.agent}`), state: t("state.idle") })}
-      className={rowClass(st, "text-base")}
-    >
+    <div {...attrs(row, st)} role="treeitem" aria-level={2} aria-selected={st.selected} aria-label={label} className={rowClass(st, "text-base")}>
       <span className="ml-indent flex shrink-0">
         <AgentMark agent={session.agent} attention="idle" />
       </span>
-      <span className={`min-w-0 flex-1 truncate ${st.selected ? "text-text" : "text-text2"}`}>{session.title || t("detail.untitled")}</span>
+      <span className={`min-w-0 flex-1 truncate ${st.selected ? "text-text" : "text-text2"}`}>{title}</span>
     </div>
   );
 }

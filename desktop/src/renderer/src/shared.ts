@@ -84,6 +84,7 @@ export {
   hardwareOf,
   LAYOUT_STORE,
   type Layout,
+  listedSnapshot,
   moveItem,
   type Navigation,
   type NavRow,
@@ -93,9 +94,8 @@ export {
   orderKey,
   parseLayout,
   type RepoNode,
+  sessionTitle,
   sortableOf,
-  terminalLabel,
-  terminalsAt,
   togglePin,
 } from "@design/fixtures/navigation.js";
 export {

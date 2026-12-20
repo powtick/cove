@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import type { NavRow, Translate } from "../shared";
+import { type NavRow, sessionTitle, type Translate } from "../shared";
 
 /*
  * The session list's levels and keys (components §1 “Operations”): how deep each row is, the rows an item spans, and
@@ -68,7 +68,7 @@ export function nameOf(row: NavRow, t: Translate): string {
     case "branch":
       return row.branch.worktree.branch;
     case "session":
-      return row.node.session.title || t("detail.untitled");
+      return sessionTitle(row.node.session, t);
     default:
       return "";
   }

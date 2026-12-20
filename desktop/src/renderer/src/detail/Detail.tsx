@@ -5,7 +5,7 @@ import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
 import { LightsSpacer } from "../nav/lights";
 import { currentPlatform } from "../platform";
-import { attentionOf, connectionOf, hasChat, type Session, type Snapshot } from "../shared";
+import { attentionOf, connectionOf, hasChat, type Session, type Snapshot, sessionTitle } from "../shared";
 import { shortcutLabel } from "../shortcuts";
 import { canDock } from "../state";
 import { useStore } from "../store";
@@ -99,7 +99,7 @@ function SessionTitle({ found }: { found: Found }) {
           className="-mx-tight flex max-w-full items-center gap-tight rounded-item px-tight text-base font-semibold text-text hover:bg-fill"
           trigger={
             <>
-              <span className="min-w-0 truncate">{session.title || t("detail.untitled")}</span>
+              <span className="min-w-0 truncate">{sessionTitle(session, t)}</span>
               <Icon icon={ChevronDown} className="size-icon-sm text-text3" />
             </>
           }

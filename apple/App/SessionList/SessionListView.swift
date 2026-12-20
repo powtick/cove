@@ -47,7 +47,6 @@ struct SessionListView: View {
                 pinned: layout.pins.contains(details.repo.id),
                 removing: actions.removing.contains(details.repo.id),
                 newSession: { onOpenNewSession(newSessionEntry(details)) },
-                openTerminal: onOpenSession,
                 togglePin: { togglePin(details.repo) },
                 remove: { actions.confirming = details.repo.group }
             )
@@ -398,7 +397,7 @@ struct SessionListView: View {
             case .device(let device, _, _): device.name
             case .repo(let repo, _, _): repo.group.repoName
             case .branch(let branch, _, _): branch.group.branch
-            case .session(let entry, _, _, _): entry.title
+            case .session(let entry, _, _, _): entry.displayTitle
             default: ""
             }
         AccessibilityNotification.Announcement(String(localized: "\(name), \(index + 1) of \(place.visible.count)"))

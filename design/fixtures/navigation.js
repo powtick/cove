@@ -7,7 +7,7 @@
  * written to a hub; every id in them is domain-qualified (a domain id, or a device, repository, branch or session key
  * that starts with its device's scoped id), so equal ids on two hubs never meet.
  */
-import { branchKey, buildTree, filterTree, groupKey, hasChat, leadOf } from "./attention.js";
+import { buildTree, groupKey, hasChat, leadOf } from "./attention.js";
 
 /** @typedef {import("./attention.js").Snapshot} Snapshot */
 /** @typedef {import("./attention.js").Tree} Tree */
@@ -16,7 +16,6 @@ import { branchKey, buildTree, filterTree, groupKey, hasChat, leadOf } from "./a
 /** @typedef {import("./attention.js").SessionNode} SessionNode */
 /** @typedef {import("./attention.js").Machine} Machine */
 /** @typedef {import("./attention.js").Domain} Domain */
-/** @typedef {import("./attention.js").Session} Session */
 
 /**
  * This client's order and pins. `orders` maps an order group (`orderKey`) to its item ids, earliest first; ids not in
@@ -224,22 +223,39 @@ export function navigationOf(snap, tree, layout, searching = false) {
 }
 
 /**
- * The list's tree for a snapshot: every domain, filtered by `query` (title, repository, branch, device) when there is
- * one. While searching nothing can be reordered (the rows are not all there).
+ * The full list across all domains, in this client's order.
  * @param {Snapshot} snap
  * @param {Layout} layout
- * @param {string} [query]
  * @returns {Navigation}
  */
-export function navigation(snap, layout, query = "") {
-  const searching = query.trim() !== "";
-  const tree = buildTree(conversationsOf(snap));
-  return navigationOf(snap, searching ? filterTree(tree, query, snap) : tree, layout, searching);
+export function navigation(snap, layout) {
+  return navigationOf(snap, buildTree(listedSnapshot(snap)), layout);
 }
 
 /**
- * What the list, its archive and its search hold: conversations. A plain terminal is no conversation; it is opened
- * from its checkout's menu (`terminalsAt`) and never listed (components §1).
+ * Resolve shared terminals before any search or grouping. An agent can run in a different checkout and have
+ * a different title. Once it leaves the active list, the original shell has its own row again (components §14).
+ * @param {Snapshot} snap
+ * @returns {Snapshot}
+ */
+export function listedSnapshot(snap) {
+  const shared = new Set();
+  for (const session of snap.sessions) if (session.shell_session) shared.add(session.shell_session);
+  if (!shared.size) return snap;
+  return { ...snap, sessions: snap.sessions.filter((s) => hasChat(s.agent) || !shared.has(s.id)) };
+}
+
+/**
+ * One fallback for the row, its spoken name and the page title, including in the archive.
+ * @param {import("./attention.js").Session} session
+ * @param {import("../strings/format.js").Translate} t
+ */
+export function sessionTitle(session, t) {
+  return session.title || t(hasChat(session.agent) ? "detail.untitled" : "agent.shell");
+}
+
+/**
+ * Only conversations light the rail and qualify for the first view of a domain.
  * @param {Snapshot} snap
  * @returns {Snapshot}
  */
@@ -248,31 +264,9 @@ export function conversationsOf(snap) {
 }
 
 /**
- * The running terminals of a repository (every checkout of it) or of one checkout, oldest first: what its menu offers
- * to open again.
- * @param {Snapshot} snap
- * @param {{ repo: string } | { branch: string }} place a repository's group key, or a checkout's branch key
- * @returns {Session[]}
- */
-export function terminalsAt(snap, place) {
-  return snap.sessions.filter((s) => !hasChat(s.agent) && ("repo" in place ? groupKey(s) === place.repo : branchKey(s) === place.branch));
-}
-
-/**
- * A running terminal as its checkout's menu names it: its title, and the branch it is on when that isn't the
- * checkout's own (a repository's menu lists every checkout's; a plain folder has no branch).
- * @param {{ title: string, branch: string }} terminal
- * @param {string | undefined} branch the checkout's branch (a repository: its primary checkout's)
- * @returns {string}
- */
-export function terminalLabel(terminal, branch) {
-  return terminal.branch && terminal.branch !== branch ? `${terminal.title} · ${terminal.branch}` : terminal.title;
-}
-
-/**
  * One row of the list. Keys: `pins`; `d:<domain>`; `n:<device>`; `g:<group>` (a pinned repository moves under
  * "Pinned" with the same key, `underPins`); `b:<branch>`; `s:<session>`; `archive`; `a:<session>`. `lead`: what a folded row shows at its end,
- * the most urgent session inside (null with nothing to show). `primary`: a branch row for the primary checkout, which
+ * the most urgent conversation inside (null with nothing to show). `primary`: a branch row for the primary checkout, which
  * is otherwise merged into its repository's row. `headed`: a session whose branch has its own row (otherwise it sits
  * right under the repository's row, one level up).
  * @typedef {{ kind: "pins", key: string, expanded: boolean, lead: SessionNode | null }
@@ -290,7 +284,7 @@ const repoSessions = (r) => r.branches.flatMap((b) => b.sessions);
 /** @param {DeviceNode} d */
 const deviceSessions = (d) => d.repos.flatMap(repoSessions);
 
-/** A folded row's end: the most urgent session inside, when it is worth a mark (out of reach: the hollow ring). @param {SessionNode[]} nodes */
+/** A folded row's end: the most urgent conversation inside, when it is worth a mark (out of reach: the hollow ring). @param {SessionNode[]} nodes */
 function shown(nodes) {
   const lead = leadOf(nodes);
   return lead && (lead.attention !== "idle" || lead.offline) ? lead : null;

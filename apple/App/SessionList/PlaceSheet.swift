@@ -13,31 +13,15 @@ struct PlaceDetails: Identifiable {
         return [repo.group.repoName, name].compactMap { $0 }.joined(separator: " · ")
     }
     var path: String { branch?.path ?? repo.path }
-    /// Its running plain terminals, by title: a repository's from every checkout, the others' after their branch.
-    var terminals: [(entry: SessionListEntry, label: String)] {
-        guard let branch else {
-            return repo.terminals.map { entry in
-                (
-                    entry,
-                    entry.branch.isEmpty || entry.branch == repo.primaryBranch
-                        ? entry.title : "\(entry.title) · \(entry.branch)"
-                )
-            }
-        }
-        return branch.terminals.map { ($0, $0.title) }
-    }
 }
 
-/// One bottom sheet for a repository or worktree: what and where it is, its path, New Session there and the plain
-/// terminals running there (never rows of the list); for a repository also Pin or Unpin and Remove Project
-/// (components §1 “Operations”).
+/// The checkout, path and New Session action, plus Pin or Unpin and Remove Project for a repository (components §1).
 struct PlaceSheet: View {
     let place: PlaceDetails
     let online: Bool
     let pinned: Bool
     let removing: Bool
     let newSession: () -> Void
-    let openTerminal: (ScopedSessionID) -> Void
     let togglePin: () -> Void
     let remove: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -74,14 +58,6 @@ struct PlaceSheet: View {
                         newSession()
                     }
                     .disabled(!online)
-                    ForEach(place.terminals, id: \.entry.id) { terminal in
-                        Button {
-                            dismiss()
-                            openTerminal(terminal.entry.scopedID)
-                        } label: {
-                            Label(terminal.label, systemImage: "apple.terminal")
-                        }
-                    }
                     if place.branch == nil {
                         Button(pinned ? "Unpin" : "Pin Repository", systemImage: pinned ? "pin.slash" : "pin") {
                             dismiss()

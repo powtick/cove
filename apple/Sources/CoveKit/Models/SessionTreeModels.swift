@@ -32,6 +32,9 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
     public let title: String
     public let agent: String
     public let agentName: String
+    /// The plain terminal this agent shares while active, in its own domain.
+    public let shellSession: ScopedSessionID?
+    public var displayTitle: String { title.isEmpty ? agentName : title }
     public let dotState: SessionDotState
     /// The state is unknown because the device's node is offline while the hub answers (`dotState` is
     /// `.offline`); read as "Device offline" rather than "State unknown".
@@ -55,6 +58,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         title: String,
         agent: String,
         agentName: String? = nil,
+        shellSession: String? = nil,
         dotState: SessionDotState,
         deviceOffline: Bool = false,
         openedAt: String,
@@ -72,6 +76,7 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
         self.title = title
         self.agent = agent
         self.agentName = AgentDisplay.name(for: agent, reported: agentName)
+        self.shellSession = shellSession.map { ScopedSessionID(domainID: scopedID.domainID, sessionID: $0) }
         self.dotState = dotState
         self.deviceOffline = deviceOffline
         self.openedAt = openedAt
@@ -105,15 +110,26 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
             worktreeID: location.worktreeID,
             repoName: matchedWorktree?.repoName ?? workspace?.projectName ?? deviceName,
             branch: branch,
-            title: session.summary.title ?? "",
+            title: session.summary.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
             agent: session.summary.agent.id,
             agentName: session.summary.agent.name ?? session.summary.agent.id,
+            shellSession: session.summary.ext?["_cove"]?["shell_session"]?.stringValue,
             dotState: dotState,
             deviceOffline: dotState == .offline && domainReachable,
             openedAt: session.openedAt.rawValue,
             archivedAt: session.archivedAt?.rawValue,
             since: session.summary.state.since.rawValue,
             lastActivityAt: session.summary.lastActivityAt.rawValue
+        )
+    }
+
+    public func spokenLabel(state: String) -> String {
+        if displayTitle == agentName {
+            return String(format: NSLocalizedString("%@, %@", comment: "Session title and status"), displayTitle, state)
+        }
+        return String(
+            format: NSLocalizedString("%@, %@, %@", comment: "Session title, agent and status"),
+            displayTitle, agentName, state
         )
     }
 
@@ -130,16 +146,15 @@ public struct SessionListEntry: Identifiable, Hashable, Sendable {
 }
 
 extension SessionListEntry {
-    /// A conversation, not a plain terminal: only conversations are rows of the list, its archive and its search
-    /// (design/components.md §1); a terminal opens from its repository's or worktree's sheet.
+    /// Only conversations contribute to the status of a folded row (components §1).
     public var hasChat: Bool { !SessionWorkspaceService.legacyTerminalAgent(agent) }
 }
 
 extension Array where Element == SessionListEntry {
-    /// The most urgent session, ties broken by most recent `since` DESC, then session ID ASC: what a folded row
+    /// The most urgent conversation, ties broken by most recent `since` DESC, then session ID ASC: what a folded row
     /// shows at its end (components §1).
     public var leadSession: SessionListEntry? {
-        self.max { lhs, rhs in
+        lazy.filter { $0.hasChat && $0.archivedAt == nil }.max { lhs, rhs in
             if lhs.dotState.urgencyRank != rhs.dotState.urgencyRank {
                 return lhs.dotState.urgencyRank < rhs.dotState.urgencyRank
             }

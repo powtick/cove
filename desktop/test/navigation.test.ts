@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hasChat, markSeen, type Snapshot, setPhase } from "../../design/fixtures/attention.js";
+import { buildTree, closeSession, hasChat, markSeen, mostUrgent, restoreSession, type Snapshot, setPhase } from "../../design/fixtures/attention.js";
 import {
   conversationsOf,
   emptyLayout,
@@ -8,19 +8,27 @@ import {
   moveItem,
   type NavRow,
   navigation,
+  navigationOf,
   navRows,
   orderKey,
   parseLayout,
   sortableOf,
-  terminalLabel,
-  terminalsAt,
   togglePin,
 } from "../../design/fixtures/navigation.js";
 import sampleJson from "../../design/fixtures/sample.json";
+import zh from "../../design/strings/zh.json";
+import { searchSnapshot } from "../src/renderer/src/search";
 
 const sample = sampleJson as Snapshot;
-const rowsOf = (snap: Snapshot, layout: Layout = emptyLayout(), expanded: Record<string, boolean> = {}, query = "") =>
-  navRows(navigation(snap, layout, query), { expanded, archiveOpen: false, searching: query.trim() !== "" });
+function searchList(snap: Snapshot, query: string, layout = emptyLayout()) {
+  const results = searchSnapshot(snap, query, { searched: new Set(), ids: new Set() }, zh.agent.shell);
+  return navigationOf(results, buildTree(results), layout, true);
+}
+const rowsOf = (snap: Snapshot, layout: Layout = emptyLayout(), expanded: Record<string, boolean> = {}, query = "") => {
+  const searching = query.trim() !== "";
+  const nav = searching ? searchList(snap, query, layout) : navigation(snap, layout);
+  return navRows(nav, { expanded, archiveOpen: false, searching });
+};
 const keys = (rows: NavRow[]) => rows.map((r) => r.key);
 const outline = (rows: NavRow[]) =>
   rows
@@ -75,6 +83,7 @@ describe("navigation", () => {
       "# 工坊",
       "- Mac mini",
       "  harbor · main",
+      "      s02",
       "      s03",
       "      s15",
       "    ⑂ feat/export-csv",
@@ -94,6 +103,7 @@ describe("navigation", () => {
       "  tidepool · main",
       "      s11",
       "    ⑂ perf/virtual-list",
+      "      s09",
       "      s08",
       "    ⑂ fix/a11y-labels",
       "      s10",
@@ -101,6 +111,8 @@ describe("navigation", () => {
       "  fieldnotes · main",
       "      s12",
       "      s14",
+      "    ⑂ docs/getting-started",
+      "      s13",
       "- build-02",
       "- Windows PC",
       "  beacon · main",
@@ -108,25 +120,34 @@ describe("navigation", () => {
     ]);
   });
 
-  test("a plain terminal is no conversation: not in the list, its archive or its search; its checkout's menu has it", () => {
-    const listed = (layout = emptyLayout(), query = "") =>
-      navRows(navigation(sample, layout, query), { expanded: {}, archiveOpen: true, searching: query !== "" }).flatMap((r) =>
-        r.kind === "session" || r.kind === "archived" ? [r.node.session.id] : [],
-      );
-    const shells = [...sample.sessions, ...sample.archived].filter((x) => !hasChat(x.agent)).map((x) => x.id);
-    expect(shells).toEqual(["s02", "s09", "s13", "a03"]);
-    expect(listed().filter((id) => shells.includes(id))).toEqual([]);
-    expect(listed(emptyLayout(), "zsh")).toEqual([]);
-    expect(navigation(sample, emptyLayout()).archived.map((n) => n.session.id)).not.toContain("a03");
-    // A checkout with nothing but a terminal has no row; its repository's menu still opens it.
-    expect(keys(rowsOf(sample)).filter((k) => k.includes("docs/getting-started"))).toEqual([]);
-    expect(terminalsAt(sample, { repo: "build-01/fieldnotes" }).map((x) => x.id)).toEqual(["s13"]);
-    expect(terminalsAt(sample, { branch: "mini/harbor/main" }).map((x) => x.id)).toEqual(["s02"]);
-    expect(conversationsOf(sample).sessions.some((x) => x.agent === "claude")).toBe(true);
-    // A repository's menu names another checkout's branch; a plain folder has none to name.
-    expect(terminalLabel({ title: "zsh", branch: "fix/a" }, "main")).toBe("zsh · fix/a");
-    expect(terminalLabel({ title: "zsh", branch: "main" }, "main")).toBe("zsh");
-    expect(terminalLabel({ title: "zsh", branch: "" }, undefined)).toBe("zsh");
+  test("terminals have rows, including a checkout with only a terminal and a closed terminal in search", () => {
+    expect(keys(rowsOf(sample))).toContain("b:build-01/fieldnotes/docs/getting-started");
+    expect(navigation(sample, emptyLayout()).archived.map((n) => n.session.id)).toContain("a03");
+    expect(keys(rowsOf(sample, emptyLayout(), {}, "zsh")).filter((k) => /^(a|s):/.test(k))).toEqual(["s:s02", "s:s13", "a:a03"]);
+  });
+
+  test("only the active agent occupies a shared terminal, even when searching for the shell alone", () => {
+    expect(keys(rowsOf(sample))).toContain("s:s03");
+    expect(keys(rowsOf(sample))).not.toContain("s:s17");
+    expect(keys(rowsOf(sample, emptyLayout(), {}, "dev shell"))).toEqual([]);
+    const exited = closeSession(sample, "s03");
+    expect(keys(rowsOf(exited))).toContain("s:s17");
+    expect(keys(rowsOf(exited, emptyLayout(), {}, "dev shell"))).toContain("s:s17");
+    expect(keys(rowsOf(restoreSession(exited, "s03")))).toContain("s:s17");
+  });
+
+  test("the shell's own row keeps its state but only conversations can lead, including on first open", () => {
+    const asking = setPhase(setPhase(sample, "s13", "asking"), "s09", "asking");
+    const shells = { ...asking, sessions: asking.sessions.filter((s) => !hasChat(s.agent)) };
+    expect(mostUrgent(conversationsOf(shells))).toBeNull();
+    expect(mostUrgent(conversationsOf(asking))?.id).toBe("s10");
+    const row = rowsOf(asking).find((r) => r.key === "s:s13");
+    expect(row).toMatchObject({ kind: "session", node: { attention: "needs_you" } });
+    const only = "b:build-01/fieldnotes/docs/getting-started";
+    const mixed = "b:studio/tidepool/perf/virtual-list";
+    const folded = rowsOf(asking, emptyLayout(), { [only]: false, [mixed]: false });
+    expect(folded.find((r) => r.key === only)).toMatchObject({ lead: null });
+    expect(folded.find((r) => r.key === mixed)).toMatchObject({ lead: { session: { id: "s08" } } });
   });
 
   test("the same ids on two hubs stay two domains, two devices, two repositories and two sessions", () => {
@@ -193,10 +214,10 @@ describe("navigation", () => {
     expect(place.visible).toEqual(["mini/harbor/main", "mini/harbor/feat/export-csv", "mini/harbor/fix/retry-backoff"]);
     const layout = moveItem(emptyLayout(), place.key, place.all, place.visible, 2, 0)!;
     const after = outline(rowsOf(sample, layout));
-    expect(after.slice(2, 10)).toEqual(["  harbor · main", "    ⑂ fix/retry-backoff", "      s01", "    ⑂ main", "      s03", "      s15", "    ⑂ feat/export-csv", "      s04"]);
+    expect(after.slice(2, 11)).toEqual(["  harbor · main", "    ⑂ fix/retry-backoff", "      s01", "    ⑂ main", "      s02", "      s03", "      s15", "    ⑂ feat/export-csv", "      s04"]);
     // Sessions move within their branch, devices within their domain.
     const s03 = rows.find((r) => r.key === "s:s03")!;
-    expect(sortableOf(nav, emptyLayout(), s03)?.visible).toEqual(["s03", "s15"]);
+    expect(sortableOf(nav, emptyLayout(), s03)?.visible).toEqual(["s02", "s03", "s15"]);
     const mini = rows.find((r) => r.key === "n:mini")!;
     expect(sortableOf(nav, emptyLayout(), mini)?.visible).toEqual(["mini", "mbp"]);
     // A lone sibling and Pinned do not move.
@@ -250,18 +271,26 @@ describe("navigation", () => {
     expect(keys(rowsOf(sample, emptyLayout(), { "b:mini/harbor/main": false }))).toContain("s:s03");
   });
 
+  test("sample search keeps a matching branch and finds an unnamed terminal by its localized title", () => {
+    const rows = rowsOf(sample, emptyLayout(), {}, "plugin");
+    expect(keys(rows)).toEqual(["d:studio", "n:mbp", "g:mbp/lantern", "b:mbp/lantern/feat/plugin-api", "s:s07"]);
+    expect(keys(rowsOf(sample, emptyLayout(), {}, "no such thing"))).toEqual([]);
+    const sessions = sample.sessions.map((s) => (s.id === "s02" ? { ...s, title: "" } : s));
+    expect(keys(rowsOf({ ...sample, sessions }, emptyLayout(), {}, zh.agent.shell))).toContain("s:s02");
+  });
+
   test("searching filters every domain and expands everything; nothing can move while searching", () => {
     const rows = rowsOf(sample, emptyLayout(), { "d:studio": false }, "a11y");
     expect(outline(rows)).toEqual(["# 实验室", "- Mac Studio", "  tidepool · main", "    ⑂ fix/a11y-labels", "      s10"]);
-    // A domain's name finds its repositories whole, archived conversations included; a plain terminal stays out.
-    const domain = navigation(sample, emptyLayout(), "实验室");
+    // A domain's name finds its repositories whole, including their terminals and archive.
+    const domain = searchList(sample, "实验室");
     expect(domain.domains.map((d) => d.key)).toEqual(["lab"]);
-    expect(navRows(domain, { expanded: {}, archiveOpen: true, searching: true }).filter((r) => r.kind === "session").length).toBe(6);
+    expect(navRows(domain, { expanded: {}, archiveOpen: true, searching: true }).filter((r) => r.kind === "session").length).toBe(8);
     expect(domain.archived.length).toBeGreaterThan(0);
-    expect(domain.archived.every((n) => n.session.agent !== "shell")).toBe(true);
+    expect(searchList(sample, "工坊").archived.map((n) => n.session.id)).toContain("a03");
     // Also on a device with no repository listed now.
     const gone = { ...sample.archived[0]!, id: "a99", machine: "build-02", repo: "attic", branch: "main", title: "旧会话", agent: "claude" as const };
-    expect(navigation({ ...sample, archived: [...sample.archived, gone] }, emptyLayout(), "实验室").archived.map((n) => n.session.id)).toContain("a99");
+    expect(searchList({ ...sample, archived: [...sample.archived, gone] }, "实验室").archived.map((n) => n.session.id)).toContain("a99");
   });
 
   test("a stored layout is read back defensively", () => {

@@ -22,24 +22,32 @@ describe("live search snapshot", () => {
     expect(found.worktrees.map((w) => `${w.machine}/${w.branch}`).sort()).toEqual(["mini/feat/export-csv", "mini/main"]);
   });
 
-  test("a terminal the hub found is no conversation and brings no repository", () => {
+  test("hub hits include open and closed terminals but cannot reveal the shell behind an agent", () => {
     const found = searchSnapshot(sample, "zsh", { searched: both, ids: new Set(["s02", "s13", "a03"]) });
-    expect(listed(found)).toEqual([]);
+    expect(listed(found)).toEqual(["g:mini/harbor", "s:s02", "g:build-01/fieldnotes", "s:s13", "a:a03"]);
+    const shared = searchSnapshot(sample, "dev shell", { searched: both, ids: new Set(["s17"]) });
+    expect(listed(shared)).toEqual([]);
+  });
+
+  test("an unnamed terminal is found by its localized title even when the hub only knows the empty title", () => {
+    const shell = { ...sample.archived.find((s) => s.id === "a03")!, title: "" };
+    const found = searchSnapshot({ ...sample, archived: [shell] }, "终端", { searched: both, ids: new Set() }, "终端");
+    expect(found.archived).toEqual([shell]);
   });
 
   test("a domain that did not answer searches its cache by title, repository, branch and device", () => {
     const found = searchSnapshot(sample, "bench", { searched: new Set(["studio"]), ids: new Set() });
-    expect(found.sessions.map((s) => s.id)).toEqual([]);
+    expect(found.sessions.map((s) => s.id)).toEqual(["s09"]);
     const cached = searchSnapshot(sample, "a11y", { searched: new Set(["studio"]), ids: new Set() });
     expect(listed(cached)).toEqual(["g:studio/tidepool", "s:s10"]);
   });
 
-  test("a domain's name finds all its conversations, archived ones included", () => {
+  test("a domain's name finds all its sessions, archived ones included", () => {
     const found = searchSnapshot(sample, "实验室", { searched: both, ids: new Set() });
     const keys = listed(found);
     expect(keys.filter((k) => k.startsWith("g:"))).toEqual(["g:studio/tidepool", "g:build-01/fieldnotes", "g:win-pc/beacon"]);
     expect(keys).toContain("s:s10");
-    expect(keys).not.toContain("s:s09");
+    expect(keys).toContain("s:s09");
     expect(found.archived.every((s) => ["studio", "build-01", "build-02", "win-pc"].includes(s.machine))).toBe(true);
   });
 });
