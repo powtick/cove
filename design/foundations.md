@@ -289,6 +289,7 @@ The interface carries no hints or explanations. Where text is needed to be under
 | Device labels | Keep the original width, at most 40% of the row; when it doesn't fit, the repository name is what gets truncated |
 | Certificate fingerprints | First 8 + … + last 4, monospaced; the full text is in Copy |
 | A conversation's command lines (“Compacted the context · 10:30”) | Shown whole, the rules on either side shrinking first (at least `s2` each); a line that still can't hold the words cuts them in the middle, never the time |
+| The agent's notices (compaction while idle, hook errors, command output) | On iPhone and iPad shown in full, wrapped over as many lines as they need, with the time after the text |
 | Numbers and times | Never truncated |
 | Permission commands | Not truncated, shown in full with wrapping, copyable |
 
