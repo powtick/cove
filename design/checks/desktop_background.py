@@ -540,9 +540,25 @@ async def narrow(browser, base):
         await click(p, ENTRY)
         assert (await p.locator(POP).bounding_box())["width"] <= 360
         await key(p, "Escape")
-        await p.locator('[data-turn="0"] .rounded-bubble').first.hover()
-        await p.get_by_role("button", name="回退到此处").first.click()
+        first = p.locator('[data-turn="0"]')
+        rewind = first.get_by_role("button", name="回退到此处", exact=True)
+        await first.locator(".rounded-bubble").first.hover()
+        assert not await rewind.count()
+        # The only later turn is a background wake. Insert a confirmed prompt just before it.
+        await snapshot(p, """const [original,wake]=e.turns, user=e.items[0], text='再检查一下索引。';
+            const follow={id:'follow-up',pos:wake.pos,initiator:original.initiator,status:'completed',
+                started_at:original.ended_at,ended_at:wake.started_at};
+            const start=e.items.findIndex(item=>item.turn===wake.id);
+            wake.pos+=2;
+            for(const item of e.items.slice(start)) item.pos+=2;
+            e.turns.splice(1,0,follow);
+            e.items.splice(start,0,{...user,id:'follow-up-message',turn:follow.id,pos:follow.pos+1,
+                created_at:follow.started_at,fallback:text,body:{...user.body,text}})""")
+        assert await p.locator(ENTRY).count() == 1
+        await first.locator(".rounded-bubble").first.hover()
+        await rewind.click()
         await still(p)
+        assert await p.locator(".bottom-area").get_by_role("button", name="回退", exact=True).is_visible()
         assert not await p.locator(ENTRY).count()
 
 
