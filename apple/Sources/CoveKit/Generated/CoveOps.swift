@@ -124,7 +124,7 @@ public enum CoveOps {
     public static let deviceGet = CoveMethod<DeviceGetParams, DeviceGetResult>(name: "_cove/device/get")
     /// Renames a device; names are unique in the domain, ignoring case.
     public static let deviceRename = CoveMethod<DeviceRenameParams, DeviceRenameResult>(name: "_cove/device/rename")
-    /// Joining a node: the install command (no secret in it) and the one-time join token the script asks for on the new device's terminal (10 minutes, used once). The result is not kept for a repeated request_id.
+    /// Joining a node: shell and PowerShell install commands (no secrets) and the one-time join token the script asks for on the new device's terminal (10 minutes, used once). The result is not kept for a repeated request_id.
     public static let nodeCreateJoin = CoveMethod<NodeCreateJoinParams, NodeCreateJoinResult>(name: "_cove/node/create_join")
     /// Revokes the node's credential and closes its live sessions: the node ends their agents, their unanswered interactions are cancelled and they are archived; their history stays on the hub. A repeated request_id answers what the first call got.
     public static let nodeRemove = CoveMethod<NodeRemoveParams, NodeRemoveResult>(name: "_cove/node/remove")

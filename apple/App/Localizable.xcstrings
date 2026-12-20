@@ -5901,6 +5901,26 @@
         }
       }
     },
+    "macOS · Linux": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS · Linux"
+          }
+        }
+      }
+    },
+    "Windows": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Windows"
+          }
+        }
+      }
+    },
     "Install command": {
       "localizations": {
         "zh-Hans": {

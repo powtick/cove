@@ -125,7 +125,9 @@ describe("release paths", () => {
 
   test("a release binary accepts both signature formats", () => {
     expect(releaseTarget("macos", "arm64")).toBe("macos-arm64");
-    expect(releaseTarget("windows", "x64")).toBeUndefined();
+    expect(releaseTarget("windows", "x64")).toBe("windows-x64");
+    expect(releaseTarget("windows", "arm64")).toBeUndefined();
+    expect(parseReleaseUrlPath("/releases/0.1.0/windows-x64/cove")).toEqual({ version: "0.1.0", target: "windows-x64", file: "cove" });
     const file = { version: "0.1.0", target: "linux-x64", file: "cove.sig" } as const;
     expect(parseReleaseUrlPath(releaseUrlPath(file))).toEqual(file);
     expect(parseReleaseUrlPath("/releases/0.1.0/linux-x64/cove.sshsig")).toEqual({ ...file, file: "cove.sshsig" });

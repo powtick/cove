@@ -263,6 +263,9 @@ export const MIN_CLIENT_VERSION = { desktop: "0.0.0", ios: "0.0.0" } as const;
 
 /** A supervised process asks its service manager to start the installed update. */
 export const UPDATE_RESTART_EXIT = 75;
+export const UPDATE_PROBE_MS = 5 * SECOND_MS;
+/** Windows scans a newly downloaded executable on first launch. */
+export const WINDOWS_UPDATE_PROBE_MS = 30 * SECOND_MS;
 /** Maximum time for a trial's pre-migration backup and schema changes together. */
 export const HUB_UPDATE_PREPARATION_MS = 10 * MINUTE_MS;
 /** Time to hear from a trial, and then to become healthy after preparation. */

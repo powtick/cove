@@ -23,6 +23,7 @@ import type { PushCoordinator } from "../modules/push/coordinator.js";
 import { authenticateNode, type NodeIdentity } from "../nodes/authenticate.js";
 import { type EnrollDeps, enrollNode } from "../nodes/enroll.js";
 import { installScript } from "../nodes/install.js";
+import { windowsInstallScript } from "../nodes/install-windows.js";
 import { type ReleaseStore, serveRelease } from "../updates/releases.js";
 import { ReleaseFailure } from "../updates/source.js";
 import { bodyChunks, fileResponse } from "./file-response.js";
@@ -92,7 +93,9 @@ export class HubHttp {
       case "POST /files/uploads":
         return response(await this.#upload(request));
       case "GET /install.sh":
-        return response(this.#installScript());
+        return response(this.#installScript(installScript, "text/x-shellscript"));
+      case "GET /install.ps1":
+        return response(this.#installScript(windowsInstallScript, "text/plain"));
       case "POST /presence":
         return response(await this.#presence(request));
       case "GET /notify":
@@ -265,10 +268,10 @@ export class HubHttp {
     return authenticateClient(this.#deps.db, this.#deps.clock, bearerSecret(request.headers.get("authorization")));
   }
 
-  #installScript(): Response {
+  #installScript(render: typeof installScript, type: string): Response {
     const { hub, releaseKey } = this.#deps;
-    const script = installScript({ addrs: hub.addrs, fingerprint: hub.fingerprint, version: hub.version, releaseKey });
-    return new Response(script, { headers: { "content-type": "text/x-shellscript; charset=utf-8" } });
+    const script = render({ addrs: hub.addrs, fingerprint: hub.fingerprint, version: hub.version, releaseKey });
+    return new Response(script, { headers: { "content-type": `${type}; charset=utf-8` } });
   }
 
   async #presence(request: Request): Promise<Response> {

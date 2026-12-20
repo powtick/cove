@@ -205,7 +205,8 @@ export const HUB_COMMAND = { setup: "cove hub setup", upgrade: "cove hub upgrade
  * The command a new node runs: it trusts only this hub's key; the join code is not in it (the script asks for it).
  * @param {{ address: string, pin: string }} hub
  */
-export function installCommand(hub) {
+export function installCommand(hub, windows = false) {
+  if (windows) return `curl.exe -q -fsS -k --pinnedpubkey 'sha256//${hub.pin}' 'https://${hub.address}/install.ps1' | Out-String | iex`;
   return `curl -fsS -k --pinnedpubkey 'sha256//${hub.pin}' https://${hub.address}/install.sh | sh`;
 }
 

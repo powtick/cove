@@ -452,6 +452,7 @@ export function dispatchExtendedOp(
         handled: true,
         result: {
           command: `curl -fsS -k --pinnedpubkey 'sha256//${fp}' https://${addr}/install.sh | sh`,
+          windows_command: `curl.exe -q -fsS -k --pinnedpubkey 'sha256//${fp}' 'https://${addr}/install.ps1' | Out-String | iex`,
           token,
           expires_at: isoAt(state.now() + TEN_MINUTES_MS),
         },

@@ -60,6 +60,9 @@ describe("D3 settings M1 ops: notify prefs, leave domain, and version/auth notic
     if (!("command" in node)) throw new Error("expected an install command");
     expect(node.command).toContain("/install.sh");
     expect(node.command).not.toContain(node.code);
+    expect(node.windowsCommand).toStartWith("curl.exe -q -fsS -k --pinnedpubkey ");
+    expect(node.windowsCommand).toEndWith("/install.ps1' | Out-String | iex");
+    expect(node.windowsCommand).not.toContain(node.code);
     expect(node.remaining).toBe(599);
     const next = await create("join-b", 610000);
     expect(h.wire.requests.filter((r) => r.method === "_cove/node/create_join").map((r) => r.params)).toEqual([{ request_id: "join-a" }, { request_id: "join-b" }]);

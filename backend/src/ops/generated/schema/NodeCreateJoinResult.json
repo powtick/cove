@@ -7,6 +7,9 @@
     "command": {
       "type": "string"
     },
+    "windows_command": {
+      "type": "string"
+    },
     "token": {
       "type": "string"
     },

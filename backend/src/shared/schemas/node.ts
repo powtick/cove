@@ -1,6 +1,7 @@
 // Device identity, errors and command payloads shared with local platform and CLI code.
-import { ErrorDataSchema } from "@agent-bridge/protocol";
+import { ErrorDataSchema, TimestampSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
+import { NODE_LOCAL_FORMAT_VERSION } from "../constants.js";
 import { isAbsolutePathAnyPlatform } from "../path-forms.js";
 import { InstallKindSchema, PlatformSchema } from "./device.js";
 
@@ -18,6 +19,14 @@ const Version = z.string().min(1).describe("Semantic version of `cove`.");
 /** Errors on this connection: an ABP error name plus the fields that error carries. */
 export const NodeErrorSchema = ErrorDataSchema.loose();
 export type NodeError = z.infer<typeof NodeErrorSchema>;
+
+/** Local node process record shared by the node and service installer. */
+export const NodeRunSchema = z.object({
+  format: z.literal(NODE_LOCAL_FORMAT_VERSION),
+  pid: z.int().positive(),
+  started_at: TimestampSchema,
+  stopped_at: TimestampSchema.optional(),
+});
 
 /** Device facts the node reports in `hello` and when joining (`POST /node/join`). */
 export const NodeFactsSchema = z.object({

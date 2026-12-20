@@ -4,7 +4,7 @@ import { ABP_SESSION_ENV, AGENT_ID_RE, type HookSource, type HookTarget } from "
 import { BUN_EXECUTABLE, BUN_SOURCE_FLAG } from "../../platform/process.js";
 import { NODE_DIR_ENV } from "../../shared/constants.js";
 import { isAbsolutePathFor } from "../../shared/path-forms.js";
-import { commandWord, shellWord, windowsShellWord } from "../../shared/shell-word.js";
+import { commandWord, shellWord, windowsCommandWords, windowsShellWord } from "../../shared/shell-word.js";
 import { TERMINAL_ID_ENV } from "../../shared/terminal-hosts/herdr-core.js";
 
 export type ReconcileMode = "check" | "install" | "uninstall";
@@ -35,40 +35,6 @@ function shellLiteral(token: string): string {
   if (token.startsWith("'")) return token.slice(1, -1);
   if (token.startsWith('"')) return token.slice(1, -1).replace(/\\([\\"$`\n])/g, (_, char: string) => (char === "\n" ? "" : char));
   return token.startsWith("\\") ? token.slice(1) : token;
-}
-
-/** Read literal words of a cmd.exe command line: double quotes group, operators and expansions are refused. */
-function windowsCommandWords(source: string): string[] | undefined {
-  if (/[\r\n\0]/.test(source)) return undefined;
-  const words: string[] = [];
-  let word = "";
-  let quoted = false;
-  let started = false;
-  for (const char of source) {
-    if (char === '"') {
-      quoted = !quoted;
-      started = true;
-      continue;
-    }
-    if (quoted) {
-      word += char;
-      continue;
-    }
-    if (char === " " || char === "\t") {
-      if (started) {
-        words.push(word);
-        word = "";
-        started = false;
-      }
-      continue;
-    }
-    if (/[;&|<>^%!]/.test(char)) return undefined;
-    word += char;
-    started = true;
-  }
-  if (quoted) return undefined;
-  if (started) words.push(word);
-  return words;
 }
 
 // Match the exact shell preamble in managed configurations, never an arbitrary wrapper.

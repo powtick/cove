@@ -6,6 +6,7 @@ struct AddNodeView: View {
     let coordinator: AppCoordinator
     let domain: DomainModel
     @State private var join: NodeCreateJoinResult?
+    @State private var windows = false
     @State private var failure: SessionFailure?
     @State private var loading = false
     @State private var copied: String?
@@ -14,11 +15,20 @@ struct AddNodeView: View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             Form {
                 if let join {
+                    let command = windows ? (join.windowsCommand ?? join.command) : join.command
                     let expires = TimeFormatter.parseISO8601(join.expiresAt.rawValue) ?? context.date
                     let seconds = Int(expires.timeIntervalSince(context.date).rounded(.up))
                     Section("Install command") {
                         if seconds > 0 {
-                            code(join.command)
+                            if join.windowsCommand != nil {
+                                Picker("Install command", selection: $windows) {
+                                    Text("macOS · Linux").tag(false)
+                                    Text("Windows").tag(true)
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                            }
+                            code(command)
                             code(join.token)
                                 .accessibilityLabel("Join code")
                                 .accessibilityValue(Text(verbatim: join.token))
@@ -32,9 +42,9 @@ struct AddNodeView: View {
                     }
                     if seconds > 0 {
                         Section {
-                            copy("Copy Command", value: join.command)
+                            copy("Copy Command", value: command)
                             copy("Copy Join Code", value: join.token)
-                            ShareLink(item: join.command + "\n" + join.token) {
+                            ShareLink(item: command + "\n" + join.token) {
                                 Label("Share", systemImage: "square.and.arrow.up")
                                     .frame(minHeight: CoveTheme.Size.hit)
                             }

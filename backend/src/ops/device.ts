@@ -38,9 +38,9 @@ export const DEVICE_OPS = {
   }),
   "node/create_join": defineOp({
     description:
-      "Joining a node: the install command (no secret in it) and the one-time join token the script asks for on the new device's terminal (10 minutes, used once). The result is not kept for a repeated request_id.",
+      "Joining a node: shell and PowerShell install commands (no secrets) and the one-time join token the script asks for on the new device's terminal (10 minutes, used once). The result is not kept for a repeated request_id.",
     params: z.object({ request_id: RequestId }),
-    result: z.object({ command: z.string(), token: z.string(), expires_at: TimestampSchema }),
+    result: z.object({ command: z.string(), windows_command: z.string().optional(), token: z.string(), expires_at: TimestampSchema }),
     callers: ["client"],
     secret_result: true,
     milestone: "M7",

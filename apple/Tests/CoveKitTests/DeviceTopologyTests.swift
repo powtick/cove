@@ -7,6 +7,19 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct DeviceTopologyTests {
+    @Test func joinCommandsDecodeWithEitherSetOfPlatforms() throws {
+        let decoder = JSONDecoder()
+        let base = #"{"command":"sh","token":"one-time","expires_at":"2026-12-13T00:10:00Z"}"#
+        let both =
+            #"{"command":"sh","windows_command":"PowerShell","token":"one-time","expires_at":"2026-12-13T00:10:00Z"}"#
+        let shell = try decoder.decode(NodeCreateJoinResult.self, from: Data(base.utf8))
+        var commands = try decoder.decode(NodeCreateJoinResult.self, from: Data(both.utf8))
+        #expect(shell.windowsCommand == nil)
+        #expect(commands.windowsCommand == "PowerShell")
+        commands.windowsCommand = nil
+        #expect(commands == shell)
+    }
+
     @Test func oneCardPerRoleAndIndependentNodeStatus() async throws {
         let h = try await MenuHarness.connected()
         var device = try #require(h.domain.devices.values.first { $0.node != nil })

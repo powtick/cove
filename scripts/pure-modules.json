@@ -18,6 +18,8 @@
     { "path": "backend/src/hub/auth/device-pick.ts", "why": "which device row a pairing or node join lands on" },
     { "path": "backend/src/hub/devices/", "why": "who may change a device, the Device clients see, and what closing a removed node's sessions writes" },
     { "path": "backend/src/hub/nodes/join.ts", "why": "which device and node row a join lands on" },
+    { "path": "deploy/windows/install-node.ps1", "why": "PowerShell node installer template" },
+    { "path": "backend/src/hub/nodes/install-windows.ts", "why": "render the Windows node installer" },
     { "path": "backend/src/hub/nodes/install.ts", "why": "the install script for a new node" },
     { "path": "backend/src/hub/domain/", "why": "the Domain clients see, and the checks on its settings" },
     { "path": "backend/src/hub/backup/retention.ts", "why": "which backups to keep" },
