@@ -367,6 +367,7 @@
   "You can send once the hub is updated": { "from": "detail.hubOutdatedComposer" },
   "%1$@: %2$@": "%1$@：%2$@",
   "Couldn't open the session": "无法打开会话",
+  "Couldn't refresh the conversation": "无法刷新对话",
   "Couldn't send": "没发出",
   "Couldn't load earlier messages": { "from": "history.couldNotLoad" },
   "Couldn't resume the queue": "无法继续发送队列",

@@ -15,6 +15,7 @@ public struct SessionFailure: Hashable, Sendable {
     /// What the person was doing: the “Couldn't + action” half of the sentence.
     public enum Action: Hashable, Sendable {
         case open
+        case refresh
         case send
         case resumeQueue
         case steer
@@ -213,6 +214,7 @@ public struct SessionFailure: Hashable, Sendable {
     private static func actionText(_ action: Action) -> String {
         switch action {
         case .open: NSLocalizedString("Couldn't open the session", comment: "")
+        case .refresh: NSLocalizedString("Couldn't refresh the conversation", comment: "")
         case .send: NSLocalizedString("Couldn't send", comment: "")
         case .resumeQueue: NSLocalizedString("Couldn't resume the queue", comment: "")
         case .steer: NSLocalizedString("Couldn't send it now", comment: "")

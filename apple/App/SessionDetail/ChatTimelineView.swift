@@ -113,7 +113,7 @@ struct ChatTimelineView: View {
         if let failure = model.failure, failure.action != .answer || model.pendingCard == nil {
             ErrorCardView(
                 sentence: failure.sentence, details: failure.details,
-                onRetry: model.canRetryOpen ? { Task { await model.subscribe() } } : nil)
+                onRetry: model.canRetrySubscription ? { Task { await model.retrySubscription() } } : nil)
         }
     }
 

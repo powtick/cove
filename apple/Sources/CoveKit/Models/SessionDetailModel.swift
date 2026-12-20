@@ -94,7 +94,6 @@ public final class SessionDetailModel: AttachmentComposer {
 
     // MARK: Transient Activity & Error Flags
     public internal(set) var isSubscribing = false
-    public var canRetryOpen: Bool { failure?.action == .open && !hasSubscribed && !isSubscribing }
     public internal(set) var isLoadingHistory = false
     public internal(set) var historyFailed = false
     public internal(set) var isSending = false
@@ -140,7 +139,7 @@ public final class SessionDetailModel: AttachmentComposer {
         }
     }
 
-    private var hasSubscribed = false
+    private(set) var hasSubscribed = false
     private var hasSnapshot = false
     public init(
         scopedID: ScopedSessionID,
@@ -256,6 +255,7 @@ public final class SessionDetailModel: AttachmentComposer {
         switch result {
         case .success(let result):
             // Already open and cached pages follow the normal sessionChanged/synced events.
+            if failure?.action == .refresh { failure = nil }
             guard !hasSubscribed else { return }
             defer { isSubscribing = false }
             recordSubscription(result)
@@ -270,7 +270,7 @@ public final class SessionDetailModel: AttachmentComposer {
                 await markSeenIfNeeded()
             }
         case .failure(let error):
-            hasSubscribed = false
+            if hasSubscribed { return refreshFailed(error) }
             isSubscribing = false
             failure = SessionFailure(action: .open, error: error, machine: header.deviceName)
         }
@@ -464,12 +464,7 @@ public final class SessionDetailModel: AttachmentComposer {
             await refreshFromClient()
 
         case .resync(let sid, _, let after) where sid == sessionID:
-            do {
-                // The snapshot's sessionChanged (or replay's synced) publishes the result once.
-                try await client.resyncDetail(sessionID: sid, after: after)
-            } catch {
-                await finishSubscription(.failure(error))
-            }
+            await resync(after: after)
 
         default:
             break

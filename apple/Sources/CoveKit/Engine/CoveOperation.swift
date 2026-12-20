@@ -42,6 +42,7 @@ extension CoveCallError: LocalizedError {
     static func classifyRPC(_ name: String?) -> CoveActionErrorKind {
         switch name {
         case "not_connected": .notConnected
+        case "connection_lost": .disconnected
         case CoveErrorName.hostUnreachable.rawValue, "node_offline": .hostUnreachable
         case CoveErrorName.launchFailed.rawValue: .launchFailed
         case CoveErrorName.agentUnavailable.rawValue: .agentUnavailable

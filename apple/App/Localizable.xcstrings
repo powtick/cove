@@ -3703,6 +3703,16 @@
         }
       }
     },
+    "Couldn't refresh the conversation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法刷新对话"
+          }
+        }
+      }
+    },
     "Couldn't send": {
       "localizations": {
         "zh-Hans": {

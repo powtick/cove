@@ -19,6 +19,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - Rewinding a conversation on desktop, iPhone or iPad keeps earlier pages and the composer visible while the chat refreshes. On iPhone and iPad, “Rewind to Here” keeps the selected turn and returns the next message to the composer.
 - Claude Code waits for the rewind confirmation to finish drawing before checking the selected message.
 - On iPhone and iPad a failed rewind or fork closes its preview so a retry uses a fresh confirmation.
+- An open iPhone or iPad conversation recovers after an interrupted history refresh. If the hub refuses the refresh, Retry updates the conversation in place.
 - A fork opens with the copied conversation through the chosen turn on both clients, up to 1000 turns at once.
 - On iPhone and iPad, Fork appears only on supported turns in unarchived sessions. Your `/compact`, `/clear` and `/goal` commands appear as a single line without action buttons.
 - Desktop shows the goal text once and labels a bare `/goal` as clearing the goal.

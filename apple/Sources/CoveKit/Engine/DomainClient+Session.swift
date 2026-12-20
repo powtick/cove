@@ -135,6 +135,7 @@ extension DomainClient {
         let tailTurns: Int
         let onResume: @Sendable (Result<SubscribeResult, any Error>) async -> Void
         var generation: UInt64?
+        var opened = false
         var attemptsLeft = attemptLimit
     }
 
@@ -179,6 +180,7 @@ extension DomainClient {
             switch reply {
             case .success:
                 if pendingFork?.session == sessionID { pendingFork = nil }
+                detailOwners[sessionID]?.opened = true
                 detailOwners[sessionID]?.attemptsLeft = DetailSubscription.attemptLimit
                 closedDetailSnapshots.removeAll { $0.session.id == sessionID }
             case .failure(let call as CoveCallError) where call.isConnectionLoss && detail.attemptsLeft > 0:
@@ -186,7 +188,8 @@ extension DomainClient {
                 if generation == activeConnectionGeneration { continue }
                 return nil
             case .failure:
-                detailOwners[sessionID]?.attemptsLeft = 0
+                // A failed refresh leaves an open page eligible for the next connection.
+                detailOwners[sessionID]?.attemptsLeft = detail.opened ? DetailSubscription.attemptLimit : 0
             }
             return reply
         }
