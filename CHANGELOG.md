@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- On iPhone and iPad, the Copy reply, Rewind to Here and Fork from Here icons under a finished reply sit closer together.
+
 ## [0.1.13] - 2026-12-20
 
 ### Added
