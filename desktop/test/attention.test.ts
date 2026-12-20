@@ -79,12 +79,26 @@ describe("attention", () => {
     expect(tree(markSeen(sample, "s04")).find((s) => s.session.id === "s04")?.attention).toBe("idle");
   });
 
-  test("close and restore", () => {
+  test("a closed terminal stays in the archive", () => {
     const closed = closeSession(sample, "s02");
     expect(closed.archived[0]!.id).toBe("s02");
     expect(sessionIds(closed)).not.toContain("s02");
-    const restored = restoreSession(closed, "s02");
-    expect(sessionIds(restored)).toContain("s02");
+    expect(restoreNeeds(closed, "s02")).toBeNull();
+    expect(restoreSession(closed, "s02")).toBe(closed);
+  });
+
+  test("closing a shared terminal archives both sessions and only the agent can resume", () => {
+    const closed = closeSession(sample, "s03");
+    expect(
+      closed.archived
+        .slice(0, 2)
+        .map((s) => s.id)
+        .sort(),
+    ).toEqual(["s03", "s17"]);
+    const resumed = restoreSession(closed, "s03");
+    expect(sessionIds(resumed)).toContain("s03");
+    expect(sessionIds(resumed)).not.toContain("s17");
+    expect(resumed.sessions.find((s) => s.id === "s03")?.shell_session).toBeUndefined();
   });
 
   test("only occupied branches appear, without unregistering a checkout on close", () => {

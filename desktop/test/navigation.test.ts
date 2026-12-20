@@ -130,7 +130,7 @@ describe("navigation", () => {
     expect(keys(rowsOf(sample))).toContain("s:s03");
     expect(keys(rowsOf(sample))).not.toContain("s:s17");
     expect(keys(rowsOf(sample, emptyLayout(), {}, "dev shell"))).toEqual([]);
-    const exited = closeSession(sample, "s03");
+    const exited = closeSession(sample, "s03", "exit");
     expect(keys(rowsOf(exited))).toContain("s:s17");
     expect(keys(rowsOf(exited, emptyLayout(), {}, "dev shell"))).toContain("s:s17");
     expect(keys(rowsOf(restoreSession(exited, "s03")))).toContain("s:s17");

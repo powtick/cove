@@ -390,29 +390,34 @@ export function renameSession(snap, id, title) {
 }
 
 /**
- * Closing ends the process and moves the session to the archive.
+ * An agent exiting on its own releases the shell. Closing it in Cove ends the whole terminal (components §14).
  * @param {Snapshot} snap
  * @param {string} id
+ * @param {"close" | "exit"} [cause]
  * @returns {Snapshot}
  */
-export function closeSession(snap, id) {
+export function closeSession(snap, id, cause = "close") {
+  const session = snap.sessions.find((s) => s.id === id);
+  if (!session) return snap;
+  const shell = cause === "close" && session.shell_session ? snap.sessions.find((s) => s.id === session.shell_session && !hasChat(s.agent)) : undefined;
   const now = nextNow(snap);
-  const s = snap.sessions.find((x) => x.id === id);
-  if (!s) return snap;
-  return { ...snap, now, sessions: snap.sessions.filter((x) => x.id !== id), archived: [{ ...s, phase: "stopped", closed_at: now }, ...snap.archived] };
+  const sessions = snap.sessions.filter((s) => s !== session && s !== shell);
+  const ended = shell ? [session, shell] : [session];
+  const archived = ended.map((s) => ({ ...s, phase: /** @type {Phase} */ ("stopped"), closed_at: now }));
+  return { ...snap, now, sessions, archived: [...archived, ...snap.archived] };
 }
 
 /**
  * What restoring an archived session needs (components §1 “Archive”): nothing; a fresh checkout of its
  * branch, done on the way (its worktree was deleted, the branch is still there); or a place chosen by
- * the user (the branch is gone too). Null when there is no such archived session.
+ * the user (the branch is gone too). Null for a missing session or a closed shell.
  * @param {Snapshot} snap
  * @param {string} id
  * @returns {"ready" | "checkout" | "location" | null}
  */
 export function restoreNeeds(snap, id) {
   const s = snap.archived.find((x) => x.id === id);
-  if (!s) return null;
+  if (!s || !hasChat(s.agent)) return null;
   if (snap.worktrees.some((w) => branchKey(w) === branchKey(s))) return "ready";
   return s.branch_gone ? "location" : "checkout";
 }
@@ -429,7 +434,7 @@ export function restoreNeeds(snap, id) {
 export function restoreSession(snap, id, opts = {}) {
   const now = nextNow(snap);
   const s = snap.archived.find((x) => x.id === id);
-  if (!s) return snap;
+  if (!s || !hasChat(s.agent)) return snap;
   if (s.branch_gone && !opts.branch) return snap;
   const { closed_at: _closed, branch_gone: _gone, shell_session: _shell, ...rest } = s;
   const branch = opts.branch ?? s.branch;

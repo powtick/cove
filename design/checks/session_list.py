@@ -575,7 +575,13 @@ async def terminals(browser, base):
         await pg.evaluate(f"{ST}.setSearchOpen(true); {ST}.setQuery('dev shell')")
         await still(pg)
         assert not await keys(pg, "s:")
-        await pg.evaluate(f"{ST}.close('s03')")
+        # The agent exits on its own. The shell can accept input again, with no close request from Cove.
+        await pg.evaluate("""async () => {
+            const {useStore} = await import('/src/store.ts');
+            const {closeSession} = await import('/src/shared.ts');
+            useStore.setState(({snap}) => ({snap: closeSession(snap, 's03', 'exit')}));
+        }""")
+        assert await pg.evaluate(REQUESTS) == 0
         await still(pg)
         assert await keys(pg, "s:") == ["s:s17"]
         await pg.evaluate(f"{ST}.setSearchOpen(false)")
@@ -619,6 +625,23 @@ async def terminals(browser, base):
             assert await row(pg, key).inner_text() == "Terminal"
             label = await row(pg, key).get_attribute("aria-label")
             assert label == "Terminal, idle", (key, label)
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.close()
+
+
+async def close_shared_terminal(browser, base):
+    pg = await tall(browser, base, "lang=en")
+    try:
+        await row(pg, "s:s03").click(button="right")
+        await pg.get_by_role("menuitem", name="Close Session").click()
+        await still(pg)
+        assert await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'close')") == [
+            {"action": "close", "session": "s03", "machine": "mini"}]
+        assert not await row(pg, "s:s17").count()
+        await pg.evaluate(f"{ST}.setArchiveOpen(true)")
+        await still(pg)
+        assert await row(pg, "a:s03").is_visible() and await row(pg, "a:s17").is_visible()
         assert not pg.errors, pg.errors
     finally:
         await pg.close()
@@ -901,6 +924,7 @@ CASES = {
     "D120": ("← folds then climbs, → unfolds then steps in, Return toggles, Tab leaves the list", desktop_fold_keys),
     "D207": ("domains, devices, branches with the primary checkout, and sessions reorder among their siblings and persist", levels),
     "D208": ("pinning puts a repository under Pinned with its domain and device, hidden where it was, devices emptied by pins leave, unpinning restores the slot", pins),
+    "D209b": ("closing a shared terminal sends one close and archives both the agent and shell", close_shared_terminal),
     "D209a": ("the session list opens and closes terminals, hides a shared shell only while its agent runs and searches the archive", terminals),
     "D209": ("repository and worktree menus drop the caption and New Session Here, keeping Open Terminal Here; whole-row hover shows the place hint", menus),
 }
