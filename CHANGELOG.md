@@ -13,6 +13,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Fixed
 
 - Resuming an archived session after its node restarted (for example after an upgrade) opens the session from hosted storage before starting the agent, instead of failing.
+- On iPhone and iPad, the Copy reply, Rewind to Here and Fork from Here icons under a finished reply sit closer together.
 
 ## [0.1.13] - 2026-12-20
 

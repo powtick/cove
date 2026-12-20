@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Below a finished turn on iPhone and iPad (components §6 “Reply body” and “Actions on your message”): copy the
-/// reply, rewind to here and fork from here, as icons in one row. Each keeps a full hit area that hangs below its
-/// icon, so the row can sit right under the reply without covering any of its text.
+/// reply, rewind to here and fork from here, as icons in one compact row. Each icon keeps a tall hit area that hangs
+/// below it, so the icons sit close together and the row can sit right under the reply without covering its text.
 struct TurnActionsRow: View {
     let markdown: String
     @Binding var copied: Bool
@@ -45,12 +45,13 @@ struct TurnActionsRow: View {
         .font(CoveTheme.Typography.footnote)
         .foregroundStyle(CoveTheme.Colors.text2)
         // The first icon lines up with the reply's left edge, and the row takes the turn's spacing above it.
-        .padding(.leading, -CoveTheme.Space.s1Half)
+        .padding(.leading, -CoveTheme.Space.s1)
         .padding(.top, -CoveTheme.Space.s2)
     }
 }
 
-/// An icon at the top of a full hit area (verification H7), pressed as a round face around the icon.
+/// An icon at the top of its tall hit area, pressed as a round face around the icon. The slot is one icon wide plus
+/// `s1` on each side, so neighbouring icons sit close together (components §6 “Reply body”).
 private struct TurnActionStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -58,7 +59,7 @@ private struct TurnActionStyle: ButtonStyle {
             .background {
                 if configuration.isPressed { Circle().fill(CoveTheme.Colors.fill) }
             }
-            .frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit, alignment: .top)
+            .frame(minHeight: CoveTheme.Size.hit, alignment: .top)
             .contentShape(Rectangle())
     }
 }
