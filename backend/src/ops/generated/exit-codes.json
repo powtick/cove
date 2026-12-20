@@ -29,6 +29,7 @@
     "launch_failed": 5,
     "not_resumable": 3,
     "already_live": 3,
+    "unknown_session": 3,
     "no_terminal": 3,
     "stale_request": 3,
     "already_resolved": 3,

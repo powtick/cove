@@ -64,11 +64,13 @@ class ScriptedAbp implements HubAbp {
   }
 }
 
-const deps = (abp: ScriptedAbp, launches = new InFlightLaunches(clock)): SessionDeps & { online: (d: string) => boolean } => ({
+const nodesOk: SessionDeps["nodes"] = { call: async () => ({ kind: "ok", result: {} }) };
+
+const deps = (abp: ScriptedAbp, launches = new InFlightLaunches(clock), nodes: SessionDeps["nodes"] = nodesOk): SessionDeps & { online: (d: string) => boolean } => ({
   db,
   clock,
   newId,
-  nodes: { call: async () => ({ kind: "unreachable" }) },
+  nodes,
   abp,
   launches,
   online: (d) => d === "d1",
@@ -233,6 +235,33 @@ describe("session/resume", () => {
     expect(await sessionResume(deps(abp), { request_id: "r-fail", session: "s-here" })).toEqual({ ok: false, error: "launch_failed" });
     expect((await sessionLocation(db, "s-here"))?.archived_at).not.toBeNull();
     expect(await sessionResume(deps(abp), { request_id: "r-service", session: "s-here", service: "svc-1" })).toEqual({ ok: false, error: "not_found" });
+  });
+
+  test("asks the node to open the archived session before ABP resumes it", async () => {
+    const order: string[] = [];
+    const nodes: SessionDeps["nodes"] = {
+      call: async (_device, op) => {
+        order.push(op);
+        return { kind: "ok", result: {} };
+      },
+    };
+    const abp = new ScriptedAbp();
+    abp.answers.push(() => {
+      order.push("session/resume");
+      return { kind: "ok", result: jsonObject({ session: session("s-here") }) };
+    });
+    const out = await sessionResume(deps(abp, new InFlightLaunches(clock), nodes), { request_id: "r-open", session: "s-here" });
+    expect(out.ok).toBe(true);
+    expect(order).toEqual(["session/open", "session/resume"]);
+  });
+
+  test("a node that cannot open the archived session leaves it archived and launches nothing", async () => {
+    await archiveSession(db, "s-here", clock.now());
+    const nodes: SessionDeps["nodes"] = { call: async () => ({ kind: "error", name: "unknown_session", data: { name: "unknown_session", retryable: false } }) };
+    const abp = new ScriptedAbp();
+    expect(await sessionResume(deps(abp, new InFlightLaunches(clock), nodes), { request_id: "r-unopen", session: "s-here" })).toEqual({ ok: false, error: "unknown_session" });
+    expect(abp.calls).toEqual([]);
+    expect((await sessionLocation(db, "s-here"))?.archived_at).not.toBeNull();
   });
 });
 

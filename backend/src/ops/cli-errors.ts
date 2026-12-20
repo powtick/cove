@@ -17,6 +17,7 @@ export const ERROR_GUIDE = {
   launch_failed: ["The agent process could not start.", "Inspect the device and its agent status with cove device get, then correct its installation or configuration."],
   not_resumable: ["This archived session cannot be resumed.", "Read its history and start a new session with the needed context."],
   already_live: ["The session is still active or closing.", "Use its existing ID for active work. After close, check cove ls --all for archival before resuming with a new request ID."],
+  unknown_session: ["The node or bridge does not have this session open.", "List sessions with cove ls --all and check the session ID."],
   unknown_subagent: ["No such sub-agent in this session.", "Use cove get and copy the sub-agent ID."],
   invalid_target: ["The agent cannot address this target unambiguously.", "Check the ID and the session's current targets."],
   not_idle: ["The agent is busy and cannot accept this action now.", "Wait for it to become idle."],

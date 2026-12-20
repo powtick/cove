@@ -119,6 +119,9 @@ class FixtureNodeOps {
         reply = ok({ items: path.file.toLowerCase().includes(query) ? [{ path: path.file, kind: "file" }] : [] });
         break;
       }
+      case "session/open":
+        reply = ok({});
+        break;
       default:
         throw new Error(`B4 fixture got unexpected node operation ${request.op}`);
     }

@@ -1,9 +1,11 @@
 // Workspace, file-panel, self-update, resource-sampler builders and `op_call` dispatcher for `NodeRuntime`.
 import { join } from "node:path";
+import type { Bridge } from "@agent-bridge/bridge";
 import type { JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 import { agentFileCheck } from "../ops/agent-file-check.js";
 import { OPS, type OpResult } from "../ops/index.js";
+import { OpenSessionParamsSchema } from "../ops/session.js";
 import type { Scheduler } from "../platform/clock.js";
 import type { NodeHttpClient } from "../platform/http.js";
 import type { CommandRunner } from "../platform/process.js";
@@ -175,6 +177,21 @@ async function terminalHostChecks(host: NodeRuntimeOptions["terminalHost"], refs
   ] satisfies OpResult<"doctor/run">["checks"];
 }
 
+/** `session/open`: have the session open in the bridge, loading it from the hosted store when it is not open. */
+async function openSession(bridge: Bridge | undefined, params: JsonValue): Promise<OpCallOutcome> {
+  const parsed = OpenSessionParamsSchema.safeParse(params);
+  if (!parsed.success) return { ok: false, error: { name: "invalid_params", retryable: false } };
+  if (bridge === undefined) return { ok: false, error: { name: "not_resumable", retryable: false, message: "the node is not ready" } };
+  if (bridge.engine.session(parsed.data.session) !== undefined) return { ok: true, result: {} };
+  try {
+    // A restart forgets sessions that are not running, so an archived session is read back from the hosted store.
+    await bridge.openSession({ id: parsed.data.session, agent: parsed.data.agent, source: "terminal" });
+  } catch (error) {
+    return { ok: false, error: { name: "not_resumable", retryable: false, message: error instanceof Error ? error.message : String(error) } };
+  }
+  return { ok: true, result: {} };
+}
+
 export function createOpDispatcher(deps: {
   readonly terminalHost: NodeRuntimeOptions["terminalHost"];
   readonly reconcileFiles: (mode: ReconcileMode) => Promise<AgentFileStatus[]>;
@@ -251,6 +268,8 @@ export function createOpDispatcher(deps: {
         if (screen === undefined) return { ok: false, error: { name: "no_terminal", retryable: false } };
         return { ok: true, result: { cols: screen.cols, rows: screen.rows, lines: screen.lines } };
       }
+      case "session/open":
+        return openSession(deps.refs.bridge, params);
       case "agent/setup":
         return deps.setup.start(params);
       case "probe_agents": {

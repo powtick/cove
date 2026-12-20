@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- Resuming an archived session after its node restarted (for example after an upgrade) opens the session from hosted storage before starting the agent, instead of failing.
+
 ## [0.1.13] - 2026-12-20
 
 ### Added

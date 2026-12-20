@@ -70,6 +70,7 @@ class ScriptedNode implements NodeCalls {
   readonly #ledger = new Map<string, NodeAnswer>();
 
   async call(_device: string, op: NodeOp, params: JsonValue, request?: CallRequest): Promise<NodeAnswer> {
+    if (op === "session/open") return { kind: "ok", result: {} };
     if (op === "worktree/discard") {
       this.discards.push(params);
       const made = isJsonObject(params) ? String(params.made_by) : "";
