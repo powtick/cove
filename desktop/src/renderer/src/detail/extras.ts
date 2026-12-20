@@ -33,8 +33,8 @@ import { type Picked, putBack } from "./drafts";
  * and forks, and the preview a rewind or a fork shows before it is confirmed.
  */
 
-/** A rewind or a fork waiting for its confirmation: the conversation marks the turns after `turn`. */
-export type Preview = { id: string; turn: number } & ({ kind: "rewind"; hub?: RewindPreview } | { kind: "fork"; hub?: ForkPreview });
+/** The divider stays below `turn`. A rewind starts at `to`, the next confirmed prompt. */
+export type Preview = { id: string; turn: number } & ({ kind: "rewind"; to: number; hub?: RewindPreview } | { kind: "fork"; hub?: ForkPreview });
 
 interface ExtrasState {
   sent: Record<string, Turn[]>;
@@ -76,7 +76,7 @@ interface ExtrasState {
   send(session: Session, text: string, attachments: Picked[], how?: "send" | "steer"): void;
   showPreview(preview: Preview | null): void;
   /** Starts a rewind or fork preview; on a hub session, calls the hub preview step first. */
-  beginPreview(id: string, turn: number, kind: "rewind" | "fork", turnIds?: readonly string[]): void;
+  beginPreview(preview: Preview, turnIds?: readonly string[]): void;
   /** `files`: a rewind's choice about the files (agents that cannot restore them always keep them). */
   confirm(files?: "restore" | "keep"): void;
 }
@@ -86,25 +86,25 @@ const fresh = () => ({ sent: {}, rewound: {}, forks: {}, goals: {}, firsts: {}, 
 const query = new URLSearchParams(location.search);
 const asked = query.get("interrupt");
 
-function startHubPreview(id: string, turn: number, kind: "rewind" | "fork", turnIds: readonly string[], setPreview: (preview: Preview) => void): void {
-  if (kind === "rewind") {
-    const toTurn = turnIds.slice(turn + 1).find(Boolean);
+function startHubPreview(preview: Preview, turnIds: readonly string[], setPreview: (preview: Preview) => void): void {
+  if (preview.kind === "rewind") {
+    const toTurn = turnIds[preview.to];
     if (!toTurn) return;
     runDetached(
       "session.rewind_preview",
-      previewRewindOnHub(id, toTurn).then((res) => {
+      previewRewindOnHub(preview.id, toTurn).then((res) => {
         if (!res) return;
-        setPreview({ id, turn, kind, hub: res });
+        setPreview({ ...preview, hub: res });
       }),
     );
     return;
   }
-  const atTurn = turnIds[turn];
+  const atTurn = turnIds[preview.turn];
   if (!atTurn) return;
   runDetached(
     "session.fork_preview",
-    previewForkOnHub(id, atTurn).then((res) => {
-      if (res) setPreview({ id, turn, kind, hub: res });
+    previewForkOnHub(preview.id, atTurn).then((res) => {
+      if (res) setPreview({ ...preview, hub: res });
     }),
   );
 }
@@ -217,9 +217,9 @@ export const useExtras = create<ExtrasState>()((set, get) => ({
     for (const _ of waiting) main.send(session.id);
   },
   showPreview: (preview) => set({ preview }),
-  beginPreview: (id, turn, kind, turnIds) => {
-    if (live && unscoped(id) && turnIds) startHubPreview(id, turn, kind, turnIds, (preview) => set({ preview }));
-    else set({ preview: { id, turn, kind } });
+  beginPreview: (preview, turnIds) => {
+    if (live && unscoped(preview.id) && turnIds) startHubPreview(preview, turnIds, (result) => set({ preview: result }));
+    else set({ preview });
   },
   confirm: (files) => {
     const p = get().preview;
@@ -232,13 +232,14 @@ export const useExtras = create<ExtrasState>()((set, get) => ({
     const session = main.snap.sessions.find((x) => x.id === p.id);
     if (!session) return set({ preview: null });
     const view = transcriptView(session, main.lang);
-    const at = view.turns[p.turn]?.from.at ?? main.snap.now;
+    const kept = p.kind === "rewind" ? p.to - 1 : p.turn;
+    const at = view.turns[kept]?.from.at ?? main.snap.now;
     main.history(p.kind, p.id, p.turn, p.kind === "rewind" ? files : undefined);
     if (p.kind === "rewind") {
       // Later turns are gone, with what they changed; the session is idle at the kept turn.
       const snap = markSeen(setPhase(main.snap, p.id, "stopped"), p.id);
       useStore.setState({ snap });
-      set((s) => rewoundTo(s, session, main.lang, p.turn, at));
+      set((s) => rewoundTo(s, session, main.lang, kept, at));
       return;
     }
     // A fork: a new session at the same place with the turns up to here; this one stays as it is.

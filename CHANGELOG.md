@@ -16,7 +16,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
-- Rewinding a conversation on desktop, iPhone or iPad keeps earlier pages and the composer visible while the chat refreshes. On iPhone and iPad, “Rewind to Here” keeps the selected turn and returns the next message to the composer.
+- Rewinding a conversation on desktop, iPhone or iPad keeps earlier pages and the composer visible while the chat refreshes. “Rewind to Here” keeps the selected turn and any automatic turns before the next prompt. That prompt returns to the composer if the draft is empty.
 - Claude Code waits for the rewind confirmation to finish drawing before checking the selected message.
 - On iPhone and iPad a failed rewind or fork closes its preview so a retry uses a fresh confirmation.
 - An open iPhone or iPad conversation recovers after an interrupted history refresh. If the hub refuses the refresh, Retry updates the conversation in place.

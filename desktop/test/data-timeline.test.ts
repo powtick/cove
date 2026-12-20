@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Item, SessionSnapshot } from "@agent-bridge/protocol";
+import { COVE_EXT } from "@cove/backend/ops";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { afterRewind, SessionFeed } from "../src/renderer/src/data/feed";
 import { startHubData } from "../src/renderer/src/data/hub";
@@ -197,6 +198,44 @@ test("switch failures keep their place between an unconfirmed input and a later 
 });
 
 describe("what the agent can do decides what is offered (capabilities)", () => {
+  test("rewind keeps automatic turns, wakes, steering and letters up to the next confirmed prompt", async () => {
+    const snap = withTurn({ ...(await base()), items: [], turns: [] }, []);
+    const first = snap.turns[0];
+    const message = snap.items[0];
+    if (!first || !message) throw new Error("no prompt");
+    const bodies: Item["body"][] = [
+      message.body,
+      { type: "compaction", trigger: "auto" },
+      { type: "user_message", text: "letter", origin: "agent" },
+      { type: "user_message", text: "adjust", origin: "client", delivery: "steer" },
+      message.body,
+      { type: "user_message", text: "injected", origin: "system" },
+      message.body,
+      { type: "user_message", text: "next prompt", origin: "client", delivery: "queued" },
+      { type: "boundary", kind: "clear" },
+    ];
+    const turns = bodies.map((_, i) => ({ ...first, id: `t-${i + 1}`, pos: i + 1, ...(i === 4 ? { wake: { kind: "background" } } : {}) }));
+    const items = bodies.map((body, i) => ({
+      ...message,
+      id: `m-${i + 1}`,
+      turn: `t-${i + 1}`,
+      pos: i + 1,
+      body,
+      ...(i === 6 ? { ext: { [COVE_EXT]: { from: { kind: "agent", session: "other" } } } } : {}),
+    }));
+    const view = timelineOf({ ...snap, turns, items }, ctx);
+    expect(view.turnIds).toEqual(turns.map((turn) => turn.id));
+    const actions = historyActions(view.turnIds, view.transcript.turns, { ...view.caps, rewind: true }, false);
+    expect(actions.rewindTo(0)).toBe(7);
+    expect(actions.rewindTo(7)).toBeUndefined();
+    expect(actions.rewindTo(8)).toBeUndefined();
+    expect(historyActions(view.turnIds, view.transcript.turns, { ...view.caps, rewind: true }, true).rewindTo(0)).toBeUndefined();
+    const firstPrompt = view.transcript.turns[0];
+    if (!firstPrompt) throw new Error("no message");
+    const sample = [firstPrompt, { ...firstPrompt, auto: true }, { ...firstPrompt, sending: true }, firstPrompt];
+    expect(historyActions(undefined, sample, undefined, false).rewindTo(0)).toBe(3);
+  });
+
   test("a later unconfirmed input cannot take the last turn's fork or offer a rewind to nowhere", async () => {
     const initial = await base();
     const snapshot = withTurn({ ...initial, items: [], turns: [] }, [{ type: "agent_message", text: "done" }]);
@@ -215,12 +254,14 @@ describe("what the agent can do decides what is offered (capabilities)", () => {
     expect(view.transcript.turns.map((t) => t.text)).toEqual(["look into it", "uncertain", "sending"]);
     expect(view.turnIds).toEqual(["turn-extra", ""]);
     const caps = { ...view.caps, rewind: true, fork: true, forkEarlier: false };
-    const actions = historyActions(view.turnIds, view.transcript.turns.length - 1, caps, false);
-    expect(view.transcript.turns.map((_, i) => actions.canRewind(i))).toEqual([false, false, false]);
+    const actions = historyActions(view.turnIds, view.transcript.turns, caps, false);
+    expect(view.transcript.turns.map((_, i) => actions.rewindTo(i))).toEqual([undefined, undefined, undefined]);
     expect(view.transcript.turns.map((_, i) => actions.canFork(i))).toEqual([true, false, false]);
-    const all = historyActions(["first", "", "last"], 2, { ...caps, forkEarlier: true }, false);
-    expect([all.canRewind(0), all.canFork(0)]).toEqual([true, true]);
-    expect([all.canRewind(1), all.canFork(1)]).toEqual([false, false]);
+    const [prompt, pending] = view.transcript.turns;
+    if (!prompt || !pending) throw new Error("missing conversation");
+    const all = historyActions(["first", "", "last"], [prompt, pending, prompt], { ...caps, forkEarlier: true }, false);
+    expect([all.rewindTo(0), all.canFork(0)]).toEqual([2, true]);
+    expect([all.rewindTo(1), all.canFork(1)]).toEqual([undefined, false]);
   });
 
   test("forking from an earlier turn only where the agent can (`session.fork@1` `at_turn`)", async () => {

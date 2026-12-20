@@ -130,11 +130,13 @@ struct SessionDetailModelTests {
         await h.client.disconnect()
     }
 
-    @Test @MainActor func rewindKeepsTheTappedTurnAndTargetsTheNextConfirmedTurn() async throws {
+    @Test(arguments: ["", "unfinished"]) @MainActor
+    func rewindKeepsTheTappedTurnAndTargetsTheNextConfirmedTurn(_ draft: String) async throws {
         let h = await DetailHarness.connected(subscribe: false)
         await h.server.showConversation(turns: 3)
         let detail = h.detail
         await detail.subscribe()
+        detail.draftText = draft
         #expect(detail.rewindTarget(after: "t-1") == "t-2")
         #expect(detail.rewindTarget(after: "t-3") == nil)
         await detail.previewRewind(to: "t-3")
@@ -150,8 +152,44 @@ struct SessionDetailModelTests {
         #expect(detail.rewindRestoresFiles)
         detail.rewindRestoresFiles = false
         await detail.confirmRewind()
-        #expect(detail.draftText == "prompt t-2")
+        #expect(detail.draftText == (draft.isEmpty ? "prompt t-2" : draft))
         #expect(detail.turns.map(\.id) == ["t-1"])
+        await h.client.disconnect()
+    }
+
+    @Test @MainActor func rewindSkipsNonPromptTurnsAndKeepsThemVisible() async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 9)
+        var snapshot = try #require(await h.server.conversation)
+        snapshot.items[1].body = .agentMessage(.init(text: "automatic reply"))
+        snapshot.items[2].body = .userMessage(.init(text: "letter", origin: .agent))
+        snapshot.items[3].body = .userMessage(.init(text: "adjust", delivery: .steer, origin: .client))
+        snapshot.turns[4].wake = .init(kind: .background)
+        snapshot.items[5].body = .userMessage(.init(text: "injected", origin: .system))
+        snapshot.items[6].ext = [
+            "_cove": .object(["from": .object(["kind": .string("agent"), "session": .string("other")])])
+        ]
+        snapshot.items[7].body = .userMessage(.init(text: "prompt t-8", delivery: .queued, origin: .client))
+        snapshot.items[8].body = .agentMessage(.init(text: "automatic reply"))
+        await h.server.setConversation(snapshot)
+        let detail = h.detail
+        await detail.subscribe()
+        #expect(detail.rewindTarget(after: "t-8") == nil)
+        #expect(detail.rewindTarget(after: "missing") == nil)
+        #expect(detail.rewindTarget(after: "t-1") == "t-8")
+        await detail.previewRewind(to: "t-1")
+        #expect(await h.server.rewindTargets == ["t-8"])
+        #expect(
+            detail.activePreview
+                == .rewind(
+                    turnID: "t-1", token: "rw-tok", affectedTurnIDs: ["t-8", "t-9"],
+                    canRestoreFiles: true, returnsText: "prompt t-8"))
+        #expect(detail.activePreview?.dimmedTurnIDs(in: detail.turns) == ["t-8", "t-9"])
+        await detail.confirmRewind()
+        #expect(detail.turns.map(\.id) == (1...7).map { "t-\($0)" })
+        #expect(detail.rewindTarget(after: "t-1") == nil)
+        #expect(!detail.canFork(at: "t-8"))
+        #expect(detail.draftText == "prompt t-8")
         await h.client.disconnect()
     }
 

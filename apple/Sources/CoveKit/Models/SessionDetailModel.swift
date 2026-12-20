@@ -37,7 +37,10 @@ public final class SessionDetailModel: AttachmentComposer {
         public let receiptID: String
     }
     public private(set) var notificationReceipt: NotificationReceipt?
-    public internal(set) var turns: [TimelineTurn] = []
+    public internal(set) var turns: [TimelineTurn] = [] {
+        didSet { historyTargets = HistoryTarget.index(turns) }
+    }
+    private(set) var historyTargets: [String: HistoryTarget] = [:]
     public internal(set) var sendingMessages: [SendingMessageProjection] = []
     public internal(set) var pendingCard: PendingInteractionCard?
     public internal(set) var stepChecklist: StepChecklistProjection?

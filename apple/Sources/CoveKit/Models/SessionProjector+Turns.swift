@@ -82,6 +82,7 @@ extension SessionProjector {
                 durationSeconds: projected.durationSeconds,
                 items: projected.items,
                 hasUserMessage: projected.hasUserMessage,
+                startsWithPrompt: projected.startsWithPrompt,
                 interruptionRequested: projected.interruptionRequested,
                 interruptedBy: projected.interruptedBy,
                 activity: projected.activity,
@@ -198,6 +199,7 @@ extension SessionProjector {
             durationSeconds: durationSeconds,
             items: projectedItems,
             hasUserMessage: hasUserMessage,
+            startsWithPrompt: turn.wake == nil && startsWithPrompt(rawItems),
             interruptionRequested: turn.interrupt != nil,
             interruptedBy: operatorPeer(turn.interrupt, titles: sessionTitles),
             activity: !isTerminal
@@ -205,6 +207,14 @@ extension SessionProjector {
                     rawItems.filter { $0.hidden != true }, waiting: waiting, interactions: interactionsByID) : nil,
             hasOpenInteraction: hasOpenInteraction
         )
+    }
+
+    /// A prompt can render as a command line. Check the actual first visible item before projection.
+    private static func startsWithPrompt(_ items: [Item]) -> Bool {
+        guard let first = items.first(where: { $0.hidden != true }), case .userMessage(let message) = first.body
+        else { return false }
+        return message.delivery != .steer && message.origin != .agent && message.origin != .system
+            && first.ext?["_cove"]?["from"]?["kind"]?.stringValue != "agent"
     }
 
     private static func projectTurnStatus(_ status: TurnStatus, ended: Bool) -> TimelineTurn.Status {

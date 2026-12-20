@@ -193,15 +193,13 @@ extension SessionDetailModel {
             && visibleComposerBlock == nil
     }
 
-    /// Pending local messages live outside `turns`. ABP's inclusive target is the next confirmed turn.
+    /// ABP removes the target itself. Keep intervening turns until the next confirmed prompt.
     public func rewindTarget(after turnID: String) -> String? {
-        guard canPreviewHistory, header.capabilities.canRewind, !header.isWorking,
-            let index = turns.firstIndex(where: { $0.id == turnID }), index + 1 < turns.count
-        else { return nil }
-        return turns[index + 1].id
+        guard canPreviewHistory, header.capabilities.canRewind, !header.isWorking else { return nil }
+        return historyTargets[turnID]?.nextPromptID
     }
 
-    /// Keep the selected turn as the preview divider and remove the turns after it.
+    /// Keep the preview divider below the selected turn.
     public func previewRewind(to turnID: String) async {
         guard let target = rewindTarget(after: turnID) else { return }
         historyActionPending = true
@@ -256,7 +254,7 @@ extension SessionDetailModel {
 
     public func canFork(at turnID: String) -> Bool {
         guard canPreviewHistory, header.capabilities.canFork else { return false }
-        return turns.last?.id == turnID || (header.capabilities.canForkEarlier && turns.contains { $0.id == turnID })
+        return turns.last?.id == turnID || (header.capabilities.canForkEarlier && historyTargets[turnID] != nil)
     }
 
     /// Previews forking a new session from `turnID` (`session/fork { preview: true }`).

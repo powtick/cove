@@ -84,17 +84,6 @@ extension ChatTimelineView {
         .foregroundStyle(CoveTheme.Colors.text3)
     }
 
-    func isTurnDimmedByPreview(_ turnID: String, index: Int) -> Bool {
-        guard let preview = model.activePreview else { return false }
-        if case .rewind(_, _, let affected, _, _) = preview {
-            return affected.contains(turnID)
-        }
-        guard let anchorIndex = model.turns.firstIndex(where: { $0.id == preview.anchorTurnID }) else {
-            return false
-        }
-        return index > anchorIndex
-    }
-
     func previewDivider(_ preview: HistoryActionPreview) -> some View {
         HStack(spacing: CoveTheme.Space.s1) {
             Image(

@@ -212,7 +212,7 @@ export function SegmentView({
         {seg.message.from.kind === "letter" ? (
           <Letter turn={steeredTurn} anchor={`letter:${seg.message.id}`} />
         ) : (
-          <YourMessage session={session} index={index} turn={steeredTurn} actions={false} canRewind={false} canFork={false} turnIds={turnIds} />
+          <YourMessage session={session} index={index} turn={steeredTurn} actions={false} rewindTo={undefined} canFork={false} turnIds={turnIds} />
         )}
       </div>
     );

@@ -210,6 +210,15 @@ public enum HistoryActionPreview: Hashable, Sendable {
     )
     case fork(turnID: String, token: String, keptTurnCount: Int)
 
+    public func dimmedTurnIDs(in turns: [TimelineTurn]) -> Set<String> {
+        switch self {
+        case .rewind(_, _, let affected, _, _):
+            return Set(affected)
+        case .fork(let turnID, _, _):
+            return Set(turns.drop(while: { $0.id != turnID }).dropFirst().map(\.id))
+        }
+    }
+
     public var anchorTurnID: String {
         switch self {
         case .rewind(let turnID, _, _, _, _), .fork(let turnID, _, _):

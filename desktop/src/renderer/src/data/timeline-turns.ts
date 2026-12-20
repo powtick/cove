@@ -334,16 +334,23 @@ function turnStarter(
   item: Item,
   body: KnownItemBody,
   current: ScreenTurn | undefined,
-  deps: { abpTurns: ReadonlyMap<string, AbpTurn>; work: Work | undefined; ctx: TimelineContext; sessionDevice: { device: string; deviceId?: string } },
+  deps: { abpTurns: ReadonlyMap<string, AbpTurn>; started: Set<string>; work: Work | undefined; ctx: TimelineContext; sessionDevice: { device: string; deviceId?: string } },
 ): Turn | undefined {
-  if (body.type === "user_message") return messageTurn(item, body, deps.ctx, deps.sessionDevice);
   const source = deps.abpTurns.get(item.turn);
+  const first = !deps.started.has(item.turn);
+  deps.started.add(item.turn);
+  if (body.type === "user_message") {
+    const turn = messageTurn(item, body, deps.ctx, deps.sessionDevice);
+    turn.startsWithPrompt = first && !source?.wake && body.delivery !== "steer" && body.origin !== "agent" && body.origin !== "system" && turn.from.kind !== "letter";
+    return turn;
+  }
   if (!source?.wake || current?.draft.turns.has(item.turn)) return undefined;
   const wake = wakeLine(deps.work, source);
   return wake ? { auto: true, wake, from: { kind: "you", ...deps.sessionDevice, at: source.started_at }, text: "" } : undefined;
 }
 
 interface TurnLoopDeps {
+  started: Set<string>;
   abpTurns: ReadonlyMap<string, AbpTurn>;
   interactions: ReadonlyMap<string, Interaction>;
   emittedInteractions: Set<string>;
@@ -425,7 +432,7 @@ export function turnsOf(snapshot: SessionSnapshot, ctx: TimelineContext, card: I
   const working = currentStep(snapshot, items, waiting, { status, launch: ctx.launch, streams: ctx.streams });
   const sessionDevice = hostDevice(snapshot, ctx);
   const done: ScreenTurn[] = [];
-  const deps: TurnLoopDeps = { abpTurns, interactions, emittedInteractions, asyncReplies, asyncQuestions, created, content, work, waiting, ctx, sessionDevice, done };
+  const deps: TurnLoopDeps = { abpTurns, started: new Set(), interactions, emittedInteractions, asyncReplies, asyncQuestions, created, content, work, waiting, ctx, sessionDevice, done };
   let current: ScreenTurn | undefined;
   for (const item of items) current = appendTimelineItem(current, item, deps);
   if (current) done.push(current);
