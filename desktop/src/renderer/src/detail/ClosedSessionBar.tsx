@@ -1,7 +1,7 @@
 // Bottom bar for an archived/closed session (`components §7`): resume preview, worktree/branch choice, and replacement model picker.
 
 import { Archive } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { agentIdOf } from "../../../shared/agents";
 import { runDetached } from "../../../shared/detached";
 import { configPills } from "../data/config-pills";
@@ -17,6 +17,22 @@ import { Button, Select } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { ModelPicker } from "./Choices";
 import { useModelMenu } from "./use-model-menu";
+
+/** A closed terminal has only the closing time. Resume controls and their preview belong to conversations. */
+export function ClosedBar({ session, children }: { session: Session; children?: ReactNode }) {
+  const t = useT();
+  const lang = useStore((s) => s.lang);
+  const now = useStore((s) => s.snap.now);
+  const zone = useStore((s) => s.snap.time_zone);
+  const closedWhen = relativeTime(session.closed_at ?? now, now, lang, t, zone);
+  return (
+    <div className="bottom-area flex min-h-hit flex-wrap items-center gap-1 rounded-composer bg-surface py-tight pr-tight pl-2 text-base text-text2 shadow-dock">
+      <Icon icon={Archive} className="text-text3" />
+      <span>{t("detail.closedAt", { when: closedWhen })}</span>
+      {children}
+    </div>
+  );
+}
 
 export function ClosedSessionBar({ session }: { session: Session }) {
   const t = useT();
@@ -35,10 +51,6 @@ export function ClosedSessionBar({ session }: { session: Session }) {
   const serviceRemoved = isHub && previewState?.preview?.service_removed === true;
   const restoring = previewState?.restoring === true;
   const { canResume, selection, picker } = useReplacement(session, serviceRemoved, deviceOffline || restoring);
-  const lang = useStore((s) => s.lang);
-  const now = useStore((s) => s.snap.now);
-  const zone = useStore((s) => s.snap.time_zone);
-  const closedWhen = relativeTime(session.closed_at ?? now, now, lang, t, zone);
 
   const previewOptions = [...(main ? [main] : []), session.branch];
   const [previewPlace, setPreviewPlace] = useState(previewOptions[0] ?? session.branch);
@@ -60,9 +72,7 @@ export function ClosedSessionBar({ session }: { session: Session }) {
   };
 
   return (
-    <div className="bottom-area flex min-h-hit flex-wrap items-center gap-1 rounded-composer bg-surface py-tight pr-tight pl-2 text-base text-text2 shadow-dock">
-      <Icon icon={Archive} className="text-text3" />
-      <span>{t("detail.closedAt", { when: closedWhen })}</span>
+    <ClosedBar session={session}>
       {deviceOffline && <span className="text-text3">· {t("restore.deviceOffline")}</span>}
       {previewState?.error === "already_live" && <span className="text-text3">· {t("errors.alreadyLive")}</span>}
       {picker}
@@ -94,7 +104,7 @@ export function ClosedSessionBar({ session }: { session: Session }) {
       <Button disabled={deviceOffline || restoring || !canResume || !!previewState?.loading || previewState?.error === "already_live"} onClick={onRestore}>
         {t("detail.resumeSession")}
       </Button>
-    </div>
+    </ClosedBar>
   );
 }
 

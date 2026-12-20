@@ -340,7 +340,7 @@ struct SessionListRow: View {
 }
 
 /// Archived session row inside the collapsible Archive section (`design/components.md` §1, §3): a faded mark and the
-/// title, nothing at the end; swiping restores it.
+/// title, nothing at the end. Swipe to restore a conversation.
 struct ArchivedSessionRow: View {
     let entry: SessionListEntry
     let onOpen: () -> Void
@@ -364,7 +364,7 @@ struct ArchivedSessionRow: View {
         }
         .buttonStyle(.coveListRow)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            HomeSwipeAction.restore.button(onRestore)
+            if entry.hasChat { HomeSwipeAction.restore.button(onRestore) }
         }
     }
 }

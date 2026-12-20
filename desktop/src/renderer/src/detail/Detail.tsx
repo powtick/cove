@@ -14,6 +14,7 @@ import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
+import { ClosedBar } from "./ClosedSessionBar";
 import { NewSessionPage } from "./NewSessionPage";
 import { SessionPage } from "./SessionPage";
 import { useEnlarged } from "./SessionPanels";
@@ -22,6 +23,11 @@ export interface Found {
   session: Session;
   /** false: archived (closed). */
   live: boolean;
+}
+
+/** A closed terminal has no conversation to display or resume. */
+function closedTerminal(found: Found) {
+  return !found.live && !hasChat(found.session.agent);
 }
 
 function findSession(snap: Snapshot, id: string): Found | null {
@@ -51,7 +57,13 @@ export function Detail() {
     <main className="flex h-full min-w-0 flex-1 flex-col bg-win">
       {!readerOver && !filesOver && <TitleBar found={found} covered={enlarged} />}
       {found && detail.kind === "session" ? (
-        <SessionPage key={found.session.id} found={found} face={face} />
+        closedTerminal(found) ? (
+          <div className="conversation-column mt-auto pb-3">
+            <ClosedBar session={found.session} />
+          </div>
+        ) : (
+          <SessionPage key={found.session.id} found={found} face={face} />
+        )
       ) : (
         <NewSessionPage key={detail.kind === "new" ? detail.seq : 0} from={detail.kind === "new" ? detail.from : null} />
       )}
@@ -72,7 +84,7 @@ function TitleBar({ found, covered }: { found: Found | null; covered: boolean })
       {found ? <SessionTitle found={found} /> : <span className="flex-1" />}
       {faces && <FaceSwitch />}
       {found?.live && <FilesButton session={found.session} />}
-      {found && <MoreMenu found={found} />}
+      {found && !closedTerminal(found) && <MoreMenu found={found} />}
     </header>
   );
 }
@@ -86,6 +98,7 @@ function SessionTitle({ found }: { found: Found }) {
   const t = useT();
   const snap = useStore((s) => s.snap);
   const { session, live } = found;
+  const title = <span className="min-w-0 truncate">{sessionTitle(session, t)}</span>;
   const machine = snap.machines.find((m) => m.id === session.machine)?.name ?? session.machine;
   const conn = connectionOf(snap, session.machine);
   const afterClose = useRef<(() => void) | null>(null);
@@ -93,23 +106,27 @@ function SessionTitle({ found }: { found: Found }) {
     <div className="flex min-w-0 flex-1 items-center gap-1">
       <AgentMark agent={session.agent} attention={live && conn === "online" ? attentionOf(session) : "idle"} />
       <div className="flex min-w-0 flex-1 flex-col items-start">
-        <DropMenu
-          label={t("detail.sessionMenu")}
-          finalFocus={() => (afterClose.current ? false : undefined)}
-          className="-mx-tight flex max-w-full items-center gap-tight rounded-item px-tight text-base font-semibold text-text hover:bg-fill"
-          trigger={
-            <>
-              <span className="min-w-0 truncate">{sessionTitle(session, t)}</span>
-              <Icon icon={ChevronDown} className="size-icon-sm text-text3" />
-            </>
-          }
-          onClosed={() => {
-            const next = afterClose.current;
-            afterClose.current = null;
-            next?.();
-          }}
-          menu={<SessionMenu found={found} later={(fn) => (afterClose.current = fn)} />}
-        />
+        {closedTerminal(found) ? (
+          <div className="flex max-w-full text-base font-semibold text-text">{title}</div>
+        ) : (
+          <DropMenu
+            label={t("detail.sessionMenu")}
+            finalFocus={() => (afterClose.current ? false : undefined)}
+            className="-mx-tight flex max-w-full items-center gap-tight rounded-item px-tight text-base font-semibold text-text hover:bg-fill"
+            trigger={
+              <>
+                {title}
+                <Icon icon={ChevronDown} className="size-icon-sm text-text3" />
+              </>
+            }
+            onClosed={() => {
+              const next = afterClose.current;
+              afterClose.current = null;
+              next?.();
+            }}
+            menu={<SessionMenu found={found} later={(fn) => (afterClose.current = fn)} />}
+          />
+        )}
         <div className="flex max-w-full min-w-0 items-center gap-tight text-caption text-text2" data-subline="">
           {session.branch && (
             <>

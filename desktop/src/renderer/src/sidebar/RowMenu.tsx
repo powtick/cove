@@ -103,7 +103,7 @@ export function rowMenu({
 
 /** Whether a row has a context menu: a session's, a repository's or a worktree's. */
 function hasMenu(row: NavRow): boolean {
-  return row.kind === "session" || row.kind === "archived" || row.kind === "group" || row.kind === "branch";
+  return row.kind === "session" || (row.kind === "archived" && hasChat(row.node.session.agent)) || row.kind === "group" || row.kind === "branch";
 }
 
 const reachable = (snap: Snapshot, machine: string) => connectionOf(snap, machine) === "online";

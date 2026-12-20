@@ -596,6 +596,16 @@ async def terminals(browser, base):
         await still(pg)
         assert await keys(pg, "s:") == ["s:s02"]
         assert await keys(pg, "a:") == ["a:s13", "a:a03"]
+        # Closed shells have no conversation or resume action, even when the checkout still exists.
+        archived = row(pg, "a:a03")
+        await archived.click()
+        await still(pg)
+        assert "Closed" in await pg.locator("main").inner_text()
+        assert not await pg.locator("main [data-prompt], main [aria-haspopup=menu]").count()
+        assert not await pg.get_by_role("button", name="Resume session").count()
+        await archived.click(button="right")
+        await still(pg)
+        assert not await pg.get_by_role("menu").count()
         # Empty titles from a hub use the localized terminal name in both the label and the visible text.
         await pg.evaluate("""async () => {
             const {useStore} = await import('/src/store.ts');
