@@ -241,7 +241,8 @@ struct SessionNavigationTests {
         #expect(row.displayTitle == "Terminal")
         #expect(row.matches(query: "Terminal"))
         shell.archivedAt = shell.openedAt
-        for snapshot in [nil, try #require(fixture.abpSnapshots[shell.summary.id])] {
+        let received = try #require(fixture.abpSnapshots[shell.summary.id])
+        for snapshot in [nil, received] {
             let header = SessionProjector.project(
                 domainID: "lab", sessionID: shell.summary.id, snapshot: snapshot, coveSession: shell,
                 status: nil, streamedTexts: [:], deviceName: "Mac", deviceOnline: true, domainReachable: true
