@@ -4,6 +4,7 @@
 import { isJsonObject, mergeExt, type Session, SessionResultSchema } from "@agent-bridge/protocol";
 
 import type { OpParams, OpResult } from "../../ops/index.js";
+import { OpenSessionResultSchema } from "../../ops/session.js";
 import { recordUses } from "../db/repos/files.js";
 import { getNode } from "../db/repos/nodes.js";
 import { markDispatched, markUnknown } from "../db/repos/requests.js";
@@ -78,6 +79,8 @@ export async function sessionResume(deps: SessionDeps, params: OpParams<"session
   if (!refs.ok) return refs;
   const where = await resolveResumePlace(deps, loc, params.location, request);
   if (!where.ok) return where;
+  const open = await openOnNode(deps, loc, agent, request);
+  if (!open.ok) return open;
   const launch = deps.newId();
   const workspace = where.value.checkout?.workspace ?? loc.workspace_id ?? undefined;
   deps.launches.add({ id: launch, device: loc.device, session: loc.id, subdir: loc.subdir, workspace, worktree: where.value.worktree ?? workspace, ...selection, agent, refs: refs.value });
@@ -112,6 +115,16 @@ export async function sessionResume(deps: SessionDeps, params: OpParams<"session
     result: { session: opened, ...(!keepName && loc.name !== null ? { dropped_name: loc.name } : {}), ...(receipt === undefined ? {} : { first_input: receipt }) },
     effects: { sessions: [loc.id] },
   });
+}
+
+/** Brings the archived session back into the node's bridge: a restart forgets sessions that are not running. */
+async function openOnNode(deps: SessionDeps, loc: SessionLocation, agent: string | undefined, request?: CallRequest): Promise<Outcome<undefined>> {
+  // Without its summary the hub has no agent to open the session with; ABP still answers if the node has it open.
+  if (agent === undefined) return ok(undefined);
+  const step = request === undefined ? undefined : { ...request, request_id: `${request.request_id}/open` };
+  const answer = await deps.nodes.call(loc.device, "session/open", jsonObject({ session: loc.id, agent }), step);
+  const opened = nodeOutcome(OpenSessionResultSchema, answer, request);
+  return opened.ok ? ok(undefined) : opened;
 }
 
 function resumedMetadata(session: Session, place: ResumePlace, previousService: string | null, selection: ServiceSelection, keepName: boolean) {

@@ -69,6 +69,7 @@ export const NODE_OPS = [
   "fs/git_status",
   "fs/git_diff",
   "session/screen",
+  "session/open",
   "agent/setup",
   "probe_agents",
   "doctor/run",

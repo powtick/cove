@@ -369,6 +369,67 @@ describe("B4 real node and hub", () => {
     }
   });
 
+  test("resumes an archived session whose node restarted since it closed", async () => {
+    const f = current!;
+    const project = join(f.homeDir, "project");
+    mkdirSync(project, { recursive: true });
+    const hc = fakeHerdrCoreHost(f.clock, f.scheduler);
+    await f.startHub();
+    const node = await f.startNode({ wrapTerminalHost: () => hc.host });
+    await f.waitForLinks(node);
+    const client = await f.openOwner();
+    try {
+      const device = ids.personalDevice;
+      const { workspace } = readResult(await client.call(opMethod("repo/add"), { device, path: project }), OPS["repo/add"].result);
+      const created = readResult(
+        await client.call(opMethod("session/create"), {
+          request_id: "create-restart",
+          device,
+          agent: probeAgent,
+          place: { workspace: workspace.id },
+        }),
+        OPS["session/create"].result,
+      );
+      const session = created.session.id;
+      await hc.waitForStart(session);
+      await node.bridge.onSessionHook(session, utf8Encode(JSON.stringify({ event: "SessionStart", session_id: session })));
+      const list = readResult(await client.call(opMethod("session/list"), {}), OPS["session/list"].result);
+      await watch(client, "sessions", list.cursor);
+      const closed = Promise.withResolvers<string>();
+      const off = node.bridge.onInput((i) => {
+        if (i.type === "close_session" && i.session === session) closed.resolve(i.session);
+      });
+      hc.exit(session);
+      await closed.promise;
+      off();
+      await node.bridge.idle();
+      await f.scheduler.advanceBy(NODE_TICK_INTERVAL_MS);
+      if (client.peer.waitForNotice === undefined) throw new Error("the fixture could not observe session changes");
+      await client.peer.waitForNotice((frame) => {
+        if (!isJsonObject(frame) || frame.method !== opMethod("changed")) return false;
+        const change = ChangedParamsSchema.parse(frame.params);
+        if (change.topic !== "sessions" || !("upserts" in change)) return false;
+        return (change.upserts ?? []).some((item) => {
+          const { summary } = CoveSessionSchema.parse(item);
+          return summary.id === session && summary.archived_at != null;
+        });
+      });
+      await f.wire.settled();
+      await node.stop();
+      await f.wire.settled();
+      const restarted = await f.startNode({ wrapTerminalHost: () => hc.reconnect() });
+      await f.waitForLinks(restarted);
+      expect(restarted.bridge.engine.session(session)).toBeUndefined();
+      expect(readResult(await client.call(opMethod("session/resume_preview"), { session }), OPS["session/resume_preview"].result).needs).toBe("ready");
+      const resumed = readResult(await client.call(opMethod("session/resume"), { request_id: "resume-restart", session }), OPS["session/resume"].result);
+      expect(resumed.session.id).toBe(session);
+      expect(restarted.launcher.cwdOf(session)).toBe(project);
+    } finally {
+      await client.peer.close();
+      hc.dispose();
+    }
+  });
+
   test("takes back a worktree nothing touched when its launch fails: no directory, no branch, not in the hub's list", async () => {
     const f = current!;
     const { repo, runner, adds } = worktreeFixture(f);

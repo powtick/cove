@@ -127,7 +127,7 @@ After the hub sends a write operation, the node may have already started a proce
 
 - **Expected failures** (bad input, no permission, module disabled, offline, conflict): returned with the unified result type, with error names from the table's error list (`ops/errors.ts`, listed in [api.md](api.md#7-error-names-and-cli-exit-codes)), never thrown. Error codes use only ABP error classes, with details in `data.name`.
 - **Unexpected errors**. For each `internal` the operation layer records one `op_failed` line with the operation name, request id and, when there is a session, the session id. The request id prefers the write operation's idempotency key, and reads use the RPC or node-forwarded request id. The reason code distinguishes a missing handler, a handler returning `internal`, and a thrown exception. Exceptions record only allowed diagnostic codes, not raw error messages, credentials or request bodies.
-- **ABP errors** are passed through as is (`stale_request`, `already_resolved`, `input_draft`, etc.), and command-line exit codes follow the table's mapping.
+- **ABP errors** are passed through as is (`stale_request`, `already_resolved`, `unknown_session`, `input_draft`, etc.), and command-line exit codes follow the table's mapping.
 - **Do not swallow errors**: write no empty `catch`, and do not judge state from error text.
 
 ## 5. Version negotiation

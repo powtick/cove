@@ -241,6 +241,7 @@ extension CoveErrorName {
     public static let launchFailed = CoveErrorName(rawValue: "launch_failed", code: -32009, retryable: true)
     public static let notResumable = CoveErrorName(rawValue: "not_resumable", code: -32004, retryable: false)
     public static let alreadyLive = CoveErrorName(rawValue: "already_live", code: -32004, retryable: false)
+    public static let unknownSession = CoveErrorName(rawValue: "unknown_session", code: -32002, retryable: false)
     public static let noTerminal = CoveErrorName(rawValue: "no_terminal", code: -32006, retryable: false)
     public static let staleRequest = CoveErrorName(rawValue: "stale_request", code: -32010, retryable: false)
     public static let alreadyResolved = CoveErrorName(rawValue: "already_resolved", code: -32010, retryable: false)

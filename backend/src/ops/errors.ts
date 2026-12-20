@@ -68,6 +68,7 @@ export const ERRORS = {
   launch_failed: abp("launch_failed"),
   not_resumable: abp("not_resumable"),
   already_live: abp("already_live"),
+  unknown_session: abp("unknown_session"),
   no_terminal: abp("no_terminal"),
   stale_request: abp("stale_request"),
   already_resolved: abp("already_resolved"),

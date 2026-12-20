@@ -57,6 +57,10 @@ export const ReadScreenSchema = z.object({
   lines: z.array(z.string()).describe("One string per row, trailing spaces trimmed."),
 });
 
+/** `session/open`: the hub asks a node to have a session open in its bridge, loading it from the hosted store when it is not open. */
+export const OpenSessionParamsSchema = z.object({ session: Id, agent: Id });
+export const OpenSessionResultSchema = Empty;
+
 const backgroundRead = {
   params: z.object({ session: Id, task: Id, ...pageParams }),
   errors: ["unknown_task"],
