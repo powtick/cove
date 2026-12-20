@@ -3079,7 +3079,7 @@ LOCAL_CASES = {
     "D117": ("searching a long project name and long branch in the narrowest window keeps the query and results inside the window, selectable with the pointer", projects.narrow_search),
     "D3": ("empty checkouts aren't listed, a worktree's menu offers Open Terminal there, and closing its last session drops the worktree row but keeps the checkout", desktop_rows.checkouts),
     "D128": ("repository, worktree and session rows open one menu by right click and by “…”, offline places grey Open Terminal, empty worktrees hide after archiving, and Remove only affects the selected project", desktop_rows.menus),
-    "D129": ("session and scheduled task input, placeholder and bubbles are all 15/25, the config pill 13/18, the question gap 20 and the turn gap 40, hover and focus actions taking no height", desktop_layout.typography),
+    "D129": ("session and scheduled task input, placeholder and bubbles are all 15/25, the config pill 13/18, the question gap 20 and the turn gap 40, hover and focus actions read Copy, Fork, Rewind and Fork stays in place", desktop_layout.typography),
     "D130": ("cards and the composer get their shadow by focus, form fields are outlined only when focused, spacing 4 and 16", desktop_layout.cards),
     "D137": ("at 400, 360, 680 and 1280 wide the session's body and bottom area align left and right, the conversation doesn't scroll horizontally", desktop_layout.column),
     "D138": ("the rewind and fork preview line leaves the turn gap of 40, the copy button not covering the preview line on hover or keyboard focus", desktop_layout.preview),

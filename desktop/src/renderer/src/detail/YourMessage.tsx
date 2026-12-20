@@ -204,7 +204,7 @@ function SendFailure({ session, turn, actions }: { session: Session; turn: Turn;
   );
 }
 
-/** Beside the bubble on hover or focus: copy, rewind, fork (both preview first). */
+/** Beside the bubble on hover or focus: copy, fork, rewind (both preview first). */
 function MessageActions({
   session,
   index,
@@ -223,11 +223,13 @@ function MessageActions({
   const t = useT();
   const beginPreview = useExtras((s) => s.beginPreview);
   const [copied, copy] = useCopied("copy_message");
+  // The group hugs the bubble on its right. Keep Fork in place when Rewind disappears.
+  const reserveRewind = canFork && rewindTo === undefined;
   return (
-    <div className="flex shrink-0">
+    <div className={`flex shrink-0 ${reserveRewind ? "pr-act" : ""}`}>
       {turn.text && <IconButton icon={copied ? Check : Copy} label={t("history.copy")} small onClick={() => copy(turn.text)} />}
-      {rewindTo !== undefined && <IconButton icon={Undo2} label={t("history.rewind")} small onClick={() => beginPreview({ id: session.id, turn: index, kind: "rewind", to: rewindTo }, turnIds)} />}
       {canFork && <IconButton icon={GitFork} label={t("history.fork")} small onClick={() => beginPreview({ id: session.id, turn: index, kind: "fork" }, turnIds)} />}
+      {rewindTo !== undefined && <IconButton icon={Undo2} label={t("history.rewind")} small onClick={() => beginPreview({ id: session.id, turn: index, kind: "rewind", to: rewindTo }, turnIds)} />}
     </div>
   );
 }
