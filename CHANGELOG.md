@@ -10,9 +10,12 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-12-20
+
 ### Added
 
 - Install a signed Windows x64 node from Add Node on desktop or iPhone. Choose Windows, run the command in PowerShell and enter the join code. Update All now upgrades Windows nodes while agent sessions keep running.
+- On a Windows device, Choose Environment and Import Project on desktop and iPhone list every drive under This PC.
 
 ### Fixed
 
@@ -319,7 +322,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.12...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.13...HEAD
+[0.1.13]: https://github.com/powtick/cove/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/powtick/cove/compare/v0.1.11...v0.1.12
 [0.1.11]: https://github.com/powtick/cove/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/powtick/cove/compare/v0.1.9...v0.1.10
