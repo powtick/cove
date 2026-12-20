@@ -304,7 +304,7 @@ struct SessionListRow: View {
             HStack(spacing: CoveTheme.Space.s1) {
                 AgentMarkView(agentID: entry.agent, state: entry.dotState, size: markSize)
                 SessionRowLabel(
-                    title: displayTitle, color: titleColor,
+                    title: entry.displayTitle, color: titleColor,
                     font: entry.dotState == .unread ? CoveTheme.Typography.bodyMedium : CoveTheme.Typography.body)
                 RowStatusMark(state: entry.dotState)
             }
@@ -323,10 +323,7 @@ struct SessionListRow: View {
         .buttonStyle(.coveListRow)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            String(
-                localized:
-                    "\(displayTitle), \(entry.agentName), \(CoveCopy.stateLabel(entry.dotState, deviceOffline: entry.deviceOffline))"
-            )
+            entry.spokenLabel(state: CoveCopy.stateLabel(entry.dotState, deviceOffline: entry.deviceOffline))
         )
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if entry.archivedAt == nil {
@@ -340,14 +337,10 @@ struct SessionListRow: View {
         if entry.archivedAt != nil { return CoveTheme.Colors.text3 }
         return entry.dotState == .offline || entry.dotState == .none ? CoveTheme.Colors.text2 : CoveTheme.Colors.text
     }
-
-    private var displayTitle: String {
-        entry.title.isEmpty ? entry.agentName : entry.title
-    }
 }
 
 /// Archived session row inside the collapsible Archive section (`design/components.md` §1, §3): a faded mark and the
-/// title, nothing at the end; swiping restores it.
+/// title, nothing at the end. Swipe to restore a conversation.
 struct ArchivedSessionRow: View {
     let entry: SessionListEntry
     let onOpen: () -> Void
@@ -361,7 +354,7 @@ struct ArchivedSessionRow: View {
                 AgentMarkView(agentID: entry.agent, state: SessionDotState.none, size: markSize)
 
                 SessionRowLabel(
-                    title: entry.title.isEmpty ? entry.agentName : entry.title,
+                    title: entry.displayTitle,
                     color: CoveTheme.Colors.text2, font: CoveTheme.Typography.body)
             }
             .padding(.vertical, CoveTheme.Space.tight)
@@ -371,7 +364,7 @@ struct ArchivedSessionRow: View {
         }
         .buttonStyle(.coveListRow)
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            HomeSwipeAction.restore.button(onRestore)
+            if entry.hasChat { HomeSwipeAction.restore.button(onRestore) }
         }
     }
 }

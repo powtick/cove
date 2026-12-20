@@ -200,7 +200,10 @@ public enum SessionProjector {
         let prompt = "session.prompt@1"
         let promptReasons = abpSession?.withheld?.first { $0.capability == prompt }?.reasons ?? []
         let hasPromptCap = abpSession == nil || caps[prompt] != nil
-        let hasChat = hasPromptCap || !promptReasons.contains("not_supported_by_agent")
+        // Before the snapshot arrives, and for hosts that omit withheld reasons, the list still identifies a shell.
+        let agentID = abpSession?.agent.id ?? summary?.agent.id ?? ""
+        let terminal = SessionWorkspaceService.legacyTerminalAgent(agentID)
+        let hasChat = !terminal && (hasPromptCap || !promptReasons.contains("not_supported_by_agent"))
         let promptRestriction: SessionPromptRestriction?
         if hasPromptCap || !hasChat {
             promptRestriction = nil
@@ -248,8 +251,8 @@ public enum SessionProjector {
         return SessionHeaderProjection(
             sessionID: sessionID,
             domainID: domainID,
-            title: abpSession?.title ?? summary?.title ?? "",
-            agentID: abpSession?.agent.id ?? summary?.agent.id ?? "",
+            title: (abpSession?.title ?? summary?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+            agentID: agentID,
             agentName: abpSession?.agent.name ?? summary?.agent.name ?? abpSession?.agent.id ?? "",
             workspaceID: workspace?.id,
             repoName: repoName,
@@ -263,7 +266,7 @@ public enum SessionProjector {
             isArchived: isArchived,
             archivedAt: (coveSession?.archivedAt ?? abpSession?.archivedAt)?.rawValue,
             closedBy: operatorPeer(abpSession?.close ?? summary?.close, titles: titles),
-            isResumable: abpSession.map { $0.resumable ?? ($0.native != nil) } ?? true,
+            isResumable: !terminal && (abpSession.map { $0.resumable ?? ($0.native != nil) } ?? true),
             branchGone: coveSession?.branchGone ?? false,
             isStarting: sessionState?.presence.normalized == .starting,
             startupBlocked: sessionState?.startupBlocked == true && pendingCount == 0 && !isArchived,

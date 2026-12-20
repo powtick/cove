@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SessionStateSchema } from "@agent-bridge/protocol";
-import { SETTING_DEFAULTS } from "@cove/backend/ops";
+import { COVE_EXT, SETTING_DEFAULTS } from "@cove/backend/ops";
 import { attentionOf } from "../../design/fixtures/attention.js";
 import settingsJson from "../../design/fixtures/settings.json";
 import { memoryBackend } from "../src/renderer/src/data/cache";
@@ -46,6 +46,15 @@ describe("the screens' view of the hub data", () => {
     for (const ws of Object.values(entry.data.workspaces)) {
       for (const wt of ws.worktrees) expect(snap.worktrees).toContainEqual(expect.objectContaining({ machine: scoped(HUB_ID, ws.device), project: ws.id, id: wt.id, path: wt.path }));
     }
+  });
+
+  test("an adopted agent identifies its own hub's shell even if another hub has the same id", async () => {
+    const { hub } = await hubData();
+    const row = Object.values(hub.domains[HUB_ID]!.data.sessions)[0]!;
+    const summary = { ...row.summary, ext: { [COVE_EXT]: { shell_session: "same" } } };
+    expect(sessionOf(HUB_ID, { ...row, summary }, []).shell_session).toBe(scoped(HUB_ID, "same"));
+    expect(sessionOf("other", { ...row, summary }, []).shell_session).toBe("other/same");
+    expect(sessionOf(HUB_ID, { ...row, summary: { ...summary, ext: { [COVE_EXT]: { shell_session: 4 } } } }, []).shell_session).toBeUndefined();
   });
 
   test("background activity affects the sidebar without making the foreground busy or red", async () => {

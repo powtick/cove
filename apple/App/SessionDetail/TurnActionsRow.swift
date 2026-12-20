@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Below a finished turn on iPhone and iPad (components §6 “Reply body” and “Actions on your message”): copy the
-/// reply, rewind to here and fork from here, as icons in one compact row. Each icon keeps a tall hit area that hangs
+/// reply, fork from here and rewind to here, as icons in one compact row. Each icon keeps a tall hit area that hangs
 /// below it, so the icons sit close together and the row can sit right under the reply without covering its text.
 struct TurnActionsRow: View {
     let markdown: String
@@ -28,17 +28,17 @@ struct TurnActionsRow: View {
                     copied = false
                 }
             }
-            if let onRewind {
-                Button(action: onRewind) {
-                    Image(systemName: "arrow.uturn.backward").frame(width: face, height: face)
-                }
-                .accessibilityLabel("Rewind to Here")
-            }
             if let onFork {
                 Button(action: onFork) {
                     Image(systemName: "arrow.triangle.branch").frame(width: face, height: face)
                 }
                 .accessibilityLabel("Fork from Here")
+            }
+            if let onRewind {
+                Button(action: onRewind) {
+                    Image(systemName: "arrow.uturn.backward").frame(width: face, height: face)
+                }
+                .accessibilityLabel("Rewind to Here")
             }
         }
         .buttonStyle(TurnActionStyle())

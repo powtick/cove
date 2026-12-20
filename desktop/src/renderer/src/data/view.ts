@@ -3,7 +3,7 @@
 // the time comes in. Ids of devices and sessions are scoped by hub id, so two domains never collide.
 
 import type { SessionState } from "@agent-bridge/protocol";
-import { type CoveSession, type CoveWorkspace, compareWorkspaceOrder, type Device, type Domain, type Resources, SETTING_DEFAULTS, sessionName, type Worktree } from "@cove/backend/ops";
+import { type CoveSession, type CoveWorkspace, compareWorkspaceOrder, type Device, type Domain, type Resources, SETTING_DEFAULTS, sessionName, shellSession, type Worktree } from "@cove/backend/ops";
 import { AGENTS, agentOf } from "../../../shared/agents";
 import { displayNameFor, type Phase, type Project, type Session, type SettingsData, type Snapshot, type Target } from "../shared";
 import type { DomainEntry, HubData } from "./hub";
@@ -45,12 +45,14 @@ function placeOf(session: CoveSession, workspaces: readonly CoveWorkspace[], pla
 
 export function sessionOf(hubId: string, session: CoveSession, workspaces: readonly CoveWorkspace[], platform?: string): Session {
   const { summary } = session;
+  const shell = shellSession(summary.ext);
   const background = session.archived_at ? undefined : session.background;
   const phase = background?.status === "waiting" ? "asking" : phaseOf(summary.state);
   // Done, not viewed: activity after `seen_at` (session-status.json); in the other states, since the state began.
   const since = phase === "stopped" ? (summary.last_activity_at ?? summary.state.since) : summary.state.since;
   return {
     id: scoped(hubId, summary.id),
+    ...(shell && { shell_session: scoped(hubId, shell) }),
     machine: scoped(hubId, session.device),
     ...placeOf(session, workspaces, platform),
     agent: agentOf(summary.agent.id),

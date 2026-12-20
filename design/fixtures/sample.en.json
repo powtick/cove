@@ -438,6 +438,7 @@
       "machine": "mini",
       "repo": "harbor",
       "branch": "main",
+      "shell_session": "s17",
       "agent": "codex",
       "title": "Review webhook signature checks",
       "opened_at": "2026-12-05T09:56:00Z",
@@ -602,6 +603,18 @@
       "phase": "stopped",
       "since": "2026-12-05T08:40:00Z",
       "seen_at": "2026-12-05T08:45:00Z"
+    },
+    {
+      "id": "s17",
+      "machine": "mini",
+      "repo": "harbor",
+      "branch": "main",
+      "agent": "shell",
+      "title": "dev shell",
+      "opened_at": "2026-12-05T09:55:00Z",
+      "phase": "stopped",
+      "since": "2026-12-05T09:55:00Z",
+      "seen_at": "2026-12-05T09:56:00Z"
     }
   ],
   "archived": [

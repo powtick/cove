@@ -83,6 +83,7 @@ extension SessionDetailModel {
 
     /// Queries `_cove/session/resume_preview` to determine whether checkout or location choice is needed.
     public func loadResumePreview() async {
+        guard header.isResumable else { return }
         do {
             let result = try await client.call(
                 CoveOps.sessionResumePreview,

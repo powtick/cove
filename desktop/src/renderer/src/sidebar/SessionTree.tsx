@@ -7,7 +7,7 @@ import { live } from "../data/live";
 import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
 import { rowDomId, useRows } from "../rows";
-import { type NavRow, SIZE, sortableOf, TOUCH } from "../shared";
+import { hasChat, type NavRow, SIZE, sortableOf, TOUCH } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
@@ -64,7 +64,7 @@ export function SessionTree() {
   };
 
   const activate = (row: NavRow) => {
-    if (row.kind === "session" || row.kind === "archived") openSession(row.node.session.id);
+    if (row.kind === "session" || row.kind === "archived") openSession(row.node.session.id, row.kind === "session" && !hasChat(row.node.session.agent) ? "terminal" : "chat");
     else if (row.kind === "archive") setArchiveOpen(!row.open);
     else if (foldable(row) && !searching) setExpanded(row.key, !row.expanded);
   };

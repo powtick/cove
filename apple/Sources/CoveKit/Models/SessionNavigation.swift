@@ -76,10 +76,7 @@ public struct NavBranch: Identifiable, Hashable, Sendable {
     /// The primary checkout: merged into its repository's row while it leads.
     public let primary: Bool
     public let path: String
-    /// Its conversations, the rows under it.
     public let sessions: [SessionListEntry]
-    /// Its plain terminals, never rows: its sheet opens them.
-    public let terminals: [SessionListEntry]
 
     /// A folded worktree's end: its lead session's state.
     public var lead: SessionDotState { NavigationRow.lead(sessions) }
@@ -93,11 +90,8 @@ public struct NavRepo: Identifiable, Hashable, Sendable {
     /// The branch its primary checkout is on now; nil for a plain folder or before its checkouts are known.
     public let primaryBranch: String?
     public let path: String
-    /// Its checkouts with conversations (and those with nothing open yet).
     public let branches: [NavBranch]
     public let pinned: Bool
-    /// The plain terminals running in any of its checkouts, oldest first.
-    public let terminals: [SessionListEntry]
 }
 
 public struct NavDevice: Identifiable, Hashable, Sendable {
@@ -135,6 +129,12 @@ public struct SessionNavigation: Hashable, Sendable {
     ) -> SessionNavigation {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let groups = Dictionary(tree.repositories.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // An agent can have changed directories before starting. Resolve the shared terminal across the
+        // whole tree before filtering by place or search, ignoring ended sessions still open on screen.
+        let shared = Set(
+            tree.repositories.lazy.flatMap(\.branches).flatMap(\.sessions).compactMap {
+                $0.archivedAt == nil ? $0.shellSession : nil
+            })
         let pinnedIDs = Set(layout.pins)
         var everyRepo: [String: NavRepo] = [:]
         let domains = sources.map { source -> NavDomain in
@@ -160,7 +160,8 @@ public struct SessionNavigation: Hashable, Sendable {
                 let repos = projects.map { project in
                     repo(
                         project, group: groups[project.header.id] ?? project.header,
-                        place: (source.name, device.name), layout: layout, pinned: pinnedIDs.contains(project.header.id)
+                        place: (source.name, device.name), layout: layout,
+                        pinned: pinnedIDs.contains(project.header.id), shared: shared
                     )
                 }
                 let ordered = layout.ordered(.repos(key), repos, id: \.id)
@@ -183,13 +184,12 @@ public struct SessionNavigation: Hashable, Sendable {
         let pinned = layout.pins.compactMap { everyRepo[$0] }.compactMap { repo in
             repo.matching(needle, place: [repo.domainName, repo.deviceName])
         }
-        let closed = tree.archived.filter(\.hasChat)
-        // An archived conversation is found by its domain's name too, as its repository is when listed.
+        // An archived session is found by its domain's name too, as its repository is when listed.
         let domainNames = Dictionary(sources.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         let archived =
             needle.isEmpty
-            ? closed
-            : closed.filter {
+            ? tree.archived
+            : tree.archived.filter {
                 $0.matches(query: needle)
                     || domainNames[$0.scopedID.domainID]?.localizedCaseInsensitiveContains(needle) == true
             }
@@ -236,25 +236,22 @@ public struct SessionNavigation: Hashable, Sendable {
 
     private static func repo(
         _ project: NavigationSource.ProjectInfo, group: RepositoryGroup, place: (domain: String, device: String),
-        layout: NavigationLayout, pinned: Bool
+        layout: NavigationLayout, pinned: Bool, shared: Set<ScopedSessionID>
     ) -> NavRepo {
-        let branches = group.branches.map { branch in
+        let branches = group.branches.compactMap { branch -> NavBranch? in
+            let sessions = branch.sessions.filter { $0.hasChat || !shared.contains($0.scopedID) }
+            guard !sessions.isEmpty else { return nil }
             let primary = project.primaryWorktreeID != nil && branch.worktreeID == project.primaryWorktreeID
             return NavBranch(
                 group: branch, primary: primary,
                 path: branch.worktreeID.flatMap { project.worktreePaths[$0] } ?? project.path,
-                sessions: layout.ordered(
-                    .sessions(branch.id), branch.sessions.filter(\.hasChat), id: \.scopedID.storageKey),
-                terminals: branch.sessions.filter { !$0.hasChat })
+                sessions: layout.ordered(.sessions(branch.id), sessions, id: \.scopedID.storageKey))
         }
-        // A checkout with nothing but terminals has no row; the primary checkout leads by default, the others as they
-        // came (earliest session first).
-        let listed = branches.filter { !$0.sessions.isEmpty || $0.terminals.isEmpty }
-        let leading = listed.filter(\.primary) + listed.filter { !$0.primary }
+        // The primary checkout leads by default, then the others in opening order.
+        let leading = branches.filter(\.primary) + branches.filter { !$0.primary }
         return NavRepo(
             group: group, domainName: place.domain, deviceName: place.device, primaryBranch: project.primaryBranch,
-            path: project.path, branches: layout.ordered(.branches(group.id), leading, id: \.id), pinned: pinned,
-            terminals: branches.flatMap(\.terminals).sorted { $0.openedAt < $1.openedAt })
+            path: project.path, branches: layout.ordered(.branches(group.id), leading, id: \.id), pinned: pinned)
     }
 }
 
@@ -269,13 +266,12 @@ extension NavRepo {
             return sessions.isEmpty
                 ? nil
                 : NavBranch(
-                    group: branch.group, primary: branch.primary, path: branch.path, sessions: sessions,
-                    terminals: branch.terminals)
+                    group: branch.group, primary: branch.primary, path: branch.path, sessions: sessions)
         }
         guard !branches.isEmpty else { return nil }
         return NavRepo(
             group: group, domainName: domainName, deviceName: deviceName, primaryBranch: primaryBranch, path: path,
-            branches: branches, pinned: pinned, terminals: terminals)
+            branches: branches, pinned: pinned)
     }
 
     /// Every session inside, in order.
@@ -349,7 +345,7 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
             for (index, branch) in repo.branches.enumerated() {
                 let headed = isHeaded(branch, at: index)
                 if headed {
-                    // Listed worktrees always hold at least one conversation session (`SessionNavigation.repo`).
+                    // Listed worktrees always hold at least one session (`SessionNavigation.repo`).
                     let branchOpen = open("b:\(branch.id)")
                     rows.append(.branch(branch, repo: repo, expanded: branchOpen))
                     if branchOpen {
@@ -389,7 +385,7 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
 
     /// A folded row's end: its lead session's state (an unreachable one a hollow ring, a seen one nothing).
     static func lead(_ sessions: [SessionListEntry]) -> SessionDotState {
-        sessions.filter { $0.archivedAt == nil }.leadSession?.dotState ?? .none
+        sessions.leadSession?.dotState ?? .none
     }
 
     /// Where this row sits among its siblings for reordering; nil when it has none to move among.

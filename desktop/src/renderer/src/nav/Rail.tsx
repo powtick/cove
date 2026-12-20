@@ -37,7 +37,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const tasks = useTasks((s) => s.tasks);
   const seen = useTasks((s) => s.seen);
   const usable = (domain: string) => isUsable(snap, domain);
-  // Conversations only: a plain terminal is no session of the list (components §1).
+  // Terminals show their status on their own rows only (components §1).
   const urgent = buildTree(conversationsOf(snap))
     .groups.flatMap((g) => g.branches.flatMap((b) => b.sessions))
     .filter((n) => n.attention === "needs_you" || n.attention === "error")

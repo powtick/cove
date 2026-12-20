@@ -1,4 +1,4 @@
-import { branchKey, groupKey, hasChat, type Session, type Snapshot } from "./shared";
+import { branchKey, groupKey, hasChat, listedSnapshot, type Session, type Snapshot } from "./shared";
 
 /**
  * What the hubs found for a search: `searched` the domains that answered it, `ids` the scoped ids of their hits
@@ -12,13 +12,13 @@ export interface SearchHits {
 }
 
 /**
- * The snapshot a live search lists (components §3): conversations only, from every joined domain. A domain that
+ * The snapshot a search lists (components §3): sessions from every joined domain. A domain that
  * answered contributes its hits; one that did not (out of reach, still connecting, its query failed) searches what is
  * cached by the same fields, session title, repository, branch, device and domain name. A domain or device whose name
- * matches keeps all its conversations; a repository keeps its row when its name matches or a hit is in it. Only the
- * primary checkouts of kept repositories stay, so nothing else adds a row.
+ * matches keeps all its sessions; a repository keeps its row when its name matches or a hit is in it. Only the
+ * primary checkouts of kept repositories stay. An unnamed terminal’s localized title is known only to the client.
  */
-export function searchSnapshot(snap: Snapshot, query: string, hits: SearchHits): Snapshot {
+export function searchSnapshot(snap: Snapshot, query: string, hits: SearchHits, terminalTitle?: string): Snapshot {
   const needle = query.trim().toLocaleLowerCase();
   const hit = (text: string | undefined) => !!text && text.toLocaleLowerCase().includes(needle);
   const domainName = new Map(snap.domains.map((d) => [d.id, d.name]));
@@ -26,12 +26,11 @@ export function searchSnapshot(snap: Snapshot, query: string, hits: SearchHits):
   const domainOf = (machine: string) => machines.get(machine)?.domain ?? "";
   const placeHit = (machine: string) => hit(machines.get(machine)?.name) || hit(domainName.get(domainOf(machine)));
   const kept = (s: Session) => {
-    if (!hasChat(s.agent)) return false;
-    if (placeHit(s.machine)) return true;
+    if (placeHit(s.machine) || (!s.title && !hasChat(s.agent) && hit(terminalTitle))) return true;
     if (hits.searched.has(hits.domainOf?.(s.id) ?? domainOf(s.machine))) return hits.ids.has(s.id);
     return hit(s.title) || hit(s.repo) || hit(s.branch);
   };
-  const sessions = snap.sessions.filter(kept);
+  const sessions = listedSnapshot(snap).sessions.filter(kept);
   const archived = snap.archived.filter(kept);
   const hitBranches = new Set(sessions.map(branchKey));
   const hitProjects = new Set(sessions.map(groupKey));

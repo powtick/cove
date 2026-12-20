@@ -247,6 +247,15 @@ async def notice_domain(browser, base):
         assert (await pg.evaluate("window.coveDebug.log()"))[sent:] == [{"action": "open", "session": "s14", "machine": "build-01", "face": "chat"}]
 
 
+ns_menus = """[...document.querySelectorAll('[role=menu]:not([data-ending-style])')].map((m) => [...m.querySelectorAll('[role^=menuitem]')].map((x) => ({
+  text: [...x.querySelectorAll('span.truncate, span.min-w-0')].map((s) => s.firstChild?.nodeType === 3 ? s.textContent : '').find(Boolean) ?? x.textContent.trim(),
+  checked: !!x.querySelector('.lucide-check'), off: x.hasAttribute('data-disabled'), sub: !!x.querySelector('.lucide-chevron-right'),
+  dot: x.querySelector('.dot')?.dataset.attention ?? x.querySelector('.dot')?.dataset.result ?? null,
+  end: x.querySelector('span[title]')?.title ?? null })))"""
+ns_row = "[...document.querySelectorAll('main [data-target-row] button')].map((b) => b.textContent.trim())"
+ns_focus = "(() => { const a = document.activeElement; return a?.getAttribute('aria-label') ?? a?.tagName; })()"
+
+
 async def desktop(browser, base: str) -> None:
     pg = await open_desktop(browser, base)
     st = ST
@@ -726,15 +735,7 @@ async def desktop(browser, base: str) -> None:
        all(items == ["在此处新建会话", "重命名", "复制会话 id", "关闭会话"] for items in header_menus.values()),
        (escaped, header_menus))
 
-    # Several points of the desktop new session page (components §11, settled by the demo 2026-12-11) are checked in the next four. Menu fade-out: read from the layers that aren't collapsing
-    ns_menus = """[...document.querySelectorAll('[role=menu]:not([data-ending-style])')].map((m) => [...m.querySelectorAll('[role^=menuitem]')].map((x) => ({
-      text: [...x.querySelectorAll('span.truncate, span.min-w-0')].map((s) => s.firstChild?.nodeType === 3 ? s.textContent : '').find(Boolean) ?? x.textContent.trim(),
-      checked: !!x.querySelector('.lucide-check'), off: x.hasAttribute('data-disabled'), sub: !!x.querySelector('.lucide-chevron-right'),
-      dot: x.querySelector('.dot')?.dataset.attention ?? x.querySelector('.dot')?.dataset.result ?? null,
-      end: x.querySelector('span[title]')?.title ?? null })))"""
-    ns_row = "[...document.querySelectorAll('main [data-target-row] button')].map((b) => b.textContent.trim())"
-    ns_focus = "(() => { const a = document.activeElement; return a?.getAttribute('aria-label') ?? a?.tagName; })()"
-
+    # New session page (components §11). During menu fade-out, read only the layers that are staying open.
     # D76 “Project ⌄” has two levels: lists this device's projects (the current one checked, git projects ending in ›), last “Import Project…” (the string is still Chinese here); hovering a git project opens the second level beside it: the main checkout writes branch main,
     # a worktree writes its name, the row end writes the branch, one with a running session gets a dot by its name, last “New Worktree…” (Chinese here); the keyboard → opens the second level, Esc folds it back, another Esc closes all and focus stays on that button;
     # → ↓ Return picks a worktree: the target row reads “harbor · fix/retry-backoff”, menus all close, the cursor returns to the prompt; clicking the project row itself is the main checkout, likewise back to the prompt.
@@ -957,75 +958,6 @@ async def desktop(browser, base: str) -> None:
         and agy[0] == ["build-01", "fieldnotes"] and agy[1]["agent"] == "Antigravity" and agy[1]["reason"] == "build-01 上没有安装 Antigravity"
         and agy[2] == [("Claude Code", False), ("Codex", False), ("终端", False)],
         walked or (switched, offline, back, hub, empty, agy),
-    )
-
-    # D79 reaching a new session from the list and the session menu (components §1, §11): hovering a repository row or worktree row, the row end swaps to “…” and “New Session”;
-    # “…” pops the same menu as right-click; the worktree's “New Session” enters that worktree, the repository's the primary checkout, the cursor at the prompt, nothing else popping up; an offline device's
-    # repository row and worktree rows have only “…”, their menus greying Open Terminal; a session row's right-click first item is “New Session Here”, entering that session's worktree and agent
-    actions = "[...document.querySelectorAll('[data-row-actions]')].filter((x) => x.offsetParent).map((x) => [x.closest('[data-row-key]').dataset.rowKey, [...x.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))])"
-    hovered = via_more = via_right = branch_new = group_new = offline_menus = here = None
-    walked = None
-    try:
-        await fresh("conn=machine")
-        hovered = {}
-        for key in ("g:mbp/harbor", "b:mbp/lantern/feat/plugin-api", "s:s07", "g:mini/harbor", "b:mini/harbor/feat/export-csv"):
-            await pg.locator(f"[data-row-key='{key}']").hover()
-            await settled(pg)
-            hovered[key] = await pg.evaluate(actions)
-        row = pg.locator("[data-row-key='b:mbp/lantern/feat/plugin-api']")
-        await row.click(button="right")
-        await appeared(pg, "[role=menu]")
-        via_right = await pg.evaluate(ns_menus)
-        await pg.keyboard.press("Escape")
-        await appeared(pg, "[role=menu]", gone=True)
-        await row.hover()
-        await row.get_by_role("button", name="更多").click()
-        await appeared(pg, "[role=menu]")
-        via_more = await pg.evaluate(ns_menus)
-        await pg.keyboard.press("Escape")
-        await appeared(pg, "[role=menu]", gone=True)
-        await row.hover()
-        await row.get_by_role("button", name="新会话").click()
-        await settled(pg)
-        branch_new = (await pg.evaluate(ns_row), await pg.evaluate(ns_focus), (await log("new"))[-1], await pg.locator("[role=menu], [role=dialog]").count())
-        group = pg.locator("[data-row-key='g:mbp/harbor']")
-        await group.hover()
-        await group.get_by_role("button", name="新会话").click()
-        await settled(pg)
-        group_new = (await pg.evaluate(ns_row), await pg.evaluate(ns_focus))
-        offline_menus = {}
-        for key in ("g:mini/harbor", "b:mini/harbor/feat/export-csv"):
-            await pg.locator(f"[data-row-key='{key}']").click(button="right")
-            await settled(pg)
-            offline_menus[key] = [(x["text"], x["off"]) for m in await pg.evaluate(ns_menus) for x in m]
-            await pg.keyboard.press("Escape")
-            await appeared(pg, "[role=menu]", gone=True)
-        await pg.locator("[data-row-key='s:s07']").click(button="right")
-        await appeared(pg, "[role=menu]")
-        listed = [x["text"] for x in (await pg.evaluate(ns_menus))[0]]
-        await pg.get_by_role("menuitem", name="在此处新建会话").click()
-        await settled(pg)
-        here = (listed, await pg.evaluate(ns_row), await pg.evaluate("document.querySelector('main [aria-label=\"agent\"]')?.textContent.trim()"), await pg.evaluate(ns_focus))
-    except Exception as err:  # a control the layout should have is missing: noted, the check fails instead of hanging
-        walked = str(err).splitlines()[0]
-    both = ["更多", "新会话"]
-    away = [("在此处打开终端", True)]
-    ok(
-        "D79 list: hovering MacBook Pro's repository row and worktree row shows “…” and “New Session”, an offline repository or worktree only “…”; “…” and right-click give the same menu;"
-        "the worktree's “New Session” enters lantern · feat/plugin-api, the repository's enters harbor, the cursor at the prompt and nothing popping up; offline greys Open Terminal and Remove; a session row on hover has only “…”, and the menu's first "
-        "item “New Session Here” enters lantern · feat/plugin-api with Codex",
-        walked is None
-        and hovered["g:mbp/harbor"] == [["g:mbp/harbor", both]]
-        and hovered["b:mbp/lantern/feat/plugin-api"] == [["b:mbp/lantern/feat/plugin-api", both]]
-        and hovered["s:s07"] == [["s:s07", ["更多"]]]
-        and hovered["g:mini/harbor"] == [["g:mini/harbor", ["更多"]]]
-        and hovered["b:mini/harbor/feat/export-csv"] == [["b:mini/harbor/feat/export-csv", ["更多"]]]
-        and via_more == via_right and [x["text"] for x in via_right[0]] == ["在此处打开终端"]
-        and branch_new[:2] == (["MacBook Pro", "lantern · feat/plugin-api"], "提示词") and branch_new[2].get("branch") == "mbp/lantern/feat/plugin-api" and branch_new[3] == 0
-        and group_new == (["MacBook Pro", "harbor"], "提示词")
-        and offline_menus == {"g:mini/harbor": [*away, ("zsh", False), ("置顶仓库", False), ("移除项目", True)], "b:mini/harbor/feat/export-csv": away}
-        and here == (["在此处新建会话", "在终端面打开", "重命名", "复制会话 id", "关闭会话"], ["MacBook Pro", "lantern · feat/plugin-api"], "Codex", "提示词"),
-        walked or (hovered, via_right, via_more, branch_new, group_new, offline_menus, here),
     )
 
     # D82 the composer's bottom row wraps at narrow widths (components §7 “In a narrow window or with large text the right group wraps as a whole”): at 400 wide the new session page doesn't fit, agent, model and send move as a whole to the next line,
@@ -1803,33 +1735,6 @@ async def desktop(browser, base: str) -> None:
         and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
         and after == before,
         (home, session_side, tasks_rail["sidebar"], task_rows, task_main, settings_rail["sidebar"], groups, backs, before, after),
-    )
-
-    # D39 the icon rail's dots (every joined domain): sessions take the most urgent (needs-action amber before error red, nothing if neither); scheduled tasks show a red dot when the latest run failed and hasn't been seen, gone once opened
-    await fresh()
-    dot = lambda i: pg.evaluate(f"({RAIL}).items[{i}].dot")  # noqa: E731
-    first = await dot(0)
-    ids = await pg.evaluate(f"{st}.snap.sessions.filter((x) => x.agent !== 'shell').map((x) => x.id)")
-    for sid in await pg.evaluate(f"{st}.snap.sessions.map((x) => x.id)"):
-        await pg.evaluate(f"window.coveDebug.simulate('{sid}', 'running')")
-    # A plain terminal is no conversation: it never lights the sessions dot.
-    await pg.evaluate("window.coveDebug.simulate('s02', 'asking')")
-    calm = await dot(0)
-    await pg.evaluate(f"window.coveDebug.simulate('{ids[0]}', 'failed')")
-    failed = await dot(0)
-    await pg.evaluate(f"window.coveDebug.simulate('{ids[1]}', 'asking')")
-    asking = await dot(0)
-    tasks_dot = [await dot(1)]
-    await rail_nav().get_by_role("button", name="定时任务").click()
-    side = pg.get_by_role("navigation", name="定时任务")
-    for name in ("每周集成测试", "夜间基准测试", "依赖巡检"):
-        await side.get_by_role("button", name=name).click()
-        await settled(pg)
-        tasks_dot.append(await dot(1))
-    ok(
-        "D39 the sessions dot (every domain): amber when a session needs action; no dot when all running (a plain terminal asking doesn't count); red when one errored; amber again when another needs action. Scheduled tasks: a task in any domain whose latest run failed and is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
-        (first, calm, failed, asking) == ("needs_you", None, "error", "needs_you") and tasks_dot == ["error", "error", None, None],
-        (first, calm, failed, asking, tasks_dot),
     )
 
     # D40 collapsing the sidebar (button or ⌘\): only the icon rail remains, and under the hairline in the sessions module are the marks of sessions needing action or errored, at most 4, more writing “+N”; clicking a mark opens that session
@@ -3039,7 +2944,116 @@ async def check_d66(browser, base):
     await pg.close()
 
 
-SCREEN_CHECKS = {"D66": check_d66}
+async def check_d39(browser, base):
+    # D39 the icon rail's dots (every joined domain): sessions take the most urgent (needs-action amber before error red, nothing if neither); scheduled tasks show a red dot when the latest run failed and hasn't been seen, gone once opened
+    pg = await open_desktop(browser, base)
+    st = ST
+    dot = lambda i: pg.evaluate(f"({RAIL}).items[{i}].dot")  # noqa: E731
+    first = await dot(0)
+    ids = await pg.evaluate(f"{st}.snap.sessions.filter((x) => x.agent !== 'shell').map((x) => x.id)")
+    for sid in await pg.evaluate(f"{st}.snap.sessions.map((x) => x.id)"):
+        await pg.evaluate(f"window.coveDebug.simulate('{sid}', 'running')")
+    # A plain terminal is no conversation: it never lights the sessions dot.
+    await pg.evaluate("window.coveDebug.simulate('s02', 'asking')")
+    await settled(pg)
+    marked = await pg.locator("[data-row-key='s:s02'] .dot[data-attention=needs_you]").is_visible()
+    calm = await dot(0)
+    await pg.evaluate("window.coveDebug.simulate('s02', 'failed')")
+    await settled(pg)
+    terminal_error = await dot(0)
+    await pg.evaluate("window.coveDebug.simulate('s02', 'asking')")
+    await pg.evaluate(f"window.coveDebug.simulate('{ids[0]}', 'failed')")
+    failed = await dot(0)
+    await pg.evaluate(f"window.coveDebug.simulate('{ids[1]}', 'asking')")
+    asking = await dot(0)
+    tasks_dot = [await dot(1)]
+    await pg.get_by_role("navigation", name="模块").get_by_role("button", name="定时任务").click()
+    side = pg.get_by_role("navigation", name="定时任务")
+    for name in ("每周集成测试", "夜间基准测试", "依赖巡检"):
+        await side.get_by_role("button", name=name).click()
+        await settled(pg)
+        tasks_dot.append(await dot(1))
+    ok(
+        "D39 the sessions dot (every domain): amber when a session needs action; no dot when all running (a terminal asking or in error only marks its own row); red when one errored; amber again when another needs action. Scheduled tasks: a task in any domain whose latest run failed and is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
+        marked and (first, calm, terminal_error, failed, asking) == ("needs_you", None, None, "error", "needs_you") and tasks_dot == ["error", "error", None, None],
+        (marked, first, calm, terminal_error, failed, asking, tasks_dot),
+    )
+    await pg.close()
+
+
+async def check_d79(browser, base):
+    # D79 reaching a new session from the list and the session menu (components §1, §11): hovering a repository row or worktree row, the row end swaps to “…” and “New Session”;
+    # “…” pops the same menu as right-click; the worktree's “New Session” enters that worktree, the repository's the primary checkout, the cursor at the prompt, nothing else popping up; an offline device's
+    # repository row and worktree rows have only “…”, their menus greying Open Terminal; a session row's right-click first item is “New Session Here”, entering that session's worktree and agent
+    actions = "[...document.querySelectorAll('[data-row-actions]')].filter((x) => x.offsetParent).map((x) => [x.closest('[data-row-key]').dataset.rowKey, [...x.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'))])"
+    hovered = via_more = via_right = branch_new = group_new = offline_menus = here = None
+    walked = None
+    pg = await open_desktop(browser, base, "conn=machine")
+    try:
+        hovered = {}
+        for key in ("g:mbp/harbor", "b:mbp/lantern/feat/plugin-api", "s:s07", "g:mini/harbor", "b:mini/harbor/feat/export-csv"):
+            await pg.locator(f"[data-row-key='{key}']").hover()
+            await settled(pg)
+            hovered[key] = await pg.evaluate(actions)
+        row = pg.locator("[data-row-key='b:mbp/lantern/feat/plugin-api']")
+        await row.click(button="right")
+        await appeared(pg, "[role=menu]")
+        via_right = await pg.evaluate(ns_menus)
+        await pg.keyboard.press("Escape")
+        await appeared(pg, "[role=menu]", gone=True)
+        await row.hover()
+        await row.get_by_role("button", name="更多").click()
+        await appeared(pg, "[role=menu]")
+        via_more = await pg.evaluate(ns_menus)
+        await pg.keyboard.press("Escape")
+        await appeared(pg, "[role=menu]", gone=True)
+        await row.hover()
+        await row.get_by_role("button", name="新会话").click()
+        await settled(pg)
+        branch_new = (await pg.evaluate(ns_row), await pg.evaluate(ns_focus), await pg.evaluate("window.coveDebug.log().filter(x=>x.action==='new').at(-1)"), await pg.locator("[role=menu], [role=dialog]").count())
+        group = pg.locator("[data-row-key='g:mbp/harbor']")
+        await group.hover()
+        await group.get_by_role("button", name="新会话").click()
+        await settled(pg)
+        group_new = (await pg.evaluate(ns_row), await pg.evaluate(ns_focus))
+        offline_menus = {}
+        for key in ("g:mini/harbor", "b:mini/harbor/feat/export-csv"):
+            await pg.locator(f"[data-row-key='{key}']").click(button="right")
+            await settled(pg)
+            offline_menus[key] = [(x["text"], x["off"]) for m in await pg.evaluate(ns_menus) for x in m]
+            await pg.keyboard.press("Escape")
+            await appeared(pg, "[role=menu]", gone=True)
+        await pg.locator("[data-row-key='s:s07']").click(button="right")
+        await appeared(pg, "[role=menu]")
+        listed = [x["text"] for x in (await pg.evaluate(ns_menus))[0]]
+        await pg.get_by_role("menuitem", name="在此处新建会话").click()
+        await settled(pg)
+        here = (listed, await pg.evaluate(ns_row), await pg.evaluate("document.querySelector('main [aria-label=\"agent\"]')?.textContent.trim()"), await pg.evaluate(ns_focus))
+    except Exception as err:  # a control the layout should have is missing: noted, the check fails instead of hanging
+        walked = str(err).splitlines()[0]
+    both = ["更多", "新会话"]
+    away = [("在此处打开终端", True)]
+    ok(
+        "D79 list: hovering MacBook Pro's repository row and worktree row shows “…” and “New Session”, an offline repository or worktree only “…”; “…” and right-click give the same menu; "
+        "the worktree's “New Session” enters lantern · feat/plugin-api, the repository's enters harbor, the cursor at the prompt and nothing popping up; offline greys Open Terminal and Remove; a session row on hover has only “…”, and the menu's first "
+        "item “New Session Here” enters lantern · feat/plugin-api with Codex",
+        walked is None
+        and hovered["g:mbp/harbor"] == [["g:mbp/harbor", both]]
+        and hovered["b:mbp/lantern/feat/plugin-api"] == [["b:mbp/lantern/feat/plugin-api", both]]
+        and hovered["s:s07"] == [["s:s07", ["更多"]]]
+        and hovered["g:mini/harbor"] == [["g:mini/harbor", ["更多"]]]
+        and hovered["b:mini/harbor/feat/export-csv"] == [["b:mini/harbor/feat/export-csv", ["更多"]]]
+        and via_more == via_right and [x["text"] for x in via_right[0]] == ["在此处打开终端"]
+        and branch_new[:2] == (["MacBook Pro", "lantern · feat/plugin-api"], "提示词") and branch_new[2].get("branch") == "mbp/lantern/feat/plugin-api" and branch_new[3] == 0
+        and group_new == (["MacBook Pro", "harbor"], "提示词")
+        and offline_menus == {"g:mini/harbor": [*away, ("置顶仓库", False), ("移除项目", True)], "b:mini/harbor/feat/export-csv": away}
+        and here == (["在此处新建会话", "在终端面打开", "重命名", "复制会话 id", "关闭会话"], ["MacBook Pro", "lantern · feat/plugin-api"], "Codex", "提示词"),
+        walked or (hovered, via_right, via_more, branch_new, group_new, offline_menus, here),
+    )
+    await pg.close()
+
+
+SCREEN_CHECKS = {"D39": check_d39, "D66": check_d66, "D79": check_d79}
 
 
 # Independently runnable checks. Pass their numbers to design:regress to run just those cases.
@@ -3065,7 +3079,7 @@ LOCAL_CASES = {
     "D117": ("searching a long project name and long branch in the narrowest window keeps the query and results inside the window, selectable with the pointer", projects.narrow_search),
     "D3": ("empty checkouts aren't listed, a worktree's menu offers Open Terminal there, and closing its last session drops the worktree row but keeps the checkout", desktop_rows.checkouts),
     "D128": ("repository, worktree and session rows open one menu by right click and by “…”, offline places grey Open Terminal, empty worktrees hide after archiving, and Remove only affects the selected project", desktop_rows.menus),
-    "D129": ("session and scheduled task input, placeholder and bubbles are all 15/25, the config pill 13/18, the question gap 20 and the turn gap 40, hover and focus actions taking no height", desktop_layout.typography),
+    "D129": ("session and scheduled task input, placeholder and bubbles are all 15/25, the config pill 13/18, the question gap 20 and the turn gap 40, hover and focus actions read Copy, Fork, Rewind and Fork stays in place", desktop_layout.typography),
     "D130": ("cards and the composer get their shadow by focus, form fields are outlined only when focused, spacing 4 and 16", desktop_layout.cards),
     "D137": ("at 400, 360, 680 and 1280 wide the session's body and bottom area align left and right, the conversation doesn't scroll horizontally", desktop_layout.column),
     "D138": ("the rewind and fork preview line leaves the turn gap of 40, the copy button not covering the preview line on hover or keyboard focus", desktop_layout.preview),

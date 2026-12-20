@@ -2,8 +2,9 @@ import { useMemo } from "react";
 import { type SearchState, useListsState } from "./data/lists-state";
 import { live } from "./data/live";
 import { scoped, unscoped } from "./data/view";
+import { useT } from "./i18n";
 import { type SearchHits, searchSnapshot } from "./search";
-import { buildTree, conversationsOf, filterTree, type Navigation, type NavRow, navigationOf, navRows } from "./shared";
+import { buildTree, type Navigation, type NavRow, navigation, navigationOf, navRows } from "./shared";
 import { useLayout } from "./sidebar/layout";
 import { useStore } from "./store";
 
@@ -17,11 +18,12 @@ function hitsOf(search: SearchState): SearchHits {
 }
 
 /**
- * The list as shown (components §1): every joined domain's conversations in this window's order and pins, filtered by
+ * The list as shown (components §1): every joined domain's sessions in this window's order and pins, filtered by
  * the search, flattened into rows. The archive's own row is in the list only while it is open (or a search reaches into it);
  * closed, it is the “Archive N” button at the sidebar's foot.
  */
 export function useRows(): { nav: Navigation; rows: NavRow[]; searching: boolean; searchLoading: boolean } {
+  const t = useT();
   const snap = useStore((s) => s.snap);
   const query = useStore((s) => s.query);
   const expanded = useStore((s) => s.expanded);
@@ -34,13 +36,12 @@ export function useRows(): { nav: Navigation; rows: NavRow[]; searching: boolean
     const searchLoading = live !== null && searching && (search.loading || search.query !== trimmed);
     // Subscriptions own each session's current title, status and lifecycle; the hubs' answers only pick which, and
     // only for the query they answered: until then every domain searches what it has.
-    const hits = search.query === trimmed ? hitsOf(search) : { searched: new Set<string>(), ids: new Set<string>() };
-    const base = live !== null && searching ? searchSnapshot(snap, trimmed, hits) : snap;
-    const tree = buildTree(conversationsOf(base));
-    const nav = navigationOf(base, searching && live === null ? filterTree(tree, query, base) : tree, layout, searching);
+    const hits = live !== null && search.query === trimmed ? hitsOf(search) : { searched: new Set<string>(), ids: new Set<string>() };
+    const results = searching ? searchSnapshot(snap, trimmed, hits, t("agent.shell")) : null;
+    const nav = results ? navigationOf(results, buildTree(results), layout, true) : navigation(snap, layout);
     const rows = navRows(nav, { expanded, archiveOpen, searching }).filter((r) => r.kind !== "archive" || r.open);
     return { nav, rows, searching, searchLoading };
-  }, [snap, query, expanded, archiveOpen, search, layout]);
+  }, [snap, query, expanded, archiveOpen, search, layout, t]);
 }
 
 export const rowDomId = (key: string) => `row-${key.replace(/[^\w-]/g, "_")}`;

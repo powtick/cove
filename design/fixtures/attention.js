@@ -10,7 +10,7 @@
  *   needs you › error › done, not viewed › working › idle.
  * - Groups follow the projects on each device, even without sessions. Branches follow the first
  *   session opened in each; new sessions go at the end of their branch. Activity never moves rows.
- * - A folded row shows its most urgent session's state (`lead`, `leadOf`). Only occupied checkouts appear.
+ * - A folded row shows its most urgent conversation's state (`lead`, `leadOf`). Only occupied checkouts appear.
  */
 
 /** @typedef {"needs_you" | "error" | "done" | "working" | "idle"} Attention */
@@ -35,6 +35,7 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  * @property {string} since      ISO time the current phase began (for stopped: when the last turn ended)
  * @property {string} [seen_at]  ISO time the user last opened the session
  * @property {string} opened_at  ISO time the session was opened: its place in the list
+ * @property {string} [shell_session] scoped id of the shell sharing this agent’s terminal
  * @property {string} [closed_at] archived sessions only
  * @property {number} [backgroundCount] active root items in the session background
  * @property {string} [task]     the scheduled task that opened it (its title bar names the task)
@@ -183,12 +184,15 @@ function urgencyOf(node) {
 }
 
 /**
- * The most urgent of some sessions (a folded row's end), or null with none.
+ * The most urgent conversation (a folded row's end), or null with none.
  * @param {readonly SessionNode[]} nodes
  * @returns {SessionNode | null}
  */
 export function leadOf(nodes) {
-  return nodes.reduce((/** @type {SessionNode | null} */ best, s) => (best === null || compareKeys(urgencyOf(s), urgencyOf(best)) < 0 ? s : best), null);
+  return nodes.reduce((/** @type {SessionNode | null} */ best, s) => {
+    if (!hasChat(s.session.agent)) return best;
+    return best === null || compareKeys(urgencyOf(s), urgencyOf(best)) < 0 ? s : best;
+  }, null);
 }
 
 /**
@@ -311,44 +315,7 @@ export function buildTree(snap) {
  */
 export function mostUrgent(snap) {
   const nodes = snap.sessions.map((s) => node(s, connectionOf(snap, s.machine) !== "online"));
-  nodes.sort((x, y) => compareKeys(urgencyOf(x), urgencyOf(y)));
-  return nodes[0]?.session ?? null;
-}
-
-/**
- * Search: matches session title, repo, branch, machine name and domain name. The result keeps the tree shape;
- * a repo, machine or domain hit keeps the whole group, a branch hit keeps the whole branch. `snap` names the machine
- * and domain of an archived session whose machine has no group in the tree.
- * @param {Tree} tree
- * @param {string} query
- * @param {Pick<Snapshot, "machines" | "domains">} [snap]
- * @returns {Tree}
- */
-export function filterTree(tree, query, snap) {
-  const q = query.trim().toLocaleLowerCase();
-  if (!q) return tree;
-  /** @param {string} text */
-  const hit = (text) => text.toLocaleLowerCase().includes(q);
-  /** @type {GroupNode[]} */
-  const groups = [];
-  for (const g of tree.groups) {
-    const groupHit = hit(g.repo) || hit(g.machine.name) || hit(g.domain.name);
-    /** @type {BranchNode[]} */
-    const branches = [];
-    for (const b of g.branches) {
-      const branchHit = groupHit || hit(b.worktree.branch);
-      const sessions = branchHit ? b.sessions : b.sessions.filter((s) => hit(s.session.title));
-      if (branchHit || sessions.length > 0) branches.push({ ...b, sessions, lead: b.lead });
-    }
-    if (groupHit || branches.length > 0) groups.push({ ...g, branches });
-  }
-  const domainName = new Map(snap?.domains.map((d) => [d.id, d.name]) ?? []);
-  const place = new Map([
-    ...(snap?.machines.map((m) => /** @type {const} */ ([m.id, [m.name, domainName.get(m.domain) ?? ""]])) ?? []),
-    ...tree.groups.map((g) => /** @type {const} */ ([g.machine.id, [g.machine.name, g.domain.name]])),
-  ]);
-  const archived = tree.archived.filter(({ session: s }) => hit(s.title) || hit(s.repo) || hit(s.branch) || (place.get(s.machine) ?? []).some(hit));
-  return { groups, archived };
+  return leadOf(nodes)?.session ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -423,29 +390,34 @@ export function renameSession(snap, id, title) {
 }
 
 /**
- * Closing ends the process and moves the session to the archive.
+ * An agent exiting on its own releases the shell. Closing it in Cove ends the whole terminal (components §14).
  * @param {Snapshot} snap
  * @param {string} id
+ * @param {"close" | "exit"} [cause]
  * @returns {Snapshot}
  */
-export function closeSession(snap, id) {
+export function closeSession(snap, id, cause = "close") {
+  const session = snap.sessions.find((s) => s.id === id);
+  if (!session) return snap;
+  const shell = cause === "close" && session.shell_session ? snap.sessions.find((s) => s.id === session.shell_session && !hasChat(s.agent)) : undefined;
   const now = nextNow(snap);
-  const s = snap.sessions.find((x) => x.id === id);
-  if (!s) return snap;
-  return { ...snap, now, sessions: snap.sessions.filter((x) => x.id !== id), archived: [{ ...s, phase: "stopped", closed_at: now }, ...snap.archived] };
+  const sessions = snap.sessions.filter((s) => s !== session && s !== shell);
+  const ended = shell ? [session, shell] : [session];
+  const archived = ended.map((s) => ({ ...s, phase: /** @type {Phase} */ ("stopped"), closed_at: now }));
+  return { ...snap, now, sessions, archived: [...archived, ...snap.archived] };
 }
 
 /**
  * What restoring an archived session needs (components §1 “Archive”): nothing; a fresh checkout of its
  * branch, done on the way (its worktree was deleted, the branch is still there); or a place chosen by
- * the user (the branch is gone too). Null when there is no such archived session.
+ * the user (the branch is gone too). Null for a missing session or a closed shell.
  * @param {Snapshot} snap
  * @param {string} id
  * @returns {"ready" | "checkout" | "location" | null}
  */
 export function restoreNeeds(snap, id) {
   const s = snap.archived.find((x) => x.id === id);
-  if (!s) return null;
+  if (!s || !hasChat(s.agent)) return null;
   if (snap.worktrees.some((w) => branchKey(w) === branchKey(s))) return "ready";
   return s.branch_gone ? "location" : "checkout";
 }
@@ -462,9 +434,9 @@ export function restoreNeeds(snap, id) {
 export function restoreSession(snap, id, opts = {}) {
   const now = nextNow(snap);
   const s = snap.archived.find((x) => x.id === id);
-  if (!s) return snap;
+  if (!s || !hasChat(s.agent)) return snap;
   if (s.branch_gone && !opts.branch) return snap;
-  const { closed_at: _closed, branch_gone: _gone, ...rest } = s;
+  const { closed_at: _closed, branch_gone: _gone, shell_session: _shell, ...rest } = s;
   const branch = opts.branch ?? s.branch;
   const restored = { ...rest, branch, phase: /** @type {Phase} */ ("stopped"), since: now, seen_at: now };
   const hasWorktree = snap.worktrees.some((w) => branchKey(w) === branchKey(restored));

@@ -5,7 +5,6 @@ import {
   closeSession,
   connectionOf,
   createSession,
-  filterTree,
   markSeen,
   mostUrgent,
   restoreNeeds,
@@ -41,13 +40,22 @@ describe("attention", () => {
   });
 
   test("a session that starts needing you keeps its place, and so do its branch and group", () => {
-    const next = setPhase(sample, "s13", "asking");
+    const next = setPhase(sample, "s04", "asking");
     expect(groupKeys(next)).toEqual(groupKeys(sample));
     expect(sessionIds(next)).toEqual(sessionIds(sample));
     const branch = buildTree(next)
+      .groups.find((g) => g.key === "mini/harbor")!
+      .branches.find((b) => b.worktree.branch === "feat/export-csv");
+    expect(branch?.lead?.attention).toBe("needs_you");
+  });
+
+  test("a terminal cannot lead its checkout or be the first session opened", () => {
+    const snap = setPhase(sample, "s13", "asking");
+    const branch = buildTree(snap)
       .groups.find((g) => g.key === "build-01/fieldnotes")!
       .branches.find((b) => b.worktree.branch === "docs/getting-started");
-    expect(branch?.lead?.attention).toBe("needs_you");
+    expect(branch?.lead).toBeNull();
+    expect(mostUrgent({ ...snap, sessions: [branch!.sessions[0]!.session] })).toBeNull();
   });
 
   test("a new session goes to the end of its branch; nothing else moves", () => {
@@ -71,19 +79,26 @@ describe("attention", () => {
     expect(tree(markSeen(sample, "s04")).find((s) => s.session.id === "s04")?.attention).toBe("idle");
   });
 
-  test("search keeps the tree's shape: a repository or device hit keeps its group, a branch hit its branch", () => {
-    const found = filterTree(buildTree(sample), "plugin");
-    expect(found.groups.map((g) => g.key)).toEqual(["mbp/lantern"]);
-    expect(found.groups.flatMap((g) => g.branches.flatMap((b) => b.sessions))).toHaveLength(1);
-    expect(filterTree(buildTree(sample), "no such thing").groups).toHaveLength(0);
-  });
-
-  test("close and restore", () => {
+  test("a closed terminal stays in the archive", () => {
     const closed = closeSession(sample, "s02");
     expect(closed.archived[0]!.id).toBe("s02");
     expect(sessionIds(closed)).not.toContain("s02");
-    const restored = restoreSession(closed, "s02");
-    expect(sessionIds(restored)).toContain("s02");
+    expect(restoreNeeds(closed, "s02")).toBeNull();
+    expect(restoreSession(closed, "s02")).toBe(closed);
+  });
+
+  test("closing a shared terminal archives both sessions and only the agent can resume", () => {
+    const closed = closeSession(sample, "s03");
+    expect(
+      closed.archived
+        .slice(0, 2)
+        .map((s) => s.id)
+        .sort(),
+    ).toEqual(["s03", "s17"]);
+    const resumed = restoreSession(closed, "s03");
+    expect(sessionIds(resumed)).toContain("s03");
+    expect(sessionIds(resumed)).not.toContain("s17");
+    expect(resumed.sessions.find((s) => s.id === "s03")?.shell_session).toBeUndefined();
   });
 
   test("only occupied branches appear, without unregistering a checkout on close", () => {

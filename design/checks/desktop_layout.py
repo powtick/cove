@@ -58,6 +58,13 @@ async def typography(browser, base):
           buttons.every(r => r.left >= box(e).left && r.right <= b.left && r.bottom === b.bottom);
     }"""
     assert await actions.evaluate(aligned)
+    positions = """e => {
+        const edge = e.closest('.message-line').querySelector('.text-chat').getBoundingClientRect().left;
+        return [...e.querySelectorAll('button')].map(b => [b.ariaLabel, b.getBoundingClientRect().left - edge]);
+    }"""
+    buttons = await actions.evaluate(positions)
+    assert [label for label, _ in buttons] == ["复制", "从此处分叉", "回退到此处"], buttons
+    assert buttons[0][1] < buttons[1][1] < buttons[2][1], buttons
     await pg.mouse.move(0, 0)
     await actions.locator("button").first.focus()
     await pg.keyboard.press("Tab")
@@ -69,6 +76,12 @@ async def typography(browser, base):
     await still(pg)
     assert await actions.evaluate(aligned)
     assert await actions.evaluate("e => e.querySelector('time').getBoundingClientRect().bottom <= e.getBoundingClientRect().top")
+    # The group is right-aligned. Hiding Rewind must leave Fork in the same slot next to this bubble.
+    compact = await actions.evaluate(positions)
+    await pg.evaluate("window.coveDebug.simulate('s04', 'running')")
+    await still(pg)
+    running = await actions.evaluate(positions)
+    assert running == compact[:2], (compact, running)
     assert not pg.errors, pg.errors
     await pg.close()
 
@@ -118,7 +131,7 @@ async def preview(browser, base):
         return [mark.innerText, top - turn.getBoundingClientRect().bottom,
                 getComputedStyle(copy).opacity, copy.getBoundingClientRect().bottom <= top];
     }"""
-    for action in ("回退到此处", "从此处分叉"):
+    for action in ("从此处分叉", "回退到此处"):
         await turn.locator(".rounded-bubble").hover()
         await turn.get_by_role("button", name=action).click()
         await still(pg)

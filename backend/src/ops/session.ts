@@ -19,7 +19,7 @@ import * as z from "zod";
 import { MONITOR_EVENT_MAX_CHARS, READ_TURNS_DEFAULT, READ_TURNS_MAX, TASK_OUTPUT_MAX_CHARS } from "../shared/constants.js";
 import { WorktreeSchema } from "../shared/schemas/workspace.js";
 import { defineOp } from "./define.js";
-import { CoveActorSchema, CoveSessionSchema, Empty, Id, PlaceSchema, page, pageParams, RequestId, ServiceSwitchReceiptSchema } from "./types/index.js";
+import { COVE_EXT, CoveActorSchema, CoveSessionSchema, Empty, Id, PlaceSchema, page, pageParams, RequestId, ServiceSwitchReceiptSchema } from "./types/index.js";
 import { WORKTREE_LOOKUP_ERRORS } from "./worktree.js";
 
 /** Client history page size and the ABP ceiling on a single snapshot. */
@@ -36,9 +36,19 @@ export const SessionNameSchema = z
 
 export const SessionTitleSchema = z.string().trim().min(1, "A session title cannot be blank.");
 
+function sessionField(ext: JsonValue | undefined, key: "name" | "shell_session"): string | undefined {
+  const cove = isJsonObject(ext) ? ext[COVE_EXT] : undefined;
+  const value = isJsonObject(cove) ? cove[key] : undefined;
+  return typeof value === "string" ? value : undefined;
+}
+
 export function sessionName(ext: JsonValue | undefined): string | undefined {
-  const cove = isJsonObject(ext) ? ext._cove : undefined;
-  return isJsonObject(cove) && typeof cove.name === "string" ? cove.name : undefined;
+  return sessionField(ext, "name");
+}
+
+/** The original shell session of an agent started by hand in a Cove terminal. */
+export function shellSession(ext: JsonValue | undefined): string | undefined {
+  return sessionField(ext, "shell_session");
 }
 
 const LaunchConfig = z.record(z.string(), z.string()).describe("Launch settings by ABP `bridge.lifecycle@1` parameter name (model, permission mode, …).");

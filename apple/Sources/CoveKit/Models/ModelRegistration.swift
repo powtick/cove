@@ -2,7 +2,10 @@ import Foundation
 
 /// Brand spelling is independent of command IDs, capabilities and provider support.
 public enum AgentDisplay {
-    private static let brands = ["agy": NSLocalizedString("Antigravity", comment: "Agent name")]
+    private static let brands = [
+        "agy": NSLocalizedString("Antigravity", comment: "Agent name"),
+        "shell": NSLocalizedString("Terminal", comment: "Agent name"),
+    ]
 
     public static func name(for agent: String, reported: String? = nil) -> String {
         brands[agent] ?? reported ?? ProviderForms.names[agent] ?? agent
