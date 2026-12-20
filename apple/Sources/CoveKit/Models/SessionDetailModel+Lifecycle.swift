@@ -188,12 +188,26 @@ extension SessionDetailModel {
         unknownRequest = nil
     }
 
-    /// Previews rewinding the session to before `turnID` (`session/rewind { preview: true }`).
+    private var canPreviewHistory: Bool {
+        activePreview == nil && !historyActionPending && !header.isCached && !header.isArchived
+            && visibleComposerBlock == nil
+    }
+
+    /// ABP removes the target itself. Keep intervening turns until the next confirmed prompt.
+    public func rewindTarget(after turnID: String) -> String? {
+        guard canPreviewHistory, header.capabilities.canRewind, !header.isWorking else { return nil }
+        return historyTargets[turnID]?.nextPromptID
+    }
+
+    /// Keep the preview divider below the selected turn.
     public func previewRewind(to turnID: String) async {
+        guard let target = rewindTarget(after: turnID) else { return }
+        historyActionPending = true
+        defer { historyActionPending = false }
         failure = nil
         do {
             let preview: RewindPreview = try await client.callABP(
-                .sessionRewind(SessionRewindParams(session: sessionID, to: turnID, preview: true))
+                .sessionRewind(SessionRewindParams(session: sessionID, to: target, preview: true))
             )
             let canRestoreFiles = preview.files.contains(.restore)
             activePreview = .rewind(
@@ -212,7 +226,12 @@ extension SessionDetailModel {
 
     /// Confirms the active rewind preview (`session/rewind { token }`), files as `rewindRestoresFiles` says.
     public func confirmRewind() async {
-        guard case .rewind(_, let token, _, let canRestoreFiles, let returnsText) = activePreview else { return }
+        guard case .rewind(_, let token, let affected, let canRestoreFiles, let returnsText) = activePreview else {
+            return
+        }
+        activePreview = nil
+        historyActionPending = true
+        defer { historyActionPending = false }
         failure = nil
         do {
             let params = SessionRewindParams(
@@ -221,19 +240,28 @@ extension SessionDetailModel {
                 files: canRestoreFiles && rewindRestoresFiles ? .restore : .keep,
                 idempotencyKey: UUIDv7.generate()
             )
-            let _: JSONValue = try await client.callABP(.sessionRewind(params))
-            activePreview = nil
+            let epoch = currentEpoch
+            let removed = Set(affected)
+            try await client.confirmRewind(params, epoch: epoch, removed: removed)
+            if currentEpoch == epoch { turns.removeAll { removed.contains($0.id) } }
             if let returnsText, !returnsText.isEmpty, draftText.isEmpty {
                 draftText = returnsText
             }
-            await refreshFromClient()
         } catch {
             failure = SessionFailure(action: .rewind, error: error, machine: header.deviceName)
         }
     }
 
+    public func canFork(at turnID: String) -> Bool {
+        guard canPreviewHistory, header.capabilities.canFork else { return false }
+        return turns.last?.id == turnID || (header.capabilities.canForkEarlier && historyTargets[turnID] != nil)
+    }
+
     /// Previews forking a new session from `turnID` (`session/fork { preview: true }`).
     public func previewFork(at turnID: String) async {
+        guard canFork(at: turnID) else { return }
+        historyActionPending = true
+        defer { historyActionPending = false }
         failure = nil
         do {
             let preview: ForkPreview = try await client.callABP(
@@ -247,7 +275,10 @@ extension SessionDetailModel {
 
     /// Confirms the active fork preview and returns the newly created session ID (`session/fork { token }`).
     public func confirmFork() async -> String? {
-        guard case .fork(_, let token, _) = activePreview else { return nil }
+        guard case .fork(_, let token, let kept) = activePreview else { return nil }
+        activePreview = nil
+        historyActionPending = true
+        defer { historyActionPending = false }
         failure = nil
         do {
             let params = SessionForkParams(
@@ -255,9 +286,7 @@ extension SessionDetailModel {
                 token: token,
                 idempotencyKey: UUIDv7.generate()
             )
-            let result: JSONValue = try await client.callABP(.sessionFork(params))
-            activePreview = nil
-            return result["session"]?["id"]?.stringValue
+            return try await client.confirmFork(params, kept: kept)
         } catch {
             failure = SessionFailure(action: .fork, error: error, machine: header.deviceName)
             return nil

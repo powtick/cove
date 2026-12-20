@@ -4,408 +4,271 @@ import Testing
 
 @testable import CoveKit
 
-/// Deterministic in-memory mock hub transport speaking ABP + `_cove/*` binary frames for SessionDetailModel tests.
-private final class SessionMockConnection: WebSocketConnection, @unchecked Sendable {
-    // Immutable stream continuation + actor-isolated responder.
-    let events: AsyncStream<TransportEvent>
-    private let continuation: AsyncStream<TransportEvent>.Continuation
-    private let responder: SessionMockServer
-
-    init(responder: SessionMockServer) {
-        let (stream, cont) = AsyncStream.makeStream(of: TransportEvent.self)
-        self.events = stream
-        self.continuation = cont
-        self.responder = responder
-        cont.yield(.opened)
-    }
-
-    func send(_ data: Data) async throws {
-        let replies = await responder.handleWireBytes(data)
-        for frame in replies {
-            continuation.yield(.binary(frame))
-        }
-    }
-
-    func close(code: Int, reason: String?) async {
-        continuation.yield(.closed(.normal))
-        continuation.finish()
-    }
-}
-
-actor SessionMockServer {
-    var pausedInput: PendingInput?
-    private(set) var retries: [InputResumeParams] = []
-
-    private var sequence = 3
-
-    func pause(_ input: PendingInput?) {
-        if pausedInput != input { sequence += 1 }
-        pausedInput = input
-    }
-
-    private var switchPages: [SessionSwitchHistoryResult] = []
-    private var messageStamp: Ext?
-    private(set) var historyRequests: [JSONValue] = []
-    func setHistory(_ pages: [SessionSwitchHistoryResult], stamp: Ext? = nil) {
-        switchPages = pages
-        messageStamp = stamp
-    }
-
-    var receivedMethods: [String] = []
-    private(set) var subscriptions: [SubscribeParams] = []
-    private var withheldSubscription: AsyncStream<RequestID>.Continuation?
-    func withholdNextSubscription() -> AsyncStream<RequestID> {
-        let (stream, continuation) = AsyncStream<RequestID>.makeStream()
-        withheldSubscription = continuation
-        return stream
-    }
-    private var subscriptionErrors: [String] = []
-    func rejectNextSubscription(_ name: String) { subscriptionErrors.append(name) }
-    /// The `input_id` of every `session/prompt`, in the order they came, accepted or not.
-    private(set) var promptInputIDs: [String] = []
-    private(set) var receivedTerminalSubscription = false
-    private var decoder = FrameDecoder()
-    private let sessionID = "sess-1"
-    private var rejectPrompts = false
-    private var failAnswer = false
-    private(set) var answers: [RespondParams] = []
-    func failNextAnswer() { failAnswer = true }
-
-    func setRejectPrompts(_ reject: Bool) {
-        rejectPrompts = reject
-    }
-
-    private var promptArrival: AsyncStream<Void>.Continuation?
-    private var heldPrompt: CheckedContinuation<Void, Never>?
-
-    func holdNextPrompt() -> AsyncStream<Void> {
-        let (stream, continuation) = AsyncStream<Void>.makeStream()
-        promptArrival = continuation
-        return stream
-    }
-
-    func releasePrompt() {
-        heldPrompt?.resume()
-        heldPrompt = nil
-    }
-
-    func handleWireBytes(_ bytes: Data) async -> [Data] {
-        let (frames, _) = decoder.push(bytes)
-        var out: [Data] = []
-        for frame in frames {
-            guard frame.kind == .rpc,
-                let packet = try? RPCPacket(parsing: frame.payload),
-                case .single(.request(let id, let method, let params)) = packet
-            else {
-                continue
-            }
-            receivedMethods.append(method)
-            if method == "session/prompt", let inputID = params?["input_id"]?.stringValue {
-                promptInputIDs.append(inputID)
-                if let arrival = promptArrival {
-                    promptArrival = nil
-                    await withCheckedContinuation { continuation in
-                        heldPrompt = continuation
-                        arrival.yield()
-                        arrival.finish()
-                    }
-                }
-            }
-            out.append(contentsOf: dispatch(id: id, method: method, params: params ?? .object([:])))
-        }
-        return out
-    }
-
-    private func rpcOK(_ id: RequestID, _ value: JSONValue) -> Data {
-        Frame(kind: .rpc, payload: RPCMessage.response(id: id, outcome: .success(value)).encoded).encoded
-    }
-
-    private func rpcErr(_ id: RequestID, code: Int, name: String, message: String, extra: JSONObject = [:]) -> Data {
-        var data = extra
-        data["name"] = .string(name)
-        let err = RPCError(code: code, message: message, data: .object(data))
-        return Frame(kind: .rpc, payload: RPCMessage.response(id: id, outcome: .failure(err)).encoded).encoded
-    }
-
-    private func dispatch(id: RequestID, method: String, params: JSONValue) -> [Data] {
-        switch method {
-        case "initialize":
-            let initRes = InitializeResult(
-                protocolVersion: AgentBridgeKit.protocolVersion,
-                server: ServerInfo(name: "mock", version: "0.1.0"),
-                capabilities: Capabilities(),
-                connection: InitializeResult.Connection(id: "conn-1"),
-                limits: Limits(
-                    maxFramePayload: 16 * 1024 * 1024,
-                    maxInputBytes: 256 * 1024,
-                    pingIntervalMs: 25_000,
-                    pingTimeoutMs: 60_000,
-                    maxExtBytes: 16 * 1024
-                )
-            )
-            return [rpcOK(id, (try? JSONValue(encoding: initRes)) ?? .object([:]))]
-
-        case CoveOps.hello.name:
-            let hello = HelloResult(
-                api: CoveAPI.version,
-                hub: HelloResult.Hub(id: "hub-1", name: "Workshop", version: "0.1.0"),
-                client: HelloResult.ClientResult(id: "cli-1", device: "dev-phone"),
-                modules: [],
-                serverTime: Timestamp(rawValue: "2026-12-07T01:00:00.000Z"),
-                constants: .defaults
-            )
-            return [rpcOK(id, (try? JSONValue(encoding: hello)) ?? .object([:]))]
-
-        case CoveOps.watch.name:
-            let res = WatchResult(subscriptions: [])
-            return [rpcOK(id, (try? JSONValue(encoding: res)) ?? .object([:]))]
-
-        case CoveOps.unwatch.name, CoveOps.sessionMarkSeen.name, "session/unsubscribe", "terminal/resize",
-            "terminal/detach", "session/interrupt", "input/cancel", "input/send_now", "session/set_meta",
-            "session/close":
-            return [rpcOK(id, .object([:]))]
-
-        case "interaction/respond":
-            if let answer = try? params.decode(as: RespondParams.self) { answers.append(answer) }
-            if failAnswer {
-                failAnswer = false
-                return [rpcErr(id, code: -32009, name: "timed_out", message: "no reply")]
-            }
-            return [rpcOK(id, .object([:]))]
-
-        case "input/resume":
-            if let request = try? params.decode(as: InputResumeParams.self) {
-                retries.append(request)
-                if let retry = request.retry, retry.expectedRev != pausedInput?.rev {
-                    return [rpcErr(id, code: -32010, name: "stale_request", message: "changed")]
-                }
-            }
-            return [rpcOK(id, .object([:]))]
-
-        case CoveOps.sessionSwitchHistory.name:
-            historyRequests.append(params)
-            let page = switchPages.isEmpty ? SessionSwitchHistoryResult(items: []) : switchPages.removeFirst()
-            return [rpcOK(id, (try? JSONValue(encoding: page)) ?? .object([:]))]
-
-        case "session/subscribe":
-            receivedTerminalSubscription = params["terminal"] != nil
-            var snapshot = makeSampleSnapshot()
-            if let request = try? params.decode(as: SubscribeParams.self) {
-                subscriptions.append(request)
-                if let arrival = withheldSubscription {
-                    withheldSubscription = nil
-                    arrival.yield(id)
-                    arrival.finish()
-                    return []
-                }
-                if !subscriptionErrors.isEmpty {
-                    return [
-                        rpcErr(
-                            id, code: -32004, name: subscriptionErrors.removeFirst(), message: "Subscription rejected")
-                    ]
-                }
-                if request.after == snapshot.cursor {
-                    let result = SubscribeResult.replay(.init(cursor: snapshot.cursor))
-                    let synced = SessionSynced(session: sessionID, cursor: snapshot.cursor)
-                    let reply = rpcOK(id, (try? JSONValue(encoding: result)) ?? .null)
-                    return [
-                        reply
-                            + WireFrameCodec.notification(
-                                method: "session/synced", params: try? JSONValue(encoding: synced))
-                    ]
-                }
-            }
-            snapshot.items[0].ext = messageStamp
-            if let input = pausedInput {
-                snapshot.session.queuePaused = .init(
-                    inputID: input.id, reason: input.state == .unknown ? .deliveryUnknown : .sendFailed)
-                snapshot.inputs = [input]
-            }
-            let sub = SubscribeResult.snapshot(SubscribeResult.Snapshot(snapshot: snapshot))
-            return [rpcOK(id, (try? JSONValue(encoding: sub)) ?? .object([:]))]
-
-        case "session/history":
-            guard params["before"]?.stringValue == "page-1" else {
-                return [rpcErr(id, code: -32602, name: "invalid_params", message: "cursor")]
-            }
-            let ts = Timestamp(rawValue: "2026-12-06T00:00:00.000Z")
-            let turn = Turn(
-                id: "t-0", pos: 1, initiator: Actor(kind: .user), status: .completed, startedAt: ts, endedAt: ts)
-            let page = HistoryResult(turns: [turn], items: [], interactions: [], hasMoreBefore: false)
-            return [rpcOK(id, (try? JSONValue(encoding: page)) ?? .object([:]))]
-
-        case "item/content":
-            let offset = params["offset"]?.intValue ?? 0
-            guard offset == 0 else {
-                let second = ItemContentResult(text: "line-2\n", offset: 7, totalBytes: 14, eof: true)
-                return [rpcOK(id, (try? JSONValue(encoding: second)) ?? .object([:]))]
-            }
-            let first = ItemContentResult(text: "line-1\n", offset: 0, totalBytes: 14, eof: false)
-            return [rpcOK(id, (try? JSONValue(encoding: first)) ?? .object([:]))]
-
-        case "session/prompt" where rejectPrompts:
-            return [
-                rpcErr(
-                    id, code: -32009, name: CoveErrorName.hostUnreachable.rawValue, message: "node offline",
-                    extra: ["retryable": .bool(CoveErrorName.hostUnreachable.retryable)])
-            ]
-
-        case "session/prompt", "session/command":
-            let receipt = InputReceipt(
-                inputID: params["input_id"]?.stringValue ?? "in-1",
-                state: .delivered,
-                replayed: false
-            )
-            return [rpcOK(id, (try? JSONValue(encoding: receipt)) ?? .object([:]))]
-
-        case "session/rewind":
-            if params["preview"]?.boolValue == true {
-                let preview = RewindPreview(
-                    token: "rw-tok",
-                    turns: ["t-1"],
-                    files: [.restore, .keep],
-                    returnsText: "fix tests"
-                )
-                return [rpcOK(id, (try? JSONValue(encoding: preview)) ?? .object([:]))]
-            }
-            return [rpcOK(id, .object([:]))]
-
-        case "session/fork":
-            if params["preview"]?.boolValue == true {
-                let preview = ForkPreview(token: "fk-tok", turns: 1, files: .shared)
-                return [rpcOK(id, (try? JSONValue(encoding: preview)) ?? .object([:]))]
-            }
-            return [rpcOK(id, .object(["session": .object(["id": .string("sess-forked")])]))]
-
-        default:
-            return [rpcOK(id, .object([:]))]
-        }
-    }
-
-    private func makeSampleSnapshot() -> SessionSnapshot {
-        let ts = Timestamp(rawValue: "2026-12-07T01:55:00.000Z")
-        let source = ItemSource(decoder: "mock", decoderVersion: "1", channel: "transcript")
-        let session = Session(
-            id: sessionID,
-            host: Host(id: "dev-1", name: "Mac mini"),
-            agent: AgentInfo(id: "agent-a", name: "Agent A", support: .supported),
-            source: .terminal,
-            workspace: Workspace(id: "ws-1", name: "cove", branch: "feat/ios"),
-            title: "Build iOS Session",
-            state: SessionState(
-                presence: .live,
-                activity: .waiting,
-                waitingOn: .permission,
-                since: ts,
-                fresh: true
-            ),
-            commands: [
-                SlashCommand(name: "compact", description: "Compact context", source: .builtin),
-                SlashCommand(name: "model", description: "Change model", source: .builtin, interactive: true),
-            ],
-            capabilities: Capabilities([
-                "session.prompt@1": [:],
-                "session.steering@1": [:],
-                "session.queue_edit@1": [:],
-                "session.rewind@1": [:],
-                "session.fork@1": [:],
-                "session.commands@1": [:],
-                "terminal.view@1": [:],
-                "terminal.input@1": [:],
-                "input.attachments@1": [
-                    "images": .bool(true),
-                    "files": .bool(true),
-                    "max_count": .number(10),
-                ],
-            ]),
-            createdAt: ts,
-            updatedAt: ts,
-            lastActivityAt: ts
-        )
-        let turn = Turn(id: "t-1", pos: 2, initiator: Actor(kind: .user), status: .running, startedAt: ts)
-        let userItem = Item(
-            id: "u-1",
-            turn: "t-1",
-            pos: 1,
-            rev: 1,
-            actor: Actor(kind: .user),
-            createdAt: ts,
-            final: true,
-            fallback: "fix tests",
-            body: .userMessage(ItemBody.UserMessage(text: "fix tests", inputID: "accepted", origin: .client)),
-            source: source
-        )
-        let toolItem = Item(
-            id: "tool-1",
-            turn: "t-1",
-            pos: 2,
-            rev: 1,
-            actor: Actor(kind: .tool),
-            createdAt: ts,
-            final: true,
-            fallback: "Run test",
-            body: .toolCall(
-                ItemBody.ToolCall(
-                    callID: "c-1",
-                    name: "run",
-                    kind: .execute,
-                    title: "Run tests",
-                    status: .completed,
-                    content: [
-                        .command(
-                            ToolContent.CommandContent(
-                                command: "swift test",
-                                exitCode: 0,
-                                output: Bounded(text: "line-1", bytes: 14, truncated: .bridge)
-                            )
-                        )
-                    ],
-                    durationMs: 420
-                )
-            ),
-            source: source
-        )
-        let interaction = Interaction(
-            id: "int-1",
-            occurrence: "occ-1",
-            rev: 1,
-            turn: "t-1",
-            kind: .permission,
-            title: "Run git push",
-            prompt: "Allow git push?",
-            subject: InteractionSubject(summary: "git push", input: .object(["command": .string("git push")])),
-            options: [
-                InteractionOption(id: "allow", label: "Allow once", kind: .allowOnce),
-                InteractionOption(id: "always", label: "Always allow", kind: .allowAlways, persists: true),
-                InteractionOption(id: "deny", label: "Deny", kind: .deny),
-            ],
-            state: .pending,
-            answerable: [.client, .terminal],
-            createdAt: ts,
-            source: source
-        )
-        return SessionSnapshot(
-            session: session,
-            cursor: Cursor(epoch: 1, seq: sequence),
-            turns: [turn],
-            items: [userItem, toolItem],
-            interactions: [interaction],
-            inputs: [],
-            hasMoreBefore: true, before: "page-1"
-        )
-    }
-}
-
-private struct SessionMockTransport: WebSocketTransport {
-    let server: SessionMockServer
-    func connect(url: URL, bearerToken: String, pinnedFingerprint: Fingerprint) async throws -> any WebSocketConnection
-    {
-        SessionMockConnection(responder: server)
-    }
-}
-
 @Suite("Session Detail Model & Workspace Actions")
 struct SessionDetailModelTests {
+    @Test(arguments: [nil, false, true] as [Bool?], [false, true])
+    @MainActor func forkRespectsArchiveAndAtTurn(_ atTurn: Bool?, _ archived: Bool) async {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 3, atTurn: atTurn, archived: archived)
+        let detail = h.detail
+        await detail.subscribe()
+        #expect(detail.header.isArchived == archived)
+        await detail.previewFork(at: "t-1")
+        #expect((detail.activePreview != nil) == (!archived && atTurn == true))
+        detail.activePreview = nil
+        await detail.previewFork(at: "t-3")
+        #expect((detail.activePreview != nil) == !archived)
+        let requests = await h.server.receivedMethods.filter { $0 == "session/fork" }
+        #expect(requests.count == (archived ? 0 : atTurn == true ? 2 : 1))
+        await h.client.disconnect()
+    }
+
+    @Test func ownCommandsProduceSingleLinesAndOtherMessagesKeepTheirBubbles() async throws {
+        var snapshot = await SessionMockServer().makeSampleSnapshot()
+        snapshot.interactions = []
+        func project(_ message: ItemBody.UserMessage, followedBy extra: ItemBody? = nil) throws -> TimelineTurn {
+            var item = snapshot.items[0]
+            item.body = .userMessage(message)
+            snapshot.items = [item]
+            if let extra {
+                item.id = "result"
+                item.pos += 1
+                item.body = extra
+                snapshot.items.append(item)
+            }
+            let detail = SessionProjector.project(
+                domainID: "d", sessionID: snapshot.session.id, snapshot: snapshot, coveSession: nil,
+                status: nil, streamedTexts: [:], deviceName: "Mac", deviceOnline: true, domainReachable: true)
+            return try #require(detail.turns.first)
+        }
+        let ts = snapshot.items[0].createdAt.rawValue
+        for (command, kind, text) in [
+            ("/compact keep tests", "compact", ""), ("/clear", "clear", ""),
+            (" /goal   fix tests ", "goal", "fix tests"), ("/goal", "goal", ""),
+        ] {
+            let turn = try project(
+                .init(text: command, origin: .client),
+                followedBy: kind == "compact" ? .compaction(.init(trigger: .manual)) : nil)
+            #expect(turn.isCommand)
+            #expect(!turn.hasUserMessage)
+            #expect(turn.items == [.slashBanner(id: "u-1", kind: kind, text: text, timestampISO: ts)])
+        }
+        for message in [
+            ItemBody.UserMessage(text: "/review", origin: .client), .init(text: "/goals", origin: .client),
+            .init(text: "/clear", origin: .agent), .init(text: "/clear", delivery: .steer, origin: .client),
+        ] {
+            let turn = try project(message)
+            #expect(turn.hasUserMessage)
+            #expect(!turn.isCommand)
+        }
+    }
+
+    @Test(arguments: [3, 47, 1003])
+    @MainActor func firstForkSubscriptionCoversTheCopiedTurns(_ kept: Int) async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: kept)
+        let detail = h.detail
+        await detail.subscribe()
+        await detail.previewFork(at: "t-\(kept)")
+        let id = try #require(await detail.confirmFork())
+        let child = SessionDetailModel(
+            scopedID: ScopedSessionID(domainID: detail.domainID, sessionID: id),
+            client: h.client, domainModel: h.domainModel)
+        await child.subscribe()
+        let requests = await h.server.subscriptions
+        #expect(requests.map(\.session) == [detail.sessionID, id])
+        #expect(requests.map(\.tailTurns) == [20, min(1000, max(20, kept))])
+        #expect(child.turns.count == min(1000, kept))
+        #expect(child.hasMoreBefore == (kept > 1000))
+        #expect(!(await h.server.receivedMethods).contains("session/history"))
+        await h.client.disconnect()
+    }
+
+    @Test @MainActor func failedConfirmConsumesItsPreviewOnce() async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 3)
+        let detail = h.detail
+        await detail.subscribe()
+        await h.server.rejectHistoryConfirmations()
+        await detail.previewRewind(to: "t-1")
+        await detail.confirmRewind()
+        #expect(detail.activePreview == nil)
+        #expect(detail.failure?.action == .rewind)
+        #expect(detail.turns.count == 3)
+        #expect(detail.draftText.isEmpty)
+        await detail.confirmRewind()
+        #expect(await h.server.receivedMethods.filter { $0 == "session/rewind" }.count == 2)
+
+        await detail.previewFork(at: "t-3")
+        #expect(await detail.confirmFork() == nil)
+        #expect(detail.activePreview == nil)
+        #expect(detail.failure?.action == .fork)
+        #expect(await detail.confirmFork() == nil)
+        #expect(await h.server.receivedMethods.filter { $0 == "session/fork" }.count == 2)
+        await h.client.disconnect()
+    }
+
+    @Test @MainActor func aPreviewOwnsTheHistoryActionsUntilDismissed() async {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 3)
+        let detail = h.detail
+        await detail.subscribe()
+        await detail.previewRewind(to: "t-1")
+        let rewind = detail.activePreview
+        await detail.previewRewind(to: "t-2")
+        await detail.previewFork(at: "t-3")
+        #expect(detail.activePreview == rewind)
+        detail.activePreview = nil
+        await detail.previewFork(at: "t-3")
+        let fork = detail.activePreview
+        await detail.previewFork(at: "t-3")
+        await detail.previewRewind(to: "t-2")
+        #expect(detail.activePreview == fork)
+        #expect(
+            await h.server.receivedMethods.filter { $0 == "session/rewind" || $0 == "session/fork" }
+                == ["session/rewind", "session/fork"])
+        await h.client.disconnect()
+    }
+
+    @Test(arguments: ["", "unfinished"]) @MainActor
+    func rewindKeepsTheTappedTurnAndTargetsTheNextConfirmedTurn(_ draft: String) async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 3)
+        let detail = h.detail
+        await detail.subscribe()
+        detail.draftText = draft
+        #expect(detail.rewindTarget(after: "t-1") == "t-2")
+        #expect(detail.rewindTarget(after: "t-3") == nil)
+        await detail.previewRewind(to: "t-3")
+        #expect(detail.activePreview == nil)
+        #expect(await h.server.rewindTargets.isEmpty)
+        await detail.previewRewind(to: "t-1")
+        #expect(await h.server.rewindTargets == ["t-2"])
+        #expect(
+            detail.activePreview
+                == .rewind(
+                    turnID: "t-1", token: "rw-tok", affectedTurnIDs: ["t-2", "t-3"],
+                    canRestoreFiles: true, returnsText: "prompt t-2"))
+        #expect(detail.rewindRestoresFiles)
+        detail.rewindRestoresFiles = false
+        await detail.confirmRewind()
+        #expect(detail.draftText == (draft.isEmpty ? "prompt t-2" : draft))
+        #expect(detail.turns.map(\.id) == ["t-1"])
+        await h.client.disconnect()
+    }
+
+    @Test @MainActor func rewindSkipsNonPromptTurnsAndKeepsThemVisible() async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 9)
+        var snapshot = try #require(await h.server.conversation)
+        snapshot.items[1].body = .agentMessage(.init(text: "automatic reply"))
+        snapshot.items[2].body = .userMessage(.init(text: "letter", origin: .agent))
+        snapshot.items[3].body = .userMessage(.init(text: "adjust", delivery: .steer, origin: .client))
+        snapshot.turns[4].wake = .init(kind: .background)
+        snapshot.items[5].body = .userMessage(.init(text: "injected", origin: .system))
+        snapshot.items[6].ext = [
+            "_cove": .object(["from": .object(["kind": .string("agent"), "session": .string("other")])])
+        ]
+        snapshot.items[7].body = .userMessage(.init(text: "prompt t-8", delivery: .queued, origin: .client))
+        snapshot.items[8].body = .agentMessage(.init(text: "automatic reply"))
+        await h.server.setConversation(snapshot)
+        let detail = h.detail
+        await detail.subscribe()
+        #expect(detail.rewindTarget(after: "t-8") == nil)
+        #expect(detail.rewindTarget(after: "missing") == nil)
+        #expect(detail.rewindTarget(after: "t-1") == "t-8")
+        await detail.previewRewind(to: "t-1")
+        #expect(await h.server.rewindTargets == ["t-8"])
+        #expect(
+            detail.activePreview
+                == .rewind(
+                    turnID: "t-1", token: "rw-tok", affectedTurnIDs: ["t-8", "t-9"],
+                    canRestoreFiles: true, returnsText: "prompt t-8"))
+        #expect(detail.activePreview?.dimmedTurnIDs(in: detail.turns) == ["t-8", "t-9"])
+        await detail.confirmRewind()
+        #expect(detail.turns.map(\.id) == (1...7).map { "t-\($0)" })
+        #expect(detail.rewindTarget(after: "t-1") == nil)
+        #expect(!detail.canFork(at: "t-8"))
+        #expect(detail.draftText == "prompt t-8")
+        await h.client.disconnect()
+    }
+
+    @Test @MainActor func rewindKeepsPagedHistoryVisibleUntilTheNewEpoch() async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 47)
+        let detail = h.detail
+        await detail.subscribe()
+        await detail.loadOlderHistory()
+        await detail.loadOlderHistory()
+        try #require(detail.turns.count == 47)
+        let kept = Array(detail.turns.dropLast(2))
+        detail.expandedTurns = ["t-12"]
+        await detail.previewRewind(to: "t-45")
+        await detail.confirmRewind()
+        #expect(detail.turns.count == kept.count)
+        #expect(detail.turns.last?.id == "t-45")
+        await detail.refreshFromClient()
+        #expect(detail.turns.last?.id == "t-45")
+        #expect(await h.server.subscriptions.count == 1)
+
+        await h.server.showConversation(turns: 45, epoch: 2)
+        await detail.handleEvent(.abpEvent(.resync(session: detail.sessionID, reason: .rewound, after: nil)))
+        let requests = await h.server.subscriptions
+        #expect(requests.map(\.tailTurns) == [20, 47])
+        #expect(requests.last?.after == nil)
+        #expect(detail.currentEpoch == 2)
+        #expect(detail.turns.map(\.id) == kept.map(\.id))
+        #expect(detail.expandedTurns == ["t-12"])
+        #expect(!detail.hasMoreBefore)
+        #expect(await h.server.receivedMethods.filter { $0 == "session/history" }.count == 2)
+        await h.client.disconnect()
+    }
+
+    @Test @MainActor func rewindHidesAllRowsOfRemovedTurnsAndKeepsTheEngineSnapshot() async throws {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 2)
+        var snapshot = try #require(await h.server.conversation)
+        let example = await h.server.makeSampleSnapshot()
+        for turn in snapshot.turns {
+            var reply = example.items[1]
+            reply.id = "reply-\(turn.id)"
+            reply.turn = turn.id
+            reply.pos = turn.pos + 2
+            snapshot.items.append(reply)
+            var permission = example.interactions[0]
+            permission.id = "permission-\(turn.id)"
+            permission.turn = turn.id
+            permission.state = .cancelled
+            snapshot.interactions.append(permission)
+        }
+        snapshot.folds = snapshot.turns.map { TurnFold(turn: $0.id, hiddenItems: 3, toolCounts: ["read": 3]) }
+        await h.server.setConversation(snapshot)
+        await h.detail.subscribe()
+        let id = h.detail.sessionID
+        let before = try #require(await h.client.sessionSnapshot(for: id))
+        try #require(before.items.count == 4 && before.interactions.count == 2 && before.folds?.count == 2)
+        try await h.client.confirmRewind(.init(session: id, token: "rw-tok", files: .keep), epoch: 1, removed: ["t-2"])
+        let visible = try #require(await h.client.sessionPresentationInputs(for: id).snapshot)
+        #expect(visible.items == before.items.filter { $0.turn == "t-1" })
+        #expect(visible.interactions == before.interactions.filter { $0.turn == "t-1" })
+        #expect(visible.folds == before.folds?.filter { $0.turn == "t-1" })
+        #expect(await h.client.sessionSnapshot(for: id) == before)
+        await h.client.disconnect()
+    }
+
+    @Test(arguments: [ResetReason.rewound, .gap, .epochChanged])
+    @MainActor func resyncRefreshesAllLoadedTurns(_ reason: ResetReason) async {
+        let h = await DetailHarness.connected(subscribe: false)
+        await h.server.showConversation(turns: 26)
+        await h.detail.subscribe()
+        await h.detail.loadOlderHistory()
+        await h.server.showConversation(turns: 25, epoch: 2)
+        await h.detail.handleEvent(.abpEvent(.resync(session: "sess-1", reason: reason, after: nil)))
+        #expect(await h.server.subscriptions.map(\.tailTurns) == [20, 26])
+        #expect(h.detail.turns.count == 25)
+        await h.client.disconnect()
+    }
+
     @Test @MainActor func historyPrependsOnceAndKeepsTheVisibleRow() async throws {
         let harness = await DetailHarness.connected()
         let detail = harness.detail
@@ -467,20 +330,6 @@ struct SessionDetailModelTests {
         await detail.sendCurrentDraft()
         let methods = await server.receivedMethods
         #expect(methods.contains("session/command"))
-
-        // Rewind preview -> confirm restores returned text.
-        await detail.previewRewind(to: "t-1")
-        if case .rewind(_, _, let affected, let canRestore, _) = detail.activePreview {
-            #expect(affected == ["t-1"])
-            #expect(canRestore)
-        } else {
-            Issue.record("Expected rewind preview")
-        }
-        // components §6: the “Undo file changes too” switch starts on when the agent can put files back.
-        #expect(detail.rewindRestoresFiles)
-        detail.rewindRestoresFiles = false
-        await detail.confirmRewind()
-        #expect(detail.draftText == "fix tests")
 
         // Fork preview -> confirm returns new session ID.
         await detail.previewFork(at: "t-1")
@@ -694,90 +543,9 @@ struct SessionDetailModelTests {
 }
 
 /// A session page on a connected mock hub.
-@MainActor
-struct DetailHarness {
-    let server: SessionMockServer
-    let domainModel: DomainModel
-    let client: DomainClient
-    let detail: SessionDetailModel
-
-    static func connected(
-        paused: PendingInput? = nil, now: @escaping @Sendable () -> Date = { .distantPast },
-        fileTransfer: FileTransferClient? = nil, switchPages: [SessionSwitchHistoryResult] = [], stamp: Ext? = nil,
-        recorder: RuntimeEventRecorder? = nil, subscribe: Bool = true
-    ) async -> DetailHarness {
-        let server = SessionMockServer()
-        await server.pause(paused)
-        await server.setHistory(switchPages, stamp: stamp)
-        let fingerprint = Fingerprint(strictBase64: Data(repeating: 0x33, count: 32).base64EncodedString())!
-        let record = DomainRecord(
-            id: "hub-1", name: "Workshop", addresses: ["https://hub.example.test"], fingerprint: fingerprint)
-        let domainModel = DomainModel(record: record, now: now)
-        let eventCollector = EventBridge()
-        let sleeper = ControllableDelayGate()
-        let client = DomainClient(
-            domain: record,
-            credential: DomainCredential(token: "tok-1"),
-            clientVersion: "0.1.0",
-            transport: SessionMockTransport(server: server),
-            sleepMs: { ms in try await sleeper.wait(ms: ms) },
-            onEvent: { event in
-                await eventCollector.forward(event)
-                await recorder?.record(event)
-            }
-        )
-        let detail = SessionDetailModel(
-            scopedID: ScopedSessionID(domainID: "hub-1", sessionID: "sess-1"), client: client, domainModel: domainModel,
-            fileTransfer: fileTransfer)
-        await eventCollector.attach(domainModel: domainModel, detailModel: detail)
-        await client.connectOnce()
-        await eventCollector.waitUntilConnected()
-        if subscribe { await detail.subscribe() }
-        return DetailHarness(server: server, domainModel: domainModel, client: client, detail: detail)
-    }
-}
 
 // Tests move it on one thread between steps only.
 private final class DetailTestClock: @unchecked Sendable {
     var now: Date
     init(_ now: Date) { self.now = now }
-}
-
-private actor EventBridge {
-    private var domainModel: DomainModel?
-    private var detailModel: SessionDetailModel?
-    private var connected = false
-    private var waiters: [CheckedContinuation<Void, Never>] = []
-
-    func attach(domainModel: DomainModel, detailModel: SessionDetailModel) {
-        self.domainModel = domainModel
-        self.detailModel = detailModel
-    }
-
-    func forward(_ event: DomainClientEvent) async {
-        if case .connected = event {
-            connected = true
-            let pending = waiters
-            waiters.removeAll()
-            for w in pending { w.resume() }
-        }
-        if let dm = domainModel {
-            await MainActor.run { dm.apply(event) }
-        }
-        if let detail = detailModel {
-            if case .connected = event {
-                // As in AppCoordinator, let the read loop deliver replies to the reconnect refresh.
-                Task { await detail.handleEvent(event) }
-            } else {
-                await detail.handleEvent(event)
-            }
-        }
-    }
-
-    func waitUntilConnected() async {
-        if connected { return }
-        await withCheckedContinuation { continuation in
-            waiters.append(continuation)
-        }
-    }
 }

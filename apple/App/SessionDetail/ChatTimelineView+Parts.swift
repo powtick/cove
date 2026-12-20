@@ -19,15 +19,6 @@ extension ChatTimelineView {
         model.header.isCached || model.visibleComposerBlock != nil
     }
 
-    /// components §6: no “Rewind to Here” while running, only copy while the device is out of reach.
-    var canRewind: Bool {
-        model.header.capabilities.canRewind && !model.header.isWorking && !blocked
-    }
-
-    var canFork: Bool {
-        model.header.capabilities.canFork && !blocked
-    }
-
     /// Between two steps of a running turn whose latest item sits in a process group, that group's line says what
     /// happens now (components §6 “Process group”): a Working row under it would come and go with every step.
     func betweenSteps(in turn: TimelineTurn) -> String? {
@@ -47,12 +38,12 @@ extension ChatTimelineView {
     }
 
     func rewindAction(_ turnID: String) -> (() -> Void)? {
-        guard canRewind else { return nil }
+        guard model.rewindTarget(after: turnID) != nil else { return nil }
         return { Task { await model.previewRewind(to: turnID) } }
     }
 
     func forkAction(_ turnID: String) -> (() -> Void)? {
-        guard canFork else { return nil }
+        guard model.canFork(at: turnID) else { return nil }
         return { Task { await model.previewFork(at: turnID) } }
     }
 
@@ -91,14 +82,6 @@ extension ChatTimelineView {
         }
         .font(CoveTheme.Typography.footnote)
         .foregroundStyle(CoveTheme.Colors.text3)
-    }
-
-    func isTurnDimmedByPreview(index: Int) -> Bool {
-        guard let preview = model.activePreview else { return false }
-        guard let anchorIndex = model.turns.firstIndex(where: { $0.id == preview.anchorTurnID }) else {
-            return false
-        }
-        return index > anchorIndex
     }
 
     func previewDivider(_ preview: HistoryActionPreview) -> some View {

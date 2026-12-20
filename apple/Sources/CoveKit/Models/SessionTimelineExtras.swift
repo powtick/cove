@@ -135,7 +135,20 @@ public struct QueuedInputProjection: Identifiable, Hashable, Sendable {
     }
 }
 
+enum TimelineCommand: String {
+    case compact, clear, goal
+}
+
+extension TimelineItem {
+    var command: TimelineCommand? {
+        guard case .slashBanner(_, let kind, _, _) = self else { return nil }
+        return TimelineCommand(rawValue: kind)
+    }
+}
+
 extension TimelineTurn {
+    public var isCommand: Bool { items.first?.command != nil }
+
     /// “Copy reply” uses the same Markdown as desktop (components §6 “Reply body”).
     /// Replies, async messages and plans appear in order, a blank line apart.
     public var replyMarkdown: String {

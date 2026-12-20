@@ -219,6 +219,7 @@ public enum SessionProjector {
             canSteer: caps["session.steering@1"] != nil,
             canRewind: caps["session.rewind@1"] != nil,
             canFork: caps["session.fork@1"] != nil,
+            canForkEarlier: caps["session.fork@1"]?["at_turn"]?.boolValue == true,
             canInterrupt: caps["session.interrupt@1"] != nil,
             canSetMeta: caps["session.meta@1"] != nil,
             canUseCommands: caps["session.commands@1"] != nil,

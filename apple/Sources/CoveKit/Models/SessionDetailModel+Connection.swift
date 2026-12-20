@@ -1,8 +1,39 @@
+import AgentBridgeKit
 import Foundation
 
 /// What the connection means for the open session (`design/states.md` §2): when the bottom area says it cannot
 /// send, and what happens to messages written while the hub was briefly away.
 extension SessionDetailModel {
+    public var canRetrySubscription: Bool {
+        !isSubscribing && failure?.action == (hasSubscribed ? .refresh : .open)
+    }
+
+    public func retrySubscription() async {
+        guard canRetrySubscription else { return }
+        if hasSubscribed {
+            await resync(after: nil)
+        } else {
+            await subscribe()
+        }
+    }
+
+    /// Keep the open page registered. The snapshot's sessionChanged or the replay's synced publishes it.
+    func resync(after: Cursor?) async {
+        if failure?.action == .refresh { failure = nil }
+        do {
+            try await client.resyncDetail(sessionID: sessionID, after: after)
+        } catch {
+            refreshFailed(error)
+        }
+    }
+
+    func refreshFailed(_ error: any Error) {
+        guard hasSubscribed, let call = error as? CoveCallError, case .rpc = call, !call.isConnectionLoss else {
+            return
+        }
+        failure = SessionFailure(action: .refresh, error: call, machine: header.deviceName)
+    }
+
     // MARK: Connection Notice
 
     /// What keeps this session from sending, and when the bottom area may say so (states.md §2); nil when it

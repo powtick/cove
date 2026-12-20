@@ -86,6 +86,8 @@ export interface Turn {
   text: string;
   /** The agent started it on its own (or went on after compacting): no message of yours heads it. */
   auto?: boolean;
+  /** The first visible item of the confirmed ABP turn was a prompt. */
+  startsWithPrompt?: boolean;
   attachments?: Attachment[];
   /** The agent's own commands that leave a line rather than a message: /compact, /clear, /goal. */
   command?: "compact" | "clear" | "goal";

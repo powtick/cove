@@ -17,7 +17,7 @@ import {
 import type { ServiceSwitchReceipt } from "@cove/backend/ops";
 import { agentPlan } from "../background/projection";
 import type { Work } from "../background/state";
-import type { Transcript } from "../conversation";
+import type { Transcript, Turn } from "../conversation";
 import { configItemOf } from "./config-pills";
 import { cardOf } from "./interaction-card";
 import { interruptTurnOf } from "./interrupts";
@@ -72,12 +72,22 @@ export interface SessionCaps {
   readonly forkEarlier: boolean;
 }
 
-/** Pending messages may sit between confirmed turns. Sample conversations use their own indices. */
-export function historyActions(turnIds: readonly string[] | undefined, last: number, caps: SessionCaps | undefined, working: boolean) {
-  const lastConfirmed = turnIds ? turnIds.findLastIndex((id) => id !== "") : last;
-  const confirmed = (i: number) => !turnIds || !!turnIds[i];
+/** Rewind removes the target itself. Keep all intervening turns up to the next confirmed prompt. */
+export function historyActions(turnIds: readonly string[] | undefined, turns: readonly Turn[], caps: SessionCaps | undefined, working: boolean) {
+  const confirmed = (i: number) => (turnIds ? !!turnIds[i] : !!turns[i] && !turns[i].sending && !turns[i].unsent);
+  const lastConfirmed = turns.findLastIndex((_, i) => confirmed(i));
+  const targets: (number | undefined)[] = [];
+  if (!working && (caps?.rewind ?? true)) {
+    let next: number | undefined;
+    for (let i = lastConfirmed; i >= 0; i--) {
+      const turn = turns[i];
+      if (!turn || !confirmed(i)) continue;
+      targets[i] = next;
+      if (turnIds ? turn.startsWithPrompt : !turn.auto && !turn.wake && turn.from.kind !== "letter") next = i;
+    }
+  }
   return {
-    canRewind: (i: number) => confirmed(i) && (caps?.rewind ?? true) && i < lastConfirmed && !working,
+    rewindTo: (i: number) => targets[i],
     canFork: (i: number) => confirmed(i) && (!caps || (caps.fork && (caps.forkEarlier || i === lastConfirmed))),
   };
 }

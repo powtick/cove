@@ -53,6 +53,8 @@ public actor DomainClient {
     var activeAttemptPreservesState = false
 
     var pendingCalls = PendingCallTable()
+    var pendingFork: (session: String, turns: Int)?
+    var confirmedRewinds: [String: (epoch: Int, removed: Set<String>)] = [:]
     var closedDetailSnapshots: [SessionSnapshot] = []
     var detailOwners: [String: DetailSubscription] = [:]
     var detailCloseJobs: [String: Task<Void, Never>] = [:]
@@ -266,6 +268,8 @@ public actor DomainClient {
     public func resetSessionAndWatchState() {
         engine.resetAllState()
         closedDetailSnapshots.removeAll()
+        confirmedRewinds.removeAll()
+        pendingFork = nil
         detailOwners.removeAll()
         helloResult = nil
     }

@@ -30,7 +30,7 @@ export function YourMessage({
   index,
   turn,
   actions,
-  canRewind,
+  rewindTo,
   canFork,
   turnIds,
 }: {
@@ -38,7 +38,7 @@ export function YourMessage({
   index: number;
   turn: Turn;
   actions: boolean;
-  canRewind: boolean;
+  rewindTo: number | undefined;
   canFork: boolean;
   turnIds: readonly string[] | undefined;
 }) {
@@ -64,7 +64,7 @@ export function YourMessage({
             {unsent ? (
               actions && <UnsentActions session={session} turn={turn} />
             ) : (
-              <MessageActions session={session} index={index} turn={turn} canRewind={actions && canRewind} canFork={actions && canFork} turnIds={turnIds} />
+              <MessageActions session={session} index={index} turn={turn} rewindTo={actions ? rewindTo : undefined} canFork={actions && canFork} turnIds={turnIds} />
             )}
             <HoverTime turn={turn} />
           </div>
@@ -209,14 +209,14 @@ function MessageActions({
   session,
   index,
   turn,
-  canRewind,
+  rewindTo,
   canFork,
   turnIds,
 }: {
   session: Session;
   index: number;
   turn: Turn;
-  canRewind: boolean;
+  rewindTo: number | undefined;
   canFork: boolean;
   turnIds: readonly string[] | undefined;
 }) {
@@ -226,8 +226,8 @@ function MessageActions({
   return (
     <div className="flex shrink-0">
       {turn.text && <IconButton icon={copied ? Check : Copy} label={t("history.copy")} small onClick={() => copy(turn.text)} />}
-      {canRewind && <IconButton icon={Undo2} label={t("history.rewind")} small onClick={() => beginPreview(session.id, index, "rewind", turnIds)} />}
-      {canFork && <IconButton icon={GitFork} label={t("history.fork")} small onClick={() => beginPreview(session.id, index, "fork", turnIds)} />}
+      {rewindTo !== undefined && <IconButton icon={Undo2} label={t("history.rewind")} small onClick={() => beginPreview({ id: session.id, turn: index, kind: "rewind", to: rewindTo }, turnIds)} />}
+      {canFork && <IconButton icon={GitFork} label={t("history.fork")} small onClick={() => beginPreview({ id: session.id, turn: index, kind: "fork" }, turnIds)} />}
     </div>
   );
 }

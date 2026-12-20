@@ -11,6 +11,7 @@ import {
   PendingInputSchema,
   SessionSchema,
   SessionStatusSchema,
+  SubscribeParamsSchema,
   TimestampSchema,
 } from "@agent-bridge/protocol";
 import * as z from "zod";
@@ -20,6 +21,10 @@ import { WorktreeSchema } from "../shared/schemas/workspace.js";
 import { defineOp } from "./define.js";
 import { CoveActorSchema, CoveSessionSchema, Empty, Id, PlaceSchema, page, pageParams, RequestId, ServiceSwitchReceiptSchema } from "./types/index.js";
 import { WORKTREE_LOOKUP_ERRORS } from "./worktree.js";
+
+/** Client history page size and the ABP ceiling on a single snapshot. */
+export const SESSION_TAIL_TURNS = 20;
+export const SESSION_TAIL_MAX = SubscribeParamsSchema.shape.tail_turns.unwrap().maxValue ?? SESSION_TAIL_TURNS;
 
 /** Domain session event types, including the cursor markers emitted by the CLI. */
 export const SESSION_EVENT_TYPES = { ready: "ready", reset: "reset", changed: "session_changed", removed: "session_removed", timeline: "session_event" } as const;

@@ -211,14 +211,14 @@ export async function previewRewindOnHub(sessionKey: string, toTurnId: string): 
 }
 
 /** Step 2 of rewind: confirms the preview token and refreshes the feed. */
-export async function confirmRewindOnHub(sessionKey: string, token: string, files: "restore" | "keep"): Promise<boolean> {
+export async function confirmRewindOnHub(sessionKey: string, preview: RewindPreview, files: "restore" | "keep"): Promise<boolean> {
   if (!live) return false;
   const parsed = unscoped(sessionKey);
   if (!parsed) return false;
   useOpsState.getState().clearError(sessionKey);
   const key = crypto.randomUUID();
   try {
-    await confirmRewind(live, sessionKey, token, files, { idempotencyKey: key, feed });
+    await confirmRewind(live, sessionKey, preview, files, { idempotencyKey: key, feed });
     return true;
   } catch (error) {
     recordWriteFailure(sessionKey, { hubId: parsed.hub, op: "session/rewind", error, requestId: key });
@@ -241,14 +241,14 @@ export async function previewForkOnHub(sessionKey: string, atTurnId: string): Pr
 }
 
 /** Step 2 of fork: confirms the fork and opens the newly created session. */
-export async function confirmForkOnHub(sessionKey: string, token: string): Promise<string | null> {
+export async function confirmForkOnHub(sessionKey: string, preview: ForkPreview): Promise<string | null> {
   if (!live) return null;
   const parsed = unscoped(sessionKey);
   if (!parsed) return null;
   useOpsState.getState().clearError(sessionKey);
   const key = crypto.randomUUID();
   try {
-    const { scopedId } = await confirmFork(live, sessionKey, token, { idempotencyKey: key });
+    const { scopedId } = await confirmFork(live, sessionKey, preview, { idempotencyKey: key, feed });
     useOpsState.getState().expectOpen(scopedId);
     return scopedId;
   } catch (error) {

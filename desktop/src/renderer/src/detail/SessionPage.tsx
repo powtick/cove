@@ -87,7 +87,7 @@ function SessionBody({ found, face, timeline, problem }: PageProps & { problem: 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the cleanup is what runs when the session changes.
   useEffect(() => () => showPreview(null), [session.id, showPreview]);
   useEffect(() => {
-    if (preview) document.querySelector(`[data-turn="${preview.turn + 1}"]`)?.scrollIntoView({ block: "center" });
+    if (preview) document.querySelector(`[data-turn="${preview.kind === "rewind" ? preview.to : preview.turn + 1}"]`)?.scrollIntoView({ block: "center" });
   }, [preview]);
   useNoticePanel(session.id, timeline);
   const scroll = useConversationScroll(session.id, feedState);
@@ -339,7 +339,7 @@ function PreviewBar({ preview, session, transcript }: { preview: Preview; sessio
   const [files, setFiles] = useState(true);
   const rewind = preview.kind === "rewind";
   const restorable = rewind && (preview.hub ? Array.isArray(preview.hub.files) && preview.hub.files.includes("restore") : canRestoreFiles(session.agent));
-  const after = preview.hub?.turns ? preview.hub.turns.length : transcript.turns.length - 1 - preview.turn;
+  const after = rewind ? (preview.hub?.turns.length ?? transcript.turns.length - preview.to) : 0;
   const text = !rewind
     ? t("history.forkStop")
     : restorable
@@ -352,7 +352,7 @@ function PreviewBar({ preview, session, transcript }: { preview: Preview; sessio
   const ok = () => {
     if (!rewind) return confirm();
     if (!preview.hub) {
-      const back = transcript.turns[preview.turn + 1];
+      const back = transcript.turns[preview.to];
       if (back?.from.kind === "you" && back.text) putBack(session.id, back.text, back.attachments ?? []);
     }
     confirm(restorable && files ? "restore" : "keep");

@@ -37,7 +37,10 @@ public final class SessionDetailModel: AttachmentComposer {
         public let receiptID: String
     }
     public private(set) var notificationReceipt: NotificationReceipt?
-    public internal(set) var turns: [TimelineTurn] = []
+    public internal(set) var turns: [TimelineTurn] = [] {
+        didSet { historyTargets = HistoryTarget.index(turns) }
+    }
+    private(set) var historyTargets: [String: HistoryTarget] = [:]
     public internal(set) var sendingMessages: [SendingMessageProjection] = []
     public internal(set) var pendingCard: PendingInteractionCard?
     public internal(set) var stepChecklist: StepChecklistProjection?
@@ -81,6 +84,7 @@ public final class SessionDetailModel: AttachmentComposer {
     var syncedAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
     public internal(set) var localAsyncReceipts: [String: TimelineAsyncReplyState] = [:]
 
+    var historyActionPending = false
     public var activePreview: HistoryActionPreview?
     /// The rewind preview's “Undo file changes too” switch; on by default when the agent can put files back.
     public var rewindRestoresFiles = false
@@ -93,7 +97,6 @@ public final class SessionDetailModel: AttachmentComposer {
 
     // MARK: Transient Activity & Error Flags
     public internal(set) var isSubscribing = false
-    public var canRetryOpen: Bool { failure?.action == .open && !hasSubscribed && !isSubscribing }
     public internal(set) var isLoadingHistory = false
     public internal(set) var historyFailed = false
     public internal(set) var isSending = false
@@ -139,7 +142,7 @@ public final class SessionDetailModel: AttachmentComposer {
         }
     }
 
-    private var hasSubscribed = false
+    private(set) var hasSubscribed = false
     private var hasSnapshot = false
     public init(
         scopedID: ScopedSessionID,
@@ -221,7 +224,7 @@ public final class SessionDetailModel: AttachmentComposer {
     }
 
     /// Subscribes to the session snapshot and live event stream.
-    public func subscribe(tailTurns: Int = 20) async {
+    public func subscribe(tailTurns: Int = SharedConstants.sessionTailTurns) async {
         guard !hasSubscribed, !isSubscribing else { return }
         isSubscribing = true
         failure = nil
@@ -255,6 +258,7 @@ public final class SessionDetailModel: AttachmentComposer {
         switch result {
         case .success(let result):
             // Already open and cached pages follow the normal sessionChanged/synced events.
+            if failure?.action == .refresh { failure = nil }
             guard !hasSubscribed else { return }
             defer { isSubscribing = false }
             recordSubscription(result)
@@ -269,7 +273,7 @@ public final class SessionDetailModel: AttachmentComposer {
                 await markSeenIfNeeded()
             }
         case .failure(let error):
-            hasSubscribed = false
+            if hasSubscribed { return refreshFailed(error) }
             isSubscribing = false
             failure = SessionFailure(action: .open, error: error, machine: header.deviceName)
         }
@@ -463,13 +467,7 @@ public final class SessionDetailModel: AttachmentComposer {
             await refreshFromClient()
 
         case .resync(let sid, _, let after) where sid == sessionID:
-            let params = SubscribeParams(
-                session: sessionID,
-                after: after,
-                tailTurns: 20
-            )
-            _ = try? await client.callABP(.sessionSubscribe(params)) as SubscribeResult
-            await refreshFromClient()
+            await resync(after: after)
 
         default:
             break

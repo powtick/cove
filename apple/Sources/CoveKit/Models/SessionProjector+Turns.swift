@@ -82,6 +82,7 @@ extension SessionProjector {
                 durationSeconds: projected.durationSeconds,
                 items: projected.items,
                 hasUserMessage: projected.hasUserMessage,
+                startsWithPrompt: projected.startsWithPrompt,
                 interruptionRequested: projected.interruptionRequested,
                 interruptedBy: projected.interruptedBy,
                 activity: projected.activity,
@@ -156,6 +157,8 @@ extension SessionProjector {
             if case .userMessage = projected {
                 hasUserMessage = true
             }
+            // A command and the compaction or boundary it produced share one line.
+            if let command = projected?.command, command == projectedItems.first?.command { continue }
             appendItem(
                 projected, backgroundID: backgroundCalls[item.id], creations: creationsByItem[item.id],
                 to: &projectedItems)
@@ -196,6 +199,7 @@ extension SessionProjector {
             durationSeconds: durationSeconds,
             items: projectedItems,
             hasUserMessage: hasUserMessage,
+            startsWithPrompt: turn.wake == nil && startsWithPrompt(rawItems),
             interruptionRequested: turn.interrupt != nil,
             interruptedBy: operatorPeer(turn.interrupt, titles: sessionTitles),
             activity: !isTerminal
@@ -203,6 +207,14 @@ extension SessionProjector {
                     rawItems.filter { $0.hidden != true }, waiting: waiting, interactions: interactionsByID) : nil,
             hasOpenInteraction: hasOpenInteraction
         )
+    }
+
+    /// A prompt can render as a command line. Check the actual first visible item before projection.
+    private static func startsWithPrompt(_ items: [Item]) -> Bool {
+        guard let first = items.first(where: { $0.hidden != true }), case .userMessage(let message) = first.body
+        else { return false }
+        return message.delivery != .steer && message.origin != .agent && message.origin != .system
+            && first.ext?["_cove"]?["from"]?["kind"]?.stringValue != "agent"
     }
 
     private static func projectTurnStatus(_ status: TurnStatus, ended: Bool) -> TimelineTurn.Status {
@@ -214,6 +226,22 @@ extension SessionProjector {
         case .unknown: return .unknown
         default: return ended ? .unknown : .running
         }
+    }
+
+    private static func commandLine(
+        _ message: ItemBody.UserMessage, origin: TimelineMessageOrigin, item: Item
+    ) -> TimelineItem? {
+        switch origin {
+        case .you, .terminal: break
+        default: return nil
+        }
+        guard message.delivery != .steer,
+            let input = SlashInput(message.text.trimmingCharacters(in: .whitespacesAndNewlines)),
+            let command = TimelineCommand(rawValue: input.name)
+        else { return nil }
+        return .slashBanner(
+            id: item.id, kind: command.rawValue, text: command == .goal ? input.args ?? "" : "",
+            timestampISO: item.createdAt.rawValue)
     }
 
     static func projectItem(
@@ -241,6 +269,7 @@ extension SessionProjector {
                 deviceNames: deviceNames,
                 localDeviceID: localDeviceID
             )
+            if let command = commandLine(message, origin: origin, item: item) { return command }
             let attachments = (message.attachments ?? []).enumerated().map { idx, att in
                 TimelineAttachment(
                     id: "\(item.id)-att-\(idx)",

@@ -28,7 +28,7 @@ struct ChatTimelineView: View {
     @State var scroll = TimelineListScroll()
     @State var stepReveal = StepReveal()
 
-    @ViewBuilder private func turnView(_ turn: TimelineTurn, index: Int) -> some View {
+    @ViewBuilder private func turnView(_ turn: TimelineTurn, dimmed: Bool) -> some View {
         if !turn.hasUserMessage, let wake = model.background.wake(for: turn.id) {
             BackgroundWakeLine(wake: wake)
                 .padding(.bottom, CoveTheme.Size.replyGap)
@@ -53,7 +53,7 @@ struct ChatTimelineView: View {
             onReplyAsync: !blocked && model.header.canComposePrompt ? { model.openAsyncReply($0) } : nil,
             onReopenAsync: !blocked && model.header.canComposePrompt ? { model.reopenAsyncQuestion($0) } : nil
         )
-        .opacity(isTurnDimmedByPreview(index: index) ? CoveTheme.Opacity.dimmed : 1)
+        .opacity(dimmed ? CoveTheme.Opacity.dimmed : 1)
         if let preview = model.activePreview, preview.anchorTurnID == turn.id {
             previewDivider(preview)
         }
@@ -113,12 +113,13 @@ struct ChatTimelineView: View {
         if let failure = model.failure, failure.action != .answer || model.pendingCard == nil {
             ErrorCardView(
                 sentence: failure.sentence, details: failure.details,
-                onRetry: model.canRetryOpen ? { Task { await model.subscribe() } } : nil)
+                onRetry: model.canRetrySubscription ? { Task { await model.retrySubscription() } } : nil)
         }
     }
 
     private func timeline(_ rows: TimelineRows) -> some View {
-        List {
+        let dimmed = model.activePreview?.dimmedTurnIDs(in: model.turns) ?? []
+        return List {
             Group {
                 VStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: CoveTheme.Space.s1Half)
@@ -136,8 +137,8 @@ struct ChatTimelineView: View {
                     let last = row.id == rows.lastRowID
                     VStack(alignment: .leading, spacing: CoveTheme.Space.s2) {
                         switch row {
-                        case .turn(let index, let turn):
-                            turnView(turn, index: index)
+                        case .turn(_, let turn):
+                            turnView(turn, dimmed: dimmed.contains(turn.id))
                             switchFailures(after: turn.id)
                         case .pending(let message):
                             if let change = model.switchedInputs[message.id] { ModelSwitchBanner(change: change) }

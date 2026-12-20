@@ -21,6 +21,7 @@ public struct SessionCapabilitiesSummary: Hashable, Sendable {
     public let canSteer: Bool
     public let canRewind: Bool
     public let canFork: Bool
+    public let canForkEarlier: Bool
     public let canInterrupt: Bool
     public let canSetMeta: Bool
     public let canUseCommands: Bool
@@ -34,6 +35,7 @@ public struct SessionCapabilitiesSummary: Hashable, Sendable {
         canSteer: Bool = false,
         canRewind: Bool = false,
         canFork: Bool = false,
+        canForkEarlier: Bool = false,
         canInterrupt: Bool = true,
         canSetMeta: Bool = true,
         canUseCommands: Bool = false,
@@ -46,6 +48,7 @@ public struct SessionCapabilitiesSummary: Hashable, Sendable {
         self.canSteer = canSteer
         self.canRewind = canRewind
         self.canFork = canFork
+        self.canForkEarlier = canForkEarlier
         self.canInterrupt = canInterrupt
         self.canSetMeta = canSetMeta
         self.canUseCommands = canUseCommands

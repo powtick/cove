@@ -368,6 +368,7 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
     public let durationSeconds: Double?
     public let items: [TimelineItem]
     public let hasUserMessage: Bool
+    let startsWithPrompt: Bool
     public let interruptionRequested: Bool
     public let interruptedBy: SessionPeer?
     public let activity: TurnActivity?
@@ -412,6 +413,7 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         durationSeconds: Double? = nil,
         items: [TimelineItem],
         hasUserMessage: Bool = false,
+        startsWithPrompt: Bool = false,
         interruptionRequested: Bool = false,
         interruptedBy: SessionPeer? = nil,
         activity: TurnActivity? = nil,
@@ -427,6 +429,7 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
         self.durationSeconds = durationSeconds
         self.items = items
         self.hasUserMessage = hasUserMessage
+        self.startsWithPrompt = startsWithPrompt
         self.interruptionRequested = interruptionRequested
         self.interruptedBy = interruptedBy
         self.activity = activity
@@ -447,5 +450,20 @@ public struct TimelineTurn: Identifiable, Hashable, Sendable {
             guard case .error(_, let itemName, let itemMessage) = item else { return false }
             return message.isEmpty ? (itemMessage.isEmpty && itemName == name) : itemMessage == message
         }
+    }
+}
+
+/// One entry per confirmed turn. Pending messages live outside this collection.
+struct HistoryTarget {
+    let nextPromptID: String?
+
+    static func index(_ turns: [TimelineTurn]) -> [String: HistoryTarget] {
+        var targets = [String: HistoryTarget](minimumCapacity: turns.count)
+        var nextPromptID: String?
+        for turn in turns.reversed() {
+            targets[turn.id] = HistoryTarget(nextPromptID: nextPromptID)
+            if turn.startsWithPrompt { nextPromptID = turn.id }
+        }
+        return targets
     }
 }

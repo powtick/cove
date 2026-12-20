@@ -4,8 +4,9 @@ import { MOCK_DEFAULTS } from "@cove/mock-hub";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { SessionFeed, TAIL_TURNS } from "../src/renderer/src/data/feed";
 import { startHubData } from "../src/renderer/src/data/hub";
+import { confirmRewind, previewRewind } from "../src/renderer/src/data/session-actions";
 import { timelineOf } from "../src/renderer/src/data/timeline";
-import { localDevices } from "../src/renderer/src/data/view";
+import { localDevices, scoped } from "../src/renderer/src/data/view";
 import { terminalDisplay } from "../src/renderer/src/detail/terminal-grid";
 import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
 
@@ -135,6 +136,94 @@ describe("the session on screen", () => {
     expect(h.view()?.transcript.turns.length).toBe(shown);
   });
 
+  test("confirm trims just the previewed turns, then reset replaces the loaded window without hiding it", async () => {
+    const h = await setup();
+    for (let n = 1; n <= TAIL_TURNS + 4; n++) await h.prompt(S.idle, `message ${n}`, n);
+    await h.open(S.idle);
+    const read = h.feed.older();
+    await h.wire.settle();
+    await read;
+    const before = h.feed.store.getState().snapshot;
+    const target = before?.turns.at(-2)?.id;
+    if (!before || !target) throw new Error("missing turns");
+    const key = scoped(HUB_ID, S.idle);
+    const preparing = previewRewind(h.runtime, key, target);
+    await h.wire.settle();
+    const preview = await preparing;
+    const kept = before.turns.slice(0, -2).map((t) => t.id);
+    const phases: string[] = [];
+    h.feed.store.subscribe((state) => phases.push(state.phase));
+    h.wire.requests.length = 0;
+    const confirming = confirmRewind(h.runtime, key, preview, "keep", { idempotencyKey: "0190a8f0-0000-7000-8000-000000000101", feed: h.feed });
+    await h.wire.settle();
+    await confirming;
+    expect(h.wire.requests.map((r) => r.method)).toEqual(["session/rewind"]);
+    expect(h.view()?.turnIds).toEqual(kept);
+    // A status update can still read the old engine snapshot before the reset.
+    h.feed.onEngine(HUB_ID, { type: "session_changed", session: S.idle });
+    expect(h.view()?.turnIds).toEqual(kept);
+    expect(h.feed.store.getState().snapshot?.cursor.epoch).toBe(before.cursor.epoch);
+    h.feed.onEngine(HUB_ID, { type: "resync", session: S.idle, reason: "rewound" });
+    expect(h.view()?.turnIds).toEqual(kept);
+    await h.wire.settle();
+    expect(h.wire.requests.filter((r) => r.method === "session/subscribe" || r.method === "session/history")).toEqual([
+      { method: "session/subscribe", params: { session: S.idle, tail_turns: before.turns.length } },
+    ]);
+    expect(phases.every((p) => p === "live")).toBe(true);
+    expect(h.feed.store.getState().snapshot?.cursor.epoch).toBe(before.cursor.epoch + 1);
+    expect(h.view()?.turnIds).toEqual(kept);
+  });
+
+  test("a remote rewind refreshes the loaded turns and keeps the terminal attached", async () => {
+    const h = await setup();
+    await h.open(S.idle, true);
+    for (let n = 1; n <= TAIL_TURNS + 2; n++) await h.prompt(S.idle, `message ${n}`, n);
+    const before = h.feed.store.getState().snapshot;
+    h.feed.onEngine(HUB_ID, { type: "resync", session: S.idle, reason: "rewound" });
+    expect(h.feed.store.getState().phase).toBe("live");
+    expect(h.feed.store.getState().snapshot).toBe(before);
+    await h.wire.settle();
+    expect(h.wire.requests.filter((r) => r.method === "session/subscribe").at(-1)?.params).toEqual({ session: S.idle, tail_turns: TAIL_TURNS + 3, terminal: true });
+  });
+
+  test("a late rewind reply cannot trim another session or the replacement epoch", async () => {
+    const h = await setup();
+    await h.open(S.idle);
+    const record = h.wire.hub.state.sessions.get(S.idle);
+    const turn = record?.turns[0];
+    if (!record || !turn) throw new Error("missing turn");
+    const epoch = record.epoch++;
+    h.feed.onEngine(HUB_ID, { type: "resync", session: S.idle, reason: "rewound" });
+    await h.wire.settle();
+    const latest = h.feed.store.getState().snapshot;
+    h.feed.confirmedRewind(HUB_ID, S.idle, epoch, [turn.id]);
+    expect(h.feed.store.getState().snapshot).toBe(latest);
+    await h.open(S.working);
+    const other = h.feed.store.getState().snapshot;
+    h.feed.confirmedRewind(HUB_ID, S.idle, record.epoch, [turn.id]);
+    expect(h.feed.store.getState().snapshot).toBe(other);
+    h.feed.open(HUB_ID, S.idle);
+    expect(h.feed.store.getState().snapshot?.turns).toHaveLength(0);
+    await h.wire.settle();
+  });
+
+  test.each([
+    [3, 20],
+    [1003, 1000],
+  ])("a fork of %i turns only sizes the child's first snapshot", async (kept, expected) => {
+    const h = await setup();
+    h.feed.expectFork(HUB_ID, S.idle, kept);
+    await h.open(S.working);
+    await h.open(S.idle);
+    h.feed.resubscribe();
+    await h.wire.settle();
+    expect(h.wire.requests.filter((r) => r.method === "session/subscribe").map((r) => r.params)).toEqual([
+      { session: S.working, tail_turns: TAIL_TURNS },
+      { session: S.idle, tail_turns: expected },
+      { session: S.idle, tail_turns: TAIL_TURNS },
+    ]);
+  });
+
   test("older turns come a page at a time", async () => {
     const h = await setup();
     for (let n = 1; n <= TAIL_TURNS + 2; n++) await h.prompt(S.idle, `message ${n}`, n);
@@ -185,7 +274,7 @@ describe("the session on screen", () => {
     expect(h.feed.store.getState().phase).toBe("loading");
     await h.wire.settle();
     expect(h.wire.requests.filter((r) => r.method === "session/subscribe" || r.method === "session/history")).toEqual([
-      { method: "session/subscribe", params: { session: S.idle, tail_turns: TAIL_TURNS, after: saved?.cursor } },
+      { method: "session/subscribe", params: { session: S.idle, tail_turns: TAIL_TURNS + 1, after: saved?.cursor } },
     ]);
     expect(h.feed.store.getState().phase).toBe("live");
     expect(h.view()?.transcript.turns).toHaveLength(TAIL_TURNS + 2);

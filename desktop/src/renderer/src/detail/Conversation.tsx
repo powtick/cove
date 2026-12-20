@@ -84,7 +84,13 @@ export function Conversation({
   const canRetry = live && online && !preview && hubLive === null;
   const canRetryInline = canRetry && attention === "error" && !transcript.rewound && !receipts?.length && !transcript.error;
   const history = useHistory(session, transcript.turns, keepPlace);
-  const { canRewind, canFork } = historyActions(turnIds, last, caps, attention === "working");
+  const { rewindTo, canFork } = historyActions(turnIds, transcript.turns, caps, attention === "working");
+  const removed = preview?.kind === "rewind" && preview.hub ? new Set(preview.hub.turns) : undefined;
+  const affected = (i: number) => {
+    if (!preview) return false;
+    if (preview.kind === "fork") return i > preview.turn;
+    return removed ? removed.has(turnIds?.[i] ?? "") : i >= preview.to;
+  };
   const isLive = (turn: Turn, i: number) => (turn.terminal !== undefined ? !turn.terminal : turn.live === true || (i === last && attention === "working" && turn.took === undefined));
   const showWork = (live || work?.kind === "resuming_session") && online && work !== undefined && !transcript.startupBlocked && attention !== "needs_you" && attention !== "error";
   // Between two steps of a group the running turn's group line says so; a Working row below would flash in and out.
@@ -100,7 +106,7 @@ export function Conversation({
         return (
           <Fragment key={turn.key ?? i}>
             {errorsAt(i)}
-            <div className={preview && i > preview.turn ? "affected flex flex-col" : "flex flex-col"} data-turn={i} data-turn-key={turnKey(turn, i)}>
+            <div className={affected(i) ? "affected flex flex-col" : "flex flex-col"} data-turn={i} data-turn-key={turnKey(turn, i)}>
               <TurnView
                 session={session}
                 index={i}
@@ -109,7 +115,7 @@ export function Conversation({
                 gap={i === last && workInGroup ? { interrupting } : undefined}
                 canReplyAsync={live && online && !preview}
                 actions={turn.unsent ? live && !preview : live && online && !liveTurn && !preview && !turn.sending}
-                canRewind={canRewind(i)}
+                rewindTo={rewindTo(i)}
                 canFork={canFork(i)}
                 turnIds={turnIds}
                 onRetry={canRetryInline && i === last ? () => retry(session.id, "running") : undefined}
@@ -153,7 +159,7 @@ function SwitchError({ session, failure }: { session: Session; failure: { model:
   );
 }
 
-/** Where a rewind or a fork would cut: the turns below it are the ones affected (faded). */
+/** The divider stays below the selected turn, even when a rewind skips automatic turns. */
 function PreviewMark({ kind }: { kind: "rewind" | "fork" }) {
   const t = useT();
   return (
@@ -194,7 +200,7 @@ function TurnView({
   gap,
   canReplyAsync,
   actions,
-  canRewind,
+  rewindTo,
   canFork,
   turnIds,
   onRetry,
@@ -206,7 +212,7 @@ function TurnView({
   gap: GroupGap | undefined;
   canReplyAsync: boolean;
   actions: boolean;
-  canRewind: boolean;
+  rewindTo: number | undefined;
   canFork: boolean;
   turnIds: readonly string[] | undefined;
   onRetry?: (() => void) | undefined;
@@ -249,7 +255,7 @@ function TurnView({
             {turn.from.kind === "letter" ? (
               <Letter turn={turn} anchor={`letter:${turn.key ?? index}`} />
             ) : (
-              <YourMessage session={session} index={index} turn={turn} actions={actions} canRewind={canRewind} canFork={canFork} turnIds={turnIds} />
+              <YourMessage session={session} index={index} turn={turn} actions={actions} rewindTo={rewindTo} canFork={canFork} turnIds={turnIds} />
             )}
           </div>
         )

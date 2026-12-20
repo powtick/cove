@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import { runDetached } from "../../../shared/detached";
 import { confirmForkOnHub, confirmRewindOnHub, previewForkOnHub, previewRewindOnHub } from "../data/actions";
+import { commandLine } from "../data/command-line";
 import { live } from "../data/live";
 import { outgoingTranscript, useOutgoing } from "../data/outbox";
 import { useSessionLaunch, useSummaryError, type useTimeline } from "../data/page";
+import type { ForkPreview, RewindPreview } from "../data/session-actions";
 import { unscoped } from "../data/view";
 import {
   asSent,
@@ -31,21 +33,8 @@ import { type Picked, putBack } from "./drafts";
  * and forks, and the preview a rewind or a fork shows before it is confirmed.
  */
 
-/** Hub-provided preview payload for two-step rewind / fork. */
-export interface HubHistoryPreview {
-  readonly token: string;
-  readonly turns?: readonly string[];
-  readonly files?: readonly ("restore" | "keep")[] | "shared" | "copied" | "unknown";
-  readonly returnsText?: string;
-}
-
-/** A rewind or a fork waiting for its confirmation: the conversation marks the turns after `turn`. */
-export interface Preview {
-  id: string;
-  turn: number;
-  kind: "rewind" | "fork";
-  hub?: HubHistoryPreview;
-}
+/** The divider stays below `turn`. A rewind starts at `to`, the next confirmed prompt. */
+export type Preview = { id: string; turn: number } & ({ kind: "rewind"; to: number; hub?: RewindPreview } | { kind: "fork"; hub?: ForkPreview });
 
 interface ExtrasState {
   sent: Record<string, Turn[]>;
@@ -87,7 +76,7 @@ interface ExtrasState {
   send(session: Session, text: string, attachments: Picked[], how?: "send" | "steer"): void;
   showPreview(preview: Preview | null): void;
   /** Starts a rewind or fork preview; on a hub session, calls the hub preview step first. */
-  beginPreview(id: string, turn: number, kind: "rewind" | "fork", turnIds?: readonly string[]): void;
+  beginPreview(preview: Preview, turnIds?: readonly string[]): void;
   /** `files`: a rewind's choice about the files (agents that cannot restore them always keep them). */
   confirm(files?: "restore" | "keep"): void;
 }
@@ -97,49 +86,41 @@ const fresh = () => ({ sent: {}, rewound: {}, forks: {}, goals: {}, firsts: {}, 
 const query = new URLSearchParams(location.search);
 const asked = query.get("interrupt");
 
-/** What was written in the box: one of the agent's own commands (/goal with its text, /compact, /clear), or a plain message. */
-function commandOf(trimmed: string): { command: NonNullable<Turn["command"]> | null; text: string } {
-  const goal = /^\/goal(?:\s+([\s\S]*))?$/.exec(trimmed);
-  if (goal) return { command: "goal", text: (goal[1] ?? "").trim() };
-  if (trimmed === "/compact") return { command: "compact", text: trimmed };
-  if (trimmed === "/clear") return { command: "clear", text: trimmed };
-  return { command: null, text: trimmed };
-}
-
-function startHubPreview(id: string, turn: number, kind: "rewind" | "fork", turnIds: readonly string[], setPreview: (preview: Preview) => void): void {
-  if (kind === "rewind") {
-    const toTurn = turnIds.slice(turn + 1).find(Boolean);
+function startHubPreview(preview: Preview, turnIds: readonly string[], setPreview: (preview: Preview) => void): void {
+  if (preview.kind === "rewind") {
+    const toTurn = turnIds[preview.to];
     if (!toTurn) return;
     runDetached(
       "session.rewind_preview",
-      previewRewindOnHub(id, toTurn).then((res) => {
+      previewRewindOnHub(preview.id, toTurn).then((res) => {
         if (!res) return;
-        setPreview({ id, turn, kind, hub: { token: res.token, turns: res.turns, files: res.files, ...(res.returns_text ? { returnsText: res.returns_text } : {}) } });
+        setPreview({ ...preview, hub: res });
       }),
     );
     return;
   }
-  const atTurn = turnIds[turn];
+  const atTurn = turnIds[preview.turn];
   if (!atTurn) return;
   runDetached(
     "session.fork_preview",
-    previewForkOnHub(id, atTurn).then((res) => {
-      if (res) setPreview({ id, turn, kind, hub: { token: res.token, files: res.files } });
+    previewForkOnHub(preview.id, atTurn).then((res) => {
+      if (res) setPreview({ ...preview, hub: res });
     }),
   );
 }
 
-function runHubConfirm(p: Preview & { hub: HubHistoryPreview }, files: "restore" | "keep" | undefined): void {
+function runHubConfirm(p: Preview, files: "restore" | "keep" | undefined): void {
+  if (!p.hub) return;
   if (p.kind === "rewind") {
     runDetached(
       "session.rewind",
-      confirmRewindOnHub(p.id, p.hub.token, files ?? "keep").then((ok) => {
-        if (ok && p.hub.returnsText) putBack(p.id, p.hub.returnsText);
+      confirmRewindOnHub(p.id, p.hub, files ?? "keep").then((ok) => {
+        if (ok && p.hub?.returns_text) putBack(p.id, p.hub.returns_text);
       }),
     );
     return;
   }
-  runDetached("session.fork", confirmForkOnHub(p.id, p.hub.token));
+  runDetached("session.fork", confirmForkOnHub(p.id, p.hub));
 }
 
 /** Why a message to a machine out of reach did not get through (states.md §1): the device off, a version this App or the hub cannot use. */
@@ -156,7 +137,7 @@ function unsentCode(p: Problem): string {
  */
 function sending(session: Session, text: string, attachments: Picked[]): { turn: Turn; goes: "now" | "waits" | "refused"; snap: Snapshot } {
   const main = useStore.getState();
-  const { command, text: line } = commandOf(text.trim());
+  const { command, text: line } = commandLine(text.trim());
   const problem = problemOf(main.snap, session.machine);
   const goes = problem === null ? "now" : problem.kind === "unreachable" ? "waits" : "refused";
   const rejected = goes === "now" && commandsOf(main.lang).some((c) => c.interactive && c.name === text.trim().split(/\s+/, 1)[0]);
@@ -236,28 +217,29 @@ export const useExtras = create<ExtrasState>()((set, get) => ({
     for (const _ of waiting) main.send(session.id);
   },
   showPreview: (preview) => set({ preview }),
-  beginPreview: (id, turn, kind, turnIds) => {
-    if (live && unscoped(id) && turnIds) startHubPreview(id, turn, kind, turnIds, (preview) => set({ preview }));
-    else set({ preview: { id, turn, kind } });
+  beginPreview: (preview, turnIds) => {
+    if (live && unscoped(preview.id) && turnIds) startHubPreview(preview, turnIds, (result) => set({ preview: result }));
+    else set({ preview });
   },
   confirm: (files) => {
     const p = get().preview;
     if (!p) return;
     if (live && unscoped(p.id) && p.hub) {
       set({ preview: null });
-      return runHubConfirm({ ...p, hub: p.hub }, files);
+      return runHubConfirm(p, files);
     }
     const main = useStore.getState();
     const session = main.snap.sessions.find((x) => x.id === p.id);
     if (!session) return set({ preview: null });
     const view = transcriptView(session, main.lang);
-    const at = view.turns[p.turn]?.from.at ?? main.snap.now;
+    const kept = p.kind === "rewind" ? p.to - 1 : p.turn;
+    const at = view.turns[kept]?.from.at ?? main.snap.now;
     main.history(p.kind, p.id, p.turn, p.kind === "rewind" ? files : undefined);
     if (p.kind === "rewind") {
       // Later turns are gone, with what they changed; the session is idle at the kept turn.
       const snap = markSeen(setPhase(main.snap, p.id, "stopped"), p.id);
       useStore.setState({ snap });
-      set((s) => rewoundTo(s, session, main.lang, p.turn, at));
+      set((s) => rewoundTo(s, session, main.lang, kept, at));
       return;
     }
     // A fork: a new session at the same place with the turns up to here; this one stays as it is.
