@@ -118,7 +118,7 @@ export function identifiers(config: Settings, signing: boolean) {
   if (!prefix && (signing || team)) throw new Error(`Set COVE_BUNDLE_ID_PREFIX in ${configLocation} when DEVELOPMENT_TEAM is set.`);
   if (prefix && !AppleBundleIdSchema.safeParse(prefix).success) throw new Error(`Expected a reverse DNS COVE_BUNDLE_ID_PREFIX in ${configLocation}, e.g. org.example.`);
   const ios = `${prefix || "local"}.cove`;
-  return { ios, desktop: `${ios}.desktop` };
+  return { ios, desktop: `${ios}.desktop`, cli: `${ios}.cli` };
 }
 
 const KEY_ID = /^[A-Z0-9]{10,}$/;

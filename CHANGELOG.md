@@ -15,6 +15,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - Plain terminals appear alongside conversations on desktop, iPhone and iPad, including in search and the archive. Open them from the session list. While an agent runs in a shell, its row takes the shell’s place.
 - Turn actions now appear in the order Copy, Fork, Rewind on desktop, iPhone and iPad. Fork stays in place when Rewind is unavailable.
 
+### Fixed
+
+- Mac releases of `cove` now use a stable signing identity so Files and Folders permissions can carry over between signed upgrades. macOS may ask once more when you first upgrade.
+
 ## [0.1.14] - 2026-12-20
 
 ### Fixed

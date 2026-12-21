@@ -31,7 +31,7 @@ const job = z.object({
 const { jobs, on } = z
   .object({
     on: z.strictObject({ workflow_dispatch: z.object({ inputs: z.record(z.string(), z.unknown()) }) }),
-    jobs: z.strictObject({ verify: job, backend: job, mac: job, ios: job, testflight: job, publish: job }),
+    jobs: z.strictObject({ verify: job, backend: job, image: job, mac: job, ios: job, testflight: job, publish: job }),
   })
   .parse(Bun.YAML.parse(readFileSync(join(root, ".github/workflows/release.yml"), "utf8")));
 const ci = z.object({ jobs: z.object({ changes: job.pick({ steps: true }) }) }).parse(Bun.YAML.parse(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8")));
@@ -177,7 +177,7 @@ test("only the owner can dispatch a release and only the final job can write", (
   }
 });
 
-test.each(["mac", "ios", "testflight"] as const)("%s selects Xcode 27.2 before any build or signing step and rejects a missing or different Xcode", (key) => {
+test.each(["backend", "mac", "ios", "testflight"] as const)("%s selects Xcode 27.2 before any build or signing step and rejects a missing or different Xcode", (key) => {
   const developer = "/Applications/Xcode_27.2.app/Contents/Developer";
   const file = join(dir, "env");
   const versionCheck = "xcodebuild -version";
@@ -206,6 +206,26 @@ printf 'Xcode %s\\nBuild version 27B52\\n' "$VERSION"
   expect(readFileSync(file, "utf8")).toBe(`DEVELOPER_DIR=${developer}\n`);
 });
 
+test("backend signing runs even without the Mac app, using only the Developer ID export and cleaning up before staging", () => {
+  const { steps } = jobs.backend;
+  const signing = steps.findIndex((step) => step.run?.endsWith("signing.ts backend"));
+  const build = steps.findIndex((step) => step.run?.includes("backend:dist"));
+  const cleanup = steps.findIndex((step) => step.run?.endsWith("signing.ts cleanup"));
+  expect(signing).toBeGreaterThan(-1);
+  expect(steps[signing]?.if).toBeUndefined();
+  expect(steps[signing]?.id).toBe("signing");
+  expect(steps[signing]?.env).toEqual({ COVE_MAC_P12_BASE64: `\${{ secrets.COVE_MAC_P12_BASE64 }}`, COVE_MAC_P12_PASSWORD: `\${{ secrets.COVE_MAC_P12_PASSWORD }}` });
+  expect(build).toBeGreaterThan(signing);
+  expect(steps[build]?.env).toMatchObject({
+    CSC_KEYCHAIN: `\${{ steps.signing.outputs.keychain_path }}`,
+    DEVELOPMENT_TEAM: `\${{ vars.DEVELOPMENT_TEAM }}`,
+    COVE_BUNDLE_ID_PREFIX: `\${{ vars.COVE_BUNDLE_ID_PREFIX }}`,
+  });
+  expect(cleanup).toBeGreaterThan(build);
+  expect(steps[cleanup]?.if).toBe("always() && steps.signing.outcome != 'skipped'");
+  expect(cleanup).toBeLessThan(steps.findIndex((step) => step.run?.includes("stage.ts seal backend")));
+});
+
 test("Mac packaging uses the imported keychain and always cleans up after an attempted import", () => {
   const { steps } = jobs.mac;
   const signing = steps.find((step) => step.run?.endsWith("signing.ts mac"));
@@ -221,14 +241,17 @@ test("all builds require a green main push, every selected build must succeed be
   expect(run("verify", "ci.yml", { RESULT: "failure" })).not.toBe(0);
   expect(run("verify", "ci.yml", { CI_SHA: "other" })).not.toBe(0);
   for (const build of [jobs.backend, jobs.mac, jobs.ios]) expect(build.needs).toBe("verify");
+  expect(jobs.backend.if).toBe("github.triggering_actor == github.repository_owner");
+  expect(jobs.image.needs).toEqual(["verify", "backend"]);
+  expect(jobs.image.steps.find((step) => step.with?.["artifact-ids"])?.with?.["artifact-ids"]).toBe(`\${{ needs.backend.outputs.artifact }}`);
   expect(jobs.mac.if).toBe("github.triggering_actor == github.repository_owner && inputs.mac");
   for (const [job, required] of [
     [jobs.testflight, "ios"],
     [jobs.publish, "testflight"],
   ] as const) {
-    expect(job.needs).toEqual(["verify", "backend", "mac", required]);
+    expect(job.needs).toEqual(["verify", "backend", "image", "mac", required]);
     expect(job.if).toBe(
-      "github.triggering_actor == github.repository_owner && !cancelled() && needs.verify.result == 'success' && needs.backend.result == 'success' && " +
+      "github.triggering_actor == github.repository_owner && !cancelled() && needs.verify.result == 'success' && needs.backend.result == 'success' && needs.image.result == 'success' && " +
         `needs.${required}.result == 'success' && (!inputs.mac || needs.mac.result == 'success')`,
     );
   }
@@ -241,15 +264,16 @@ test("publishing downloads and opens the Mac artifact only when requested", () =
   const downloads = jobs.publish.steps.filter((step) => step.uses?.startsWith("actions/download-artifact@"));
   expect(downloads.map((step) => [step.if, step.with?.["artifact-ids"]])).toEqual([
     [undefined, `\${{ needs.backend.outputs.artifact }}`],
+    [undefined, `\${{ needs.image.outputs.artifact }}`],
     ["inputs.mac", `\${{ needs.mac.outputs.artifact }}`],
   ]);
   writeFileSync(join(dir, "bun"), '#!/bin/sh\nprintf "%s\\n" "$*" >> "$HOME/calls"\n');
   const calls = join(dir, "calls");
   expect(run("publish", "stage.ts open", { INCLUDE_MAC: "false" })).toBe(0);
-  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\n");
+  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\nscripts/release/stage.ts open image\n");
   rmSync(calls);
   expect(run("publish", "stage.ts open")).toBe(0);
-  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\nscripts/release/stage.ts open mac\n");
+  expect(readFileSync(calls, "utf8")).toBe("scripts/release/stage.ts open backend\nscripts/release/stage.ts open image\nscripts/release/stage.ts open mac\n");
 });
 
 function backendAssets() {
@@ -263,12 +287,13 @@ test("the hub image build verifies the notices before including them in the Dock
   const bundled = join(dir, "bundled");
   writeFileSync(join(dir, "docker"), `#!/bin/bash\nif [[ $2 == build ]]; then cp "\${!#}/${NOTICES}" "$HOME/bundled"; fi\n`, { mode: 0o700 });
   writeFileSync(join(dir, "skopeo"), `#!/bin/sh\necho '{"manifests":[{"platform":{"os":"linux","architecture":"amd64"}},{"platform":{"os":"linux","architecture":"arm64"}}]}'\n`, { mode: 0o700 });
-  expect(run("backend", "docker buildx")).toBe(0);
+  expect(run("image", "docker buildx")).toBe(0);
   expect(readFileSync(bundled)).toEqual(readFileSync(join(root, NOTICES)));
   rmSync(bundled);
   rmSync(join(dir, "context"), { recursive: true });
+  rmSync(join(dir, "image"), { recursive: true });
   writeFileSync(join(assets, NOTICES), "corrupt");
-  expect(run("backend", "docker buildx")).not.toBe(0);
+  expect(run("image", "docker buildx")).not.toBe(0);
   expect(existsSync(bundled)).toBe(false);
 });
 

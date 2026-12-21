@@ -1,11 +1,12 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONNECT_LINK_SCHEME } from "@cove/backend/ops";
 import { desktopAsset } from "@cove/backend/release";
 import { z } from "zod";
 import { appBuild } from "./app-version.js";
 import { publishDesktop, verifyAppNotices, withBuildDirectory } from "./artifacts.js";
-import { APP_NAME, apiKey, entrypoint, icon, identifiers, issuerHelp, loadConfig, MIN_MACOS, NOTICES, releaseConfigPath, root, run, type Settings, writePlist } from "./common.js";
+import { APP_NAME, apiKey, entrypoint, icon, identifiers, issuerHelp, loadConfig, MIN_MACOS, NOTICES, root, run, type Settings, writePlist } from "./common.js";
+import { signingIdentity } from "./signing.js";
 
 const desktop = join(root, "desktop");
 const localWarning = "Ad-hoc signed, local testing only. No notarization.";
@@ -28,29 +29,6 @@ export function readDesktopPackage(text: string) {
 export function checkNotarization(text: string): void {
   const { status, id } = parseJson(text, notarization, "Unexpected notarytool output. Check xcrun notarytool log.");
   if (status !== "Accepted") throw new Error(`Notarization ${status} (submission ${id}). Check xcrun notarytool log.`);
-}
-
-export function developerId(identities: string, team: string, selected?: string): string {
-  const matches = new Set<string>();
-  for (const [, hash, name] of identities.matchAll(/([A-F0-9]{40}) "(Developer ID Application: [^"]+)"/g)) {
-    if (hash && name?.endsWith(` (${team})`) && (!selected || selected === name || selected === hash)) matches.add(hash);
-  }
-  const [identity] = matches;
-  if (!identity && Bun.env.GITHUB_ACTIONS === "true") throw new Error("Developer ID Application missing for the configured team in the temporary keychain. Check DEVELOPMENT_TEAM and the .p12.");
-  if (!identity) throw new Error("Developer ID Application missing for the configured team. Check COVE_DEVELOPER_ID and import a certificate with its private key, or use --local.");
-  if (matches.size !== 1) {
-    if (Bun.env.GITHUB_ACTIONS === "true") throw new Error("Multiple Developer ID Application identities. Export a single signing identity for the release environment.");
-    throw new Error(`Multiple Developer ID Application identities. Set COVE_DEVELOPER_ID in ${releaseConfigPath()} to the certificate SHA-1 from security find-identity -v -p codesigning.`);
-  }
-  return identity;
-}
-
-function signingIdentity(settings: Settings, keychain?: string) {
-  if (Bun.env.GITHUB_ACTIONS === "true" && (!keychain || !existsSync(keychain))) throw new Error("Missing temporary signing keychain. Check the signing step output.");
-  const args = ["find-identity", "-v", "-p", "codesigning"];
-  if (keychain) args.push(keychain);
-  const identities = run("security", args, { capture: true });
-  return developerId(identities, settings.DEVELOPMENT_TEAM!, settings.COVE_DEVELOPER_ID);
 }
 
 function makeIcon(dir: string): string {

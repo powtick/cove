@@ -5,7 +5,30 @@ import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { assertOutsideRepository, entrypoint, maskCredential } from "./common.js";
+import { assertOutsideRepository, entrypoint, maskCredential, releaseConfigPath, run, type Settings } from "./common.js";
+
+export function developerId(identities: string, team: string, selected?: string): string {
+  const matches = new Set<string>();
+  for (const [, hash, name] of identities.matchAll(/([A-F0-9]{40}) "(Developer ID Application: [^"]+)"/g)) {
+    if (hash && name?.endsWith(` (${team})`) && (!selected || selected === name || selected === hash)) matches.add(hash);
+  }
+  const [identity] = matches;
+  if (!identity && Bun.env.GITHUB_ACTIONS === "true") throw new Error("Developer ID Application missing for the configured team in the temporary keychain. Check DEVELOPMENT_TEAM and the .p12.");
+  if (!identity) throw new Error("Developer ID Application missing for the configured team. Check COVE_DEVELOPER_ID and import a certificate with its private key.");
+  if (matches.size !== 1) {
+    if (Bun.env.GITHUB_ACTIONS === "true") throw new Error("Multiple Developer ID Application identities. Export a single signing identity for the release environment.");
+    throw new Error(`Multiple Developer ID Application identities. Set COVE_DEVELOPER_ID in ${releaseConfigPath()} to the certificate SHA-1 from security find-identity -v -p codesigning.`);
+  }
+  return identity;
+}
+
+export function signingIdentity(settings: Settings, keychain?: string) {
+  if (Bun.env.GITHUB_ACTIONS === "true" && (!keychain || !existsSync(keychain))) throw new Error("Missing temporary signing keychain. Check the signing step output.");
+  const args = ["find-identity", "-v", "-p", "codesigning"];
+  if (keychain) args.push(keychain);
+  const identities = run("security", args, { capture: true });
+  return developerId(identities, settings.DEVELOPMENT_TEAM!, settings.COVE_DEVELOPER_ID);
+}
 
 const SECURITY_LINE_LIMIT = 4096;
 
@@ -102,16 +125,20 @@ if (import.meta.main)
       }
       return;
     }
-    if (action !== "mac" && action !== "ios") throw new Error("Expected mac, ios or cleanup.");
-    if (!GITHUB_OUTPUT || !key) throw new Error("Missing Actions output file or COVE_ASC_PRIVATE_KEY.");
+    if (action !== "backend" && action !== "mac" && action !== "ios") throw new Error("Expected backend, mac, ios or cleanup.");
+    if (!GITHUB_OUTPUT) throw new Error("Missing Actions output file.");
     mkdirSync(dir, { mode: 0o700 });
-    const path = join(dir, "AuthKey.p8");
-    let output = `key_path=${path}\n`;
-    if (action === "mac") {
+    const outputs: string[] = [];
+    if (action !== "ios") {
       importIdentity(dir, keychain, snapshot);
-      output += `keychain_path=${keychain}\n`;
+      outputs.push(`keychain_path=${keychain}`);
     }
-    maskCredential(path);
-    writeFileSync(path, `${key.trim()}\n`, { flag: "wx", mode: 0o600 });
-    appendFileSync(GITHUB_OUTPUT, output);
+    if (action !== "backend") {
+      if (!key) throw new Error("Missing COVE_ASC_PRIVATE_KEY.");
+      const path = join(dir, "AuthKey.p8");
+      maskCredential(path);
+      writeFileSync(path, `${key.trim()}\n`, { flag: "wx", mode: 0o600 });
+      outputs.unshift(`key_path=${path}`);
+    }
+    appendFileSync(GITHUB_OUTPUT, `${outputs.join("\n")}\n`);
   });
