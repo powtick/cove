@@ -159,10 +159,12 @@ test.each([
   { type: "api-request-route", provider: "customEndpoint", credential: "token" },
   { type: "system", subtype: "agents_killed" },
   { type: "attachment", attachment: { type: "auto_mode" } },
+  { type: "attachment", attachment: { type: "compact_file_reference" } },
   { type: "attachment", attachment: { type: "read_truncation_notice" } },
   { type: "call-started" },
   { type: "declined-call" },
 ])("bookkeeping produces neither timeline events nor unknown-record diagnostics for %j", (line) => {
+  if (line.attachment) expect(ATTACHMENT_TYPES[line.attachment.type]).toBe("ignored");
   const decoder = terminalDecoder("2.1.353");
   // The first record publishes the session's actions.
   decoder.decode({ seq: 1, channel: "transcript", data: { text: JSON.stringify({ type: "mode", mode: "normal", sessionId: "s" }) } });

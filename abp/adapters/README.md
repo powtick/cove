@@ -19,7 +19,7 @@ A successful Claude Code `TodoWrite` replaces the entire task list. A later `Tas
 
 Claude Code reports `Session.context.window_tokens` when the main prompt’s hook gives its context window size and its recorded reply gives token usage. Either one can arrive first.
 
-When Claude Code compacts context while idle, the decoder keeps the compaction on the preceding turn and returns the session to idle without waiting for a `Stop` hook.
+When Claude Code compacts context while idle, the decoder keeps the compaction on the preceding turn and returns the session to idle without waiting for a `Stop` hook. The `compact_file_reference` attachments seen on 2.1.348 supply context to the model and produce no timeline items.
 
 Claude Code reports an API failure that stops the agent in [`Session.state.error`](../spec/protocol/sessions.md#the-state-model). A quota or credit limit has the name `usage_limit`. Other rate limits use `rate_limited`. The message preserves the agent's explanation, including any reset time it gives, even when the full text appears only during a retry.
 

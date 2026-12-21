@@ -81,6 +81,7 @@ export const ATTACHMENT_TYPES: Readonly<Record<string, Handling>> = {
   mcp_instructions_delta: "ignored",
   instructions: "ignored",
   file: "ignored",
+  compact_file_reference: "ignored",
   edited_text_file: "ignored",
   plan_mode: "ignored",
   plan_mode_exit: "ignored",
