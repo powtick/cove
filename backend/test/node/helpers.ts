@@ -1,8 +1,11 @@
 // Test doubles for fake clock, deterministic timer scheduler, in-memory Unix sockets, and in-memory WebSocket pairs.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { FileWorkLimiter } from "../../src/node/fs/limiter.js";
+import type { PathPolicy } from "../../src/node/fs/policy.js";
 import type { Clock, Scheduler, TimerHandle } from "../../src/platform/clock.js";
 import type { UnixLineConnection, UnixLineServer, UnixSocketTransport, WsConnection, WsDialer, WsDialOptions } from "../../src/platform/socket.js";
+import { noopLogger } from "../../src/shared/log.js";
 
 /** An executable path for hook installation and launch requests handled by the fake host. */
 export function createFixtureCove(dir: string): string {
@@ -103,6 +106,12 @@ export class FakeScheduler implements Scheduler {
   pendingCount(): number {
     return this.#tasks.filter((t) => !t.cancelled).length;
   }
+}
+
+export function createBrowseOptions(policy: PathPolicy) {
+  const clock = new FakeClock();
+  const scheduler = new FakeScheduler(clock);
+  return { policy, scheduler, work: new FileWorkLimiter(clock, scheduler, noopLogger) };
 }
 
 export async function flushMicrotasks(rounds = 8): Promise<void> {

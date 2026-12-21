@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { handleFsBrowse, PathPolicy } from "../../src/node/index.js";
 import { NodeBrowseResultSchema } from "../../src/ops/fs.js";
 import { windowsDrives } from "../../src/platform/windows-drives.js";
-import { FS_DRIVE_PROBE_TIMEOUT_MS } from "../../src/shared/constants.js";
-import { FakeClock, FakeScheduler, flushMicrotasks } from "./helpers.js";
+import { FS_DRIVE_PROBE_TIMEOUT_MS, FS_MAX_IN_FLIGHT } from "../../src/shared/constants.js";
+import { createBrowseOptions, FakeClock, FakeScheduler, flushMicrotasks } from "./helpers.js";
 
 test("drive probes run in parallel, omit missing, failed and stalled drives, and preserve letter order", async () => {
   const scheduler = new FakeScheduler(new FakeClock());
@@ -43,13 +43,18 @@ test("only the first Windows home page probes drives and the directory policy al
       const browse = policy.browseRules.bind(policy);
       const probes: string[] = [];
       const closed: string[] = [];
+      let active = 0;
+      let peak = 0;
       spyOn(policy, "browseRules").mockImplementation(async (...args) => {
         const rules = await browse(...args);
         const open = rules.openChild;
         // Map letters to local directories so the real policy verifies both allowed and denied paths.
         rules.openChild = async (path) => {
           probes.push(path);
+          active++;
+          peak = Math.max(peak, active);
           const drive = await open(path === "C:\\" ? homeDir : denied);
+          active--;
           if (drive.ok) {
             const close = drive.handle.close.bind(drive.handle);
             spyOn(drive.handle, "close").mockImplementation(async () => {
@@ -63,7 +68,7 @@ test("only the first Windows home page probes drives and the directory policy al
         return rules;
       });
       const params = { device: "dev" };
-      const options = { policy, scheduler: new FakeScheduler(new FakeClock()) };
+      const options = createBrowseOptions(policy);
       const page = await handleFsBrowse(params, options);
       if (!page.ok) throw new Error(page.error.name);
       const result = NodeBrowseResultSchema.parse(page.result);
@@ -71,6 +76,7 @@ test("only the first Windows home page probes drives and the directory policy al
         expect(result.drives).toEqual([{ path: "C:\\", real_path: await realpath(homeDir) }]);
         expect(closed).toEqual(["C:\\"]);
         expect(probes).toHaveLength(26);
+        expect(peak).toBe(FS_MAX_IN_FLIGHT);
       } else {
         expect(result).not.toHaveProperty("drives");
         expect(probes).toHaveLength(0);
@@ -82,6 +88,7 @@ test("only the first Windows home page probes drives and the directory policy al
         expect(other.result).not.toHaveProperty("drives");
       }
       expect(probes).toHaveLength(0);
+      expect(options.scheduler.pendingCount()).toBe(0);
     }
   } finally {
     await rm(homeDir, { recursive: true, force: true });

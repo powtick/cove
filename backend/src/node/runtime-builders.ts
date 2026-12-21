@@ -3,7 +3,7 @@ import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentDefinition } from "@agent-bridge/adapter";
 import { type AgentFs, Bridge, BridgeEngine, ShippedStore } from "@agent-bridge/bridge";
-import type { Host, JsonValue } from "@agent-bridge/protocol";
+import type { Host } from "@agent-bridge/protocol";
 
 import { readAgentConfig } from "../platform/agent-config.js";
 import type { Clock, Scheduler } from "../platform/clock.js";
@@ -24,8 +24,7 @@ import { AGENT_CATALOG, type AgentDescriptor } from "./agents/catalog.js";
 import { AgentProber } from "./agents/prober.js";
 import { AgentSetupManager } from "./agents/setup.js";
 import type { NodeFsPlatform } from "./fs/policy-rules.js";
-import { ControlLink, type OpCallOutcome } from "./hub-link/control.js";
-import type { NodeOpName } from "./hub-link/control-machine.js";
+import { ControlLink, type OpCallHandler } from "./hub-link/control.js";
 import type { LinkManager } from "./hub-link/links.js";
 import { FileOutbox, type FileOutboxFs } from "./hub-link/outbox.js";
 import type { ReconcileMode } from "./integrations/plan.js";
@@ -382,7 +381,7 @@ export function buildControlLink(deps: {
   readonly worktrees: WorktreeScanner;
   readonly outbox: FileOutbox;
   readonly refs: LateRefs;
-  readonly onOpCall: (op: NodeOpName, params: JsonValue) => Promise<OpCallOutcome>;
+  readonly onOpCall: OpCallHandler;
   readonly onDisconnected: () => void;
   readonly log: Logger;
 }): ControlLink {
@@ -395,7 +394,7 @@ export function buildControlLink(deps: {
     ledger: deps.ledger,
     readFacts,
     readNetworkHosts: deps.options.readNetworkHosts ?? (() => networkHosts(deps.runner)),
-    onOpCall: (op, params) => deps.onOpCall(op, params),
+    onOpCall: deps.onOpCall,
     callbacks: {
       onDisconnected: deps.onDisconnected,
       onConnected: (welcome) => {
@@ -431,7 +430,7 @@ export function buildControlLink(deps: {
 }
 
 export function fileReconciler(options: NodeRuntimeOptions, refs: LateRefs, log: Logger): (mode: ReconcileMode) => Promise<AgentFileStatus[]> {
-  return async (mode: ReconcileMode) => {
+  const reconcile = async (mode: ReconcileMode) => {
     const platform = options.platform ?? process.platform;
     const files = await reconcileAgentFiles(
       {
@@ -450,5 +449,12 @@ export function fileReconciler(options: NodeRuntimeOptions, refs: LateRefs, log:
     refs.agentFiles = files;
     refs.control?.sendAgentFiles(files);
     return files;
+  };
+  // Startup and doctor requests can target the same hook files. Preserve the order of checks and repairs.
+  let previous: Promise<unknown> = Promise.resolve();
+  return (mode) => {
+    const next = previous.then(() => reconcile(mode));
+    previous = next.catch(() => undefined);
+    return next;
   };
 }

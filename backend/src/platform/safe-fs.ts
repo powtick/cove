@@ -101,7 +101,7 @@ export async function publishNewFileExclusive(tmpPath: string, targetPath: strin
 }
 
 /** Read from the verified descriptor, not the pathname, and never buffer the whole file. */
-export async function* blobChunks(handle: FileHandle, size: number): AsyncIterable<Uint8Array> {
+export async function* blobChunks(handle: FileHandle, size: number): AsyncGenerator<Uint8Array, void> {
   for (let offset = 0; offset < size; ) {
     const bytes = await readSliceFromHandle(handle, offset, Math.min(size - offset, FS_DOWNLOAD_CHUNK_BYTES));
     if (bytes.length === 0) throw new Error("file became shorter during transfer");

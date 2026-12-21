@@ -464,7 +464,8 @@ export class ControlLink {
 
     if (requestId !== undefined) {
       if (outcome.ok) await this.#ledger.recordDone(requestId, op, outcome.result, outcome.memo);
-      else await this.#ledger.recordFailed(requestId, op, outcome.error);
+      // Admission refusals have no side effects. The hub retries them with the original request id.
+      else if (outcome.error.name !== "rate_limited") await this.#ledger.recordFailed(requestId, op, outcome.error);
     }
     this.#sendOpCallResult(id, outcome);
   }

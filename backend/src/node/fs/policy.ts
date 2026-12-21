@@ -131,6 +131,10 @@ export class PathPolicy {
     this.#onBeforeOpen = options.onBeforeOpen;
   }
 
+  get homeDir(): string {
+    return this.#homeDir;
+  }
+
   async canonicalHomeDir(): Promise<string> {
     return resolveCanonicalPath(this.#homeDir, 0, this.#platform);
   }
@@ -143,7 +147,9 @@ export class PathPolicy {
       ...this.#extraDeniedPaths,
       ...deniedRelativePathsFor(this.#platform).map((rel) => join(canonicalHome, rel)),
     ];
-    const resolved = await Promise.all(rawRoots.map((root) => resolveCanonicalPath(root, 0, this.#platform)));
+    // Each admitted request issues at most one pool operation at a time, including symlink targets.
+    const resolved: string[] = [];
+    for (const root of rawRoots) resolved.push(await resolveCanonicalPath(root, 0, this.#platform));
     return [...new Set([...rawRoots.map((path) => normalizeFsPath(path, this.#platform)), ...resolved])];
   }
 
@@ -187,7 +193,8 @@ export class PathPolicy {
     if (!isAbsolute(rawPath)) {
       return { ok: false, error: "invalid_params", message: `path must be absolute: ${rawPath}` };
     }
-    const [canonicalHome, realPath] = await Promise.all([this.canonicalHomeDir(), resolveCanonicalPath(rawPath, 0, this.#platform)]);
+    const canonicalHome = await this.canonicalHomeDir();
+    const realPath = await resolveCanonicalPath(rawPath, 0, this.#platform);
     return this.#checkRead(realPath, canonicalHome, await this.#deniedRoots(canonicalHome));
   }
 
@@ -327,19 +334,17 @@ export class PathPolicy {
 
   /** Re-verifies that `realPath` still resolves to the exact `(dev, ino)` identity and remains outside denied roots. */
   async verifyPathIdentity(realPath: string, expected: FileIdentity): Promise<boolean> {
-    const [canonicalHome, matches] = await Promise.all([this.canonicalHomeDir(), matchesPathIdentity(realPath, expected, this.#platform)]);
-    if (!matches) return false;
+    const canonicalHome = await this.canonicalHomeDir();
+    if (!(await matchesPathIdentity(realPath, expected, this.#platform))) return false;
     const denied = await this.#deniedRoots(canonicalHome);
     return !isDeniedCanonicalPath(realPath, denied);
   }
 }
 
 async function matchesPathIdentity(realPath: string, expected: FileIdentity, platform: NodeFsPlatform): Promise<boolean> {
-  const [currentReal, ls] = await Promise.all([
-    realpath(realPath)
-      .then((path) => normalizeFsPath(path, platform))
-      .catch(() => undefined),
-    lstat(realPath).catch(() => undefined),
-  ]);
+  const currentReal = await realpath(realPath)
+    .then((path) => normalizeFsPath(path, platform))
+    .catch(() => undefined);
+  const ls = await lstat(realPath).catch(() => undefined);
   return currentReal === realPath && ls !== undefined && !ls.isSymbolicLink() && sameFileIdentity(ls, expected);
 }

@@ -13,6 +13,7 @@ import type { AgentFileStatus } from "../shared/schemas/device.js";
 import type { AgentProber } from "./agents/prober.js";
 import type { AgentSetupManager } from "./agents/setup.js";
 import { CliSocketServer } from "./cli-socket/server.js";
+import { fileBusy } from "./fs/limiter.js";
 import type { FsOps } from "./fs/ops.js";
 import type { PathPolicy } from "./fs/policy.js";
 import { deliverSessionHook } from "./hooks/session.js";
@@ -159,7 +160,7 @@ export class NodeRuntime {
       transport: deps.transport,
       control: deps.control,
       sessionAgent: (id) => deps.launcher.liveAgent(id),
-      uploadFile: (path) => deps.attachments.upload(deps.pathPolicy, path),
+      uploadFile: (path) => deps.fsOps.work.run({ op: "attachment/upload", path }, () => deps.attachments.upload(deps.pathPolicy, path), fileBusy),
       resolveTerminalHook: async (hook) => {
         if (deps.identity.current?.credential === undefined || this.#retiring !== undefined) return;
         return deps.takeover.resolve(hook);
@@ -449,7 +450,8 @@ export class NodeRuntime {
     const trackedCwd = terminal.record.cwd ?? (terminal.record.workspace_id !== undefined ? this.repos.getById(terminal.record.workspace_id)?.path : undefined);
     try {
       if (trackedCwd !== undefined) {
-        const cwd = await this.worktrees.physicalPath(trackedCwd);
+        // Late host inventories can deliver several reattachments together. Keep the saved cwd if the queue is full.
+        const cwd = await this.fsOps.work.run({ op: "terminal/reattach", path: trackedCwd, session: terminal.session }, () => this.worktrees.physicalPath(trackedCwd), trackedCwd);
         this.launcher.trackSessionCwd(terminal.session, cwd, terminal.record.workspace_id, terminal.record.subdir, run);
       }
       if (terminal.record.foreground_pid !== undefined && terminal.alive) {

@@ -18,7 +18,7 @@ import type { NodeHttpClient } from "../../src/platform/http.js";
 import type { CommandResult, CommandRunner } from "../../src/platform/process.js";
 import type { WsConnection } from "../../src/platform/socket.js";
 import type { RawSystemSnapshot, SystemStatsReader } from "../../src/platform/system.js";
-import { createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, flushMicrotasks } from "./helpers.js";
+import { createBrowseOptions, createFakeWsPair, FakeClock, FakeScheduler, FakeUnixTransport, FakeWsDialer, flushMicrotasks } from "./helpers.js";
 import { type FakeProgram, FakeTerminalDaemon, FakeTerminalHost } from "./terminal-hosts/fake-host.js";
 
 const dirs: string[] = [];
@@ -70,9 +70,10 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
     symlinkSync(join(homeDir, ".ssh"), join(homeDir, "beta-dir", "link-to-ssh"));
 
     const policy = new PathPolicy({ homeDir, nodeDir, platform: "macos" });
+    const browse = createBrowseOptions(policy);
 
     // Default path starts at homeDir, paginates directories only, marks is_repo, and omits secret roots.
-    const page1 = await handleFsBrowse({ device: "dev-1", limit: 2 }, { policy });
+    const page1 = await handleFsBrowse({ device: "dev-1", limit: 2 }, browse);
     expect(page1.ok).toBe(true);
     if (!page1.ok) return;
     const r1 = NodeBrowseResultSchema.parse(page1.result);
@@ -81,7 +82,7 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
     expect(r1.next).toBeDefined();
     if (!r1.next) return;
 
-    const page2 = await handleFsBrowse({ device: "dev-1", after: r1.next, limit: 10 }, { policy });
+    const page2 = await handleFsBrowse({ device: "dev-1", after: r1.next, limit: 10 }, browse);
     expect(page2.ok).toBe(true);
     if (!page2.ok) return;
     const r2 = NodeBrowseResultSchema.parse(page2.result);
@@ -93,17 +94,17 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
     expect(r2.next).toBeUndefined();
 
     // Direct access to secret dir and symlink pointing to secret dir both return path_denied.
-    const sshRes = await handleFsBrowse({ device: "dev-1", path: join(homeDir, ".ssh") }, { policy });
+    const sshRes = await handleFsBrowse({ device: "dev-1", path: join(homeDir, ".ssh") }, browse);
     expect(sshRes).toMatchObject({ ok: false, error: { name: "path_denied" } });
 
-    const keychainRes = await handleFsBrowse({ device: "dev-1", path: join(homeDir, "Library", "Keychains") }, { policy });
+    const keychainRes = await handleFsBrowse({ device: "dev-1", path: join(homeDir, "Library", "Keychains") }, browse);
     expect(keychainRes).toMatchObject({ ok: false, error: { name: "path_denied" } });
 
-    const linkRes = await handleFsBrowse({ device: "dev-1", path: join(homeDir, "beta-dir", "link-to-ssh") }, { policy });
+    const linkRes = await handleFsBrowse({ device: "dev-1", path: join(homeDir, "beta-dir", "link-to-ssh") }, browse);
     expect(linkRes).toMatchObject({ ok: false, error: { name: "path_denied" } });
 
     // Missing directory returns not_found.
-    const missing = await handleFsBrowse({ device: "dev-1", path: join(homeDir, "does-not-exist") }, { policy });
+    const missing = await handleFsBrowse({ device: "dev-1", path: join(homeDir, "does-not-exist") }, browse);
     expect(missing).toMatchObject({ ok: false, error: { name: "not_found" } });
   });
 
@@ -116,6 +117,7 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
     writeFileSync(join(folder, "beta", ".git"), "gitdir: ../alpha/.git/worktrees/beta");
     const opened = mock((_path: string) => undefined);
     const policy = new PathPolicy({ homeDir, nodeDir: join(homeDir, "node"), onBeforeOpen: opened });
+    const browse = createBrowseOptions(policy);
     const homeReads = spyOn(policy, "canonicalHomeDir");
     const links: string[] = [];
     const browseRules = policy.browseRules.bind(policy);
@@ -129,7 +131,7 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
       return rules;
     });
     const params = { device: "dev-1", path: folder };
-    const one = await handleFsBrowse({ ...params, limit: 1 }, { policy });
+    const one = await handleFsBrowse({ ...params, limit: 1 }, browse);
     expect(one).toMatchObject({ ok: true, result: { items: [{ name: "alpha", is_repo: true }], next: "alpha" } });
     const perPage = homeReads.mock.calls.length;
     expect(perPage).toBeGreaterThan(0);
@@ -139,7 +141,7 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
     for (const name of aliases) symlinkSync(gitRoot, join(folder, name));
     homeReads.mockClear();
     opened.mockClear();
-    const page = await handleFsBrowse({ ...params, after: "alpha", limit: 20 }, { policy });
+    const page = await handleFsBrowse({ ...params, after: "alpha", limit: 20 }, browse);
     expect(page).toMatchObject({
       ok: true,
       result: {
@@ -155,6 +157,7 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
   test("browse looks past denied, dangling and non-directory links for the next visible row", async () => {
     const homeDir = makeTempDir("cove-browse-links-");
     const policy = new PathPolicy({ homeDir, nodeDir: join(homeDir, "node") });
+    const browse = createBrowseOptions(policy);
     const folder = join(homeDir, "projects");
     mkdirSync(join(homeDir, ".ssh"));
     mkdirSync(join(folder, "a"), { recursive: true });
@@ -165,10 +168,10 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
     const params = { device: "dev-1", path: folder, limit: 1 };
     const path = await realpath(folder);
     const first = { path, items: [{ name: "a", is_repo: false }] };
-    expect(await handleFsBrowse(params, { policy })).toEqual({ ok: true, result: first });
+    expect(await handleFsBrowse(params, browse)).toEqual({ ok: true, result: first });
     symlinkSync("a", join(folder, "e"));
-    expect(await handleFsBrowse(params, { policy })).toEqual({ ok: true, result: { ...first, next: "a" } });
-    expect(await handleFsBrowse({ ...params, after: "a" }, { policy })).toEqual({
+    expect(await handleFsBrowse(params, browse)).toEqual({ ok: true, result: { ...first, next: "a" } });
+    expect(await handleFsBrowse({ ...params, after: "a" }, browse)).toEqual({
       ok: true,
       result: { path, items: [{ name: "e", is_repo: false, real_path: join(path, "a") }] },
     });
@@ -187,9 +190,10 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
         if (path === realTarget) symlinkSync(realTarget, join(homeDir, ".ssh"));
       },
     });
+    const browse = createBrowseOptions(policy);
     const params = { device: "dev-1", path: folder };
-    expect(await handleFsBrowse(params, { policy })).toMatchObject({ ok: false, error: { name: "path_denied" } });
-    expect(await handleFsBrowse(params, { policy })).toMatchObject({ ok: true, result: { items: [] } });
+    expect(await handleFsBrowse(params, browse)).toMatchObject({ ok: false, error: { name: "path_denied" } });
+    expect(await handleFsBrowse(params, browse)).toMatchObject({ ok: true, result: { items: [] } });
   });
 
   test("browse rejects a parent replaced while probing a Git marker", async () => {
@@ -206,7 +210,8 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
         mkdirSync(folder);
       },
     });
-    expect(await handleFsBrowse({ device: "dev-1", path: folder }, { policy })).toMatchObject({ ok: false, error: { name: "path_denied" } });
+    const browse = createBrowseOptions(policy);
+    expect(await handleFsBrowse({ device: "dev-1", path: folder }, browse)).toMatchObject({ ok: false, error: { name: "path_denied" } });
   });
 
   test("keeps privacy-gated folders visible without opening them for Git badges", async () => {
@@ -223,10 +228,11 @@ describe("M7 PathPolicy, fs/browse, and repo/add", () => {
         opened.push(path);
       },
     });
-    const listing = await handleFsBrowse({ device: "dev-1" }, { policy });
+    const browse = createBrowseOptions(policy);
+    const listing = await handleFsBrowse({ device: "dev-1" }, browse);
     expect(listing).toMatchObject({ ok: true, result: { items: [{ name: "Desktop", is_repo: false }] } });
     expect(opened).not.toContain(await realpath(desktop));
-    expect(await handleFsBrowse({ device: "dev-1", path: desktop }, { policy })).toMatchObject({ ok: true, result: { items: [{ name: ".git" }, { name: "demo" }] } });
+    expect(await handleFsBrowse({ device: "dev-1", path: desktop }, browse)).toMatchObject({ ok: true, result: { items: [{ name: ".git" }, { name: "demo" }] } });
     expect(opened).toContain(await realpath(desktop));
   });
 

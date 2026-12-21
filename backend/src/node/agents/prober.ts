@@ -83,6 +83,7 @@ export class AgentProber {
   readonly #platform: NodeJS.Platform;
 
   #timer: TimerHandle | undefined;
+  #probing: Promise<DeviceAgent[]> | undefined;
   #lastAgents: DeviceAgent[] = [];
   #lastKey: string | undefined;
   #lastLifecycleKey: string | undefined;
@@ -125,7 +126,15 @@ export class AgentProber {
   }
 
   /** Probes every agent in the catalog and notifies `onChanged` / `onLifecycleChanged` only when state changed. */
-  async probeNow(): Promise<DeviceAgent[]> {
+  probeNow(): Promise<DeviceAgent[]> {
+    // The periodic check, a manual refresh and a launch can all ask for the same configuration files.
+    this.#probing ??= this.#probeAll().finally(() => {
+      this.#probing = undefined;
+    });
+    return this.#probing;
+  }
+
+  async #probeAll(): Promise<DeviceAgent[]> {
     const checkedAt = new Date(this.#clock.now()).toISOString();
     const results: DeviceAgent[] = [];
     for (const descriptor of this.#descriptors) {
