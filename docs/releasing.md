@@ -11,6 +11,9 @@ By default it ships the hub, node, Mac app and iOS app together.
 
 - The GitHub Release tagged `vX.Y.Z` includes the `cove-<platform>` binaries for `macos-arm64`, `macos-x64`,
   `linux-arm64`, `linux-x64` and `windows-x64` (node only, asset `cove-windows-x64` without an extension), each with a raw Ed25519 signature (`.sig`) and an OpenSSH signature (`.sshsig`).
+  Both macOS executables carry a timestamped Developer ID Application signature with identifier
+  `<prefix>.cove.cli`. The build verifies that signature and team before creating either release signature
+  or the manifest. Keep the identifier and team stable so macOS can recognize the tool after upgrades.
   It also includes `install-hub.sh`, `Dockerfile.hub` and `THIRD_PARTY_NOTICES.md`. The backend's `manifest.json`
   records the version and the size and SHA-256 of each of these files.
 - When included, the Mac app ships on the same GitHub Release as a notarized `Cove-X.Y.Z-arm64.dmg` with
@@ -91,11 +94,11 @@ The helper validates the configuration, team key and export password (using `ope
 | `COVE_ASC_ISSUER_ID` | Variable | Team key issuer UUID |
 | `COVE_ASC_GROUP_ID` | Optional variable | Existing internal TestFlight group ID |
 
-The Mac job saves the user keychain search list before creating a temporary keychain. It imports the identity there, puts that keychain first while keeping the existing entries, and checks that it contains exactly one valid code signing identity. The team check, electron-builder and DMG signing all use that keychain explicitly. Both signing jobs write the API key in a private directory. The final cleanup step always runs after signing setup, removes temporary credentials and restores the Mac job's original search list. A cleanup failure fails the job. Xcode signs the verified iOS archive at export with automatic provisioning and the team API key. This requires no stored iOS distribution certificate or provisioning profile.
+The backend and Mac app jobs each save the user keychain search list, import the identity into a temporary keychain, put it first in the list and check for exactly one valid signing identity. Both select the configured team and use the temporary keychain explicitly. Only the Mac app and TestFlight jobs write the API key in a private directory. Cleanup always runs after signing setup, removes temporary credentials and restores any saved search list. A cleanup failure fails the job. Xcode signs the verified iOS archive at export with automatic provisioning and the team API key. This requires no stored iOS distribution certificate or provisioning profile.
 
 ### Ship a version
 
-First move the `[Unreleased]` entries in [CHANGELOG.md](../CHANGELOG.md) under a heading for the new version, commit to `main` and push. Wait for push CI to succeed on the exact `main` commit. As repository owner, choose **Actions → release → Run workflow** on `main`, or use one of the following commands. Approve the checked commit when the `release` environment requests review. Expect separate approvals for the selected builds together, the TestFlight upload and publication.
+First move the `[Unreleased]` entries in [CHANGELOG.md](../CHANGELOG.md) under a heading for the new version, commit to `main` and push. Wait for push CI to succeed on the exact `main` commit. As repository owner, choose **Actions → release → Run workflow** on `main`, or use one of the following commands. Approve the checked commit when the `release` environment requests review. Expect separate approvals for the selected builds together, the Linux image build, the TestFlight upload and publication.
 
 ```sh
 gh workflow run release.yml --ref main
@@ -113,11 +116,11 @@ gh workflow run release.yml --ref main -f version=1.2.3
 gh workflow run release.yml --ref main -f mac=false
 ```
 
-This skips the `mac` job and omits the DMG, checksum, update ZIP and signature. The macOS hub and node binaries still ship. The notes link to the [source build instructions](../README.md#build-from-source) for Mac users. The next dispatch defaults to `mac=true` and includes the notarized DMG again. A selected Mac build that fails stops the release.
+This skips the `mac` job and omits the DMG, checksum, update ZIP and signature. The macOS hub and node binaries still require the Developer ID export and ship signed. The notes link to the [source build instructions](../README.md#build-from-source) for Mac users. The next dispatch defaults to `mac=true` and includes the notarized DMG again. A selected Mac build that fails stops the release.
 
 The workflow injects `X.Y.Z` into every build. For Actions run number `r` and attempt `a`, the app build number is `(1000 + floor(r / 100)).(r % 100).a`. For example, the second attempt of run 42 uses `1000.42.2`. A new attempt gets a distinct iOS build number. Reserve this range for this workflow. Keep its run counter intact. The scripts never commit versions or build numbers.
 
-Linux builds the five signed backend binaries and the two-architecture hub image. The `mac`, `ios` and `testflight` jobs run on GitHub's [arm64 `xcode-27` image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). Each selects Xcode 27.2 (Swift 6.4.2) with `DEVELOPER_DIR` and stops if that version is unavailable. Local iOS archives require Xcode 27 because Swift 6.3.3 in Xcode 26.6 crashes during archiving.
+The `backend` job compiles and signs the five backend binaries. The `image` job on Ubuntu authenticates the encrypted backend assets and verifies the Linux binary digests before building the two-architecture hub image. The `backend`, `mac`, `ios` and `testflight` jobs run on GitHub's [arm64 `xcode-27` image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md). Each selects Xcode 27.2 (Swift 6.4.2) with `DEVELOPER_DIR` and stops if that version is unavailable. Local iOS archives require Xcode 27 because Swift 6.3.3 in Xcode 26.6 crashes during archiving.
 
 The `ios` job archives and checks the iOS app and its notification extension. When selected, the `mac` job builds, signs, notarizes and staples the DMG in parallel. Only encrypted intermediate artifacts pass between jobs. After all selected builds succeed, Xcode uploads to internal TestFlight and the workflow waits for processing and verifies membership in the existing internal group. The final job checks the digests and tag, pushes the hub image and publishes the GitHub Release last.
 
@@ -156,6 +159,12 @@ key, or anything built with it, to import into or install on a hub or node that 
 a rehearsal binary would make it trust a key that is about to be deleted. Delete the directory when you are
 done.
 
+On macOS, both local modes use the [Apple configuration](#local-app-builds) to sign the Mac binaries
+when a team is configured. A missing or ambiguous identity for a configured team stops the build.
+Without a configured team or on other hosts the script warns and keeps Bun's signature. Those builds
+lack a stable Developer ID for folder permissions. The Ed25519 signatures still apply. If a rehearsal
+uses a temporary `XDG_CONFIG_HOME`, set `COVE_RELEASE_CONFIG` to the usual file to test Apple signing.
+
 Without GitHub, the same script builds signed bundles and can import them into a hub:
 
 ```sh
@@ -181,7 +190,7 @@ same public key by hand; after that it checks the public release source itself.
 Official app builds come from the workflow above. Builds that need no developer account are described in
 [deployment.md](architecture/deployment.md#building-the-apps); this section covers signing on your own Mac.
 
-`bun run desktop:dist`, `bun run ios:testflight` and `bun run ios:sim` read one configuration file outside
+`bun run backend:dist` on macOS, `bun run desktop:dist`, `bun run ios:testflight` and `bun run ios:sim` read one configuration file outside
 the repository, shared by every checkout: `~/.config/cove/release.xcconfig`,
 `$XDG_CONFIG_HOME/cove/release.xcconfig` when that is an absolute path, or the file named by
 `COVE_RELEASE_CONFIG`. A missing default file is fine for local builds; a file named by
@@ -192,7 +201,7 @@ into the file, arguments or logs.
 | Setting | Meaning |
 |---|---|
 | `DEVELOPMENT_TEAM` | Apple Developer team ID (Membership details) |
-| `COVE_BUNDLE_ID_PREFIX` | Your reverse-DNS prefix: iOS uses `<prefix>.cove`, macOS `<prefix>.cove.desktop`. Required with a team. Only when neither the team nor the prefix is set does the prefix default to `local` |
+| `COVE_BUNDLE_ID_PREFIX` | Your reverse-DNS prefix: iOS uses `<prefix>.cove`, the Mac app `<prefix>.cove.desktop` and the command-line tool `<prefix>.cove.cli`. Required with a team. Only when neither the team nor the prefix is set does the prefix default to `local` |
 | `COVE_DEVELOPER_ID` | Developer ID Application certificate (full name or SHA-1), only when the team has several; local only |
 | `COVE_NOTARY_PROFILE` | Keychain profile created with `xcrun notarytool store-credentials`; a local alternative to the API key for notarization |
 | `COVE_ASC_ISSUER_ID`, `COVE_ASC_KEY_PATH`, `COVE_ASC_KEY_ID` | App Store Connect team API key, used by both platforms. A single `AuthKey_<KeyID>.p8` in `~/.appstoreconnect/private_keys/` (mode 600) is found automatically |
@@ -239,11 +248,11 @@ ones never accept yours. A modified build you distribute to others needs its own
 | Environment secrets and variables | Set by `scripts/release/upload-app-secrets.ts`, except `COVE_RELEASE_SIGNING_KEY` | Mac signing, notarization, the iOS upload and encrypted transfers between jobs | See [the table above](#set-up-signing-once) |
 | `cove-hub` package visibility | GitHub Packages → `cove-hub` → Package settings | Anonymous installs must be able to pull the image | Public |
 | Links to the official repository | Every `powtick/cove` in README.md, SECURITY.md, CHANGELOG.md, THIRD_PARTY_NOTICES.md, docs and `.github/ISSUE_TEMPLATE/config.yml` (`git grep -n powtick`) | Install command, badges, release and clone links, the security link in the issue chooser | `https://github.com/your-account/cove` |
-| `DEVELOPMENT_TEAM` | `release.xcconfig` and the environment variable | Apple team that signs both apps | `ABCDE12345` |
-| `COVE_BUNDLE_ID_PREFIX` | `release.xcconfig` and the environment variable | iOS app `<prefix>.cove`, its extension `<prefix>.cove.NotificationService`, the keychain group `<team>.<prefix>.cove.push`, the link handler `<prefix>.cove.connect`, Mac app `<prefix>.cove.desktop` (`scripts/release/common.ts`, `apple/project.yml`) | `com.example`, giving `com.example.cove` |
+| `DEVELOPMENT_TEAM` | `release.xcconfig` and the environment variable | Apple team that signs both apps and the macOS binaries | `ABCDE12345` |
+| `COVE_BUNDLE_ID_PREFIX` | `release.xcconfig` and the environment variable | iOS app `<prefix>.cove`, its extension `<prefix>.cove.NotificationService`, the keychain group `<team>.<prefix>.cove.push`, the link handler `<prefix>.cove.connect`, Mac app `<prefix>.cove.desktop` and macOS binary `<prefix>.cove.cli` (`scripts/release/common.ts`, `apple/project.yml`) | `com.example`, giving `com.example.cove` |
 | `COVE_IOS_BUNDLE_ID` | Xcode build setting, default `local.cove` (`apple/project.yml`) | The scripts set it from the prefix; set it yourself only when you build and run from Xcode | `com.example.cove` |
 | App Store Connect | Your Apple account | The `<prefix>.cove` App ID with Push Notifications, the extension ID, the app record, one internal TestFlight group and a team API key (`COVE_ASC_*`) | Created once by hand |
-| Developer ID Application certificate | Your Apple account, exported as `.p12` | Signs the Mac app and DMG | Exactly one identity in the export |
+| Developer ID Application certificate | Your Apple account, exported as `.p12` | Signs the macOS binaries, Mac app and DMG | Exactly one identity in the export |
 | APNs key | Hub data directory, `apns/key.p8`, written by `cove hub apns import --file` | Lets your hub send push notifications | `AuthKey_KEYID12345.p8` |
 | APNs settings | Hub `config.json`, `apns` | `bundle_id` is the APNs topic (`backend/src/platform/apns.ts`) and must be your iOS bundle ID | `{"key_id":"KEYID12345","team_id":"ABCDE12345","bundle_id":"com.example.cove"}` |
 | App name | `APP_NAME` in `scripts/release/common.ts`; `apple/project.yml` (project, app target, `INFOPLIST_KEY_CFBundleDisplayName`); `apple/NotificationService/Info.plist`; `desktop/src/renderer/index.html`; the product name in `design/strings/` | Product and display name of both apps, the `.app` and DMG names | Your own name |

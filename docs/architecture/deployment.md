@@ -86,8 +86,8 @@ The backend is compiled with `bun build --compile` into one executable, `cove`, 
 ### macOS folder permissions
 
 - Documents, Desktop, Downloads and similar folders are protected by the system's privacy controls (TCC); an Ed25519-verified release does not replace folder authorization. See [Apple Platform Security](https://support.apple.com/en-tm/guide/security/secddd1d86a6/web).
-- Tested on macOS 27.2.1 (arm64) with Bun 1.4.5: an ad-hoc signed single file built with `bun build --compile`, started directly by `launchd` in the graphical user domain, could read and write a temporary file in Documents; after rebuilding and replacing it at the same path (a different code signature hash) it still could. No Documents prompt appeared either time and no explicit authorization was given, so this does not show whether an existing authorization survives upgrades.
-- Programs running in an hc terminal are authorized as Herdr Core (an app signed by the Herdr team), and prompts name it. First denial, replacement after an explicit grant, and the node → Herdr Core → agent process chain remain to be verified; signing and packaging are not decided by this sample ([roadmap.md](../roadmap.md#open-questions)).
+- Release builds of `cove` for both Mac architectures use Developer ID Application with the fixed identifier `<prefix>.cove.cli` and the configured Apple team. macOS can match the same designated requirement across upgrades. The first switch from an ad hoc build or a change of team or identifier can require a new grant. The installer and Update All preserve the signed bytes and do not add a quarantine attribute. These standalone tools ship without hardened runtime or notarization. The desktop app has its own signing and notarization process.
+- Programs in an hc terminal can prompt as Herdr Core, signed by the Herdr team. See the [open questions](../roadmap.md#open-questions) for the remaining checks on a Mac.
 
 ## Building the apps
 

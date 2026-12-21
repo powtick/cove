@@ -4,7 +4,8 @@ import { mkdirSync, mkdtempSync, rmdirSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { apiKey, identifiers, issuerHelp, loadConfig, parseConfig, releaseConfigPath } from "./common.js";
-import { checkNotarization, developerId, entitlements, notarizeAndZip, notaryAuth, outputPlan, parseMode, readDesktopPackage } from "./desktop.js";
+import { checkNotarization, entitlements, notarizeAndZip, notaryAuth, outputPlan, parseMode, readDesktopPackage } from "./desktop.js";
+import { developerId } from "./signing.js";
 
 const emptyHome = join(import.meta.dir, "missing-home");
 
@@ -99,7 +100,7 @@ test("both platforms use a single release configuration and cannot sign with a p
   expect(issuerHelp).toContain(location);
   expect(() => identifiers(empty, true)).toThrow(location);
   expect(() => identifiers({ DEVELOPMENT_TEAM: "TEST000001" }, true)).toThrow(location);
-  expect(identifiers(empty, false)).toEqual({ ios: "local.cove", desktop: "local.cove.desktop" });
+  expect(identifiers(empty, false)).toEqual({ ios: "local.cove", desktop: "local.cove.desktop", cli: "local.cove.cli" });
   expect(() => identifiers(empty, true)).toThrow("DEVELOPMENT_TEAM");
   expect(() => identifiers({ DEVELOPMENT_TEAM: "lowercase1", COVE_BUNDLE_ID_PREFIX: "org.example" }, true)).toThrow("DEVELOPMENT_TEAM");
   expect(identifiers({ COVE_BUNDLE_ID_PREFIX: "org.my-team" }, false).ios).toBe("org.my-team.cove");
@@ -112,7 +113,7 @@ test("both platforms use a single release configuration and cannot sign with a p
   COVE_NOTARY_PROFILE = file`,
     { COVE_NOTARY_PROFILE: "env" },
   );
-  expect(identifiers(config, true)).toEqual({ ios: "org.example.cove", desktop: "org.example.cove.desktop" });
+  expect(identifiers(config, true)).toEqual({ ios: "org.example.cove", desktop: "org.example.cove.desktop", cli: "org.example.cove.cli" });
   expect(config.COVE_ASC_KEY_PATH).toBe("~/directory with spaces/file.p8");
   expect(config.COVE_NOTARY_PROFILE).toBe("env");
 });

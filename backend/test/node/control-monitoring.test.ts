@@ -82,8 +82,9 @@ describe("node/hub-link/control + links", () => {
         os_version: "26.0",
         install: "direct",
       }),
-      onOpCall: async (_op, params) => {
+      onOpCall: async (op, params) => {
         opExecCount += 1;
+        if (op === "fs/write" && opExecCount === 2) return { ok: false, error: { name: "rate_limited", retryable: true } };
         return { ok: true, result: { echoed: params, count: opExecCount }, memo: { kept: opExecCount } };
       },
       callbacks: {
@@ -159,6 +160,17 @@ describe("node/hub-link/control + links", () => {
     // The memo stays in the ledger; the hub never sees it.
     expect(ledger.get("req-42")?.memo).toEqual({ kept: 1 });
     expect(sent.filter((text) => text.includes("memo"))).toEqual([]);
+
+    // A request that timed out before admission can actually retry with the same id.
+    const write = { type: "op_call", op: "fs/write", params: { session: "s1", path: "/file", content: "abc" }, request_id: "req-write" };
+    peer1?.server.sendText(JSON.stringify({ ...write, id: "op-3" }));
+    await control.idle();
+    expect(rx.at(-1)).toMatchObject({ ok: false, error: { name: "rate_limited", retryable: true } });
+    expect(ledger.get(write.request_id)).toBeUndefined();
+    peer1?.server.sendText(JSON.stringify({ ...write, id: "op-4" }));
+    await control.idle();
+    expect(rx.at(-1)).toMatchObject({ ok: true, result: { count: 3 } });
+    expect(ledger.get(write.request_id)?.state).toBe("done");
 
     // Hub queries request_status on reconnect -> node answers from requests.json with request_status_result.
     peer1?.server.sendText(JSON.stringify({ type: "request_status", id: "rs-1", request_ids: ["req-42", "req-99"] }));
@@ -345,6 +357,44 @@ describe("node/resources/sampler", () => {
 });
 
 describe("node/agents/prober", () => {
+  test("periodic and manual probes share an outstanding configuration read", async () => {
+    const clock = new FakeClock();
+    const scheduler = new FakeScheduler(clock);
+    const entered = Promise.withResolvers<void>();
+    const blocked = Promise.withResolvers<void>();
+    let reads = 0;
+    const prober = new AgentProber({
+      clock,
+      scheduler,
+      onChanged: () => undefined,
+      runner: {
+        async exec(program) {
+          return { exitCode: program === "claude" ? 0 : 127, stdout: "", stderr: "" };
+        },
+      },
+      readConfig: async () => {
+        reads++;
+        entered.resolve();
+        await blocked.promise;
+      },
+    });
+    prober.start(false);
+    const first = prober.probeNow();
+    try {
+      await entered.promise;
+      await scheduler.advanceBy(2 * AGENT_PROBE_INTERVAL_MS);
+      expect(prober.probeNow()).toBe(first);
+      expect(reads).toBe(1);
+      blocked.resolve();
+      await first;
+      await prober.probeNow();
+      expect(reads).toBe(2);
+    } finally {
+      blocked.resolve();
+      prober.stop();
+    }
+  });
+
   test("emits agents_probed only when agent state changes, ignoring checked_at", async () => {
     const clock = new FakeClock();
     const scheduler = new FakeScheduler(clock);

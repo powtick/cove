@@ -1,7 +1,7 @@
 // Workspace, file-panel, self-update, resource-sampler builders and `op_call` dispatcher for `NodeRuntime`.
 import { join } from "node:path";
 import type { Bridge } from "@agent-bridge/bridge";
-import type { JsonValue } from "@agent-bridge/protocol";
+import { isJsonObject, type JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 import { agentFileCheck } from "../ops/agent-file-check.js";
 import { OPS, type OpResult } from "../ops/index.js";
@@ -16,6 +16,7 @@ import type { AgentFileStatus } from "../shared/schemas/device.js";
 import type { AgentProber } from "./agents/prober.js";
 import type { AgentSetupManager } from "./agents/setup.js";
 import { handleFsBrowse } from "./fs/browse.js";
+import { fileBusy, type HoldFileSlot } from "./fs/limiter.js";
 import { FsOps } from "./fs/ops.js";
 import { PathPolicy } from "./fs/policy.js";
 import type { NodeFsPlatform } from "./fs/policy-rules.js";
@@ -192,6 +193,20 @@ async function openSession(bridge: Bridge | undefined, params: JsonValue): Promi
   return { ok: true, result: {} };
 }
 
+/** Keep slow logs to the path and identifiers. Never log search queries or file contents. */
+function fileOperation(op: NodeOpName, params: JsonValue, requestId: string | undefined, launcher: NodeLauncher, worktreeOps: WorktreeOps) {
+  const fields = isJsonObject(params) ? params : {};
+  const session = typeof fields.session === "string" ? fields.session : undefined;
+  const request = requestId ?? (typeof fields.request_id === "string" ? fields.request_id : undefined);
+  const path = fields.path ?? fields.cwd ?? (fields.checkout && isJsonObject(fields.checkout) ? fields.checkout.path : undefined);
+  return {
+    op,
+    path: typeof path === "string" ? path : ((session && launcher.cwdOf(session)) ?? worktreeOps.pathOf(fields) ?? ""),
+    ...(session && { session }),
+    ...(request && { request_id: request }),
+  };
+}
+
 export function createOpDispatcher(deps: {
   readonly terminalHost: NodeRuntimeOptions["terminalHost"];
   readonly reconcileFiles: (mode: ReconcileMode) => Promise<AgentFileStatus[]>;
@@ -205,7 +220,7 @@ export function createOpDispatcher(deps: {
   readonly agents: AgentProber;
   readonly refs: LateRefs;
 }) {
-  return async (op: NodeOpName, params: JsonValue): Promise<OpCallOutcome> => {
+  const dispatch = async (op: NodeOpName, params: JsonValue, hold?: HoldFileSlot): Promise<OpCallOutcome> => {
     switch (op) {
       case "doctor/run": {
         const parsed = OPS["doctor/run"].params.safeParse(params);
@@ -233,8 +248,6 @@ export function createOpDispatcher(deps: {
         return deps.worktreeOps.discoverRepo(params);
       case "repo/branches":
         return deps.worktreeOps.branches(params);
-      case "fs/browse":
-        return handleFsBrowse(params, { policy: deps.pathPolicy, scheduler: deps.scheduler });
       case "fs/search":
         return handleFsSearch(params, {
           resolveSessionCwd: (s) => deps.launcher.cwdOf(s),
@@ -252,7 +265,7 @@ export function createOpDispatcher(deps: {
       case "fs/trash":
         return deps.fsOps.trash(params);
       case "fs/download":
-        return deps.fsOps.download(params);
+        return deps.fsOps.download(params, hold);
       case "fs/watch":
         return deps.fsOps.watch(params);
       case "fs/unwatch":
@@ -280,5 +293,15 @@ export function createOpDispatcher(deps: {
       default:
         return { ok: false, error: { name: "internal", retryable: false, message: `node op ${op} is not implemented yet` } };
     }
+  };
+
+  return (op: NodeOpName, params: JsonValue, requestId?: string): Promise<OpCallOutcome> => {
+    const { work } = deps.fsOps;
+    // The browser admits its directory and Windows drive probes separately, under the same limit.
+    if (op === "fs/browse") return handleFsBrowse(params, { policy: deps.pathPolicy, scheduler: deps.scheduler, work, ...(requestId && { requestId }) });
+    if (op === "fs/unwatch" || !(op.startsWith("fs/") || op.startsWith("repo/") || op.startsWith("worktree/"))) return dispatch(op, params);
+
+    const operation = fileOperation(op, params, requestId, deps.launcher, deps.worktreeOps);
+    return work.run(operation, (hold) => dispatch(op, params, hold), fileBusy);
   };
 }

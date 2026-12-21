@@ -19,7 +19,7 @@ async function stage(action: string, part: string) {
   const { COVE_RELEASE_ARTIFACT_KEY: secret, RUNNER_TEMP: temp, GITHUB_RUN_ID: run, GITHUB_SHA: sha, COVE_APP_VERSION: version } = Bun.env;
   delete Bun.env.COVE_RELEASE_ARTIFACT_KEY;
   if (!secret || !/^[0-9a-f]{64}$/.test(secret)) throw new Error("Expected COVE_RELEASE_ARTIFACT_KEY from the release helper.");
-  if (!temp || !run || !sha || !version || !["mac", "backend", "ios"].includes(part)) throw new Error("Missing release context.");
+  if (!temp || !run || !sha || !version || !["mac", "backend", "image", "ios"].includes(part)) throw new Error("Missing release context.");
   const key = Buffer.from(secret, "hex");
   const context = Buffer.from(JSON.stringify([run, sha, version, part]));
   const dir = join(temp, part);

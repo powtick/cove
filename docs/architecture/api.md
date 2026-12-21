@@ -279,6 +279,8 @@ Between the hub taking over a `session/create` or `session/resume` request and r
 
 ### 3.3 Projects and files (`_cove/worktree/*`, `_cove/repo/*`, `_cove/fs/*`, forwarded by hub to node)
 
+Operations forwarded to the node in this section, except `fs/unwatch`, can also return retryable `rate_limited` if they wait 10 seconds for a [file operation slot](files.md#3-read-and-write-operations). The node leaves the request ID available for retry.
+
 | Operation | Parameters → return | Errors | Who / permission | Page | M | Screen |
 |---|---|---|---|---|---|---|
 | `worktree/list` | `{ device?, after?, limit? }` → `{ items: Workspace[], next?, cursor }` (hub cache. Paginated first by device id ascending, then by in-device registration order or manually adjusted order. The cursor records device and position. On receiving removals or position changes in the `worktrees` push, refetch from the first page. With a device specified, the first item of the first page is the default project. Git projects use `main: true` to find the main checkout, and ordinary directories have an empty `worktrees`) | — | C·CLI | Paginated | M1 | Session list (worktrees without sessions are listed too), new session, scheduled tasks |
@@ -582,7 +584,7 @@ Names ABP already has are used as is (`forbidden`, `not_initialized`, `unsupport
 | `conflict` | -32010 | No | Version conflicts carry `current`. Ambiguous CLI names carry a `message` asking for the ID. | Write operations carrying `version`, CLI lookups of archived sessions, or duplicate worktree names in one repository with `worktree rm` or `create --worktree` |
 | `module_disabled` | -32006 | No | `module` | Operations of disabled modules (push, scheduled tasks, IM channels, backup) |
 | `invalid_credentials`, `credential_revoked` | -32008 | No | — | 401 from `/abp` and `/notify`. When a CLI-specified session is not running locally, the node also returns `invalid_credentials`. `credential_revoked` also arrives with `_cove/connection/closing` |
-| `rate_limited` | -32009 | Yes | `retry_after_s` | Pairing, joining |
+| `rate_limited` | -32009 | Yes | `retry_after_s?` | Pairing, joining, file operations |
 | `code_invalid`, `code_expired`, `setup_not_done` | -32004 | No | — | Pairing (`setup_not_done`: `cove hub setup` has not run) |
 | `token_expired`, `token_used` | -32004 | No | — | Node joining |
 | `name_taken` | -32010 | No | — | Rename, services, creating sessions with a name |

@@ -9,9 +9,11 @@ import { createNodeFsWatchFactory, type FsWatchFactory, type FsWatchHandle } fro
 import { FS_WATCH_COALESCE_MS } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
+import type { FileWorkLimiter } from "./limiter.js";
 import type { PathPolicy } from "./policy.js";
 
 export interface FsWatchManagerOptions {
+  readonly work: FileWorkLimiter;
   readonly policy: PathPolicy;
   readonly scheduler: Scheduler;
   readonly generateId: () => string;
@@ -22,14 +24,17 @@ export interface FsWatchManagerOptions {
 
 interface ActiveWatch {
   readonly id: string;
+  readonly session: string;
   readonly realPath: string;
   readonly isDir: boolean;
   readonly handle: FsWatchHandle;
   readonly pendingPaths: Set<string>;
+  flushing?: boolean;
   timer?: TimerHandle | undefined;
 }
 
 export class FsWatchManager {
+  readonly #work: FileWorkLimiter;
   readonly #policy: PathPolicy;
   readonly #scheduler: Scheduler;
   readonly #generateId: () => string;
@@ -40,6 +45,7 @@ export class FsWatchManager {
   #generation = 0;
 
   constructor(options: FsWatchManagerOptions) {
+    this.#work = options.work;
     this.#policy = options.policy;
     this.#scheduler = options.scheduler;
     this.#generateId = options.generateId;
@@ -78,6 +84,7 @@ export class FsWatchManager {
 
     this.#watches.set(watchId, {
       id: watchId,
+      session: parsed.data.session,
       realPath: checked.realPath,
       isDir,
       handle,
@@ -114,16 +121,28 @@ export class FsWatchManager {
     if (!active) return;
     const changedPath = active.isDir && filename !== undefined && filename.length > 0 ? join(active.realPath, filename) : active.realPath;
     active.pendingPaths.add(changedPath);
-    if (active.timer !== undefined) return;
+    this.#schedule(active);
+  }
+
+  #schedule(active: ActiveWatch): void {
+    if (active.timer || active.flushing || !active.pendingPaths.size || this.#watches.get(active.id) !== active) return;
     active.timer = this.#scheduler.scheduleOnce(() => {
       active.timer = undefined;
-      runDetached("fs_watch_flush", this.#flushWatch(watchId));
+      active.flushing = true;
+      const flush = this.#work.run({ op: "fs/watch", path: active.realPath, session: active.session }, () => this.#flushWatch(active), undefined);
+      runDetached(
+        "fs_watch_flush",
+        flush.finally(() => {
+          active.flushing = false;
+          // A queue timeout leaves the batch intact. New events during a flush form the next batch.
+          this.#schedule(active);
+        }),
+      );
     }, this.#coalesceMs);
   }
 
-  async #flushWatch(watchId: string): Promise<void> {
-    const active = this.#watches.get(watchId);
-    if (!active || active.pendingPaths.size === 0) return;
+  async #flushWatch(active: ActiveWatch): Promise<void> {
+    if (this.#watches.get(active.id) !== active || active.pendingPaths.size === 0) return;
     const batch = [...active.pendingPaths];
     active.pendingPaths.clear();
 
@@ -133,8 +152,8 @@ export class FsWatchManager {
         visible.push(candidate);
       }
     }
-    if (visible.length === 0 || !this.#watches.has(watchId)) return;
+    if (visible.length === 0 || this.#watches.get(active.id) !== active) return;
     visible.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-    this.#onChanged(watchId, visible);
+    this.#onChanged(active.id, visible);
   }
 }

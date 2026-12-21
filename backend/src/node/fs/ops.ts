@@ -24,6 +24,7 @@ import type { OpCallOutcome } from "../hub-link/control.js";
 import { buildHttpUrl } from "../hub-link/links.js";
 import { handleFsGitDiff, handleFsGitStatus, type RepoGitStatusSnapshot, readRepoGitStatus } from "./git.js";
 import { detectMimeType, isBinaryContent } from "./git-diff-parse.js";
+import { FileWorkLimiter, type HoldFileSlot } from "./limiter.js";
 import { appendDeletedGitEntries, dirHasGitChanges, type ListedItem } from "./list-marks.js";
 import type { PathPolicy } from "./policy.js";
 import { paginateSortedItems } from "./policy-rules.js";
@@ -66,6 +67,7 @@ function fail(name: string, message: string, extra?: Record<string, JsonValue>):
 }
 
 export class FsOps {
+  readonly work: FileWorkLimiter;
   readonly #policy: PathPolicy;
   readonly #runner: CommandRunner;
   readonly #clock: Clock;
@@ -95,8 +97,10 @@ export class FsOps {
     this.#trashPlatform = options.trashPlatform;
     this.#platform = options.platform ?? process.platform;
     this.#log = options.log ?? noopLogger;
+    this.work = new FileWorkLimiter(options.clock, options.scheduler, this.#log);
     this.#staged = new StagedWrites(options.clock, options.scheduler, options.generateId, options.policy);
     this.#watches = new FsWatchManager({
+      work: this.work,
       policy: options.policy,
       scheduler: options.scheduler,
       generateId: options.generateId,
@@ -116,6 +120,7 @@ export class FsOps {
 
   /** Closes every active OS file watcher (called on `NodeRuntime.stop()`). */
   stop(): void {
+    this.work.cancelPending();
     this.#reads.clear();
     this.#staged.clear();
     this.#watches.closeAll();
@@ -240,7 +245,7 @@ export class FsOps {
     }
   }
 
-  async download(rawParams: JsonValue): Promise<OpCallOutcome> {
+  async download(rawParams: JsonValue, hold?: HoldFileSlot): Promise<OpCallOutcome> {
     const parsed = FsDownloadNodeParamsSchema.safeParse(rawParams);
     if (!parsed.success) return fail("invalid_params", parsed.error.message);
 
@@ -256,7 +261,7 @@ export class FsOps {
       const expiresAt = timestampFromMillis(this.#clock.now() + FS_DOWNLOAD_TTL_MS);
 
       // Hand the already-verified open FileHandle directly to the detached upload so path swaps after return cannot redirect bytes.
-      ownershipTransferred = this.#scheduleBlobUpload(downloadId, opened.handle, opened.stat.size, mime);
+      ownershipTransferred = this.#scheduleBlobUpload(downloadId, opened.handle, opened.stat.size, mime, hold);
       return {
         ok: true,
         result: { download: downloadId, size: opened.stat.size, mime, expires_at: expiresAt },
@@ -410,19 +415,20 @@ export class FsOps {
     }
   }
 
-  #scheduleBlobUpload(downloadId: string, handle: FileHandle, size: number, mime: string): boolean {
+  #scheduleBlobUpload(downloadId: string, handle: FileHandle, size: number, mime: string, hold?: HoldFileSlot): boolean {
     const uploadFn = this.#http?.upload;
     const source = this.#getBlobSource?.();
     if (!uploadFn || !source) return false;
 
     const task = (async () => {
+      const body = blobChunks(handle, size);
       try {
         const url = buildHttpUrl(source.baseAddr, `/node/blobs/${encodeURIComponent(downloadId)}`);
         const res = await uploadFn({
           url,
           bearerToken: source.bearerToken,
           size,
-          body: blobChunks(handle, size),
+          body,
           contentType: mime,
           ...(source.fingerprint === undefined ? {} : { fingerprint: source.fingerprint }),
         });
@@ -430,12 +436,15 @@ export class FsOps {
           this.#log.warn("fs_blob_upload_failed", { download: downloadId, status: res.status });
         }
       } finally {
+        // HTTP can fail while the iterator still awaits a read. Drain it before giving up the slot.
+        await body.return();
         await handle.close().catch(() => undefined);
       }
     })().catch((error: unknown) => {
       this.#log.warn("fs_blob_upload_error", { download: downloadId, code: errorCodeForLog(error) });
     });
 
+    hold?.(task);
     this.#inFlightUploads.add(task);
     runDetached(
       "fs_blob_upload",

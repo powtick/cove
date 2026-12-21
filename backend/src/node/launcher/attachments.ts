@@ -79,13 +79,14 @@ export class AttachmentStager implements Attachments {
     if (!source || !this.#http.upload) return { ok: false, error: { name: "host_unreachable", retryable: true } };
     const file = await policy.openVerifiedFile(path);
     if (!file.ok) return { ok: false, error: { name: file.error, message: file.message } };
+    const body = blobChunks(file.handle, file.stat.size);
     try {
       const url = new URL(buildHttpUrl(source.baseAddr, "/node/files/uploads"));
       url.searchParams.set("name", basename(path));
       const response = await this.#http.upload({
         url: url.toString(),
         size: file.stat.size,
-        body: blobChunks(file.handle, file.stat.size),
+        body,
         bearerToken: source.bearerToken,
         ...(source.fingerprint && { fingerprint: source.fingerprint }),
         readReceipt: true,
@@ -102,6 +103,7 @@ export class AttachmentStager implements Attachments {
     } catch {
       return { ok: false, error: { name: "attachment_unavailable", message: "attachment upload failed" } };
     } finally {
+      await body.return();
       await file.handle.close();
     }
   }

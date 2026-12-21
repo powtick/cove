@@ -32,6 +32,7 @@ function fixture() {
 
 function createOpsHarness(policy: PathPolicy, projectDir: string, nodeDir: string, homeDir: string, runnerCalls: string[] = []) {
   const clock = new FakeClock();
+  const scheduler = new FakeScheduler(clock);
   const runner: CommandRunner = {
     async exec(program) {
       runnerCalls.push(program);
@@ -47,12 +48,12 @@ function createOpsHarness(policy: PathPolicy, projectDir: string, nodeDir: strin
     policy,
     runner,
     clock,
-    scheduler: new FakeScheduler(clock),
+    scheduler,
     generateId: () => "file-1",
     resolveSessionCwd: () => projectDir,
     onFsChanged: () => undefined,
   });
-  return { clock, runner, repos, scanner, worktrees, files };
+  return { clock, runner, repos, scanner, worktrees, files, browse: { policy, scheduler, work: files.work } };
 }
 
 afterEach(() => {
@@ -75,7 +76,7 @@ describe("node file and repository path boundaries", () => {
     });
 
     const runnerCalls: string[] = [];
-    const { repos, worktrees, files } = createOpsHarness(policy, projectDir, nodeDir, homeDir, runnerCalls);
+    const { repos, worktrees, files, browse } = createOpsHarness(policy, projectDir, nodeDir, homeDir, runnerCalls);
 
     const dotPath = `${projectDir}/../.cove/hub`;
     for (const path of [...protectedPaths, ...aliases, dotPath]) {
@@ -83,13 +84,13 @@ describe("node file and repository path boundaries", () => {
       expect(await files.list({ session: "session-1", path })).toMatchObject(denied);
       expect(await files.read({ session: "session-1", path: emptyFile })).toMatchObject(denied);
       expect(await files.download({ session: "session-1", path: emptyFile })).toMatchObject(denied);
-      expect(await handleFsBrowse({ device: "device-1", path }, { policy })).toMatchObject(denied);
+      expect(await handleFsBrowse({ device: "device-1", path }, browse)).toMatchObject(denied);
       expect(await worktrees.addRepo({ device: "device-1", path })).toMatchObject(denied);
     }
     expect(repos.list()).toEqual([]);
     expect(runnerCalls).toEqual([]);
 
-    expect(await handleFsBrowse({ device: "device-1", path: `${projectDir}/visible/..` }, { policy })).toMatchObject({
+    expect(await handleFsBrowse({ device: "device-1", path: `${projectDir}/visible/..` }, browse)).toMatchObject({
       ok: true,
       result: { items: [{ name: "visible", is_repo: false }] },
     });
@@ -238,13 +239,13 @@ describe("node file and repository path boundaries", () => {
         symlinkSync(dest, realPath);
       },
     });
-    const { repos, worktrees, files } = createOpsHarness(racingPolicy, projectDir, nodeDir, homeDir);
+    const { repos, worktrees, files, browse } = createOpsHarness(racingPolicy, projectDir, nodeDir, homeDir);
 
     expect(await files.read({ session: "session-1", path: swapFileRead })).toMatchObject(denied);
     expect(await files.write({ session: "session-1", path: swapFileWrite, request_id: "w-swap", text: "mutated", base_version: "0".repeat(64) })).toMatchObject(denied);
     expect(readFileSync(sshFile, "utf8")).toBe("protected-ssh-body");
     expect(await files.list({ session: "session-1", path: swapDirList })).toMatchObject(denied);
-    expect(await handleFsBrowse({ device: "device-1", path: swapDirBrowse }, { policy: racingPolicy })).toMatchObject(denied);
+    expect(await handleFsBrowse({ device: "device-1", path: swapDirBrowse }, browse)).toMatchObject(denied);
     expect(await worktrees.addRepo({ device: "device-1", path: swapDirRepo })).toMatchObject(denied);
     expect(repos.list()).toEqual([]);
   });

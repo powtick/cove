@@ -25,9 +25,9 @@ Files are on the node, and clients connect only to the hub. Viewing and modifyin
 
 On the import directory page, the hub fills in project ids for the current directory and each registered subdirectory. The node reports the verified real path for symlinks. Rows are sorted by directory name, a page is filled from after the cursor and one extra visible directory peeked at to decide whether there is a next page. Only rows to be returned on this page have Git marks looked up.
 
-On the first home page a Windows node also probes drive roots A through Z in parallel with a short shared deadline set by the node scheduler. Only directories it can open and verify under the same path policy in time appear in `drives`, in letter order. The hub matches these roots to projects by real path in the same query and sends the drive letters to clients. Entering or importing a drive checks the path again.
+On the first home page a Windows node also probes drive roots A through Z under the node's two-operation limit. At the shared deadline the node drops queued probes and returns the roots it could open and verify in time, in letter order. A probe still waiting on a drive keeps its slot until it finishes. The hub matches these roots to projects by real path in the same query and sends the drive letters to clients. Entering or importing a drive checks the path again.
 
-One browse shares the resolution of the home directory and protected paths. Each probed subdirectory still separately verifies its real path, device number and open directory handle. Parent directory identity and protected paths are re-checked before probing and before returning; on detecting a change, the whole page is discarded and `path_denied` returned. The next request resolves again.
+The directory browser requires the node's shared file limiter for every page and every drive probe. One page shares the resolution of the home directory and protected paths. Each probed subdirectory separately verifies its real path, device number and open directory handle. The node rechecks parent directory identity and protected paths before probing and before returning the page. If they change, it discards the whole page and returns `path_denied`. The next request resolves again.
 
 The macOS directory chooser requests the relevant system file access only when the user actually enters a directory, and does not probe on behalf of Git marks in sibling protected directories. The listing likewise does not probe mount points across filesystems for Git marks. Protected directories and mount points can still appear in the listing for users to enter themselves; the path-denial rules are unchanged.
 
@@ -58,6 +58,12 @@ The macOS directory chooser requests the relevant system file access only when t
 ## 3. Read and write operations
 
 The operations below are registered in the `ops/` table, with a `_cove/` prefix on the wire (such as `_cove/fs/read`). The hub authorizes first, then forwards to the session's node.
+
+Each node admits two file operations at a time across sessions (`FS_MAX_IN_FLIGHT`). The file panel, directory browser, Git reads, project and worktree operations, watch setup and callbacks, and uploads of local attachments share one queue. Path checks and Git marker probes run sequentially within each operation. The node directory, outbox, session records and terminal host control stay independent so a pending permission dialog or an unreachable mount leaves worker threads available for them.
+
+Requests wait in arrival order for up to 10 seconds (`FS_QUEUE_WAIT_MS`) before returning retryable `rate_limited`. Once work starts, neither a caller timeout nor a disconnect releases the slot. A download holds it through the last read and descriptor close, even after returning its ID. A watch keeps a queued batch for retry and combines further events while busy. Unwatch closes the watcher immediately.
+
+After 5 seconds of execution (`FS_SLOW_MS`), the node logs one `file_operation_slow` warning with the operation, path and elapsed milliseconds. When that operation ends, `file_operation_finished` records its total duration at info level. Queue time is excluded.
 
 | Operation | What it does |
 |---|---|

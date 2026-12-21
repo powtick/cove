@@ -194,10 +194,19 @@ esac
   );
   return run("signing.ts", action, {
     GITHUB_ACTIONS: "true",
-    ...(action === "cleanup" ? {} : { COVE_ASC_PRIVATE_KEY: pem }),
-    ...(action === "mac" ? { COVE_MAC_P12_PASSWORD: pass, COVE_MAC_P12_BASE64: cert.toString("base64") } : {}),
+    ...(action === "mac" || action === "ios" ? { COVE_ASC_PRIVATE_KEY: pem } : {}),
+    ...(action === "mac" || action === "backend" ? { COVE_MAC_P12_PASSWORD: pass, COVE_MAC_P12_BASE64: cert.toString("base64") } : {}),
   });
 }
+
+test("the backend runner needs only the identity and restores the search list", () => {
+  expect(runner("backend").status).toBe(0);
+  expect(readFileSync(output, "utf8")).toBe(`keychain_path=${join(dir, "cove.keychain-db")}\n`);
+  expect(readdirSync(dir).sort()).toEqual(["cove.keychain-db", "user-keychains"]);
+  expect(runner("cleanup").status).toBe(0);
+  expect(existsSync(join(home, "listed"))).toBe(false);
+  expect(existsSync(dir)).toBe(false);
+});
 
 test("runner imports an encrypted identity through security stdin, masks the keychain password and deletes the temporary credentials", () => {
   const { status, log } = runner("mac");

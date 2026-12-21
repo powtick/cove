@@ -24,7 +24,8 @@ import {
   sshReleaseMessage,
   sshReleaseSignature,
 } from "@cove/backend/release";
-import { assertOutsideRepository, entrypoint, NOTICES, releaseConfigDir, root, run } from "./common.js";
+import { assertOutsideRepository, entrypoint, identifiers, loadConfig, NOTICES, releaseConfigDir, root, run } from "./common.js";
+import { signingIdentity } from "./signing.js";
 
 // Matches COVE_HUB_DIR in deploy/docker/Dockerfile.
 const COMPOSE_HUB_DIR = "/data";
@@ -123,7 +124,27 @@ function compile(target: ReleaseTarget, file: string, version: string, spki: str
   );
 }
 
-export function buildBundle(directory: string, specified: string | undefined, signer: ReturnType<typeof releaseSigner>, build = compile): string {
+function backendCompiler(): typeof compile {
+  const ci = Bun.env.GITHUB_ACTIONS === "true";
+  const settings = ci || process.platform === "darwin" ? loadConfig() : {};
+  if (!ci && !settings.DEVELOPMENT_TEAM && !settings.COVE_DEVELOPER_ID) {
+    console.warn("Building without Developer ID. macOS folder permissions may need to be granted again after each upgrade.");
+    return compile;
+  }
+  const identifier = identifiers(settings, true).cli;
+  const keychain = Bun.env.CSC_KEYCHAIN;
+  const identity = signingIdentity(settings, keychain);
+  const requirement = `identifier "${identifier}" and anchor apple generic and certificate leaf[subject.OU] = "${settings.DEVELOPMENT_TEAM}"`;
+  return (target, file, version, spki, cwd) => {
+    compile(target, file, version, spki, cwd);
+    if (!target.startsWith("macos-")) return;
+    // Replace Bun's linker signature before either release signature covers the file.
+    run("codesign", ["--force", "--sign", identity, ...(keychain ? ["--keychain", keychain] : []), "--identifier", identifier, "--timestamp", file]);
+    run("codesign", ["--verify", "--strict", `-R=${requirement}`, file]);
+  };
+}
+
+export function buildBundle(directory: string, specified: string | undefined, signer: ReturnType<typeof releaseSigner>, build = backendCompiler()): string {
   mkdirSync(directory, { recursive: true });
   const version = releaseVersion(directory, specified);
   const bundle = join(directory, version);
@@ -151,7 +172,7 @@ export function buildBundle(directory: string, specified: string | undefined, si
 }
 
 /** Build backend assets and their manifest alongside the destination for atomic publication. */
-export function releaseAttachments(outputDir: string, version: string, signer: ReturnType<typeof releaseSigner>, build = compile) {
+export function releaseAttachments(outputDir: string, version: string, signer: ReturnType<typeof releaseSigner>, build?: typeof compile) {
   const dest = resolve(outputDir);
   if (existsSync(dest)) throw new Error("Choose a new directory for the release assets.");
   mkdirSync(dirname(dest), { recursive: true });

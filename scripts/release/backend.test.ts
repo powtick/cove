@@ -138,3 +138,60 @@ test("release assets include the notices, pinned installer and matching digests"
   expect(installer).not.toMatch(/@[A-Z_]+@/);
   expect(() => releaseAttachments(dest, "2.1.0", signer)).toThrow("new directory");
 });
+
+test("backend:dist verifies Developer ID on both Mac targets before signing and hashing the final bytes", () => {
+  using f = fixture();
+  const signer = releaseSigner({ HOME: f.dir });
+  const publicKey = createPublicKey({ key: Buffer.from(signer.spki, "base64"), format: "der", type: "spki" });
+  const output = join(f.dir, "assets");
+  const keychain = join(f.dir, "temporary signing.keychain-db");
+  const hash = "A".repeat(40);
+  writeFileSync(keychain, "");
+  function fake(tool: string, script: string) {
+    writeFileSync(join(f.dir, tool), `#!/bin/sh\nset -eu\n${script}\n`, { mode: 0o700 });
+  }
+  fake("git", "exit 0");
+  fake("bun", 'while [ "$1" != --outfile ]; do shift; done; printf compiled > "$2"');
+  fake(
+    "security",
+    `[ "$5" = "$CSC_KEYCHAIN" ] || exit 1
+echo ' 1) ${hash} "Developer ID Application: Example (TEST000001)"'`,
+  );
+  fake(
+    "codesign",
+    `
+case "$1" in
+  --force)
+    [ "$2 $3 $4" = "--sign ${hash} --keychain" ] && [ "$5" = "$CSC_KEYCHAIN" ] || exit 1
+    [ "$6 $7 $8" = "--identifier org.example.cove.cli --timestamp" ] || exit 2
+    printf signed >> "$9" ;;
+  --verify)
+    [ "$2" = --strict ] && [ "$3" = '-R=identifier "org.example.cove.cli" and anchor apple generic and certificate leaf[subject.OU] = "TEST000001"' ] || exit 3
+    echo "$4" >> "$HOME/verified"
+    exit "$VERIFY" ;;
+  *) exit 4 ;;
+esac`,
+  );
+  function build(extra: NodeJS.ProcessEnv = {}) {
+    const env = { HOME: f.dir, PATH: f.dir, GITHUB_ACTIONS: "true", CSC_KEYCHAIN: keychain, DEVELOPMENT_TEAM: "TEST000001", COVE_BUNDLE_ID_PREFIX: "org.example", VERIFY: "0", ...extra };
+    return Bun.spawnSync([process.execPath, "--conditions=source", join(import.meta.dir, "backend.ts"), "--dry-run", output, "--version", "1.2.3"], { env });
+  }
+  expect(build({ CSC_KEYCHAIN: "" }).exitCode).toBe(1);
+  expect(build({ DEVELOPMENT_TEAM: "TEST000002" }).exitCode).toBe(1);
+  expect(build({ VERIFY: "1" }).exitCode).toBe(1);
+  const result = build();
+  expect(result.exitCode, result.stderr.toString()).toBe(0);
+  const verified = readFileSync(join(f.dir, "verified"), "utf8").trim().split("\n").slice(1);
+  expect(verified.map((path) => path.split("/").at(-2)).sort()).toEqual(["macos-arm64", "macos-x64"]);
+  const manifest = JSON.parse(readFileSync(join(output, "manifest.json"), "utf8"));
+  for (const target of RELEASE_TARGETS) {
+    const name = `cove-${target}`;
+    const file = join(output, name);
+    const bytes = readFileSync(file);
+    expect(bytes.toString()).toBe(target.startsWith("macos-") ? "compiledsigned" : "compiled");
+    const digest = createHash("sha256").update(bytes).digest();
+    expect(verify(null, bytes, publicKey, readFileSync(`${file}.sig`))).toBe(true);
+    expect(readFileSync(`${file}.sshsig`, "utf8")).toBe(signer.signSsh(digest));
+    expect(manifest.files[name]).toEqual({ size: bytes.length, sha256: digest.toString("hex") });
+  }
+});

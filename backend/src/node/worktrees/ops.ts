@@ -49,6 +49,17 @@ export class WorktreeOps {
     this.#pathPolicy = options.pathPolicy;
   }
 
+  /** Resolve a diagnostic path without touching disk or asking Git. */
+  pathOf({ workspace, worktree, made_by }: Record<string, JsonValue>): string | undefined {
+    if (typeof made_by === "string") {
+      const entry = this.#ledger.get(made_by);
+      const answer = OPS["worktree/create"].result.safeParse(entry?.state === "done" ? entry.result : undefined);
+      return answer.data?.worktree.path;
+    }
+    if (typeof worktree === "string") return this.#scanner.findWorktree(worktree)?.worktree.path;
+    return typeof workspace === "string" ? this.#repos.getById(workspace)?.path : undefined;
+  }
+
   create(rawParams: JsonValue): Promise<OpCallOutcome> {
     return makeWorktree({ repos: this.#repos, scanner: this.#scanner, runner: this.#runner }, rawParams);
   }
