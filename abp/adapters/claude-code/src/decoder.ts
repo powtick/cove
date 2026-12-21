@@ -96,7 +96,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.11";
+export const DECODER_VERSION = "1.3.12";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -108,7 +108,7 @@ export const RECORD_WAIT_MS = 5_000;
 export const FINISHED_WAIT_MS = 10_000;
 /** Hooks silent this long: OSC 7501 says what the agent does. */
 export const HOOK_SILENCE_MS = 120_000;
-/** A `done` report ends the turn after this much quiet (OSC 7501 without hooks). */
+/** A `done` report returns to idle after this much quiet (OSC 7501 without hooks). */
 export const DONE_QUIET_MS = 1_500;
 
 /** The effort levels as `ConfigOption.choices`. */
@@ -392,7 +392,10 @@ class ClaudeDecoder implements Decoder {
     if (this.#doneAt !== undefined && this.#doneAt <= now_ms) {
       const due = timestampFromMillis(this.#doneAt);
       this.#doneAt = undefined;
-      if (this.#hookQuiet(now_ms)) this.#endTurn(due, "completed", "osc", { stop_reason: "end_turn" });
+      if (this.#hookQuiet(now_ms)) {
+        if (this.#tracker.current) this.#endTurn(due, "completed", "osc", { stop_reason: "end_turn" });
+        else this.#idle("osc");
+      }
     }
     return this.#result();
   }
@@ -775,8 +778,7 @@ class ClaudeDecoder implements Decoder {
         }
         return;
       case "PostCompact":
-        this.#clearContext();
-        return;
+        return this.#finishCompaction("hook");
       case "Elicitation":
         return this.#elicitation(record, payload, at);
       case "ElicitationResult":
@@ -813,6 +815,12 @@ class ClaudeDecoder implements Decoder {
     this.#window = undefined;
     this.#lastContext = undefined;
     this.#core.emit({ type: "session_updated", patch: { context: null } });
+  }
+
+  #finishCompaction(evidence: "hook" | "transcript"): void {
+    this.#clearContext();
+    // Idle compaction has no Stop. A manual /compact can still be waiting for its prompt line.
+    if (!this.#tracker.current && !this.#pending) this.#idle(evidence);
   }
 
   /**
@@ -1929,8 +1937,7 @@ class ClaudeDecoder implements Decoder {
         const after = num(meta?.postTokens);
         const body = { type: "compaction", trigger, ...(before === undefined ? {} : { tokens_before: before }), ...(after === undefined ? {} : { tokens_after: after }) } as ItemBody;
         this.#core.put(this.#core.newItem(uuid, turn, { kind: "system" }, body, "Context compacted", record, at));
-        this.#clearContext();
-        return;
+        return this.#finishCompaction("transcript");
       }
       case "local_command": {
         const content = str(line.content) ?? "";

@@ -543,7 +543,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.11",
+        "decoder_version": "1.3.12",
         "channel": "transcript",
         "records": [
           10
@@ -568,7 +568,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.11",
+        "decoder_version": "1.3.12",
         "channel": "transcript",
         "records": [
           39
@@ -593,7 +593,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.11",
+        "decoder_version": "1.3.12",
         "channel": "transcript",
         "records": [
           40
