@@ -17,6 +17,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
+- A Claude Code session that compacts context while idle returns to idle afterwards instead of showing as working until the next message.
 - A pending macOS permission prompt or an unresponsive drive in the file browser no longer freezes the whole node. You can keep working in terminals while file requests wait.
 - Mac releases of `cove` now use a stable signing identity so Files and Folders permissions can carry over between signed upgrades. macOS may ask once more when you first upgrade.
 

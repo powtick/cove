@@ -7,7 +7,7 @@ import { blankSession, decodeSnapshot, World } from "@agent-bridge/conformance";
 import { base64Encode, type JsonObject, type RawRecord, RawRecordSchema, rawRecordText, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 
-import { ATTACHMENT_TYPES, claudeCode, commands, HOOK_EVENTS, history, LINE_TYPES, parseScreen, RECORD_WAIT_MS, SYSTEM_SUBTYPES } from "../src/index.js";
+import { ATTACHMENT_TYPES, claudeCode, commands, DONE_QUIET_MS, HOOK_EVENTS, history, LINE_TYPES, parseScreen, RECORD_WAIT_MS, SYSTEM_SUBTYPES } from "../src/index.js";
 
 const FIXTURES = join(import.meta.dir, "..", "..", "..", "fixtures", "claude-code");
 const VERSION = readdirSync(FIXTURES).sort().at(-1)!;
@@ -258,6 +258,92 @@ describe("hooks first, the record after", () => {
     const snapshot = decode(raw("edit-resend"));
     const texts = snapshot.items.flatMap((i) => (i.body.type === "user_message" ? [(i.body as { text: string }).text] : []));
     expect(texts).toEqual(["Reply with exactly: first", "Reply with exactly: edited"]);
+  });
+});
+
+describe("Claude Code compaction", () => {
+  const records = raw("slash-command");
+  const finished = records.slice(0, records.findIndex((r) => r.channel === "transcript" && recordObject(r).subtype === "turn_duration") + 1);
+  const last = finished.at(-1)!;
+  // An hour after the recorded turn, keep the recorded OSC offsets around the two hooks.
+  const start = Date.parse(last.observed_at!) + 3_600_000;
+  const at = (ms: number) => new Date(start + ms).toISOString();
+  const working: RawRecord = { seq: last.seq + 1, channel: "osc", observed_at: at(0), data: { text: "state=working:app=claude-code" } };
+  const pre: RawRecord = { seq: last.seq + 2, channel: "hook", label: "PreCompact", observed_at: at(17), data: { text: JSON.stringify({ trigger: "auto" }) } };
+  const post: RawRecord = { ...pre, seq: last.seq + 3, label: "PostCompact", observed_at: at(59_984) };
+  const end = (state: string): RawRecord => ({ seq: last.seq + 4, channel: "osc", observed_at: at(60_000), data: { text: `state=${state}:app=claude-code` } });
+  const line = (offset: number, data: JsonObject): RawRecord => ({ seq: last.seq + offset, channel: "transcript", observed_at: at(60_200), data: { text: JSON.stringify(data) } });
+  const boundary = line(5, { type: "system", subtype: "compact_boundary", uuid: "boundary", compactMetadata: { trigger: "auto" } });
+  const summary = line(6, { type: "user", isCompactSummary: true, uuid: "summary", message: { role: "user", content: "Previous conversation" } });
+  const notice = line(7, { type: "system", subtype: "informational", parentUuid: "summary", content: "Compacted while idle" });
+
+  test("without hooks, OSC done returns to idle after the quiet period without starting a turn", () => {
+    const transcript = finished.filter((r) => r.channel === "transcript");
+    expect(decode([...transcript, working]).session.state).toMatchObject({ activity: "working", evidence: "osc" });
+    const { session, turns } = decode([...transcript, working, end("done")]);
+    expect(session.state).toMatchObject({ activity: "idle", evidence: "osc" });
+    expect(turns).toEqual(decode(transcript).turns);
+  });
+
+  test("a prompt arriving while OSC done is debounced keeps working", () => {
+    const decoder = terminalDecoder();
+    decoder.decode(working);
+    const done = decoder.decode(end("done"));
+    expect(done.events).toEqual([]);
+    expect(done.wake_at).toBe(start + 60_000 + DONE_QUIET_MS);
+    decoder.decode({ seq: last.seq + 5, channel: "hook", label: "UserPromptSubmit", observed_at: at(60_100), data: { text: JSON.stringify({ prompt_id: "next", prompt: "Continue" }) } });
+    expect(decoder.tick!(done.wake_at!).events).toEqual([]);
+  });
+
+  test.each(["done", "idle"])("PostCompact restores idle before OSC %s and the compaction stays on the previous turn", (state) => {
+    const prefix = [...finished, working, pre];
+    expect(decode(prefix).session.state).toMatchObject({ activity: "working", evidence: "osc" });
+    expect(decode([...prefix, post]).session.state).toMatchObject({ activity: "idle", evidence: "hook" });
+    expect(decode([...prefix, post, end(state)]).session.state.evidence).toBe("hook");
+    const { session, turns, items } = decode([...prefix, post, end(state), boundary, summary, notice]);
+    expect(session.state).toMatchObject({ activity: "idle", evidence: "transcript" });
+    const previous = decode(finished);
+    expect(turns).toEqual(previous.turns);
+    const turn = previous.turns[0]!.id;
+    expect(items.slice(previous.items.length)).toMatchObject([
+      { turn, body: { type: "compaction", trigger: "auto" } },
+      { turn, body: { type: "notice", name: "informational" } },
+    ]);
+  });
+
+  test("the boundary restores idle when PreCompact suppresses OSC and PostCompact is missing", () => {
+    const prefix = [...finished, working, pre, end("done")];
+    expect(decode(prefix).session.state.activity).toBe("working");
+    const { session, turns } = decode([...prefix, boundary]);
+    expect(session.state).toMatchObject({ activity: "idle", evidence: "transcript" });
+    expect(turns).toEqual(decode(finished).turns);
+  });
+
+  test("manual /compact stays working from its announcement until the command output", () => {
+    const decoder = terminalDecoder();
+    const postIndex = records.findIndex((r) => r.label === "PostCompact");
+    for (const r of records.slice(0, postIndex)) decoder.decode(r);
+    // The command announced by PreCompact is still pending when PostCompact arrives.
+    expect(decoder.decode(records[postIndex]!).events).toEqual([{ type: "session_updated", patch: { context: null } }]);
+    const output = records.findIndex((r) => r.channel === "transcript" && rawRecordText(r)?.includes("<local-command-stdout>"));
+    const before = decode(records.slice(0, output));
+    const turn = before.turns.at(-1)!.id;
+    expect(before.session.state).toMatchObject({ activity: "working", turn });
+    expect(before.items.at(-1)).toMatchObject({ turn, body: { type: "compaction", trigger: "manual" } });
+    const after = decode(records.slice(0, output + 1));
+    expect(after.turns.at(-1)).toMatchObject({ id: turn, status: "completed" });
+    expect(after.session.state.activity).toBe("idle");
+  });
+
+  test("automatic compaction inside a turn leaves it running", () => {
+    const running = records.slice(
+      0,
+      records.findIndex((r) => r.label === "Stop"),
+    );
+    const { session, turns, items } = decode([...running, working, pre, post, end("done"), boundary, summary]);
+    expect(turns).toMatchObject([{ status: "running" }]);
+    expect(session.state).toMatchObject({ activity: "working", turn: turns[0]!.id });
+    expect(items.at(-1)).toMatchObject({ turn: turns[0]!.id, body: { type: "compaction", trigger: "auto" } });
   });
 });
 
