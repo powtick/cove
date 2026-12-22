@@ -1,19 +1,22 @@
-// Temporary terminal manager for `agent/install` and `agent/login` (`op_call` `agent/setup`, `docs/architecture/models.md` §2).
-// Reuses the terminal layer's ABP `shell` sessions, extracts login URLs/device codes into `login_hint`,
-// automatically closes & forgets the temporary terminal on exit, and re-probes agent availability/login status.
+// Temporary terminal manager for `agent/install`, `agent/update` and `agent/login` (`op_call` `agent/setup`,
+// `docs/architecture/models.md` §2). Reuses the terminal layer's ABP `shell` sessions, extracts login URLs/device codes
+// into `login_hint`, automatically closes & forgets the temporary terminal on exit, re-probes agent availability/login
+// status, and keeps the end of a failed install's or update's output for the device report. What a login prints is never kept.
 import type { Bridge } from "@agent-bridge/bridge";
 import type { JsonValue } from "@agent-bridge/protocol";
 
 import { resolveLaunchProgram } from "../../platform/process.js";
-import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS } from "../../shared/constants.js";
+import { AGENT_SETUP_TAIL_CHARS, AGENT_SETUP_TAIL_LINES, NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS } from "../../shared/constants.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
-import { AgentSetupParamsSchema } from "../../shared/schemas/node.js";
+import type { DeviceAgent } from "../../shared/schemas/device.js";
+import { type AgentSetupParams, AgentSetupParamsSchema } from "../../shared/schemas/node.js";
 import type { OpCallOutcome } from "../hub-link/control.js";
 import { openTerminalSession } from "../terminal/bridge.js";
-import { exitReason, type ReattachedTerminal, type SessionTerminals } from "../terminal/sessions.js";
+import { exitReason, type ReattachedTerminal, type SessionTerminals, type TerminalExit } from "../terminal/sessions.js";
 import { AGENT_CATALOG, type AgentDescriptor, type AgentSetupCommand } from "./catalog.js";
 import { type LoginHint, LoginHintScanner } from "./login-hints.js";
-import type { ActiveAgentSetup, AgentProber } from "./prober.js";
+import type { AgentProber, FailedAgentSetup, ReportedSetups } from "./prober.js";
+import type { ProgramEnv } from "./program-env.js";
 
 export { type AgentSetupParams, AgentSetupParamsSchema } from "../../shared/schemas/node.js";
 
@@ -29,17 +32,40 @@ export interface AgentSetupManagerOptions {
   readonly homeDir: string;
   readonly onLoginHint: (hint: LoginHintEvent) => void;
   readonly catalog?: Readonly<Record<string, AgentDescriptor>>;
-  readonly baseEnv?: Readonly<Record<string, string>>;
+  readonly programs?: ProgramEnv;
   readonly platform?: NodeJS.Platform;
   readonly log?: Logger;
 }
 
+type SetupKind = AgentSetupParams["kind"];
+
 interface ActiveSetupRecord {
-  readonly kind: "install" | "login";
+  readonly kind: SetupKind;
   readonly agent: string;
   readonly session: string;
   readonly decoder: TextDecoder;
   readonly scanner: LoginHintScanner | undefined;
+}
+
+interface FailedSetup {
+  readonly report: FailedAgentSetup;
+  /** The version the failure left the agent at. Another one means it was installed or updated some other way. */
+  readonly version: string | undefined;
+}
+
+/** The end of a program's output, short enough for a device report. */
+function outputTail(lines: readonly string[]): string {
+  const text = lines.join("\n").trim();
+  if (text.length <= AGENT_SETUP_TAIL_CHARS) return text;
+  // Drop the line the cut went through.
+  return text.slice(-AGENT_SETUP_TAIL_CHARS).replace(/^[^\n]*\n/, "");
+}
+
+/** Whether an install or update went wrong, by how its program ended and what the probe after it found. */
+function hasFailed(kind: FailedAgentSetup["kind"], exit: TerminalExit, found: DeviceAgent | undefined): boolean {
+  if (exit.signal !== undefined || (exit.exitCode ?? 0) !== 0) return true;
+  // An installer can also end well and leave nothing the node can start. An update has only its exit to go by.
+  return kind === "install" ? found?.installed === false : exit.exitCode === undefined;
 }
 
 function fail(name: string, message: string, extra?: Record<string, JsonValue>): OpCallOutcome {
@@ -54,12 +80,15 @@ export class AgentSetupManager {
   readonly #homeDir: string;
   readonly #onLoginHint: (hint: LoginHintEvent) => void;
   readonly #catalog: Readonly<Record<string, AgentDescriptor>>;
-  readonly #baseEnv: Readonly<Record<string, string>>;
+  readonly #programs: ProgramEnv | undefined;
   readonly #platform: NodeJS.Platform;
   readonly #log: Logger;
 
   readonly #byAgent = new Map<string, ActiveSetupRecord>();
   readonly #bySession = new Map<string, ActiveSetupRecord>();
+  readonly #failed = new Map<string, FailedSetup>();
+  /** The session of each agent's last setup that ended. */
+  readonly #finished = new Map<string, string>();
 
   constructor(options: AgentSetupManagerOptions) {
     this.#terminals = options.terminals;
@@ -69,18 +98,35 @@ export class AgentSetupManager {
     this.#homeDir = options.homeDir;
     this.#onLoginHint = options.onLoginHint;
     this.#catalog = options.catalog ?? AGENT_CATALOG;
-    this.#baseEnv = options.baseEnv ?? {};
+    this.#programs = options.programs;
     this.#platform = options.platform ?? process.platform;
     this.#log = options.log ?? noopLogger;
   }
 
-  /** Returns the active setup terminal descriptor for `agentId`, if any (included in `agents_probed`). */
-  activeSetupFor(agentId: string): ActiveAgentSetup | undefined {
-    const active = this.#byAgent.get(agentId);
-    return active ? { kind: active.kind, session: active.session } : undefined;
+  /** What `agents_probed` says of the setups of an agent, given as last probed. */
+  setupsOf({ agent, version }: DeviceAgent): ReportedSetups {
+    const active = this.#byAgent.get(agent);
+    const finished = this.#finished.get(agent);
+    const pastes = active?.kind === "login" && this.#catalog[agent]?.loginPastesCode === true;
+    let failed = this.#failed.get(agent);
+    if (failed !== undefined && failed.version !== version) {
+      this.#failed.delete(agent);
+      failed = undefined;
+    }
+    return {
+      ...(active === undefined ? {} : { setup: { kind: active.kind, session: active.session, ...(pastes ? { pastes_code: true } : {}) } }),
+      ...(failed === undefined ? {} : { failed_setup: failed.report }),
+      ...(finished === undefined ? {} : { finished_setup: { session: finished } }),
+    };
   }
 
-  /** Whether `session` is a temporary agent install/login setup terminal. */
+  /** Whether an update of the agent is running; not once its program ended, though `setup` is reported until the next probe. */
+  isUpdating(agentId: string): boolean {
+    const active = this.#byAgent.get(agentId);
+    return active?.kind === "update" && this.#bySession.has(active.session);
+  }
+
+  /** Whether `session` is a temporary agent setup terminal. */
   isSetupSession(session: string): boolean {
     return this.#bySession.has(session);
   }
@@ -115,6 +161,7 @@ export class AgentSetupManager {
     };
     this.#byAgent.set(agent, record);
     this.#bySession.set(sessionId, record);
+    this.#failed.delete(agent);
 
     const run = `${sessionId}.1`;
     try {
@@ -125,7 +172,7 @@ export class AgentSetupManager {
         program: commandOutcome.command.program,
         args: commandOutcome.command.args,
         cwd: this.#homeDir,
-        env: { ...this.#baseEnv },
+        env: { ...this.#programs?.current, ...commandOutcome.command.env },
         cols: NODE_DEFAULT_COLS,
         rows: NODE_DEFAULT_ROWS,
         setup: { kind, agent },
@@ -143,13 +190,10 @@ export class AgentSetupManager {
 
       if (started.alive) await bridge.onScreen(sessionId, this.#terminals.snapshot(sessionId) ?? started.snapshot);
 
-      this.#prober.refreshSetupOverlay();
+      this.#prober.refreshReport();
       this.#log.info("agent_setup_started", { session: sessionId, agent, kind, pid: started.pid });
 
-      if (!started.alive) {
-        const reason = exitReason(started);
-        await this.onSessionExited(sessionId, reason);
-      }
+      if (!started.alive) await this.onSessionExited(sessionId, started);
 
       return { ok: true, result: { session: sessionId } };
     } catch (error) {
@@ -180,7 +224,7 @@ export class AgentSetupManager {
 
     const descriptor = this.#catalog[setup.agent];
     const run = terminal.record.run ?? `${terminal.session}.1`;
-    if (terminal.firstScreen.length > 0) this.onOutput(terminal.session, terminal.firstScreen);
+    if (terminal.firstScreen.length > 0) this.onOutput(terminal.session, terminal.firstScreen, terminal.cols);
     await openTerminalSession(bridge, this.#terminals, {
       id: terminal.session,
       agent: "shell",
@@ -192,32 +236,29 @@ export class AgentSetupManager {
     await bridge.onTerminalResized(terminal.session, terminal.cols, terminal.rows);
     await this.#terminals.settled(terminal.session);
     await bridge.onScreen(terminal.session, this.#terminals.snapshot(terminal.session) ?? terminal.snapshot);
-    this.#prober.refreshSetupOverlay();
+    this.#prober.refreshReport();
 
-    if (!terminal.alive) {
-      const reason = exitReason(terminal);
-      await this.onSessionExited(terminal.session, reason);
-    }
+    if (!terminal.alive) await this.onSessionExited(terminal.session, terminal);
   }
 
   /** Scans live PTY output of a login setup terminal and forwards newly discovered login hints to the hub. */
-  onOutput(session: string, bytes: Uint8Array): void {
+  onOutput(session: string, bytes: Uint8Array, cols: number): void {
     const record = this.#bySession.get(session);
     if (!record?.scanner || bytes.byteLength === 0) return;
     const text = record.decoder.decode(bytes, { stream: true });
-    for (const hint of record.scanner.feed(text)) {
+    for (const hint of record.scanner.feed(text, cols)) {
       this.#onLoginHint({ session, ...hint });
     }
   }
 
-  /** Automatically closes & forgets the temporary Bridge session on process exit and re-probes agents. */
-  async onSessionExited(session: string, reason: string): Promise<void> {
+  /**
+   * Automatically closes & forgets the temporary Bridge session on process exit and re-probes agents. The setup stays
+   * reported until that probe is done, so that clients go straight from it to the agent's new state.
+   */
+  async onSessionExited(session: string, exit: TerminalExit): Promise<void> {
     const record = this.#bySession.get(session);
     if (!record) return;
     this.#bySession.delete(session);
-    if (this.#byAgent.get(record.agent) === record) {
-      this.#byAgent.delete(record.agent);
-    }
 
     if (record.scanner) {
       const tail = record.decoder.decode();
@@ -231,20 +272,31 @@ export class AgentSetupManager {
       }
     }
 
+    const reason = exitReason(exit);
     const bridge = this.#getBridge();
+    // Read before the session is gone: a stopped setup is no failure, and the terminal is dropped after this.
+    const stopped = bridge?.engine.session(session)?.close !== undefined;
+    const output = record.kind === "login" || stopped ? "" : outputTail(exit.tail?.(AGENT_SETUP_TAIL_LINES) ?? []);
     if (bridge) {
       await bridge.closeSession(session, reason).catch(() => undefined);
       await bridge.forgetSession(session).catch(() => undefined);
     }
 
     this.#log.info("agent_setup_finished", { session, agent: record.agent, kind: record.kind, reason });
-    await this.#prober.probeNow().catch(() => undefined);
+    await this.#prober
+      .probeAfterSetup(record.agent, (agents) => {
+        if (this.#byAgent.get(record.agent) === record) this.#byAgent.delete(record.agent);
+        this.#finished.set(record.agent, session);
+        if (record.kind === "login" || stopped) return;
+        const found = agents?.find((agent) => agent.agent === record.agent);
+        if (!hasFailed(record.kind, exit, found)) return;
+        const { version } = found ?? this.#prober.latest.find((agent) => agent.agent === record.agent) ?? {};
+        this.#failed.set(record.agent, { report: { kind: record.kind, session, output }, version });
+      })
+      .catch(() => undefined);
   }
 
-  async #resolveCommand(
-    kind: "install" | "login",
-    descriptor: AgentDescriptor,
-  ): Promise<{ readonly ok: true; readonly command: AgentSetupCommand } | { readonly ok: false; readonly error: OpCallOutcome }> {
+  async #resolveCommand(kind: SetupKind, descriptor: AgentDescriptor): Promise<{ readonly ok: true; readonly command: AgentSetupCommand } | { readonly ok: false; readonly error: OpCallOutcome }> {
     let command: AgentSetupCommand | undefined;
     if (kind === "install") {
       command = this.#platform === "win32" ? descriptor.windowsInstallCommand : descriptor.installCommand;
@@ -252,8 +304,10 @@ export class AgentSetupManager {
         return { ok: false, error: fail("not_installable", `${descriptor.id} cannot be installed automatically`) };
       }
     } else {
-      if (!descriptor.loginCommand) {
-        return { ok: false, error: fail("login_not_supported", `${descriptor.id} does not support login`) };
+      command = kind === "update" ? descriptor.updateCommand : descriptor.loginCommand;
+      if (!command) {
+        const name = kind === "update" ? "not_installable" : "login_not_supported";
+        return { ok: false, error: fail(name, `${descriptor.id} does not support ${kind}`) };
       }
       let known = this.#prober.latest.find((a) => a.agent === descriptor.id);
       if (!known?.installed) {
@@ -263,9 +317,8 @@ export class AgentSetupManager {
       if (!known?.installed) {
         return { ok: false, error: fail("not_installed", `${descriptor.id} is not installed on this device`) };
       }
-      command = descriptor.loginCommand;
     }
-    const resolved = resolveLaunchProgram(command.program, command.args, this.#baseEnv, this.#platform);
-    return { ok: true, command: resolved };
+    const resolved = resolveLaunchProgram(command.program, command.args, this.#programs?.current ?? {}, this.#platform);
+    return { ok: true, command: { ...command, ...resolved } };
   }
 }

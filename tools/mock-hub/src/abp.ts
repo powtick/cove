@@ -25,6 +25,7 @@ import {
   utf8Encode,
 } from "@agent-bridge/protocol";
 import { ABP_POLICY, type AbpMethod, type CoveActor, CoveActorSchema } from "@cove/backend/ops";
+import { finishAgentSetup } from "./cove-extra.js";
 import { assertValid, assertValidJson, compareSemver, MockError, toJson } from "./protocol.js";
 import { consumeSwitchForPrompt } from "./providers.js";
 import {
@@ -872,6 +873,7 @@ function dispatchAbp(state: MockState, listeners: HubListeners, conn: Connection
       delete rec.session.run;
       appendEvent(listeners, rec, { type: "session_updated", patch: { state: rec.session.state, archived_at: now, run: null, updated_at: now } });
       broadcastSession(state, listeners, rec);
+      if (rec.purpose === "agent_setup") finishAgentSetup(state, listeners, rec);
       return {};
     }
 

@@ -1,6 +1,6 @@
 // An in-memory terminal host: the node-side tests' stand-in for hc. A daemon keeps terminals and their
 // output across host instances, so a restarted node reattaches exactly as it does over hc.
-import { concatBytes, utf8Encode } from "@agent-bridge/protocol";
+import { concatBytes, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 
 import type {
   AttachHandlers,
@@ -327,11 +327,7 @@ export class FakeTerminalHost implements TerminalHost {
   async attach(terminal: string, options: AttachOptions, handlers: AttachHandlers): Promise<TerminalAttachment> {
     this.#assertOpen();
     const record = this.daemon.terminal(terminal);
-    if (record.state !== "live") {
-      handlers.onOutput(record.replay());
-      handlers.onClosed({ reason: record.reason ?? "exited", ...(record.exitCode === undefined ? {} : { exitCode: record.exitCode }) });
-      return { write: () => undefined, resize: () => undefined, close: () => undefined };
-    }
+    if (record.state !== "live") throw Object.assign(new Error(`${terminal} has finished`), { kind: "finished" });
     record.cols = options.cols;
     record.rows = options.rows;
     const attachment: FakeAttachment = { handlers };
@@ -367,6 +363,11 @@ export class FakeTerminalHost implements TerminalHost {
     record.program?.kill("SIGKILL");
     this.daemon.finishWithSignal(terminal, "SIGKILL");
     return { signal: "SIGKILL", reason: "killed" };
+  }
+
+  async read(terminal: string): Promise<string> {
+    this.#assertOpen();
+    return utf8Decode(this.daemon.terminal(terminal).replay());
   }
 
   async removeFinished(terminal: string): Promise<void> {

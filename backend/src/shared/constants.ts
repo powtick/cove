@@ -110,6 +110,16 @@ export const RESOURCES_LIVE_INTERVAL_S = 5;
 /** Nodes probe their agents this often (and at start, after a setup terminal, before starting a session). */
 export const AGENT_PROBE_INTERVAL_MS = 10 * MINUTE_MS;
 export const AGENT_MODEL_PROBE_TIMEOUT_MS = 15_000;
+/** Nodes ask the vendors for the newest agent versions this often, and again sooner after a failed lookup. */
+export const AGENT_VERSION_INTERVAL_MS = 6 * HOUR_MS;
+export const AGENT_VERSION_RETRY_MS = 30 * MINUTE_MS;
+export const AGENT_VERSION_TIMEOUT_MS = 10 * SECOND_MS;
+export const AGENT_VERSION_MAX_BYTES = MIB;
+/** How long a package manager may take to name its global directory. */
+export const AGENT_PREFIX_TIMEOUT_MS = 10 * SECOND_MS;
+/** What a device report keeps of a failed install or update: at most this many lines and characters from the end. */
+export const AGENT_SETUP_TAIL_LINES = 40;
+export const AGENT_SETUP_TAIL_CHARS = 4000;
 
 /** Reserve pool capacity for session records and the outbox even if a user path never responds. */
 export const FS_MAX_IN_FLIGHT = 2;

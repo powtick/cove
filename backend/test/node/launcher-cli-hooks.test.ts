@@ -86,6 +86,27 @@ test("deriveBaseCwd strips a recorded subdir case-sensitively on POSIX and handl
 });
 
 describe("node/launcher", () => {
+  test("a session on Windows starts the program npm made for Windows, not the shell script beside it", async () => {
+    const paths = createNodePaths(makeTempDir());
+    const bin = makeTempDir();
+    for (const name of ["codex", "codex.cmd"]) writeFileSync(join(bin, name), "");
+    const { starts, terminals } = await openTerminals(paths);
+    const http: NodeHttpClient = { download: async () => ({ ok: true, status: 200, bytes: utf8Encode("") }) };
+    const launcher = new NodeLauncher({
+      paths,
+      terminals,
+      repos: new RepoRegistry({ path: paths.reposFile, clock: new FakeClock(), generateId: () => "ws-1" }),
+      attachments: new AttachmentStager({ paths, http, getSource: () => undefined }),
+      isHubConnected: () => true,
+      defaultCwd: makeTempDir(),
+      platform: "win32",
+      baseEnv: () => ({ Path: bin, PATHEXT: ".EXE;.cmd" }),
+      fetchLaunchParams: async () => ({ env: {} }),
+    });
+    expect(await launcher.launch("s-win", { abp_session: "s-win", mode: "new" }, { program: "codex", args: ["resume"], env: {} }, {})).toMatchObject({ ok: true });
+    expect(starts[0]).toMatchObject({ program: join(bin, "codex.cmd"), args: ["resume"] });
+  });
+
   test("removes temporary settings when preparation fails after writing settings but before starting the terminal", async () => {
     const clock = new FakeClock();
     const paths = createNodePaths(makeTempDir());

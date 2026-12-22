@@ -436,7 +436,7 @@ test("B6 real node and hub: install and login are attachable and hidden, and ear
     try {
       for (const c of [client, otherConnection]) await watch(c, "sessions", (await listed(c)).cursor);
       const args = { device: ids.personalDevice, agent: claudeId };
-      expectError(await client.call(opMethod("agent/install"), { ...args, agent: "agy", request_id: "manual-install" }), "not_installable");
+      expectError(await client.call(opMethod("agent/install"), { ...args, agent: "shell", request_id: "manual-install" }), "not_installable");
       const install = readResult(await client.call(opMethod("agent/install"), { ...args, request_id: "install" }), OPS["agent/install"].result).session;
       expect(h.last().request.program).toBe("fixture-install");
       expect(readResult(await client.call("terminal/attach", { session: install }), METHODS["terminal/attach"].result).writable).toBe(true);

@@ -134,6 +134,8 @@ public enum CoveOps {
     public static let clientCreatePairing = CoveMethod<ClientCreatePairingParams, ClientCreatePairingResult>(name: "_cove/client/create_pairing")
     /// Installs an agent in a setup terminal.
     public static let agentInstall = CoveMethod<AgentInstallParams, AgentInstallResult>(name: "_cove/agent/install")
+    /// Updates an installed agent with its own command, in a setup terminal. Running sessions keep the version they started with.
+    public static let agentUpdate = CoveMethod<AgentInstallParams, AgentInstallResult>(name: "_cove/agent/update")
     /// Signs an agent in, in a setup terminal.
     public static let agentLogin = CoveMethod<AgentInstallParams, AgentInstallResult>(name: "_cove/agent/login")
     /// The domain, and where to subscribe to its changes.

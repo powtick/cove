@@ -90,7 +90,7 @@ async function openLayer(
     ...(options.log && { log: options.log }),
     callbacks: {
       onOutput: (_session, bytes) => outputs.push(utf8Decode(bytes)),
-      onExited: (session, info) => {
+      onExited: (session, { tail: _tail, ...info }) => {
         exited.push({ session, ...info });
         return options.handleExit?.();
       },

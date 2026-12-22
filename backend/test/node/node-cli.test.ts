@@ -615,7 +615,8 @@ describe("node/cli", () => {
     const stop = await signal.promise;
     await runtimeRef.launcher.launch("s-env", { abp_session: "s-env", mode: "new" }, { program: "agy", args: [], env: { ABP_SESSION: "s-env" } }, {});
     expect(spawnedEnvs).toHaveLength(1);
-    expect(spawnedEnvs[0]?.PATH).toBe("/custom/bin:/usr/bin");
+    // Installers put agents in ~/.local/bin; it comes after what the node already has.
+    expect(spawnedEnvs[0]?.PATH).toBe(`/custom/bin:/usr/bin:${homeDir}/.local/bin`);
     expect(spawnedEnvs[0]?.HOME).toBe(homeDir);
     expect(spawnedEnvs[0]?.TERM).toBe("xterm-256color");
     expect(spawnedEnvs[0]?.ABP_SESSION).toBe("s-env");
@@ -640,6 +641,7 @@ function brokenTerminalHost(code: string): TerminalHost {
     list: async () => fail(),
     attach: async () => fail(),
     end: async () => fail(),
+    read: async () => fail(),
     removeFinished: async () => fail(),
     onEvent: () => () => undefined,
     recognize: () => undefined,

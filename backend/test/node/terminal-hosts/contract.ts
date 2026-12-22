@@ -183,6 +183,21 @@ export function terminalHostContract(name: string, create: () => Promise<Termina
       }
     });
 
+    test("a finished terminal can be read until it is removed, but not attached", async () => {
+      const driver = await create();
+      try {
+        const { terminal } = await driver.host.start({ command: ["echo-agent"], labels: SESSION_LABELS, env: {}, cols: 80, rows: 24 });
+        driver.output(terminal, utf8Encode("npm was not found"));
+        driver.finish(terminal, 127);
+        await expect(driver.host.attach(terminal, { cols: 80, rows: 24 }, { onOutput: () => undefined, onClosed: () => undefined })).rejects.toMatchObject({ kind: "finished" });
+        expect(await driver.host.read(terminal, 10)).toContain("npm was not found");
+        await driver.host.removeFinished(terminal);
+        await expect(driver.host.read(terminal, 10)).rejects.toThrow();
+      } finally {
+        await driver.dispose();
+      }
+    });
+
     test("removes only finished terminals and tolerates a terminal already removed", async () => {
       const driver = await create();
       try {

@@ -8,6 +8,7 @@ import echo from "@agent-bridge/adapter-echo";
 
 import { AGENT_CATALOG } from "../../src/node/agents/catalog.js";
 import { AgentProber } from "../../src/node/agents/prober.js";
+import { ProgramEnv } from "../../src/node/agents/program-env.js";
 import { AgentSetupManager } from "../../src/node/agents/setup.js";
 import { NodeRuntime } from "../../src/node/runtime.js";
 import { IdentityStore } from "../../src/node/storage/identity.js";
@@ -112,6 +113,7 @@ describe("Windows runtime platform", () => {
     const codex = join(dir, "codex.cmd");
     writeFileSync(codex, posixHost ? "#!/bin/sh\nexit 0\n" : "@echo off\r\n");
     if (posixHost) chmodSync(codex, 0o755);
+    writeFileSync(join(dir, "codex"), "#!/bin/sh\n");
     const spawned: { program: string; args: readonly string[] }[] = [];
     const daemon = new FakeTerminalDaemon({
       spawn: (request) => {
@@ -129,7 +131,8 @@ describe("Windows runtime platform", () => {
         return { exitCode: 127, stdout: "", stderr: "", notFound: true };
       },
     };
-    const prober = new AgentProber({ runner, clock, scheduler, platform: "win32", env: { PATH: dir, PATHEXT: ".cmd" }, onChanged: () => undefined });
+    const programs = new ProgramEnv({ env: { PATH: dir, PATHEXT: ".cmd" }, homeDir: dir, platform: "win32", runner, agents: [] });
+    const prober = new AgentProber({ runner, clock, scheduler, platform: "win32", programs, onChanged: () => undefined });
     await prober.probeNow();
     const bridge = {
       openSession: async () => undefined,
@@ -145,7 +148,7 @@ describe("Windows runtime platform", () => {
       getBridge: () => bridge as never,
       generateId: () => "s-setup",
       homeDir: dir,
-      baseEnv: { PATH: dir, PATHEXT: ".cmd" },
+      programs,
       platform: "win32",
       onLoginHint: () => undefined,
     });
@@ -153,8 +156,8 @@ describe("Windows runtime platform", () => {
       const out = await setup.start({ kind: "login", agent: "codex" });
       expect(out).toMatchObject({ ok: true });
       expect(spawned[0]?.program.toLowerCase()).toBe(codex.toLowerCase());
-      expect(spawned[0]?.args).toEqual(["login"]);
-      await setup.onSessionExited("s-setup", "exited");
+      expect(spawned[0]?.args).toEqual(["login", "--device-auth"]);
+      await setup.onSessionExited("s-setup", {});
       const { windowsInstallCommand: _windowsInstallCommand, ...codexWithoutWindowsInstall } = AGENT_CATALOG.codex!;
       const install = new AgentSetupManager({
         terminals,
@@ -162,7 +165,7 @@ describe("Windows runtime platform", () => {
         getBridge: () => bridge as never,
         generateId: () => "s-install",
         homeDir: dir,
-        baseEnv: { PATH: dir, PATHEXT: ".cmd" },
+        programs,
         platform: "win32",
         onLoginHint: () => undefined,
         catalog: { codex: codexWithoutWindowsInstall },

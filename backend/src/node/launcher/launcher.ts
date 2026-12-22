@@ -37,7 +37,8 @@ export interface NodeLauncherOptions {
   readonly fetchLaunchParams: (params: LaunchParamsRequest) => Promise<LaunchParamsResult>;
   readonly isHubConnected: () => boolean;
   readonly defaultCwd: string;
-  readonly baseEnv?: Readonly<Record<string, string>>;
+  /** Read at each launch: an agent installed meanwhile can add its directory to the PATH. */
+  readonly baseEnv?: () => Readonly<Record<string, string>> | undefined;
   readonly catalog?: Readonly<Record<string, AgentDescriptor>>;
   readonly lookupSessionWorkspace?: (session: string) => string | undefined;
   readonly resolveWorktreePath?: (worktreeOrWorkspaceId: string) => string | undefined;
@@ -59,7 +60,7 @@ export class NodeLauncher implements Launcher {
   readonly #fetchLaunchParams: (params: LaunchParamsRequest) => Promise<LaunchParamsResult>;
   readonly #isHubConnected: () => boolean;
   readonly #defaultCwd: string;
-  readonly #baseEnv: Readonly<Record<string, string>>;
+  readonly #baseEnv: () => Readonly<Record<string, string>> | undefined;
   readonly #catalog: Readonly<Record<string, AgentDescriptor>>;
   readonly #lookupSessionWorkspace: ((session: string) => string | undefined) | undefined;
   readonly #resolveWorktreePath: ((id: string) => string | undefined) | undefined;
@@ -85,7 +86,7 @@ export class NodeLauncher implements Launcher {
     this.#fetchLaunchParams = options.fetchLaunchParams;
     this.#isHubConnected = options.isHubConnected;
     this.#defaultCwd = resolve(options.defaultCwd);
-    this.#baseEnv = options.baseEnv ?? {};
+    this.#baseEnv = options.baseEnv ?? (() => undefined);
     this.#catalog = options.catalog ?? AGENT_CATALOG;
     this.#lookupSessionWorkspace = options.lookupSessionWorkspace;
     this.#resolveWorktreePath = options.resolveWorktreePath;
@@ -315,11 +316,12 @@ export class NodeLauncher implements Launcher {
     readonly launchParams: LaunchParamsResult;
     readonly envPath: string;
   }): Promise<TerminalCommandAssembly> {
-    const resolved = resolveLaunchProgram(input.spec.program, input.args, { ...this.#baseEnv, ...input.spec.env }, this.#platform);
+    const baseEnv = this.#baseEnv() ?? {};
+    const resolved = resolveLaunchProgram(input.spec.program, input.args, { ...baseEnv, ...input.spec.env }, this.#platform);
     const command = assembleTerminalCommand({
       program: resolved.program,
       args: resolved.args,
-      baseEnv: this.#baseEnv,
+      baseEnv,
       specEnv: input.spec.env,
       serviceEnv: input.launchParams.env,
       scrub: input.launchParams.scrub,

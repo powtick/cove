@@ -83,6 +83,15 @@ export const DEVICE_OPS = {
     milestone: "M6",
     audit: true,
   }),
+  "agent/update": defineOp({
+    description: "Updates an installed agent with its own command, in a setup terminal. Running sessions keep the version they started with.",
+    params: Setup,
+    result: SetupResult,
+    errors: ["not_installed", "not_installable", "setup_in_progress", "host_unreachable"],
+    callers: ["client"],
+    milestone: "M6",
+    audit: true,
+  }),
   "agent/login": defineOp({
     description: "Signs an agent in, in a setup terminal.",
     params: Setup,

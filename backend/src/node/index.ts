@@ -2,7 +2,7 @@
 export { DEFAULT_AGENT_ADAPTERS } from "../shared/agent-adapters.js";
 export { AGENT_CATALOG, type AgentDescriptor, type AgentLoginCheck, type AgentSetupCommand, listAgentDescriptors } from "./agents/catalog.js";
 export { type LoginHint, LoginHintScanner, stripAnsi } from "./agents/login-hints.js";
-export { type ActiveAgentSetup, AgentProber, type AgentProberOptions, type LifecycleAgent } from "./agents/prober.js";
+export { AgentProber, type AgentProberOptions, type LifecycleAgent } from "./agents/prober.js";
 export { AgentSetupManager, type AgentSetupManagerOptions, type AgentSetupParams, AgentSetupParamsSchema, type LoginHintEvent } from "./agents/setup.js";
 export { type NodeCliCommand, type NodeCliDefaults, type NodeCommandDeps, type NodeJoinTokenSource, parseNodeArgs, runNodeCommand } from "./cli.js";
 export { CliSocketServer, type CliSocketServerOptions } from "./cli-socket/server.js";

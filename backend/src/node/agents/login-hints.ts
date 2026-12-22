@@ -12,8 +12,11 @@ const ANSI_OSC_RE = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g;
 const ANSI_CSI_RE = /\u001b\[[0-?]*[ -/]*[@-~]/g;
 const ANSI_TWO_BYTE_RE = /\u001b[@-Z\\-_]/g;
 
-const MAX_BUFFER_CHARS = 4096;
+/** An unfinished line is kept with its escape sequences; a link can appear in it twice, once as an OSC 8 target. */
+const MAX_BUFFER_CHARS = 16_384;
 const URL_RE = /https:\/\/[^\s<>"'`\])]+/g;
+const URL_AT_END_RE = /https:\/\/[^\s<>"'`\])]+$/;
+const URL_CHARS_RE = /^[^\s<>"'`\])]+$/;
 const TRAILING_PUNCT_RE = /[.,;:!?)]+$/;
 const LOOPBACK_URL_RE = /^https:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i;
 
@@ -86,44 +89,64 @@ function extractCodesFromText(text: string): string[] {
 
 /**
  * Pure incremental scanner for interactive `agent/login` PTY output.
- * Buffers incomplete lines across chunks, strips ANSI escapes, pairs device codes with the
- * most recently seen login URL, and deduplicates emitted hints.
+ * Buffers incomplete lines across chunks, strips ANSI escapes, joins a link that was broken at the terminal's width,
+ * pairs device codes with the most recently seen login URL, and deduplicates emitted hints.
  */
 export class LoginHintScanner {
+  /** The unfinished last line, escape sequences included: one can be split between two chunks. */
   #tail = "";
+  /** Rows as wide as the terminal that ended inside a link; the next row may carry the rest of it. */
+  #open: string | undefined;
   #lastUrl: string | undefined;
   readonly #emitted = new Set<string>();
 
-  /** Feeds a newly decoded text chunk and returns any newly discovered login hints. */
-  feed(chunk: string): LoginHint[] {
+  /**
+   * Feeds a newly decoded text chunk and returns any newly discovered login hints. A program's own output has no line
+   * breaks inside a link, but a repainted screen (after a node restart) breaks it at `cols`.
+   */
+  feed(chunk: string, cols?: number): LoginHint[] {
     if (chunk.length === 0) return [];
-    const cleaned = stripAnsi(chunk);
-    const combined = `${this.#tail}${cleaned}`;
-    const lines = combined.split(/\r\n|\n|\r/);
-    const incompleteTail = lines.pop() ?? "";
-    this.#tail = incompleteTail.length > MAX_BUFFER_CHARS ? incompleteTail.slice(-MAX_BUFFER_CHARS) : incompleteTail;
+    // A `\r` at the end may be half of a line break.
+    const lines = `${this.#tail}${chunk}`.split(/\r\n|\n|\r(?!$)/);
+    this.#tail = (lines.pop() ?? "").slice(-MAX_BUFFER_CHARS);
 
     const hints: LoginHint[] = [];
-    for (const line of lines) {
-      this.#scanSegment(line, hints);
-    }
+    for (const line of lines) this.#scanLine(stripAnsi(line), cols, hints);
     // Also inspect completed tokens inside the live prompt tail (delimited by trailing whitespace)
     // so prompts that wait on the same line without `\n` still surface hints immediately.
-    const trimmedTail = this.#tail;
-    if (trimmedTail.length > 0 && /\s$/.test(trimmedTail)) {
-      this.#scanSegment(trimmedTail, hints);
+    const prompt = stripAnsi(this.#tail);
+    if (/[^\S\r]$/.test(prompt)) {
+      this.#scanOpen(hints);
+      this.#scanSegment(prompt, hints);
     }
     return hints;
   }
 
   /** Flushes any remaining buffered tail (e.g. when the setup process exits). */
   flush(): LoginHint[] {
-    if (this.#tail.length === 0) return [];
-    const tail = this.#tail;
-    this.#tail = "";
     const hints: LoginHint[] = [];
-    this.#scanSegment(tail, hints);
+    this.#scanLine(stripAnsi(this.#tail), undefined, hints);
+    this.#scanOpen(hints);
+    this.#tail = "";
     return hints;
+  }
+
+  #scanLine(line: string, cols: number | undefined, out: LoginHint[]): void {
+    let text = line;
+    if (this.#open !== undefined) {
+      if (URL_CHARS_RE.test(line)) {
+        text = this.#open + line;
+        this.#open = undefined;
+      } else this.#scanOpen(out);
+    }
+    if (line.length === cols && URL_AT_END_RE.test(text)) this.#open = text;
+    else this.#scanSegment(text, out);
+  }
+
+  #scanOpen(out: LoginHint[]): void {
+    const open = this.#open;
+    this.#open = undefined;
+    if (open !== undefined) this.#scanSegment(open, out);
   }
 
   #scanSegment(segment: string, out: LoginHint[]): void {

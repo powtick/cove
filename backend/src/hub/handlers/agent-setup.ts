@@ -1,7 +1,7 @@
-// `_cove/agent/install`, `_cove/agent/login` and `_cove/agent/login_hinted` routing (docs/architecture/models.md §2,
+// `_cove/agent/install`, `_cove/agent/update`, `_cove/agent/login` and `_cove/agent/login_hinted` routing (docs/architecture/models.md §2,
 // api.md §3.4, §4.3).
 //
-// Translates client `agent/install` / `agent/login` into node `op_call("agent/setup")`, records the temporary
+// Translates client `agent/install` / `agent/update` / `agent/login` into node `op_call("agent/setup")`, records the temporary
 // terminal in `sessions` with `purpose = 'agent_setup'` inside the gateway's transaction (so `terminal/attach`
 // authorizes cleanly, while session lists, archiving and `sessions` topic pushes ignore it), and routes node
 // `login_hint` notifications back to the originating client connection alone.
@@ -9,6 +9,7 @@ import type { CoveActor, OpParams, OpResult } from "../../ops/index.js";
 import { OPS } from "../../ops/index.js";
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
+import type { AgentSetupParams } from "../../shared/schemas/node.js";
 import { getNode } from "../db/repos/nodes.js";
 import { insertSession } from "../db/repos/session-writes.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
@@ -110,8 +111,8 @@ export interface AgentSetupCaller {
 async function runAgentSetup(
   deps: AgentSetupDeps,
   caller: AgentSetupCaller,
-  kind: "install" | "login",
-  params: OpParams<"agent/install"> | OpParams<"agent/login">,
+  kind: AgentSetupParams["kind"],
+  params: OpParams<"agent/install">,
   request?: CallRequest,
 ): Promise<Outcome<Handled<OpResult<"agent/install">>>> {
   const node = await getNode(deps.db, params.device);
@@ -140,6 +141,11 @@ async function runAgentSetup(
 /** Start an installation terminal for the app. */
 export function agentInstall(deps: AgentSetupDeps, caller: AgentSetupCaller, params: OpParams<"agent/install">, request?: CallRequest): Promise<Outcome<Handled<OpResult<"agent/install">>>> {
   return runAgentSetup(deps, caller, "install", params, request);
+}
+
+/** Start an update terminal for the app. */
+export function agentUpdate(deps: AgentSetupDeps, caller: AgentSetupCaller, params: OpParams<"agent/update">, request?: CallRequest): Promise<Outcome<Handled<OpResult<"agent/update">>>> {
+  return runAgentSetup(deps, caller, "update", params, request);
 }
 
 /** Start a login terminal for the app. */

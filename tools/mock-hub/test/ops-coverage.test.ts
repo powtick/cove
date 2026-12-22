@@ -382,6 +382,8 @@ describe("mock-hub complete OPS coverage", () => {
     expect(joinRes.token.length).toBeGreaterThan(0);
     expect(joinRes.command).not.toContain(joinRes.token);
     callOk("agent/install", { request_id: "0190a8ff-0000-7000-8000-000000000111", device: MOCK_DEFAULTS.deviceBuildId, agent: "codex" });
+    callErr("agent/update", { request_id: "0190a8ff-0000-7000-8000-000000000118", device: MOCK_DEFAULTS.deviceMiniId, agent: "shell" }, "not_installable");
+    callOk("agent/update", { request_id: "0190a8ff-0000-7000-8000-000000000119", device: MOCK_DEFAULTS.deviceBuildId, agent: "claude-code" });
     callOk("agent/login", { request_id: "0190a8ff-0000-7000-8000-000000000112", device: MOCK_DEFAULTS.deviceMiniId, agent: "agy" });
     callOk("node/remove", { request_id: "0190a8ff-0000-7000-8000-000000000120", device: MOCK_DEFAULTS.deviceBuildId });
     callOk("client/revoke", { client: MOCK_DEFAULTS.clientIosId });

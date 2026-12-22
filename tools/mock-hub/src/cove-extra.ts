@@ -71,6 +71,17 @@ function broadcastDevice(state: MockState, listeners: HubListeners, device: Devi
   listeners.onTopicChange("devices", undefined, change);
 }
 
+/** The setup terminal `rec` was closed: its agent reports the setup as finished. */
+export function finishAgentSetup(state: MockState, listeners: HubListeners, rec: MockSessionRecord): void {
+  const device = state.devices.get(rec.device);
+  const agent = device?.node?.agents.find((a) => a.setup?.session === rec.id);
+  if (device === undefined || agent === undefined) return;
+  delete agent.setup;
+  agent.finished_setup = { session: rec.id };
+  device.version += 1;
+  broadcastDevice(state, listeners, device);
+}
+
 function broadcastTask(state: MockState, listeners: HubListeners, payload: { upserts?: CoveTask[]; removes?: string[] }): void {
   const change = state.topicLog.append(payload, "tasks");
   listeners.onTopicChange("tasks", undefined, change);
@@ -460,6 +471,7 @@ export function dispatchExtendedOp(
     }
 
     case "agent/install":
+    case "agent/update":
     case "agent/login": {
       const dev = requireOnlineNode(state, String(params.device));
       const agentId = String(params.agent);
@@ -467,14 +479,13 @@ export function dispatchExtendedOp(
       if (!ag) throw new MockError("not_found", `agent ${agentId} not known on device`);
       if (ag.setup) throw new MockError("setup_in_progress", "agent setup already running", { session: ag.setup.session });
       if (op === "agent/install" && !ag.installable) throw new MockError("not_installable", "agent cannot be installed automatically");
-      if (op === "agent/login") {
-        if (!ag.installed) throw new MockError("not_installed", "agent is not installed");
-        if (!ag.installable) throw new MockError("login_not_supported", "agent does not support login");
-      }
+      if (op !== "agent/install" && !ag.installed) throw new MockError("not_installed", "agent is not installed");
+      if (op === "agent/update" && !ag.installable) throw new MockError("not_installable", "agent cannot be updated automatically");
+      if (op === "agent/login" && !ag.installable) throw new MockError("login_not_supported", "agent does not support login");
       const now = nowIso(state);
       const sid = nextId(state, "0190a8s1");
       const actor = actorOf(ctx);
-      const kind = op === "agent/install" ? "install" : "login";
+      const kind = op === "agent/install" ? "install" : op === "agent/update" ? "update" : "login";
       const session: Session = {
         id: sid,
         host: nodeHost(dev),
@@ -490,7 +501,7 @@ export function dispatchExtendedOp(
         last_activity_at: now,
         ext: { _cove: toJson({ created_by: actor, purpose: "agent_setup" }) },
       };
-      const banner = kind === "login" ? `Open https://auth.example.test/device and enter code COVE-4829\r\n` : `Installing ${ag.name}...\r\nDone.\r\n`;
+      const banner = kind === "login" ? `Open https://auth.example.test/device and enter code COVE-4829\r\n` : `${kind === "install" ? "Installing" : "Updating"} ${ag.name}...\r\nDone.\r\n`;
       state.sessions.set(sid, {
         id: sid,
         device: dev.id,
@@ -510,6 +521,7 @@ export function dispatchExtendedOp(
         terminal: { cols: 100, rows: 30, scrollback: utf8Encode(banner) },
         previews: new Map(),
       });
+      delete ag.failed_setup;
       ag.setup = { kind, session: sid };
       dev.version += 1;
       broadcastDevice(state, listeners, dev);
