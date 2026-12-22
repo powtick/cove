@@ -223,6 +223,12 @@ public struct DomainEngine: Sendable {
         abp.command(command).flatMap { translateABPOutput($0) }
     }
 
+    /// Types into an attached terminal; nil while it is not attached.
+    mutating func terminalInput(session: String, bytes: Data) -> [DomainEngineOutput]? {
+        guard let channel = abp.terminalChannel(session: session) else { return nil }
+        return abp.terminalInput(channel: channel, bytes: bytes).flatMap { translateABPOutput($0) }
+    }
+
     /// Registers one or more topics and emits a `_cove/watch` request.
     public mutating func watch(
         _ subscriptions: [(key: TopicKey, after: Cursor?, live: Bool?)]

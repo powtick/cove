@@ -187,6 +187,8 @@ enum CoveTheme {
         static let qr: CGFloat = 200
         static let thumb: CGFloat = 56
         static let file: CGFloat = 220
+        /// About 12 rows of a setup's output (`design/modules.md` §4).
+        static let setupOutput: CGFloat = 220
         static let hairline: CGFloat = 0.5
         static let stroke: CGFloat = 1
         static let selectedStroke: CGFloat = 1.5
