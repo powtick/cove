@@ -2,7 +2,8 @@
 draw as one line that is built only when opened, leads with the running turn's latest step (or its thinking between
 two steps, with no Working row below), shows a failed latest step's reason only while it is latest, never grows past
 the column (the counts give way, what happens now keeps its place; opened, it is the counts of every step and what
-happens now is the list's last line) and never carries a red dot."""
+happens now is the list's last line) and never carries a red dot. Thinking shows inside its group by what the agent
+reports: a summary at once, full thinking on a tap, thinking without text as its length."""
 
 from desktop_background import click
 from desktop_error_place import LIVE_INIT
@@ -46,7 +47,7 @@ SEED = """async (items) => {
   const built = items.map(([kind, ...args], i) => {
     const pos = i + 2;
     if (kind === 'note') return item(args[0], pos, { type: 'agent_message', text: args[1], phase: 'commentary' });
-    if (kind === 'think') return item(args[0], pos, { type: 'reasoning', text: args[1], summary: true, duration_ms: 3000 });
+    if (kind === 'think') return item(args[0], pos, { type: 'reasoning', ...(args[1] ? { text: args[1] } : { redacted: true }), summary: args[2] !== 'full', duration_ms: 3000 });
     const path = '/tmp/cove/' + args[1].split(' ').at(-1);
     const extra = args[2] === 'read' ? { locations: [{ path: { path } }] } : { content: [{ type: 'command', command: args[1], output: { text: '' } }] };
     return tool(args[0], pos, args[1], args[2], args[3], { ...extra, ...(args[4] ?? {}) });
@@ -215,7 +216,62 @@ async def narrow_line(browser, base):
         await ctx.close()
 
 
+# The row is a button, sits in one or holds one (or an arrow), or takes the keyboard focus.
+TAPPABLE = "(el) => el.tabIndex >= 0 || el.closest('button') !== null || el.querySelector('button, svg') !== null"
+
+
+async def thinking_kinds(browser, base):
+    ctx = await browser.new_context(viewport={"width": 1280, "height": 840}, locale="zh-CN")
+    pg = await ctx.new_page()
+    pg.errors = []
+    pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+    await pg.add_init_script(LIVE_INIT)
+    try:
+        await pg.goto(base, wait_until="networkidle")
+        await still(pg)
+        steps = [
+            ["tool", "t-1", "Read a.ts", "read", "completed"],
+            ["note", "c-1", "Checking the tests."],
+            ["think", "r-1", "Reading `b.ts` next"],
+            ["think", "r-2", "Weighing two ways", "full"],
+            ["think", "r-3", None],
+            ["tool", "t-2", "Read b.ts", "read", "completed"],
+        ]
+        await seed(pg, steps, done=True)
+        await click(pg, "main [data-took]")
+        await still(pg)
+        main = pg.locator("main")
+        lines = main.locator("[data-group]")
+
+        # Only the body text stands on its own; closed, the group shows none of the thinking.
+        assert await main.locator("[data-commentary]").count() == 1
+        assert [t.strip() for t in await lines.all_inner_texts()] == ["读取 1 个文件", "读取 1 个文件，思考 3 次"], await lines.all_inner_texts()
+        assert await main.locator("[data-think]").count() == 0
+
+        await click(pg, "main [data-group] >> nth=1")
+        await still(pg)
+        rows = main.locator("[data-group-steps] [data-think]")
+        assert await rows.count() == 3
+        summary, full, empty = rows.nth(0), rows.nth(1), rows.nth(2)
+        # The summary reads at once, with nothing to tap.
+        assert (await summary.inner_text()).strip() == "Reading b.ts next" and await summary.is_visible()
+        assert await summary.evaluate(TAPPABLE) is False
+        # Full thinking waits for its own tap.
+        assert (await full.inner_text()).strip() == "已思考 3.0 秒", await full.inner_text()
+        assert await full.evaluate(TAPPABLE) is True and await full.get_attribute("aria-expanded") == "false"
+        assert await main.get_by_text("Weighing two ways").count() == 0
+        await full.click()
+        await still(pg)
+        assert await full.get_attribute("aria-expanded") == "true" and await main.get_by_text("Weighing two ways").is_visible()
+        # Without text there is only the length.
+        assert (await empty.inner_text()).strip() == "已思考 3.0 秒" and await empty.evaluate(TAPPABLE) is False
+        assert pg.errors == [], pg.errors
+    finally:
+        await ctx.close()
+
+
 CASES = {
     "D206": ("process groups: lazy rows, the running line leading with the latest step or Thinking between steps with no Working row, inside the column, failure shown only while latest, counts once the turn ends", process_groups),
     "D217": ("a narrow running group line keeps what happens now whole and truncates the counts, never below “· …”; opened, it shows every count and what happens now is the list's last line", narrow_line),
+    "D223": ("thinking follows one rule: only body text splits process groups; in an open group a summary's text shows with nothing to tap, full thinking opens on its own tap, thinking without text is only its length", thinking_kinds),
 }
