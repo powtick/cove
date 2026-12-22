@@ -351,6 +351,11 @@ async def spin_sync(browser, base):
     assert len(stopped) >= 5 and all(i["anims"] == 0 and i["pose"] == "none" for i in stopped), stopped
     await frames(pg, 6)
     await pg.emulate_media(reduced_motion="no-preference")
+    # Nothing mounts here: the browser restarts the animations itself and the app aligns them once they have started, which a busy machine delays.
+    await pg.evaluate("""async (selector) => {
+      await new Promise(requestAnimationFrame);
+      await Promise.all([...document.querySelectorAll(selector)].flatMap((el) => el.getAnimations()).map((a) => a.ready));
+    }""", '.tree-scroll .dot[data-attention="working"]')
     await settled(pg)
     await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
 
