@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-23
+
 ### Added
 
 - Install, update and sign in to agents from a device's Agents page on desktop, iPhone and iPad, one at a time, or install and update all of them at once. “Update” appears with the version numbers when a newer version is out. Setups go on when you close the app, and one that fails keeps its output. You sign in from the browser of the device you are using. The device needs this version of Cove.
@@ -18,7 +20,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - Claude Code progress notes (marked “summary” in its terminal) now show as soon as you open the steps they belong to, without a second tap.
 - On desktop, thinking in a sub-agent’s panel now says how long it took, and thinking without text no longer opens to just the word “Thinking”.
-- On Windows, agents installed with npm, such as Codex, are found and can be started.
+- On Windows, the node now looks for the `.cmd` that npm installs, such as Codex’s, instead of the shell script next to it.
 
 ## [0.1.15] - 2026-12-22
 
@@ -353,7 +355,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.16...HEAD
+[0.1.16]: https://github.com/powtick/cove/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/powtick/cove/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/powtick/cove/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/powtick/cove/compare/v0.1.12...v0.1.13
