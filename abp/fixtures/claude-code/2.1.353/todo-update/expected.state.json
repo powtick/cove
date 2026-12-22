@@ -551,7 +551,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           12
@@ -577,7 +577,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           38
@@ -617,7 +617,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           35,
@@ -645,7 +645,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           59
@@ -697,7 +697,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           50,
@@ -757,7 +757,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           55,
@@ -785,7 +785,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           71
@@ -842,7 +842,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           67,
@@ -870,7 +870,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           79
@@ -895,7 +895,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           80
@@ -952,7 +952,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           75,
@@ -980,7 +980,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           87
@@ -1037,7 +1037,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           84,
@@ -1065,7 +1065,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           101
@@ -1090,7 +1090,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           102
@@ -1147,7 +1147,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           97,
@@ -1175,7 +1175,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           108
@@ -1200,7 +1200,7 @@
       },
       "source": {
         "decoder": "claude-code/terminal",
-        "decoder_version": "1.3.13",
+        "decoder_version": "1.3.14",
         "channel": "transcript",
         "records": [
           109

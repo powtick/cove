@@ -1,7 +1,7 @@
 // A turn's tool calls as the session page draws them (design/fixtures/tools.js, components §6 tool row details):
 // one step per call, including all its files. Pure.
 
-import type { KnownItemBody, ToolContent } from "@agent-bridge/protocol";
+import type { Item, KnownItemBody, ToolContent } from "@agent-bridge/protocol";
 import { editsOf } from "@design/fixtures/diffs.js";
 import { type OutputField, outputLines } from "@design/fixtures/tools.js";
 import type { Step } from "../conversation";
@@ -9,6 +9,27 @@ import type { Step } from "../conversation";
 export type Body<T extends KnownItemBody["type"]> = Extract<KnownItemBody, { type: T }>;
 
 export const lines = (text: string | undefined): string[] => outputLines(text ?? "");
+
+export const msBetween = (from: string, to: string): number => Math.max(0, Date.parse(to) - Date.parse(from));
+
+export function streamedText(stored: string, stream: string | undefined): string {
+  if (!stream) return stored;
+  return stored ? `${stored}${stream}` : stream;
+}
+
+/** A `reasoning` item as a thinking step (components §6 Thinking); without `ms` when the record gives no length. */
+export function thoughtStep(body: Body<"reasoning">, item: Item, stream?: string): Step {
+  const live = !item.final || Boolean(stream);
+  return {
+    id: item.id,
+    tool: "think",
+    label: "",
+    thinking: streamedText(body.text ?? "", stream),
+    ...(body.summary ? { summary: true } : {}),
+    ...(live ? { live: true } : {}),
+    ...(body.duration_ms === undefined ? {} : { ms: body.duration_ms }),
+  };
+}
 
 export const contentOf = <T extends ToolContent["type"]>(content: readonly ToolContent[] | undefined, type: T) => (content ?? []).find((c): c is Extract<ToolContent, { type: T }> => c.type === type);
 

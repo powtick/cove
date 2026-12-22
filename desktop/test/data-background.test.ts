@@ -37,6 +37,35 @@ test("a creation following a child's tool belongs only to that child and precede
   expect(turns[1]?.steps).toEqual([]);
 });
 
+test("a child's thinking keeps only its own text and says how long it took", async () => {
+  const snap = (await backgroundFixture()).snapshot();
+  const end = snap.items.at(-1)!;
+  const thought = (id: string, second: number, body: object) => {
+    const item = { ...end, id, pos: end.pos + second, created_at: `2026-12-05T10:30:0${second}Z`, fallback: "Thinking" };
+    snap.items.push({ ...item, body: { type: "reasoning", summary: false, ...body } });
+  };
+  thought("empty", 1, { redacted: true });
+  thought("full", 3, { text: "Weighing it" });
+  thought("summary", 6, { text: "Reading the config", summary: true });
+  thought("timed", 7, { redacted: true, summary: true, duration_ms: 900 });
+  thought("latest", 8, { redacted: true });
+  const child = snap.session.state.subagents!.find((a) => a.id === "inner")!;
+  const steps = () => {
+    const { work } = timelineOf(snap, context);
+    if (!work) throw new Error("no session index");
+    return thread(work, work.byId.get("inner")!)[0]?.steps?.slice(-5);
+  };
+  const done = [
+    { id: "empty", thinking: "", ms: 2000, running: false },
+    { id: "full", thinking: "Weighing it", ms: 3000, running: false },
+    { id: "summary", thinking: "Reading the config", summary: true, ms: 1000 },
+    { id: "timed", thinking: "", ms: 900 },
+  ];
+  expect(steps()).toMatchObject([...done, { id: "latest", thinking: "", running: true, since: "2026-12-05T10:30:08Z" }]);
+  Object.assign(child, { status: "completed", ended_at: "2026-12-05T10:30:12Z" });
+  expect(steps()).toMatchObject([...done, { id: "latest", ms: 4000, running: false }]);
+});
+
 test("capabilities, nested urgency, indexed-only agents, non-stoppable mirrors and unknown targets", async () => {
   const { snapshot } = await backgroundFixture();
   const snap = snapshot();

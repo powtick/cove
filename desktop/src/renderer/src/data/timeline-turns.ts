@@ -10,7 +10,7 @@ import { asyncAllowsReply, asyncReplyStatesOf } from "./async-replies";
 import { commandLine } from "./command-line";
 import { awaitingInteraction, currentStep } from "./process";
 import { receiptOf } from "./receipts";
-import { type Body, lines, stepOf } from "./steps";
+import { type Body, lines, msBetween, stepOf, streamedText, thoughtStep } from "./steps";
 import type { TimelineContext } from "./timeline";
 import { sessionErrorOf } from "./timeline-error";
 import { scoped } from "./view";
@@ -51,8 +51,6 @@ interface Draft {
   thinking?: { step: Step; at: string } | undefined;
 }
 
-const msBetween = (from: string, to: string): number => Math.max(0, Date.parse(to) - Date.parse(from));
-
 /** A new draft for the turn on screen that `item` starts. */
 const draftOf = (turn: Turn, item: Pick<Item, "turn" | "id">): Draft => ({ turn: { key: item.id, ...turn }, abp: item.turn, turns: new Set([item.turn]), entries: [] });
 
@@ -67,11 +65,6 @@ function isTurnTerminal(abp: AbpTurn | undefined, turns: ReadonlySet<string>, op
   for (const id of turns) if (openTurns.has(id)) return false;
   if (abp.status === "completed" || abp.status === "interrupted" || abp.status === "failed") return true;
   return abp.status === "unknown" && abp.ended_at !== undefined;
-}
-
-function streamedText(stored: string, stream: string | undefined): string {
-  if (!stream) return stored;
-  return stored ? `${stored}${stream}` : stream;
 }
 
 function finalizeEntries(draftEntries: readonly DraftEntry[]) {
@@ -211,17 +204,7 @@ function addAgentMessage(d: Draft, body: Body<"agent_message">, item: Item, deps
 }
 
 function addReasoning(d: Draft, body: Body<"reasoning">, item: Item, stream?: string): void {
-  const text = streamedText(body.text ?? "", stream);
-  const live = !item.final || Boolean(stream);
-  const step: Step = {
-    id: item.id,
-    tool: "think",
-    label: "",
-    thinking: text,
-    ...(body.summary ? { summary: true } : {}),
-    ...(live ? { live: true } : {}),
-    ...(body.duration_ms === undefined ? {} : { ms: body.duration_ms }),
-  };
+  const step = thoughtStep(body, item, stream);
   d.entries.push({ kind: "process", item: step });
   if (body.duration_ms === undefined) d.thinking = { step, at: item.created_at };
 }

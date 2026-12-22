@@ -19,7 +19,7 @@ A successful Claude Code `TodoWrite` replaces the entire task list. A later `Tas
 
 Claude Code reports `Session.context.window_tokens` when the main prompt’s hook gives its context window size and its recorded reply gives token usage. Either one can arrive first.
 
-Claude Code records its progress notes as thinking blocks whose signature names the kind `narration`. The decoder reports them as [`agent_message`](../spec/protocol/timeline.md#item-types) commentary and leaves all other thinking as `reasoning`.
+Claude Code records its progress notes as thinking blocks whose signature names the kind `narration`. The decoder reports them as thinking summaries ([`reasoning`](../spec/protocol/timeline.md#item-types) with `summary: true`). All other thinking has `summary: false`.
 
 When Claude Code compacts context while idle, the decoder keeps the compaction on the preceding turn and returns the session to idle without waiting for a `Stop` hook. The `compact_file_reference` attachments seen on 2.1.348 supply context to the model and produce no timeline items.
 

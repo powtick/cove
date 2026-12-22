@@ -145,6 +145,30 @@ struct MessageOriginTests {
                     startedAtISO: "2026-12-11T01:00:00.000Z"))
     }
 
+    @Test func onlyBodyTextSplitsGroupsAndEveryKindOfThinkingJoinsThem() throws {
+        let sample = #"""
+            [
+              {"type":"tool_call","call_id":"c1","name":"Read","title":"Read a.swift","kind":"read",
+               "status":"completed","input":{}},
+              {"type":"agent_message","phase":"commentary","text":"Checking the tests."},
+              {"type":"reasoning","summary":true,"text":"Reading b.swift next","duration_ms":1000},
+              {"type":"reasoning","summary":false,"text":"Weighing two ways","duration_ms":2000},
+              {"type":"reasoning","summary":false,"redacted":true,"duration_ms":3000}
+            ]
+            """#
+        let bodies = try JSONDecoder().decode([ItemBody].self, from: Data(sample.utf8))
+        let blocks = try #require(project(bodies: bodies).turns.first?.stepGroups().blocks["a-0"])
+        try #require(blocks.map(\.id) == ["group-a-0", "a-1", "group-a-2"])
+        guard case .group(let group) = blocks[2] else { return }
+        let thoughts = group.steps.compactMap { step -> String? in
+            guard case .thinking(_, let text, let isSummary, let durationMs, _, _) = step else { return nil }
+            return "\(isSummary ? "summary" : "full") \(durationMs ?? 0) \(text)"
+        }
+        // The row reads its kind from these: a summary shows its text, full thinking opens, no text is only a length.
+        #expect(thoughts == ["summary 1000 Reading b.swift next", "full 2000 Weighing two ways", "full 3000 "])
+        #expect(group.summary.all.thoughts == 3)
+    }
+
     @Test func commentaryAndToolsKeepTheirPositionsAcrossReplies() throws {
         let sample = #"""
             [
