@@ -749,7 +749,13 @@
       "conflict": "内容已变更，请重新打开",
       "unavailable": "无法更新模型服务，请重试",
       "badKey": "Key 格式不正确"
-    }
+    },
+    "update": "更新",
+    "installAll": "全部安装",
+    "installUpdateAll": "全部安装并更新",
+    "enterCode": "在登录页填写代码",
+    "pasteCode": "粘贴授权码",
+    "submitCode": "提交"
   },
   "onboard": {
     "scan": "扫码连接",

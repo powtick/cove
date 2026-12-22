@@ -6,8 +6,8 @@ import { Terminal } from "@xterm/xterm";
 const SCROLLBACK = 5000;
 
 /** The screen and the node's emulator must count the same cells, even within a single emoji. */
-export function createTerminal(preview: boolean, theme: "light" | "dark"): Terminal {
-  const { fontSize, fontWeight, fontWeightBold } = tokens.terminal;
+export function createTerminal(preview: boolean, theme: "light" | "dark", fontSize: number = tokens.terminal.fontSize): Terminal {
+  const { fontWeight, fontWeightBold } = tokens.terminal;
   const term = new Terminal({
     fontFamily: tokens.font.terminal,
     fontSize,

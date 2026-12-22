@@ -8,8 +8,9 @@ import { isThisDevice, useSettings } from "../settings/store";
 import { type Agent, offlineText, type RoleCard } from "../shared";
 import { useStore } from "../store";
 import { ResultDot } from "../ui/Form";
-import { type AgentInfo, hubsOf, machinesOf, TAG, useWhen } from "./model";
+import { hubsOf, machinesOf, TAG, useWhen } from "./model";
 import { CardResources } from "./Resources";
+import type { AgentInfo } from "./setups";
 import { useDevices } from "./store";
 
 /*

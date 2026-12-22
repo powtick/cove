@@ -15,7 +15,7 @@ import { Button } from "../ui/Form";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
 import { AddNode, JoinDomain, PairClient } from "./AddDevice";
-import { AgentsPage } from "./Agents";
+import { AgentsAll, AgentsPage } from "./Agents";
 import { StepText } from "./Cards";
 import { CategoryRow, DangerRow, Failed, Group, NameRow, Row } from "./DrawerParts";
 import { BackupPage, ConnectionPage } from "./HubPages";
@@ -87,7 +87,12 @@ export function DrawerPanel({ domain, out, full }: { domain: string; out: boolea
     >
       <DrawerHead title={title} backTo={backTo} />
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pb-3">
-        {drawer.kind === "card" && drawer.page && <h2 className="m-0 px-1 text-title text-text">{t(CATEGORY[drawer.page])}</h2>}
+        {drawer.kind === "card" && drawer.page && (
+          <div className="flex min-h-button items-center justify-between gap-1 pr-2 pl-1">
+            <h2 className="m-0 text-title text-text">{t(CATEGORY[drawer.page])}</h2>
+            {drawer.page === "agents" && dev && <AgentsAll id={dev.id} out={out} />}
+          </div>
+        )}
         <DrawerBody drawer={drawer} domain={domain} dev={dev} out={out} />
       </div>
     </aside>

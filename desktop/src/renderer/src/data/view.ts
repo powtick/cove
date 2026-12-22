@@ -232,6 +232,9 @@ function deviceInfo(d: Device, sample: Resources | undefined) {
   };
 }
 
+/** A newer node can run setups this version has no words for: their agents show as if nothing ran, as on iPhone. */
+const isSetupKind = (kind: string) => kind === "install" || kind === "update" || kind === "login";
+
 /** A node's version, when it was last seen, and all reported agents (ready, signed out, not installed; signed in or not unknown: null). */
 function nodeInfo(node: NonNullable<Device["node"]>) {
   return {
@@ -244,6 +247,11 @@ function nodeInfo(node: NonNullable<Device["node"]>) {
       ...(Object.hasOwn(AGENTS, a.agent) ? {} : { name: a.name }),
       installed: a.installed,
       version: a.version ?? "",
+      ...(a.latest_version ? { latest: a.latest_version } : {}),
+      ...(a.setup && isSetupKind(a.setup.kind) ? { setup: { kind: a.setup.kind, session: a.setup.session, ...(a.setup.pastes_code ? { pastesCode: true } : {}) } } : {}),
+      ...(a.failed_setup && isSetupKind(a.failed_setup.kind) ? { failed: a.failed_setup } : {}),
+      ...(a.finished_setup ? { finished: a.finished_setup.session } : {}),
+      checkedAt: a.checked_at,
       logged_in: a.login.state === "unknown" ? null : a.login.state === "ok",
     })),
   };

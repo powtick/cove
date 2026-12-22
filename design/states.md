@@ -58,6 +58,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 | Non-blocking async reply & question fields (`delivery=async`) | “Write a reply”, “Or write your own” (components §7) |
 | Search fields (sidebar, home screen search, the `.searchable` on iPhone's “Choose Environment” projects page) | “Search” |
 | The field for pasting a pairing link on first launch and in “Join Domain” | `cove://connect?…` (what a link looks like, not an explanation; the question is on the row above the field, modules §5) |
+| The field for the code a sign-in page hands back (modules §4 “Signing in”) | “Paste authorization code”; the field has no other label |
 | Model service forms (modules §4) | DeepSeek's real examples, the same copy as the command-line help and the cove skill (`PROVIDER_EXAMPLES` in `ops/`): the name “DeepSeek”, the environment variable and config.toml lines, the key `<your-deepseek-key>`, the model name `deepseek-flash`, the context window `1048576`, the Other row; when editing a provider the key's placeholder is the original last 4 characters |
 
 ## 5. Dialogs

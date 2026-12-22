@@ -67,6 +67,7 @@ export interface ActionRecord {
     | "update/start"
     | "update/retry"
     | "agent/install"
+    | "agent/update"
     | "agent/login"
     | "hub/leave"
     | "node/remove"

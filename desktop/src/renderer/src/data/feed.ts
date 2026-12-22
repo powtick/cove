@@ -12,23 +12,14 @@ import { runDetached } from "../../../shared/detached";
 import { handleClosedAsyncInput, reconcileAsyncSnapshot, useAsyncState } from "./async-replies";
 import type { HubData } from "./hub";
 import type { CoveError, DomainLink } from "./link";
+import type { TerminalSource } from "./setup-terminal";
 import { readSwitches } from "./switches";
+import { TerminalLog } from "./terminal-log";
 import { scoped } from "./view";
 
 /** How many turns a subscription starts with; older ones come a page at a time. */
 export const TAIL_TURNS = SESSION_TAIL_TURNS;
 const RECENT_SESSIONS = 8;
-
-/**
- * What came on the terminal's channel since its last picture is kept, so a screen that comes up later (the
- * terminal face mounting, a font loading first) draws at once, without asking for a new picture. Past
- * these bounds it is dropped until the next picture; a screen that comes up then asks for one.
- */
-const EARLY_MAX = 4096;
-const EARLY_MAX_BYTES = 8 << 20;
-
-/** A picture starts with a full reset (ESC c, ABP terminal.md). */
-const isPicture = (bytes: Uint8Array) => bytes[0] === 0x1b && bytes[1] === 0x63;
 
 export interface FeedState {
   /** The session (hub id and the hub's own id) the page shows; null when none. */
@@ -78,7 +69,7 @@ export function afterRewind(snapshot: SessionSnapshot, removed: ReadonlySet<stri
   };
 }
 
-export class SessionFeed {
+export class SessionFeed implements TerminalSource {
   readonly store: StoreApi<FeedState> = createStore<FeedState>()(() => EMPTY_FEED);
   readonly #host: FeedHost;
   /** Only closed pages. The cursor always travels with its snapshot and all browsed turns. */
@@ -91,8 +82,7 @@ export class SessionFeed {
   #generation = 0;
   #history = 0;
   readonly #screens = new Set<(bytes: Uint8Array) => void>();
-  /** The bytes on the terminal's channel since its last picture (`complete` false once they did not fit). */
-  #log: { channel: number | undefined; frames: Uint8Array[]; bytes: number; complete: boolean } = { channel: undefined, frames: [], bytes: 0, complete: false };
+  readonly #log = new TerminalLog();
   /** The size the terminal face wants; asked for once the terminal is there, and again only when it changes. */
   #want: { cols: number; rows: number; display: TerminalDisplay } | undefined;
   /** The size last asked for on this attachment, and whether that request is still out. */
@@ -267,8 +257,8 @@ export class SessionFeed {
    */
   onScreen(screen: (bytes: Uint8Array) => void): () => void {
     this.#screens.add(screen);
-    const log = this.#log;
-    if (log.complete) for (const bytes of log.frames) screen(bytes);
+    const { frames } = this.#log;
+    if (frames) for (const bytes of frames) screen(bytes);
     else if (this.store.getState().terminal) runDetached("terminal.redraw", this.redraw());
     return () => this.#screens.delete(screen);
   }
@@ -404,25 +394,12 @@ export class SessionFeed {
     const open = this.store.getState().open;
     const engine = open && this.#terminal ? this.#host.link(open.hubId)?.engine : undefined;
     if (!open || engine?.terminalChannel(open.id) !== channel) return;
-    this.#remember(channel, bytes);
+    this.#log.add(channel, bytes);
     for (const screen of this.#screens) screen(bytes);
   }
 
-  #remember(channel: number, bytes: Uint8Array): void {
-    let log = this.#log;
-    if (isPicture(bytes)) log = this.#log = { channel, frames: [], bytes: 0, complete: true };
-    else if (log.channel !== channel) log = this.#log = { channel, frames: [], bytes: 0, complete: false };
-    if (!log.complete) return;
-    if (log.frames.length >= EARLY_MAX || log.bytes + bytes.length > EARLY_MAX_BYTES) {
-      this.#log = { channel, frames: [], bytes: 0, complete: false };
-      return;
-    }
-    log.frames.push(bytes);
-    log.bytes += bytes.length;
-  }
-
   #forgetTerminal(): void {
-    this.#log = { channel: undefined, frames: [], bytes: 0, complete: false };
+    this.#log.clear();
     this.#asked = undefined;
     this.#sizing = undefined;
   }

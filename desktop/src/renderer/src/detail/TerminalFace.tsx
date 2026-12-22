@@ -18,7 +18,10 @@ import { useProblem } from "./connection";
 import { ProblemLine } from "./ProblemLine";
 import { registerFind, TerminalFind } from "./TerminalFind";
 import { droppedPaths } from "./terminal-input";
-import { type Live, useXterm } from "./terminal-xterm";
+import { type Live, type TerminalSourceOf, useXterm } from "./terminal-xterm";
+
+/** The session page's own feed carries the terminal of a session on a hub. */
+const onFeed: TerminalSourceOf = (id) => (feed !== null && unscoped(id) !== null ? feed : null);
 
 /**
  * The terminal face (components §10): the agent's own screen in xterm.js, JetBrains Mono, the theme's
@@ -42,7 +45,7 @@ export function TerminalFace({ session, shown = true }: { session: Session; show
   const cwd = useStore((s) => s.snap.worktrees.find((w) => w.machine === session.machine && w.repo === session.repo && w.branch === session.branch)?.path || "~");
   const shownRef = useRef(shown);
   shownRef.current = shown;
-  const live = useXterm(ref, session.id, shownRef);
+  const live = useXterm(ref, session.id, onFeed, shownRef);
   const [finding, setFinding] = useState(0);
   const [selection, setSelection] = useState(false);
   // The sample screen is drawn once per session: later changes to the row (its state, its title) do not redraw it.

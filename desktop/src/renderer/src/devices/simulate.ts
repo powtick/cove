@@ -1,12 +1,13 @@
 import type { StateCreator } from "zustand";
 import { type Round, type Step, UPDATED_MS } from "../data/update-rounds";
 import { useSettings } from "../settings/store";
-import type { Agent } from "../shared";
 import { recordAction, useStore } from "../store";
-import type { DevicesState, Setup } from "./store";
+import { machinesOf } from "./model";
+import type { AgentInfo, LoginHint } from "./setups";
+import type { DevicesState, Outcome } from "./store";
 
 /*
- * What the hub would run in the prototype (modules §4): a round of Update All and an agent's setup terminal.
+ * What the hub would run in the prototype (modules §4): a round of Update All and the agents' setups.
  * Each step takes a moment; how they end follows the dev panel's outcome (`?outcome=`). `still=1` holds
  * what would fade on its own, so a screenshot or a check can look at it.
  */
@@ -93,42 +94,123 @@ export const rounds: Part<Pick<DevicesState, "updateAll">> = (set, get) => ({
   },
 });
 
-/** What a setup terminal shows as it runs (sample output). */
-const OUTPUT: Record<Setup["kind"], string[]> = {
-  install: ["$ cove-agent-setup install", "Resolving the latest release…", "Downloading 41.2 MB", "Verifying signature… ok", "Installing to ~/.local/bin"],
-  login: ["$ cove-agent-setup login", "Open this link to sign in:", "https://login.example.com/device?code=K7QM-2XRP", "Waiting for the browser…"],
-};
-const FAILED: Record<Setup["kind"], string> = { install: "error: the download was interrupted", login: "error: the sign-in was cancelled" };
-const LOGIN_LINK = "https://login.example.com/device?code=K7QM-2XRP";
+type SetupKind = AgentSetup["kind"];
+type AgentSetup = NonNullable<AgentInfo["setup"]>;
 
-export const setups: Part<Pick<DevicesState, "setUp" | "dropSetup">> = (set, get) => ({
-  setUp: (node, agent, kind) => {
-    const key = `${node}:${agent}`;
-    recordAction({ action: kind === "install" ? "agent/install" : "agent/login", machine: node, agent: agent as Agent });
-    const lines = OUTPUT[kind];
-    set((s) => ({ setups: { ...s.setups, [key]: { kind, state: kind === "login" ? "waiting" : "running", lines: lines.slice(0, 2), ...(kind === "login" ? { link: LOGIN_LINK } : {}) } } }));
-    const alive = () => get().setups[key];
-    later(STEP, () => {
-      const cur = alive();
-      if (!cur) return;
-      set((s) => ({ setups: { ...s.setups, [key]: { ...cur, lines } } }));
-      later(STEP, () => {
-        const now = alive();
-        if (!now || still) return;
-        if (get().outcome !== "ok") {
-          set((s) => ({ setups: { ...s.setups, [key]: { ...now, state: "failed", lines: [...now.lines, FAILED[kind]] } } }));
-          return;
-        }
-        // Done: the terminal folds away, the node probes again and the row shows what it found.
-        const machines = useSettings.getState().data.machines as Machines;
-        const m = machines[node];
-        if (m) {
-          const agents = m.agents.map((a) => (a.agent === agent ? { ...a, installed: true, version: a.version || "1.4.2", logged_in: kind === "login" ? true : a.logged_in } : a));
-          useSettings.setState((s) => ({ data: { ...s.data, machines: { ...machines, [node]: { ...m, agents } } } }));
-        }
-        get().dropSetup(node, agent);
-      });
-    });
+interface SampleAgent {
+  /** What its commands print. */
+  readonly install: readonly string[];
+  readonly update: readonly string[];
+  readonly login: readonly string[];
+  /** Each takes its own time, so that all at once shows every row moving on its own. */
+  readonly steps: number;
+  /** The version an install brings when the sample names none. */
+  readonly version: string;
+  readonly hint: LoginHint;
+  readonly pastesCode?: true;
+  /** The one that fails when the dev panel's outcome is a failure, with what it says last. */
+  readonly fails?: string;
+}
+
+/** The three agents' setups, in the words their own commands print. */
+const SAMPLE: Readonly<Record<string, SampleAgent>> = {
+  claude: {
+    install: ["$ curl -fsSL https://claude.ai/install.sh | bash", "Setting up Claude Code..."],
+    update: ["$ claude update", "Checking for updates to latest version...", "New version available", "Installing update..."],
+    login: [
+      "$ claude auth login",
+      "Opening browser to sign in…",
+      "If the browser didn't open, visit:",
+      "https://claude.ai/oauth/authorize?code=true&client_id=sample",
+      "Paste code here if prompted >",
+    ],
+    steps: 2,
+    version: "2.4.1",
+    hint: { link: "https://claude.ai/oauth/authorize?code=true&client_id=sample" },
+    pastesCode: true,
   },
-  dropSetup: (node, agent) => set((s) => ({ setups: Object.fromEntries(Object.entries(s.setups).filter(([k]) => k !== `${node}:${agent}`)) })),
-});
+  codex: {
+    install: ["$ npm install -g @openai/codex"],
+    update: ["$ codex update", "Updating Codex via `npm install -g @openai/codex`..."],
+    login: [
+      "$ codex login --device-auth",
+      "1. Open this link in your browser and sign in",
+      "   https://auth.openai.com/codex/device",
+      "",
+      "2. Enter this one-time code (expires in 15 minutes)",
+      "   K7QM-2XRPT",
+    ],
+    steps: 3,
+    version: "0.99.0",
+    hint: { link: "https://auth.openai.com/codex/device", code: "K7QM-2XRPT" },
+  },
+  agy: {
+    install: ["$ curl -fsSL https://antigravity.google/cli/install.sh | bash", "✓ Platform detected: linux_amd64", "⠋ Querying release repository..."],
+    update: ["$ agy update", "Updating..."],
+    login: [
+      "$ agy login --no-browser",
+      "Open this URL in a browser to sign in with Google:",
+      "https://accounts.google.com/o/oauth2/auth?client_id=sample",
+      "",
+      "Paste the authorization code (or full callback URL) and press Enter:",
+    ],
+    steps: 4,
+    version: "1.5.30",
+    hint: { link: "https://accounts.google.com/o/oauth2/auth?client_id=sample" },
+    pastesCode: true,
+    fails: "Fatal: Could not connect to the release server to download the manifest. Please check your internet connection or firewall settings.",
+  },
+};
+
+let sessions = 0;
+
+/** Changes one agent of the sample, as its node's next report would. */
+function report(match: (agent: AgentInfo, node: string) => boolean, change: (agent: AgentInfo) => AgentInfo): void {
+  useSettings.setState((s) => {
+    const machines = Object.entries(machinesOf(s.data)).map(([node, m]) => [node, { ...m, agents: m.agents.map((a) => (match(a, node) ? change(a) : a)) }]);
+    return { data: { ...s.data, machines: Object.fromEntries(machines) } };
+  });
+}
+
+/** A setup's program is gone, and the agent is as it was. */
+function ended({ setup, ...agent }: AgentInfo): AgentInfo {
+  return setup ? { ...agent, finished: setup.session } : agent;
+}
+
+/** What the node finds once a setup is done. */
+function finished(before: AgentInfo): AgentInfo {
+  const { setup } = before;
+  const { failed: _failed, latest, ...agent } = ended(before);
+  if (setup?.kind === "login") return { ...agent, ...(latest ? { latest } : {}), logged_in: true };
+  return { ...agent, installed: true, version: latest ?? SAMPLE[agent.agent]?.version ?? agent.version };
+}
+
+/** Runs a setup of the sample; its session. */
+export function runSample(set: Set, node: string, name: string, kind: SetupKind, outcome: Outcome): string {
+  const session = `setup-${++sessions}`;
+  const sample = SAMPLE[name];
+  const lines = sample?.[kind] ?? [];
+  const running = (agent: AgentInfo) => agent.setup?.session === session;
+  set((s) => ({ sampleLines: { ...s.sampleLines, [session]: lines }, ...(kind === "login" && sample ? { loginHints: { ...s.loginHints, [session]: sample.hint } } : {}) }));
+  report(
+    (a, at) => at === node && a.agent === name,
+    ({ failed: _failed, ...a }) => ({ ...a, setup: { kind, session, ...(kind === "login" && sample?.pastesCode ? { pastesCode: true } : {}) } }),
+  );
+  // A sign-in waits for the person: it ends with Submit or Stop.
+  if (kind === "login" || still) return session;
+  later(STEP * (sample?.steps ?? 1), () => {
+    if (outcome === "ok" || sample?.fails === undefined) return report(running, finished);
+    const all = [...lines, sample.fails];
+    set((s) => ({ sampleLines: { ...s.sampleLines, [session]: all } }));
+    report(running, (a) => ({ ...ended(a), failed: { kind, session, output: all.join("\n") } }));
+  });
+  return session;
+}
+
+export function stopSample(session: string): void {
+  report((a) => a.setup?.session === session, ended);
+}
+
+export function submitSample(session: string): void {
+  report((a) => a.setup?.session === session, finished);
+}

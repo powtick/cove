@@ -1,6 +1,7 @@
 // Renderer-only wrappers around `device-ops.ts` bound to the Electron `live` runtime and `OpsBanner`.
 
 import { type Client, SHARED_CONSTANTS } from "@cove/backend/ops";
+import type { SetupKind } from "../devices/setups";
 import { recordWriteFailure } from "./actions";
 import {
   type BackupSettingsPatch,
@@ -10,6 +11,8 @@ import {
   renameDomainOp,
   revokeClientOp,
   runBackupOp,
+  startSetupOp,
+  stopSetupOp,
   updateBackupSettingsOp,
   updateConnectionSettingsOp,
   updateDevicesOp,
@@ -115,6 +118,36 @@ export async function revokeClientOnHub(hubId: string, scopedDeviceId: string, c
     return true;
   } catch (error) {
     recordWriteFailure(opKey, { hubId, op: "_cove/client/revoke", error });
+    return false;
+  }
+}
+
+/** Starts a setup on a node; the session of its terminal, or `undefined` with the error shown on the device's pages. */
+export async function startSetupOnHub(scopedDeviceId: string, agent: string, kind: SetupKind): Promise<string | undefined> {
+  const raw = unscoped(scopedDeviceId);
+  if (!live || !raw) return undefined;
+  const opKey = `device:${scopedDeviceId}`;
+  const requestId = crypto.randomUUID();
+  useOpsState.getState().clearError(opKey);
+  try {
+    return await startSetupOp(live, raw.hub, { device: raw.id, agent, kind }, requestId);
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId: raw.hub, op: `_cove/agent/${kind}`, requestId, error });
+    return undefined;
+  }
+}
+
+/** Ends a setup; false when the hub could not be asked. */
+export async function stopSetupOnHub(scopedDeviceId: string, session: string): Promise<boolean> {
+  const raw = unscoped(scopedDeviceId);
+  if (!live || !raw) return false;
+  const opKey = `device:${scopedDeviceId}`;
+  useOpsState.getState().clearError(opKey);
+  try {
+    await stopSetupOp(live, raw.hub, session);
+    return true;
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId: raw.hub, op: "session/close", error });
     return false;
   }
 }

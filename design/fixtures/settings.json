@@ -170,11 +170,13 @@
           {
             "agent": "claude",
             "version": "2.4.0",
+            "latest": "2.4.1",
             "logged_in": true
           },
           {
             "agent": "codex",
             "version": "0.98.0",
+            "latest": "0.99.0",
             "logged_in": false
           },
           {

@@ -6,6 +6,7 @@ import { PushTimingSchema } from "../../../shared/presence";
 import type { ClientOutput } from "@agent-bridge/client";
 import type { JsonValue } from "@agent-bridge/protocol";
 import { NOTIFICATIONS } from "@cove/backend/ops";
+import type * as z from "zod";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { DomainInfo, DomainView, HubBridge, LinkState } from "../../../shared/bridge";
 import { runDetached } from "../../../shared/detached";
@@ -46,6 +47,8 @@ const NO_DOMAINS: HubData = { started: false, order: [], domains: {} };
 export const NO_HUB: StoreApi<HubData> = createStore<HubData>()(() => NO_DOMAINS);
 
 type FilesChanged = (hubId: string, watch: string) => void;
+/** A link or a one-time code seen in a sign-in terminal this client started (`_cove/agent/login_hinted`). */
+type LoginHinted = (hubId: string, hint: z.infer<(typeof NOTIFICATIONS)["agent/login_hinted"]["params"]>) => void;
 
 export interface HubDataOptions {
   readonly bridge: HubBridge;
@@ -59,6 +62,7 @@ export interface HubDataOptions {
 
 interface DomainOptions extends HubDataOptions {
   readonly filesChanged: FilesChanged;
+  readonly loginHinted: LoginHinted;
 }
 
 /** Refusals after which this domain's cache goes too: the credential is dead (api.md §4.3, §5.1). */
@@ -267,6 +271,11 @@ class Domain {
       if (change.success) this.#o.filesChanged(this.#hubId, change.data.watch);
       return;
     }
+    if (method === "_cove/agent/login_hinted") {
+      const hint = NOTIFICATIONS["agent/login_hinted"].params.safeParse(params);
+      if (hint.success) this.#o.loginHinted(this.#hubId, hint.data);
+      return;
+    }
     if (method !== "_cove/changed") return;
     const change = changedOf(params);
     if (change) return this.#sync.changed(change);
@@ -282,6 +291,7 @@ export interface HubDataRuntime {
   link(hubId: string): DomainLink | undefined;
   refreshDevice(hubId: string, id: string): Promise<void>;
   onFilesChanged(listener: FilesChanged): () => void;
+  onLoginHint(listener: LoginHinted): () => void;
   /** Session outputs of every domain's engine (the session page's feed). */
   onEngine(listener: (hubId: string, output: ClientOutput) => void): () => void;
   /** Reads the main process's list again (after joining or leaving) and starts the domains new to it. */
@@ -306,11 +316,15 @@ export function startHubData(options: HubDataOptions): HubDataRuntime {
   };
   const { bridge } = options;
   const filesListeners = new Set<FilesChanged>();
+  const hintListeners = new Set<LoginHinted>();
   const droppedListeners = new Set<(hubId: string) => void>();
   const domainOptions: DomainOptions = {
     ...options,
     filesChanged: (hub, watch) => {
       for (const listener of filesListeners) listener(hub, watch);
+    },
+    loginHinted: (hub, hint) => {
+      for (const listener of hintListeners) listener(hub, hint);
     },
     dropped: (hubId) => {
       options.dropped?.(hubId);
@@ -362,6 +376,10 @@ export function startHubData(options: HubDataOptions): HubDataRuntime {
     onFilesChanged: (listener) => {
       filesListeners.add(listener);
       return () => filesListeners.delete(listener);
+    },
+    onLoginHint: (listener) => {
+      hintListeners.add(listener);
+      return () => hintListeners.delete(listener);
     },
     onEngine: (listener) => {
       engineListeners.add(listener);

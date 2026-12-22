@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Install, update and sign in to agents from a device's Agents page on desktop, one at a time, or install and update all of them at once. “Update” appears with the version numbers when a newer version is out. Setups go on when you close the app, and one that fails keeps its output. You sign in from the browser of the device you are using. The device needs this version of Cove.
+
 ### Fixed
 
 - Claude Code progress notes (marked “summary” in its terminal) now show as soon as you open the steps they belong to, without a second tap.
