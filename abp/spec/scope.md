@@ -79,7 +79,7 @@ The aggregator is an ABP bridge in front of the bridges of several machines: it 
 | item.image | phase 1 | Attachments and `image` content blocks, references only. |
 | item.parent | phase 1 | `Item.parent`; `Item.turn` is required. |
 | item.plan | phase 1 | A `plan_document` item. For to-do lists see item.todo. |
-| item.reasoning | phase 1 | `reasoning { text?, summary, redacted }`. Claude Code records only a token count; Codex and agy record a summary. |
+| item.reasoning | phase 1 | `reasoning { text?, summary, redacted }`. Claude Code records a token count, and its progress notes as summaries; Codex and agy record a summary. |
 | item.review | phase 1 | A general card item, `card { kind: "review" }` (an open enum). |
 | item.subagent | phase 1 | `tool_call.kind = task` with `subagent`, the session index in `state.subagents` and nested items linked through `Item.parent`. |
 | item.monitor, item.schedule | phase 1 | Stream events and scheduled prompts have distinct tool and background kinds. |

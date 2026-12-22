@@ -12,7 +12,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
-- Claude Code progress notes (marked “summary” in its terminal) now appear as text in the conversation instead of as thinking.
+- Claude Code progress notes (marked “summary” in its terminal) now show as soon as you open the steps they belong to, without a second tap.
 
 ## [0.1.15] - 2026-12-22
 

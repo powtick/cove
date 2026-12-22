@@ -272,13 +272,13 @@ describe("a thinking block is what its signature says", () => {
   };
   const note = (text: string, sign = signature("narration")): JsonObject => ({ type: "thinking", thinking: text, signature: sign });
 
-  test.each(["tool-call", "subagent"])("%s: a narration between the thinking and the call is commentary", (scenario) => {
+  test.each(["tool-call", "subagent"])("%s: a narration between the thinking and the call is a thinking summary", (scenario) => {
     const text = "The list is short.\n\nReading the file next.";
     const usage = { output_tokens_details: { thinking_tokens: 40 } };
     const items = message(scenario, [note("", signature("thinking")), note(`${text}\n\n`)], { usage });
     expect(items.map((item) => item.body)).toEqual([
       { type: "reasoning", redacted: true, summary: false, tokens: 40 },
-      { type: "agent_message", text, phase: "commentary" },
+      { type: "reasoning", text, summary: true },
       expect.objectContaining({ type: "tool_call" }),
     ]);
     expect(items[1]).toMatchObject({ fallback: text, actor: items[0]!.actor });
@@ -286,13 +286,13 @@ describe("a thinking block is what its signature says", () => {
     expect(items[1]!.parent).toBe(items[0]!.parent);
   });
 
-  test.each([null, "end_turn"])("a narration stays commentary when the message stops with %p", (stop_reason) => {
-    expect(message("tool-call", [note("Checking.\n\n")], { stop_reason })[0]!.body).toEqual({ type: "agent_message", text: "Checking.", phase: "commentary" });
+  test.each([null, "end_turn"])("a narration is a summary when the message stops with %p", (stop_reason) => {
+    expect(message("tool-call", [note("Checking.\n\n")], { stop_reason })[0]!.body).toEqual({ type: "reasoning", text: "Checking.", summary: true });
   });
 
   test("the kind is found behind longer header fields", () => {
     const before = [0x08, 0x14, 0x18, 0x02, 0x2a, 64, ...new Array<number>(64).fill(0x42), 0x32, 13, ...new Array<number>(13).fill(0x42), 0x38, 0x01];
-    expect(message("tool-call", [note("Checking.", signature("narration", before))])[0]!.body.type).toBe("agent_message");
+    expect(message("tool-call", [note("Checking.", signature("narration", before))])[0]!.body).toEqual({ type: "reasoning", text: "Checking.", summary: true });
   });
 
   test.each<[string, JsonObject]>([
@@ -304,14 +304,14 @@ describe("a thinking block is what its signature says", () => {
     ["with a signature cut inside the kind", { signature: signature("narration").slice(0, 28) }],
     ["with a signature of continued varints", { signature: "/".repeat(400) }],
     ["with a signature that names the kind elsewhere", { signature: base64Encode(Uint8Array.from([0x42, 9, ...utf8Encode("narration")])) }],
-  ])("thinking %s stays reasoning", (_, fields) => {
+  ])("thinking %s is no summary", (_, fields) => {
     const items = message("tool-call", [{ type: "thinking", thinking: "Weighing it.", ...fields }]);
     expect(items[0]!.body).toEqual({ type: "reasoning", text: "Weighing it.", summary: false, tokens: expect.any(Number) });
   });
 
-  test("a narration without text and a redacted block stay reasoning", () => {
+  test("a narration without text and a redacted block are redacted thinking", () => {
     for (const block of [note(""), { type: "redacted_thinking", data: signature("narration") }]) {
-      expect(message("tool-call", [block])[0]!.body).toMatchObject({ type: "reasoning", redacted: true });
+      expect(message("tool-call", [block])[0]!.body).toEqual({ type: "reasoning", redacted: true, summary: false, tokens: expect.any(Number) });
     }
   });
 });
