@@ -86,6 +86,7 @@ import {
   SYSTEM_SUBTYPES,
   sameText,
   shorten,
+  signatureKind,
   str,
   tagged,
   taskNotification,
@@ -96,7 +97,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.12";
+export const DECODER_VERSION = "1.3.13";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -1856,6 +1857,9 @@ class ClaudeDecoder implements Decoder {
       case "thinking":
       case "redacted_thinking": {
         const text = str(block.thinking) ?? "";
+        // A progress note to the user comes as a thinking block too; only its signature tells. The usage counts the real thinking.
+        const note = signatureKind(str(block.signature) ?? "") === "narration" ? text.trimEnd() : "";
+        if (note !== "") return this.#assistantBlock(record, { type: "text", text: note }, id, turn, actor, parent, "commentary", usage, at);
         const tokens = num(obj(usage?.output_tokens_details)?.thinking_tokens);
         const body = { type: "reasoning", ...(text === "" ? { redacted: true } : { text }), summary: false, ...(tokens ? { tokens } : {}) } as ItemBody;
         this.#core.put(this.#core.newItem(id, turn, actor, body, text === "" ? "Thinking" : text, record, at, extra));

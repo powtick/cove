@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- Claude Code progress notes (marked “summary” in its terminal) now appear as text in the conversation instead of as thinking.
+
 ## [0.1.15] - 2026-12-22
 
 ### Changed
