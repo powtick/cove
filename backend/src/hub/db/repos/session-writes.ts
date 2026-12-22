@@ -19,7 +19,7 @@ export interface NewSession {
   readonly model_id?: string | undefined;
   readonly effort?: string | undefined;
   readonly service?: string | null | undefined;
-  /** Temporary setup terminal (`agent/install`, `agent/login`): excluded from lists, archives and pushes. */
+  /** Temporary setup terminal (`agent/install`, `agent/update`, `agent/login`): excluded from lists, archives and pushes. */
   readonly purpose?: "agent_setup" | undefined;
 }
 

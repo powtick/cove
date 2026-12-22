@@ -45,6 +45,7 @@ public struct SessionFailure: Hashable, Sendable {
         case openFolder
         case loadBranches
         case addNode, removeNode, updateDevices
+        case setUpAgent(AgentSetupKind)
     }
 
     /// Why, when it is known; an unknown reason leaves only “Couldn't + action” and the original goes to the details.
@@ -244,6 +245,9 @@ public struct SessionFailure: Hashable, Sendable {
         case .addNode: NSLocalizedString("Couldn't add the node", comment: "")
         case .removeNode: NSLocalizedString("Couldn't remove the node", comment: "")
         case .updateDevices: NSLocalizedString("Couldn't update devices", comment: "")
+        case .setUpAgent(.install): NSLocalizedString("Install failed", comment: "")
+        case .setUpAgent(.update): NSLocalizedString("Update failed", comment: "")
+        case .setUpAgent(.login): NSLocalizedString("Sign-in failed", comment: "")
         }
     }
 

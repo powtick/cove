@@ -149,3 +149,29 @@ export function createFetchNodeHttpClient(): NodeHttpClient {
 export function getWithoutRedirect(url: string, init: RequestInit): Promise<Response> {
   return fetch(url, { ...init, redirect: "manual" });
 }
+
+export interface PublicTextOptions {
+  readonly timeoutMs: number;
+  readonly maxBytes: number;
+}
+
+/** Reads a small public text over HTTPS; `undefined` when it cannot be read in time or is too large. */
+export async function fetchPublicText(url: string, { timeoutMs, maxBytes }: PublicTextOptions): Promise<string | undefined> {
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!response.ok || !response.url.startsWith("https:") || response.body === null) {
+      await response.body?.cancel();
+      return undefined;
+    }
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.byteLength;
+      if (size > maxBytes) return undefined;
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks, size).toString("utf8");
+  } catch {
+    return undefined;
+  }
+}

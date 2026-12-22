@@ -5,7 +5,7 @@ import type { TerminalDisplay } from "@agent-bridge/protocol";
 import type { TerminalRecord } from "../terminal-hosts/host.js";
 import { activeRecord, type LiveTerminal } from "./attachment.js";
 import type { TerminalRecords, TerminalSessionRecord } from "./records.js";
-import { type ReattachedTerminal, sameProgram, type TerminalSessionCallbacks } from "./session-types.js";
+import { type ReattachedTerminal, sameProgram, type TerminalExit, type TerminalSessionCallbacks } from "./session-types.js";
 
 function sameDisplay(a: TerminalDisplay | undefined, b: TerminalDisplay): boolean {
   return a?.fg === b.fg && a.bg === b.bg && a.cursor === b.cursor && a.cell[0] === b.cell[0] && a.cell[1] === b.cell[1];
@@ -87,10 +87,11 @@ export class TerminalBindings {
     return { session: record.session, record, cols: screen.cols, rows: screen.rows, alive: true, firstScreen: new Uint8Array(), snapshot: screen.snapshot() };
   }
 
-  async finish(live: LiveTerminal): Promise<void> {
+  /** `tail` replaces the screen's own last lines when the screen missed some. */
+  async finish(live: LiveTerminal, tail: TerminalExit["tail"] = (lines) => live.screen.tail(lines)): Promise<void> {
     await live.screen.settled();
     this.untrack(live);
-    const closed = this.#callbacks.onExited?.(live.session, { ...(live.record.run === undefined ? {} : { run: live.record.run }), ...live.exit });
+    const closed = this.#callbacks.onExited?.(live.session, { ...(live.record.run === undefined ? {} : { run: live.record.run }), ...live.exit, tail });
     live.exited.resolve(Promise.all([closed, this.releaseForeground(live)]).then(() => undefined));
     await this.#records.remove(live.session);
     live.screen.dispose();

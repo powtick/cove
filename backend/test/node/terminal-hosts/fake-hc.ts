@@ -327,6 +327,11 @@ export class FakeHcServer {
         return this.#attach(connection, params);
       case "terminal.kill":
         return this.#kill(params);
+      case "terminal.read": {
+        const terminal = this.terminals.get(String(params.terminal));
+        if (!terminal) throw new FakeRpcError("not_found", "no such terminal");
+        return { text: new TextDecoder().decode(replayBytes(terminal)), complete: true, how: "history" };
+      }
       case "events.subscribe":
         connection.subscribed = true;
         return { seq: this.#seq, terminals: this.#snapshot() };
@@ -424,7 +429,7 @@ export class FakeHcServer {
       version: this.version,
       core: { id: "fake-core", name: "fake" },
       framed: params.framed === true,
-      methods: ["terminal.run", "terminal.list", "terminal.get", "terminal.attach", "terminal.kill", "terminal.rm", "events.subscribe", "hello"],
+      methods: ["terminal.run", "terminal.list", "terminal.get", "terminal.read", "terminal.attach", "terminal.kill", "terminal.rm", "events.subscribe", "hello"],
       features: [...this.features],
     };
   }

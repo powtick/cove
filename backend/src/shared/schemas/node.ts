@@ -41,7 +41,7 @@ export const NodeFactsSchema = z.object({
 });
 
 export const AgentSetupParamsSchema = z.object({
-  kind: z.enum(["install", "login"]),
+  kind: z.enum(["install", "update", "login"]),
   agent: Id,
   session: Id.optional().describe("Allocated by the hub, so early login hints can be routed before the setup reply."),
 });

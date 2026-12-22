@@ -194,13 +194,15 @@ function resolveWindowsProgram(program: string, path: string | undefined, option
     .split(";")
     .map((ext) => ext.trim())
     .filter((ext) => ext.length > 0);
+  // Windows runs a file by its extension: a name without one is never the program itself. npm puts a shell script
+  // `codex` next to `codex.cmd`.
+  const complete = extensions.some((ext) => program.toLowerCase().endsWith(ext.toLowerCase()));
+  const names = [...(complete ? [program] : []), ...extensions.map((ext) => `${program}${ext}`)];
   for (const entry of path.split(";")) {
     const dir = entry.trim().replace(/^"(.*)"$/, "$1");
     if (dir.length === 0) continue;
-    const direct = joinPathFor("win32", dir, program);
-    if (exists(direct)) return direct;
-    for (const extension of extensions) {
-      const candidate = joinPathFor("win32", dir, `${program}${extension}`);
+    for (const name of names) {
+      const candidate = joinPathFor("win32", dir, name);
       if (exists(candidate)) return candidate;
     }
   }
@@ -228,18 +230,25 @@ export function augmentWindowsPath(env: Readonly<Record<string, string>>, platfo
   const additions: string[] = [];
   if (home !== undefined && home.length > 0) additions.push(win32.join(home, ".cove", "bin"), win32.join(home, ".local", "bin"));
   if (local !== undefined && local.length > 0) additions.push(win32.join(local, "Programs", "herdr-core"));
-  if (additions.length === 0) return { ...env };
-  const key = Object.keys(env).find((name) => name.toLowerCase() === "path") ?? "Path";
-  const current = (envValue(env, "PATH", platform) ?? "").split(";").filter((entry) => entry.length > 0);
-  const seen = new Set(current.map((entry) => entry.toLowerCase().replace(/[\\/]+$/, "")));
-  const prepend = additions.filter((entry) => {
-    const folded = entry.toLowerCase().replace(/[\\/]+$/, "");
+  return extendPath(env, additions, "before", platform);
+}
+
+/** Adds directories to the environment's PATH, before or after what it has; those already on it are left where they are. */
+export function extendPath(env: Readonly<Record<string, string>>, dirs: readonly string[], place: "before" | "after", platform: NodeJS.Platform = process.platform): Record<string, string> {
+  const windows = platform === "win32";
+  const separator = windows ? ";" : ":";
+  const fold = (entry: string) => (windows ? entry.toLowerCase().replace(/[\\/]+$/, "") : entry.replace(/(?<=.)\/+$/, ""));
+  const key = windows ? (Object.keys(env).find((name) => name.toLowerCase() === "path") ?? "Path") : "PATH";
+  const current = (envValue(env, "PATH", platform) ?? "").split(separator).filter((entry) => entry.length > 0);
+  const seen = new Set(current.map(fold));
+  const added = dirs.filter((entry) => {
+    const folded = fold(entry);
     if (seen.has(folded)) return false;
     seen.add(folded);
     return true;
   });
-  if (prepend.length === 0) return { ...env };
-  return { ...env, [key]: [...prepend, ...current].join(";") };
+  if (added.length === 0) return { ...env };
+  return { ...env, [key]: (place === "before" ? [...added, ...current] : [...current, ...added]).join(separator) };
 }
 
 /** The program and arguments a terminal should run; Windows has no `/bin/sh` login shell. */

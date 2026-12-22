@@ -52,6 +52,7 @@ export const OP_USAGE = {
   "client/revoke": "When a paired client should lose access.",
   "client/create_pairing": "To connect another App to the current domain.",
   "agent/install": "When an agent is missing on a target device.",
+  "agent/update": "When a newer version of an installed agent is out.",
   "agent/login": "When an installed agent needs credentials.",
   "domain/get": "To inspect hub identity, backups and upgrade state.",
   "domain/rename": "To change the display name across the domain.",

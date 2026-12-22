@@ -76,6 +76,7 @@ async function main(): Promise<number> {
   }
   if (command === "node") {
     const { runNodeCommand } = await import("./node/cli.js");
+    const { fetchPublicText } = await import("./platform/http.js");
     const { selfBin, selfPrefixArgs } = resolveSelfLaunch();
     return runNodeCommand(
       rest,
@@ -86,7 +87,7 @@ async function main(): Promise<number> {
         ...(env.joinToken === undefined ? {} : { joinToken: env.joinToken }),
         ...(env.install === undefined ? {} : { install: env.install }),
       },
-      { nodeVersion: VERSION, selfBin, selfPrefixArgs, baseEnv: env.inheritedEnv, isStdinTTY: Boolean(process.stdin.isTTY) },
+      { nodeVersion: VERSION, selfBin, selfPrefixArgs, baseEnv: env.inheritedEnv, runtimeOverrides: { fetchText: fetchPublicText }, isStdinTTY: Boolean(process.stdin.isTTY) },
     );
   }
 

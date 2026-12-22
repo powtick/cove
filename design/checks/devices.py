@@ -155,6 +155,143 @@ async def install_platform(browser, base: str) -> None:
         await page.close()
 
 
+# An agent's row as read: its words, its buttons, and what is open under it.
+AGENT_ROWS = """(() => Object.fromEntries([...document.querySelectorAll('[data-agent-row]')].map((row) => {
+  const setup = row.querySelector('[data-setup]'), buttons = [...row.firstElementChild.querySelectorAll('button')].map((b) => b.textContent.trim());
+  const text = row.firstElementChild.textContent.replace(/\\s+/g, ' ').trim();
+  return [row.dataset.agentRow, { text, buttons, setup: setup && [setup.dataset.setup, setup.dataset.setupState, [...setup.querySelectorAll('button')].map((b) => b.textContent.trim())] }];
+})))()"""
+ALL_BUTTON = "[...document.querySelector('[data-drawer] h2').parentElement.querySelectorAll('button')].map((b) => b.textContent.trim())"
+
+
+async def agent_setups(browser, base: str) -> None:
+    """Install, update and sign in from a node's Agents page: one by one, all at once, one that fails, and a sign-in."""
+
+    async def opened(query=""):
+        page = await open_desktop(browser, base, "module=devices&domain=lab" + query)
+        await page.evaluate(FRAME)
+        await page.evaluate("""() => { window.opened = []; window.open = (url) => { window.opened.push(url); return null; };
+          window.copies = []; Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copies.push(t); } } }); }""")
+        await page.evaluate(f"{ST}.openDrawer({{ kind: 'card', role: 'node', id: 'build-01', page: 'agents' }})")
+        await settled(page)
+        return page
+
+    async def press(page, name, row=None):
+        await page.locator(f"[data-agent-row='{row}']" if row else "[data-drawer]").get_by_role("button", name=name, exact=True).first.click()
+        await settled(page)
+
+    async def sent(page):
+        log = await page.evaluate("window.coveDebug.log().filter((x) => x.action.startsWith('agent/'))")
+        assert all(x["machine"] == "build-01" for x in log), log
+        return [(x["action"], x["agent"]) for x in log]
+
+    async def done(page, row):
+        await page.wait_for_function(f"!document.querySelector('[data-agent-row=\"{row}\"]').textContent.includes('停止')", timeout=10000)
+        await settled(page)
+
+    # One by one: what each row offers, its terminal under it, and what is left to do in the title.
+    page = await opened()
+    rows = await page.evaluate(AGENT_ROWS)
+    assert rows["claude"] == {"text": "Claude Code2.4.0 → 2.4.1更新", "buttons": ["更新"], "setup": None}, rows
+    assert rows["codex"] == {"text": "Codex0.98.0 → 0.99.0更新登录", "buttons": ["更新", "登录"], "setup": None}, rows
+    assert rows["agy"] == {"text": "Antigravity未安装安装", "buttons": ["安装"], "setup": None}, rows
+    assert await page.evaluate(ALL_BUTTON) == ["全部安装并更新"]
+    assert await page.evaluate("(() => { const d = document.querySelector('[data-drawer]'); return [...d.querySelectorAll('*')].every((e) => e.getBoundingClientRect().right <= d.getBoundingClientRect().right + 0.5); })()")
+    await press(page, "安装", "agy")
+    rows = await page.evaluate(AGENT_ROWS)
+    assert rows["agy"]["buttons"] == ["停止"] and "正在安装" in rows["agy"]["text"] and rows["agy"]["setup"][:2] == ["install", "running"], rows
+    lines = await page.evaluate("(() => { const e = document.querySelector('[data-setup] pre'); return Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)); })()")
+    assert 11 <= lines <= 13, lines
+    await done(page, "agy")
+    rows = await page.evaluate(AGENT_ROWS)
+    assert rows["agy"] == {"text": "Antigravity1.5.30未登录登录", "buttons": ["登录"], "setup": None}, rows
+    assert await page.evaluate("!!__frame().querySelector('[data-card=\"node:build-01\"] [data-agent=\"agy\"]')")
+    assert await page.evaluate(ALL_BUTTON) == ["全部更新"]
+    await press(page, "更新", "claude")
+    assert (await page.evaluate(AGENT_ROWS))["claude"]["setup"][:2] == ["update", "running"]
+    await done(page, "claude")
+    assert (await page.evaluate(AGENT_ROWS))["claude"] == {"text": "Claude Code2.4.1已登录", "buttons": [], "setup": None}
+    # One thing left to do: its own button is enough.
+    assert await page.evaluate(ALL_BUTTON) == []
+    assert await sent(page) == [("agent/install", "agy"), ("agent/update", "claude")]
+
+    # Signing in: the page hands back a code to paste here; an empty field cannot be submitted.
+    await press(page, "登录", "agy")
+    rows = await page.evaluate(AGENT_ROWS)
+    assert "等待登录" in rows["agy"]["text"] and rows["agy"]["setup"] == ["login", "running", ["打开登录页", "复制链接", "提交"]], rows
+    field, submit = page.get_by_role("textbox", name="粘贴授权码"), page.get_by_role("button", name="提交")
+    assert await submit.is_disabled()
+    await field.fill("  ")
+    assert await submit.is_disabled()
+    await field.fill("4/0Ab-code")
+    await field.press("Enter")
+    await done(page, "agy")
+    assert (await page.evaluate(AGENT_ROWS))["agy"] == {"text": "Antigravity1.5.30已登录", "buttons": [], "setup": None}
+    # The other kind: a one-time code to enter on the page. Both open and copy here, and Stop leaves the agent as it was.
+    await press(page, "登录", "codex")
+    rows = await page.evaluate(AGENT_ROWS)
+    assert rows["codex"]["setup"] == ["login", "running", ["复制", "打开登录页", "复制链接"]], rows
+    assert await page.locator("[data-login-code]").inner_text() == "K7QM-2XRPT" and await page.get_by_role("textbox", name="粘贴授权码").count() == 0
+    for name in ("复制", "打开登录页", "复制链接"):
+        await press(page, name, "codex")
+    link = "https://auth.openai.com/codex/device"
+    assert await page.evaluate("[window.opened, window.copies]") == [[link], ["K7QM-2XRPT", link]]
+    await press(page, "停止", "codex")
+    rows = await page.evaluate(AGENT_ROWS)
+    assert rows["codex"] == {"text": "Codex0.98.0 → 0.99.0更新登录", "buttons": ["更新", "登录"], "setup": None}, rows
+    assert (await sent(page))[2:] == [("agent/login", "agy"), ("agent/login", "codex")]
+    assert not page.errors, page.errors
+    await page.close()
+
+    # All at once: each is asked for once, no terminal opens, each row runs and can be stopped on its own.
+    page = await opened("&still")
+    await press(page, "全部安装并更新")
+    rows = await page.evaluate(AGENT_ROWS)
+    assert all(r["buttons"] == ["停止"] and r["setup"] is None for r in rows.values()), rows
+    assert await page.evaluate(ALL_BUTTON) == [] and sorted(await sent(page)) == [("agent/install", "agy"), ("agent/update", "claude"), ("agent/update", "codex")]
+    await press(page, "停止", "codex")
+    rows = await page.evaluate(AGENT_ROWS)
+    assert rows["codex"]["buttons"] == ["更新", "登录"] and rows["claude"]["buttons"] == rows["agy"]["buttons"] == ["停止"], rows
+    assert not page.errors, page.errors
+    await page.close()
+
+    # In English the words are longer: nothing in a row or under it overlaps or is cut, whatever runs.
+    page = await opened("&still&lang=en")
+    await press(page, "Sign In", "codex")
+    await press(page, "Update", "claude")
+    await press(page, "Install", "agy")
+    crowded = await page.evaluate("""(() => { const bad = [];
+      for (const row of document.querySelectorAll('[data-agent-row]')) for (const line of [row.firstElementChild, ...row.querySelectorAll('[data-setup] > span')]) {
+        const parts = [...line.querySelectorAll('span, button')].filter((e) => e.childElementCount === 0 && e.textContent.trim());
+        const range = document.createRange(), boxes = parts.map((e) => { range.selectNodeContents(e); return [e.textContent, range.getBoundingClientRect(), e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === 'hidden']; });
+        boxes.forEach(([a, x, cut], i) => { if (cut) bad.push(['cut', a]); for (const [b, y] of boxes.slice(i + 1)) if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) bad.push([a, b]); });
+      } return bad; })()""")
+    assert crowded == [], crowded
+    assert not page.errors, page.errors
+    await page.close()
+
+    # One fails: only its output opens, with Close and Retry; the others finish. Retry shows its terminal.
+    page = await opened("&outcome=node")
+    await press(page, "全部安装并更新")
+    for row in ("claude", "codex", "agy"):
+        await done(page, row)
+    rows = await page.evaluate(AGENT_ROWS)
+    assert rows["agy"]["text"] == "Antigravity安装失败" and rows["agy"]["setup"] == ["install", "failed", ["关闭", "重试"]], rows
+    assert "Fatal: Could not connect" in await page.locator("[data-setup] pre").inner_text()
+    assert rows["claude"]["text"] == "Claude Code2.4.1已登录" and rows["codex"]["text"] == "Codex0.99.0未登录登录", rows
+    await press(page, "重试", "agy")
+    assert (await page.evaluate(AGENT_ROWS))["agy"]["setup"][:2] == ["install", "running"]
+    await done(page, "agy")
+    await press(page, "关闭", "agy")
+    assert (await page.evaluate(AGENT_ROWS))["agy"] == {"text": "Antigravity未安装安装", "buttons": ["安装"], "setup": None}
+    assert (await sent(page)).count(("agent/install", "agy")) == 2
+    assert not page.errors, page.errors
+    await page.close()
+
+
+CASES = {"D89": ("Agents: install, update and sign in one by one or all at once, stop, fail and retry", agent_setups)}
+
+
 async def desktop(browser, base: str, ok) -> None:
     pg = None
 
@@ -367,32 +504,6 @@ async def desktop(browser, base: str, ok) -> None:
         and retried == [{"action": "update/retry", "domain": "lab"}]
         and hub_failed == ("版本更新失败重试", {"hub:studio": "failed"}),
         (node_buttons, asked, running, during, done, node_failed, retried, hub_failed),
-    )
-
-    # D89 installing and logging in an agent: a temporary terminal expands in place below that row (about 12 lines high), agent/install and agent/login each sent once; installed it folds, the card gaining its mark; login has “Open login page” and “Copy link”; Stop folds it and sends no more
-    await fresh("module=devices&domain=lab")
-    await open_card("node:build-01", "agents")
-    await button("安装", "[data-agent-row='agy']")
-    terminal = await pg.evaluate(
-        "(() => { const t = document.querySelector('[data-setup]'); if (!t) return null; const pre = t.querySelector('pre'); const cs = getComputedStyle(pre);"
-        " return { row: t.closest('[data-agent-row]')?.dataset.agentRow ?? null, kind: t.dataset.setup, lines: Math.round(pre.getBoundingClientRect().height / parseFloat(cs.lineHeight)) }; })()"
-    )
-    installs = await log("agent/install")
-    await appeared(pg, "[data-setup]", gone=True, timeout=10000)
-    installed = await pg.evaluate("[document.querySelector('[data-agent-row=\"agy\"]').textContent.includes('未安装'), !!__frame().querySelector('[data-card=\"node:build-01\"] [data-agent=\"agy\"]')]")
-    await button("登录", "[data-agent-row='codex']")
-    login = await pg.evaluate("(() => { const t = document.querySelector('[data-setup]'); return t && [t.closest('[data-agent-row]').dataset.agentRow, t.dataset.setup, [...t.querySelectorAll('button')].map((b) => b.textContent.trim())]; })()")
-    logins = await log("agent/login")
-    await button("停止", "[data-agent-row='codex']")
-    stopped = (await pg.evaluate("document.querySelectorAll('[data-setup]').length"), len(await log("agent/login")))
-    ok(
-        "D89 installing Antigravity: the temporary terminal expands in place below the Antigravity row, about 12 lines high, agent/install sent once (build-01, agy); installed it folds, the row no longer says “Not installed”, the card gains Antigravity's mark;"
-        "logging in Codex: likewise expanding in place, with “Open login page” and “Copy link”, agent/login sent once; Stop folds it and sends no more",
-        terminal is not None and terminal["row"] == "agy" and terminal["kind"] == "install" and 11 <= terminal["lines"] <= 13
-        and installs == [{"action": "agent/install", "machine": "build-01", "agent": "agy"}] and installed == [False, True]
-        and login == ["codex", "login", ["打开登录页", "复制链接"]] and logins == [{"action": "agent/login", "machine": "build-01", "agent": "codex"}]
-        and stopped == (0, 1),
-        (terminal, installs, installed, login, logins, stopped),
     )
 
     # D90 Join Domain: always the canvas's top right (one domain or several; the icon rail has no domain menu): it opens the drawer with focus in the pairing link

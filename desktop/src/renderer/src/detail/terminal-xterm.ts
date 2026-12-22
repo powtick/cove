@@ -11,8 +11,7 @@ import "@xterm/xterm/css/xterm.css";
 import tokens from "@design/tokens/tokens.json";
 import { type RefObject, useEffect, useState } from "react";
 import { runDetached } from "../../../shared/detached";
-import { feed } from "../data/live";
-import { unscoped } from "../data/view";
+import type { TerminalSource } from "../data/setup-terminal";
 import { currentPlatform, type Os } from "../platform";
 import { useStore } from "../store";
 import { createTerminal } from "./terminal-create";
@@ -20,11 +19,11 @@ import { gridOptions, terminalDisplay } from "./terminal-grid";
 import { terminalKey } from "./terminal-input";
 import { muteReplies } from "./terminal-replies";
 
-const { fontSize, fontHeight } = tokens.terminal;
+const { fontHeight } = tokens.terminal;
 const fontFamily = tokens.font.terminal;
 
 /** Load all language subsets before xterm caches a single glyph measurement. */
-async function loadFont(): Promise<TextMetrics | undefined> {
+async function loadFont(fontSize: number): Promise<TextMetrics | undefined> {
   const [family] = fontFamily.split(",");
   const faces = [...document.fonts].filter((face) => `"${face.family.replaceAll('"', "")}"` === family);
   await Promise.all(faces.map((face) => face.load()));
@@ -45,19 +44,22 @@ export interface Live {
   readonly fit: () => void;
 }
 
+/** Where a session's terminal comes from; null for a bare one (the preview). Give the hook the same function each time. */
+export type TerminalSourceOf = (id: string) => TerminalSource | null;
+
 /**
- * The terminal for session `id`, open in `ref` once the mono font is in; null until then. In the App
- * it is the session's PTY over the hub (keys out, screen in); the preview gets a bare terminal.
+ * The terminal for session `id`, open in `ref` once the mono font is in; null until then. In the App `source`
+ * gives the session's PTY over the hub (keys out, screen in); the preview gets a bare terminal.
  * While `shown` says it is hidden it keeps its size and asks the PTY for none.
  */
-export function useXterm(ref: RefObject<HTMLDivElement | null>, id: string, shown: RefObject<boolean>): Live | null {
+export function useXterm(ref: RefObject<HTMLDivElement | null>, id: string, source: TerminalSourceOf, shown: RefObject<boolean>, fontSize: number = tokens.terminal.fontSize): Live | null {
   const [live, setLive] = useState<Live | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const pty = feed && unscoped(id) ? feed : null;
+    const pty = source(id);
     const os = currentPlatform().os;
-    const term = createTerminal(pty === null, useStore.getState().theme);
+    const term = createTerminal(pty === null, useStore.getState().theme, fontSize);
     const fit = new FitAddon();
     const search = new SearchAddon();
     term.loadAddon(fit);
@@ -96,7 +98,7 @@ export function useXterm(ref: RefObject<HTMLDivElement | null>, id: string, show
     const observer = new ResizeObserver(() => fitTo(false));
     runDetached(
       "load_terminal_font",
-      loadFont().then((font) => {
+      loadFont(fontSize).then((font) => {
         if (!alive) return;
         metrics = font;
         term.open(el);
@@ -123,7 +125,7 @@ export function useXterm(ref: RefObject<HTMLDivElement | null>, id: string, show
       term.dispose();
       setLive(null);
     };
-  }, [ref, id, shown]);
+  }, [ref, id, source, shown, fontSize]);
   return live;
 }
 

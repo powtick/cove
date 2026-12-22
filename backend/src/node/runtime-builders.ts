@@ -22,7 +22,9 @@ import type { Logger } from "../shared/log.js";
 import type { AgentFileStatus } from "../shared/schemas/device.js";
 import { AGENT_CATALOG, type AgentDescriptor } from "./agents/catalog.js";
 import { AgentProber } from "./agents/prober.js";
+import { ProgramEnv } from "./agents/program-env.js";
 import { AgentSetupManager } from "./agents/setup.js";
+import { AgentVersions, type FetchText } from "./agents/versions.js";
 import type { NodeFsPlatform } from "./fs/policy-rules.js";
 import { ControlLink, type OpCallHandler } from "./hub-link/control.js";
 import type { LinkManager } from "./hub-link/links.js";
@@ -75,6 +77,8 @@ export interface NodeRuntimeOptions {
   readonly wsDialer?: WsDialer;
   readonly unixTransport?: UnixSocketTransport;
   readonly httpClient?: NodeHttpClient;
+  /** Reads the vendors' newest agent versions; without it the node offers no updates. */
+  readonly fetchText?: FetchText;
   readonly commandRunner?: CommandRunner;
   readonly statsReader?: SystemStatsReader;
   readonly outboxFs?: FileOutboxFs;
@@ -161,7 +165,7 @@ export function buildAttachments(paths: NodePaths, http: NodeHttpClient, identit
 export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): TerminalSessionCallbacks {
   return {
     onOutput: (session, bytes, snapshot) => {
-      refs.setup?.onOutput(session, bytes);
+      refs.setup?.onOutput(session, bytes, snapshot.cols);
       const bridge = refs.bridge;
       if (!bridge?.engine.session(session)) {
         // The emulator owns the paint until registration. Never answer its queries later.
@@ -198,7 +202,7 @@ export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): Ter
       const reason = exitReason(info);
       const handled = (async () => {
         if (refs.setup?.isSetupSession(session)) {
-          await refs.setup.onSessionExited(session, reason);
+          await refs.setup.onSessionExited(session, info);
           return;
         }
         // A graceful adapter exit can return to the prompt before the bridge needs launcher.stop.
@@ -220,6 +224,7 @@ export function buildLauncher(deps: {
   readonly repos: RepoRegistry;
   readonly attachments: AttachmentStager;
   readonly agents: AgentProber;
+  readonly programs: ProgramEnv;
   readonly refs: LateRefs;
   readonly options: NodeRuntimeOptions;
   readonly catalog: Readonly<Record<string, AgentDescriptor>>;
@@ -233,7 +238,7 @@ export function buildLauncher(deps: {
     fetchLaunchParams: (params) => (deps.refs.control ? deps.refs.control.requestLaunchParams(params) : Promise.reject(new Error("control link not initialized"))),
     isHubConnected: () => deps.refs.control?.connected === true,
     defaultCwd: deps.options.homeDir,
-    ...(deps.options.baseEnv === undefined ? {} : { baseEnv: deps.options.baseEnv }),
+    baseEnv: () => deps.programs.current,
     catalog: deps.catalog,
     lookupSessionWorkspace: (session) => {
       const workspace = deps.refs.bridge?.engine.session(session)?.workspace;
@@ -267,8 +272,21 @@ export function buildLauncher(deps: {
   });
 }
 
+/** The environment agents run with, shared by probes, setups and launches, so that all three find the same programs. */
+export function buildProgramEnv(options: NodeRuntimeOptions, runner: CommandRunner, catalog: Readonly<Record<string, AgentDescriptor>>): ProgramEnv {
+  return new ProgramEnv({ env: options.baseEnv, homeDir: options.homeDir, platform: options.platform ?? process.platform, runner, agents: Object.values(catalog) });
+}
+
+function buildAgentVersions(options: NodeRuntimeOptions, catalog: Readonly<Record<string, AgentDescriptor>>): AgentVersions | undefined {
+  const { fetchText, clock, scheduler } = options;
+  if (fetchText === undefined) return undefined;
+  const readConfig = (path: string, format: "toml" | "json") => readAgentConfig(join(options.homeDir, path), format);
+  return new AgentVersions({ agents: Object.values(catalog), fetchText, readConfig, clock, scheduler, platform: options.platform ?? process.platform, arch: process.arch });
+}
+
 export function buildAgentProber(deps: {
   readonly runner: CommandRunner;
+  readonly programs: ProgramEnv;
   readonly options: NodeRuntimeOptions;
   readonly catalog: Readonly<Record<string, AgentDescriptor>>;
   readonly refs: LateRefs;
@@ -279,20 +297,23 @@ export function buildAgentProber(deps: {
     scheduler: deps.options.scheduler,
     catalog: deps.catalog,
     platform: deps.options.platform ?? process.platform,
-    ...(deps.options.platform === "win32" && deps.options.baseEnv !== undefined ? { env: deps.options.baseEnv } : {}),
+    programs: deps.programs,
+    versions: buildAgentVersions(deps.options, deps.catalog),
     readConfig: (path, format) => readAgentConfig(join(deps.options.homeDir, path), format),
     onChanged: (list) => deps.refs.control?.sendAgentsProbed(list),
     onLifecycleChanged: async (next) => {
       if (!deps.refs.bridge) return;
       await deps.refs.bridge.updateCapabilities({ lifecycle: { agents: next } });
     },
-    getActiveSetup: (agentId) => deps.refs.setup?.activeSetupFor(agentId),
+    getSetups: (agent) => deps.refs.setup?.setupsOf(agent) ?? {},
+    isUpdating: (agentId) => deps.refs.setup?.isUpdating(agentId) === true,
   });
 }
 
 export function buildSetupManager(deps: {
   readonly terminals: SessionTerminals;
   readonly agents: AgentProber;
+  readonly programs: ProgramEnv;
   readonly options: NodeRuntimeOptions;
   readonly catalog: Readonly<Record<string, AgentDescriptor>>;
   readonly refs: LateRefs;
@@ -305,7 +326,7 @@ export function buildSetupManager(deps: {
     getBridge: () => deps.refs.bridge,
     generateId: deps.makeId,
     homeDir: deps.options.homeDir,
-    ...(deps.options.baseEnv === undefined ? {} : { baseEnv: deps.options.baseEnv }),
+    programs: deps.programs,
     platform: deps.options.platform ?? process.platform,
     onLoginHint: (hint) => {
       deps.refs.control?.sendLoginHint(hint);

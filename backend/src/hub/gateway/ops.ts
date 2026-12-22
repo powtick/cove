@@ -6,7 +6,7 @@ import type * as z from "zod";
 import { type CoveActor, type HubModule, OPS, type OpName } from "../../ops/index.js";
 import type { SecretBox } from "../../platform/crypto.js";
 import type { SessionFactsRow } from "../db/repos/sessions.js";
-import { type AgentSetupRegistry, agentInstall, agentLogin } from "../handlers/agent-setup.js";
+import { type AgentSetupRegistry, agentInstall, agentLogin, agentUpdate } from "../handlers/agent-setup.js";
 import { auditList, sessionOps } from "../handlers/audit.js";
 import { monitorEvents, taskOutput } from "../handlers/background.js";
 import { clientCreatePairing, clientNotifyPrefs, clientRevoke } from "../handlers/clients.js";
@@ -135,6 +135,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("model/remove", OPS["model/remove"].params, (c, p) => modelRemove(c.deps, p)),
   entry("model/menu", OPS["model/menu"].params, (c, p) => modelMenu(c.deps, p)),
   entry("agent/install", OPS["agent/install"].params, (c, p) => agentInstall(c.deps, { ...sessionCaller(c), connection: c.connection }, p, c.request)),
+  entry("agent/update", OPS["agent/update"].params, (c, p) => agentUpdate(c.deps, { ...sessionCaller(c), connection: c.connection }, p, c.request)),
   entry("agent/login", OPS["agent/login"].params, (c, p) => agentLogin(c.deps, { ...sessionCaller(c), connection: c.connection }, p, c.request)),
   entry("session/switch_service", OPS["session/switch_service"].params, (c, p) => sessionSwitchService(c.deps, p)),
   entry("session/switch_history", OPS["session/switch_history"].params, (c, p) => onSessionDevice(c, () => sessionSwitchHistory(c.deps, p))),

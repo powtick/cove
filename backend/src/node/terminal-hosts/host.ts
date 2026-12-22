@@ -126,6 +126,8 @@ export interface TerminalHost {
   attach(terminal: string, options: AttachOptions, handlers: AttachHandlers): Promise<TerminalAttachment>;
   /** Hangs up, then terminates, then kills; resolves with what was observed. */
   end(terminal: string): Promise<EndTerminalResult>;
+  /** The screen and up to `lines` rows above it as plain text, of a live terminal or of a finished one not yet removed. */
+  read(terminal: string, lines: number): Promise<string>;
   /** Discards a finished terminal. An absent terminal is already removed. A live one must be refused. */
   removeFinished(terminal: string): Promise<void>;
   /** Exit, loss, restart and size changes of the terminals this host holds. Returns an unsubscribe function. */

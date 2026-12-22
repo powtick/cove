@@ -23,6 +23,32 @@ export type AgentLoginCheck = {
 export interface AgentSetupCommand {
   readonly program: string;
   readonly args: readonly string[];
+  /** Added to the setup terminal's environment. */
+  readonly env?: Readonly<Record<string, string>>;
+}
+
+/** Where the vendor publishes the newest version. `{channel}`, `{os}` and `{arch}` in the address are filled in. */
+export interface AgentVersionSource {
+  readonly url: string;
+  /** The field that holds the version in a JSON answer; without it the answer is the version itself. */
+  readonly field?: string;
+  /** The user's own setting that picks the release channel; the first value is the default. */
+  readonly channel?: { readonly file: string; readonly key: string; readonly values: readonly [string, ...string[]] };
+}
+
+/** Prints the directory an installer works in; the program is in `bin` below it. */
+export interface AgentPrefixCommand extends AgentSetupCommand {
+  readonly bin: string;
+}
+
+/** Where installers put the program. The node looks there too: its own PATH can be older than the install. */
+export interface AgentInstallDirs {
+  /** Below the home directory. */
+  readonly posix?: string;
+  /** Below the directory an environment variable names. */
+  readonly windows?: { readonly variable: string; readonly path: string };
+  /** For an installer whose directory the user can move. */
+  readonly prefix?: { readonly posix: AgentPrefixCommand; readonly windows: AgentPrefixCommand };
 }
 
 export interface AgentDescriptor {
@@ -44,8 +70,15 @@ export interface AgentDescriptor {
   readonly installCommand?: AgentSetupCommand;
   /** Install command on Windows, where the POSIX shell installers are not available. */
   readonly windowsInstallCommand?: AgentSetupCommand;
-  /** Official interactive login command executed in a temporary setup terminal (`agent/login`). */
+  /** The agent's own update command, executed in a temporary setup terminal (`agent/update`). */
+  readonly updateCommand?: AgentSetupCommand;
+  /** Without a version source the node never reports a newer version. */
+  readonly versionSource?: AgentVersionSource;
+  readonly installDirs?: AgentInstallDirs;
+  /** Official login command executed in a temporary setup terminal (`agent/login`). It must work from a browser on another device. */
   readonly loginCommand?: AgentSetupCommand;
+  /** The sign-in page hands back a code that is typed into the setup terminal. */
+  readonly loginPastesCode?: boolean;
   /** CLI flag used to pass a temporary 0600 settings JSON file (e.g. `--settings`). */
   readonly settingsFlag?: string;
   /** Merges inline/extra CLI settings arguments with a settings object (and optional target file path). */
@@ -58,6 +91,8 @@ export interface AgentDescriptor {
   readonly launchConfig?: readonly ConfigOption[];
   readonly probeConfig?: (probe: LaunchConfigProbe) => Promise<ConfigOption[]>;
 }
+
+const NO_NPM = "npm was not found on this device. Install Node.js, then try again.";
 
 /** Built-in agent catalog, indexed by ABP agent id. */
 export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
@@ -77,18 +112,24 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
       requiredKeywords: ["not logged in", "unauthenticated", "login required"],
       method: "subscription",
     },
+    // Without pipefail a download that fails ends as a success of the empty script.
     installCommand: {
       program: "/bin/sh",
-      args: ["-lc", "curl -fsSL https://claude.ai/install.sh | bash"],
+      args: ["-lc", "exec bash -c 'set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash'"],
     },
     windowsInstallCommand: {
       program: "powershell.exe",
       args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"],
     },
-    loginCommand: {
-      program: "claude",
-      args: ["auth", "login"],
+    updateCommand: { program: "claude", args: ["update"] },
+    versionSource: {
+      url: "https://downloads.claude.ai/claude-code-releases/{channel}",
+      channel: { file: ".claude/settings.json", key: "autoUpdatesChannel", values: ["latest", "stable"] },
     },
+    installDirs: { posix: ".local/bin", windows: { variable: "USERPROFILE", path: ".local\\bin" } },
+    // The sign-in page belongs on the device in the user's hand: `true` stands in for the browser on this one.
+    loginCommand: { program: "claude", args: ["auth", "login"], env: { BROWSER: "true" } },
+    loginPastesCode: true,
     settingsFlag: "--settings",
     mergeSettings: mergeLaunchSettings,
     registersStagedDirectory: true,
@@ -113,16 +154,22 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
     },
     installCommand: {
       program: "/bin/sh",
-      args: ["-lc", "npm install -g @openai/codex"],
+      args: ["-lc", `command -v npm >/dev/null 2>&1 || { echo "${NO_NPM}"; exit 127; }; npm install -g @openai/codex`],
     },
     windowsInstallCommand: {
       program: "cmd.exe",
-      args: ["/d", "/s", "/c", "npm install -g @openai/codex"],
+      args: ["/d", "/s", "/c", `where npm >nul 2>nul || (echo ${NO_NPM}& exit 127) & npm install -g @openai/codex`],
     },
-    loginCommand: {
-      program: "codex",
-      args: ["login"],
+    updateCommand: { program: "codex", args: ["update"] },
+    versionSource: { url: "https://registry.npmjs.org/@openai%2Fcodex/latest", field: "version" },
+    installDirs: {
+      prefix: {
+        posix: { program: "/bin/sh", args: ["-lc", "npm prefix -g"], bin: "bin" },
+        windows: { program: "cmd.exe", args: ["/d", "/s", "/c", "npm prefix -g"], bin: "" },
+      },
     },
+    // Plain `codex login` waits for a browser on this device.
+    loginCommand: { program: "codex", args: ["login", "--device-auth"] },
     overrideFlags: ["-m", "--model"],
     probeConfig: codexLaunchChoices,
     launchConfig: launchModes("codex"),
@@ -132,12 +179,22 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
     name: "agy",
     binary: "agy",
     versionArgs: ["--version"],
-    installable: false,
+    installable: true,
     loginCheck: { kind: "exitCode", args: ["login", "--status"], method: "subscription" },
-    loginCommand: {
-      program: "agy",
-      args: ["login"],
+    installCommand: {
+      program: "/bin/sh",
+      args: ["-lc", "exec bash -c 'set -o pipefail; curl -fsSL https://antigravity.google/cli/install.sh | bash'"],
     },
+    windowsInstallCommand: {
+      program: "powershell.exe",
+      args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://antigravity.google/cli/install.ps1 | iex"],
+    },
+    updateCommand: { program: "agy", args: ["update"] },
+    // `DOWNLOAD_BASE_URL` in its install.sh.
+    versionSource: { url: "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{os}_{arch}.json", field: "version" },
+    installDirs: { posix: ".local/bin", windows: { variable: "LOCALAPPDATA", path: "agy\\bin" } },
+    loginCommand: { program: "agy", args: ["login", "--no-browser"] },
+    loginPastesCode: true,
     overrideFlags: ["--model"],
     probeConfig: agyLaunchChoices,
     launchConfig: launchModes("agy"),

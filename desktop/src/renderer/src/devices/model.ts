@@ -8,6 +8,7 @@ import { useT } from "../i18n";
 import { useSettings } from "../settings/store";
 import { deviceData, devicesInError, relativeTime } from "../shared";
 import { useStore } from "../store";
+import type { AgentInfo } from "./setups";
 import type { DevicesState } from "./store";
 
 export type Backup = { at: string; result: string; size?: string; reason?: string };
@@ -26,9 +27,6 @@ export type Hub = {
   recovery?: "passphrase" | "random";
   backup: { daily: boolean; keep_days: number; keep_weeks: number; location: string; running?: boolean; last?: Backup };
 };
-
-/** One agent on a node. `logged_in` null: the node cannot tell (only “Sign In” is offered). */
-export type AgentInfo = { agent: string; id?: string; name?: string; installed?: boolean; version: string; logged_in: boolean | null };
 
 /** What a node reports about itself (the device's own facts are in `devices`). */
 export type MachineInfo = { node: string; last_seen?: string; agents: AgentInfo[] };

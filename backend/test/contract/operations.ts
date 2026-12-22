@@ -116,6 +116,7 @@ export const operationFixtures: FixtureTable = {
   "client/revoke": { block: "B3", params: { client: ids.ownerSecondClient } },
   "client/create_pairing": { block: "B3", params: request },
   "agent/install": { block: "B6", params: { ...request, ...owned, agent: installableAgent } },
+  "agent/update": { block: "B6", params: { ...request, ...owned, agent } },
   "agent/login": { block: "B6", params: { ...request, ...owned, agent } },
   "domain/get": { block: "B5", params: {}, returns: { domain: { hub_id: ids.hub, name: domainName } } },
   "domain/rename": { block: "B5", params: { name: "Renamed domain" }, returns: { domain: { hub_id: ids.hub, name: "Renamed domain" } } },

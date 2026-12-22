@@ -109,9 +109,9 @@ Device  = {
   version: int,
 }
 DeviceAgent = {
-  agent, name, installed: boolean, installable: boolean, version?,
+  agent, name, installed: boolean, installable: boolean, version?, latest_version?,   // latest_version: only when newer than version
   login: { state: "ok" | "required" | "expired" | "unknown", method?: string, account?: string, expires_at? },
-  setup?: { kind: "install" | "login", session },          // installing or logging in (temporary terminal)
+  setup?: { kind: "install" | "update" | "login", session, pastes_code? }, failed_setup?: { kind: "install" | "update", session, output }, finished_setup?: { session },   // running in a temporary terminal; the last one, when it failed; the last one that ended, however it did
   models?: MenuModel[],                            // subscription models probed on this device, with per-model levels
   checked_at,
 }
@@ -321,14 +321,14 @@ Per files.md:
 | `node/create_join` | `{ request_id }` → `{ command, windows_command?, token, expires_at }` (`command` installs from sh and `windows_command` from PowerShell. Both omit the token. `token` is a one-time join token, 10 minutes, usable once; after running the command on a new device the script asks for it in the terminal, and the token never enters the command line, see [deployment.md](deployment.md#install-upgrade-and-uninstall)) | — | C | — | M7 | Devices (add node) |
 | `node/remove` | `{ request_id, device }` → `{ ended_sessions: int }` (revokes the node credential; unended sessions on it are handled as closed: the node receives `node_removed` and ends the agents (ones offline at the time receive it on return), unanswered cards are cancelled, sessions are archived; history stays on the hub and remains readable, see [sessions.md](sessions.md#close-archive-and-resume); resending with the same request number returns the first result) | `is_hub_device` | C | — | M7 | Devices (drawer) |
 | `agent/install` | `{ request_id, device, agent }` → `{ session }` (temporary terminal, clients `terminal/attach` directly) | `not_installable`, `setup_in_progress { session }` | C | — | M6 | Devices (agent page "Install") |
+| `agent/update` | `{ request_id, device, agent }` → `{ session }` (the agent's own update command; running sessions keep the version they started with). A node older than this operation answers `invalid_params`. It reports no `latest_version`, so clients never offer it there | `not_installed`, `not_installable` (no update command), `setup_in_progress { session }` | C | — | M6 | Devices (agent page "Update") |
 | `agent/login` | `{ request_id, device, agent }` → `{ session }` | `not_installed`, `login_not_supported`, `setup_in_progress { session }` | C | — | M6 | Devices (agent page "Login") |
 
-- The devices page does not show session counts, and secondary pages do not carry a resource bar (12-07): `Device` has no session field.
 - An observation hook on the local `cli.sock` receiving `{status:200,body:""}` only means the node has accepted it. Decision hooks' responses still carry the actual decision.
 - In `doctor/run`, `hooks/<agent>`'s `reason` indicates the hook program or source entry point is unavailable. The node also records `agent_file_failed`, keeping the hook file's original text.
 - `Device.node.agent_files[]` is the node's most recently reported configuration state, with `kind` being `hooks` or `skill` (`conflict` when both share a name without a mark), each item carrying `agent`, `kind`, `state` and an optional reason. `kind` and `state` are open enums, and on receiving new values the original string is kept and the whole device info remains readable. When the trust configuration cannot be edited safely, `state: "needs_trust"` and `manual_trust: true` hint to go to the terminal and check the managed definition. The hub keeps the result in memory, and the node re-reports on reconnect.
 - An online macOS node reports via `Device.node.login_keychain` the latest result of checking the login keychain in the terminal. `state` is `readable` (unlocked and readable), `unreadable` (cannot open, locked or unreadable), `no_desktop` (no desktop login), `mismatch` (login session mismatch), `busy` (session mismatch with a live terminal) or `unverified` (cannot verify). On failure, `action` gives a suggestion. When the field is missing or the state unknown, readability is not inferred.
-- Device names are unique in the domain (case-insensitive): on pairing or joining with a duplicate, a suffix is added automatically (`iPhone (2)`); renaming into a duplicate returns `name_taken`. The CLI's `--on <device-name>` relies on it.
+- `Device` has no session field: the devices page shows no session counts (12-07). Device names are unique in the domain (case-insensitive): on pairing or joining with a duplicate, a suffix is added automatically (`iPhone (2)`); renaming into a duplicate returns `name_taken`. The CLI's `--on <device-name>` relies on it.
 
 ### 3.5 Domain (`_cove/domain/*`, `_cove/backup/*`, `_cove/update/*`, `_cove/audit/*`, `_cove/doctor/*`)
 
@@ -533,7 +533,7 @@ Each frame is one JSON text message `{ type, id?, ... }`; ones requiring a reply
 | `resources` | `{ sample: Resources }` | At the interval given by the hub |
 | `agent_files` | `{ files: AgentFileStatus[] }` | Reports the three agents' configuration state on startup alignment, diagnostics and reconnects |
 | `login_keychain` | `{ check: { state, action? } }` | Checked when the macOS node first connects; if the terminal host was not ready at the time and the check failed, it rechecks once after first obtaining the terminal list. Re-reported on reconnect, and `doctor/run` rechecks actively. The hub keeps it only on the current connection |
-| `agents_probed` | `{ agents: DeviceAgent[] }` (full) | At startup, every 10 minutes, after a temporary terminal ends, and before starting a session; sent only when changed |
+| `agents_probed` | `{ agents: DeviceAgent[] }` (full) | At startup, every 10 minutes, when a temporary terminal starts or ends, when a newer agent version is found, and before starting a session; sent only when changed. The hub keeps `latest_version`, `setup`, `failed_setup` and `finished_setup` in memory, only while the node is connected |
 | `worktrees` | `{ workspaces: Workspace[] }` (full; each Git project also carries `local_branches?: string[]`, for the hub to pre-check archived sessions while offline) | On connecting and on changes; an empty list is reported too |
 | `outbox_state` | `{ pending_bytes, error?: "outbox_disk_full" \| "outbox_permission" }` | On error or recovery |
 | `launch_params` (reply required) | `{ session, launch_id? }` → `{ worktree?, subdir?, env: Record<string,string>, settings_file?: object, args?: string[], scrub?: string[], model_catalog?: { models: object[] } }` | After the launcher receives ABP's `launch` and before starting the agent; `launch_id` is taken from `launch.ext._cove.launch`. The hub verifies the in-flight launch's `launch_id`, the authenticated node and the session; create and fork bind the session when parameters are first claimed. Only the matching in-flight launch can decrypt a valid service's key. Without an in-flight record, it returns the working directory for a subscription session's node by the `sessions` row only. `worktree` is the checkout id verified for this launch, or the project id when resuming an ordinary directory, and `subdir` is the working directory relative to that checkout or ordinary project |

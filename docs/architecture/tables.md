@@ -176,7 +176,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 | `workspace_id` | `text` | Nullable (the project registration id chosen at hub startup, written for ordinary directories too. No foreign key to the project cache) |
 | `worktree_id` | `text` | Nullable (the worktree id on the node; no foreign key, as `device_workspaces` is only a cache) |
 | `subdir` | `text` | Nullable (the working directory relative to the workspace; read by resume, fork and `launch_params` after the in-flight launch is deleted) |
-| `purpose` | `text` | Nullable; check `purpose in ('agent_setup')` (temporary terminal; not in the list) |
+| `purpose` | `text` | Nullable; check `purpose in ('agent_setup')` (temporary terminal that installs, updates or signs in to an agent; not in the list) |
 | `opened_at` | `timestamptz` | not null (the moment opened or resumed; the list is ordered by it) |
 | `archived_at` | `timestamptz` | Nullable (written by the hub when the session ends, cleared on resume) |
 | `archive_close` | `jsonb` | Nullable. When the hub confirms closing an orphaned session, saves `{ at, ext }` together with the archive time, cleared on resume; the list returns it in the same `summary.close` shape. |

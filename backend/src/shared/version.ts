@@ -1,5 +1,5 @@
 // Comparing release versions of `cove` and the apps (`1.4.2`, `1.5.0-beta.1`): numeric parts in order, then a
-// pre-release sorts before its release. Build metadata (`+…`) is ignored.
+// pre-release sorts before its release and among others as semver says. Build metadata (`+…`) is ignored.
 
 /** Negative when `a` is older than `b`, zero when equal, positive when newer. Malformed parts count as 0. */
 export function compareVersions(a: string, b: string): number {
@@ -12,7 +12,21 @@ export function compareVersions(a: string, b: string): number {
   if (preA === preB) return 0;
   if (preA === undefined) return 1;
   if (preB === undefined) return -1;
-  return preA < preB ? -1 : 1;
+  return comparePrereleases(preA.split("."), preB.split("."));
+}
+
+/** Identifier by identifier, as semver orders them: numbers by value and before words, and a list before a longer one it starts. */
+function comparePrereleases(a: readonly string[], b: readonly string[]): number {
+  for (const [i, x] of a.entries()) {
+    const y = b[i];
+    if (y === undefined) return 1;
+    if (x === y) continue;
+    const [numberX, numberY] = [/^\d+$/.test(x), /^\d+$/.test(y)];
+    if (numberX !== numberY) return numberX ? -1 : 1;
+    const diff = numberX ? Number(x) - Number(y) : x < y ? -1 : 1;
+    if (diff !== 0) return diff;
+  }
+  return a.length - b.length;
 }
 
 function parse(version: string): [number[], string | undefined] {

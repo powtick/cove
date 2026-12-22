@@ -1,8 +1,16 @@
+import { AGENT_SETUP_TAIL_LINES } from "../../shared/constants.js";
 import { errorCodeForLog, type Logger } from "../../shared/log.js";
 import { TERMINAL_SESSION_LABEL, type TerminalHost, type TerminalRecord } from "../terminal-hosts/host.js";
 import type { TerminalBindings } from "./bindings.js";
 import type { TerminalSessionRecord } from "./records.js";
-import { missingKeepPid, pendingKeepRecovery, sameProgram } from "./session-types.js";
+import { exitInfo, missingKeepPid, pendingKeepRecovery, sameProgram, type TerminalExit } from "./session-types.js";
+
+/** Whether `current` is this record's own program, over for good: an address can be taken again, and a kept one recovers. */
+function isFinished(record: TerminalSessionRecord, current: TerminalRecord | undefined): current is TerminalRecord {
+  if (current?.state !== "finished" || current.terminal !== record.terminal || current.labels[TERMINAL_SESSION_LABEL] !== record.session) return false;
+  if (record.pid !== undefined && current.pid !== undefined && current.pid !== record.pid) return false;
+  return !pendingKeepRecovery(current);
+}
 
 /** Ending a program and discarding its finished terminal are separate host operations. */
 export class TerminalCleanup {
@@ -43,16 +51,32 @@ export class TerminalCleanup {
     await this.removeFinished({ session, terminal: current.terminal, ...(current.pid === undefined ? {} : { pid: current.pid }) });
   }
 
+  /**
+   * How a program ended that no stream saw to its end, and for a setup the last lines on its terminal, which its report
+   * needs. The host knows both until the terminal is removed.
+   */
+  async left(record: TerminalSessionRecord, listed?: TerminalRecord): Promise<TerminalExit> {
+    const { terminal, session } = record;
+    let ended: TerminalExit = {};
+    try {
+      const current = listed ?? (await this.#current(terminal));
+      if (!isFinished(record, current)) return ended;
+      ended = exitInfo(current);
+      if (record.setup === undefined) return ended;
+      const lines = (await this.host.read(terminal, AGENT_SETUP_TAIL_LINES)).trimEnd().split(/\r?\n/);
+      return { ...ended, tail: (count) => lines.slice(-count) };
+    } catch (error) {
+      this.log.warn("terminal_read_failed", { terminal, session, code: errorCodeForLog(error, "terminal_read_failed") });
+      return ended;
+    }
+  }
+
   /** A stream can end on loss or replacement. Only a finished terminal with the original identity can go. */
   async removeFinished(record: TerminalSessionRecord, listed?: TerminalRecord): Promise<void> {
     if (record.foreground_pid !== undefined || record.shell_session) return;
-    const { terminal, session, pid } = record;
+    const { terminal, session } = record;
     try {
-      const current = listed ?? (await this.#current(terminal));
-      if (current?.state !== "finished" || current.terminal !== terminal || current.labels[TERMINAL_SESSION_LABEL] !== session) return;
-      if (pid !== undefined && current.pid !== undefined && current.pid !== pid) return;
-      if (pendingKeepRecovery(current)) return;
-      await this.host.removeFinished(terminal);
+      if (isFinished(record, listed ?? (await this.#current(terminal)))) await this.host.removeFinished(terminal);
     } catch (error) {
       this.log.warn("terminal_remove_failed", { terminal, session, code: errorCodeForLog(error, "terminal_remove_failed") });
     }

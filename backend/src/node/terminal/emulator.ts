@@ -163,6 +163,23 @@ export class NodeTerminal {
     };
   }
 
+  /** The last `count` lines the program wrote, scrollback included, as plain text; a line wrapped over several rows is one. */
+  tail(count: number): string[] {
+    if (this.#closed) return [];
+    const buffer = this.#term.buffer.active;
+    const lines: string[] = [];
+    let rest = "";
+    for (let row = buffer.baseY + this.#term.rows - 1; row >= 0 && lines.length < count; row--) {
+      const line = buffer.getLine(row);
+      if (line === undefined) continue;
+      rest = line.translateToString(rest === "") + rest;
+      if (line.isWrapped) continue;
+      if (rest !== "" || lines.length > 0) lines.unshift(rest);
+      rest = "";
+    }
+    return lines;
+  }
+
   /**
    * Everything that redraws the terminal on a freshly reset one: the scrollback and the normal screen,
    * the alternate screen when it is up, styles and colors, the cursor and the modes.

@@ -3124,6 +3124,7 @@ CASES = collect_cases(
     desktop_close_wait.CASES,
     desktop_surfaces.CASES,
     windows_paths.CASES,
+    devices.CASES,
 )
 
 

@@ -749,7 +749,13 @@
       "conflict": "This item changed. Reopen it to continue.",
       "unavailable": "Couldn’t update model services. Try again.",
       "badKey": "The key isn't valid"
-    }
+    },
+    "update": "Update",
+    "installAll": "Install All",
+    "installUpdateAll": "Install & Update All",
+    "enterCode": "Enter this code on the sign-in page",
+    "pasteCode": "Paste authorization code",
+    "submitCode": "Submit"
   },
   "onboard": {
     "scan": "Scan to Connect",

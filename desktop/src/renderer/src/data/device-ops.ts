@@ -1,5 +1,6 @@
 // Device and domain writes. The subscribed domain and device rows are authoritative.
 import type { Device, Domain } from "@cove/backend/ops";
+import type { SetupKind } from "../devices/setups";
 import { call } from "./cove";
 import type { HubDataRuntime } from "./hub";
 import { CoveError } from "./link";
@@ -89,6 +90,29 @@ export async function updateDevicesOp(runtime: HubDataRuntime, hubId: string, ve
   const link = runtime.link(hubId);
   if (!link?.ready) throw new CoveError("not_connected");
   return version === null ? call(link, "update/retry", { request_id: requestId }) : call(link, "update/start", { request_id: requestId, version });
+}
+
+/**
+ * Starts installing, updating or signing in to an agent; the session of its terminal. When a setup of that agent is
+ * already running, whoever started it, that one.
+ */
+export async function startSetupOp(runtime: HubDataRuntime, hubId: string, setup: { device: string; agent: string; kind: SetupKind }, requestId: string): Promise<string> {
+  const link = runtime.link(hubId);
+  if (!link?.ready) throw new CoveError("not_connected");
+  try {
+    const { session } = await call(link, `agent/${setup.kind}`, { request_id: requestId, device: setup.device, agent: setup.agent });
+    return session;
+  } catch (error) {
+    if (error instanceof CoveError && error.name === "setup_in_progress" && typeof error.data.session === "string") return error.data.session;
+    throw error;
+  }
+}
+
+/** Ends a setup's program. */
+export async function stopSetupOp(runtime: HubDataRuntime, hubId: string, session: string): Promise<void> {
+  const link = runtime.link(hubId);
+  if (!link?.ready) throw new CoveError("not_connected");
+  await link.command({ method: "session/close", params: { session, mode: "terminate" } });
 }
 
 export async function removeNodeOp(runtime: HubDataRuntime, hubId: string, device: string, requestId: string) {

@@ -58,6 +58,8 @@ public actor DomainClient {
     var closedDetailSnapshots: [SessionSnapshot] = []
     var detailOwners: [String: DetailSubscription] = [:]
     var detailCloseJobs: [String: Task<Void, Never>] = [:]
+    /// Terminals shown as text, by session.
+    var terminals: [String: TerminalReading] = [:]
 
     public init(
         domain: DomainRecord,
@@ -315,6 +317,7 @@ public actor DomainClient {
                 }
                 guard generation == activeConnectionGeneration else { return }
                 resubscribeOpenSessions()
+                reattachTerminals()
 
             case .clientOutdated, .hubOutdated, .handshakeFailed:
                 // Handshake outputs belong to the candidate that produced them.
@@ -356,6 +359,9 @@ public actor DomainClient {
 
             case .hostChanged(let host):
                 await onEvent(.hostChanged(host))
+
+            case .abpEvent(.terminal(let channel, let bytes)):
+                receiveTerminal(channel: channel, bytes: bytes)
 
             case .abpEvent(let abpOutput):
                 await onEvent(.abpEvent(abpOutput))

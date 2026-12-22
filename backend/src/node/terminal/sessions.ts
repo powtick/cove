@@ -20,7 +20,6 @@ import {
   commandFor,
   deadTerminal,
   type ExitFacts,
-  emptySnapshot,
   exitInfo,
   isGone,
   mergeExit,
@@ -36,7 +35,7 @@ import {
 import { StartupInventory } from "./startup-inventory.js";
 
 // The terminal layer's public shape stays importable from here; the types live in session-types.
-export type { ReattachedTerminal, SessionTerminalsOptions, StartedTerminal, StartTerminalParams, TerminalSessionCallbacks } from "./session-types.js";
+export type { ReattachedTerminal, SessionTerminalsOptions, StartedTerminal, StartTerminalParams, TerminalExit, TerminalSessionCallbacks } from "./session-types.js";
 export { exitReason } from "./session-types.js";
 
 export class SessionTerminals implements Terminals {
@@ -100,9 +99,9 @@ export class SessionTerminals implements Terminals {
     const hostRecord = await this.#host.start(commandFor(params, this.#records.lastDisplay));
     const record = recordFor(params, hostRecord);
     if (hostRecord.state !== "live") {
+      const left = await this.#cleanup.left(record, hostRecord);
       await this.#cleanup.removeFinished(record, hostRecord);
-      const snapshot = emptySnapshot(hostRecord.cols, hostRecord.rows);
-      return beforeAttachExit(params, hostRecord, snapshot);
+      return beforeAttachExit(params, hostRecord, left);
     }
     const live = liveTerminal(record, hostRecord, this.#records.lastDisplay);
     const { screen } = live;
@@ -114,15 +113,15 @@ export class SessionTerminals implements Terminals {
       return { ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }), cols: screen.cols, rows: screen.rows, alive: true, firstScreen, snapshot: screen.snapshot() };
     } catch (error) {
       this.#bindings.untrack(live);
-      const snapshot = screen.snapshot();
       screen.dispose();
       if (!isGone(error)) {
         // The program may already be running in the host; do not leave it without an owner.
         if (await this.#cleanup.end(record)) await this.#cleanup.removeFinished(record);
         throw error;
       }
+      const left = await this.#cleanup.left(record);
       await this.#cleanup.removeFinished(record);
-      return beforeAttachExit(params, hostRecord, snapshot);
+      return beforeAttachExit(params, hostRecord, { ...live.exit, ...left });
     }
   }
 
@@ -158,7 +157,7 @@ export class SessionTerminals implements Terminals {
       if (this.#bindings.sessions.has(record.session)) continue;
       const match = found.get(record.session);
       if (match === undefined || !sameProgram(record, match)) {
-        out.push(deadTerminal(record, match));
+        out.push(deadTerminal(record, match, match && (await this.#cleanup.left(record, match))));
         await this.#records.remove(record.session);
         if (match?.state === "finished") await this.#cleanup.removeFinished(record, match);
         continue;
@@ -181,7 +180,7 @@ export class SessionTerminals implements Terminals {
           this.#log.warn("terminal_reattach_failed", { session: record.session, code: errorCodeForLog(error, "terminal_reattach_failed") });
           continue;
         }
-        out.push(deadTerminal(record, match));
+        out.push(deadTerminal(record, match, { ...live.exit, ...(await this.#cleanup.left(record)) }));
         await this.#records.remove(record.session);
         await this.#cleanup.removeFinished(record);
       }
@@ -408,25 +407,25 @@ export class SessionTerminals implements Terminals {
   /**
    * The program ended. The last output and the stream's CLOSE travel on the attach connection, while
    * `finished`/`lost` travel on the events connection; wait for the stream before closing the session so
-   * nothing written before the end is lost.
+   * nothing written before the end is lost. While the first attach is still under way, whoever attaches handles the end.
    */
   #exitLive(live: LiveTerminal, ended: ExitFacts, waitForStream: boolean): void {
     live.exit = live.exit === undefined ? exitInfo(ended) : mergeExit(live.exit, ended);
     if (!live.alive) return;
     live.alive = false;
-    if (!waitForStream || live.attachment === undefined) this.#finishExit(live);
+    if (!waitForStream || (live.attachment === undefined && !live.opening)) this.#finishExit(live);
   }
 
   #onStreamClosed(live: LiveTerminal, info: { readonly reason?: string; readonly exitCode?: number; readonly signal?: number | string }): void {
+    // Our own connection loss closes every stream as `connection_closed`; the host reconnects and repairs.
+    const ended = info.reason !== "connection_closed" && (info.reason !== undefined || info.exitCode !== undefined || info.signal !== undefined);
+    live.complete = ended;
     if (live.exit !== undefined) {
       live.exit = mergeExit(live.exit, info);
       this.#finishExit(live);
       return;
     }
-    // Our own connection loss closes every stream this way; the host reconnects and repairs.
-    if (info.reason === "connection_closed" || live.alive !== true) return;
-    if (info.reason === undefined && info.exitCode === undefined && info.signal === undefined) return;
-    this.#exitLive(live, info, false);
+    if (ended && live.alive) this.#exitLive(live, info, false);
   }
 
   #finishExit(live: LiveTerminal): void {
@@ -435,7 +434,9 @@ export class SessionTerminals implements Terminals {
     live.attachment?.close();
     live.attachment = undefined;
     this.#enqueue("terminal_exit", async () => {
-      await this.#bindings.finish(live);
+      const left = live.complete || live.record.setup === undefined ? {} : await this.#cleanup.left(live.record);
+      live.exit = mergeExit(left, live.exit ?? {});
+      await this.#bindings.finish(live, left.tail);
       await this.#cleanup.removeFinished(live.record);
     });
   }

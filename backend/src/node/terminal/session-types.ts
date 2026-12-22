@@ -28,26 +28,23 @@ export interface StartTerminalParams {
   readonly rows: number;
 }
 
-export interface StartedTerminal {
+/** Not `alive`, the program had ended before anyone attached; the exit says how, as far as the host knows. */
+export interface StartedTerminal extends TerminalExit {
   readonly pid?: number;
   readonly cols: number;
   readonly rows: number;
   readonly alive: boolean;
-  readonly exitCode?: number;
-  readonly signal?: number | string;
   /** What the host painted when we attached; empty for a fresh terminal. */
   readonly firstScreen: Uint8Array;
   readonly snapshot: ScreenSnapshot;
 }
 
-export interface ReattachedTerminal {
+export interface ReattachedTerminal extends TerminalExit {
   readonly session: string;
   readonly record: TerminalSessionRecord;
   readonly cols: number;
   readonly rows: number;
   readonly alive: boolean;
-  readonly exitCode?: number;
-  readonly signal?: number | string;
   readonly firstScreen: Uint8Array;
   readonly snapshot: ScreenSnapshot;
 }
@@ -64,7 +61,7 @@ export interface TerminalSessionCallbacks {
   /** A complete startup listing is available, even if no terminal survived. */
   readonly onStartupInventory?: () => void;
   /** The program ended; a promise it returns settles (never rejects) once the session's exit was handled. */
-  readonly onExited?: (session: string, info: { readonly run?: string; readonly shellSession?: string; readonly exitCode?: number; readonly signal?: number | string }) => Promise<void> | void;
+  readonly onExited?: (session: string, info: TerminalExit & { readonly run?: string; readonly shellSession?: string }) => Promise<void> | void;
 }
 
 export interface SessionTerminalsOptions {
@@ -77,6 +74,12 @@ export interface SessionTerminalsOptions {
 
 /** What a host reported about an exit, without its other fields. */
 export type ExitFacts = { readonly exitCode?: number; readonly signal?: number | string };
+
+/** An exit as the terminal layer hands it on. */
+export interface TerminalExit extends ExitFacts {
+  /** The last lines the program left on the terminal, wrapped rows joined. Only while the exit is being handled, and only when they are known. */
+  readonly tail?: (lines: number) => string[];
+}
 
 /** The exit information a host reported, without its other fields. */
 export function exitInfo(info: ExitFacts): ExitFacts {
@@ -183,8 +186,7 @@ export function recordFor(params: StartTerminalParams, hostRecord: TerminalRecor
 }
 
 /** The program was already gone when we first looked: an immediate exit, unless the caller allows one. */
-export function beforeAttachExit(params: StartTerminalParams, hostRecord: TerminalRecord, snapshot: ScreenSnapshot): StartedTerminal {
-  const ended = exitInfo(hostRecord);
+export function beforeAttachExit(params: StartTerminalParams, hostRecord: TerminalRecord, ended: TerminalExit): StartedTerminal {
   if (params.allowImmediateExit !== true) throw new Error(`agent exited during startup (${ended.signal === undefined ? `exit code ${ended.exitCode ?? 0}` : `signal ${ended.signal}`})`);
   return {
     ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }),
@@ -193,12 +195,12 @@ export function beforeAttachExit(params: StartTerminalParams, hostRecord: Termin
     alive: false,
     ...ended,
     firstScreen: new Uint8Array(),
-    snapshot,
+    snapshot: emptySnapshot(hostRecord.cols, hostRecord.rows),
   };
 }
 
-export function deadTerminal(record: TerminalSessionRecord, match: TerminalRecord | undefined): ReattachedTerminal {
-  const ended = match === undefined ? {} : exitInfo(match);
+export function deadTerminal(record: TerminalSessionRecord, match: TerminalRecord | undefined, left: TerminalExit | undefined): ReattachedTerminal {
+  const ended = { ...(match && exitInfo(match)), ...left };
   const cols = match?.cols ?? NODE_DEFAULT_COLS;
   const rows = match?.rows ?? NODE_DEFAULT_ROWS;
   return { session: record.session, record, cols, rows, alive: false, ...ended, firstScreen: new Uint8Array(), snapshot: emptySnapshot(cols, rows) };

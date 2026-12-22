@@ -13,6 +13,10 @@ export interface LiveTerminal {
   screen: NodeTerminal;
   display: TerminalDisplay;
   attachment: TerminalAttachment | undefined;
+  /** The first attach is still under way. */
+  opening: boolean;
+  /** The stream was open until the program ended, so the screen has all its output. */
+  complete: boolean;
   alive: boolean;
   /** The program ended; the session closes once its stream does (or at once when there is no stream). */
   exit: ExitFacts | undefined;
@@ -34,6 +38,8 @@ export function liveTerminal(record: TerminalSessionRecord, host: TerminalRecord
     display: record.display ?? fallback,
     alive: true,
     attachment: undefined,
+    opening: true,
+    complete: false,
     exit: undefined,
     finished: false,
     pendingInput: [],
@@ -81,6 +87,7 @@ export async function attachAndPaint(
   painting = false;
   ref.current = attachment;
   live.attachment = attachment;
+  live.opening = false;
   // Finish the paint in the parser queue. A live chunk can be parsed before an awaiting caller resumes.
   await new Promise<void>((resolve) => {
     screen.after(() => {

@@ -35,7 +35,8 @@ import {
 import { HcConnection, type HcHello, type HcJson, HcRpcError } from "./connection.js";
 import { diagnoseHc, diagnoseHcPipe, HC_PIPE_CHECK, hcLaunchTarget, hcRegistrationError } from "./doctor.js";
 import { asUnavailable, isConnectionFailure } from "./errors.js";
-import { HcAttachResultSchema, HcEndDataSchema, type HcEventData, HcEventParamsSchema, HcRemoveResultSchema, type HcTerminal, HcTerminalListSchema, HcTerminalSchema } from "./schema.js";
+import { readEnd, readEvent, readTerminal, readTerminals } from "./replies.js";
+import { HcAttachResultSchema, HcReadResultSchema, HcRemoveResultSchema } from "./schema.js";
 
 export interface HerdrCoreHostOptions {
   readonly socketPath: string;
@@ -60,45 +61,6 @@ function herdrLabels(labels: Readonly<Record<string, string>>, cwd: string | und
   out["herdr.space"] = cwd !== undefined && cwd.length > 0 ? programBaseName(cwd, platform) : "cove";
   out["herdr.tab"] = session.length > 0 ? `cove-${session.slice(-8)}` : "cove";
   return out;
-}
-
-function readTerminal(value: unknown, platform: NodeJS.Platform): TerminalRecord | undefined {
-  const parsed = HcTerminalSchema.safeParse(value);
-  return parsed.success ? terminalRecord(parsed.data, platform) : undefined;
-}
-
-function terminalRecord(terminal: HcTerminal, platform: NodeJS.Platform): TerminalRecord {
-  return {
-    terminal: terminal.address,
-    state: terminal.state,
-    labels: terminal.labels ?? {},
-    cols: terminal.cols,
-    rows: terminal.rows,
-    ...(terminal.pid == null ? {} : { pid: terminal.pid }),
-    ...(terminal.foreground && {
-      foreground: {
-        pid: terminal.foreground.pid,
-        program: programBaseName(terminal.foreground.argv?.[0] || terminal.foreground.name || "", platform),
-        cwd: terminal.foreground.cwd ?? "",
-      },
-    }),
-    ...(terminal.keep === undefined ? {} : { keep: terminal.keep }),
-    ...readEnd(terminal),
-  };
-}
-
-function readTerminals(value: unknown, platform: NodeJS.Platform): TerminalRecord[] {
-  const parsed = HcTerminalListSchema.safeParse(value);
-  // A malformed reply proves nothing about which programs survived the restart.
-  if (!parsed.success) throw new Error("herdr-core terminal.list returned an unexpected result");
-  return parsed.data.terminals.map((terminal) => terminalRecord(terminal, platform));
-}
-
-function readEvent(message: HcJson): { readonly type: string; readonly terminal: string; readonly data: HcEventData } | undefined {
-  if (message.method !== "event") return undefined;
-  const parsed = HcEventParamsSchema.safeParse(message.params);
-  if (!parsed.success || parsed.data.terminal === undefined) return undefined;
-  return { type: parsed.data.type, terminal: parsed.data.terminal, data: parsed.data.data ?? {} };
 }
 
 /** The terminal host for herdr-core: one adapter, capabilities declared as data. */
@@ -266,6 +228,13 @@ export class HerdrCoreTerminalHost implements TerminalHost {
       if (error instanceof HcRpcError && error.kind === "not_found") return {};
       throw error;
     }
+  }
+
+  async read(terminal: string, lines: number): Promise<string> {
+    await this.#ensure();
+    const result = HcReadResultSchema.safeParse(await this.#requireCalls().call("terminal.read", { terminal, lines }));
+    if (!result.success) throw new Error("herdr-core terminal.read returned an unexpected result");
+    return result.data.text;
   }
 
   async removeFinished(terminal: string): Promise<void> {
@@ -480,14 +449,4 @@ export class HerdrCoreTerminalHost implements TerminalHost {
     if (this.#attachStream === undefined) throw new TerminalHostError(TERMINAL_HOST_UNAVAILABLE, "no connection to herdr-core");
     return this.#attachStream;
   }
-}
-
-function readEnd(value: unknown): { readonly exitCode?: number; readonly signal?: number | string; readonly reason?: string } {
-  const parsed = HcEndDataSchema.safeParse(value);
-  if (!parsed.success) return {};
-  return {
-    ...(parsed.data.exit_code == null ? {} : { exitCode: parsed.data.exit_code }),
-    ...(parsed.data.signal == null ? {} : { signal: parsed.data.signal }),
-    ...(parsed.data.reason == null ? {} : { reason: parsed.data.reason }),
-  };
 }

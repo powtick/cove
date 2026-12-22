@@ -46,6 +46,7 @@ export const DeviceAgentSchema = z
     installed: z.boolean(),
     installable: z.boolean().describe("Cove knows how to install it on this device."),
     version: z.string().optional(),
+    latest_version: z.string().optional().describe("The newest version its vendor offers, only when it is newer than the installed one. Absent when the node could not find out."),
     models: z.array(MenuModelSchema).optional(),
     login: z.object({
       state: AgentLoginStateSchema,
@@ -54,9 +55,27 @@ export const DeviceAgentSchema = z
       expires_at: TimestampSchema.optional(),
     }),
     setup: z
-      .object({ kind: openEnum(["install", "login"], "What the setup terminal does."), session: z.string().describe("The setup terminal session.") })
+      .object({
+        kind: openEnum(["install", "update", "login"], "What the setup terminal does."),
+        session: z.string().describe("The setup terminal session."),
+        pastes_code: z.boolean().optional().describe("The sign-in page hands back a code to type into this terminal."),
+      })
       .optional()
-      .describe("An install or login in progress in a setup terminal."),
+      .describe("An install, update or login in progress in a setup terminal."),
+    failed_setup: z
+      .object({
+        kind: openEnum(["install", "update"], "What failed."),
+        session: z.string().describe("The setup terminal session it ran in."),
+        output: z.string().describe("The end of its output as plain text; may be empty."),
+      })
+      .optional()
+      .describe("The last install or update, when it failed. Kept until the next setup of this agent or until its version changes. Sign-ins are never reported."),
+    finished_setup: z
+      .object({ session: z.string().describe("The setup terminal session.") })
+      .optional()
+      .describe(
+        "The last setup of this agent that ended, of any kind and however it ended. Kept until the next one ends. Absent while the node is offline, when none has ended since it started, and from older nodes.",
+      ),
     checked_at: TimestampSchema,
   })
   .describe("An agent on a device, as the node last probed it.");

@@ -64,8 +64,10 @@ public final class DomainModel: Identifiable {
         didSet {
             syncDeviceSummaries()
             refreshErrorState()
+            agentSetups.settle(devices)
         }
     }
+    public let agentSetups = AgentSetups()
     private var deviceSummaries: [String: DeviceSummary] = [:]
     public private(set) var hasError: Bool = false
     public private(set) var hosts: [String: HostInfo] = [:]
@@ -368,7 +370,9 @@ public final class DomainModel: Identifiable {
 
         case .fsChanged(let event):
             fileWatches[event.watch]?.yield(())
-        case .agentLoginHinted, .abpEvent, .extensionNotification:
+        case .agentLoginHinted(let params):
+            agentSetups.hinted(params)
+        case .abpEvent, .extensionNotification:
             break
         }
     }

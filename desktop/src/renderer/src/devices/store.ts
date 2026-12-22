@@ -10,7 +10,8 @@ import { THIS_DEVICE, useSettings } from "../settings/store";
 import { closeSession, currentDomain, installCommand, type SettingsData } from "../shared";
 import { recordAction, useStore } from "../store";
 import { hubsOf } from "./model";
-import { rounds, setups } from "./simulate";
+import { type SetupsState, setupActions, watchSetups } from "./setup-actions";
+import { rounds } from "./simulate";
 
 /*
  * The device module's own state (modules §4): what is renamed in place, the code a drawer shows while a
@@ -38,27 +39,16 @@ interface Pairing extends PairingRequest {
 /** What cannot be undone, asked once: leave the domain (hub), remove the node, revoke the client. */
 export type Stop = { kind: "leave" | "revoke" | "remove"; domain: string; id: string; clientId?: string };
 
-/** An agent being installed or signed in on a node: the temporary terminal under its row (`agent/install`, `agent/login`). */
-export interface Setup {
-  kind: "install" | "login";
-  state: "running" | "waiting" | "failed";
-  lines: string[];
-  /** A sign-in link the node recognized in the output (`_cove/agent/login_hinted`). */
-  link?: string;
-}
-
 /** How the simulated round and setups end (dev panel, `?outcome=`): all well, a node fails, the hub fails. */
 export type Outcome = "ok" | "node" | "hub";
 
-export interface DevicesState {
+export interface DevicesState extends SetupsState {
   /** Which name is being renamed in place: `domain:<id>` or `device:<id>`. */
   renaming: string | null;
   pairing: Pairing | null;
   backingUp: Record<string, boolean>;
   /** Each domain's update round, until it has been seen through. */
   rounds: Record<string, Round>;
-  /** Setups by `<node>:<agent>`. */
-  setups: Record<string, Setup>;
   outcome: Outcome;
   set(patch: Partial<DevicesState>): void;
   pair(kind: Pairing["kind"], domain: string, platform?: Pairing["platform"]): void;
@@ -72,9 +62,6 @@ export interface DevicesState {
   confirmStop(stop: Stop): void;
   backup(domain: string): void;
   updateAll(domain: string, retry?: boolean): void;
-  setUp(node: string, agent: string, kind: Setup["kind"]): void;
-  /** Stop or Close: the temporary terminal goes. */
-  dropSetup(node: string, agent: string): void;
 }
 
 const PAIRING_SECONDS = PAIRING_CODE_TTL_MS / 1000;
@@ -198,7 +185,6 @@ export const useDevices = create<DevicesState>()((set, get, api) => ({
   pairing: null,
   backingUp: {},
   rounds: {},
-  setups: {},
   outcome: startOutcome,
   set: (patch) => set(patch),
   ...pairing(set, get, api),
@@ -266,13 +252,15 @@ export const useDevices = create<DevicesState>()((set, get, api) => ({
     }, MOMENT);
   },
   ...rounds(set, get, api),
-  ...setups(set, get, api),
+  ...setupActions(set, get, api),
 }));
+
+watchSetups(useDevices);
 
 // A drawer that adds a device mints its code as it opens, and drops it as it closes; leaving a drawer drops
 // a rename half done. The setups and rounds go on (the hub runs them), whatever the drawer shows.
 useStore.subscribe((s, prev) => {
-  if (s.dataset !== prev.dataset) useDevices.setState({ rounds: {}, setups: {}, backingUp: {} });
+  if (s.dataset !== prev.dataset) useDevices.setState({ rounds: {}, setups: {}, loginHints: {}, closedSetups: {}, sampleLines: {}, backingUp: {} });
   if (s.drawer === prev.drawer && s.domain === prev.domain) return;
   const kind = s.drawer?.kind === "addNode" ? "node" : s.drawer?.kind === "pairClient" ? "client" : null;
   const devices = useDevices.getState();

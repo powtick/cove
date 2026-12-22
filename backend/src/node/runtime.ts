@@ -34,6 +34,7 @@ import {
   buildControlLink,
   buildLauncher,
   buildOutboxAndStore,
+  buildProgramEnv,
   buildSetupManager,
   createTerminalCallbacks,
   fileReconciler,
@@ -196,10 +197,11 @@ export class NodeRuntime {
     const records = new TerminalRecords(paths.terminalsFile);
     const terminals = await SessionTerminals.open({ records, host: options.terminalHost, scheduler: options.scheduler, callbacks: createTerminalCallbacks(refs, options.terminalHost), log });
     refs.terminals = terminals;
-    const agents = buildAgentProber({ runner, options, catalog, refs });
-    const setup = buildSetupManager({ terminals, agents, options, catalog, refs, makeId, log });
+    const programs = buildProgramEnv(options, runner, catalog);
+    const agents = buildAgentProber({ runner, programs, options, catalog, refs });
+    const setup = buildSetupManager({ terminals, agents, programs, options, catalog, refs, makeId, log });
     refs.setup = setup;
-    const launcher = buildLauncher({ paths, terminals, repos, attachments, agents, refs, options, catalog, log });
+    const launcher = buildLauncher({ paths, terminals, repos, attachments, agents, programs, refs, options, catalog, log });
     refs.launcher = launcher;
 
     const { worktrees, pathPolicy, worktreeOps, resources } = buildWorkspaceSubsystems({ paths, deviceId: loadedIdentity.device_id, repos, ledger, runner, statsReader, launcher, options, refs, log });

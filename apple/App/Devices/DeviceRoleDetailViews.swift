@@ -67,33 +67,8 @@ struct NodeDetailView: View {
                 }
 
                 if let node = device.node {
-                    Section("Agents") {
-                        ForEach(node.agents, id: \.agent) { agent in
-                            HStack(spacing: CoveTheme.Space.s1) {
-                                AgentMarkView(agentID: agent.agent, size: CoveTheme.Size.mark)
-                                    .opacity(agent.installed ? 1 : CoveTheme.Opacity.idle)
-
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(verbatim: AgentDisplay.name(for: agent.agent, reported: agent.name))
-                                        .font(CoveTheme.Typography.body)
-                                        .foregroundStyle(
-                                            agent.installed ? CoveTheme.Colors.text : CoveTheme.Colors.text3
-                                        )
-                                    if let ver = agent.version, !ver.isEmpty {
-                                        Text(ver)
-                                            .font(CoveTheme.Typography.code)
-                                            .foregroundStyle(CoveTheme.Colors.text3)
-                                    }
-                                }
-
-                                Spacer()
-
-                                Text(agentStatusText(agent))
-                                    .font(CoveTheme.Typography.footnote)
-                                    .foregroundStyle(agentStatusColor(agent))
-                            }
-                            .frame(minHeight: CoveTheme.Size.row)
-                        }
+                    Section {
+                        AgentsRow(coordinator: coordinator, domain: domain, device: device)
                     }
 
                     Section {
@@ -115,26 +90,6 @@ struct NodeDetailView: View {
         }
         .navigationTitle("Node")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func agentStatusText(_ agent: DeviceAgent) -> String {
-        if !agent.installed {
-            return String(localized: "Not installed")
-        }
-        switch agent.login.state {
-        case .ok: return String(localized: "Signed in")
-        case .required: return String(localized: "Not signed in")
-        case .expired: return String(localized: "Session expired")
-        default: return String(localized: "Installed")
-        }
-    }
-
-    private func agentStatusColor(_ agent: DeviceAgent) -> Color {
-        if !agent.installed { return CoveTheme.Colors.text3 }
-        if agent.login.state == .required || agent.login.state == .expired {
-            return CoveTheme.Colors.wait
-        }
-        return CoveTheme.Colors.text3
     }
 }
 

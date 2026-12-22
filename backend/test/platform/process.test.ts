@@ -65,10 +65,13 @@ test("bounded output accepts the byte limit and drops oversized output", async (
 });
 
 test("resolves Windows programs with PATHEXT and treats backslash or drive paths as literal", () => {
-  const files = new Set(["C:\\tools\\claude.exe", "C:\\tools\\codex.CMD"]);
+  // npm puts a shell script without an extension next to the one Windows can run.
+  const files = new Set(["C:\\tools\\claude.exe", "C:\\tools\\codex", "C:\\tools\\codex.CMD", "C:\\scripts\\only"]);
   const options = { platform: "win32" as const, env: { PATHEXT: ".COM;.exe;.CMD" }, fileExists: (path: string) => files.has(path) };
   expect(resolveProgram("claude", "C:\\tools", options)).toBe("C:\\tools\\claude.exe");
   expect(resolveProgram("codex", "C:\\empty;C:\\tools", options)).toBe("C:\\tools\\codex.CMD");
+  expect(resolveProgram("claude.EXE", "C:\\tools", { ...options, fileExists: (path) => path.toLowerCase() === "c:\\tools\\claude.exe" })).toBe("C:\\tools\\claude.EXE");
+  expect(() => resolveProgram("only", "C:\\scripts", options)).toThrow(/not found on PATH/);
   expect(resolveProgram("C:\\tools\\cove.exe", "C:\\tools", options)).toBe("C:\\tools\\cove.exe");
   expect(resolveProgram("C:/tools/cove.exe", "C:\\tools", options)).toBe("C:/tools/cove.exe");
   expect(resolveProgram("bin\\tool", "C:\\tools", options)).toBe("bin\\tool");
@@ -80,6 +83,7 @@ test("exec resolves a bare Windows program through PATH and PATHEXT before spawn
   const tool = join(dir, "codex.cmd");
   writeFileSync(tool, posixHost ? "#!/bin/sh\nprintf 'codex 1.2.3\\n'\n" : "@echo off\r\necho codex 1.2.3\r\n");
   if (posixHost) chmodSync(tool, 0o755);
+  writeFileSync(join(dir, "codex"), "#!/bin/sh\necho 'not for Windows'\n", { mode: 0o755 });
   const result = await createBunCommandRunner().exec("codex", ["--version"], {
     platform: "win32",
     env: { PATH: dir, PATHEXT: ".cmd", ...(posixHost ? {} : { SystemRoot: "C:\\Windows" }) },

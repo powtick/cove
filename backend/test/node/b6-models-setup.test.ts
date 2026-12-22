@@ -437,9 +437,11 @@ describe("B6 agent/setup temporary terminals over NodeRuntime", () => {
       return reply;
     };
 
-    // 1. Validation errors match ops/errors.ts.
+    // 1. Validation errors match ops/errors.ts. A kind this node does not know (from a newer hub) is refused, not guessed at.
     expect(await callSetup("op-1", { kind: "install", agent: "nonexistent" })).toMatchObject({ ok: false, error: { name: "not_found" } });
-    expect(await callSetup("op-2", { kind: "install", agent: "agy" })).toMatchObject({ ok: false, error: { name: "not_installable" } });
+    expect(await callSetup("op-1b", { kind: "uninstall", agent: "claude-code" })).toMatchObject({ ok: false, error: { name: "invalid_params" } });
+    expect(await callSetup("op-2", { kind: "install", agent: "shell" })).toMatchObject({ ok: false, error: { name: "not_installable" } });
+    expect(await callSetup("op-2b", { kind: "update", agent: "claude-code" })).toMatchObject({ ok: false, error: { name: "not_installed" } });
     expect(await callSetup("op-3", { kind: "login", agent: "shell" })).toMatchObject({ ok: false, error: { name: "login_not_supported" } });
     expect(await callSetup("op-4", { kind: "login", agent: "claude-code" })).toMatchObject({ ok: false, error: { name: "not_installed" } });
 
@@ -490,11 +492,12 @@ describe("B6 agent/setup temporary terminals over NodeRuntime", () => {
     expect(harness.runtime.agents.lifecycleAgents().find((a) => a.id === "claude-code")?.unavailable).toBeUndefined();
 
     // 4. Early cancel via `session/close { mode: "terminate" }` stops the terminal, forgets session, and clears setup.
-    const cancelRes = await callSetup("op-8", { kind: "login", agent: "claude-code" });
+    // It ends the program with a signal, and yet a stopped update is not reported as one that failed.
+    const cancelRes = await callSetup("op-8", { kind: "update", agent: "claude-code" });
     expect(cancelRes.ok).toBe(true);
     if (!cancelRes.ok) return;
     const cancelSession = (cancelRes.result as { session: string }).session;
-    const cleared = harness.waitForNextHub((m) => m.type === "agents_probed" && m.agents.some((a) => a.agent === "claude-code" && a.setup === undefined));
+    const cleared = harness.waitForNextHub((m) => m.type === "agents_probed" && m.agents.some((a) => a.agent === "claude-code" && a.setup === undefined && a.failed_setup === undefined));
     expect((await bridgeClient.call("session/close", { session: cancelSession, mode: "terminate" })).error).toBeUndefined();
     await cleared;
     expect(harness.ptys.get(cancelSession)?.signals).toContain("SIGTERM");
