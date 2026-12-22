@@ -7,7 +7,7 @@
  * at before it is decoded or ignored.
  */
 import { inputMatchText } from "@agent-bridge/adapter";
-import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
+import { base64Decode, isJsonObject, type JsonObject, type JsonValue, utf8Decode } from "@agent-bridge/protocol";
 
 /** How a record type is handled. */
 export type Handling =
@@ -271,4 +271,56 @@ export function unwrapPastedContent(text: string): string {
 /** Only delivery matching ignores whitespace differences, image markers and paths. */
 export function recordedMatchText(text: string): string {
   return inputMatchText(unwrapPastedContent(text));
+}
+
+/** How much of a signature is read (192 bytes): in the longest header seen the kind ends at byte 105, while a signature can take tens of KB. */
+const SIGNATURE_HEAD_CHARS = 256;
+
+/**
+ * The kind of a `thinking` block (`thinking`, `narration`), as the header of
+ * its signature names it. The signature is a base64 protobuf message: field 2
+ * holds the header as its field 1, and field 8 of the header is the kind.
+ * `undefined` for a signature of another form (some model services write a UUID).
+ */
+export function signatureKind(signature: string): string | undefined {
+  let bytes = base64Decode(signature.slice(0, SIGNATURE_HEAD_CHARS));
+  for (const field of [2, 1, 8]) bytes = bytes && protobufField(bytes, field);
+  return bytes && utf8Decode(bytes);
+}
+
+/** The first length-delimited `field` of a protobuf message, as far as `bytes` reach. */
+function protobufField(bytes: Uint8Array, field: number): Uint8Array | undefined {
+  let at = 0;
+  const varint = () => {
+    let value = 0;
+    for (let scale = 1; at < bytes.length; scale *= 128) {
+      const byte = bytes[at++]!;
+      value += (byte % 128) * scale;
+      if (byte < 128) break;
+    }
+    return value;
+  };
+  while (at < bytes.length) {
+    const tag = varint();
+    switch (tag % 8) {
+      case 0:
+        varint();
+        break;
+      case 1:
+        at += 8;
+        break;
+      case 2: {
+        const size = varint();
+        if (tag === field * 8 + 2) return bytes.subarray(at, at + size);
+        at += size;
+        break;
+      }
+      case 5:
+        at += 4;
+        break;
+      default:
+        return undefined;
+    }
+  }
+  return undefined;
 }

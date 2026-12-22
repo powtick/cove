@@ -246,6 +246,76 @@ test("the reported permission choices carry the names of the native modes", () =
   expect(mode("bypassPermissions")?.choices).toEqual([...modes, { value: "bypassPermissions", label: "Bypass Permissions", full_access: true }]);
 });
 
+describe("a thinking block is what its signature says", () => {
+  /** The head of a signature, up to the kind in its header; `before` are header fields ahead of the kind. */
+  const signature = (kind: string, before = [0x08, 0x14, 0x18, 0x02, 0x38, 0x01]) => {
+    const header = [...before, 0x42, kind.length, ...utf8Encode(kind)];
+    return base64Encode(Uint8Array.from([0x08, 0x04, 0x12, 0xd6, 0x0a, 0x0a, header.length, ...header]));
+  };
+  /** A recorded message whose thinking line is written as `blocks`, one line each as the agent writes them, up to its tool call. */
+  const message = (scenario: string, blocks: readonly JsonObject[], fields: JsonObject = {}) => {
+    const records = raw(scenario);
+    const child = scenario === "subagent";
+    const block = (r: RawRecord) => {
+      const line = r.channel === "transcript" ? recordObject(r) : {};
+      return line.type === "assistant" && (line.isSidechain === true) === child ? (line.message as { content: JsonObject[] }).content[0]?.type : undefined;
+    };
+    const at = records.findIndex((r) => block(r) === "thinking");
+    const line = recordObject(records[at]!);
+    const lines = blocks.map((content, index) => ({
+      ...records[at]!,
+      data: { text: JSON.stringify({ ...line, uuid: `block-${index}`, message: { ...(line.message as JsonObject), ...fields, content: [content] } }) },
+    }));
+    const call = records.findIndex((r, index) => index > at && block(r) === "tool_use");
+    const { items } = decode([...records.slice(0, at), ...lines, ...records.slice(at + 1, call + 1)].map((r, index) => ({ ...r, seq: index + 1 })));
+    return items.slice(items.findIndex((item) => item.id === "block-0"));
+  };
+  const note = (text: string, sign = signature("narration")): JsonObject => ({ type: "thinking", thinking: text, signature: sign });
+
+  test.each(["tool-call", "subagent"])("%s: a narration between the thinking and the call is commentary", (scenario) => {
+    const text = "The list is short.\n\nReading the file next.";
+    const usage = { output_tokens_details: { thinking_tokens: 40 } };
+    const items = message(scenario, [note("", signature("thinking")), note(`${text}\n\n`)], { usage });
+    expect(items.map((item) => item.body)).toEqual([
+      { type: "reasoning", redacted: true, summary: false, tokens: 40 },
+      { type: "agent_message", text, phase: "commentary" },
+      expect.objectContaining({ type: "tool_call" }),
+    ]);
+    expect(items[1]).toMatchObject({ fallback: text, actor: items[0]!.actor });
+    expect(items[0]!.actor.kind).toBe(scenario === "subagent" ? "subagent" : "agent");
+    expect(items[1]!.parent).toBe(items[0]!.parent);
+  });
+
+  test.each([null, "end_turn"])("a narration stays commentary when the message stops with %p", (stop_reason) => {
+    expect(message("tool-call", [note("Checking.\n\n")], { stop_reason })[0]!.body).toEqual({ type: "agent_message", text: "Checking.", phase: "commentary" });
+  });
+
+  test("the kind is found behind longer header fields", () => {
+    const before = [0x08, 0x14, 0x18, 0x02, 0x2a, 64, ...new Array<number>(64).fill(0x42), 0x32, 13, ...new Array<number>(13).fill(0x42), 0x38, 0x01];
+    expect(message("tool-call", [note("Checking.", signature("narration", before))])[0]!.body.type).toBe("agent_message");
+  });
+
+  test.each<[string, JsonObject]>([
+    ["of the kind thinking", { signature: signature("thinking") }],
+    ["with a UUID for a signature", { signature: "6f1d2c3b-4a59-4e68-8f70-123456789abc" }],
+    ["without a signature", {}],
+    ["with a signature that is not text", { signature: 7 }],
+    ["with an empty signature", { signature: "" }],
+    ["with a signature cut inside the kind", { signature: signature("narration").slice(0, 28) }],
+    ["with a signature of continued varints", { signature: "/".repeat(400) }],
+    ["with a signature that names the kind elsewhere", { signature: base64Encode(Uint8Array.from([0x42, 9, ...utf8Encode("narration")])) }],
+  ])("thinking %s stays reasoning", (_, fields) => {
+    const items = message("tool-call", [{ type: "thinking", thinking: "Weighing it.", ...fields }]);
+    expect(items[0]!.body).toEqual({ type: "reasoning", text: "Weighing it.", summary: false, tokens: expect.any(Number) });
+  });
+
+  test("a narration without text and a redacted block stay reasoning", () => {
+    for (const block of [note(""), { type: "redacted_thinking", data: signature("narration") }]) {
+      expect(message("tool-call", [block])[0]!.body).toMatchObject({ type: "reasoning", redacted: true });
+    }
+  });
+});
+
 describe("hooks first, the record after", () => {
   test("without the record, the hooks alone still give the turn, the call and its end", () => {
     const snapshot = decode(raw("tool-call").filter((r) => r.channel !== "transcript"));
