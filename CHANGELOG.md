@@ -13,6 +13,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Fixed
 
 - Claude Code progress notes (marked “summary” in its terminal) now show as soon as you open the steps they belong to, without a second tap.
+- On desktop, thinking in a sub-agent’s panel now says how long it took, and thinking without text no longer opens to just the word “Thinking”.
 
 ## [0.1.15] - 2026-12-22
 
