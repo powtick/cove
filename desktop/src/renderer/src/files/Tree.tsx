@@ -7,7 +7,8 @@ import { ContextMenu, type MenuActions, MenuItem, MenuSeparator } from "../ui/Co
 import { Icon } from "../ui/Icon";
 import { MiddleText } from "../ui/MiddleText";
 import { changedTree, remoteEntries } from "./entries";
-import { openFile, type Panel, reachable, setCursor, setExpanded, trashPath } from "./store";
+import { setPanel } from "./panels";
+import { openFile, type Panel, reachable, setCursor, setExpanded, trashPath, treeRoot } from "./store";
 
 /*
  * The tree (files.md §2, first level): from the folder at the top, folders first, each by name; one `row` per entry,
@@ -25,12 +26,13 @@ interface Row {
 
 function rowsOf(disk: Disk | undefined, panel: Panel, only: boolean): Row[] {
   const platform = panel.platform ?? disk?.platform;
-  const changed = only && panel.remote ? changedTree(panel.remote, panel.root, platform) : undefined;
+  const root = treeRoot(panel);
+  const changed = only && panel.remote ? changedTree(panel.remote, root, platform) : undefined;
   const keep =
     only && disk
       ? new Set(
-          changedFiles(disk, panel.root)
-            .flatMap((f) => [f, ...above(f, panel.root, platform)])
+          changedFiles(disk, root)
+            .flatMap((f) => [f, ...above(f, root, platform)])
             .map((p) => pathComparisonKey(platform, p)),
         )
       : null;
@@ -45,7 +47,7 @@ function rowsOf(disk: Disk | undefined, panel: Panel, only: boolean): Row[] {
       if (open) walk(entry.path, depth + 1);
     }
   };
-  walk(panel.root, 0);
+  walk(root, 0);
   return out;
 }
 
@@ -77,6 +79,15 @@ export function Tree({ session, panel, disk, only }: { session: Session; panel: 
   useEffect(() => {
     if (panel.cursor) document.getElementById(domId(panel.cursor))?.scrollIntoView({ block: "nearest" });
   }, [panel.cursor]);
+
+  // The folder a link opened, once its row is drawn (its parents may still be loading): in the middle, so what is in it
+  // shows below. Only once, so scrolling stays the reader's.
+  const revealed = panel.reveal ? rows.find((r) => samePathFor(platform, r.entry.path, panel.reveal ?? ""))?.entry.path : undefined;
+  useEffect(() => {
+    if (!revealed) return;
+    document.getElementById(domId(revealed))?.scrollIntoView({ block: "center" });
+    setPanel(id, { reveal: null });
+  }, [revealed, id]);
 
   const act = (row: Row) => {
     if (row.entry.denied) return;

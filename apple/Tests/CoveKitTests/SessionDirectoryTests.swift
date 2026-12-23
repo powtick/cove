@@ -65,6 +65,65 @@ struct SessionDirectoryTests {
         #expect(calls[CoveOps.fsList.name]?[1]["after"]?.stringValue == "p2")
     }
 
+    @Test func aFolderLinkOutsideTheSessionIsAFirstLevelWithoutAFilter() async throws {
+        let h = try await MenuHarness.connected()
+        let root = try #require(h.detail.fileRoot)
+        try await h.server.reply(CoveOps.fsBrowse.name, with: FsBrowseResult(items: [], path: "/home"))
+        #expect(await h.detail.linkTarget("~/shots/") == .folder(path: "/home/shots"))
+        #expect(await h.detail.linkTarget("docs/architecture/") == .folder(path: root + "/docs/architecture"))
+        #expect(await h.detail.linkTarget("../", base: root + "/docs") == .folder(path: root))
+        #expect(await h.detail.linkTarget("../") == nil)
+
+        // The device lists it under its real path; its own folders still open from it, and nothing lists its parent.
+        let folder = SessionDirectory(session: h.detail, path: "/home/shots")
+        #expect(folder.title == "shots")
+        try await h.server.reply(CoveOps.fsGitStatus.name, with: FsGitStatusResult(items: []))
+        try await h.server.reply(
+            CoveOps.fsList.name,
+            with: FsListResult(items: [
+                .init(name: "a.png", path: "/home/real/a.png", kind: .file, mtime: stamp),
+                .init(name: "dark", path: "/home/real/dark", kind: .dir, mtime: stamp),
+            ]))
+        await folder.appear()
+        #expect(folder.rows.map(\.name) == ["dark", "a.png"] && folder.failure == nil)
+        #expect(h.detail.fileRepository == true && !folder.showsFilter)
+        await folder.toggleFilter()
+        #expect(!folder.onlyChanged)
+        let file = try #require(folder.rows.last)
+        #expect(folder.canTrash(file))
+        try await h.server.reply(CoveOps.fsList.name, with: FsListResult(items: []))
+        let subfolder = try #require(folder.rows.first)
+        let dark = try #require(await folder.open(subfolder))
+        #expect(dark.path == "/home/real/dark" && !dark.showsFilter)
+        let listed = await h.server.calls[CoveOps.fsList.name]?.compactMap { $0["path"]?.stringValue }
+        #expect(listed == ["/home/shots", "/home/real/dark"])
+        #expect(SessionDirectory(session: h.detail, path: root + "/docs").showsFilter)
+    }
+
+    @Test(arguments: [("not_found", SessionDirectory.Failure.missing), ("path_denied", .denied), ("internal", .load)])
+    func aFolderThatCannotOpenSaysWhy(name: String, failure: SessionDirectory.Failure) async throws {
+        let h = try await MenuHarness.connected()
+        let root = try #require(h.detail.fileRoot)
+        try await h.server.reply(CoveOps.fsBrowse.name, with: FsBrowseResult(items: [], path: "/home"))
+        try await h.server.reply(CoveOps.fsGitStatus.name, with: FsGitStatusResult(items: []))
+        let folder = SessionDirectory(session: h.detail, path: root + "/gone")
+        await h.server.reject(CoveOps.fsList.name, name: name)
+        await folder.appear()
+        #expect(folder.failure == failure && folder.rows.isEmpty)
+
+        // The changes of the whole repository would take the reason's place.
+        #expect(h.detail.fileRepository == true && !folder.showsFilter)
+        await folder.toggleFilter()
+        #expect(!folder.onlyChanged && folder.failure == failure)
+
+        // One that was on when a read failed can be turned off.
+        try await h.server.reply(CoveOps.fsList.name, with: FsListResult(items: []))
+        await folder.reload()
+        await h.server.reject(CoveOps.fsGitStatus.name, name: name)
+        await folder.toggleFilter()
+        #expect(folder.onlyChanged && folder.failure == failure && folder.showsFilter)
+    }
+
     @Test func plainFolderAndOfflineSessionCannotStartFileActions() async throws {
         let h = try await MenuHarness.connected()
         let folder = SessionDirectory(session: h.detail, path: "/src")

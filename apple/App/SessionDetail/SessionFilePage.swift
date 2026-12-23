@@ -13,7 +13,7 @@ struct SessionFilePage: View {
     @State private var showSource: Bool?
     /// The language picked in the menu (`.some(nil)`: plain text); nil: the one the file's name says.
     @State private var pickedLanguage: String??
-    @State private var next: SessionFileLink?
+    @State private var next: SessionLinkTarget?
     @State private var pageWidth: CGFloat = 0
     @ScaledMetric(relativeTo: .body) private var textButtonWidth = NavigationTitleWidth.textButtonBase
 
@@ -53,6 +53,14 @@ struct SessionFilePage: View {
     private var folder: String { file.link.directory }
 
     var body: some View {
+        if let folder = file.folder {
+            DirectoryPage(folder: folder)
+        } else {
+            page
+        }
+    }
+
+    private var page: some View {
         VStack(spacing: 0) {
             if let progress = file.readProgress {
                 ProgressView(value: progress).progressViewStyle(.linear).accessibilityLabel(
@@ -72,7 +80,7 @@ struct SessionFilePage: View {
                     FileRenderedContent(
                         text: source, kind: kind, anchor: file.link.anchor,
                         onLink: { link in
-                            Task { if let target = await file.session.replyFile(link, base: folder) { next = target } }
+                            Task { if let target = await file.session.linkTarget(link, base: folder) { next = target } }
                         },
                         neighbor: { url, kind in await file.session.relatedFile(url, base: folder, as: kind) },
                         onShowSource: { showSource = true })
@@ -117,7 +125,7 @@ struct SessionFilePage: View {
                 ToolbarItem(placement: .topBarTrailing) { pageMenu }
             }
         }
-        .navigationDestination(item: $next) { SessionFilePage(model: file.session, link: $0) }
+        .navigationDestination(item: $next) { LinkedFilesPage(model: file.session, target: $0) }
         .fileHandOff(handOff)
         .alert("Discard changes?", isPresented: $confirmDiscard) {
             Button("Discard", role: .destructive) { Task { await file.discard() } }

@@ -5,15 +5,53 @@ import { runDetached } from "../../../shared/detached";
 import type { HubDataRuntime } from "../data/hub";
 import { CoveError } from "../data/link";
 import type { IdGenerator } from "../data/session-actions";
-import { locationOf, type SessionFiles, sessionFiles, UnconfirmedWrite } from "../data/session-file";
+import { locationOf, type SessionFiles, sessionFiles } from "../data/session-file";
 import { unscoped } from "../data/view";
-import { copyName, isHomeRelativeFor, isWindowsPlatform, linkedFile, parentOf, samePathFor, suffixPath, within } from "../shared";
-import { readWithSuffix } from "./link-lookup";
-import { type FileOpenProblem, type FileProblem, isDirty, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, setTree, useFiles } from "./panels";
+import { copyName, type Entry, isFolderLink, isHomeRelativeFor, isWindowsPlatform, linkedFile, mayBeFolder, parentOf, samePathFor, suffixPath, within } from "../shared";
+import { readFailure, saveFailure } from "./failures";
+import { type LinkedFile, type LinkedFolder, linkedFolder, type Otherwise, readLinked } from "./link-lookup";
+import {
+  Choices,
+  type FileOpenProblem,
+  type FileProblem,
+  folderProblem,
+  folderTree,
+  isDirty,
+  newPanel,
+  type Opened,
+  openProblem,
+  type Panel,
+  panelOf,
+  setFile,
+  setPanel,
+  setTree,
+  treeBehind,
+  treeFolders,
+  treeRoot,
+  useFiles,
+} from "./panels";
 
 interface Watch {
   id?: string;
   read?: object;
+}
+
+/** Where a link leads on the session's device. */
+interface LinkTarget extends Otherwise {
+  path: string;
+  line: number;
+  anchor?: string;
+  folder?: boolean;
+}
+
+/** How a file is opened: at a line or a heading, and, for a link, where else it may be. */
+export interface Opening extends Pick<Otherwise, "suffix"> {
+  at?: number | undefined;
+  anchor?: string | undefined;
+  /** The file, read already to find out whether the link names one. */
+  found?: LinkedFile | undefined;
+  /** Opened by a link, not from the tree: ‹ goes back to the tree the file belongs to. */
+  linked?: boolean;
 }
 
 // A directory watch identifies the listing, even if the same path is opened again.
@@ -23,8 +61,11 @@ export class RemotePanels {
   readonly #runtime: HubDataRuntime;
   readonly #ids: IdGenerator;
   readonly #download: HubBridge["downloadFile"] | undefined;
+  readonly #choices = new Choices();
   #active: ActivePanel | undefined;
   #visible: string | null = null;
+  /** The folder being shown right now, listed a moment ago. */
+  #listed: Entry[] | undefined;
 
   constructor(runtime: HubDataRuntime, ids: IdGenerator, download?: HubBridge["downloadFile"]) {
     this.#runtime = runtime;
@@ -49,7 +90,7 @@ export class RemotePanels {
       const p = s.panels[id];
       const old = prev.panels[id];
       const sameOpt = (a: string | undefined, b: string | undefined) => (a === undefined || b === undefined ? a === b : samePathFor(p?.platform ?? old?.platform, a, b));
-      if (p?.open !== old?.open || !sameOpt(p?.root, old?.root) || p?.expanded !== old?.expanded || !sameOpt(p?.file?.path, old?.file?.path)) this.#refresh();
+      if (p?.open !== old?.open || !sameOpt(p?.root, old?.root) || p?.folder !== old?.folder || p?.expanded !== old?.expanded || !sameOpt(p?.file?.path, old?.file?.path)) this.#refresh();
     });
   }
 
@@ -69,50 +110,89 @@ export class RemotePanels {
     }
     if (!on || !id || !panel) return;
     if (!this.#active) {
-      this.#active = new ActivePanel(id, sessionFiles(this.#runtime, id, this.#ids, this.#download));
+      this.#active = new ActivePanel(id, sessionFiles(this.#runtime, id, this.#ids, this.#download), this.#choices);
       this.#active.start(panel);
     }
-    this.#active.sync(panel);
+    this.#active.sync(panel, this.#listed);
   }
 
   panel(id: string) {
     return this.#active?.id === id ? this.#active : undefined;
   }
 
-  /** Resolves a link in a live session (relative to `base` or the session root, or `~/`/`~\` via the node's home). */
-  async resolveLink(id: string, link: string, base?: string, allowSuffix = !base): Promise<{ path: string; line: number; anchor?: string; suffix?: string } | FileOpenProblem> {
+  /**
+   * Resolves a link in a live session (relative to `base` or the session root, or `~/`/`~\` via the node's home).
+   * `prose`: written in a reply or a document, so it may name a folder, or a file by its ending; a tool row's path is
+   * only ever the file it says.
+   */
+  async resolveLink(id: string, link: string, base?: string, prose = true): Promise<LinkTarget | FileOpenProblem> {
     const loc = locationOf(this.#runtime, id);
-    if (!loc?.connection) return "detail.fileUnavailable";
+    const problem = prose && isFolderLink(link, loc?.platform) ? folderProblem : openProblem;
+    if (!loc?.connection) return problem(undefined);
     let home: string | undefined;
     if (isHomeRelativeFor(loc.platform, link)) {
       try {
         home = panelOf(id)?.remote?.home ?? (await sessionFiles(this.#runtime, id, this.#ids, this.#download).home());
       } catch (error) {
-        return openProblem(error instanceof CoveError ? error.name : undefined);
+        return problem(error instanceof CoveError ? error.name : undefined);
       }
     }
     const target = linkedFile(link, loc.root, home, base, loc.platform);
-    if (!target?.path) return "detail.fileUnavailable";
-    const suffix = allowSuffix ? suffixPath(link, base, loc.platform) : null;
-    return suffix ? { ...target, suffix } : target;
+    if (!target?.path) return problem(undefined);
+    if (!prose) return { ...target, folder: false };
+    if (target.folder) return target;
+    const suffix = suffixPath(link, base, loc.platform);
+    return { ...target, ...(suffix ? { suffix } : {}), ...(mayBeFolder(target.path, loc.platform) ? { orFolder: true } : {}) };
+  }
+
+  /**
+   * What a link that may name a folder leads to, looked up before the panel changes: the folder, listed; the file, read,
+   * when its path may be either; or why none opens. Null once something else was chosen.
+   */
+  async find(id: string, { path, folder, ...otherwise }: LinkTarget): Promise<LinkedFile | LinkedFolder | FileOpenProblem | null> {
+    const nameOf = (error: unknown) => (error instanceof CoveError ? error.name : undefined);
+    const { current } = this.#choices.make(id, locationOf(this.#runtime, id)?.platform);
+    const here = () => this.#visible === id && current();
+    try {
+      const ops = sessionFiles(this.#runtime, id, this.#ids, this.#download);
+      const outcome = folder ? await linkedFolder(ops, path) : await readLinked(ops, path, otherwise, here, here);
+      if (!outcome || !here()) return null;
+      if (outcome.kind === "problem") return outcome.problem;
+      return outcome.kind === "error" ? openProblem(nameOf(outcome.error)) : outcome;
+    } catch (error) {
+      if (!here()) return null;
+      return folder ? folderProblem(nameOf(error)) : openProblem(nameOf(error));
+    }
+  }
+
+  /** Shows a folder a link names, just listed; a closed panel opens on it. */
+  showFolder(id: string, { path, entries }: LinkedFolder) {
+    const loc = locationOf(this.#runtime, id);
+    if (!loc) return;
+    const p = panelOf(id) ?? newPanel(loc.root, true, loc.platform);
+    const remote = { denied: [], ...p.remote, folders: { ...p.remote?.folders, [path]: entries } };
+    this.#listed = entries;
+    useFiles.setState(({ panels }) => ({ panels: { ...panels, [id]: { ...p, ...folderTree(p, path), open: true, remote } } }));
+    this.#listed = undefined;
   }
 }
 
 class ActivePanel {
   readonly id: string;
   readonly ops: SessionFiles;
+  readonly #choices: Choices;
   readonly #watches = new Map<string, Watch>();
   #closed = false;
   #errorSource: ErrorSource | undefined;
   #checking = false;
   #changedAgain = false;
   #next: Opened["more"];
-  #read = 0;
   #diff = 0;
 
-  constructor(id: string, ops: SessionFiles) {
+  constructor(id: string, ops: SessionFiles, choices: Choices) {
     this.id = id;
     this.ops = ops;
+    this.#choices = choices;
   }
 
   start(p: Panel) {
@@ -141,8 +221,9 @@ class ActivePanel {
     if (panelOf(this.id)?.error) setPanel(this.id, { error: null });
   }
 
-  sync(p: Panel) {
-    const desired = new Set([p.root, ...p.expanded]);
+  /** Reads and watches what the panel shows. `listed`: a folder's entries that were read just now. */
+  sync(p: Panel, listed?: Entry[]) {
+    const desired = new Set(treeFolders(p));
     if (p.file) desired.add(p.file.path);
     else this.#recovered("git_diff");
     for (const [path, watch] of this.#watches) {
@@ -165,7 +246,8 @@ class ActivePanel {
           if (this.#watches.get(path) === token && !(error instanceof CoveError && error.name === "path_denied")) this.#problem("files.watchFailed");
         },
       );
-      if (!p.file || !samePathFor(this.ops.platform, path, p.file.path)) this.#list(path);
+      const isFile = !!p.file && samePathFor(this.ops.platform, path, p.file.path);
+      if (!isFile && !(listed && p.remote?.folders[path] === listed)) this.#list(path);
     }
   }
 
@@ -236,10 +318,10 @@ class ActivePanel {
       (_, error) => {
         if (!current()) return;
         const p = panelOf(this.id);
-        if (p?.remote && !samePathFor(this.ops.platform, path, p.root) && error instanceof CoveError && error.name === "path_denied") {
+        if (p?.remote && !samePathFor(this.ops.platform, path, treeRoot(p)) && error instanceof CoveError && error.name === "path_denied") {
           setTree(this.id, { denied: [...p.remote.denied, path] });
           setPanel(this.id, { expanded: p.expanded.filter((d) => !within(d, path, this.ops.platform)) });
-        } else this.#problem(readFailure(error), token);
+        } else this.#problem(p?.folder ? folderProblem(error instanceof CoveError ? error.name : undefined) : readFailure(error), token);
       },
     );
   }
@@ -268,27 +350,25 @@ class ActivePanel {
     if (panelOf(this.id)?.reading != null) setPanel(this.id, { reading: null });
   }
 
-  async open(path: string, at?: number, anchor?: string, suffix?: string) {
-    const prev = panelOf(this.id)?.file;
-    const request = ++this.#read;
-    const current = () => {
-      const f = panelOf(this.id)?.file;
-      const sameFile = prev?.path === undefined || f?.path === undefined ? prev?.path === f?.path : samePathFor(this.ops.platform, prev.path, f.path);
-      return !this.#closed && request === this.#read && sameFile && prev?.text === f?.text && prev?.version === f?.version && !f?.saving;
-    };
-    const outcome = await readWithSuffix(this.ops, path, suffix, current, (percent) => {
+  /** Why a file could not be opened, under the bar that is showing. */
+  #unopened(problem: FileProblem) {
+    if (panelOf(this.id)?.file) setFile(this.id, { saveError: problem });
+    else this.#problem(problem);
+  }
+
+  async open(path: string, { at, anchor, linked, suffix, found }: Opening = {}) {
+    const { prev, ...choice } = this.#choices.make(this.id, this.ops.platform);
+    const current = () => !this.#closed && choice.current();
+    const progress = (percent: number) => {
       if (!current()) return false;
       setPanel(this.id, { reading: percent });
       return true;
-    });
-    if (!this.#closed && request === this.#read) this.#clearProgress();
-    if (!outcome || !current()) return;
-    if (outcome.kind !== "ok") {
-      const problem = outcome.kind === "problem" ? outcome.problem : readFailure(outcome.error, !!prev && samePathFor(this.ops.platform, prev.path, outcome.path));
-      if (prev) setFile(this.id, { saveError: problem });
-      else this.#problem(problem);
-      return;
-    }
+    };
+    const outcome = found ?? (await readLinked(this.ops, path, { suffix }, current, progress));
+    if (!this.#closed && choice.latest()) this.#clearProgress();
+    if (!outcome || outcome.kind === "folder" || !current()) return;
+    if (outcome.kind === "problem") return this.#unopened(outcome.problem);
+    if (outcome.kind === "error") return this.#unopened(readFailure(outcome.error, !!prev && samePathFor(this.ops.platform, prev.path, outcome.path)));
     const { path: target, result } = outcome;
     const raw = result.page?.text ?? "";
     const text = raw.split(/\r?\n/);
@@ -311,7 +391,7 @@ class ActivePanel {
       ...(prev && samePathFor(this.ops.platform, prev.path, target) && prev.mode ? { mode: prev.mode } : {}),
       ...(prev && samePathFor(this.ops.platform, prev.path, target) && prev.language !== undefined ? { language: prev.language } : {}),
     };
-    setPanel(this.id, { file, cursor: target, error: null });
+    setPanel(this.id, (p) => ({ file, cursor: target, error: null, ...(linked ? { folder: treeBehind(p, target) } : {}) }));
     this.#compare(file);
   }
 
@@ -393,38 +473,5 @@ class ActivePanel {
       setFile(id, saveFailure(error, f));
       return false;
     }
-  }
-}
-
-function readFailure(error: unknown, reload = false): FileProblem {
-  const problem = openProblem(error instanceof CoveError ? error.name : undefined);
-  return reload && problem === "detail.fileUnavailable" ? "errors.readFailed" : problem;
-}
-
-function saveFailure(error: unknown, f: Opened): Partial<Opened> {
-  if (error instanceof UnconfirmedWrite) {
-    const unknown = f.unknown ?? { requestId: error.requestId, path: error.path, text: f.text };
-    return { saving: false, unknown, saveError: "errors.saveUnknown" };
-  }
-  const e = error instanceof CoveError ? error : undefined;
-  if (e?.name === "file_changed" && typeof e.data.current_version === "string") {
-    return { saving: false, unknown: null, conflict: e.data.current_version };
-  }
-  return { saving: false, unknown: null, saveError: failure(e?.name) };
-}
-
-function failure(code: string | undefined): FileProblem {
-  switch (code) {
-    case "host_unreachable":
-    case "file_too_large":
-    case "file_exists":
-    case "read_only_path":
-    case "path_denied":
-      return `errors.${code}`;
-    case "not_connected":
-      return "errors.host_unreachable";
-    case "rate_limited":
-    default:
-      return "errors.saveFailed";
   }
 }

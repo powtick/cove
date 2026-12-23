@@ -15,8 +15,8 @@ CHANGES = ["docs/jitter.md", "src/retry-legacy.ts", "src/retry.ts", "test/fixtur
 
 
 @asynccontextmanager
-async def session(browser, base, sid="s01", query="", width=1500):
-    p = await open_desktop(browser, base, query, width=width)
+async def session(browser, base, sid="s01", query="", width=1500, height=800):
+    p = await open_desktop(browser, base, query, width=width, height=height)
     try:
         p.set_default_timeout(4000)
         p.sid = sid

@@ -16,7 +16,21 @@ struct SessionFilesView: View {
     }
 }
 
-private struct DirectoryPage: View {
+/// What a link in the conversation or a document leads to: a file's page, or a folder's “Files” page.
+struct LinkedFilesPage: View {
+    let model: SessionDetailModel
+    let target: SessionLinkTarget
+
+    var body: some View {
+        switch target {
+        case .file(let link): SessionFilePage(model: model, link: link)
+        case .folder(let path): DirectoryPage(folder: SessionDirectory(session: model, path: path))
+        }
+    }
+}
+
+/// One folder; its folders and files are pushed from it. Back is the only way out of the first one.
+struct DirectoryPage: View {
     @State var folder: SessionDirectory
     @State private var next: SessionDirectory?
     @State private var file: SessionFileLink?
@@ -81,8 +95,8 @@ private struct DirectoryPage: View {
     private func notice(_ failure: SessionDirectory.Failure) -> some View {
         HStack {
             switch failure {
-            case .load:
-                Text("Couldn't load files")
+            case .load, .missing:
+                Text(failure == .missing ? "Folder not found" : "Couldn't load files")
                 Button("Retry") { Task { await folder.reload() } }
                     .frame(minHeight: CoveTheme.Size.hit)
             case .denied:

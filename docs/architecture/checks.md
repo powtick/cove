@@ -32,7 +32,7 @@ The [CI workflow](../../.github/workflows/ci.yml) runs on pushes to `main` or `f
 | `abp` | ABP lint, package rules, types, tests, build, Schema and Swift artifacts | The root gate does not include ABP's independent gate |
 | `abp-node` | Imports Bun build artifacts on Node 26 and verifies the echo agent and SQLite storage | Requires running ABP's Node checks separately |
 | `abp-swift` | Format-checks, compiles and tests AgentBridgeKit in a Linux Swift container, treating warnings as errors | macOS does not check the Linux SDK |
-| `covekit` | Format-checks, compiles and tests CoveKit in the same kind of Linux container, treating warnings as errors. The SwiftUI app is only format-checked | Local C13 checks localization APIs and Observation imports; the full Linux SDK check still relies on this. Neither side's Swift package tests compile the iOS app |
+| `covekit` | Format-checks, compiles and tests CoveKit in the same kind of Linux container, treating warnings as errors. The SwiftUI app is only format-checked | Local C13 checks localization APIs and Observation imports; the full Linux SDK check still relies on this. Neither side's Swift package tests compile the iOS app. Foundation parses Markdown on Apple platforms only, so the shared Markdown cases for paths in plain text (`MarkdownPaths`) run only in `swift test` on a Mac |
 
 ## 2. Biome (overrides in `biome.jsonc`)
 

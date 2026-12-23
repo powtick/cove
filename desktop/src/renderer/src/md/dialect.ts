@@ -1,14 +1,14 @@
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
-import { unified } from "unified";
+import { type PluggableList, unified } from "unified";
 
 /*
  * Parsing and rendering with react-markdown use the same plugins (design/foundations.md).
  * The CJK rule lets strong emphasis close next to Chinese punctuation.
  */
 
-export const REMARK_PLUGINS = [remarkGfm, remarkCjkFriendly];
+export const REMARK_PLUGINS: PluggableList = [remarkGfm, remarkCjkFriendly];
 
 const processor = unified().use(remarkParse).use(REMARK_PLUGINS);
 

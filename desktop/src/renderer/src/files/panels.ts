@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import type { TextPage, WorkspaceBinary } from "../data/session-file";
-import type { Binary, Disk, Entry, Hunk, Language, write } from "../shared";
+import { type Binary, type Disk, type Entry, type Hunk, type Language, parentOf, relative, samePathFor, within, type write } from "../shared";
 
 type WriteFailure = Extract<ReturnType<typeof write>, { error: string }>;
 type FileError = Exclude<WriteFailure["error"], "file_changed"> | "host_unreachable" | "saveFailed" | "saveUnknown" | "downloadFailed" | "readFailed";
-export type FileOpenProblem = "detail.fileNotFound" | "detail.fileAmbiguous" | "detail.fileDenied" | "detail.fileUnavailable";
+type FolderProblem = "detail.folderNotFound" | "detail.folderDenied" | "detail.folderUnavailable";
+export type FileOpenProblem = "detail.fileNotFound" | "detail.fileAmbiguous" | "detail.fileDenied" | "detail.fileUnavailable" | FolderProblem;
 export type FileProblem = `errors.${FileError}` | FileOpenProblem | "files.trashFailed" | "files.recycleFailed" | "files.watchFailed" | "files.gitFailed" | "files.openFailed";
 
 /** Maps a file read or open error name to the sentence shown in the panel or beside a link. */
@@ -16,6 +17,18 @@ export function openProblem(code: string | undefined): FileOpenProblem {
       return "detail.fileDenied";
     default:
       return "detail.fileUnavailable";
+  }
+}
+
+/** The same for a folder a link names. */
+export function folderProblem(code: string | undefined): FolderProblem {
+  switch (code) {
+    case "not_found":
+      return "detail.folderNotFound";
+    case "path_denied":
+      return "detail.folderDenied";
+    default:
+      return "detail.folderUnavailable";
   }
 }
 
@@ -67,11 +80,16 @@ export interface Panel {
   reading?: number | null;
   error?: FileProblem | null;
   open: boolean;
+  /** The session folder. */
   readonly root: string;
   readonly platform?: string | undefined;
+  /** The folder outside the session folder that a link opened, whose tree is the first level now; null: the session folder's. */
+  folder: string | null;
   expanded: string[];
   only: boolean;
   cursor: string | null;
+  /** The folder a link just opened: the tree brings its row into view once it is drawn, then forgets it. */
+  reveal: string | null;
   file: Opened | null;
   /** Over the whole window instead of beside the conversation (files.md §1), until restored or closed. */
   enlarged: boolean;
@@ -108,16 +126,60 @@ export function setTree(id: string, change: Partial<RemoteTree>) {
   if (remote) setPanel(id, { remote: { ...remote, ...change } });
 }
 
+/** The choices of what the panels show, a link's while it is looked up too: a late answer to an older one changes nothing. */
+export class Choices {
+  #latest = 0;
+
+  /** The newest choice. It holds until the next one, or until the file open now changes. */
+  make(id: string, platform: string | undefined) {
+    const request = ++this.#latest;
+    const prev = panelOf(id)?.file;
+    if (panelOf(id)?.reading != null) setPanel(id, { reading: null });
+    const latest = () => request === this.#latest;
+    const current = () => {
+      const f = panelOf(id)?.file;
+      const sameFile = prev?.path === undefined || f?.path === undefined ? prev?.path === f?.path : samePathFor(platform, prev.path, f.path);
+      return latest() && sameFile && prev?.text === f?.text && prev?.version === f?.version && !f?.saving;
+    };
+    return { prev, latest, current };
+  }
+}
+
 export function newPanel(root: string, remote: boolean, platform?: string): Panel {
   return {
     open: true,
     root,
     ...(platform === undefined ? {} : { platform }),
+    folder: null,
     expanded: [],
     only: false,
     cursor: null,
+    reveal: null,
     file: null,
     enlarged: false,
     ...(remote ? { remote: { folders: {}, denied: [] } } : {}),
   };
 }
+
+/** The folder whose tree is the panel's first level. */
+export const treeRoot = (p: Panel) => p.folder ?? p.root;
+
+/** The folders of the tree on the first level that are read and watched: its top and the open ones. */
+export const treeFolders = (p: Panel) => [treeRoot(p), ...p.expanded.filter((dir) => within(dir, treeRoot(p), p.platform))];
+
+/**
+ * The panel showing the folder a link names (files.md §2): in the session folder's tree, opened down to it with the
+ * cursor on it; outside the session folder (or in its `.git`, which that tree leaves out) a tree of its own.
+ */
+export function folderTree(p: Panel, path: string): Partial<Panel> {
+  const inside = within(path, p.root, p.platform) && !relative(path, p.root, p.platform).split(/[\\/]/).includes(".git");
+  if (!inside) return { file: null, error: null, folder: path, cursor: null, reveal: null };
+  const down: string[] = [];
+  for (let dir: string | null = path; dir && !samePathFor(p.platform, dir, p.root); dir = parentOf(dir, p.platform)) down.unshift(dir);
+  const row = down.at(-1) ?? null;
+  const closed = down.filter((dir) => !p.expanded.some((d) => samePathFor(p.platform, d, dir)));
+  return { file: null, error: null, folder: null, only: false, cursor: row, reveal: row, expanded: [...p.expanded, ...closed] };
+}
+
+/** The first level behind a file a link names: a linked folder's tree only while the file is in it and not the session's. */
+export const treeBehind = (p: Panel, path: string) => (p.folder && within(path, p.folder, p.platform) && !within(path, p.root, p.platform) ? p.folder : null);

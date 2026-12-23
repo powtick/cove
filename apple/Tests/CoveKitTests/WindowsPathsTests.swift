@@ -104,6 +104,7 @@ import Testing
                 #expect(got?.path == path, "win resolve path: \(link)")
                 #expect(got?.line == (entry["line"] as? Int ?? 0), "win resolve line: \(link)")
                 #expect(got?.anchor == entry["anchor"] as? String, "win resolve anchor: \(link)")
+                #expect(got?.folder == entry["folder"] as? Bool ?? false, "win resolve folder: \(link)")
             } else {
                 #expect(got == nil, "win resolve nil: \(link)")
             }

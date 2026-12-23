@@ -9,6 +9,8 @@ public struct SessionFileLink: Hashable, Sendable {
     public let anchor: String?
     /// Relative folder path from a reply link, eligible for one git suffix lookup if `path` answers `not_found`.
     public let fallbackSuffix: String?
+    /// A link's path without an extension: tried once as a folder if no file is there.
+    public let mayBeFolder: Bool
     public let platform: Device.Platform
     public var name: String { DevicePath.displayName(path, platform: platform) }
     public var directory: String { DevicePath.dirname(path, platform: platform) }
@@ -18,6 +20,7 @@ public struct SessionFileLink: Hashable, Sendable {
         self.line = line.flatMap { $0 > 0 ? $0 : nil }
         self.anchor = anchor
         fallbackSuffix = nil
+        mayBeFolder = false
         self.platform = platform
     }
 
@@ -37,12 +40,13 @@ public struct SessionFileLink: Hashable, Sendable {
         line = target.line > 0 ? target.line : nil
         anchor = target.anchor
         fallbackSuffix = FileLinks.suffixPath(link, base: base, platform: platform)
+        mayBeFolder = FileLinks.mayBeFolder(target.path, platform: platform)
         self.platform = platform
     }
 
     public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.path == rhs.path && lhs.line == rhs.line && lhs.anchor == rhs.anchor
-            && lhs.fallbackSuffix == rhs.fallbackSuffix
+            && lhs.fallbackSuffix == rhs.fallbackSuffix && lhs.mayBeFolder == rhs.mayBeFolder
             && DevicePath.isWindows(lhs.platform) == DevicePath.isWindows(rhs.platform)
     }
 
@@ -51,6 +55,7 @@ public struct SessionFileLink: Hashable, Sendable {
         hasher.combine(line)
         hasher.combine(anchor)
         hasher.combine(fallbackSuffix)
+        hasher.combine(mayBeFolder)
         hasher.combine(DevicePath.isWindows(platform))
     }
 
@@ -67,6 +72,26 @@ public struct SessionFileLink: Hashable, Sendable {
     /// A `cove-file:` URL carrying `link`.
     public static func url(carrying link: String) -> String {
         "\(scheme):" + (link.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
+    }
+}
+
+/// Where a link in the conversation or a document leads: a file's page or a folder's “Files” page.
+public enum SessionLinkTarget: Hashable, Sendable {
+    case file(SessionFileLink)
+    case folder(path: String)
+
+    /// What `link` names, from `base` (a document's folder) or the session folder `root`, or `~/`/`~\` in `home`; nil
+    /// for none.
+    init?(link: String, root: String?, home: String?, base: String?, platform: Device.Platform) {
+        if let target = FileLinks.linkedFile(link, root: root, home: home, base: base, platform: platform),
+            target.folder
+        {
+            self = .folder(path: target.path)
+        } else if let file = SessionFileLink(link: link, root: root, home: home, base: base, platform: platform) {
+            self = .file(file)
+        } else {
+            return nil
+        }
     }
 }
 

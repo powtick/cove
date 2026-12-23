@@ -65,6 +65,20 @@
       }
     ]
   },
+  "paths": {
+    "turns": [
+      {
+        "from": { "kind": "you", "device": "Mac", "at": "2026-12-05T10:19:00Z" },
+        "text": "Send me the paths of the screenshots.",
+        "took": 9,
+        "reply": [
+          {
+            "md": "The notes on the 3 screenshots are in `~/Downloads/shots/`. The change is in `src/export/` and the [database queries](src/db), with the spec in `docs/report.md`.\n\n/Users/mira/Downloads/shots/inbox.md\n/Users/mira/Downloads/shots/notes.md\n/Users/mira/Downloads/shots/dark/inbox.md\n\nStart with /Users/mira/Downloads/shots/notes.md:2; the dark ones (/Users/mira/Downloads/shots/dark/) are kept apart. The earlier `~/Downloads/old-shots/` is gone and `~/.ssh/` was left alone; `/compact`, /api/users and https://example.org/a/b.png are not files."
+          }
+        ]
+      }
+    ]
+  },
   "dialog": {
     "kind": "dialog",
     "title": "Hooks need review",

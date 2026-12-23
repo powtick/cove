@@ -520,6 +520,49 @@ struct SessionFileDocumentTests {
             item: item, call: call, waiting: false, streamed: nil, sessionTitles: [:])
     }
 
+    @Test func aLinkWithoutAnExtensionIsTriedAsAFolderOnce() async throws {
+        let h = try await MenuHarness.connected()
+        let root = try #require(h.detail.fileRoot)
+        let link = try #require(await h.detail.replyFile("docs/architecture"))
+        let page = SessionFileDocument(session: h.detail, link: link)
+        await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+        try await h.server.reply(
+            CoveOps.fsList.name,
+            with: FsListResult(items: [
+                .init(
+                    name: "a.md", path: root + "/docs/architecture/a.md", kind: .file,
+                    mtime: .init(rawValue: "2026-01-01T00:00:00Z"))
+            ]))
+        await page.reload()
+        #expect(page.folder?.rows.map(\.name) == ["a.md"] && page.failure == nil && !page.loading)
+
+        // None either: looked up by its ending as before, then missing.
+        let gone = SessionFileDocument(session: h.detail, link: link)
+        await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+        await h.server.reject(CoveOps.fsList.name, name: "not_found")
+        try await h.server.reply(CoveOps.fsSearch.name, with: FsSearchResult(items: []))
+        await gone.reload()
+        #expect(gone.folder == nil && gone.failure == .missing)
+
+        let locked = SessionFileDocument(session: h.detail, link: link)
+        await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+        await h.server.reject(CoveOps.fsList.name, name: "path_denied")
+        await locked.reload()
+        #expect(locked.folder == nil && locked.failure == .denied)
+
+        // A name with an extension, and a tool row's path, are only ever that file.
+        for link in [
+            try #require(await h.detail.replyFile("./docs/a.md")), SessionFileLink(remotePath: root + "/docs"),
+        ] {
+            let page = SessionFileDocument(session: h.detail, link: link)
+            await h.server.reject(CoveOps.fsRead.name, name: "not_found")
+            await page.reload()
+            #expect(page.folder == nil && page.failure == .missing)
+        }
+        let calls = await h.server.calls
+        #expect(calls[CoveOps.fsList.name]?.count == 3 && calls[CoveOps.fsSearch.name]?.count == 1)
+    }
+
     @Test func readsAndWritesLinkTheirFileUnlessTheirDiffAlreadyDoes() async throws {
         let read = toolStep(kind: .read, locations: [.init(path: .init(path: "src/retry.ts"), line: 12)])
         #expect(read.location == TimelineFileLocation(path: "src/retry.ts", line: 12))

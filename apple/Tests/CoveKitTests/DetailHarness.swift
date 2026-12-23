@@ -549,3 +549,11 @@ extension SessionMockServer {
         conversation = snapshot
     }
 }
+
+extension SessionDetailModel {
+    /// The file a reply's link names; nil for a folder.
+    func replyFile(_ link: String, base: String? = nil) async -> SessionFileLink? {
+        guard case .file(let file) = await linkTarget(link, base: base) else { return nil }
+        return file
+    }
+}

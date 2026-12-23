@@ -35,6 +35,8 @@ export type {
 
 interface Doc {
   flow: Transcript;
+  /** A reply full of folders and full paths (design/files.md §6). */
+  paths: Transcript;
   process: Transcript;
   dialog: Extract<import("./conversation").Card, { kind: "dialog" }>;
   sessions: Record<string, Transcript>;
@@ -57,6 +59,7 @@ export function transcriptOf(session: Session, lang: Lang): Transcript {
   const found = DOCS[lang].sessions[session.id];
   if (new URLSearchParams(location.search).get("process") === session.id) return DOCS[lang].process;
   if (new URLSearchParams(location.search).get("flow") === session.id) return DOCS[lang].flow;
+  if (new URLSearchParams(location.search).get("paths") === session.id) return DOCS[lang].paths;
   if (found && session.phase === "asking" && new URLSearchParams(location.search).get("blocked") === session.id) return { turns: found.turns, startupBlocked: true };
   if (found && session.phase === "asking" && new URLSearchParams(location.search).get("terminalAnswer") === session.id) {
     const { title, prompt } = DOCS[lang].dialog;

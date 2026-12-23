@@ -89,11 +89,11 @@ extension SessionDetailModel {
         }
     }
 
-    /// The file a link in a reply names (`base`: the folder of the document it is in).
-    public func replyFile(_ link: String, base: String? = nil) async -> SessionFileLink? {
+    /// The file or folder a link in a reply names (`base`: the folder of the document it is in).
+    public func linkTarget(_ link: String, base: String? = nil) async -> SessionLinkTarget? {
         guard filesOnline else { return nil }
         if DevicePath.isHomeRelative(link, platform: devicePlatform) { await loadFileHome() }
-        return SessionFileLink(link: link, root: fileRoot, home: fileHome, base: base, platform: devicePlatform)
+        return SessionLinkTarget(link: link, root: fileRoot, home: fileHome, base: base, platform: devicePlatform)
     }
 
     func prepareDirectory() async {
@@ -109,7 +109,8 @@ extension SessionDetailModel {
     }
 }
 
-/// A single navigation level. Reload as many pages as were visible, keeping stable path IDs.
+/// A single navigation level: the session folder, one below it, or a folder a link named, which is a first level of its
+/// own. Nothing here leads to a parent. Reload as many pages as were visible, keeping stable path IDs.
 @MainActor
 @Observable
 public final class SessionDirectory: Hashable {
@@ -129,18 +130,28 @@ public final class SessionDirectory: Hashable {
     private var appeared = false
     private var denied: Set<String> = []
     private var generation = 0
-    public enum Failure: Sendable { case load, denied, trash }
+    /// The folder as the device lists it. A link may name it through a symbolic link (macOS's `/tmp`).
+    private var listed: String
+    public enum Failure: Sendable { case load, missing, denied, trash }
 
     public init(session: SessionDetailModel, path: String) {
         self.session = session
         self.path = path
+        listed = path
     }
 
     private var platform: Device.Platform { session.devicePlatform }
 
     public var hasNext: Bool { next != nil }
     public var title: String { SessionPath.name(path, platform: platform) }
-    public var showsFilter: Bool { session.fileRepository == true }
+    /// `fs/git_status` only knows the session's repository, so a folder outside the session folder has no filter. Nor has
+    /// one that couldn't be read, unless the filter is on: it can always be turned off.
+    public var showsFilter: Bool {
+        let isUnread = failure != nil && failure != .trash
+        guard let root = session.fileRoot, onlyChanged || !isUnread else { return false }
+        return session.fileRepository == true
+            && [path, listed].contains { DevicePath.isWithin($0, root: root, platform: platform) }
+    }
 
     public func canOpen(_ row: SessionFileRow) -> Bool {
         let key = DevicePath.comparisonKey(row.path, platform: platform)
@@ -169,7 +180,7 @@ public final class SessionDirectory: Hashable {
     /// Load the first page before pushing, so refusal leaves the user on the parent with a lock.
     public func open(_ child: SessionFileRow) async -> SessionDirectory? {
         guard child.directory, canOpen(child), !opening,
-            let rel = SessionPath.relative(child.path, to: path, platform: platform),
+            let rel = SessionPath.relative(child.path, to: listed, platform: platform),
             DevicePath.sameName(rel, child.name, platform: platform)
         else {
             return nil
@@ -225,10 +236,10 @@ public final class SessionDirectory: Hashable {
             next = cursor
         } catch {
             guard generation == request, session.filesOnline, !Task.isCancelled else { return }
-            if case CoveCallError.rpc(let rpc) = error, rpc.matches(.pathDenied) {
-                failure = .denied
-            } else {
-                failure = .load
+            switch error {
+            case CoveCallError.rpc(let rpc) where rpc.matches(.pathDenied): failure = .denied
+            case CoveCallError.rpc(let rpc) where rpc.matches(.notFound): failure = .missing
+            default: failure = .load
             }
         }
     }
@@ -241,6 +252,9 @@ public final class SessionDirectory: Hashable {
         }
         let result = try await session.client.call(
             CoveOps.fsList, .init(session: session.sessionID, path: path, after: cursor))
+        if let first = result.items.first, let parent = SessionPath.parent(first.path, platform: platform) {
+            listed = parent
+        }
         return (result.items.map(SessionFileRow.init), result.next)
     }
 

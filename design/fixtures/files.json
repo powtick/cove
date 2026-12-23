@@ -48,6 +48,19 @@
       "dirs": ["Application Support", "Keychains", "Safari"],
       "files": {}
     },
+    "~/Downloads/shots": {
+      "dirs": [],
+      "files": {
+        "inbox.md": ["# Inbox", "", "Still, light."],
+        "notes.md": ["# Notes", "", "See [the dark one](dark/inbox.md) and [the dark folder](dark)."]
+      }
+    },
+    "~/Downloads/shots/dark": {
+      "dirs": [],
+      "files": {
+        "inbox.md": ["# Inbox", "", "Still, dark."]
+      }
+    },
     "~/Documents": {
       "dirs": [],
       "files": {

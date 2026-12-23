@@ -390,7 +390,7 @@ describe("Windows node sessions on the desktop client", () => {
     const resolved = await h.run(h.panels.resolveLink(WIN_KEY, "queue\\job.ts:4"));
     expect(resolved).toEqual({ path: `${ROOT}\\queue\\job.ts`, line: 4, suffix: "queue/job.ts" });
     if (typeof resolved === "string") throw new Error("expected link target");
-    await h.run(active.open(resolved.path, resolved.line, resolved.anchor, resolved.suffix));
+    await h.run(active.open(resolved.path, { ...resolved, at: resolved.line }));
     expect(panelOf(WIN_KEY)?.file?.path).toBe(DEEP_JOB);
     expect(panelOf(WIN_KEY)?.file?.at).toBe(4);
 

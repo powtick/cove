@@ -7,7 +7,7 @@ import { MiddleText } from "../ui/MiddleText";
 import { setEnlarged } from "./enlarge";
 import { FileAlert, FileView } from "./FileView";
 import { EnlargeButton, PanelBar, PanelFrame, ReadProgress } from "./PanelFrame";
-import { closePanel, leave, type Panel, setOnly, useFiles } from "./store";
+import { closeFolder, closePanel, leave, type Panel, setOnly, treeRoot, useFiles } from "./store";
 import { Tree } from "./Tree";
 
 /*
@@ -17,7 +17,7 @@ import { Tree } from "./Tree";
  * line on its left), and “Enlarge Preview” lays it over the whole window until restored (or Esc); on
  * narrower windows it takes the detail area. Over the details area or the whole window its bar carries the
  * window's controls (and, over the details area, ‹ back to the conversation). Two layers: the tree from the
- * session's folder, and one file.
+ * session's folder, or from a folder outside it that a link opened (‹ back to the session's), and one file.
  *
  * Out of reach (the device offline, the hub unreachable) it stays as it was, faded: nothing new opens and
  * nothing saves; it does not say why (the title bar and the bottom area do).
@@ -35,24 +35,30 @@ export function FilePanel({ session, panel, docked, enlarged = false, room, offl
 function TreeLayer({ session, panel, docked, enlarged, offline }: { session: Session; panel: Panel; docked: boolean; enlarged: boolean; offline: boolean }) {
   const t = useT();
   const disk = useFiles((s) => s.disks[session.machine]);
-  const git = disk ? repoOf(disk, panel.root) !== null : !!panel.remote?.marks;
+  const linked = panel.folder !== null;
+  // `fs/git_status` only knows the session's repository.
+  const git = !linked && (disk ? repoOf(disk, panel.root) !== null : !!panel.remote?.marks);
   const only = git && panel.only;
   const close = () => leave(session.id, () => closePanel(session.id));
   return (
     <>
       <PanelBar docked={docked} enlarged={enlarged} loose>
-        {!docked && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={close} />}
+        {linked ? (
+          <IconButton icon={ChevronLeft} label={t("files.backToTree")} onClick={() => closeFolder(session.id)} />
+        ) : (
+          !docked && <IconButton icon={ChevronLeft} label={t("detail.back")} onClick={close} />
+        )}
         <div className="contents" inert={offline}>
           <div className="flex min-w-0 items-center gap-tight text-small font-semibold text-text">
             <Icon icon={Folder} className="shrink-0 text-text3" />
-            <MiddleText text={nameOf(panel.root, panel.platform ?? disk?.platform)} />
+            <MiddleText text={nameOf(treeRoot(panel), panel.platform ?? disk?.platform)} />
           </div>
           <span className="flex-1" />
           <ReadProgress percent={panel.reading} />
           {git && <IconButton icon={FileDiff} label={t("files.onlyChanged")} pressed={only} onClick={() => setOnly(session.id, !panel.only)} />}
         </div>
         {docked && <EnlargeButton enlarged={enlarged} onClick={() => setEnlarged(session.id, !enlarged)} />}
-        {docked && <IconButton icon={X} label={t("a11y.close")} onClick={close} />}
+        {(docked || linked) && <IconButton icon={X} label={t("a11y.close")} onClick={close} />}
       </PanelBar>
       {panel.error && !offline && (
         <div className="px-2 pb-1">
@@ -60,7 +66,7 @@ function TreeLayer({ session, panel, docked, enlarged, offline }: { session: Ses
         </div>
       )}
       <div className="contents" inert={offline}>
-        <Tree session={session} panel={panel} disk={disk} only={only} />
+        <Tree key={treeRoot(panel)} session={session} panel={panel} disk={disk} only={only} />
       </div>
     </>
   );

@@ -1,5 +1,5 @@
 import { Check, Copy } from "lucide-react";
-import { Children, createContext, Fragment, memo, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Children, type ComponentProps, createContext, Fragment, memo, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown, { type Components, defaultUrlTransform } from "react-markdown";
 import type { ThemedToken } from "shiki/core";
 import { fadeWhileMore } from "../detail/scroll";
@@ -11,6 +11,7 @@ import { ImagePreview } from "../ui/ImagePreview";
 import { useCopied } from "../ui/useCopied";
 import { closeOpen, REMARK_PLUGINS } from "./dialect";
 import { FileLink, LinksContext, useSessionPlatform } from "./FileLink";
+import { type HastNode, linkTextPaths } from "./plain-paths";
 
 const PlatformContext = createContext<string | undefined>(undefined);
 
@@ -18,15 +19,6 @@ const PlatformContext = createContext<string | undefined>(undefined);
  * The agent's Markdown as the conversation and the reader draw it (foundations §Type “Conversation body”): the
  * typography is app.css `.md`; code blocks, task boxes, tables, file paths and images are drawn here.
  */
-
-interface HastNode {
-  type: string;
-  tagName?: string;
-  value?: string;
-  properties?: Record<string, unknown>;
-  children?: HastNode[];
-  data?: unknown;
-}
 
 /**
  * Numbers the headings h1, h2, … in document order, as `headings()` does, so the contents can jump to them, and
@@ -79,7 +71,10 @@ function InlineCode({ children }: { children: ReactNode }) {
 const COMPONENTS: Components = {
   pre: ({ node }) => <Fence node={node} />,
   code: ({ children }) => <InlineCode>{children}</InlineCode>,
-  a: ({ href, children }) => <Anchor href={href}>{children}</Anchor>,
+  a: ({ node, href, children }) => {
+    const path = node?.properties.dataPath;
+    return typeof path === "string" ? <FileLink link={path}>{children}</FileLink> : <Anchor href={href}>{children}</Anchor>;
+  },
   input: ({ checked }) => <TaskBox done={checked === true} />,
   // A task's words and code beside its box are one run, so they flow and wrap together (not one column each).
   li: ({ className, children }) => {
@@ -99,8 +94,6 @@ const COMPONENTS: Components = {
   ),
   img: ({ src, alt }) => <Picture src={typeof src === "string" ? src : undefined} alt={alt ?? ""} />,
 };
-
-const REHYPE = [anchorHeadings];
 
 /** An image the reply carries itself (an agent's chart): the only kind drawn in place. */
 const INLINE_IMAGE = /^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/i;
@@ -135,10 +128,11 @@ export const Markdown = memo(function Markdown({ text, live = false, platform }:
     (url: string, key: string) => (INLINE_IMAGE.test(url) || ((key === "href" || key === "src") && hrefPath(url, devicePlatform)) ? url : defaultUrlTransform(url)),
     [devicePlatform],
   );
+  const rehype = useMemo<ComponentProps<typeof ReactMarkdown>["rehypePlugins"]>(() => [anchorHeadings, [linkTextPaths, { platform: devicePlatform, live }]], [devicePlatform, live]);
   return (
     <PlatformContext.Provider value={devicePlatform}>
       <div className="md" data-live={live || undefined}>
-        <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={REHYPE} components={COMPONENTS} urlTransform={transform}>
+        <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={rehype} components={COMPONENTS} urlTransform={transform}>
           {live ? closeOpen(text) : text}
         </ReactMarkdown>
       </div>

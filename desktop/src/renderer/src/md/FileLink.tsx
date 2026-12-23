@@ -1,8 +1,8 @@
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { problemOf } from "../detail/connection";
+import { followLink } from "../files/links";
 import type { FileOpenProblem } from "../files/panels";
-import { followLink } from "../files/store";
 import { useT } from "../i18n";
 import { useStore } from "../store";
 
@@ -34,7 +34,7 @@ export function useSessionPlatform(): string | undefined {
   });
 }
 
-function useConversationLinks(allowSuffix: boolean): FileLinks {
+function useConversationLinks(prose: boolean): FileLinks {
   const available = useStore((s) => {
     const detail = s.detail;
     const session = detail.kind === "session" && s.snap.sessions.find((x) => x.id === detail.id);
@@ -44,14 +44,14 @@ function useConversationLinks(allowSuffix: boolean): FileLinks {
     available,
     open: async (link) => {
       const { detail } = useStore.getState();
-      return detail.kind === "session" ? await followLink(detail.id, link, undefined, allowSuffix) : "detail.fileUnavailable";
+      return detail.kind === "session" ? await followLink(detail.id, link, undefined, prose) : "detail.fileUnavailable";
     },
   };
 }
 
 /**
- * A file named in Markdown: its words as written (a link's title, or the path in code type), in the link color and
- * underlined, with no icon. It opens on the session's device, never as a local URL. While the device is out of reach
+ * A file or folder named in Markdown: its words as written (a link's title, or the path, in code type where it is inline
+ * code), in the link color and underlined, with no icon. It opens on the session's device, never as a local URL. While the device is out of reach
  * it is drawn the same but does nothing. `plain`: a path in a tool line, which keeps the line's own color and is
  * underlined only under the pointer.
  */
