@@ -38,23 +38,26 @@ struct DirectoryPage: View {
 
     var body: some View {
         List {
-            if let failure = folder.failure {
-                notice(failure)
-            }
-            ForEach(folder.rows) { row in
-                entry(row)
-            }
-            if folder.loading {
-                LoadingBarsView()
-            } else if folder.failure == nil && model.filesOnline {
-                if folder.hasNext {
-                    Button("Load More") { Task { await folder.reload(more: true) } }
-                        .frame(minHeight: CoveTheme.Size.hit)
-                } else if folder.rows.isEmpty {
-                    Text(folder.onlyChanged ? "No changes" : "No files")
-                        .foregroundStyle(CoveTheme.Colors.text2)
+            Group {
+                if let failure = folder.failure {
+                    notice(failure)
+                }
+                ForEach(folder.rows) { row in
+                    entry(row)
+                }
+                if folder.loading {
+                    LoadingBarsView()
+                } else if folder.failure == nil && model.filesOnline {
+                    if folder.hasNext {
+                        Button("Load More") { Task { await folder.reload(more: true) } }
+                            .frame(minHeight: CoveTheme.Size.hit)
+                    } else if folder.rows.isEmpty {
+                        Text(folder.onlyChanged ? "No changes" : "No files")
+                            .foregroundStyle(CoveTheme.Colors.text2)
+                    }
                 }
             }
+            .listRowBackground(CoveTheme.Colors.win)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -153,7 +156,6 @@ struct DirectoryPage: View {
         .buttonStyle(.coveListRow)
         .disabled(!folder.canOpen(row) || folder.opening)
         .listRowInsets(EdgeInsets(top: 0, leading: CoveTheme.Space.s2, bottom: 0, trailing: CoveTheme.Space.s2))
-        .listRowBackground(CoveTheme.Colors.win)
         .contextMenu {
             Button("Copy Path", systemImage: "doc.on.doc") { UIPasteboard.general.string = row.path }
             if canTrash { trashButton(row) }
