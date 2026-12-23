@@ -207,6 +207,61 @@
   // desktop/src/renderer/src/files/sandbox.ts
   var PAGE_POLICY = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https: http: data: blob:; connect-src https: http: wss: ws: data: blob:; style-src 'unsafe-inline' https: http: data:; img-src https: http: data: blob:; font-src https: http: data:; media-src https: http: data: blob:; form-action 'none'; base-uri 'none'; frame-src 'none'; object-src 'none'";
   var policyMeta = (policy) => `<meta http-equiv="Content-Security-Policy" content="${policy}">`;
+  function standIns() {
+    const refused = (use) => {
+      try {
+        use();
+        return false;
+      } catch {
+        return true;
+      }
+    };
+    const memoryStorage = () => {
+      const methods = Object.create(Storage.prototype, Object.getOwnPropertyDescriptors({
+        get length() {
+          return Object.keys(items).length;
+        },
+        key: (index) => Object.keys(items)[index] ?? null,
+        getItem: (key) => Object.hasOwn(items, key) ? items[key] : null,
+        setItem: (key, value) => {
+          put(key, value);
+        },
+        removeItem: (key) => {
+          delete items[key];
+        },
+        clear: () => {
+          for (const key of Object.keys(items))
+            delete items[key];
+        }
+      }));
+      const items = Object.create(methods);
+      const put = (key, value) => Reflect.defineProperty(items, key, { value: String(value), configurable: true, enumerable: true, writable: true });
+      return new Proxy(items, {
+        get: (_, key) => Reflect.get(key in methods ? methods : items, key),
+        set: (_, key, value) => put(key, value)
+      });
+    };
+    for (const name of ["localStorage", "sessionStorage"]) {
+      if (refused(() => window[name]))
+        Object.defineProperty(window, name, { value: memoryStorage(), configurable: true, enumerable: true });
+    }
+    if (refused(() => document.cookie))
+      Object.defineProperty(document, "cookie", { get: () => "", set: () => {
+        return;
+      }, configurable: true, enumerable: true });
+    for (const name of ["pushState", "replaceState"]) {
+      const change = History.prototype[name];
+      History.prototype[name] = function(state, title, url) {
+        try {
+          change.call(this, state, title, url);
+        } catch {
+          change.call(this, state, title);
+        }
+      };
+    }
+    document.currentScript?.remove();
+  }
+  var STAND_INS = `<script>(${standIns})()</script>`;
 
   // desktop/src/renderer/src/files/html.ts
   var isRelative = (url) => !!url && !/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("//") && !url.startsWith("#");
@@ -356,7 +411,7 @@
     await localPictures(doc, budget);
     await localScripts(doc, budget);
     const head = doc.head ?? doc.documentElement.insertBefore(doc.createElement("head"), doc.body);
-    head.insertAdjacentHTML("afterbegin", policyMeta(PAGE_POLICY) + '<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>');
+    head.insertAdjacentHTML("afterbegin", policyMeta(PAGE_POLICY) + STAND_INS + '<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>');
     return { html: "<!doctype html>" + doc.documentElement.outerHTML, skipped: budget.skipped };
   }
 
