@@ -21,6 +21,26 @@ async def shows(p, kind):
     await p.locator(f"{PANEL} [data-language-bar]" if kind == "source" else f"{PANEL} [data-file-view={kind}]").wait_for()
 
 
+# What a page may do with a Storage: run on a real one and on the preview's stand-in, the answers are the same.
+STORAGE_USE = """() => {
+  const s = window.sessionStorage;
+  s.setItem("size", 14);
+  s.theme = "dark";
+  s.gone = "x";
+  s.setItem("getItem", null);
+  const seen = [s.getItem("size"), s.size, s["theme"], s.getItem("none"), s.none === undefined, s.getItem("getItem"), typeof s.getItem,
+    "theme" in s, "none" in s, delete s.gone, s.gone === undefined, s.length, s.key(s.length), s instanceof Storage, String(s)];
+  s.removeItem("getItem");
+  seen.push(Object.keys(s).sort(), Object.entries(s).sort(), JSON.parse(JSON.stringify(s)), [s.key(0), s.key(1)].sort());
+  const names = [];
+  for (const name in s) names.push(name);
+  seen.push(names.sort());
+  s.clear();
+  seen.push(s.length, s.theme === undefined, Object.keys(s));
+  return seen;
+}"""
+
+
 def watch_requests(p):
     """Every request the page makes to anywhere but the dev server."""
     seen = []
@@ -80,12 +100,19 @@ async def desktop_page(browser, base):
                 await route.abort()
         await p.route("https://example.org/**", network)
         title, location = await p.title(), p.url
+        # The app's own values. The page below uses the same names.
+        await p.evaluate("localStorage.setItem('draft', 'of the app'); document.cookie = 'draft=app'")
         await p.evaluate("""root => {
             const put = (name, text) => window.coveDebug.changeOnDisk("mini", root + "/site/" + name, [text]);
             put("counter.js", 'window.step = 2; window.marker = "</script>";');
             put("prototype.html", '<!doctype html><!--' + 'p'.repeat(1120000) + '-->' +
               '<button id="count" onclick="this.textContent = ++counterValue">Start</button>' +
               '<script src="counter.js"></script><script src="https://example.org/cdn.js"></script>' +
+              // Everything an opaque origin refuses, before the page draws. A refused address keeps the state.
+              '<script>window.found = [localStorage.getItem("draft"), sessionStorage.length, document.cookie];' +
+              'localStorage.setItem("draft", "of the page"); localStorage.visits = 1 + Number(localStorage.visits || 0);' +
+              'document.cookie = "draft=page"; history.replaceState({step: 1}, "", "https://example.org/orders");' +
+              'history.pushState({step: 2}, "", "https://example.org/orders/2");</script>' +
               '<script>let counterValue = step + cdn; fetch("https://example.org/count").then(r => r.text()).then(n => {' +
               'counterValue += Number(n); document.getElementById("count").textContent = counterValue; });</script>');
         }""", ROOT)
@@ -100,15 +127,27 @@ async def desktop_page(browser, base):
         isolation = await doc.locator("body").evaluate("""() => {
           const denied = f => { try { f(); return false } catch { return true } };
           return [window.origin, typeof window.cove, typeof window.coveDebug, typeof window.require,
-            denied(() => parent.document), denied(() => parent.cove), denied(() => localStorage.getItem('draft')),
+            denied(() => parent.document), denied(() => parent.cove), denied(() => parent.localStorage),
             denied(() => { top.location.href = "https://example.org/away"; }),
             window.open("https://example.org/pop") === null, window.marker];
         }""")
         assert isolation == ["null", "undefined", "undefined", "undefined", True, True, True, True, True, "</script>"], isolation
         assert p.url == location and await p.title() == title
-        await p.get_by_role("button", name="源码", exact=True).click()
+
+        # The page and the app don't see each other's values, and a page opened again starts empty.
+        kept = "() => [window.found, localStorage.draft, localStorage.visits, document.cookie, history.state, location.pathname, document.scripts[0].src !== '']"
+        fresh = [[None, 0, ""], "of the page", "1", "", {"step": 2}, "/file-preview.html", True]
+        assert await doc.locator("body").evaluate(kept) == fresh, await doc.locator("body").evaluate(kept)
+        assert await p.evaluate("[localStorage.draft, localStorage.visits === undefined, document.cookie]") == ["of the app", True, "draft=app"]
+        real, stand_in = await p.evaluate(STORAGE_USE), await doc.locator("body").evaluate(STORAGE_USE)
+        assert stand_in == real, (stand_in, real)
+        source = p.get_by_role("button", name="源码", exact=True)
+        await source.click()
         await shows(p, "source")
         assert await p.locator(f"{PANEL} .cm-content").get_attribute("contenteditable") == "true"
+        await source.click()
+        await doc.get_by_role("button", name="9", exact=True).wait_for()
+        assert await doc.locator("body").evaluate(kept) == fresh, await doc.locator("body").evaluate(kept)
 
         await open_file(p, "site/report.html")
         await doc.get_by_text("Weekly report", exact=True).wait_for()
@@ -132,8 +171,8 @@ async def desktop_page(browser, base):
               const mixed = await interactivePage('<img src="x.png">'.repeat(3) + '<script src="app.js"></script>', async (_, kind) => kind === 'picture' ? big : 'x'.repeat(4*1024*1024));
               return {
                 scripts: scripts.skipped && scripts.html.split('data:text/javascript').length - 1 === 60,
-                tooLarge: tooLarge.skipped && !tooLarge.html.includes('<script'),
-                mixed: mixed.skipped && !mixed.html.includes('<script'),
+                tooLarge: tooLarge.skipped && !tooLarge.html.includes('<script src'),
+                mixed: mixed.skipped && !mixed.html.includes('<script src'),
                 failing: failing.html.includes('kept') && failing.html.includes('A') && !failing.html.includes('<img'),
                 reads, placed: repeated.html.split(big).length - 1, skipped: repeated.skipped,
                 small: small.html.split('QUJD').length - 1, smallSkipped: small.skipped,
@@ -306,7 +345,7 @@ async def desktop_doc_links(browser, base):
 
 CASES = {
     "D200": ("the file page shows Markdown with its pictures and file links, a CSV table, a JSON tree and a script's language from its first line; Source toggles in place", desktop_views),
-    "D201": ("a >1 MiB HTML prototype runs local and CDN scripts, click handlers and fetch in isolation without the app, bridge, forms, pop-ups or navigation", desktop_page),
+    "D201": ("a >1 MiB HTML prototype runs local and CDN scripts, click handlers and fetch in isolation, with storage, cookie and history of its own while it is open, without the app, its storage, bridge, forms, pop-ups or navigation", desktop_page),
     "D203": ("a file without a view shows its name, size and the open actions, outlined; Download in the bar stages it once; no Open where no app can be asked", desktop_open_actions),
     "D204": ("a message's pictures stay above its body and its files come after it as rows; a file's name opens its read-only page with the same views", desktop_attachments),
     "D205": ("a document's link asks before leaving an unsaved draft and keeps it on Esc; after it, Back returns to the folder", desktop_doc_links),

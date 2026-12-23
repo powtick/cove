@@ -1,6 +1,6 @@
 import { FILE_LIMITS } from "@design/fixtures/file-kinds.js";
 import { type Neighbor, Resources, rawBytes } from "./resources";
-import { PAGE_POLICY, policyMeta } from "./sandbox";
+import { PAGE_POLICY, policyMeta, STAND_INS } from "./sandbox";
 
 export type { Neighbor } from "./resources";
 
@@ -154,6 +154,9 @@ export async function interactivePage(html: string, neighbor: Neighbor): Promise
   await localPictures(doc, budget);
   await localScripts(doc, budget);
   const head = doc.head ?? doc.documentElement.insertBefore(doc.createElement("head"), doc.body);
-  head.insertAdjacentHTML("afterbegin", policyMeta(PAGE_POLICY) + '<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>');
+  head.insertAdjacentHTML(
+    "afterbegin",
+    policyMeta(PAGE_POLICY) + STAND_INS + '<meta name="referrer" content="no-referrer"><style>:root{color-scheme:light;background:Canvas;color:CanvasText}</style>',
+  );
   return { html: "<!doctype html>" + doc.documentElement.outerHTML, skipped: budget.skipped };
 }

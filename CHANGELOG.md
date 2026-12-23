@@ -10,6 +10,10 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Fixed
+
+- HTML files that use browser storage, cookies or page history while they start now open in the file preview instead of a blank page. What such a page stores is gone when you close it.
+
 ## [0.1.16] - 2026-12-23
 
 ### Added
