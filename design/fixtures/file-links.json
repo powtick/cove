@@ -186,6 +186,7 @@
     { "source": "https://example.org/Users/town/shots/a.png <https://example.org/Users/town/shots/a.png>", "links": [] },
     { "source": "<img src=\"/Users/town/shots/a.png\">", "links": [] },
     { "source": "/Users/town/shots/a.png<br>/Users/town/shots/b.png", "links": ["/Users/town/shots/a.png", "/Users/town/shots/b.png"] },
+    { "source": "（~/notes/a.md、~/notes/b.md）", "links": ["~/notes/a.md", "~/notes/b.md"] },
     { "source": "/work/pkg/__init__.py and /work/_draft_/a.md", "links": [] },
     { "source": "/work/my\\_file.md and /work/my_other_file.md", "links": ["/work/my_file.md", "/work/my_other_file.md"] },
     { "source": "```\ncode\n```\n/Users/town/shots/a.png\n\n/Users/town/shots/b.png", "links": ["/Users/town/shots/a.png"], "live": true },
@@ -212,13 +213,15 @@
     { "source": "| a \\| b | **c** /Users/town/shots/a.md |\n|---|---|\n| a \\| b \\| c | /Users/town/shots/b.png |", "links": ["/Users/town/shots/a.md", "/Users/town/shots/b.png"] },
     { "source": "a &amp; b &lt;/Users/town/shots/a.md&gt; /Users/town/shots/b.png", "links": ["/Users/town/shots/b.png"] },
     { "source": "<div>\n/Users/town/shots/a.md\n</div>\n\n/Users/town/shots/b.png", "links": ["/Users/town/shots/b.png"] },
+    { "source": "~/notes/a.md ~/notes/b.md ~/notes/", "links": ["~/notes/a.md", "~/notes/b.md", "~/notes/"] },
     {
       "source": "Ask mira@example.org for /Users/town/shots/a.md\nthen see www.example.org or https://example.org and /Users/town/shots/b.png",
       "links": ["/Users/town/shots/a.md", "/Users/town/shots/b.png"]
     },
     { "source": "https://example.org\nhttps://example.org/a /Users/town/shots/a.md\n> `x`\n  /Users/town/shots/b.png", "links": ["/Users/town/shots/a.md", "/Users/town/shots/b.png"] },
     { "source": "[1]: https://example.org\n/Users/town/shots/a.md", "links": ["/Users/town/shots/a.md"] },
-    { "source": "`one\ntwo` /Users/town/shots/a.md\n**b** /Users/town/shots/b.png", "links": ["/Users/town/shots/a.md", "/Users/town/shots/b.png"] }
+    { "source": "`one\ntwo` /Users/town/shots/a.md\n**b** /Users/town/shots/b.png", "links": ["/Users/town/shots/a.md", "/Users/town/shots/b.png"] },
+    { "source": "- 清单\n    - ~/notes/a.md、~/notes/b.md", "links": ["~/notes/a.md", "~/notes/b.md"] }
   ],
   "mayBeFolder": {
     "yes": ["/work/app/docs", "/work/app/.github", "/home/dev/Downloads"],

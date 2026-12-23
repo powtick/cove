@@ -154,7 +154,7 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 
 - Bold is 600; no italics (`*italics*` is typeset upright as usual). `**Chinese**` touching Chinese punctuation and mixed Chinese-English text break per CommonMark plus CJK rules (`remark-cjk-friendly`), so raw `**`, `|`, `>` never appear on screen.
 - During streaming, unfinished blocks are completed before drawing (no flashing raw text); formulas and mermaid are not done for now and show as code blocks.
-- Parsing uses existing libraries, one standard on both ends (CommonMark + GFM): desktop `react-markdown` + `remark-gfm` + `remark-cjk-friendly`, with shiki loading highlighting on demand; on iOS `swift-markdown-ui`, with code highlighting done by HighlightSwift. Don't write your own parser or highlighting rules.
+- Parsing uses existing libraries, one standard on both ends (CommonMark + GFM): desktop `react-markdown` + `remark-gfm` + `remark-cjk-friendly`, with shiki loading highlighting on demand; on iOS `swift-markdown-ui`, with code highlighting done by HighlightSwift. On both only `~~` strikes text through, because a single `~` starts a home path (`~/a.md、~/b.md`). Don't write your own parser or highlighting rules.
 
 **Following the system text size**:
 
