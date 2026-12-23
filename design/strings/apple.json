@@ -17,6 +17,7 @@
   "copy": { "from": "files.copyWord" },
   "Couldn't download the file": "没能下载文件",
   "File not found": "找不到文件",
+  "Folder not found": "找不到文件夹",
   "Couldn't open the file: several files match this path": { "from": "detail.fileAmbiguous" },
   "Couldn't save the file": "没能保存文件",
   "Couldn’t save the file. Try again later.": { "from": "errors.saveFailed" },

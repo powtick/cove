@@ -65,6 +65,20 @@
       }
     ]
   },
+  "paths": {
+    "turns": [
+      {
+        "from": { "kind": "you", "device": "Mac", "at": "2026-12-05T10:19:00Z" },
+        "text": "发一下截图路径。",
+        "took": 9,
+        "reply": [
+          {
+            "md": "截图说明都在这个文件夹，共 3 份：`~/Downloads/shots/`。改动在 `src/export/` 和[数据库查询](src/db)，规范在 `docs/report.md` 里。\n\n/Users/mira/Downloads/shots/inbox.md\n/Users/mira/Downloads/shots/notes.md\n/Users/mira/Downloads/shots/dark/inbox.md\n\n先看 /Users/mira/Downloads/shots/notes.md:2，深色的（/Users/mira/Downloads/shots/dark/）另放。上一版 `~/Downloads/old-shots/` 已经清掉，`~/.ssh/` 没有动；`/compact`、/api/users 和 https://example.org/a/b.png 都不是文件。"
+          }
+        ]
+      }
+    ]
+  },
   "dialog": {
     "kind": "dialog",
     "title": "Hooks need review",

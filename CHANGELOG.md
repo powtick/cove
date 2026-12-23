@@ -10,6 +10,11 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Folder paths in replies and documents open the folder, on desktop, iPhone and iPad. A folder outside the session's opens on its own, with Back to where you were.
+- Full paths written as plain text, such as `/Users/you/Downloads/chart.png`, are links to the file or folder, like paths in inline code.
+
 ### Fixed
 
 - HTML files that use browser storage, cookies or page history while they start now open in the file preview instead of a blank page. What such a page stores is gone when you close it.

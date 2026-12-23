@@ -79,6 +79,7 @@ public enum MarkdownOutline {
     /// - a `data:` image the phone can't draw (SVG, or not base64) becomes its alt text instead of a blank;
     /// - `**注意：**续导` is bold as written: CommonMark won't close `**` after punctuation when a letter follows,
     ///   which Chinese replies hit all the time, so that punctuation moves just outside the markers;
+    /// - a full path in plain text becomes a link, and only `~~` strikes text through (``MarkdownPaths``);
     /// - while the reply is still streaming, a code fence it has opened but not closed yet is closed, so the
     ///   unfinished block is drawn as code and never flashes as plain text.
     public static func displaySource(
@@ -89,6 +90,9 @@ public enum MarkdownOutline {
         platform: Device.Platform = .linux
     ) -> String {
         var text = rewriteOutsideCode(source, filesEnabled: filesEnabled, document: document, platform: platform)
+        #if canImport(Darwin)
+            text = MarkdownPaths.linked(text, enabled: filesEnabled, live: streaming, platform: platform)
+        #endif
         if streaming, let fence = openFence(text) {
             if !text.hasSuffix("\n") { text += "\n" }
             text += fence
@@ -125,6 +129,29 @@ public enum MarkdownOutline {
                 body(line, false)
             }
         }
+    }
+
+    /// The document cut where a block of its own surely starts: after an empty line, outside code, at the margin. Joined
+    /// by line ends it is the document again. One with link definitions, which any block may use, or HTML that goes on
+    /// past empty lines stays whole.
+    static func blocks(_ source: String) -> [String] {
+        let bytes = Array(source.utf8)
+        let reaches = bytes.indices.contains { at in
+            guard bytes[at] == UInt8(ascii: "<") else {
+                return bytes[at] == UInt8(ascii: ":") && at > 0 && bytes[at - 1] == UInt8(ascii: "]")
+            }
+            let tag = String(decoding: bytes[(at + 1)...].prefix(8), as: UTF8.self).lowercased()
+            return ["!", "?", "pre", "script", "style", "textarea"].contains(where: tag.hasPrefix)
+        }
+        if reaches { return [source] }
+        var blocks: [[String]] = [[]]
+        var isAfterEmpty = false
+        forEachLine(source) { line, inFence in
+            if isAfterEmpty, let first = line.first, !first.isWhitespace { blocks.append([]) }
+            blocks[blocks.count - 1].append(line)
+            isAfterEmpty = !inFence && line.allSatisfy(\.isWhitespace)
+        }
+        return blocks.map { $0.joined(separator: "\n") }
     }
 
     /// The fence a document leaves open at its end (``` or ~~~, as long as it was opened), or nil.

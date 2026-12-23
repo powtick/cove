@@ -33,7 +33,7 @@ The macOS directory chooser requests the relevant system file access only when t
 
 ## 2. Scope: permissive, but not a security boundary
 
-- **Can view**: the file tree only looks inside the session directory (the session's cwd or worktree); neither client navigates upward or lists parent directories (maintainer, 12-13). When a file link in a reply points outside the session directory, that one file can still be opened; the read/write scope on the node follows the items below and is not tightened because of it.
+- **Can view**: the file tree looks inside the session directory (the session's cwd or worktree) and, when a link in a reply or a document names a folder elsewhere, inside that folder as a tree of its own (maintainer, 12-23). Neither client navigates upward or lists the parent of either. A file link that points outside the session directory opens that one file. The read/write scope on the node follows the items below and is not tightened because of it. The node lists a directory under its real path, so the clients place a linked folder by the paths it returns (macOS's `/tmp` is `/private/tmp`).
 - **Can modify**: files inside the home directory can be modified; outside the home directory they are read-only.
 - **Delete**: files deleted in the pane go to the trash, not deleted outright.
   - macOS moves them to the system trash;

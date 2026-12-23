@@ -22,7 +22,7 @@ struct SessionDetailView: View {
     @State private var files = false
     @State private var fileRequest: String?
     @State private var toolFileRequest: ToolFileRequest?
-    @State private var linkedFile: SessionFileLink?
+    @State private var linked: SessionLinkTarget?
     @State private var readerDestination: SessionReaderDestination?
     @State private var thumbnails = AttachmentThumbnails()
     @State private var previewAttachment: TimelineAttachment?
@@ -131,9 +131,7 @@ struct SessionDetailView: View {
                 session: model
             )
         }
-        .navigationDestination(item: $linkedFile) { link in
-            SessionFilePage(model: model, link: link)
-        }
+        .navigationDestination(item: $linked) { LinkedFilesPage(model: model, target: $0) }
         .navigationDestination(item: $attachmentPage) { AttachmentFilePage(model: model, attachment: $0) }
         .environment(\.openAttachmentPage, openAttachment)
         .environment(\.openSessionFile, model.filesOnline ? openToolFile : nil)
@@ -150,17 +148,17 @@ struct SessionDetailView: View {
         )
         .task(id: fileRequest) {
             guard let fileRequest else { return }
-            let link = await model.replyFile(fileRequest)
+            let target = await model.linkTarget(fileRequest)
             guard !Task.isCancelled else { return }
             self.fileRequest = nil
-            if model.filesOnline { linkedFile = link }
+            if model.filesOnline { linked = target }
         }
         .task(id: toolFileRequest) {
             guard let request = toolFileRequest else { return }
             let link = await model.resolveToolFile(request.path, line: request.line)
             guard !Task.isCancelled else { return }
             toolFileRequest = nil
-            if model.filesOnline { linkedFile = link }
+            if model.filesOnline { linked = link.map(SessionLinkTarget.file) }
         }
         .sheet(item: $previewAttachment) { attachment in
             AttachmentPreviewSheet(model: model, attachment: attachment)
@@ -181,7 +179,7 @@ struct SessionDetailView: View {
             background.panel = false
             files = false
             readerDestination = nil
-            linkedFile = nil
+            linked = nil
             previewAttachment = nil
         }
         .onChange(of: model.header.deviceOnline) {

@@ -27,29 +27,44 @@ import {
 } from "../shared";
 import { recordAction, useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
-import { openSampleLink, readRemoteResource, readSampleResource } from "./link-lookup";
-import { canCheckOrSave, type FileOpenProblem, type FileProblem, isDirty, newPanel, type Opened, openProblem, type Panel, panelOf, setFile, setPanel, useFiles } from "./panels";
-import { RemotePanels } from "./remote";
+import {
+  canCheckOrSave,
+  type FileOpenProblem,
+  type FileProblem,
+  isDirty,
+  newPanel,
+  type Opened,
+  openProblem,
+  type Panel,
+  panelOf,
+  setFile,
+  setPanel,
+  treeBehind,
+  treeFolders,
+  treeRoot,
+  useFiles,
+} from "./panels";
+import { type Opening, RemotePanels } from "./remote";
 
 /*
  * The file panel's state (design/files.md, flows §20): each device's sample disk, and per session what the
- * panel shows: open or not, the folders expanded, “Show Only Changed Files”, the keyboard
- * cursor and the file open in it with its unsaved text. All of it is kept per session: switching away and
- * back finds it as it was, unsaved changes included (they never block switching).
+ * panel shows: open or not, the folder outside the session folder a link opened, the folders expanded, “Show Only
+ * Changed Files”, the keyboard cursor and the file open in it with its unsaved text. All of it is kept per session:
+ * switching away and back finds it as it was, unsaved changes included (they never block switching).
  *
  * In the preview, node operations go into the action log.
  */
 
 type WriteFailure = Extract<ReturnType<typeof write>, { error: string }>;
 
-export { canCheckOrSave, isDirty, type Opened, type Panel, panelOf, useFiles } from "./panels";
+export { canCheckOrSave, isDirty, type Opened, type Panel, panelOf, treeRoot, useFiles } from "./panels";
 
 const ids = { next: () => crypto.randomUUID() };
-const remote = hubLive ? new RemotePanels(hubLive, ids, bridge()?.hub.downloadFile) : null;
+export const remote = hubLive ? new RemotePanels(hubLive, ids, bridge()?.hub.downloadFile) : null;
 
 const t = () => makeT(STRINGS[useStore.getState().lang]);
 
-const sessionOf = (id: string): Session | undefined => useStore.getState().snap.sessions.find((s) => s.id === id);
+export const sessionOf = (id: string): Session | undefined => useStore.getState().snap.sessions.find((s) => s.id === id);
 
 function platformOf(id: string): string | undefined {
   if (hubLive) return locationOf(hubLive, id)?.platform;
@@ -67,7 +82,7 @@ export function reachable(id: string): boolean {
  * A device's disk, made the first time it is needed. A checkout the disk does not have yet (a session made
  * since) is added from the sample, the rest of the disk kept as it is.
  */
-function diskFor(machine: string, root?: string): Disk {
+export function diskFor(machine: string, root?: string): Disk {
   const have = useFiles.getState().disks[machine];
   if (have && (!root || have.dirs.some((d) => samePathFor(have.platform, d, root)))) return have;
   const disk = diskOf(FILES, useStore.getState().snap, machine, have);
@@ -76,7 +91,7 @@ function diskFor(machine: string, root?: string): Disk {
 }
 
 /** Where a session's files start. */
-function rootOf(id: string): string | undefined {
+export function rootOf(id: string): string | undefined {
   if (hubLive) return locationOf(hubLive, id)?.root;
   const s = sessionOf(id);
   if (!s) return undefined;
@@ -86,7 +101,7 @@ function rootOf(id: string): string | undefined {
   return root;
 }
 
-function rec(action: Parameters<typeof recordAction>[0]["action"], id: string, extra: { path?: string; base_version?: string | null; query?: string } = {}) {
+export function rec(action: Parameters<typeof recordAction>[0]["action"], id: string, extra: { path?: string; base_version?: string | null; query?: string } = {}) {
   if (hubLive) return;
   recordAction({ action, session: id, machine: sessionOf(id)?.machine ?? "", ...extra });
 }
@@ -116,26 +131,43 @@ function listAndWatch(id: string, path: string) {
   rec("fs/watch", id, { path });
 }
 
-/** Restore the tree independently of the file: a link can name a different file. */
-function openFolders(id: string) {
+/** The chat panel gives way: the panel shows one thing at a time (files.md §1). */
+export function makeRoom(id: string) {
+  if (useStore.getState().reader?.id === id) useStore.getState().closeReader();
+}
+
+/** Restore the tree independently of the file: a link can name a different file, or a folder (`show`). */
+export function openFolders(id: string, show?: (p: Panel) => Partial<Panel>) {
   const root = rootOf(id);
   if (!root) return;
   const platform = platformOf(id);
   const p = panelOf(id);
-  useFiles.setState((st) => ({
-    panels: { ...st.panels, [id]: p ? { ...p, open: true, ...(platform === undefined ? {} : { platform }) } : newPanel(root, !!hubLive, platform) },
-  }));
-  // The chat panel gives way: the panel shows one thing at a time (files.md §1).
-  if (useStore.getState().reader?.id === id) useStore.getState().closeReader();
+  const opened = p ? { ...p, open: true, ...(platform === undefined ? {} : { platform }) } : newPanel(root, !!hubLive, platform);
+  const panel = { ...opened, ...show?.(opened) };
+  useFiles.setState((st) => ({ panels: { ...st.panels, [id]: panel } }));
+  makeRoom(id);
   if (hubLive) return;
-  rec("fs/list", id, { path: root });
+  const [top = root, ...open] = treeFolders(panel);
+  rec("fs/list", id, { path: top });
   rec("fs/git_status", id);
-  rec("fs/watch", id, { path: root });
-  for (const path of p?.expanded ?? []) listAndWatch(id, path);
+  rec("fs/watch", id, { path: top });
+  for (const path of open) listAndWatch(id, path);
 }
 
 function unwatchFolders(id: string, panel: Panel) {
-  for (const path of [panel.root, ...panel.expanded]) rec("fs/unwatch", id, { path });
+  for (const path of treeFolders(panel)) rec("fs/unwatch", id, { path });
+}
+
+/** Another tree on the first level (or this one opened further): what is no longer in view stops being watched. */
+export function changeTree(id: string, change: Partial<Panel>) {
+  const before = panelOf(id);
+  setPanel(id, change);
+  const after = panelOf(id);
+  if (!before || !after) return;
+  const [was, now] = [treeFolders(before), treeFolders(after)];
+  const has = (folders: string[], path: string) => folders.some((dir) => samePathFor(after.platform, dir, path));
+  for (const path of was) if (!has(now, path)) rec("fs/unwatch", id, { path });
+  for (const path of now) if (!has(was, path)) listAndWatch(id, path);
 }
 
 export function closePanel(id: string) {
@@ -165,7 +197,7 @@ export function setExpanded(id: string, dir: string, open: boolean) {
   const p = panelOf(id);
   if (!p) return;
   const platform = p.platform;
-  if (samePathFor(platform, dir, p.root) || !within(dir, p.root, platform) || p.expanded.some((d) => samePathFor(platform, d, dir)) === open) return;
+  if (samePathFor(platform, dir, treeRoot(p)) || !within(dir, treeRoot(p), platform) || p.expanded.some((d) => samePathFor(platform, d, dir)) === open) return;
   setPanel(id, { error: null, expanded: open ? [...p.expanded, dir] : p.expanded.filter((d) => !within(d, dir, platform)) });
   if (open) listAndWatch(id, dir);
   else {
@@ -222,7 +254,8 @@ function recordRead(id: string, path: string, head: Opened["head"]) {
 }
 
 /** Accept a tree entry or a link. Returns null on success, or the failure key when unreadable. */
-export function openFile(id: string, path: string, at?: number, anchor?: string, suffix?: string): FileOpenProblem | null {
+export function openFile(id: string, path: string, opening: Opening = {}): FileOpenProblem | null {
+  const { at, anchor, linked } = opening;
   const s = sessionOf(id);
   if (!s || !reachable(id)) return "detail.fileUnavailable";
   const panel = panelOf(id);
@@ -235,7 +268,7 @@ export function openFile(id: string, path: string, at?: number, anchor?: string,
   if (remote) {
     leave(id, () => {
       if (!panel?.open) openFolders(id);
-      runDetached("files.open", remote.panel(id)?.open(path, at, anchor, suffix));
+      runDetached("files.open", remote.panel(id)?.open(path, opening));
     });
     return null;
   }
@@ -244,7 +277,8 @@ export function openFile(id: string, path: string, at?: number, anchor?: string,
   leave(id, () => {
     if (!panel?.open) openFolders(id);
     else if (panel.file) rec("fs/unwatch", id, { path: panel.file.path });
-    setPanel(id, {
+    changeTree(id, {
+      ...(linked && panel ? { folder: treeBehind(panel, path) } : {}),
       cursor: path,
       file: {
         path,
@@ -267,44 +301,9 @@ export function openFile(id: string, path: string, at?: number, anchor?: string,
   return null;
 }
 
-/** Open a file link from the conversation or a document; returns null on success or the failure key. */
-export async function followLink(id: string, link: string, base?: string, allowSuffix = !base): Promise<FileOpenProblem | null> {
-  const s = sessionOf(id);
-  const root = rootOf(id);
-  if (!s || !root || !reachable(id)) return "detail.fileUnavailable";
-  const open = (path: string, line: number, anchor?: string, suffix?: string) => openFile(id, path, line, anchor, suffix);
-  if (remote) {
-    const target = await remote.resolveLink(id, link, base, allowSuffix);
-    if (typeof target === "string") return target;
-    const detail = useStore.getState().detail;
-    return detail.kind === "session" && detail.id === id ? open(target.path, target.line, target.anchor, target.suffix) : "detail.fileUnavailable";
-  }
-  return openSampleLink({ disk: diskFor(s.machine), root, link, base, allowSuffix, open, onSearch: (query) => rec("fs/search", id, { query }) });
-}
-
-export const openLink = async (id: string, link: string, base?: string): Promise<boolean> => (await followLink(id, link, base)) === null;
-
-/**
- * A file a document uses (a Markdown picture, an HTML page's picture or style), by its session path
- * (`linkedResource`), read with the panel's own file operations: never beside an attachment, never the network.
- * Text for styles, a picture as data the page can show without loading anything; null when it isn't there, can't be
- * read or is over the shared size for one file, so one missing file never takes the page with it.
- */
-export async function relatedFile(id: string, path: string, as: "text" | "picture"): Promise<string | null> {
-  const s = sessionOf(id);
-  if (!s || !reachable(id)) return null;
-  if (!remote) return readSampleResource(diskFor(s.machine), path, as);
-  const ops = remote.panel(id)?.ops;
-  return ops ? readRemoteResource(ops, path, as, dataUrl) : null;
-}
-
-function dataUrl(blob: Blob): Promise<string | null> {
-  return new Promise((done) => {
-    const reader = new FileReader();
-    reader.onload = () => done(typeof reader.result === "string" ? reader.result : null);
-    reader.onerror = () => done(null);
-    reader.readAsDataURL(blob);
-  });
+/** ‹ from the tree of a folder outside the session folder: back to the session folder's. */
+export function closeFolder(id: string) {
+  changeTree(id, { folder: null, cursor: null, error: null });
 }
 
 export function setView(id: string, change: Pick<Opened, "mode"> | Pick<Opened, "language">) {
@@ -321,7 +320,7 @@ export function closeFile(id: string) {
     const panel = panelOf(id);
     if (!panel?.file) return;
     const { path } = panel.file;
-    setPanel(id, { file: null, cursor: within(path, panel.root, panel.platform) ? path : null });
+    setPanel(id, { file: null, cursor: within(path, treeRoot(panel), panel.platform) ? path : null });
     rec("fs/unwatch", id, { path });
   });
 }

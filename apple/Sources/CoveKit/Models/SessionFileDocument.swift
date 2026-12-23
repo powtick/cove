@@ -65,6 +65,8 @@ public final class SessionFileDocument {
 
     public let session: SessionDetailModel
     public private(set) var link: SessionFileLink
+    /// The folder the link named instead of a file: the page shows it in place of the file.
+    public private(set) var folder: SessionDirectory?
     public private(set) var text: SessionFileText?
     public private(set) var binarySize: Int?
     public private(set) var preview: AttachmentPreviewFile?
@@ -235,9 +237,25 @@ public final class SessionFileDocument {
             return try await read(at: 0)
         } catch {
             guard generation == request, session.filesOnline, !Task.isCancelled else { return nil }
-            guard version == nil, let suffix = link.fallbackSuffix,
-                case CoveCallError.rpc(let rpc) = error, rpc.matches(.notFound)
-            else { throw error }
+            guard version == nil, case CoveCallError.rpc(let rpc) = error, rpc.matches(.notFound) else { throw error }
+            if link.mayBeFolder {
+                let directory = SessionDirectory(session: session, path: link.path)
+                await directory.reload()
+                guard generation == request, session.filesOnline, !Task.isCancelled else { return nil }
+                switch directory.failure {
+                case nil:
+                    folder = directory
+                    return nil
+                case .missing: break
+                case .denied:
+                    failure = .denied
+                    return nil
+                default:
+                    failure = .open
+                    return nil
+                }
+            }
+            guard let suffix = link.fallbackSuffix else { throw error }
             let match = await resolveFallbackSuffix(suffix)
             guard generation == request, session.filesOnline, !Task.isCancelled else { return nil }
             switch match {

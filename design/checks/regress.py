@@ -19,6 +19,7 @@ import devices
 import files
 import file_preview
 import file_layout
+import folder_links
 import pairing
 import projects
 import navigation
@@ -3116,6 +3117,7 @@ CASES = collect_cases(
     files.CASES,
     file_preview.CASES,
     file_layout.CASES,
+    folder_links.CASES,
     desktop_background.CASES,
     desktop_background_states.CASES,
     desktop_error_place.CASES,

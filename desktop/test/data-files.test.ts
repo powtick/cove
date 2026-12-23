@@ -119,7 +119,7 @@ describe("file panel over the session domain", () => {
   test("only open paths are watched, clean text reloads, dirty text survives notifications and reconnect", async () => {
     const h = await setup();
     setPanel(KEY, { expanded: [SRC] });
-    await h.run(h.active().open(FILE, 2));
+    await h.run(h.active().open(FILE, { at: 2 }));
     expect(h.paths()).toEqual([ROOT, SRC, FILE]);
     expect(file().at).toBe(2);
     expect(lineMarks(file().hunks ?? [])).toEqual([{ hunk: 0, line: 2, kind: "mod" }]);

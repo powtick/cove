@@ -3,9 +3,10 @@ import { useT } from "../../i18n";
 import { type FileLinks, LinksContext } from "../../md/FileLink";
 import { Markdown } from "../../md/Markdown";
 import { FILE_LIMITS, linkedResource, parentOf } from "../../shared";
+import { followLink, relatedFile } from "../links";
 import { type Opened, panelOf, setFile } from "../panels";
 import { Resources } from "../resources";
-import { followLink, reachable, relatedFile } from "../store";
+import { reachable } from "../store";
 
 /**
  * A Markdown file read as a document (design/files.md §7): the conversation's typesetting, relative links opening

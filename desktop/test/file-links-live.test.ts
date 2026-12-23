@@ -11,7 +11,8 @@ import { startHubData } from "../src/renderer/src/data/hub";
 import { CoveError } from "../src/renderer/src/data/link";
 import { locationOf } from "../src/renderer/src/data/session-file";
 import { scoped } from "../src/renderer/src/data/view";
-import { newPanel, openProblem, panelOf, useFiles } from "../src/renderer/src/files/panels";
+import { linkedFolder, readLinked } from "../src/renderer/src/files/link-lookup";
+import { newPanel, openProblem, panelOf, setPanel, useFiles } from "../src/renderer/src/files/panels";
 import { RemotePanels } from "../src/renderer/src/files/remote";
 import type { HubBridge, LinkState } from "../src/shared/bridge";
 import strings from "../src/shared/strings.json";
@@ -114,17 +115,25 @@ async function setup(secondDomain = false) {
     if (!out.ok) throw out.error;
     return out.value;
   };
-  const openViaLink = async (key: string, link: string, base?: string, allowSuffix = !base) => {
-    const resolved = await run(panels.resolveLink(key, link, base, allowSuffix));
+  const openViaLink = async (key: string, link: string, base?: string, prose = true) => {
+    panels.show(key);
+    const resolved = await run(panels.resolveLink(key, link, base, prose));
     if (typeof resolved === "string") return { problem: resolved, panel: panelOf(key) };
+    const { path, line, anchor, suffix } = resolved;
+    const found = resolved.folder || resolved.orFolder ? await run(panels.find(key, resolved)) : undefined;
+    if (found === null || typeof found === "string") return { problem: found, panel: panelOf(key) };
+    if (found?.kind === "folder") {
+      panels.showFolder(key, found);
+      await settleAll();
+      return { problem: null, resolved, panel: panelOf(key) };
+    }
     const loc = locationOf(runtime, key);
     if (!loc) throw new Error(`missing location for ${key}`);
-    panels.show(key);
     if (!panelOf(key)?.open) useFiles.setState((s) => ({ panels: { ...s.panels, [key]: newPanel(loc.root, true) } }));
     await settleAll();
     const active = panels.panel(key);
     if (!active) throw new Error(`missing active panel for ${key}`);
-    await run(active.open(resolved.path, resolved.line || undefined, resolved.anchor, resolved.suffix));
+    await run(active.open(found?.path ?? path, { at: line, anchor, suffix, found, linked: true }));
     return { problem: null, resolved, panel: panelOf(key) };
   };
   cleanup = () => {
@@ -204,13 +213,15 @@ describe("live file links and read errors over MockHub", () => {
     expect(missing.panel?.file).toBeNull();
     expect(missing.panel?.error).toBe("detail.fileNotFound");
 
-    // Folder path -> node answers not_found -> detail.fileNotFound.
-    const folder = await h.openViaLink(key, "src");
-    expect(folder.panel?.file).toBeNull();
-    expect(folder.panel?.error).toBe("detail.fileNotFound");
+    // A tool row's path is only ever that file: a folder there -> node answers not_found -> detail.fileNotFound.
+    for (const path of ["src", "src/"]) {
+      const folder = await h.openViaLink(key, path, undefined, false);
+      expect(folder.panel).toMatchObject({ file: null, folder: null, expanded: [], error: "detail.fileNotFound" });
+    }
+    expect((await h.openViaLink(key, "/", undefined, false)).problem).toBe("detail.fileUnavailable");
 
     // Protected location -> node answers path_denied -> detail.fileDenied.
-    const denied = await h.openViaLink(key, "~/.ssh/id_rsa");
+    const denied = await h.openViaLink(key, "~/.ssh/id_rsa.pub");
     expect(denied.panel?.file).toBeNull();
     expect(denied.panel?.error).toBe("detail.fileDenied");
 
@@ -314,7 +325,7 @@ describe("live file links and read errors over MockHub", () => {
     expect(searches()).toHaveLength(2);
     expect(searches()[1]?.params).toMatchObject({ query: "docs/guide.md", limit: 200 });
 
-    // Non-reply links (document link with base, tool-row path with allowSuffix=false, ./ start) never call fs/search.
+    // Non-reply links (document link with base, tool-row path, ./ start) never call fs/search.
     const docLink = await h.openViaLink(key, "event/domain/x.ts", `${HARBOR}/docs`);
     expect(docLink.panel?.file?.saveError).toBe("detail.fileNotFound");
     const toolLink = await h.openViaLink(key, "event/domain/x.ts", undefined, false);
@@ -351,5 +362,142 @@ describe("live file links and read errors over MockHub", () => {
     const searchFailed = await h.openViaLink(key, "event/domain/x.ts");
     expect(searchFailed.panel?.file).toBeNull();
     expect(searchFailed.panel?.error).toBe("detail.fileNotFound");
+  });
+
+  test("a folder link opens the session's tree down to it, or a tree of its own outside the session folder", async () => {
+    const h = await setup(false);
+    const key = scoped(HUB_ID, MAIN_SESSION);
+    const seed = (path: string, kind: "file" | "dir" = "file") => {
+      const base = h.first.wire.hub.state.fs.get(`${HARBOR}/README.md`)!;
+      h.first.wire.hub.state.fs.set(path, { ...base, path, kind, content: "x" });
+    };
+    const listed = () => h.first.wire.requests.filter((r) => r.method === "_cove/fs/list").map((r) => (r.params as { path: string }).path);
+    const watched = () => [...h.first.wire.hub.state.fsWatches.values()].map((w) => w.path).sort();
+    for (const dir of [`${HARBOR}/src/db`, "/home/dev/shots", "/home/dev/shots/dark"]) seed(dir, "dir");
+    for (const file of [`${HARBOR}/src/db/orders.ts`, "/home/dev/shots/a.md", "/home/dev/shots/dark/b.md"]) seed(file);
+
+    // Inside: the session's tree, opened down to it, the cursor on it, “Show Only Changed Files” off.
+    const root = await h.openViaLink(key, `${HARBOR}/`);
+    expect(listed()).toEqual([HARBOR]);
+    expect(root.panel).toMatchObject({ folder: null, cursor: null, expanded: [], error: null });
+    setPanel(key, { only: true });
+    const inside = await h.openViaLink(key, "src/db/");
+    // Once each: the folder itself first, then the one above it that the tree did not have yet.
+    expect(listed().slice(1)).toEqual([`${HARBOR}/src/db`, `${HARBOR}/src`]);
+    expect(inside.panel).toMatchObject({ folder: null, only: false, cursor: `${HARBOR}/src/db`, reveal: `${HARBOR}/src/db`, expanded: [`${HARBOR}/src`, `${HARBOR}/src/db`], error: null });
+    expect(watched()).toEqual([HARBOR, `${HARBOR}/src`, `${HARBOR}/src/db`]);
+
+    // Outside: its own tree; the session's folders are left alone and no parent is listed.
+    const before = listed().length;
+    const outside = await h.openViaLink(key, "~/shots/");
+    expect(listed().slice(before)).toEqual(["/home/dev/shots"]);
+    expect(outside.panel?.remote?.folders["/home/dev/shots"]?.map((e) => e.name)).toEqual(["dark", "a.md"]);
+    expect(outside.panel).toMatchObject({ folder: "/home/dev/shots", root: HARBOR, cursor: null, file: null, error: null });
+    expect(watched()).toEqual(["/home/dev/shots"]);
+    expect(listed()).not.toContain("/home/dev");
+
+    // A file from that tree, or a link to one in it, goes back to it; a link to one of the session's goes to the session's.
+    await h.run(h.panels.panel(key)!.open("/home/dev/shots/dark/b.md"));
+    expect(panelOf(key)?.folder).toBe("/home/dev/shots");
+    expect((await h.openViaLink(key, "~/shots/a.md")).panel?.folder).toBe("/home/dev/shots");
+    expect((await h.openViaLink(key, "src/retry.ts")).panel?.folder).toBeNull();
+    expect(watched()).toEqual([HARBOR, `${HARBOR}/src`, `${HARBOR}/src/db`, `${HARBOR}/src/retry.ts`]);
+
+    // Closed and opened again on it, it is read again.
+    setPanel(key, { file: null, folder: "/home/dev/shots" });
+    await h.settleAll();
+    setPanel(key, { open: false });
+    const closed = listed().length;
+    setPanel(key, { open: true });
+    await h.settleAll();
+    expect(listed().slice(closed)).toEqual(["/home/dev/shots"]);
+  });
+
+  test("a folder link opens a closed panel on that folder alone, under the path its device lists it by", async () => {
+    const h = await setup(false);
+    const key = scoped(HUB_ID, MAIN_SESSION);
+    const base = h.first.wire.hub.state.fs.get(`${HARBOR}/README.md`)!;
+    const seed = (path: string, kind: "file" | "dir") => h.first.wire.hub.state.fs.set(path, { ...base, path, kind, content: "x" });
+    seed("/home/dev/shots", "dir");
+    seed("/home/dev/shots/a.md", "file");
+    const lists = () => h.first.wire.requests.filter((r) => r.method === "_cove/fs/list").length;
+    const opened = await h.openViaLink(key, "~/shots/");
+    expect(opened.panel).toMatchObject({ open: true, folder: "/home/dev/shots", root: HARBOR });
+    expect(lists()).toBe(1);
+
+    // The node lists a folder under its real path when the link goes through a symbolic link (macOS's /tmp).
+    const entries = opened.panel!.remote!.folders["/home/dev/shots"]!;
+    const ops = { ...h.panels.panel(key)!.ops, list: async () => entries };
+    expect((await linkedFolder(ops, "/tmp/link")).path).toBe("/home/dev/shots");
+  });
+
+  test("a Markdown link without the separator is tried as a folder once, and folder failures say so", async () => {
+    const h = await setup(false);
+    const key = scoped(HUB_ID, MAIN_SESSION);
+    const ops = () => h.first.wire.methods.filter((m) => /fs\/(read|list|search)$/.test(m)).map((m) => m.slice("_cove/fs/".length));
+    await h.openViaLink(key, "README.md");
+    const since = async (link: string, base?: string) => {
+      const before = ops().length;
+      const { panel, problem } = await h.openViaLink(key, link, base);
+      return { problem, panel, ops: ops().slice(before) };
+    };
+
+    // No file there: missing in every sense, looked up by its ending as before.
+    const missing = await since("docs/nothing");
+    expect(missing.problem).toBe("detail.fileNotFound");
+    expect(missing.ops).toEqual(["read", "list", "search"]);
+    // A name with an extension is never tried as a folder; one in a document neither looked up.
+    expect((await since("docs/nothing.md")).ops).toEqual(["read", "search"]);
+    expect((await since("nothing", `${HARBOR}/docs`)).ops).toEqual(["read", "list"]);
+    // A folder link reads no file and is never looked up.
+    const gone = await since("docs/nothing/");
+    expect(gone.problem).toBe("detail.folderNotFound");
+    expect(gone.ops).toEqual(["list"]);
+    expect((await since("~/.ssh/")).problem).toBe("detail.folderDenied");
+    expect((await since("../outside/")).problem).toBe("detail.folderUnavailable");
+    expect((await since("/home/dev/.ssh")).problem).toBe("detail.fileDenied");
+  });
+
+  test("a folder that can't be opened leaves the panel as it is, closed or open", async () => {
+    const h = await setup(false);
+    const key = scoped(HUB_ID, MAIN_SESSION);
+    const base = h.first.wire.hub.state.fs.get(`${HARBOR}/README.md`)!;
+    h.first.wire.hub.state.fs.set(`${HARBOR}/NOTES`, { ...base, path: `${HARBOR}/NOTES`, content: "a file" });
+    const failing = ["docs/nothing/", "docs/nothing", "~/.ssh/", "/home/dev/.ssh"];
+    for (const link of failing) {
+      expect((await h.openViaLink(key, link)).problem).not.toBeNull();
+      expect(panelOf(key)).toBeUndefined();
+    }
+    await h.openViaLink(key, "README.md");
+    const before = panelOf(key);
+    for (const link of failing) {
+      expect((await h.openViaLink(key, link)).problem).not.toBeNull();
+      expect(panelOf(key)).toEqual(before!);
+    }
+    // Nor does one that is a protected folder and no file.
+    const refuse = (name: string) => async () => {
+      throw new CoveError(name);
+    };
+    const ops = { ...h.panels.panel(key)!.ops, read: refuse("not_found"), list: refuse("path_denied") };
+    const held = () => true;
+    expect(await readLinked(ops, `${HARBOR}/private`, { orFolder: true }, held, held)).toEqual({ kind: "problem", problem: "detail.folderDenied" });
+    // A path that may be either and is a file is read once.
+    const reads = () => h.first.wire.requests.filter((r) => r.method === "_cove/fs/read").length;
+    const count = reads();
+    expect((await h.openViaLink(key, "NOTES")).panel?.file).toMatchObject({ path: `${HARBOR}/NOTES`, text: ["a file"] });
+    expect(reads()).toBe(count + 1);
+  });
+
+  test("a folder that loads late does not replace what was opened after it", async () => {
+    const h = await setup(false);
+    const key = scoped(HUB_ID, MAIN_SESSION);
+    await h.openViaLink(key, "README.md");
+    const opening = h.panels.find(key, { path: `${HARBOR}/src`, line: 0, folder: true });
+    await h.run(h.panels.panel(key)!.open(`${HARBOR}/src/retry.ts`));
+    expect(await h.run(opening)).toBeNull();
+    const hidden = h.panels.find(key, { path: `${HARBOR}/src`, line: 0, folder: true });
+    h.panels.show(null);
+    expect(await h.run(hidden)).toBeNull();
+    expect(panelOf(key)).toMatchObject({ folder: null, file: { path: `${HARBOR}/src/retry.ts` } });
   });
 });

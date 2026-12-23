@@ -1,14 +1,15 @@
 import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
-import { unified } from "unified";
+import { type PluggableList, unified } from "unified";
 
 /*
  * Parsing and rendering with react-markdown use the same plugins (design/foundations.md).
- * The CJK rule lets strong emphasis close next to Chinese punctuation.
+ * The CJK rule lets strong emphasis close next to Chinese punctuation. Only `~~` strikes text through: a single `~`
+ * starts a home path, and two in one line (`~/a.md、~/b.md`) would lose their tildes.
  */
 
-export const REMARK_PLUGINS = [remarkGfm, remarkCjkFriendly];
+export const REMARK_PLUGINS: PluggableList = [[remarkGfm, { singleTilde: false }], remarkCjkFriendly];
 
 const processor = unified().use(remarkParse).use(REMARK_PLUGINS);
 

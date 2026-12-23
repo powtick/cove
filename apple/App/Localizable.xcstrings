@@ -203,6 +203,16 @@
         }
       }
     },
+    "Folder not found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到文件夹"
+          }
+        }
+      }
+    },
     "Couldn't open the file: several files match this path": {
       "localizations": {
         "zh-Hans": {

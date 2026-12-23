@@ -289,6 +289,8 @@ export function dispatchExtendedOp(
       const dir = String(params.path);
       if (isSecretPath(dir)) throw new MockError("path_denied", "secret path is denied");
       const prefix = dir.endsWith("/") ? dir : `${dir}/`;
+      const known = [...state.workspaces.values(), ...[...state.sessions.values()].map((s) => s.worktree)].some((place) => place?.path === dir);
+      if (!known && state.fs.get(dir)?.kind !== "dir" && ![...state.fs.keys()].some((path) => path.startsWith(prefix))) throw new MockError("not_found", "directory not found");
       const onlyChanged = params.only_changed === true;
       const items = [...state.fs.values()]
         .filter((e) => e.path.startsWith(prefix) && !e.path.slice(prefix.length).includes("/"))

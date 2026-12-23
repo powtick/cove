@@ -1,13 +1,16 @@
 import Foundation
 
-/// Which words in a reply or a document name a file on the session's device, and which file, line and heading they
-/// name (design/files.md §6). The same rules as `design/fixtures/file-links.js`, tested against `file-links.json`.
+/// Which words in a reply or a document name a file or a folder on the session's device, and which one, which line and
+/// which heading they name (design/files.md §6). The same rules as `design/fixtures/file-links.js`, tested against
+/// `file-links.json`.
 public enum FileLinks {
-    /// What a link names: a path on the session's device ("" for a heading in the document itself), a line, a heading.
+    /// What a link names: a path on the session's device ("" for a heading in the document itself) with a line and a
+    /// heading, or a folder.
     public struct Target: Hashable, Sendable {
         public let path: String
         public let line: Int
         public let anchor: String?
+        public var folder = false
     }
 
     /// One candidate returned by `fs/search` for fallback suffix matching.
@@ -29,7 +32,7 @@ public enum FileLinks {
     }
 
     /// Names that are files without an extension (when given with a folder or path start).
-    private static let named: Set<String> = [
+    static let named: Set<String> = [
         "Dockerfile", "Containerfile", "Makefile", "GNUmakefile", "Justfile", "Gemfile", "Rakefile", "Podfile",
         "Brewfile", "Procfile", "Vagrantfile", "LICENSE", "README", "CHANGELOG",
     ]
@@ -40,17 +43,29 @@ public enum FileLinks {
     private static let posixBadChars = CharacterSet(charactersIn: "\0\\|&;<>$`\"*?{}=\n\t")
     private static let windowsBadChars = CharacterSet(charactersIn: "\0|&;<>$`\"*?{}=\n\t")
 
-    private static func isSegment(_ segment: Substring) -> Bool {
-        guard !segment.isEmpty, !segment.allSatisfy({ $0 == "." }) else { return false }
-        return segment.unicodeScalars.allSatisfy { scalar in
-            CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar)
-                || CharacterSet.nonBaseCharacters.contains(scalar) || "_@.+-(),'~[]".unicodeScalars.contains(scalar)
-                || scalar.properties.numericType != nil
-        }
+    /// Letters and digits of any script.
+    static func isWord(_ scalar: Unicode.Scalar) -> Bool {
+        CharacterSet.letters.contains(scalar) || CharacterSet.decimalDigits.contains(scalar)
+            || CharacterSet.nonBaseCharacters.contains(scalar) || scalar.properties.numericType != nil
     }
 
-    private static func lineSplit(_ value: String) -> (rest: String, line: Int) {
-        guard let match = value.firstMatch(of: linePattern) else { return (value, 0) }
+    private static func isSegment(_ segment: Substring) -> Bool {
+        guard !segment.isEmpty, !segment.allSatisfy({ $0 == "." }) else { return false }
+        return segment.unicodeScalars.allSatisfy { isWord($0) || "_@.+-(),'~[]".unicodeScalars.contains($0) }
+    }
+
+    /// The path ends in the platform's separator.
+    static func endsInSeparator(_ path: String, windows: Bool) -> Bool {
+        path.hasSuffix("/") || (windows && path.hasSuffix("\\"))
+    }
+
+    static func splitPath(_ path: Substring, windows: Bool) -> [Substring] {
+        path.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "/" || (windows && $0 == "\\") })
+    }
+
+    static func lineSplit(_ value: String) -> (rest: String, line: Int) {
+        guard let last = value.utf8.last, (0x30...0x39).contains(last), let match = value.firstMatch(of: linePattern)
+        else { return (value, 0) }
         let number = Int(match.1 ?? match.2 ?? "") ?? 0
         return (String(value[..<match.range.lowerBound]), number)
     }
@@ -84,33 +99,49 @@ public enum FileLinks {
         return ("", false)
     }
 
-    private static func codeStartFor(_ path: String, windows: Bool) -> (start: String, abs: Bool) {
+    static func codeStartFor(_ path: String, windows: Bool) -> (start: String, abs: Bool) {
         if windows { return windowsCodeStart(path) }
         let start = ["~/", "../", "./", "/"].first(where: { path.hasPrefix($0) }) ?? ""
         return (start, start == "/")
     }
 
-    /// An inline code span as a file link (`src/chart.py:34`, `./README.md`, `~/notes/周报 2026.md`), or nil for a bare
-    /// name or other code.
+    /// Words with spaces between them that are not one name: more than the last has an extension.
+    private static func validSpaces(folders: ArraySlice<Substring>, words: [Substring]) -> Bool {
+        let named = { (word: Substring) in !FileKind.extensionOf(String(word)).isEmpty }
+        return !words.dropLast().contains(where: named)
+            && !folders.contains { folder in
+                let words = folder.split(separator: " ", omittingEmptySubsequences: false)
+                return words.count > 1 && words.contains(where: named)
+            }
+    }
+
+    /// A command and what it works on (`cd docs/architecture/`, `/review src/a.ts`): a space in the first name after
+    /// no start or the root.
+    static func isCommand(_ start: String, _ parts: [Substring]) -> Bool {
+        (start.isEmpty || start == "/") && parts.first?.contains(" ") == true
+    }
+
+    /// The longest path a link takes from text.
+    static let maxPath = 1024
+
+    /// An inline code span as a link to a file (`src/chart.py:34`, `./README.md`, `~/notes/周报 2026.md`) or, ending in
+    /// the separator, a folder (`docs/architecture/`), or nil for a bare name, a start alone (`/`, `~/`) or other code.
     public static func codePath(_ text: String, platform: Device.Platform = .linux) -> String? {
         let windows = DevicePath.isWindows(platform)
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let checked = windows && value.hasPrefix(#"\\?\"#) ? String(value.dropFirst(4)) : value
         let bad = windows ? windowsBadChars : posixBadChars
-        guard !value.isEmpty, value.count <= 1024, !checked.contains("://"),
+        guard !value.isEmpty, value.count <= maxPath, !checked.contains("://"),
             checked.rangeOfCharacter(from: bad) == nil
         else { return nil }
-        let path = lineSplit(value).rest
-        guard !path.isEmpty, !(windows ? (path.hasSuffix("/") || path.hasSuffix("\\")) : path.hasSuffix("/")) else {
-            return nil
-        }
+        let written = lineSplit(value).rest
+        let folder = endsInSeparator(written, windows: windows)
+        if folder, written != value { return nil }
+        let path = folder ? String(written.dropLast()) : written
+        guard !path.isEmpty else { return nil }
         let (start, abs) = codeStartFor(path, windows: windows)
         if windows, start.isEmpty, path.hasPrefix("\\") || path.hasPrefix("/") { return nil }
-        let rest = path.dropFirst(start.count)
-        let parts =
-            windows
-            ? rest.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\\" || $0 == "/" })
-            : rest.split(separator: "/", omittingEmptySubsequences: false)
+        let parts = splitPath(path.dropFirst(start.count), windows: windows)
         let last = parts.last ?? ""
         let folders = parts.dropLast()
         guard !start.isEmpty || !folders.isEmpty else { return nil }
@@ -119,19 +150,9 @@ public enum FileLinks {
             guard part.split(separator: " ", omittingEmptySubsequences: false).allSatisfy(isSegment) else { return nil }
         }
         let words = last.split(separator: " ", omittingEmptySubsequences: false)
-        guard words.allSatisfy(isSegment) else { return nil }
-        if path.contains(" ") {
-            if words.dropLast().contains(where: { !FileKind.extensionOf(String($0)).isEmpty }) { return nil }
-            for folder in folders {
-                let folderWords = folder.split(separator: " ", omittingEmptySubsequences: false)
-                if folderWords.count > 1, folderWords.contains(where: { !FileKind.extensionOf(String($0)).isEmpty }) {
-                    return nil
-                }
-            }
-        }
-        let ext = FileKind.extensionOf(String(last))
-        if ext.isEmpty && !named.contains(String(last)) { return nil }
-        return value
+        guard words.allSatisfy(isSegment), validSpaces(folders: folders, words: words) else { return nil }
+        if folder { return isCommand(start, parts) || !validSpaces(folders: parts[...], words: []) ? nil : value }
+        return FileKind.extensionOf(String(last)).isEmpty && !named.contains(String(last)) ? nil : value
     }
 
     private static func safe(_ value: String, windows: Bool) -> Bool {
@@ -147,8 +168,8 @@ public enum FileLinks {
             || path.range(of: #"^[A-Za-z]:$"#, options: .regularExpression) != nil
     }
 
-    /// A Markdown link destination as a file link, or nil for web addresses, mail, other schemes and another host's
-    /// `file://`. Percent escapes are decoded; a `file:///` URL keeps its `#L34` or heading.
+    /// A Markdown link destination as a link to a file or a folder, or nil for web addresses, mail, other schemes,
+    /// another host's `file://` and the device's root or the home alone. Percent escapes are decoded; a `file:///` URL keeps its `#L34` or heading.
     public static func hrefPath(_ href: String, platform: Device.Platform = .linux) -> String? {
         let windows = DevicePath.isWindows(platform)
         guard !href.isEmpty, href.count <= 4096 else { return nil }
@@ -162,18 +183,14 @@ public enum FileLinks {
             if !windows { return path + fragment }
             guard path.range(of: #"^/[A-Za-z]:[\\/]"#, options: .regularExpression) != nil else { return nil }
             let winPath = String(path.dropFirst()).replacingOccurrences(of: "/", with: "\\")
-            guard winPath.range(of: #"^[A-Za-z]:\\$"#, options: .regularExpression) == nil, !winPath.hasSuffix("\\")
-            else { return nil }
-            return winPath + fragment
+            return isWindowsRootOnly(winPath) ? nil : winPath + fragment
         }
         guard !href.hasPrefix("//"), !href.hasPrefix("?"), let value = href.removingPercentEncoding,
             safe(value, windows: windows)
         else { return nil }
         if value.hasPrefix("#") { return value.count > 1 ? value : nil }
         let path = String(value.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
-        guard !path.isEmpty, !(windows ? (path.hasSuffix("/") || path.hasSuffix("\\")) : path.hasSuffix("/")) else {
-            return nil
-        }
+        guard !path.isEmpty, !["/", "~", "~/"].contains(path), !(windows && path == #"~\"#) else { return nil }
         if windows {
             if isWindowsRootOnly(path) || path.hasPrefix("//") { return nil }
             if (path.hasPrefix("/") || path.hasPrefix("\\")) && !DevicePath.isAbsolute(path, platform: .windows) {
@@ -205,15 +222,36 @@ public enum FileLinks {
         return parts.map(String.init)
     }
 
-    /// The file a link names, its line and heading. A relative link starts at `base` (the document's folder) or else
-    /// at the session folder `root`, and may use `..` only while it stays inside it; `~/` (and `~\` on Windows) starts
-    /// at the home.
+    /// The link names a folder by how it is written: it ends in the separator, or in `.` or `..`.
+    static func isFolderLink(_ link: String, platform: Device.Platform = .linux) -> Bool {
+        let raw = lineSplit(link).rest.prefix { $0 != "#" }
+        let last = splitPath(raw, windows: DevicePath.isWindows(platform)).last
+        return !raw.isEmpty && (last == "" || last == "." || last == "..")
+    }
+
+    /// A Markdown link to `path` that can't be read as a file may name a folder: its name has no extension.
+    public static func mayBeFolder(_ path: String, platform: Device.Platform = .linux) -> Bool {
+        let name = DevicePath.basename(path, platform: platform)
+        return !name.isEmpty && FileKind.extensionOf(name).isEmpty && !named.contains(name)
+    }
+
+    /// What a link names: a file, its line and heading, or a folder (``isFolderLink(_:platform:)``). A relative link
+    /// starts at `base` (the document's folder) or else at the session folder `root`, and may use `..` only while it
+    /// stays inside it; `~/` (and `~\` on Windows) starts at the home.
     public static func linkedFile(
         _ link: String,
         root: String?,
         home: String?,
         base: String? = nil,
         platform: Device.Platform = .linux
+    ) -> Target? {
+        let target = linkedPath(link, root: root, home: home, base: base, platform: platform)
+        guard let target, isFolderLink(link, platform: platform) else { return target }
+        return Target(path: target.path, line: 0, anchor: nil, folder: true)
+    }
+
+    private static func linkedPath(
+        _ link: String, root: String?, home: String?, base: String?, platform: Device.Platform
     ) -> Target? {
         let windows = DevicePath.isWindows(platform)
         guard !link.isEmpty, windows || !link.contains("\\"), !link.contains("\0") else { return nil }
@@ -255,9 +293,10 @@ public enum FileLinks {
                 DevicePath.isAbsolute($0, platform: platform) && DevicePath.isWithin(from, root: $0, platform: platform)
                     ? $0 : from
             } ?? from
+        // Only a folder can be the limit itself.
         guard let path = DevicePath.resolveRelative(from, raw, platform: platform, strict: true),
             DevicePath.isWithin(path, root: limit, platform: platform),
-            !DevicePath.samePath(path, limit, platform: platform)
+            isFolderLink(link, platform: platform) || !DevicePath.samePath(path, limit, platform: platform)
         else { return nil }
         return Target(path: path, line: line, anchor: anchor)
     }
