@@ -38,7 +38,7 @@ import { RequestLedger } from "./requests/ledger.js";
 import type { ResourceSampler } from "./resources/sampler.js";
 import { IdentityStore, MissingNodeIdentity, type NodeIdentity } from "./storage/identity.js";
 import type { NodePaths } from "./storage/paths.js";
-import { exitReason, type ReattachedTerminal, type SessionTerminals, type TerminalSessionCallbacks } from "./terminal/sessions.js";
+import { exitReason, type ReattachedTerminal, type SessionTerminals, sessionExit, type TerminalSessionCallbacks } from "./terminal/sessions.js";
 import { diagnoseAndReportTerminalHost, recheckOnFirstInventory } from "./terminal-check.js";
 import type { TerminalHost, TerminalHostCheck } from "./terminal-hosts/host.js";
 import type { ReleaseArch, ReleasePlatform } from "./update/machine.js";
@@ -210,7 +210,7 @@ export function createTerminalCallbacks(refs: LateRefs, host: TerminalHost): Ter
         // Clean up temporary launch files before reporting `exited` so an immediate
         // `session/resume` (service switch / rollback) never races with old cleanup.
         if (refs.launcher) await refs.launcher.onSessionEnded(session, info.run);
-        if (refs.bridge) await refs.bridge.closeSession(session, reason);
+        if (refs.bridge) await refs.bridge.closeSession(session, reason, sessionExit(info));
       })();
       runDetached("session_exited", handled);
       return handled.catch(() => undefined);
@@ -228,6 +228,7 @@ export function buildLauncher(deps: {
   readonly refs: LateRefs;
   readonly options: NodeRuntimeOptions;
   readonly catalog: Readonly<Record<string, AgentDescriptor>>;
+  readonly onEndedAtStart: TerminalSessionCallbacks["onExited"];
   readonly log: Logger;
 }): NodeLauncher {
   return new NodeLauncher({
@@ -248,6 +249,7 @@ export function buildLauncher(deps: {
     ...(deps.options.settingsMerger === undefined ? {} : { settingsMerger: deps.options.settingsMerger }),
     ...(deps.options.selfCommand === undefined ? {} : { selfCommand: deps.options.selfCommand }),
     platform: deps.options.platform ?? process.platform,
+    ...(deps.onEndedAtStart && { onEndedAtStart: deps.onEndedAtStart }),
     onLaunched: (session, id, subdir) => {
       const { bridge, worktrees } = deps.refs;
       const tree = worktrees?.findWorktree(id);

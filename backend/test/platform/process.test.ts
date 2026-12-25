@@ -99,6 +99,7 @@ test("prepares a Windows terminal launch: resolves the program and replaces the 
   const env = { Path: dir, ComSpec: "C:\\Windows\\System32\\cmd.exe", PATHEXT: ".exe" };
   expect(resolveLaunchProgram("claude", ["--resume", "abc"], env, "win32")).toEqual({ program: join(dir, "claude.exe"), args: ["--resume", "abc"] });
   expect(resolveLaunchProgram("/bin/sh", ["-l"], env, "win32")).toEqual({ program: "C:\\Windows\\System32\\cmd.exe", args: [] });
+  expect(resolveLaunchProgram("/bin/sh", ["-l", "-c", "npm test"], env, "win32").args).toEqual(["/d", "/s", "/c", "npm test"]);
   expect(resolveLaunchProgram("missing-tool", ["x"], env, "win32")).toEqual({ program: "missing-tool", args: ["x"] });
   expect(resolveLaunchProgram("/bin/sh", ["-l"], { PATH: "/bin" }, "linux")).toEqual({ program: "/bin/sh", args: ["-l"] });
 });

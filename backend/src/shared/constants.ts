@@ -117,8 +117,8 @@ export const AGENT_VERSION_TIMEOUT_MS = 10 * SECOND_MS;
 export const AGENT_VERSION_MAX_BYTES = MIB;
 /** How long a package manager may take to name its global directory. */
 export const AGENT_PREFIX_TIMEOUT_MS = 10 * SECOND_MS;
-/** What a device report keeps of a failed install or update: at most this many lines and characters from the end. */
-export const AGENT_SETUP_TAIL_LINES = 40;
+/** How many of its last lines are read from a finished terminal. */
+export const TERMINAL_TAIL_LINES = 40;
 export const AGENT_SETUP_TAIL_CHARS = 4000;
 
 /** Reserve pool capacity for session records and the outbox even if a user path never responds. */

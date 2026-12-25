@@ -1,4 +1,4 @@
-import { AGENT_SETUP_TAIL_LINES } from "../../shared/constants.js";
+import { TERMINAL_TAIL_LINES } from "../../shared/constants.js";
 import { errorCodeForLog, type Logger } from "../../shared/log.js";
 import { TERMINAL_SESSION_LABEL, type TerminalHost, type TerminalRecord } from "../terminal-hosts/host.js";
 import type { TerminalBindings } from "./bindings.js";
@@ -52,8 +52,8 @@ export class TerminalCleanup {
   }
 
   /**
-   * How a program ended that no stream saw to its end, and for a setup the last lines on its terminal, which its report
-   * needs. The host knows both until the terminal is removed.
+   * How a program ended that no stream saw to its end, and for a setup or a command the last lines on its terminal, which
+   * its report needs. The host knows both until the terminal is removed.
    */
   async left(record: TerminalSessionRecord, listed?: TerminalRecord): Promise<TerminalExit> {
     const { terminal, session } = record;
@@ -61,9 +61,9 @@ export class TerminalCleanup {
     try {
       const current = listed ?? (await this.#current(terminal));
       if (!isFinished(record, current)) return ended;
-      ended = exitInfo(current);
-      if (record.setup === undefined) return ended;
-      const lines = (await this.host.read(terminal, AGENT_SETUP_TAIL_LINES)).trimEnd().split(/\r?\n/);
+      ended = { ...exitInfo(current), ...(record.command && { command: true }) };
+      if (record.setup === undefined && !record.command) return ended;
+      const lines = (await this.host.read(terminal, TERMINAL_TAIL_LINES)).trimEnd().split(/\r?\n/);
       return { ...ended, tail: (count) => lines.slice(-count) };
     } catch (error) {
       this.log.warn("terminal_read_failed", { terminal, session, code: errorCodeForLog(error, "terminal_read_failed") });

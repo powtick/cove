@@ -9,7 +9,7 @@ import claudeCode from "@agent-bridge/adapter-claude-code";
 import codex from "@agent-bridge/adapter-codex";
 import shell from "@agent-bridge/adapter-shell";
 import { ClientEngine, type ClientOutput } from "@agent-bridge/client";
-import type { HostInfo, JsonObject, JsonValue } from "@agent-bridge/protocol";
+import { type HostInfo, type JsonObject, type JsonValue, utf8Encode } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { NodeRuntime } from "../../src/node/runtime.js";
@@ -38,6 +38,7 @@ afterEach(() => {
 class FakePty implements FakeProgram {
   readonly pid: number;
   readonly #exitListeners = new Set<(exit: FakeProgramExit) => void>();
+  #onData: ((bytes: Uint8Array) => void) | undefined;
   #exited = false;
 
   constructor(pid: number) {
@@ -62,8 +63,15 @@ class FakePty implements FakeProgram {
     this.exit(0);
   }
 
-  onData(): () => void {
-    return () => undefined;
+  emit(text: string): void {
+    this.#onData?.(utf8Encode(text));
+  }
+
+  onData(listener: (bytes: Uint8Array) => void): () => void {
+    this.#onData = listener;
+    return () => {
+      this.#onData = undefined;
+    };
   }
 
   onExit(listener: (exit: FakeProgramExit) => void): () => void {
@@ -84,6 +92,7 @@ const LifecycleCapSchema = z.object({
       id: z.string(),
       version: z.string().optional(),
       external_auth: z.boolean().optional(),
+      command: z.boolean().optional(),
       unavailable: z.object({ reasons: z.array(z.string()) }).optional(),
     }),
   ),
@@ -175,7 +184,11 @@ const STATIC_STATS: SystemStatsReader = {
 
 const COVE_EXT_KEY = "_cove";
 
-async function createHarness(options: { readonly runner: CommandRunner; readonly launchParams?: (launchId: string | undefined) => Record<string, unknown> }) {
+async function createHarness(options: {
+  readonly runner: CommandRunner;
+  readonly onSpawn?: (program: FakePty) => void;
+  readonly launchParams?: (launchId: string | undefined) => Record<string, unknown>;
+}) {
   const clock = new FakeClock();
   const scheduler = new FakeScheduler(clock);
   const homeDir = makeTempDir();
@@ -198,6 +211,7 @@ async function createHarness(options: { readonly runner: CommandRunner; readonly
       spawnedReqs.push(request);
       const pty = new FakePty(8000 + spawnedReqs.length);
       if (request.session !== undefined) ptys.set(request.session, pty);
+      if (options.onSpawn) queueMicrotask(() => options.onSpawn?.(pty));
       return pty;
     },
   });
@@ -287,7 +301,12 @@ async function createHarness(options: { readonly runner: CommandRunner; readonly
     await runtime.stop({ detachTerminals: false });
   };
 
-  return { runtime, paths, bridgeClient, spawnedReqs, ptys, callSetup, cleanup };
+  /** The launch files are removed first, on the real disk, so microtasks alone do not reach the exit. */
+  const exited = async (session: string) => {
+    while (runtime.bridge.engine.session(session)?.state.presence !== "exited") await new Promise<void>((resolve) => setImmediate(resolve));
+  };
+
+  return { runtime, paths, bridgeClient, spawnedReqs, ptys, callSetup, cleanup, exited };
 }
 
 describe("node P10 (updateCapabilities -> hosts/changed) and P11 (external_auth)", () => {
@@ -448,6 +467,48 @@ describe("node P10 (updateCapabilities -> hosts/changed) and P11 (external_auth)
       const afterAgyP = harness.bridgeClient.waitForHostChange((h) => readLifecycleAgents(h.capabilities).some((a) => a.id === "agy" && a.unavailable?.reasons.includes("not_installed")));
       await harness.runtime.agents.probeNow();
       await afterAgyP;
+    } finally {
+      await harness.cleanup();
+    }
+  });
+});
+
+describe("a shell session that runs one command", () => {
+  const runner: CommandRunner = { exec: async () => ({ exitCode: 127, stdout: "", stderr: "", notFound: true }) };
+  const create = async (harness: Awaited<ReturnType<typeof createHarness>>, command: string) => {
+    const created = await harness.bridgeClient.call("session/create", { agent: "shell", idempotency_key: command, config: { command } });
+    return z.object({ session: z.object({ id: z.string() }) }).parse(created.result).session.id;
+  };
+
+  test("ends with the command and keeps its exit code and last line", async () => {
+    const harness = await createHarness({ runner });
+    try {
+      expect(readLifecycleAgents(harness.bridgeClient.initializedCapabilities).filter((agent) => agent.command)).toEqual([{ id: "shell", command: true }]);
+      const session = await create(harness, "npm test");
+      expect(harness.spawnedReqs.at(-1)?.args).toEqual(["-l", "-c", "npm test"]);
+      const program = harness.ptys.get(session);
+      program?.emit("running\r\n2 tests failed\r\n\r\n");
+      const exited = harness.exited(session);
+      program?.exit(3);
+      await exited;
+      expect(harness.runtime.bridge.engine.session(session)).toMatchObject({ state: { presence: "exited" }, exit: { code: 3, last_line: "2 tests failed" } });
+    } finally {
+      await harness.cleanup();
+    }
+  });
+
+  test("is not a failed launch when the command is over before the node attached", async () => {
+    const harness = await createHarness({
+      runner,
+      onSpawn: (program) => {
+        program.emit("hi\r\n");
+        program.exit(0);
+      },
+    });
+    try {
+      const session = await create(harness, "echo hi");
+      await harness.exited(session);
+      expect(harness.runtime.bridge.engine.session(session)).toMatchObject({ state: { presence: "exited" }, exit: { code: 0, last_line: "hi" } });
     } finally {
       await harness.cleanup();
     }
