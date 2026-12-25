@@ -8,6 +8,8 @@ public enum StoreReadResult: Codable, Hashable, Sendable {
     case raw(StoreReadResult.Raw)
     case events(StoreReadResult.Events)
     case term(StoreReadResult.Term)
+    /// The newest turns asked for, whole; fewer than the `limit` when more would not fit a frame,
+    /// with `has_more_before` for the rest.
     case turns(TurnPage)
     case summaries(SummaryPage)
     /// A `kind` this version does not know, kept verbatim.

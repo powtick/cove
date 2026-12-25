@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decoderName, recordObject, resolveProfile } from "@agent-bridge/adapter";
+import { decoderName, recordObject, resolveProfile, runDecoder } from "@agent-bridge/adapter";
 import { blankSession, decodeSnapshot, World } from "@agent-bridge/conformance";
 import { base64Encode, type JsonObject, type RawRecord, RawRecordSchema, rawRecordText, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
@@ -330,6 +330,98 @@ describe("hooks first, the record after", () => {
     const snapshot = decode(raw("edit-resend"));
     const texts = snapshot.items.flatMap((i) => (i.body.type === "user_message" ? [(i.body as { text: string }).text] : []));
     expect(texts).toEqual(["Reply with exactly: first", "Reply with exactly: edited"]);
+  });
+});
+
+describe("a prompt Claude Code delivers itself", () => {
+  const before = raw("prompt-and-answer");
+  const lines = before.filter((r) => r.channel === "transcript" && typeof recordObject(r).uuid === "string");
+  const file = lines.at(-1)!.file!;
+  const parent = String(recordObject(lines.at(-1)!).uuid);
+  const start = Date.parse(before.at(-1)!.observed_at!) + 3_600_000;
+  /** Records an hour after the recorded turn: hooks, and record lines that each hang under the one before. */
+  function after(steps: readonly { hook?: string; ms: number; data: JsonObject }[]): RawRecord[] {
+    let last = parent;
+    return steps.map(({ hook, ms, data }, index) => {
+      const observed_at = new Date(start + ms).toISOString();
+      const seq = before.at(-1)!.seq + 1 + index;
+      if (hook) return { seq, channel: "hook", label: hook, observed_at, data: { text: JSON.stringify({ hook_event_name: hook, ...data }) } };
+      const line = { parentUuid: last, isSidechain: false, timestamp: observed_at, ...data };
+      last = String(data.uuid);
+      return { seq, channel: "transcript", observed_at, file, data: { text: JSON.stringify(line) } };
+    });
+  }
+  const answer = (uuid: string, text: string) => ({ type: "assistant", uuid, message: { id: `msg-${uuid}`, role: "assistant", content: [{ type: "text", text }], stop_reason: "end_turn" } });
+  const prompt = "Check the nightly build and report.";
+  const delivered = (fields: JsonObject) =>
+    after([
+      { hook: "UserPromptSubmit", ms: 0, data: { prompt_id: "due", prompt } },
+      { ms: 10, data: { type: "system", subtype: "scheduled_task_fire", uuid: "fire", taskKind: "loop", content: "Claude resuming /loop wakeup" } },
+      { ms: 40, data: { type: "user", uuid: "due-line", promptId: "due", isMeta: true, message: { role: "user", content: prompt }, ...fields } },
+      { ms: 6_000, data: answer("due-answer", "The build is green.") },
+      { hook: "Stop", ms: 6_100, data: { prompt_id: "due" } },
+      { ms: 6_200, data: { type: "system", subtype: "turn_duration", uuid: "due-end", durationMs: 6_000 } },
+      { hook: "UserPromptSubmit", ms: 60_000, data: { prompt_id: "next", prompt: "Thanks" } },
+      { ms: 60_040, data: { type: "user", uuid: "next-line", promptId: "next", promptSource: "typed", origin: { kind: "human" }, message: { role: "user", content: "Thanks" } } },
+      { ms: 62_000, data: answer("next-answer", "Any time.") },
+    ]);
+  const texts = (records: readonly RawRecord[]) => {
+    const { turns, items } = decode([...before, ...records]);
+    return turns.slice(1).map((turn) => [turn.id, turn.initiator.kind, ...items.filter((i) => i.turn === turn.id && !i.hidden).map((i) => i.fallback)]);
+  };
+  const rewinds = (records: readonly RawRecord[]) => {
+    const found: unknown[] = [];
+    runDecoder(terminalDecoder(), [...before, ...records], (output) => void (output.rewind && found.push(output.rewind)), { drain: true });
+    return found;
+  };
+
+  test("a scheduled prompt starts its own turn, woken by the schedule, and keeps its answer", () => {
+    const records = delivered({ promptSource: "system", scheduledTaskId: "5f0c2a1b" });
+    expect(texts(records)).toEqual([
+      ["due", "system", prompt, "The build is green."],
+      ["next", "user", "Thanks", "Any time."],
+    ]);
+    const { turns, items } = decode([...before, ...records]);
+    expect(turns[1]).toMatchObject({ wake: { kind: "schedule", event: "due-line" }, status: "completed" });
+    expect(items.find((i) => i.id === "due-line")).toMatchObject({ actor: { kind: "system" }, body: { type: "background_event", kind: "schedule", text: prompt } });
+    expect(rewinds(records)).toEqual([]);
+  });
+
+  test("a scheduled prompt recorded after its hook was shown alone keeps its answer too", () => {
+    const records = delivered({ promptSource: "system", scheduledTaskId: "5f0c2a1b" });
+    const late = records.map((r, i) => (i === 1 || i === 2 ? { ...r, observed_at: new Date(start + RECORD_WAIT_MS + 500).toISOString() } : r));
+    expect(texts(late)).toEqual([
+      ["due", "system", prompt, "The build is green."],
+      ["next", "user", "Thanks", "Any time."],
+    ]);
+    const { turns, items } = decode([...before, ...late]);
+    expect(turns[1]!.wake).toEqual({ kind: "schedule", event: "prompt-due" });
+    expect(items.find((i) => i.id === "prompt-due")).toMatchObject({ actor: { kind: "system" }, body: { type: "background_event", kind: "schedule", text: prompt } });
+    expect(rewinds(late)).toEqual([]);
+  });
+
+  test("another prompt from the system starts its own turn, its text hidden", () => {
+    const records = delivered({ promptSource: "system", origin: { kind: "peer" } });
+    expect(decode([...before, ...records]).items.find((i) => i.id === "due-line")).toMatchObject({ hidden: true, body: { type: "user_message", origin: "system", text: prompt } });
+    expect(texts(records)).toEqual([
+      ["due", "system", "The build is green."],
+      ["next", "user", "Thanks", "Any time."],
+    ]);
+    expect(rewinds(records)).toEqual([]);
+  });
+
+  test("a scheduled prompt gives an imported session no title", () => {
+    const line = (data: JsonObject) => JSON.stringify({ type: "user", sessionId: "s", timestamp: "2026-01-01T00:00:00.000Z", ...data });
+    const due = line({ isMeta: true, promptSource: "system", scheduledTaskId: "5f0c2a1b", message: { role: "user", content: prompt } });
+    const typed = line({ message: { role: "user", content: "Thanks" } });
+    expect(history.summarize(utf8Encode(`${due}\n${typed}\n`), utf8Encode(""))?.title).toBe("Thanks");
+  });
+
+  test("a turn the record never showed is no sign of a rewind", () => {
+    // A context line that names no source: its answer stays with the turn above it, and nothing is taken off the timeline.
+    const records = delivered({});
+    expect(rewinds(records)).toEqual([]);
+    expect(texts(records).map(([id]) => id)).toEqual(["due", "next"]);
   });
 });
 

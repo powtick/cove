@@ -53,6 +53,8 @@ export const LINE_TYPES: Readonly<Record<string, Handling>> = {
 /** Subtypes of `system` lines. */
 export const SYSTEM_SUBTYPES: Readonly<Record<string, Handling>> = {
   agents_killed: "ignored",
+  // The prompt it announces follows as a `user` line.
+  scheduled_task_fire: "ignored",
   turn_duration: "state",
   compact_boundary: "timeline",
   local_command: "timeline",
@@ -167,9 +169,10 @@ function commandOf(text: string): { name: string; args: string } | undefined {
   return { name: name.replace(/^\//, "").trim(), args: (tagged(text, "command-args") ?? "").trim() };
 }
 
-/** Classifies a `user` line. */
+/** Classifies a `user` line. A meta line is context, unless it names where a prompt came from: one the agent delivered itself (a schedule that came due, for example). */
 export function userLine(line: JsonObject): UserLine {
-  if (line.isMeta === true || line.isCompactSummary === true || line.isVisibleInTranscriptOnly === true) return { kind: "context" };
+  const context = line.isMeta === true && str(line.promptSource) === undefined;
+  if (context || line.isCompactSummary === true || line.isVisibleInTranscriptOnly === true) return { kind: "context" };
   const parsed = messageContent(obj(line.message)?.content);
   return parsed.kind === "prompt" && parsed.images.length === 0 ? stringLine(parsed.text) : parsed;
 }

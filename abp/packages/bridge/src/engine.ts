@@ -2468,12 +2468,16 @@ export class BridgeEngine {
         return this.#redecode(s);
       }
       case "redecode_raw":
-      case "rebuild":
+      case "rebuild": {
         this.#error("store_failed", `rebuilding ${session}: ${reason}`, session);
+        // The turns that were to go stay; what was decoded while the rebuild ran is not lost with it.
+        const waiting = s.rebuilding?.pending ?? [];
         s.rebuilding = undefined;
         s.redecoding = false;
         if (s.phase !== "ready") this.#ready(s);
+        for (const output of waiting) this.#applyDecode(s, output);
         return;
+      }
       case "replay": {
         // Without the missed events the client starts over from a snapshot.
         const client = this.#clients.get(pending.conn);

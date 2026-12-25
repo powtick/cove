@@ -123,8 +123,12 @@ export class Machine {
     switch (message.t) {
       case "open":
         this.#links.set(message.link, message.kind === "store" ? "store" : "client");
-        if (message.kind === "store") this.store.connected((bytes) => this.#tunnel?.send({ t: "data", link: message.link, bytes }));
-        else void this.bridge.onClientConnected(message.link);
+        if (message.kind === "store") {
+          this.store.connected(
+            (bytes) => this.#tunnel?.send({ t: "data", link: message.link, bytes }),
+            () => this.#closed(message.link, true),
+          );
+        } else void this.bridge.onClientConnected(message.link);
         return;
       case "data":
         if (this.#links.get(message.link) === "store") this.store.received(message.bytes);

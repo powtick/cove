@@ -4,7 +4,7 @@
  * is stored. (Lost events and the gap they leave are in lanes.test.ts; a
  * head or an event read that fails, in driver.test.ts.)
  */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import type { Store } from "@agent-bridge/bridge";
 
 import { echoScript, MemoryStore, turn, World } from "../src/index.js";
@@ -108,6 +108,31 @@ describe("reads that fail", () => {
     expect(page.ok ? undefined : [page.error.data?.name, page.error.data?.retryable]).toEqual(["store_failed", true]);
     const again = (await phone.call("session/history", { session, epoch: snapshot.cursor.epoch, before: before! })) as { turns: unknown[] };
     expect(again.turns.length).toBe(2);
+  });
+
+  test("the turns cannot be read for a rewind: they stay, and what came after them is shown", async () => {
+    const store = new FlakyStore();
+    const world = new World({ adapters: [script.agent] }, store);
+    const session = await script.start(world);
+    for (const n of [1, 2]) await turn(world, script, session, n);
+    const phone = await world.connect("phone");
+    const before = await phone.subscribe(session);
+    // The read for the rebuild waits, then fails; the next turn is decoded meanwhile.
+    let fail: () => void = () => undefined;
+    const read = spyOn(store, "readTurns").mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new Error("too large")))));
+    const rewound = script.rewind!(world, session, before.turns[1]!.id);
+    for (let i = 0; i < 100 && read.mock.calls.length === 0; i++) await Promise.resolve();
+    const next = turn(world, script, session, 3);
+    for (let i = 0; i < 1000; i++) await Promise.resolve();
+    fail();
+    await Promise.all([rewound, next]);
+    const after = await phone.subscribe(session);
+    expect(after.cursor.epoch).toBe(before.cursor.epoch);
+    expect(after.turns.length).toBe(3);
+    const shown = (id: string) => after.items.filter((i) => i.turn === id).map((i) => i.body.type);
+    expect(shown(after.turns[2]!.id)).toEqual(shown(after.turns[0]!.id));
+    expect(shown(after.turns[0]!.id)).toContain("user_message");
+    expect(after.turns.slice(0, 2).map((t) => t.id)).toEqual(before.turns.map((t) => t.id));
   });
 
   test("the summary table cannot be read: sessions/list gets store_failed, retryable; the next list works", async () => {

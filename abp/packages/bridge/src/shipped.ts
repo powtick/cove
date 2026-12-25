@@ -22,6 +22,7 @@ import {
   FrameDecoder,
   FrameKind,
   failure,
+  frameErrorMessage,
   isErrorResponse,
   type Message,
   parsePacket,
@@ -69,6 +70,20 @@ export interface Outbox {
   checkpoint(checkpoint: string, through: number): Promise<void>;
 }
 
+/** What went wrong, in a form a product can log without the message's free text. */
+export interface ShippedStoreError {
+  /**
+   * `checkpoint_failed`: the outbox's checkpoint could not be written;
+   * `link_silent`, `frame_too_large`, `frame_version`, `link_refused`,
+   * `send_failed`: the store link was dropped; `record_refused`: the
+   * aggregator refused an outbox record.
+   */
+  readonly code: "checkpoint_failed" | "link_silent" | "frame_too_large" | "frame_version" | "link_refused" | "send_failed" | "record_refused";
+  /** For `frame_too_large`: the payload's size, and the largest accepted. */
+  readonly bytes?: number;
+  readonly limit?: number;
+}
+
 /** Settings of a {@link ShippedStore}. */
 export interface ShippedStoreOptions {
   /** Records in flight on the link, not acknowledged yet, at most. Default 64. */
@@ -84,7 +99,7 @@ export interface ShippedStoreOptions {
   /** Largest frame payload sent or accepted. Default 16 MiB. */
   readonly maxFramePayload?: number;
   /** Something went wrong that the bridge does not hear of (a record the aggregator refused, a broken link). */
-  readonly onError?: (message: string) => void;
+  readonly onError?: (message: string, error: ShippedStoreError) => void;
   /** The store link finished `store/open` and can now answer reads (call {@link Bridge.storeConnected} from here to wake recording sessions at once). */
   readonly onOpen?: () => void;
   /**
@@ -131,6 +146,7 @@ interface Reading {
 /** The current store link. */
 interface Link {
   readonly send: (bytes: Uint8Array) => Promise<void> | void;
+  readonly close: (() => void) | undefined;
   readonly frames: FrameDecoder;
   open: boolean;
   nextId: number;
@@ -212,8 +228,8 @@ function recordText(record: ShippedRecord): string {
 /**
  * The bridge's {@link Store} when its data is kept at an aggregator. Create
  * it with {@link ShippedStore.open}, pass it to the `Bridge` as its store,
- * and connect its link: `connected(send)` when the aggregator opened the
- * store link, `received(bytes)` for what arrives on it, `disconnected()`
+ * and connect its link: `connected(send, close)` when the aggregator opened
+ * the store link, `received(bytes)` for what arrives on it, `disconnected()`
  * when it closed.
  */
 export class ShippedStore implements Store {
@@ -499,7 +515,7 @@ export class ShippedStore implements Store {
           await this.#outbox.checkpoint(text, through);
           resolve();
         } catch (error) {
-          this.#options.onError?.(`the outbox's checkpoint could not be written: ${error instanceof Error ? error.message : String(error)}`);
+          this.#options.onError?.(`the outbox's checkpoint could not be written: ${error instanceof Error ? error.message : String(error)}`, { code: "checkpoint_failed" });
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       };
@@ -537,11 +553,17 @@ export class ShippedStore implements Store {
 
   // ------------------------------------------------------------------ the link
 
-  /** The aggregator opened the store link: `send` writes bytes to it. Anything unacknowledged is shipped again, in order. */
-  connected(send: (bytes: Uint8Array) => Promise<void> | void): void {
+  /**
+   * The aggregator opened the store link: `send` writes bytes to it. Anything
+   * unacknowledged is shipped again, in order. `close` closes it: called when
+   * this side gives the link up (it broke, or the aggregator went silent), so
+   * the aggregator hears of it at once and opens another.
+   */
+  connected(send: (bytes: Uint8Array) => Promise<void> | void, close?: () => void): void {
     if (this.#link) this.disconnected();
     const link: Link = {
       send,
+      close,
       frames: new FrameDecoder(this.#options.maxFramePayload ?? DEFAULT_MAX_PAYLOAD),
       open: false,
       nextId: 1,
@@ -572,6 +594,13 @@ export class ShippedStore implements Store {
     for (const reading of this.#reads.splice(0)) reading.reject(gone());
   }
 
+  /** Gives the link up from this side: the product closes it. */
+  #drop(link: Link): void {
+    if (this.#link !== link) return;
+    this.disconnected();
+    link.close?.();
+  }
+
   /**
    * Lets time pass (with a `clock`; call it regularly, as the bridge's own
    * tick): a link the aggregator has been silent on for `silenceMs` is
@@ -582,8 +611,8 @@ export class ShippedStore implements Store {
     const link = this.#link;
     if (now === undefined || !link) return;
     if (link.lastRxMs !== undefined && now - link.lastRxMs >= (this.#options.silenceMs ?? 60_000)) {
-      this.#options.onError?.("the aggregator was silent on the store link: dropped");
-      return this.disconnected();
+      this.#options.onError?.("the aggregator was silent on the store link: dropped", { code: "link_silent" });
+      return this.#drop(link);
     }
     const limit = this.#options.readTimeoutMs ?? 30_000;
     const late = (r: Reading) => r.atMs !== undefined && now - r.atMs >= limit;
@@ -619,8 +648,9 @@ export class ShippedStore implements Store {
       if (this.#link !== link) return;
     }
     if (error) {
-      this.#options.onError?.(`the store link broke: ${error.kind}`);
-      this.disconnected();
+      const detail: ShippedStoreError = error.kind === "too_large" ? { code: "frame_too_large", bytes: error.len, limit: error.max } : { code: "frame_version" };
+      this.#options.onError?.(`the store link broke: ${frameErrorMessage(error)}`, detail);
+      this.#drop(link);
     }
   }
 
@@ -634,8 +664,8 @@ export class ShippedStore implements Store {
     switch (pending.kind) {
       case "open":
         if (failed) {
-          this.#options.onError?.(`the aggregator refused the store link: ${failed.message}`);
-          return this.disconnected();
+          this.#options.onError?.(`the aggregator refused the store link: ${failed.message}`, { code: "link_refused" });
+          return this.#drop(link);
         }
         link.open = true;
         this.#pump();
@@ -643,7 +673,7 @@ export class ShippedStore implements Store {
         return;
       case "ship":
         link.inflight--;
-        if (failed) this.#options.onError?.(`the aggregator refused outbox record ${pending.n}: ${failed.message}`);
+        if (failed) this.#options.onError?.(`the aggregator refused outbox record ${pending.n}: ${failed.message}`, { code: "record_refused" });
         else this.#acknowledged(pending.n);
         return this.#pump();
       case "read":
@@ -708,8 +738,8 @@ export class ShippedStore implements Store {
 
   #linkFailed(link: Link, error: unknown): void {
     if (this.#link !== link) return;
-    this.#options.onError?.(`sending on the store link failed: ${error instanceof Error ? error.message : String(error)}`);
-    this.disconnected();
+    this.#options.onError?.(`sending on the store link failed: ${error instanceof Error ? error.message : String(error)}`, { code: "send_failed" });
+    this.#drop(link);
   }
 }
 

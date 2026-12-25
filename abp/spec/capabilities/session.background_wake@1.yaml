@@ -33,7 +33,7 @@ conformance:
 scenarios: [background-wake, background-wake-mid-turn, monitor-event, schedule-timer, subagent]
 
 agents:
-  claude-code: { mark: ✅, note: A task notification can start a turn or join one in progress. }
+  claude-code: { mark: ✅, note: A task notification can start a turn or join one in progress. A scheduled prompt that comes due starts one. }
   codex: { mark: ❌, note: Completions update records without waking a turn. }
   agy: { mark: ✅, note: System message with a task or child sender. }
 

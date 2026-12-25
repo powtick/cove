@@ -5,18 +5,18 @@
  * silent.
  */
 import { describe, expect, test } from "bun:test";
-import { ShippedStore, StoreUnavailableError } from "@agent-bridge/bridge";
+import { ShippedStore, type ShippedStoreError, StoreUnavailableError } from "@agent-bridge/bridge";
 import type { RawRecord } from "@agent-bridge/protocol";
 import { encodeFrame, FrameKind } from "@agent-bridge/wire";
 
-import { HostedHub, MemoryOutbox, MemoryStore, storeSuiteSummary } from "../src/index.js";
+import { echoScript, HostedHub, hostedStores, MemoryOutbox, MemoryStore, storeSuiteSummary, turn, World } from "../src/index.js";
 
 const raw = (seq: number): RawRecord => ({ seq, channel: "hook", data: { text: `record ${seq}` } });
 
 async function hosted(options: Parameters<typeof ShippedStore.from>[2] = {}) {
   const outbox = new MemoryOutbox();
   const hubStore = new MemoryStore();
-  const hub = new HostedHub(hubStore);
+  const hub = new HostedHub(hubStore, undefined, options.maxFramePayload);
   await hub.start();
   const store = ShippedStore.from(outbox, await outbox.read(), options);
   await hub.attach(store);
@@ -143,6 +143,88 @@ describe("a shipped store", () => {
     expect(store.linked).toBe(false);
   });
 
+  test("a page of turns larger than a frame comes in parts, each of whole turns", async () => {
+    const { hub, hubStore, store } = await hosted({ maxFramePayload: 8192, recordBytes: 1024 });
+    await store.beginEpoch("s1", 1, "x@1");
+    for (let n = 1; n <= 12; n++) await putTurn(store, n, 1500);
+    await hub.settle();
+    const whole = await hubStore.readTurns("s1", 1, { limit: 500 });
+    expect(JSON.stringify(whole).length).toBeGreaterThan(8192);
+    const pages = [await store.readTurns("s1", 1, { limit: 500 })];
+    while (pages[0]!.has_more_before) pages.unshift(await store.readTurns("s1", 1, { before_pos: pages[0]!.turns[0]!.pos, limit: 500 }));
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.flatMap((p) => p.turns)).toEqual(whole.turns);
+    expect(pages.flatMap((p) => p.items)).toEqual(whole.items);
+    expect(store.linked).toBe(true);
+  });
+
+  test("a list is cut by its bytes, not its characters", async () => {
+    const { hub, store } = await hosted({ maxFramePayload: 8192, recordBytes: 1024 });
+    // Three bytes each in UTF-8: a frame's worth of characters is three frames.
+    const text = "记".repeat(600);
+    for (let seq = 1; seq <= 12; seq++) await store.appendRaw("s1", { seq, channel: "transcript", data: { text } });
+    await hub.settle();
+    expect((await store.readRaw("s1")).map((r) => r.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(store.linked).toBe(true);
+  });
+
+  test("an answer no frame can hold is refused, for good, and the link stays", async () => {
+    const { hub, store } = await hosted({ maxFramePayload: 8192, recordBytes: 1024 });
+    await store.beginEpoch("s1", 1, "x@1");
+    await putTurn(store, 1, 5000, 2);
+    await putTurn(store, 2, 100);
+    await hub.settle();
+    expect((await store.readTurns("s1", 1, { limit: 500 })).turns.map((t) => t.id)).toEqual(["t2"]);
+    const error = await store.readTurns("s1", 1, { before_pos: 200, limit: 500 }).catch((e: unknown) => e);
+    expect(String(error)).toContain("more than a frame holds");
+    expect(error).not.toBeInstanceOf(StoreUnavailableError);
+    expect(store.linked).toBe(true);
+  });
+
+  test("a rewind in a session larger than a frame starts the new epoch with every turn that stays", async () => {
+    const hubStore = new MemoryStore();
+    const world = new World({ adapters: [echoScript.agent] }, hostedStores({ hubStore: () => hubStore, shipped: { maxFramePayload: 8192, recordBytes: 1024 } }).fresh());
+    const session = await echoScript.start(world);
+    for (let n = 1; n <= 12; n++) await turn(world, echoScript, session, n);
+    const before = await hubStore.readTurns(session, 1, { limit: 500 });
+    expect(before.turns.length).toBe(12);
+    expect(JSON.stringify(before).length).toBeGreaterThan(8192);
+    await echoScript.rewind!(world, session, before.turns.at(-1)!.id);
+    const after = await hubStore.readTurns(session, 2, { limit: 500 });
+    expect(after.turns.map((t) => t.id)).toEqual(before.turns.slice(0, -1).map((t) => t.id));
+    expect(after.items.map((i) => i.id)).toEqual(before.items.filter((i) => i.turn !== before.turns.at(-1)!.id).map((i) => i.id));
+  });
+
+  test("a link that breaks, or that the aggregator stays silent on, is closed from this side, and the cause is told", async () => {
+    let now = 0;
+    const outbox = new MemoryOutbox();
+    const errors: ShippedStoreError[] = [];
+    let closed = 0;
+    const store = ShippedStore.from(outbox, await outbox.read(), { clock: { now: () => now }, maxFramePayload: 64, onError: (_message, error) => errors.push(error) });
+    const connect = () => {
+      store.connected(
+        () => undefined,
+        () => closed++,
+      );
+      store.received(frame({ jsonrpc: "2.0", id: 1, result: { protocol_version: "draft" } }));
+      expect(store.linked).toBe(true);
+    };
+    connect();
+    const read = store.readRaw("s1");
+    store.received(frame({ jsonrpc: "2.0", id: 2, result: { kind: "raw", records: [raw(1)] } }));
+    await expect(read).rejects.toBeInstanceOf(StoreUnavailableError);
+    expect([store.linked, closed]).toEqual([false, 1]);
+    expect(errors).toEqual([{ code: "frame_too_large", bytes: expect.any(Number), limit: 64 }]);
+    connect();
+    now += 60_000;
+    store.tick();
+    expect([store.linked, closed, errors.at(-1)]).toEqual([false, 2, { code: "link_silent" }]);
+    // The product says the link closed: nothing is left to close.
+    connect();
+    store.disconnected();
+    expect(closed).toBe(2);
+  });
+
   test("onOpen fires only after store/open succeeds and linked is true", async () => {
     const outbox = new MemoryOutbox();
     let opens = 0;
@@ -161,6 +243,27 @@ describe("a shipped store", () => {
     expect(linkedInCallback).toBe(true);
   });
 });
+
+/** Turn `t<n>` of session `s1`, at position n × 100, with `items` messages of `size` characters. */
+async function putTurn(store: ShippedStore, n: number, size: number, items = 1): Promise<void> {
+  const started_at = "2026-01-01T00:00:00.000Z";
+  await store.putTurn("s1", 1, { id: `t${n}`, pos: n * 100, initiator: { kind: "user" }, status: "completed", started_at });
+  for (let i = 1; i <= items; i++) {
+    const text = "x".repeat(size);
+    await store.putItem("s1", 1, {
+      id: `t${n}-${i}`,
+      turn: `t${n}`,
+      pos: n * 100 + i,
+      rev: 1,
+      actor: { kind: "agent" },
+      created_at: started_at,
+      final: true,
+      fallback: "",
+      body: { type: "agent_message", text },
+      source: { decoder: "x/terminal", decoder_version: "1", channel: "transcript" },
+    });
+  }
+}
 
 /** One JSON-RPC frame. */
 function frame(message: object): Uint8Array {

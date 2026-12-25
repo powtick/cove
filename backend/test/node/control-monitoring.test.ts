@@ -4,8 +4,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Aggregator, AggregatorEngine } from "@agent-bridge/aggregator";
-import { Bridge, BridgeEngine, ShippedStore } from "@agent-bridge/bridge";
+import { Bridge, BridgeEngine, ShippedStore, type ShippedStoreError } from "@agent-bridge/bridge";
 import { MemoryStore } from "@agent-bridge/conformance";
+import type { JsonValue } from "@agent-bridge/protocol";
+import { encodeRpc, success } from "@agent-bridge/wire";
 
 import { AgentProber } from "../../src/node/agents/prober.js";
 import { handleFsSearch } from "../../src/node/fs/search.js";
@@ -293,6 +295,36 @@ describe("node/hub-link/control + links", () => {
     await flushMicrotasks();
     expect(store.linked).toBe(true);
     expect(seenInputs.filter((t) => t === "store_connected")).toHaveLength(2);
+  });
+
+  test("a store link that breaks closes its WebSocket, so the hub hears at once and opens another", async () => {
+    const clock = new FakeClock();
+    const paths = createNodePaths(makeTempDir());
+    const errors: ShippedStoreError[] = [];
+    const store = await ShippedStore.open(new FileOutbox({ dir: paths.outboxDir }), { host: "h1", clock, maxFramePayload: 256, onError: (_message, error) => errors.push(error) });
+    let server: ReturnType<typeof createFakeWsPair>["server"] | undefined;
+    let closed = 0;
+    const dialer = new FakeWsDialer((options) => {
+      const pair = createFakeWsPair(options);
+      server = pair.server;
+      pair.server.onClose(() => closed++);
+      return pair.client;
+    });
+    const links = new LinkManager({ dialer, store, getBridge: () => undefined });
+    const open = (link: string) => links.open(link, "store", { baseAddr: "https://hub.local:47600", bearerToken: "cred" });
+    const answer = (id: number, result: JsonValue) => server?.sendBinary(encodeRpc(success(id, result)));
+
+    await open("lnk-1");
+    answer(1, { protocol_version: "draft" });
+    expect(store.linked).toBe(true);
+    answer(2, { text: "x".repeat(300) });
+    await flushMicrotasks();
+    expect(errors).toEqual([{ code: "frame_too_large", bytes: expect.any(Number), limit: 256 }]);
+    expect([closed, links.activeCount, store.linked]).toEqual([1, 0, false]);
+
+    await open("lnk-2");
+    answer(1, { protocol_version: "draft" });
+    expect([links.activeCount, store.linked]).toEqual([1, true]);
   });
 });
 
