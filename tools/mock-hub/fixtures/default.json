@@ -5045,11 +5045,16 @@
     {
       "id": "0190a8f0-0000-7000-8000-000000000401",
       "name": "Nightly dependency check",
-      "rule": {
-        "kind": "daily",
-        "time": "03:00"
-      },
-      "timezone": "UTC",
+      "triggers": [
+        {
+          "kind": "schedule",
+          "rule": {
+            "kind": "daily",
+            "time": "03:00"
+          },
+          "timezone": "UTC"
+        }
+      ],
       "paused": false,
       "action": {
         "kind": "create",

@@ -387,9 +387,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 |---|---|---|
 | `id` | `text` | PK |
 | `name` | `text` | not null |
-| `rule_kind` | `text` | not null; check `in ('daily', 'weekdays', 'weekly', 'every', 'once', 'cron')` |
-| `rule` | `jsonb` | not null (`Rule`) |
-| `timezone` | `text` | not null (IANA name) |
+| `triggers` | `jsonb` | not null (`TaskTrigger[]`) |
 | `action_kind` | `text` | not null; check `in ('create', 'send')` |
 | `action` | `jsonb` | not null (`TaskAction`; the model stores the real model id, not the level) |
 | `target_device_id` | `text` | FK → `devices(id)` on delete restrict; required for `create` |

@@ -6,9 +6,9 @@ import {
   type CoveActor,
   type CoveTask,
   DEFAULT_MODULES,
-  type HubModule,
   type Device,
   type Domain,
+  type HubModule,
   PAIRING_CODE_TTL_MS,
   type Posted,
   PROVIDER_EXAMPLES,
@@ -973,8 +973,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
   const task1: CoveTask = {
     id: "0190a8f0-0000-7000-8000-000000000401",
     name: "Nightly dependency check",
-    rule: { kind: "daily", time: "03:00" },
-    timezone: "UTC",
+    triggers: [{ kind: "schedule", rule: { kind: "daily", time: "03:00" }, timezone: "UTC" }],
     paused: false,
     action: {
       kind: "create",

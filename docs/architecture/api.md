@@ -156,11 +156,11 @@ MenuModel = { name, efforts: string[], default_effort: string | null, image_inpu
 ModelFields = MenuModel + { context_window: int, other?: string }
 ProviderModel = ModelFields + { id, provider, version }
 
-Task    = { id, name, rule: Rule, timezone, paused: boolean, paused_reason?: "user" | "once_done" | "restored",
+Task    = { id, name, triggers: TaskTrigger[], paused: boolean, paused_reason?: "user" | "once_done" | "restored",
             action: TaskAction, created_at, updated_at, created_by: Actor, updated_by: Actor,
             next_at?, last_run?: TaskRun, unseen_failure: boolean, version: int }
-Rule    = { kind: "daily", time }                      // time = "HH:MM"
-        | { kind: "weekdays", time }
+TaskTrigger = { kind: "schedule", rule: Rule, timezone }   // a task has one; kinds a client does not know are kept
+Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
         | { kind: "weekly", days: int[], time }        // 0 = Sunday
         | { kind: "every", minutes: int }              // aligned to the hour
         | { kind: "once", at }                         // local time "YYYY-MM-DDTHH:MM"
@@ -207,7 +207,7 @@ client                                   hub
 - **`_cove/hello`**: parameters `{ api: int[], client: { kind: "desktop" | "ios", version } }` → `{ api: int, hub: { id, name, version }, client: { id, device }, modules: ("push" | "automations" | "im" | "backup")[], server_time, constants: SharedConstants }`.
   - `api` is filled with the `_cove` API version this client build speaks: from `COVE_API_VERSION` exported by `ops/` (the desktop imports it from `@cove/backend/ops`, iOS uses the generated `CoveAPI.version`), not written separately.
   - `client.device` is "this machine", and clients mark it as local and separate their own device by it.
-  - `modules` may be an empty array; it is the modules the hub has enabled, and clients render pages only for enabled modules (see [extensions.md](extensions.md#9-built-in-hub-modules)).
+  - `modules` may be an empty array; it is the modules the hub has enabled, and clients render pages only for enabled modules and subscribe only to their topics (see [extensions.md](extensions.md#9-built-in-hub-modules)).
   - errors: `client_outdated { min_version }` (closes the connection after replying, and the client goes to "App update required"); `unsupported_version { api: int[] }` (no common `api`; `data.api` is what the hub supports; when the client is newer than the hub, show "Hub update required". ABP's `data.supported` is a string array, so `api` is used here instead).
   - `constants`: the three resource thresholds 70 / 90, the attachment limit, attachments per message, photo long edge, pagination limit, the per-field read limit for tools `item_content_max_bytes` (optional, default 8 MiB), the files pane editable limit, the default file search result count `fs_search_default_limit` (optional), and the notification stream heartbeat interval `notify_heartbeat_ms`, presence report interval `presence_report_interval_ms`, and away threshold `push_escalate_ms`. These constants are exported with `@cove/backend/ops`, and clients default to the values in generated code.
 - **Rules**:
@@ -375,8 +375,8 @@ When the `automations` module is off, all task operations return `module_disable
 |---|---|---|---|---|---|
 | `task/list` | `{ after?, limit? }` → `{ items: Task[], next?, cursor }` | — | C·CLI | Paginated | Scheduled tasks (list, sidebar rows, red dot) |
 | `task/get` | `{ task }` → `{ task, next_runs: timestamp[] }` (the next 3 computed by the hub) | — | C·CLI | — | Scheduled tasks (task page) |
-| `task/create` | `{ request_id, name, rule, timezone, action, paused?: boolean }` → `{ task }` | `invalid_rule { reason }`, `device_not_usable` | C·CLI | — | Scheduled tasks (create) |
-| `task/update` | `{ task, changes: Partial<{ name, rule, timezone, action }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable` | C·CLI | — | Scheduled tasks (edit) |
+| `task/create` | `{ request_id, name, triggers, action, paused?: boolean }` → `{ task }` | `invalid_rule { reason }`, `device_not_usable` | C·CLI | — | Scheduled tasks (create) |
+| `task/update` | `{ task, changes: Partial<{ name, triggers, action }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable` | C·CLI | — | Scheduled tasks (edit) |
 | `task/delete` | `{ task }` → `{}` (deletes run records too) | — | C·CLI | — | Scheduled tasks |
 | `task/duplicate` | `{ request_id, task }` → `{ task }` (a paused copy) | — | C | — | Scheduled tasks |
 | `task/pause` | `{ task }` → `{ task }` (stops immediately) | — | C·CLI | — | Scheduled tasks |

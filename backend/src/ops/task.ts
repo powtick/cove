@@ -4,9 +4,8 @@ import * as z from "zod";
 
 import { TASK_PREVIEW_MAX } from "../shared/constants.js";
 import { defineOp } from "./define.js";
-import { CoveTaskSchema, Empty, Id, pageParams, RequestId, RuleSchema, TaskActionSchema, TaskRunSchema, Version, watchedPage } from "./types/index.js";
+import { CoveTaskSchema, Empty, Id, pageParams, RequestId, RuleSchema, TaskActionSchema, TaskRunSchema, TaskTriggersSchema, Timezone, Version, watchedPage } from "./types/index.js";
 
-const Timezone = z.string().min(1).describe("IANA time zone.");
 const own = { module: "automations", callers: ["client", "cli"], milestone: "M4", provisional: true } as const;
 const TaskResult = z.object({ task: CoveTaskSchema });
 
@@ -29,7 +28,7 @@ export const TASK_OPS = {
   }),
   "task/create": defineOp({
     description: "Makes a task. The target device must be usable and the target session live.",
-    params: z.object({ request_id: RequestId, name: z.string().min(1), rule: RuleSchema, timezone: Timezone, action: TaskActionSchema, paused: z.boolean().optional() }),
+    params: z.object({ request_id: RequestId, name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema, paused: z.boolean().optional() }),
     result: TaskResult,
     errors: ["invalid_rule", "device_not_usable"],
     ...own,
@@ -39,7 +38,7 @@ export const TASK_OPS = {
     description: "Changes a task.",
     params: z.object({
       task: Id,
-      changes: z.object({ name: z.string().min(1), rule: RuleSchema, timezone: Timezone, action: TaskActionSchema }).partial(),
+      changes: z.object({ name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema }).partial(),
       version: Version,
     }),
     result: TaskResult,

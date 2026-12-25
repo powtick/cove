@@ -12,6 +12,7 @@ The UI is the "Scheduled tasks" module page in the design rules ([design/README.
 A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
 
 - **Basic**: name, owning domain.
+- **Triggers**: a list, so that other kinds can join later. For now a task has exactly one, a schedule: a time rule and its time zone.
 - **Time rule**, six kinds:
   - daily;
   - weekdays;

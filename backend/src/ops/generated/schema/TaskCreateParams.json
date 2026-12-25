@@ -13,13 +13,8 @@
       "type": "string",
       "minLength": 1
     },
-    "rule": {
-      "$ref": "Rule.json"
-    },
-    "timezone": {
-      "type": "string",
-      "minLength": 1,
-      "description": "IANA time zone."
+    "triggers": {
+      "$ref": "TaskTriggers.json"
     },
     "action": {
       "$ref": "TaskAction.json"
@@ -31,8 +26,7 @@
   "required": [
     "request_id",
     "name",
-    "rule",
-    "timezone",
+    "triggers",
     "action"
   ]
 }

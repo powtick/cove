@@ -22,6 +22,7 @@ import {
   rule,
   serviceKey,
   taskAction,
+  trigger,
   version,
 } from "./fixtures.js";
 
@@ -153,7 +154,7 @@ export const operationFixtures: FixtureTable = {
   "task/get": { block: "B8", params: currentTask, returns: { task: { id: ids.task } } },
   "task/create": {
     block: "B8",
-    params: { ...request, name: "Fixture task", rule, timezone: "UTC", action: { ...taskAction, attachments: [] } },
+    params: { ...request, name: "Fixture task", triggers: [trigger], action: { ...taskAction, attachments: [] } },
     returns: { task: { created_by: { kind: "device", device: ids.personalDevice, client: ids.ownerClient }, name: "Fixture task", timezone: "UTC" } },
     different: { name: "Different fixture task" },
   },

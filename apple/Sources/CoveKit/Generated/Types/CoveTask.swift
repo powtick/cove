@@ -8,9 +8,7 @@ import Foundation
 public struct CoveTask: Codable, Hashable, Sendable {
     public var id: String
     public var name: String
-    public var rule: Rule
-    /// IANA time zone.
-    public var timezone: String
+    public var triggers: [TaskTrigger]
     public var paused: Bool
     /// Why it is paused. Open enum: unknown values must be accepted and kept. Values starting with
     /// `_` are reserved for extensions.
@@ -32,8 +30,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
     public init(
         id: String,
         name: String,
-        rule: Rule,
-        timezone: String,
+        triggers: [TaskTrigger],
         paused: Bool,
         pausedReason: CoveTask.PausedReason? = nil,
         action: TaskAction,
@@ -48,8 +45,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
     ) {
         self.id = id
         self.name = name
-        self.rule = rule
-        self.timezone = timezone
+        self.triggers = triggers
         self.paused = paused
         self.pausedReason = pausedReason
         self.action = action
@@ -66,8 +62,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id
         case name
-        case rule
-        case timezone
+        case triggers
         case paused
         case pausedReason = "paused_reason"
         case action
@@ -85,8 +80,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.id = try c.decode(String.self, forKey: .id)
         self.name = try c.decode(String.self, forKey: .name)
-        self.rule = try c.decode(Rule.self, forKey: .rule)
-        self.timezone = try c.decode(String.self, forKey: .timezone)
+        self.triggers = try c.decode([TaskTrigger].self, forKey: .triggers)
         self.paused = try c.decode(Bool.self, forKey: .paused)
         self.pausedReason = try c.decodeIfPresent(CoveTask.PausedReason.self, forKey: .pausedReason)
         self.action = try c.decode(TaskAction.self, forKey: .action)
@@ -107,8 +101,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.id, forKey: .id)
         try c.encode(self.name, forKey: .name)
-        try c.encode(self.rule, forKey: .rule)
-        try c.encode(self.timezone, forKey: .timezone)
+        try c.encode(self.triggers, forKey: .triggers)
         try c.encode(self.paused, forKey: .paused)
         try c.encodeIfPresent(self.pausedReason, forKey: .pausedReason)
         try c.encode(self.action, forKey: .action)

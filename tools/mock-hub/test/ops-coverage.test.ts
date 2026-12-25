@@ -402,8 +402,7 @@ describe("mock-hub complete OPS coverage", () => {
     const newTask = callOk<{ task: { id: string; version: number } }>("task/create", {
       request_id: "0190a8ff-0000-7000-8000-000000000113",
       name: "Nightly Lint",
-      rule: { kind: "weekdays", time: "08:30" },
-      timezone: "UTC",
+      triggers: [{ kind: "schedule", rule: { kind: "weekdays", time: "08:30" }, timezone: "UTC" }],
       action: {
         kind: "create",
         device: MOCK_DEFAULTS.deviceMiniId,

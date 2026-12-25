@@ -15,8 +15,10 @@ import {
   READ_TURNS_DEFAULT,
   type Rule,
   SHARED_CONSTANTS,
+  scheduleOf,
   type TaskAction,
   type TaskRun,
+  type TaskTrigger,
   taskLines,
 } from "@cove/backend/ops";
 
@@ -90,6 +92,11 @@ function broadcastTask(state: MockState, listeners: HubListeners, payload: { ups
 /** Deterministic upcoming run timestamps from a rule in its IANA time zone (never reads real clock). */
 function previewRuns(state: MockState, rule: Rule, timezone: string, count: number): string[] {
   return computeNextRuns(state.now(), rule, timezone, count);
+}
+
+function upcomingRuns(state: MockState, triggers: readonly TaskTrigger[], count: number): string[] {
+  const schedule = scheduleOf(triggers);
+  return schedule === undefined ? [] : previewRuns(state, schedule.rule, schedule.timezone, count);
 }
 
 /** The session a request names; every mock handler answers `not_found` for an unknown one. */
@@ -560,13 +567,12 @@ export function dispatchExtendedOp(
     case "task/get": {
       const task = state.tasks.get(String(params.task));
       if (!task) throw new MockError("not_found", "task not found");
-      return { handled: true, result: { task, next_runs: task.paused ? [] : previewRuns(state, task.rule, task.timezone, 3) } };
+      return { handled: true, result: { task, next_runs: task.paused ? [] : upcomingRuns(state, task.triggers, 3) } };
     }
 
     case "task/create": {
-      const rule = params.rule as Rule;
-      const timezone = String(params.timezone);
-      const nextRuns = previewRuns(state, rule, timezone, 1);
+      const triggers = params.triggers as TaskTrigger[];
+      const nextRuns = upcomingRuns(state, triggers, 1);
       const action = params.action as TaskAction;
       if (action.kind === "create") {
         const dev = state.devices.get(action.device);
@@ -581,8 +587,7 @@ export function dispatchExtendedOp(
       const task: CoveTask = {
         id: nextId(state, "0190a8t1"),
         name: String(params.name),
-        rule,
-        timezone,
+        triggers,
         paused,
         ...(paused ? { paused_reason: "user" } : {}),
         action,
@@ -604,17 +609,14 @@ export function dispatchExtendedOp(
       const task = state.tasks.get(String(params.task));
       if (!task) throw new MockError("not_found", "task not found");
       if (task.version !== Number(params.version)) throw new MockError("conflict", "task version mismatch", { current: task as unknown as JsonValue });
-      const changes = params.changes as Partial<{ name: string; rule: Rule; timezone: string; action: TaskAction }>;
-      const nextRule = changes.rule ?? task.rule;
-      const nextTz = changes.timezone ?? task.timezone;
-      const nextRuns = previewRuns(state, nextRule, nextTz, 1);
+      const changes = params.changes as Partial<{ name: string; triggers: TaskTrigger[]; action: TaskAction }>;
+      const nextRuns = upcomingRuns(state, changes.triggers ?? task.triggers, 1);
       if (changes.action?.kind === "create") {
         const dev = state.devices.get(changes.action.device);
         if (!dev) throw new MockError("device_not_usable", "cannot use target device");
       }
       if (changes.name !== undefined) task.name = changes.name;
-      if (changes.rule !== undefined) task.rule = changes.rule;
-      if (changes.timezone !== undefined) task.timezone = changes.timezone;
+      if (changes.triggers !== undefined) task.triggers = changes.triggers;
       if (changes.action !== undefined) task.action = changes.action;
       if (!task.paused) {
         if (nextRuns[0] !== undefined) task.next_at = nextRuns[0];
@@ -681,7 +683,7 @@ export function dispatchExtendedOp(
       if (task.paused_reason === "once_done") throw new MockError("once_done", "one-time task already ran");
       task.paused = false;
       delete task.paused_reason;
-      const next = previewRuns(state, task.rule, task.timezone, 1)[0];
+      const next = upcomingRuns(state, task.triggers, 1)[0];
       if (next !== undefined) task.next_at = next;
       else delete task.next_at;
       task.updated_at = nowIso(state);

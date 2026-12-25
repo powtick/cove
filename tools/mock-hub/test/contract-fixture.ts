@@ -17,10 +17,10 @@ import {
   newerVersion,
   now,
   path,
-  rule,
   type Seed,
   switchReceipts,
   taskAction,
+  trigger,
   type Variant,
   version,
 } from "../../../backend/test/contract/fixtures.js";
@@ -167,8 +167,7 @@ function seedServicesAndTasks(state: MockState, seed: Seed): void {
   const ordinary: CoveTask = {
     id: ids.task,
     name: "Existing fixture task",
-    rule,
-    timezone: "UTC",
+    triggers: [trigger],
     paused: false,
     action: { ...taskAction, attachments: [] },
     created_at: now,
