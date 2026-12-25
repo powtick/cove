@@ -392,7 +392,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `max_running` | `int` | not null; check 1 to 10. 1 queues every run behind the previous one |
 | `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`. A task is paused when it has one |
 | `next_at` | `timestamptz` | Nullable. The `task_due` job with another time is not this task's any more |
-| `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it) |
+| `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it, with no success after that failure) |
 | `created_by`, `updated_by` | `jsonb` | not null (`Actor`) |
 | `version` | `int` | not null; moves on edits, not when the schedule goes on |
 
@@ -419,7 +419,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 
 #### Changes to other tables
 
-- `file_uses` adds `task_id text` FK → `tasks(id)` on delete cascade; partial unique `(ref, task_id) where task_id is not null`; index `(task_id)`; check `num_nonnulls(session_id, task_id) = 1`. An attachment a task no longer uses expires like an upload that was never sent, unless a session uses it.
+- `file_uses` adds `task_id text` FK → `tasks(id)` on delete cascade; partial unique `(ref, task_id) where task_id is not null`; index `(task_id)`; check `num_nonnulls(session_id, task_id) = 1 or id = 'domain_logo'`. An attachment a task no longer uses expires like an upload that was never sent, unless a session uses it.
 - `notifications` adds `task_id text` FK → `tasks(id)` on delete cascade and `reason text`, and `session_id` becomes nullable: a run that never got a session is still told about. check `num_nonnulls(session_id, task_id) >= 1`. `notification_receipts.session_id` becomes nullable too.
 - `domain_settings` accepts the key `automations`, and an existing domain gets its row.
 

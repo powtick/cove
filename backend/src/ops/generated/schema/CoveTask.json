@@ -78,7 +78,7 @@
     },
     "unseen_failure": {
       "type": "boolean",
-      "description": "The latest failure was not looked at yet."
+      "description": "The latest run that ended failed, and nobody looked at it yet."
     },
     "version": {
       "type": "integer",

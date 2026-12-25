@@ -312,6 +312,20 @@ describe("a time nobody was there for", () => {
     expect((await hub.view(task.id)).task.unseen_failure).toBe(true);
   });
 
+  test("a failure is over once a later run succeeds, whether or not anybody looked", async () => {
+    const hub = await start();
+    const task = await hub.create(every(10));
+    for (const [status, unseen] of [
+      ["failed", true],
+      ["completed", false],
+    ] as const) {
+      await hub.advance(10);
+      const run = (await hub.runs(task.id)).at(-1)!;
+      await hub.turn(run.session_id!, run.id, { status });
+      expect((await hub.view(task.id)).task.unseen_failure).toBe(unseen);
+    }
+  });
+
   test("right after the hub started, its devices get a moment to connect", async () => {
     const hub = await start();
     const task = await hub.create({ kind: "daily", time: "09:00" });

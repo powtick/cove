@@ -5,7 +5,7 @@ Scheduled tasks are the built-in hub module `automations`, not an extension: the
 - When due, the hub opens a new session per the task's settings, or sends a message to an existing session.
 - It goes through the same operation set the app and the command line use.
 
-The interface calls them "Automations" (「自动化」) and is specified in [design/modules.md](../../design/modules.md#2-scheduled-tasks).
+The interface calls them "Automations" (「自动化」) and is specified in [design/modules.md](../../design/modules.md#2-automations).
 
 ## 1. Model
 
@@ -17,6 +17,7 @@ A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
 - **What to do**, two kinds:
   - **Open a new session**: device, agent (or terminal), directory (or "new worktree each time"), permission mode, service (subscription if not chosen, see [models.md](models.md)), model, first message, attachments. The model stores the real model id plus service id, not levels such as "default / fast / deep". The session's title is the task's name. A new worktree starts from the repository's current branch and gets an automatic name.
   - **Send to an existing session**: session, message, attachments.
+  - Attachments are uploaded files. The hub keeps each one's own file name with the task, whatever name the client sent.
 - **`max_running`**: how many of its runs may go on at once, 1 to 10. With 1, the default, a run waits for the previous one. A task that sends to a session always has 1.
 - **State**: running on its schedule, or paused and why: by the user, a one-time task that is over, or after a restore.
 - **Who created it, who changed it**: which client, which session's agent, or an extension. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
@@ -54,6 +55,8 @@ States: `queued`, `running`, `ok`, `failed`, `stopped` (the user interrupted or 
 Reasons (`TASK_RUN_REASONS`): `hub_offline`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`. A launch can also fail with the name of another error from `ops/errors.ts`; clients show those as a failed launch.
 
 **Notifications**: every success and every failure is told about, not merged, under each client's own switches for completed and error. A run that ends with a turn is told about by the session's ordinary notification. A command, and a run that failed without a turn, is told about by the task itself ([push.md](push.md#triggers-and-filtering)). Stopped and skipped runs are silent.
+
+**Unseen failure** (`unseen_failure`, the red dot): the last failed run ended after the task was last opened on any client, and no run that ended later succeeded.
 
 ## 4. Operations and CLI
 

@@ -45,7 +45,8 @@ create index task_runs_session on task_runs (session_id) where session_id is not
 -- An attachment stays while a task uses it.
 alter table file_uses add column task_id text references tasks (id) on delete cascade;
 
-alter table file_uses add constraint file_uses_owner check (num_nonnulls(session_id, task_id) = 1);
+-- The domain's logo is kept by one row of its own, which belongs to neither.
+alter table file_uses add constraint file_uses_owner check (num_nonnulls(session_id, task_id) = 1 or id = 'domain_logo');
 
 create unique index file_uses_task_key on file_uses (ref, task_id) where task_id is not null;
 

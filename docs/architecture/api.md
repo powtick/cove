@@ -167,8 +167,8 @@ Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
         | { kind: "cron", expr }
 TaskAction = { kind: "create", device, agent, form?: "terminal", workspace, worktree?: worktree_id,
                new_worktree: boolean, subdir?, service?: provider_id, config: Record<string, string>,
-               prompt: string, attachments: { ref, as: "image" | "attachment" }[] }
-           | { kind: "send", session, prompt: string, attachments: { ref, as: "image" | "attachment" }[] }
+               prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
+           | { kind: "send", session, prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
 TaskRun = { id, task, planned_at, trigger: "schedule" | "manual", state: "queued" | "running" | "ok" | "failed" | "stopped" | "skipped",
             reason?: string, session?, summary?: string, exit_code?: int, started_at?, finished_at? }   // summary: the answer's first sentence, a command's last line, or what went wrong
 ```

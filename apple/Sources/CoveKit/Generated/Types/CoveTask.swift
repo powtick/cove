@@ -31,7 +31,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
     public var recentRuns: [TaskRun]
     /// Runs waiting for an earlier one to finish.
     public var queued: Int
-    /// The latest failure was not looked at yet.
+    /// The latest run that ended failed, and nobody looked at it yet.
     public var unseenFailure: Bool
     public var version: Int
 

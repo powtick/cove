@@ -53,7 +53,7 @@ export function scheduleOf(triggers: readonly TaskTrigger[]): ScheduleTrigger | 
   return undefined;
 }
 
-const TaskAttachment = z.object({ ref: z.string(), as: z.enum(["image", "attachment"]) });
+const TaskAttachment = z.object({ ref: z.string(), as: z.enum(["image", "attachment"]), name: z.string().optional().describe("The file's name; the hub fills it in.") });
 
 export const TaskActionSchema = z
   .discriminatedUnion("kind", [
@@ -141,7 +141,7 @@ export const CoveTaskSchema = z
     last_run: TaskRunSchema.optional().describe("The latest run that started."),
     recent_runs: z.array(TaskRunSchema).describe("The latest runs, newest first, without the queued ones."),
     queued: z.int().nonnegative().describe("Runs waiting for an earlier one to finish."),
-    unseen_failure: z.boolean().describe("The latest failure was not looked at yet."),
+    unseen_failure: z.boolean().describe("The latest run that ended failed, and nobody looked at it yet."),
     version: z.int().min(1),
   })
   .describe("A scheduled task (`Task` in the docs).");

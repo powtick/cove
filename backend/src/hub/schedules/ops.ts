@@ -3,7 +3,7 @@ import { type CoveActor, type OpName, type OpParams, type OpResult, type Rule, s
 import { pageToken, readPageToken } from "../../ops/page-token.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { PAGE_DEFAULT_LIMIT, TASK_PREVIEW_DEFAULT } from "../../shared/constants.js";
-import { keepForTask, usableRefs } from "../db/repos/files.js";
+import { downloadName, keepForTask, usableRefs } from "../db/repos/files.js";
 import { getNode } from "../db/repos/nodes.js";
 import { sessionFacts } from "../db/repos/sessions.js";
 import { pageRuns } from "../db/repos/task-runs.js";
@@ -42,7 +42,7 @@ export async function taskGet(deps: TaskDeps, p: OpParams<"task/get">): Reply<"t
 export function taskCreate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/create">): Reply<"task/create"> {
   return refusal(async () => {
     const now = deps.clock.now();
-    const definition: TaskDefinition = { name: named(p.name), triggers: p.triggers, action: p.action, max_running: p.max_running ?? 1 };
+    const definition: TaskDefinition = { name: named(p.name), triggers: p.triggers, action: await withFileNames(deps.db, p.action), max_running: p.max_running ?? 1 };
     const next = checkedNext(definition, now);
     await checkAction(deps, definition, now);
     const id = deps.newId();
@@ -56,12 +56,7 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     const now = deps.clock.now();
     const before = await getTask(deps.db, p.task);
     if (!before) return refuse("not_found");
-    const definition: TaskDefinition = {
-      name: p.changes.name === undefined ? before.name : named(p.changes.name),
-      triggers: p.changes.triggers ?? before.triggers,
-      action: p.changes.action ?? before.action,
-      max_running: p.changes.max_running ?? (p.changes.action?.kind === "send" ? 1 : before.max_running),
-    };
+    const definition = await redefined(deps.db, before, p.changes);
     const next = p.changes.triggers ? checkedNext(definition, now) : upcoming(definition, now);
     if (p.changes.action || p.changes.max_running !== undefined) await checkAction(deps, definition, now);
     const stale = await commitTx(deps)(async (tx) => {
@@ -82,6 +77,15 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     deps.schedules.wake();
     return changed(deps, p.task);
   });
+}
+
+async function redefined(db: SqlRunner, before: TaskRow, { name, triggers, action, max_running }: OpParams<"task/update">["changes"]): Promise<TaskDefinition> {
+  return {
+    name: name === undefined ? before.name : named(name),
+    triggers: triggers ?? before.triggers,
+    action: action ? await withFileNames(db, action) : before.action,
+    max_running: max_running ?? (action?.kind === "send" ? 1 : before.max_running),
+  };
 }
 
 export async function taskDelete(deps: TaskDeps, p: OpParams<"task/delete">): Reply<"task/delete"> {
@@ -211,6 +215,17 @@ async function checkAction(deps: TaskDeps, { action, max_running }: TaskDefiniti
   const refs = refsOf(action);
   const usable = await usableRefs(db, { refs }, now);
   if (refs.some((ref) => !usable.has(ref))) throw new Refused("attachment_unavailable");
+}
+
+/** Clients show an attachment by its file's own name, whatever they sent. */
+async function withFileNames(db: SqlRunner, action: TaskAction): Promise<TaskAction> {
+  const attachments = await Promise.all(
+    action.attachments.map(async ({ ref, as }) => {
+      const name = await downloadName(db, ref);
+      return { ref, as, ...(name !== undefined && { name }) };
+    }),
+  );
+  return { ...action, attachments };
 }
 
 function refsOf(action: TaskAction): string[] {

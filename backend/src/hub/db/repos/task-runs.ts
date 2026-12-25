@@ -170,7 +170,7 @@ export interface TaskRuns {
   /** The latest one that started. */
   last: RunRow | undefined;
   queued: number;
-  /** When a run failed most recently. */
+  /** When a run failed most recently, unless one that ended after it succeeded. */
   failed_at: string | null;
 }
 
@@ -189,14 +189,15 @@ export async function runsOf(db: SqlRunner, tasks: readonly string[]): Promise<M
     if (of) of.last = runRow(row);
   }
   const { rows } = await db.query(
-    `select task_id, count(*) filter (where state = 'queued') as queued, max(finished_at) filter (where state = 'failed') as failed_at from task_runs where task_id in ${IDS} group by task_id`,
+    `select task_id, count(*) filter (where state = 'queued') as queued, max(finished_at) filter (where state = 'failed') as failed_at, max(finished_at) filter (where state = 'ok') as ok_at from task_runs where task_id in ${IDS} group by task_id`,
     [idList(tasks)],
   );
   for (const row of rows) {
     const of = out.get(text(row, "task_id"));
     if (!of) continue;
     of.queued = int(row, "queued");
-    of.failed_at = isoOrNull(row, "failed_at");
+    const [failed, ok] = [isoOrNull(row, "failed_at"), isoOrNull(row, "ok_at")];
+    of.failed_at = failed !== null && ok !== null && ok >= failed ? null : failed;
   }
   return out;
 }
