@@ -106,6 +106,8 @@ import {
   rawDataFromBytes,
   rawRecordText,
   type Session,
+  type SessionExit,
+  SessionExitSchema,
   SessionOriginSchema,
   type SessionPatch,
   type SessionSnapshot,
@@ -906,7 +908,7 @@ export class BridgeEngine {
   #sessionInput(s: S, input: BridgeInput): void {
     switch (input.type) {
       case "close_session":
-        return this.#processEnded(s, input.reason);
+        return this.#processEnded(s, input.reason, input.exit);
       case "take_over_terminal":
         return this.#takeOverTerminal(s, input);
       case "session_facts":
@@ -1663,7 +1665,7 @@ export class BridgeEngine {
   }
 
   /** The agent process ended. */
-  #processEnded(s: S, reason?: string): void {
+  #processEnded(s: S, reason?: string, exit?: SessionExit): void {
     this.#endStartupWait(s);
     for (const run of [...s.runs]) this.#finishRun(s, run, { type: "abort", abort: { reason: "unexpected", message: "the agent exited" } });
     for (const held of s.held.values()) if (held.state === "open" || held.state === "answering") this.#replyHook(s, held, { kind: "none" });
@@ -1692,6 +1694,7 @@ export class BridgeEngine {
     s.stopAtMs = undefined;
     // An ordered rollover is not a session exit. The product can archive a failed relaunch, never its temporary gap.
     if (restarting) return this.#restartLaunch(s);
+    if (exit !== undefined) this.#metaPatch(s, { exit });
     if (reason !== undefined) this.#error("agent_exited", reason, s.id);
     if (s.restart?.phase === "waiting") {
       const done = s.restartDone;
@@ -2207,6 +2210,7 @@ export class BridgeEngine {
       updated_at: session.updated_at,
       last_activity_at: session.last_activity_at,
       ...(session.close && { close: session.close }),
+      ...(session.exit && { exit: session.exit }),
       ...(session.archived_at === undefined ? {} : { archived_at: session.archived_at }),
       ...(session.ext ? { ext: session.ext } : {}),
     };
@@ -2653,6 +2657,11 @@ export class BridgeEngine {
     else if (raw.close !== undefined) {
       const close = OperationRequestSchema.safeParse(raw.close);
       if (close.success) patch.close = close.data;
+    }
+    if (raw.exit === null) patch.exit = null;
+    else if (raw.exit !== undefined) {
+      const exit = SessionExitSchema.safeParse(raw.exit);
+      if (exit.success) patch.exit = exit.data;
     }
     if (isJsonObject(raw.ext)) {
       const ext = raw.ext as ExtPatch;
@@ -4504,6 +4513,7 @@ export class BridgeEngine {
               ...(a.version === undefined ? {} : { version: a.version, support: manifestStatus(manifestOf(agent, "terminal"), a.version) }),
               ...(a.unavailable ? { unavailable: a.unavailable as unknown as JsonObject } : {}),
               ...(a.external_auth ? { external_auth: true } : {}),
+              ...(a.command ? { command: true } : {}),
             },
           ];
         }),
@@ -6009,7 +6019,8 @@ export class BridgeEngine {
       return;
     }
     launching?.onSuccess?.();
-    if (s.tl.session.close) this.#closeRequest(s, null);
+    if (s.tl.session.close) this.#metaPatch(s, { close: null });
+    if (s.tl.session.exit) this.#metaPatch(s, { exit: null });
     if (terminal) this.#ownTerminal(s, terminal);
     else {
       this.#mux.close(s.id);
@@ -6065,13 +6076,13 @@ export class BridgeEngine {
       return done({ ok: true, value: {} });
     }
     if (s.tl.session.state.presence !== "live") throw abpError("not_live", "the agent process is not running");
-    if (!s.tl.session.close) this.#closeRequest(s, { at: this.#at(), ...(ext && { ext }) });
+    if (!s.tl.session.close) this.#metaPatch(s, { close: { at: this.#at(), ...(ext && { ext }) } });
     this.#exitAgent(s);
     done({ ok: true, value: {} });
   }
 
-  #closeRequest(s: S, close: NonNullable<Session["close"]> | null): void {
-    const patch = { close };
+  /** Changes metadata no decoder can recover: the raw record keeps it for the next epoch. */
+  #metaPatch(s: S, patch: Pick<SessionPatch, "close" | "exit">): void {
     this.#patch(s, patch);
     this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "meta", patch }) }, { label: "meta" });
   }

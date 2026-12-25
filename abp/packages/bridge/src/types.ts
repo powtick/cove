@@ -13,6 +13,7 @@ import {
   RawRecordSchema,
   SeqSchema,
   ServerInfoSchema,
+  SessionExitSchema,
   SessionOriginSchema,
   SessionSchema,
   SessionSourceSchema,
@@ -37,6 +38,7 @@ export const LifecycleAgentSchema = z
       .optional()
       .describe("Why sessions cannot be created now (`not_installed`, `hook_missing`, `auth_required`, …)."),
     external_auth: z.boolean().optional().describe("The product can supply credentials for this agent at launch (`session/create` with `external_auth: true` ignores `auth_required`)."),
+    command: z.boolean().optional().describe("Takes a `command` launch setting: the session runs that one command and ends with it."),
     config: z.array(ConfigOptionSchema).optional().describe("Launch settings offered."),
   })
   .describe("An agent the product can launch.");
@@ -291,7 +293,7 @@ export const BridgeInputSchema = z
       ),
     z.object({ type: z.literal("summaries_listed"), request, page: SummaryPageSchema }).describe("Answer to `list_summaries`."),
     z.object({ type: z.literal("summaries_list_failed"), request, reason, unavailable }).describe("`list_summaries` failed."),
-    z.object({ type: z.literal("close_session"), session, reason: z.string().optional(), now_ms }).describe("The agent process (its terminal) ended."),
+    z.object({ type: z.literal("close_session"), session, reason: z.string().optional(), exit: SessionExitSchema.optional(), now_ms }).describe("The agent process (its terminal) ended."),
     z.object({ type: z.literal("terminal_output"), session, bytes: BytesSchema, now_ms }).describe("Bytes the terminal program wrote."),
     z.object({ type: z.literal("terminal_resized"), session, cols: z.int().min(1), rows: z.int().min(1), now_ms }).describe("The terminal (PTY) has this size now."),
     z

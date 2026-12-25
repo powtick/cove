@@ -66,6 +66,23 @@ test("the session and its summary keep a terminate request until the session res
   expect(listed.sessions[0]).not.toHaveProperty("close");
 });
 
+test("the session and its summary keep how the last run ended until the session resumes", async () => {
+  const world = new World({ adapters: [echo], config: { lifecycle: { agents: [{ id: "echo", command: true }] } } });
+  const session = await echoScript.start(world);
+  const writer = await world.connect("writer");
+  await writer.subscribe(session);
+  const exit = { code: 3, last_line: "2 tests failed" };
+  await world.bridge.closeSession(session, "exit:3", exit);
+  await world.settle();
+  expect(writer.snapshot(session).session).toMatchObject({ exit, state: { presence: "exited" } });
+  expect(await writer.call("sessions/list", {})).toMatchObject({ sessions: [{ id: session, exit }] });
+
+  await writer.call("session/resume", { session, idempotency_key: "resume" });
+  expect(writer.snapshot(session).session).not.toHaveProperty("exit");
+  const listed = (await writer.call("sessions/list", {})) as { sessions: SessionSummary[] };
+  expect(listed.sessions[0]).not.toHaveProperty("exit");
+});
+
 test("resume uses the last successful mode, merges explicit options and never fills an unknown mode from the host", async () => {
   const mode = { id: "mode", category: "mode", label: "Permissions", value: "allow", value_source: "launch", settable: true };
   let fail = false;

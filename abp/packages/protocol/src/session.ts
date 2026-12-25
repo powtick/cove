@@ -281,6 +281,15 @@ export const QueuePausedSchema = z
   })
   .describe("The input queue is paused. A late delivery can clear an uncertain send. Use input/resume to resume explicitly.");
 
+export const SessionExitSchema = z
+  .object({
+    code: z.int().optional().describe("Exit code."),
+    signal: z.string().optional().describe("The signal that ended it."),
+    last_line: z.string().optional().describe("The last line the program left on its terminal, at most 280 characters."),
+  })
+  .describe("How a process ended, as far as the product knows.");
+export type SessionExit = z.infer<typeof SessionExitSchema>;
+
 export const SessionSchema = z
   .object({
     id: z.string().describe("UUIDv7 from the generator the product injects; never the agent's native id."),
@@ -310,6 +319,7 @@ export const SessionSchema = z
     updated_at: TimestampSchema.describe("Last change of this object."),
     last_activity_at: TimestampSchema.describe("Last activity with content (a new item, a turn change); equals `created_at` until then."),
     close: OperationRequestSchema.optional().describe("The terminate request for this run, retained after exit and cleared on a successful relaunch."),
+    exit: SessionExitSchema.optional().describe("How the last run ended, cleared on a successful relaunch."),
     archived_at: TimestampSchema.optional(),
     ext: ExtSchema.optional().describe("Extension data from `session/create`, `session/fork` and `session/set_meta` (merged by namespace)."),
   })
@@ -456,6 +466,7 @@ export const SessionSummarySchema = SessionSchema.pick({
   updated_at: true,
   last_activity_at: true,
   close: true,
+  exit: true,
   archived_at: true,
   ext: true,
 })
