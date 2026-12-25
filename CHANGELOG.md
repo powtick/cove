@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-25
+
 ### Added
 
 - Folder paths in replies and documents open the folder, on desktop, iPhone and iPad. A folder outside the session's opens on its own, with Back to where you were.
@@ -366,7 +368,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.16...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.17...HEAD
+[0.1.17]: https://github.com/powtick/cove/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/powtick/cove/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/powtick/cove/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/powtick/cove/compare/v0.1.13...v0.1.14
