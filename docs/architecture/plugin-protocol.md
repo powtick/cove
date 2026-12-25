@@ -61,7 +61,7 @@ The plugin answers `login/start` and every `login/next` with a step:
 | Step | Cove shows | Continues |
 |---|---|---|
 | `form { title?, fields[] }` | Fields; `password` ones hidden | with the values |
-| `page { url, code?, paste? }` | A button that opens the page, the code to type there, and with `paste` a field for what the page gives back | with `paste`, once it is filled in; without, when the plugin answers `login/next` by itself |
+| `page { url, code?, paste? }` | A button that opens the page, the code to type there, and with `paste` a field for what the page gives back | with `paste`, once it is filled in, as `values.code`; without, when the plugin answers `login/next` by itself |
 | `qr { content, hint? }` | The QR code | when the plugin answers; a new `qr` step replaces an expired one |
 | `done { account, secrets }` | — | The credentials are sealed and the plugin restarts with them |
 

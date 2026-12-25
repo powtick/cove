@@ -96,7 +96,7 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 ```ts
 Plugin  = { id, kind, key, name, description, icon?, installed_version, update?, library?, account?: { id, name },
             state: "needs_login" | "needs_settings" | "starting" | "running" | "login_expired" | "failed" | "disabled",
-            problem?, login?: { id, turn, step?, failure?, error? }, has_login: boolean, has_settings: boolean,
+            problem?, login?: { id, turn, step?, failure?, error? }, last_event_at?, tools: { name, title }[], has_login: boolean, has_settings: boolean,
             created_at, version: int }
 PluginLibrary = { id, url, name, single: boolean, offers: PluginOffer[], skipped: { path, reason }[], checked_at }
 PluginOffer   = { path, icon?, manifest }              // plugin-protocol.md §1

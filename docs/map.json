@@ -85,7 +85,16 @@
     },
     {
       "code": ["desktop/**"],
-      "docs": ["docs/architecture/overview.md", "docs/architecture/development.md", "design/README.md", "design/components.md", "design/files.md", "design/background.md", "design/flows.md"]
+      "docs": [
+        "docs/architecture/overview.md",
+        "docs/architecture/development.md",
+        "design/README.md",
+        "design/components.md",
+        "design/modules.md",
+        "design/files.md",
+        "design/background.md",
+        "design/flows.md"
+      ]
     },
     {
       "code": ["apple/Sources/CoveKit/**", "apple/NotificationService/**", "apple/Cove.entitlements"],
@@ -153,7 +162,7 @@
     },
     {
       "code": ["backend/src/hub/modules/**"],
-      "docs": ["docs/architecture/extensions.md", "docs/architecture/overview.md"]
+      "docs": ["docs/architecture/extensions.md", "docs/architecture/overview.md", "docs/architecture/plugins.md"]
     },
     {
       "code": ["backend/src/hub/modules/plugins/**", "tools/plugin-library/**"],

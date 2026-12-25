@@ -52,6 +52,7 @@ export { AppleBundleIdSchema, AppleTeamIdSchema, PushBodySchema, PushKindSchema,
 export { ABP_POLICY, type AbpMethod, type AbpPolicy, isCliAbpMethod, type Stamp } from "./abp-policy.js";
 export { agentFileCheck } from "./agent-file-check.js";
 export { AGENT_ALIASES, type AgentAliasEntry, agentsInPickerOrder, modelProfile, resolveAgentAlias } from "./agents.js";
+export { callTimeoutMs } from "./call-timeout.js";
 export { CONNECTION_METHODS, HelloParamsSchema, HelloResultSchema } from "./connection.js";
 export { type Caller, COVE_PREFIX, defineOp, type Milestone, OP_NAME_RE, type OpSpec, opMethod, type Scope, SNAKE_NAME_RE, TOPIC_NAMES, type Topic } from "./define.js";
 export * from "./errors.js";
@@ -74,7 +75,6 @@ export {
   type SessionLaunchProgress,
   SessionLaunchProgressSchema,
 } from "./notifications.js";
-export { isPackaged, type PackageFile, tarParts } from "./plugin-package.js";
 export { PROVIDER_EXAMPLES } from "./provider-examples.js";
 export { NotifyPrefsSchema } from "./push.js";
 export { RequestStateSchema } from "./request.js";

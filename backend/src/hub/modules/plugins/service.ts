@@ -11,7 +11,7 @@ import type { SqlDatabase } from "../../../platform/db.js";
 import type { Clock } from "../../../shared/clock.js";
 import { PLUGIN_PROTOCOL_VERSION } from "../../../shared/constants.js";
 import type { Logger } from "../../../shared/log.js";
-import { insertPluginEvent } from "../../db/repos/plugin-events.js";
+import { insertPluginEvent, lastPluginEvents } from "../../db/repos/plugin-events.js";
 import {
   changePlugin,
   deletePlugin,
@@ -104,7 +104,11 @@ export class Plugins {
       this.#deps.db,
       rows.flatMap((row) => row.library?.id ?? []),
     );
-    return rows.map((row) => pluginView(row, this.live(row.id), row.library === null ? undefined : libraries.get(row.library.id)));
+    const silent = await lastPluginEvents(
+      this.#deps.db,
+      rows.flatMap((row) => (row.login_expired ? [row.id] : [])),
+    );
+    return rows.map((row) => pluginView(row, this.live(row.id), row.library === null ? undefined : libraries.get(row.library.id), silent.get(row.id)));
   }
 
   live(id: string): PluginLive | undefined {

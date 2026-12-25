@@ -10,9 +10,9 @@ import { insertPluginEvent } from "../../src/hub/db/repos/plugin-events.js";
 import { changePlugin, insertPlugin, saveLibrary } from "../../src/hub/db/repos/plugins.js";
 import { jsonObject } from "../../src/hub/handlers/context.js";
 import type { PluginMachine } from "../../src/hub/modules/plugins/module.js";
-import { tarParts } from "../../src/ops/index.js";
 import type { SecretBox } from "../../src/platform/crypto.js";
 import type { SqlDatabase } from "../../src/platform/db.js";
+import { tarParts } from "../../src/shared/plugin-package.js";
 import { answered, type Behaviour, FakePlugins, obliging } from "../hub/plugins/fake.js";
 import { ids, now, type Seed } from "./fixtures.js";
 import {

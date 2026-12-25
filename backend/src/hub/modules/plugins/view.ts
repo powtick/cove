@@ -40,7 +40,7 @@ function updateOf(row: PluginRow, library: LibraryRow | undefined): string | und
   return offer !== undefined && compareVersions(offer.manifest.version, row.manifest.version) > 0 ? offer.manifest.version : undefined;
 }
 
-export function pluginView(row: PluginRow, live: PluginLive | undefined, library: LibraryRow | undefined): Plugin {
+export function pluginView(row: PluginRow, live: PluginLive | undefined, library: LibraryRow | undefined, lastEventAt?: string): Plugin {
   const { manifest } = row;
   const update = updateOf(row, library);
   const state = pluginState(row, live);
@@ -59,6 +59,8 @@ export function pluginView(row: PluginRow, live: PluginLive | undefined, library
     state,
     ...(problem === undefined ? {} : { problem }),
     ...(live?.login === undefined ? {} : { login: live.login }),
+    ...(state !== "login_expired" || lastEventAt === undefined ? {} : { last_event_at: lastEventAt }),
+    tools: manifest.tools.map(({ name, title }) => ({ name, title })),
     has_login: manifest.login,
     has_settings: manifest.config.length > 0,
     created_at: row.created_at,

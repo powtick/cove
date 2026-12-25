@@ -1,7 +1,8 @@
 // Local CLI client connecting to `~/.cove/node/cli.sock` over newline-delimited JSON.
 import type { JsonValue } from "@agent-bridge/protocol";
 
-import { cliCallTimeoutMs, cliWriteId, lostCliReply } from "../ops/cli-session.js";
+import { callTimeoutMs } from "../ops/call-timeout.js";
+import { cliWriteId, lostCliReply } from "../ops/cli-session.js";
 import { type Scheduler, systemScheduler } from "../platform/clock.js";
 import { createBunUnixTransport, type UnixLineConnection, type UnixSocketTransport } from "../platform/socket.js";
 import { NODE_REQUEST_TIMEOUT_MS } from "../shared/constants.js";
@@ -43,7 +44,7 @@ export class CliSocketClient {
       ...(args.files && { files: [...args.files] }),
       ...(args.sessionId === undefined ? {} : { session_id: args.sessionId }),
     };
-    return this.#send(req, this.#timeoutMs ?? cliCallTimeoutMs(args.op));
+    return this.#send(req, this.#timeoutMs ?? callTimeoutMs(args.op));
   }
 
   async hook(

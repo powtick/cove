@@ -34,6 +34,8 @@ export const PluginSchema = z.object({
   state: openEnum(PluginStateValues.options, "Whether it works, or what stops it."),
   problem: z.string().optional().describe("What is wrong, in the plugin's words. The plugin may still be running."),
   login: PluginLoginSchema.optional(),
+  last_event_at: TimestampSchema.optional().describe("When it last received an event; only while its sign-in has expired, to say for how long nothing came."),
+  tools: z.array(PluginToolSchema.pick({ name: true, title: true })).describe("What its tools are called: a session's step shows `<name> · <title>` for the MCP tool `<key>__<tool>`."),
   has_login: z.boolean(),
   has_settings: z.boolean(),
   created_at: TimestampSchema,
@@ -82,6 +84,9 @@ export const PluginEventSchema = z.object({
   test: z.boolean().optional(),
 });
 export type PluginEvent = z.infer<typeof PluginEventSchema>;
+
+/** The MCP server agents get the tools from; a tool there is `<key>__<tool>`. */
+export const PLUGIN_TOOL_SERVER = "cove";
 
 /** A tool an agent can call now. */
 export const PluginToolEntrySchema = PluginToolSchema.extend({

@@ -2,10 +2,10 @@
 import { ABP_SESSION_ENV } from "@agent-bridge/adapter";
 import type { JsonObject } from "@agent-bridge/protocol";
 
+import { PLUGIN_TOOL_SERVER } from "../../ops/index.js";
 import { AGENT_TOOL_TIMEOUT_S, NODE_DIR_ENV } from "../../shared/constants.js";
 import type { AgentDescriptor } from "./catalog.js";
 
-export const TOOL_SERVER_NAME = "cove";
 export const TOOL_SERVER_COMMAND = "mcp";
 
 export interface ToolServer {
@@ -26,12 +26,12 @@ export function toolServerJson({ command, args, env }: ToolServer): JsonObject {
 
 /** With `=` the flag takes one value; apart from it, it would also take the words after it. */
 export function claudeToolArgs(server: ToolServer): string[] {
-  return [`--mcp-config=${JSON.stringify({ mcpServers: { [TOOL_SERVER_NAME]: toolServerJson(server) } })}`];
+  return [`--mcp-config=${JSON.stringify({ mcpServers: { [PLUGIN_TOOL_SERVER]: toolServerJson(server) } })}`];
 }
 
 export function codexToolArgs({ command, args, env }: ToolServer): string[] {
   const values = { command, args, tool_timeout_sec: AGENT_TOOL_TIMEOUT_S, ...Object.fromEntries(Object.entries(env).map(([name, value]) => [`env.${name}`, value])) };
-  return Object.entries(values).flatMap(([key, value]) => ["-c", `mcp_servers.${TOOL_SERVER_NAME}.${key}=${JSON.stringify(value)}`]);
+  return Object.entries(values).flatMap(([key, value]) => ["-c", `mcp_servers.${PLUGIN_TOOL_SERVER}.${key}=${JSON.stringify(value)}`]);
 }
 
 export interface ToolWiring {

@@ -1,13 +1,12 @@
 // The two `cove plugin` commands that work on files here: writing a library, and installing from a folder.
-import { lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, sep } from "node:path";
-import { gzipSync } from "node:zlib";
+import { dirname, join } from "node:path";
 import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 
-import { isPackaged, OPS, type PackageFile, PluginManifestSchema, type PluginOffer, type PluginSource, tarParts } from "../ops/index.js";
-import { PLUGIN_PACKAGE_MAX_BYTES } from "../shared/constants.js";
+import { OPS, PluginManifestSchema, type PluginOffer, type PluginSource } from "../ops/index.js";
+import { packPluginFolder } from "../shared/plugin-folder.js";
 import type { CliAction } from "./actions.js";
 import type { CliError } from "./output.js";
 import library from "./plugin-library.json" with { type: "json" };
@@ -59,26 +58,6 @@ export async function newPlugin({ folder, id = "notes", name }: Extract<CliActio
   return { ok: true, result: { folder, files: [...files.keys()].sort() } };
 }
 
-/** Every file of a folder that goes into its package. Links are left out: they would point somewhere else on the hub. */
-async function folderFiles(folder: string): Promise<PackageFile[]> {
-  const files: PackageFile[] = [];
-  let size = 0;
-  const visit = async (directory: string): Promise<void> => {
-    for (const entry of (await readdir(directory)).filter(isPackaged).sort()) {
-      const path = join(directory, entry);
-      const info = await lstat(path);
-      if (info.isDirectory()) await visit(path);
-      else if (info.isFile()) {
-        size += info.size;
-        if (size > PLUGIN_PACKAGE_MAX_BYTES * 4) throw new Error(`${folder} is too large for a plugin`);
-        files.push({ path: relative(folder, path).split(sep).join("/"), bytes: await readFile(path), executable: (info.mode & 0o100) !== 0 });
-      }
-    }
-  };
-  await visit(folder);
-  return files;
-}
-
 interface Offered {
   readonly offers: readonly PluginOffer[];
   readonly source: (path: string) => PluginSource;
@@ -97,7 +76,7 @@ async function fromFolder(call: CliCaller, folder: string): Promise<Reply<Offere
   const temporary = await mkdtemp(join(tmpdir(), "cove-plugin-"));
   try {
     const file = join(temporary, "plugin.tar.gz");
-    await writeFile(file, gzipSync(Buffer.concat(tarParts(await folderFiles(folder)))));
+    await writeFile(file, await packPluginFolder(folder));
     // The node uploads the file and puts its `ref` in as `package`.
     const read = await ask(call, "plugin/preview", { package: "upload" }, OPS["plugin/preview"].result, [file]);
     if (!read.ok) return read;

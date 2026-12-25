@@ -37,6 +37,8 @@ interface MockPlugin {
   settings: PluginSettings;
   login?: Plugin["login"];
   events: PluginEvent[];
+  /** When the last event came, for a sign-in that expired. */
+  readonly silent_since?: string;
   version: number;
 }
 
@@ -174,6 +176,7 @@ export function seedPlugins(now: number): MockPlugins {
       library: from("plugins/linear"),
       account: { id: "harbor", name: "Harbor" },
       state: "login_expired",
+      silent_since: isoAt(now - 50 * HOUR),
       settings: {},
       events: [],
       version: 1,
@@ -211,6 +214,8 @@ export function pluginView(state: MockState, plugin: MockPlugin): Plugin {
     state: plugin.state,
     ...(plugin.problem && { problem: plugin.problem }),
     ...(plugin.login && { login: plugin.login }),
+    ...(plugin.state === "login_expired" && plugin.silent_since && { last_event_at: plugin.silent_since }),
+    tools: m.tools.map(({ name, title }) => ({ name, title })),
     has_login: m.login,
     has_settings: m.config.length > 0,
     created_at: plugin.created_at,

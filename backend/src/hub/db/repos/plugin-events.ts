@@ -72,6 +72,13 @@ export async function listPluginEvents(
   return rows.map(eventRow);
 }
 
+/** When each of these plugins last received something, by plugin id; test events do not count. */
+export async function lastPluginEvents(db: SqlRunner, plugins: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  if (plugins.length === 0) return new Map();
+  const { rows } = await db.query("select plugin_id, max(received_at) as received_at from plugin_events where plugin_id = any($1::text[]) and not test group by plugin_id", [[...plugins]]);
+  return new Map(rows.map((row) => [text(row, "plugin_id"), iso(row, "received_at")]));
+}
+
 export async function deletePluginEventsBefore(db: SqlRunner, before: Date, limit: number): Promise<number> {
   const result = await db.query("delete from plugin_events where id in (select id from plugin_events where received_at < $1 order by received_at limit $2)", [before.toISOString(), limit]);
   return result.count;

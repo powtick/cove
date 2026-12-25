@@ -2,9 +2,10 @@
 // that starts this program is Cove's; any other `cove`, and everything else in the file, belongs to the user.
 import { isJsonObject, type JsonObject, utf8DecodeStrict } from "@agent-bridge/protocol";
 
+import { PLUGIN_TOOL_SERVER } from "../../ops/index.js";
 import type { Clock } from "../../platform/clock.js";
 import type { AgentFileStatus } from "../../shared/schemas/device.js";
-import { TOOL_SERVER_COMMAND, TOOL_SERVER_NAME, type ToolServer, toolServerJson } from "../agents/tool-server.js";
+import { TOOL_SERVER_COMMAND, type ToolServer, toolServerJson } from "../agents/tool-server.js";
 import { replaceIfCurrent, snapshot } from "./files.js";
 import { type ReconcileMode, validHookBinary } from "./plan.js";
 
@@ -43,12 +44,12 @@ function plan(text: string, { server, mode, platform }: Wanted): { readonly afte
   const adding = mode === "add";
   const read = readServers(text);
   if (read === undefined) return adding ? { state: "corrupt", reason: "not a JSON object" } : undefined;
-  const { [TOOL_SERVER_NAME]: present, ...others } = read.servers;
-  if (present === undefined ? !adding : !isOurs(present, platform)) return adding ? { state: "conflict", reason: `the file has an MCP server ${TOOL_SERVER_NAME} of its own` } : undefined;
+  const { [PLUGIN_TOOL_SERVER]: present, ...others } = read.servers;
+  if (present === undefined ? !adding : !isOurs(present, platform)) return adding ? { state: "conflict", reason: `the file has an MCP server ${PLUGIN_TOOL_SERVER} of its own` } : undefined;
   const wanted = toolServerJson(server);
   if (mode !== "uninstall" && JSON.stringify(present) === JSON.stringify(wanted)) return { state: "ok" };
   if (mode === "check") return { state: "needs_repair" };
-  const servers = mode === "uninstall" ? others : { ...others, [TOOL_SERVER_NAME]: wanted };
+  const servers = mode === "uninstall" ? others : { ...others, [PLUGIN_TOOL_SERVER]: wanted };
   return { after: `${JSON.stringify({ ...read.config, [SERVERS]: servers }, null, 2)}\n` };
 }
 

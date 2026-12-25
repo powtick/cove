@@ -2,7 +2,8 @@
 // `LinkManager`, `IdentityStore`, `RequestLedger`, and typed hub requests/notifications.
 import type { JsonValue } from "@agent-bridge/protocol";
 import type * as z from "zod";
-import { cliCallTimeoutMs, cliWriteId, lostCliReply } from "../../ops/cli-session.js";
+import { callTimeoutMs } from "../../ops/call-timeout.js";
+import { cliWriteId, lostCliReply } from "../../ops/cli-session.js";
 import { NODE_REQUESTS, type NodeToHub, NodeToHubSchema } from "../../ops/node-control.js";
 import type { Scheduler, TimerHandle } from "../../platform/clock.js";
 import { watchNetwork } from "../../platform/network.js";
@@ -222,7 +223,7 @@ export class ControlLink {
   }
 
   requestCliCall(params: z.input<typeof NODE_REQUESTS.cli_call.params>): Promise<z.output<typeof NODE_REQUESTS.cli_call.result>> {
-    return this.#request("cli_call", NODE_REQUESTS.cli_call.params.parse(params), NODE_REQUESTS.cli_call.result, Math.max(this.#requestTimeoutMs, cliCallTimeoutMs(params.op)));
+    return this.#request("cli_call", NODE_REQUESTS.cli_call.params.parse(params), NODE_REQUESTS.cli_call.result, Math.max(this.#requestTimeoutMs, callTimeoutMs(params.op)));
   }
 
   /** Looks up local `requests.json` results for hub reconciliation queries. */

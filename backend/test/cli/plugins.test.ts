@@ -12,7 +12,7 @@ import { parseCliArgs } from "../../src/cli/index.js";
 import { installPlugin, newPlugin } from "../../src/cli/plugins.js";
 import type { CliCaller } from "../../src/cli/wait.js";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
-import { cliCallTimeoutMs } from "../../src/ops/cli-session.js";
+import { callTimeoutMs } from "../../src/ops/index.js";
 import { NODE_REQUEST_TIMEOUT_MS, PLUGIN_FETCH_TIMEOUT_MS, PLUGIN_PACKAGES_TIMEOUT_MS, PLUGIN_START_TIMEOUT_MS, PLUGIN_TOOL_TIMEOUT_MS } from "../../src/shared/constants.js";
 import { pluginManifest } from "../contract/plugin-fixture.js";
 import { FakeClock, FakeScheduler, FakeUnixTransport } from "../node/helpers.js";
@@ -36,6 +36,7 @@ const installed = (id: string, key: string): JsonObject => ({
   description: "Mail",
   installed_version: "1.0.0",
   state: "running",
+  tools: [],
   has_login: false,
   has_settings: false,
   created_at: "2026-12-26T00:00:00Z",
@@ -114,9 +115,9 @@ test("the node uploads the package and names it, and waits for a hub that starts
   expect(forwarded).toEqual([{ op: "plugin/preview", params: { package: "ref of /tmp/a" } }]);
   for (const files of [["/gone"], ["/a", "/b"]]) expect(await preview(files)).toMatchObject({ ok: false, error: { name: "invalid_params" } });
   expect(forwarded).toHaveLength(1);
-  expect(cliCallTimeoutMs("session/list")).toBe(NODE_REQUEST_TIMEOUT_MS);
-  expect(cliCallTimeoutMs("plugin/install")).toBeGreaterThan(PLUGIN_FETCH_TIMEOUT_MS + PLUGIN_PACKAGES_TIMEOUT_MS + PLUGIN_START_TIMEOUT_MS);
-  expect(cliCallTimeoutMs("plugin/call_tool")).toBeGreaterThan(PLUGIN_TOOL_TIMEOUT_MS);
+  expect(callTimeoutMs("session/list")).toBe(NODE_REQUEST_TIMEOUT_MS);
+  expect(callTimeoutMs("plugin/install")).toBeGreaterThan(PLUGIN_FETCH_TIMEOUT_MS + PLUGIN_PACKAGES_TIMEOUT_MS + PLUGIN_START_TIMEOUT_MS);
+  expect(callTimeoutMs("plugin/call_tool")).toBeGreaterThan(PLUGIN_TOOL_TIMEOUT_MS);
   await server.stop();
 });
 

@@ -65,6 +65,34 @@
     "login": {
       "$ref": "PluginLogin.json"
     },
+    "last_event_at": {
+      "description": "When it last received an event; only while its sign-in has expired, to say for how long nothing came.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 30,
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "name",
+          "title"
+        ]
+      },
+      "description": "What its tools are called: a session's step shows `<name> · <title>` for the MCP tool `<key>__<tool>`."
+    },
     "has_login": {
       "type": "boolean"
     },
@@ -91,6 +119,7 @@
     "description",
     "installed_version",
     "state",
+    "tools",
     "has_login",
     "has_settings",
     "created_at",

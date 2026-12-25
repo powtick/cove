@@ -26,6 +26,12 @@ public struct Plugin: Codable, Hashable, Sendable {
     /// What is wrong, in the plugin's words. The plugin may still be running.
     public var problem: String?
     public var login: PluginLogin?
+    /// When it last received an event; only while its sign-in has expired, to say for how long
+    /// nothing came.
+    public var lastEventAt: Timestamp?
+    /// What its tools are called: a session's step shows `<name> · <title>` for the MCP tool
+    /// `<key>__<tool>`.
+    public var tools: [Plugin.Tool]
     public var hasLogin: Bool
     public var hasSettings: Bool
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
@@ -47,6 +53,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         state: Plugin.State,
         problem: String? = nil,
         login: PluginLogin? = nil,
+        lastEventAt: Timestamp? = nil,
+        tools: [Plugin.Tool],
         hasLogin: Bool,
         hasSettings: Bool,
         createdAt: Timestamp,
@@ -65,6 +73,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         self.state = state
         self.problem = problem
         self.login = login
+        self.lastEventAt = lastEventAt
+        self.tools = tools
         self.hasLogin = hasLogin
         self.hasSettings = hasSettings
         self.createdAt = createdAt
@@ -85,6 +95,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         case state
         case problem
         case login
+        case lastEventAt = "last_event_at"
+        case tools
         case hasLogin = "has_login"
         case hasSettings = "has_settings"
         case createdAt = "created_at"
@@ -106,6 +118,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         self.state = try c.decode(Plugin.State.self, forKey: .state)
         self.problem = try c.decodeIfPresent(String.self, forKey: .problem)
         self.login = try c.decodeIfPresent(PluginLogin.self, forKey: .login)
+        self.lastEventAt = try c.decodeIfPresent(Timestamp.self, forKey: .lastEventAt)
+        self.tools = try c.decode([Plugin.Tool].self, forKey: .tools)
         self.hasLogin = try c.decode(Bool.self, forKey: .hasLogin)
         self.hasSettings = try c.decode(Bool.self, forKey: .hasSettings)
         self.createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
@@ -135,6 +149,8 @@ public struct Plugin: Codable, Hashable, Sendable {
         try c.encode(self.state, forKey: .state)
         try c.encodeIfPresent(self.problem, forKey: .problem)
         try c.encodeIfPresent(self.login, forKey: .login)
+        try c.encodeIfPresent(self.lastEventAt, forKey: .lastEventAt)
+        try c.encode(self.tools, forKey: .tools)
         try c.encode(self.hasLogin, forKey: .hasLogin)
         try c.encode(self.hasSettings, forKey: .hasSettings)
         try c.encode(self.createdAt, forKey: .createdAt)
@@ -185,5 +201,35 @@ public struct Plugin: Codable, Hashable, Sendable {
 
         /// Whether this version knows the value.
         public var isKnown: Bool { Self.knownValues.contains(self) }
+    }
+
+    public struct Tool: Codable, Hashable, Sendable {
+        public var name: String
+        public var title: String
+
+        public init(name: String, title: String) {
+            self.name = name
+            self.title = title
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case name
+            case title
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.name = try c.decode(String.self, forKey: .name)
+            self.title = try c.decode(String.self, forKey: .title)
+            if self.name.utf16.count > 30 { throw schemaViolation("name must have at most 30 characters", at: c.codingPath + [CodingKeys.name]) }
+            if self.title.utf16.count < 1 { throw schemaViolation("title must have at least 1 characters", at: c.codingPath + [CodingKeys.title]) }
+            if self.title.utf16.count > 200 { throw schemaViolation("title must have at most 200 characters", at: c.codingPath + [CodingKeys.title]) }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.name, forKey: .name)
+            try c.encode(self.title, forKey: .title)
+        }
     }
 }
