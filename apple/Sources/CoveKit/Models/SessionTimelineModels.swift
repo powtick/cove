@@ -238,6 +238,17 @@ public struct TimelineFileLocation: Hashable, Sendable {
     }
 }
 
+/// The MCP server and tool a call went to.
+public struct MCPToolReference: Hashable, Sendable {
+    public let server: String
+    public let tool: String
+
+    public init(server: String, tool: String) {
+        self.server = server
+        self.tool = tool
+    }
+}
+
 /// One tool execution item inside a conversation turn.
 public struct TimelineToolCall: Identifiable, Hashable, Sendable {
     public enum Kind: String, Hashable, Sendable {
@@ -271,6 +282,7 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
     public var staysVisible: Bool { backgroundID != nil || status == .pending || waitingForAnswer }
     public let kind: Kind
     public let title: String
+    public let mcp: MCPToolReference?
     public let status: Status
     public let startedAtISO: String?
     public let durationMs: Int?
@@ -290,8 +302,10 @@ public struct TimelineToolCall: Identifiable, Hashable, Sendable {
         durationMs: Int? = nil,
         addedCount: Int = 0,
         removedCount: Int = 0,
-        parts: [TimelineToolPart] = [], waitingForAnswer: Bool = false, location: TimelineFileLocation? = nil
+        parts: [TimelineToolPart] = [], waitingForAnswer: Bool = false, location: TimelineFileLocation? = nil,
+        mcp: MCPToolReference? = nil
     ) {
+        self.mcp = mcp
         self.location = location
         self.id = id
         self.callID = callID

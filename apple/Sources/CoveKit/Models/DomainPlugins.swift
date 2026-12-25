@@ -8,6 +8,9 @@ import Observation
 public final class DomainPlugins {
     public internal(set) var items: [String: Plugin] = [:]
 
+    /// Pictures read so far, by id.
+    @ObservationIgnored var icons: [String: Data] = [:]
+
     init() {}
 
     /// In the order they were installed, as the desktop lists them.
@@ -22,6 +25,12 @@ public final class DomainPlugins {
 
     func replace(_ plugins: [Plugin]) {
         items = Dictionary(plugins.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
+    }
+
+    /// A plugin as an answer has it; one the topic already moved on from is dropped.
+    func accept(_ plugin: Plugin) {
+        guard (items[plugin.id]?.version ?? 0) <= plugin.version else { return }
+        items[plugin.id] = plugin
     }
 
     func apply(upserts: [Plugin]?, removes: [String]?) {

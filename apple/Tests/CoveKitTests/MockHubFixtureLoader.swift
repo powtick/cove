@@ -29,6 +29,7 @@ struct MockHubFixture: Decodable, Sendable {
         case providers
         case modelMenus = "model_menus"
         case tasks
+        case plugins
     }
 
     static func loadDefault(filePath: String = #filePath) throws -> MockHubFixture {
