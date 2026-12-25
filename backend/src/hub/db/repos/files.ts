@@ -1,5 +1,5 @@
 // `files`, `uploads`, `file_uses` (docs/architecture/tables.md): attachment content by hash, one row per upload with
-// its resume offset, and which sessions use which content (that decides who may read it and when it can go).
+// its resume offset, and what uses which content, a session or the domain (that decides who may read it and when it can go).
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { first, IDS, idList, int, isoOrNull, text, textOrNull } from "./row.js";
 
@@ -124,6 +124,26 @@ export async function recordUses(tx: SqlRunner, u: { readonly session: string; r
       at,
     ]);
   }
+}
+
+/** The domain's own use of a file: its logo. One row, so a new logo takes the old one's place. */
+const DOMAIN_LOGO_USE = "domain_logo";
+
+export async function domainLogo(db: SqlRunner): Promise<string | undefined> {
+  const row = first((await db.query("select ref from file_uses where id = $1", [DOMAIN_LOGO_USE])).rows);
+  return row === undefined ? undefined : text(row, "ref");
+}
+
+export async function setDomainLogo(tx: SqlRunner, ref: string, now: Date): Promise<void> {
+  await tx.query("insert into file_uses (id, ref, created_at, updated_at) values ($1, $2, $3, $3) on conflict (id) do update set ref = excluded.ref, updated_at = excluded.updated_at", [
+    DOMAIN_LOGO_USE,
+    ref,
+    now.toISOString(),
+  ]);
+}
+
+export async function clearDomainLogo(tx: SqlRunner): Promise<void> {
+  await tx.query("delete from file_uses where id = $1", [DOMAIN_LOGO_USE]);
 }
 
 /** Whether a session on this node uses the content (`GET /node/files/{ref}`). */

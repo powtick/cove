@@ -142,6 +142,8 @@ public enum CoveOps {
     public static let domainGet = CoveMethod<Empty, DomainGetResult>(name: "_cove/domain/get")
     /// Renames the domain; the last write wins.
     public static let domainRename = CoveMethod<DomainRenameParams, DomainRenameResult>(name: "_cove/domain/rename")
+    /// Gives the domain an uploaded picture as its logo; without `logo` it has none. The last write wins.
+    public static let domainSetLogo = CoveMethod<DomainSetLogoParams, DomainSetLogoResult>(name: "_cove/domain/set_logo")
     /// Replaces one class of settings as a whole; the drawer sends one call per control.
     public static let domainUpdateSettings = CoveMethod<DomainUpdateSettingsParams, DomainUpdateSettingsResult>(name: "_cove/domain/update_settings")
     /// Starts a backup now; the result comes on the `domain` topic.
@@ -298,6 +300,7 @@ extension CoveErrorName {
     public static let notInstalled = CoveErrorName(rawValue: "not_installed", code: -32004, retryable: false)
     public static let loginNotSupported = CoveErrorName(rawValue: "login_not_supported", code: -32004, retryable: false)
     public static let setupInProgress = CoveErrorName(rawValue: "setup_in_progress", code: -32004, retryable: false)
+    public static let nameTooLong = CoveErrorName(rawValue: "name_too_long", code: -32602, retryable: false)
     public static let invalidSettings = CoveErrorName(rawValue: "invalid_settings", code: -32004, retryable: false)
     public static let dirUnwritable = CoveErrorName(rawValue: "dir_unwritable", code: -32004, retryable: false)
     public static let backupInProgress = CoveErrorName(rawValue: "backup_in_progress", code: -32010, retryable: false)

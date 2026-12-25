@@ -267,7 +267,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 
 | Column | Type | Constraint |
 |---|---|---|
-| `id` | `text` | PK |
+| `id` | `text` | PK; `domain_logo` for the domain's logo, which has no session |
 | `ref` | `text` | not null; FK → `files(ref)` on delete restrict |
 | `session_id` | `text` | FK → `sessions(id)` on delete cascade; Nullable |
 
@@ -421,7 +421,7 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 
 #### Columns added to other tables
 
-- `file_uses` adds `task_id text` FK → `tasks(id)` on delete cascade; partial unique `(ref, task_id) where task_id is not null`; index `(task_id)`; check `num_nonnulls(session_id, task_id) = 1` (`not valid` first then `validate`).
+- `file_uses` adds `task_id text` FK → `tasks(id)` on delete cascade; partial unique `(ref, task_id) where task_id is not null`; index `(task_id)`; check `num_nonnulls(session_id, task_id) = 1 or id = 'domain_logo'` (`not valid` first then `validate`).
 - `sessions` adds `origin_task_id text` FK → `tasks(id)` on delete set null and `origin_run_id text` FK → `task_runs(id)` on delete set null, each indexed.
 
 ### 3.5 M6 providers and models (`0002_core.sql`)

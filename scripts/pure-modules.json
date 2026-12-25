@@ -12,6 +12,7 @@
     { "path": "backend/src/shared/release.ts", "why": "release platform names and exports" },
     { "path": "backend/src/shared/release-path.ts", "why": "release targets and the paths of release files" },
     { "path": "backend/src/shared/release-ssh.ts", "why": "OpenSSH SSHSIG v1 encoding for signing and verifying release binaries" },
+    { "path": "backend/src/hub/outcome.ts", "why": "a value or a named refusal, as the hub entry points answer" },
     { "path": "backend/src/hub/db/repos/notification-model.ts", "why": "notification and recipient data and occurrence receipt keys" },
     { "path": "backend/src/hub/modules/push/policy.ts", "why": "notification classification, revisions, presence and delivery routing with injected identity and time" },
     { "path": "backend/src/hub/auth/limiter.ts", "why": "pairing and node-join rate limits on a clock passed in" },

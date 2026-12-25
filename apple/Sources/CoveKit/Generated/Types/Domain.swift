@@ -8,6 +8,8 @@ import Foundation
 public struct Domain: Codable, Hashable, Sendable {
     public var hubID: String
     public var name: String
+    /// The logo's content (`GET /files/{ref}`): a square picture clients draw as a circle.
+    public var logo: String?
     public var hubVersion: String
     /// How the hub or node is installed. Open enum: unknown values must be accepted and kept.
     /// Values starting with `_` are reserved for extensions.
@@ -29,6 +31,7 @@ public struct Domain: Codable, Hashable, Sendable {
     public init(
         hubID: String,
         name: String,
+        logo: String? = nil,
         hubVersion: String,
         install: Domain.Install,
         addrs: [String],
@@ -40,6 +43,7 @@ public struct Domain: Codable, Hashable, Sendable {
     ) {
         self.hubID = hubID
         self.name = name
+        self.logo = logo
         self.hubVersion = hubVersion
         self.install = install
         self.addrs = addrs
@@ -53,6 +57,7 @@ public struct Domain: Codable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case hubID = "hub_id"
         case name
+        case logo
         case hubVersion = "hub_version"
         case install
         case addrs
@@ -67,6 +72,7 @@ public struct Domain: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.hubID = try c.decode(String.self, forKey: .hubID)
         self.name = try c.decode(String.self, forKey: .name)
+        self.logo = try c.decodeIfPresent(String.self, forKey: .logo)
         self.hubVersion = try c.decode(String.self, forKey: .hubVersion)
         self.install = try c.decode(Domain.Install.self, forKey: .install)
         self.addrs = try c.decode([String].self, forKey: .addrs)
@@ -82,6 +88,7 @@ public struct Domain: Codable, Hashable, Sendable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(self.hubID, forKey: .hubID)
         try c.encode(self.name, forKey: .name)
+        try c.encodeIfPresent(self.logo, forKey: .logo)
         try c.encode(self.hubVersion, forKey: .hubVersion)
         try c.encode(self.install, forKey: .install)
         try c.encode(self.addrs, forKey: .addrs)

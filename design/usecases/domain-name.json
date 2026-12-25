@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "topic": "domain-name",
+  "description": "A domain's name is at most 16 wide after trimming, a Han, kana, Hangul, full-width or emoji character counting as two. Without a logo the domain is shown by the first two characters of its name, spaces left out.",
+  "cases": [
+    { "id": "short-han", "input": "工坊", "expected": { "fits": true, "label": "工坊" } },
+    { "id": "eight-han", "input": "公司开发测试环境", "expected": { "fits": true, "label": "公司" } },
+    { "id": "nine-han", "input": "公司开发测试环境二", "expected": { "fits": false, "label": "公司" } },
+    { "id": "sixteen-letters", "input": "My Company Cloud", "expected": { "fits": true, "label": "My" } },
+    { "id": "seventeen-letters", "input": "My Company Clouds", "expected": { "fits": false, "label": "My" } },
+    { "id": "mixed-sixteen", "input": "公司 cloud prod1", "expected": { "fits": true, "label": "公司" } },
+    { "id": "mixed-seventeen", "input": "公司 cloud prod12", "expected": { "fits": false, "label": "公司" } },
+    { "id": "trimmed", "input": "  My Company Cloud  ", "expected": { "fits": true, "label": "My" } },
+    { "id": "one-character", "input": "家", "expected": { "fits": true, "label": "家" } },
+    { "id": "space-between", "input": "A lab", "expected": { "fits": true, "label": "Al" } },
+    { "id": "kana", "input": "ワークショップ", "expected": { "fits": true, "label": "ワー" } },
+    { "id": "full-width", "input": "ＡＢＣＤＥＦＧＨＩ", "expected": { "fits": false, "label": "ＡＢ" } },
+    { "id": "joined-emoji", "input": "👩‍💻 Lab", "expected": { "fits": true, "label": "👩‍💻L" } },
+    { "id": "combining-mark", "input": "e\u0301cole nationale", "expected": { "fits": true, "label": "e\u0301c" } }
+  ]
+}

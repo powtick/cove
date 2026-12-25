@@ -84,6 +84,7 @@
     "not_installed": 3,
     "login_not_supported": 3,
     "setup_in_progress": 3,
+    "name_too_long": 2,
     "invalid_settings": 3,
     "dir_unwritable": 3,
     "backup_in_progress": 3,

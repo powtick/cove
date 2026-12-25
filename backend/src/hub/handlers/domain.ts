@@ -1,14 +1,16 @@
 // `_cove/domain/get|rename|update_settings` and `_cove/backup/run` (docs/architecture/api.md §3.4, §3.5).
 import type { Domain, OpParams, OpResult } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
+import { DOMAIN_LOGO_MAX_BYTES } from "../../shared/constants.js";
 import { latestFinished, runningBackup } from "../db/repos/backups.js";
+import { clearDomainLogo, domainLogo, getFile, setDomainLogo } from "../db/repos/files.js";
 import { readSettings, updateSetting } from "../db/repos/settings.js";
 import { getLatestUpdate, getUpdateTargets } from "../db/repos/updates.js";
 import { backupProblem, domainName } from "../domain/settings.js";
 import { domainView } from "../domain/view.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { summarizeRound } from "../updates/round.js";
-import { type Handled, type HandlerDeps, jsonObject } from "./context.js";
+import { commitTx, type Handled, type HandlerDeps, jsonObject } from "./context.js";
 
 /** The domain as clients see it; the hub is not set up when there are no settings yet. */
 export async function loadDomain(deps: HandlerDeps, db: SqlRunner = deps.db): Promise<Domain> {
@@ -31,6 +33,7 @@ export async function loadDomain(deps: HandlerDeps, db: SqlRunner = deps.db): Pr
     addrs: deps.hub.addrs,
     fingerprint: deps.hub.fingerprint,
     name: settings.name.value.name,
+    logo: await domainLogo(db),
     backup: settings.backup,
     connection: settings.connection,
     recovery_method: settings.recovery.value.method,
@@ -48,9 +51,24 @@ export async function domainGet(deps: HandlerDeps): Promise<Outcome<Handled<OpRe
 
 export async function domainRename(deps: HandlerDeps, params: OpParams<"domain/rename">): Promise<Outcome<Handled<OpResult<"domain/rename">>>> {
   const name = domainName(params.name);
-  if (name === undefined) return refuse("invalid_params");
-  await updateSetting(deps.db, { key: "name", value: { name }, version: undefined }, deps.clock.now());
+  if (!name.ok) return name;
+  await updateSetting(deps.db, { key: "name", value: { name: name.value }, version: undefined }, deps.clock.now());
   return ok({ result: { domain: await loadDomain(deps) }, effects: { domain: true } });
+}
+
+/** The logo is an uploaded picture. Its use is recorded with it, so cleanup keeps the content while the domain has it. */
+export async function domainSetLogo(deps: HandlerDeps, params: OpParams<"domain/set_logo">): Promise<Outcome<Handled<OpResult<"domain/set_logo">>>> {
+  const now = deps.clock.now();
+  return commitTx(deps)(async (tx) => {
+    if (params.logo === undefined) await clearDomainLogo(tx);
+    else {
+      const file = await getFile(tx, params.logo);
+      if (file?.kind !== "image") return refuse("invalid_params", { field: "logo" });
+      if (file.size > DOMAIN_LOGO_MAX_BYTES) return refuse("attachment_too_large", { max_bytes: DOMAIN_LOGO_MAX_BYTES });
+      await setDomainLogo(tx, params.logo, now);
+    }
+    return ok({ result: { domain: await loadDomain(deps, tx) }, effects: { domain: true } });
+  });
 }
 
 export async function domainUpdateSettings(deps: HandlerDeps, params: OpParams<"domain/update_settings">): Promise<Outcome<Handled<OpResult<"domain/update_settings">>>> {

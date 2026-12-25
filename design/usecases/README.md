@@ -9,6 +9,7 @@ The desktop (TypeScript, `desktop/`) and the mobile end (Swift, `apple/Sources/C
 | [schedule-text.json](schedule-text.json) | `Rule` (6 kinds of rule + common cron phrasing + time zone omitted when the same) → Chinese and English details and the short list-row label | `design/modules.md §2`, `backend/src/ops/types/task.ts` |
 | [resources.json](resources.json) | The three resource color tiers (`<70` green, `70–89` amber, `≥90` red), the CPU multi-core average and the domain dot (CPU excluded) | `design/modules.md §4`, `backend/src/shared/constants.ts` |
 | [device-card.json](device-card.json) | Physical devices expanded by role (hub / node / client), online / offline / unreachable, update state, agent icons and available actions | `design/modules.md §4`, `backend/src/ops/types/device.ts` |
+| [domain-name.json](domain-name.json) | A domain name's longest width and the two characters shown when the domain has no logo | `design/modules.md §4`, `backend/src/ops/domain-name.ts` |
 | [attachments.json](attachments.json) | MIME + size + the `input.attachments@1` parameters + “Send as file” → ABP `image` / `attachment` or the client's refusal reason | `docs/architecture/api.md §1.6`, `abp/DECISIONS.md D105` |
 
 ## Constraints

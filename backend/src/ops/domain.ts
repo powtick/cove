@@ -4,7 +4,7 @@ import { CursorSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { defineOp } from "./define.js";
-import { AuditEntrySchema, BackupSettingsSchema, ConnectionSettingsSchema, DomainSchema, Empty, Id, page, pageParams, RequestId, UpdateRoundSchema, Version } from "./types/index.js";
+import { AuditEntrySchema, BackupSettingsSchema, ConnectionSettingsSchema, DomainLogo, DomainSchema, Empty, Id, page, pageParams, RequestId, UpdateRoundSchema, Version } from "./types/index.js";
 
 const all = { callers: ["client", "cli"] } as const;
 
@@ -22,8 +22,18 @@ export const DOMAIN_OPS = {
     description: "Renames the domain; the last write wins.",
     params: z.object({ name: z.string().min(1) }),
     result: z.object({ domain: DomainSchema }),
+    errors: ["name_too_long"],
     ...all,
     milestone: "M1",
+    audit: true,
+  }),
+  "domain/set_logo": defineOp({
+    description: "Gives the domain an uploaded picture as its logo; without `logo` it has none. The last write wins.",
+    params: z.object({ logo: DomainLogo.optional() }),
+    result: z.object({ domain: DomainSchema }),
+    errors: ["attachment_too_large"],
+    callers: ["client"],
+    milestone: "M7",
     audit: true,
   }),
   "domain/update_settings": defineOp({

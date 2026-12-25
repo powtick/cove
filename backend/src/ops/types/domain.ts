@@ -72,10 +72,16 @@ export const ReleaseErrorSchema = z.object({
 });
 export type ReleaseError = z.infer<typeof ReleaseErrorSchema>;
 
+export const DomainLogo = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/)
+  .describe("The logo's content (`GET /files/{ref}`): a square picture clients draw as a circle.");
+
 export const DomainSchema = z
   .object({
     hub_id: Id,
     name: z.string(),
+    logo: DomainLogo.optional(),
     hub_version: z.string(),
     install: InstallKindSchema,
     addrs: z.array(z.string()).describe(HUB_ADDRESSES_DESCRIPTION),

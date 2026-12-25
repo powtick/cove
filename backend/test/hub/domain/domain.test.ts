@@ -53,7 +53,9 @@ describe("settings", () => {
   });
 
   test("a domain name is trimmed and not blank", () => {
-    expect(domainName("  Home ")).toBe("Home");
-    expect(domainName("   ")).toBeUndefined();
+    expect(domainName("  Home ")).toEqual({ ok: true, value: "Home" });
+    expect(domainName("   ")).toEqual({ ok: false, error: "invalid_params" });
+    expect(domainName(" 公司开发测试环境 ")).toEqual({ ok: true, value: "公司开发测试环境" });
+    expect(domainName("公司开发测试环境a")).toEqual({ ok: false, error: "name_too_long" });
   });
 });

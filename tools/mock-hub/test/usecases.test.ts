@@ -1,10 +1,10 @@
-// Validates all 6 shared cross-platform JSON use-case suites in `design/usecases/` against
+// Validates all 7 shared cross-platform JSON use-case suites in `design/usecases/` against
 // `@cove/backend/ops`, `@agent-bridge/protocol`, and pure reference evaluators.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type AttachmentParams, AttachmentParamsSchema, type SessionState, SessionStateSchema } from "@agent-bridge/protocol";
-import { type Device, DeviceSchema, type Resources, ResourcesSchema, type Rule, RuleSchema, SHARED_CONSTANTS } from "@cove/backend/ops";
+import { type Device, DeviceSchema, domainLabel, domainNameFits, type Resources, ResourcesSchema, type Rule, RuleSchema, SHARED_CONSTANTS } from "@cove/backend/ops";
 
 const USECASES_DIR = resolve(import.meta.dir, "../../../design/usecases");
 const STRINGS_DIR = resolve(import.meta.dir, "../../../design/strings");
@@ -548,5 +548,15 @@ describe("design/usecases/attachments.json", () => {
 
       expect(actual, c.id).toEqual(c.expected);
     }
+  });
+});
+
+describe("design/usecases/domain-name.json", () => {
+  const suite = loadJson<{ version: number; cases: { id: string; input: string; expected: { fits: boolean; label: string } }[] }>(USECASES_DIR, "domain-name.json");
+
+  test("every name fits or not, and has its label", () => {
+    expect(suite.version).toBe(1);
+    expect(suite.cases.length).toBeGreaterThanOrEqual(10);
+    for (const c of suite.cases) expect({ fits: domainNameFits(c.input), label: domainLabel(c.input) }, c.id).toEqual(c.expected);
   });
 });

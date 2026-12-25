@@ -57,6 +57,11 @@ export const UNSENT_UPLOAD_TTL_MS = 7 * DAY_MS;
 /** An attachment's file name is at most this many characters. */
 export const ATTACHMENT_NAME_MAX_CHARS = 255;
 
+/** A domain's name is at most this wide: 8 Chinese characters or 16 letters. */
+export const DOMAIN_NAME_MAX_WIDTH = 16;
+/** A domain's logo, which clients send as a small square picture. */
+export const DOMAIN_LOGO_MAX_BYTES = 512 * 1024;
+
 /** Domain settings for automatic backups. */
 export const DEFAULT_BACKUP_DAILY = true;
 export const DEFAULT_BACKUP_KEEP_DAILY = 7;
