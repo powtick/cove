@@ -14,9 +14,11 @@ public final class AppStore {
     }
     /// The domain filter's choice (design/modules.md §1 “Domain filter”), kept while its domain is joined.
     public private(set) var chosenScope: String?
-    /// The domain every page is narrowed to; nil for all of them. With one domain there is nothing to filter.
+    /// Whether there is anything to filter: with one domain the filter isn't there.
+    public var hasDomainFilter: Bool { domains.count > 1 }
+    /// The domain every page is narrowed to; nil for all of them.
     public var scopeID: String? {
-        domains.count > 1 && domains.contains { $0.id == chosenScope } ? chosenScope : nil
+        hasDomainFilter && domains.contains { $0.id == chosenScope } ? chosenScope : nil
     }
     /// The domain the app works in: the one of the session, task or device opened last (the first joined at
     /// launch). It decides only where the general New Session and a new task go while no domain is filtered
@@ -101,7 +103,7 @@ public final class AppStore {
 
     /// How many sessions a search finds in each domain the filter hides, in join order; a domain without hits is left out.
     public func hitsElsewhere(_ query: String) -> [(domain: DomainModel, count: Int)] {
-        guard let scopeID else { return [] }
+        guard let scopeID, !query.isEmpty else { return [] }
         return domains.filter { $0.id != scopeID }.compactMap { domain in
             let found = SessionNavigation.build(
                 sources: [domain.navigationSource], tree: Self.tree(of: [domain]), layout: NavigationLayout(),

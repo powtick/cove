@@ -1,7 +1,7 @@
 import CoveKit
 import SwiftUI
 
-/// Devices module screen: every joined domain's vertical mobile topology, one under another (`design/modules.md` §4),
+/// Devices module screen: every shown domain's vertical mobile topology, one under another (`design/modules.md` §4),
 /// and Join Domain last.
 ///
 /// Switches `device_resources` to `live: true` (5s sampling) while mounted and back to `live: false` (60s) on exit.
@@ -15,7 +15,7 @@ struct DevicesView: View {
 
     var body: some View {
         List {
-            ForEach(coordinator.appStore.domains) { domain in
+            ForEach(coordinator.appStore.shownDomains) { domain in
                 domainSections(domain)
             }
             Section {

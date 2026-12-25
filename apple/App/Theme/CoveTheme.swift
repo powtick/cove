@@ -61,7 +61,7 @@ enum CoveTheme {
 
         static let term = adaptive(dark: 0x0B0C0E, light: 0xF7F7F8)
 
-        private static func adaptive(dark: UInt32, light: UInt32) -> Color {
+        fileprivate static func adaptive(dark: UInt32, light: UInt32) -> Color {
             Color(
                 uiColor: UIColor { traits in
                     uiColor(hex: traits.userInterfaceStyle == .dark ? dark : light, alpha: 1)
@@ -87,6 +87,33 @@ enum CoveTheme {
             let b = CGFloat(hex & 0xFF) / 255
             return UIColor(red: r, green: g, blue: b, alpha: alpha)
         }
+    }
+
+    /// The soft ground and the character on it of a domain without a logo (tokens `domain-1`…`domain-6`), in the
+    /// order of `DomainName.tint`.
+    struct DomainTint {
+        let ground, ink: Color
+
+        static let all = [
+            DomainTint(
+                ground: Colors.adaptive(dark: 0x5B4633, light: 0xEEDDCE),
+                ink: Colors.adaptive(dark: 0xEED7C4, light: 0x6E421C)),
+            DomainTint(
+                ground: Colors.adaptive(dark: 0x33465B, light: 0xCEDDEE),
+                ink: Colors.adaptive(dark: 0xC4D7EE, light: 0x1C426E)),
+            DomainTint(
+                ground: Colors.adaptive(dark: 0x5B334F, light: 0xEECEE4),
+                ink: Colors.adaptive(dark: 0xEEC4E1, light: 0x6E1C55)),
+            DomainTint(
+                ground: Colors.adaptive(dark: 0x3D335B, light: 0xD5CEEE),
+                ink: Colors.adaptive(dark: 0xCEC4EE, light: 0x2F1C6E)),
+            DomainTint(
+                ground: Colors.adaptive(dark: 0x5B333A, light: 0xEECED3),
+                ink: Colors.adaptive(dark: 0xEEC4CB, light: 0x6E1C29)),
+            DomainTint(
+                ground: Colors.adaptive(dark: 0x33525B, light: 0xCEE6EE),
+                ink: Colors.adaptive(dark: 0xC4E4EE, light: 0x1C5B6E)),
+        ]
     }
 
     enum Typography {
@@ -158,6 +185,11 @@ enum CoveTheme {
         /// A device's slot in the session list, the row at its bottom (`device`).
         static let device: CGFloat = 52
         static let mark: CGFloat = 20
+        /// The domain filter's logo, the square several share, and the one before a name in its menu (`domain`,
+        /// `domain-group`, `domain-item`).
+        static let domain: CGFloat = 44
+        static let domainGroup: CGFloat = 44
+        static let domainItem: CGFloat = 26
         static let markLarge: CGFloat = 24
         /// The current agent's mark in the middle of the new-session page (`mark-hero`).
         static let markHero: CGFloat = 44

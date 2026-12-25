@@ -1,7 +1,7 @@
 import CoveKit
 import SwiftUI
 
-/// More (…): Devices, Scheduled Tasks, then Settings; red when a domain has a device error or an unseen failed
+/// More (…) on a wide window: Devices, Scheduled Tasks, then Settings; red when a domain has a device error or an unseen failed
 /// run, amber when the app needs an update. The item with the problem names it as the menu's subtitle.
 struct HomeMoreMenu: View {
     let coordinator: AppCoordinator

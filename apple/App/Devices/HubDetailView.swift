@@ -45,7 +45,7 @@ struct HubDetailView: View {
         Form {
             Section {
                 VStack(spacing: CoveTheme.Space.s1) {
-                    CoveLogoView(size: CoveTheme.Size.hero)
+                    DomainLogoButton(coordinator: coordinator, domain: domain, errorMessage: $errorMessage)
 
                     DeviceNameRow(coordinator: coordinator, domain: domain, errorMessage: $errorMessage)
                 }

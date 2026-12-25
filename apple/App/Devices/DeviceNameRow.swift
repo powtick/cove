@@ -9,13 +9,21 @@ struct DeviceNameRow: View {
     @Binding var errorMessage: String?
     @State private var editing = false
     @State private var saving = false
+    @State private var tooLong = false
 
     private var name: String { device?.name ?? domain.record.name }
 
     var body: some View {
         if editing {
-            InlineTitleEditor(title: name, style: .title2, onFinish: finish)
-                .frame(minHeight: CoveTheme.Size.hit)
+            VStack(spacing: CoveTheme.Space.tight) {
+                InlineTitleEditor(title: name, style: .title2, accepts: accepts, onFinish: finish)
+                    .frame(minHeight: CoveTheme.Size.hit)
+                if tooLong {
+                    Text("Name too long")
+                        .font(CoveTheme.Typography.footnote)
+                        .foregroundStyle(CoveTheme.Colors.err)
+                }
+            }
         } else {
             HStack(spacing: CoveTheme.Space.s1) {
                 Text(verbatim: name)
@@ -41,8 +49,16 @@ struct DeviceNameRow: View {
         }
     }
 
+    /// A domain's name has a longest width; a device's has none.
+    private func accepts(_ text: String) -> Bool {
+        let fits = device != nil || DomainName.fits(text)
+        if tooLong == fits { tooLong = !fits }
+        return fits
+    }
+
     private func finish(_ text: String?) {
         editing = false
+        tooLong = false
         guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines),
             !value.isEmpty, value != name
         else { return }

@@ -168,6 +168,7 @@ struct DomainSelectionTests {
         #expect(hits.map(\.domain.id) == [other.id])
         #expect(try #require(hits.first).count >= 1)
         #expect(app.hitsElsewhere("no such session anywhere").isEmpty)
+        #expect(app.hitsElsewhere("").isEmpty, "without a search nothing is said about another domain")
     }
 
     #if canImport(CoreGraphics) && canImport(ImageIO)

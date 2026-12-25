@@ -693,5 +693,13 @@
   "thought once": { "from": "process.group.thoughtOne" },
   "process.group.sep": { "from": "process.group.sep" },
   "%@ failed": { "from": "process.group.failed", "args": ["title"] },
-  "%@ failed: %@": { "from": "process.group.failedWith", "args": ["title", "reason"] }
+  "%@ failed: %@": { "from": "process.group.failedWith", "args": ["title", "reason"] },
+  "Manage": "管理",
+  "All Domains": { "from": "nav.allDomains" },
+  "%lld more in %@": { "from": "sidebar.moreIn", "args": ["n", "name"] },
+  "Change Logo": { "from": "devices.changeLogo" },
+  "Choose Picture": { "from": "devices.chooseLogo" },
+  "Remove Logo": { "from": "devices.removeLogo" },
+  "Name too long": { "from": "devices.nameTooLong" },
+  "Couldn’t read this picture": { "from": "errors.picture" }
 }

@@ -1,19 +1,11 @@
 import CoveKit
 import SwiftUI
 
-/// Destinations that can be pushed programmatically inside Settings (e.g. “Update App” → About).
-enum SettingsRoute: Hashable {
-    case about
-}
-
 /// Settings surface (`design/modules.md` §3): one card of three rows — General, Notifications, About.
 ///
 /// Domains, devices, pairing, and leaving a domain live in the device module.
 struct SettingsView: View {
     @Bindable var coordinator: AppCoordinator
-    let isSheet: Bool
-
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         Form {
@@ -34,7 +26,7 @@ struct SettingsView: View {
                     }
                 }
 
-                NavigationLink(value: SettingsRoute.about) {
+                NavigationLink(value: AppRoute.about) {
                     HStack(spacing: CoveTheme.Space.s1) {
                         Label("About", systemImage: "info.circle")
                             .foregroundStyle(CoveTheme.Colors.text)
@@ -52,18 +44,6 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if isSheet {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .accessibilityLabel("Close")
-                }
-            }
-        }
     }
 
     private var aboutUpdateLabel: String {

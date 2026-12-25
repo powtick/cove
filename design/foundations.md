@@ -126,7 +126,7 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 
 | Style | Size/line height | Where used |
 |---|---|---|
-| largeTitle | 34/41, 700 | The home screen's large title “Sessions” (only the home screen uses a large title) |
+| largeTitle | 34/41, 700 | The large titles “Sessions” and “Manage” (only a tab's first page has one) |
 | title2 | 22/28, 500 | The new-session question (“What should we do in harbor?”) and the iPad's empty detail (“Sessions”) |
 | headline | 17/22, 600 | Titles of pushed pages and sheet top bars (centered) |
 | body | 17/22 | The home screen's devices and repositories (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the scheduled task list |

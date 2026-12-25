@@ -12,7 +12,7 @@ Rules as global:
 - The interface writes domain, hub, node, client; this spec's body still writes hub, node when talking about roles (foundations §Copy “Wording”).
 - **No user accounts**: a domain has no users, profiles, names or avatars, no members, passwords, or login; a new client joins only by pairing code (§5). Messages and receipts write “you”.
 - **Every domain at once**: the session list, scheduled tasks, devices and search show every joined domain together, each row in its own domain, until the one domain filter narrows all of them to a single domain (§1 “Domain filter”). No page has a domain switch of its own. Each domain keeps its own hub connection, sign-in, cache and data. Settings (General, Notifications, About) belong to this app itself.
-- **Hub features can be switched on and off**: scheduled tasks, push, and backups are features the hub can switch, and the client shows the corresponding entry (the icon rail's and the iPhone More menu's “Scheduled Tasks”, the hub drawer's “Backups & Recovery Key”) only when some joined domain's hub says it's on (a domain whose hub has it off simply has nothing there); when off the entry doesn't appear, not shown as unavailable.
+- **Hub features can be switched on and off**: scheduled tasks, push, and backups are features the hub can switch, and the client shows the corresponding entry (the icon rail's and the iPhone Manage tab's “Scheduled Tasks”, the hub drawer's “Backups & Recovery Key”) only when some joined domain's hub says it's on (a domain whose hub has it off simply has nothing there); when off the entry doesn't appear, not shown as unavailable.
 
 ---
 
@@ -51,7 +51,7 @@ Rules as global:
 **Domains** (every joined domain in one window, never mixed)
 
 - **One list**: the session list, scheduled tasks, devices and search show every domain together, in join order, each under its name (components §1, §3), unless the domain filter is on. No ⌃⌘ shortcuts. With only one domain joined the list doesn't name it.
-- **Domain filter**: one choice for the whole app, one domain or all of them, with one entry per client; it isn't there with a single domain. On desktop it sits right above the gear in the icon rail. The button shows the chosen domain's round logo (`domain`), or for all domains the first four together (`domain-group`: two and three overlap, four stand two to a row), with no frame around them; a domain without a logo is the first character of its name on its own tint (foundations §Icons and marks). Its menu lists “All Domains”, a separator, then each domain with its logo (`domain-item`) and name, in join order, a check on the current one.
+- **Domain filter**: one choice for the whole app, one domain or all of them, with one entry per client; it isn't there with a single domain. On desktop it sits right above the gear in the icon rail, on iPhone at the end of the tab bar, on iPad at the top right of the session list. The button shows the chosen domain's round logo (`domain`), or for all domains the first four together (`domain-group`: two and three overlap, four stand two to a row), with no frame around them; a domain without a logo is the first character of its name on its own tint (foundations §Icons and marks). Its menu lists “All Domains”, a separator, then each domain with its logo (`domain-item`) and name, in join order, a check on the current one.
   - It narrows lists only: sessions (Pinned, archive and search included), scheduled tasks, devices. With one domain shown its caption goes, a fold on that caption is ignored, and rows don't write the domain. Dots, counts, notifications and connection banners still cover every domain, and nothing on the page says that another domain needs you.
   - A search under the filter ends with one `text3` row per other domain that has hits: “3 more in Laboratory”.
   - Only the user changes it. Opening a notification's session, a domain going out of reach or a session opened from another page leaves it alone, and going back shows the same list. Two exceptions, so that nothing is hidden by accident: leaving the filtered domain, and joining a new one, show every domain again.
@@ -59,26 +59,27 @@ Rules as global:
   - The session on screen stays when the filter hides its row; a devices drawer of a hidden domain closes, and the tasks page goes to the first task shown.
 - **The domain the window works in**: the domain of the session, task or device card opened last (the first joined at launch). It decides only where the general “New Session” (⌘N, the sidebar row, the iPhone button) and a new scheduled task go while no domain is filtered (under the filter both go to the filtered one), and where the devices drawer goes; opening something in another domain moves it there without moving or refolding the list, and closes a devices drawer left open on the other domain.
 - **Kept apart**: every row, task and card carries its own domain; ids are qualified by hub, so the same id in two domains is two items; actions go to the row's own hub with its own credential. Connection, sign-in, cache, offline behaviour, unread state, drafts and per-session views stay per domain; one domain being out of reach greys only its own rows (§5 “When a domain is unavailable”).
-- **Tapping a notification** (components §13): notifications arrive from every domain; tapping one returns to the sessions module and opens that session (on iPhone back to the home root, then push).
+- **Tapping a notification** (components §13): notifications arrive from every domain; tapping one returns to the sessions module and opens that session (on iPhone the Sessions tab, back to its root, then push).
 - **Joining, leaving**: a newly joined domain's caption and rows join the list at the end; a domain left (§4) leaves with its rows, cache and local order entries; none left, back to first launch (§5).
 - **Closing the current session**: the details go to a neighbouring session in the same domain.
 
 **iPhone, iPad split screen** (the home screen is the session list)
 
 ```
- Sessions                      (…)   ← large title; More at the top right: Devices, Scheduled Tasks, Settings
- Pinned ›
+ Sessions                 (⌕) (✎)    ← large title; search and New Session at the top right
  工坊 ───────────────────────
  ▭ Mac mini ⌄
    ⌄ ▢ harbor · main
          ✳ Contract v0          •
- (⌕)                 (✎ New Session) ← floating at the bottom: round search on the left, the New Session capsule on the right
+ ( Sessions   Manage ! )        (◐)  ← the system tab bar, and the domain filter at its end
 ```
 
-- **The home screen** is the session list across every domain (components §1), the only page using a large title, “Sessions”. At the top right a round “…” (More, 44): “Devices”, “Scheduled Tasks”, a separator, “Settings”; a red dot on it when a domain has a device error or an unseen failed run, amber when a hub requires a newer app version and this build can update; inside, the item concerned gives the reason as its subtitle (“Device error”, “A task run failed”, “App update required”). No module rows and no domain title menu.
-- **Two float at the bottom**, both `toolbar` 48 high, 16 from the edges: a round “Search” button on the left (glass), and the “New Session” capsule on the right (icon plus text, a neutral primary button: white background with black text in dark, black background with white text in light). Tapping search turns the bottom into a search field and “Cancel” with the focus in it, and the list filters in place; “Cancel” clears and restores. Space is left at the bottom of the list so that scrolled to the very end the last row sits above the two buttons.
-- **Pushed pages** (session page, scheduled tasks, task page, pages inside devices, the next level in settings): a round ‹ at the top-left (44 square, without the previous page's name), the title centered (headline), the top-right holding this page's actions (round buttons or pills); no large title. **Sheets** (settings, a repository's or worktree's details) have a round × or a grabber.
-- No drawer, no bottom tab bar: scheduled tasks and devices aren't used often, so a permanent tab bar would take space.
+- **Tabs**: the system tab bar (`TabView`), “Sessions” and “Manage”. Every tab keeps its own pages and place; switching neither scrolls nor refolds the list. The bar doesn't shrink on scrolling. A session's page and the new session page, and whatever they open, have no tab bar, and the filter goes with it.
+- **The home screen** is the session list across the shown domains (components §1) under the system's large title “Sessions”. At the top right “Search” and “New Session”, system toolbar buttons. Search is the system's field: the list filters in place, × clears and restores.
+- **Manage** (large title): “Scheduled Tasks” and “Devices” in the first group, “Settings” in the second, each pushing its page. The tab carries the system's red “!” when a domain has a device error or an unseen failed run, or when a hub requires a newer app version and this build can update; inside, the row concerned has a dot at its end (red, amber for the update), and the page itself says what is wrong.
+- **The domain filter** (above) is the round place the system keeps apart at the bar's end: the logo `domain` 44, all of them `domain-group` 44, the hit area as large as the system's own button (62), no glass behind it. It opens a system menu.
+- **Pushed pages** (session page, scheduled tasks, task page, pages inside devices, settings and its next level): a round ‹ at the top-left (44 square, without the previous page's name), the title centered (headline), the top-right holding this page's actions (round buttons or pills); no large title. **Sheets** (a repository's or worktree's details) have a round × or a grabber.
+- **iPad with its sidebar** has no tab bar: at the top right of the list the filter stands beside a round “…” (More, 44) with “Devices”, “Scheduled Tasks”, a separator, “Settings” (a red or amber dot on it as on “Manage”, the item concerned giving the reason as its subtitle); at the bottom float a round “Search” button on the left and the “New Session” capsule on the right (`toolbar` 48 high, 16 from the edges), search turning them into a field and “Cancel”.
 
 **iPad full screen**: as desktop, modules in the leftmost column (SwiftUI sidebar style, `NavigationSplitView` three columns: modules | sidebar | main area): the gear at the bottom of this column; the icon rail's dots and the collapsed marks as desktop; the devices module has no middle column and the drawer uses `.inspector`. Split screen follows iPhone.
 
@@ -95,7 +96,7 @@ When paused the task name uses `text2` and the row-end text `text3`, also `text2
 **Empty state**: only one “New Scheduled Task”, nothing else.
 
 **Desktop**: the list is in the sidebar (§1), the main area is the selected task; + in the sidebar's first row creates. The main area's title, actions, cards, and form align on one center axis, 680 wide. At one column the list is a page of its own, with back at the top-left of the task page.
-**iPhone**: pushed from the home screen's “Scheduled Tasks” row: round ‹ at the top-left, title “Scheduled Tasks” centered, round + at the top-right; an iOS 26 grouped list, tapping a row pushes the task page (the same top bar, round ⋯ at the top-right).
+**iPhone**: pushed from the Manage tab's “Scheduled Tasks” row: round ‹ at the top-left, title “Scheduled Tasks” centered, round + at the top-right; an iOS 26 grouped list, tapping a row pushes the task page (the same top bar, round ⋯ at the top-right).
 
 **Task page** (top to bottom):
 
@@ -132,7 +133,7 @@ Three items: General, Notifications, About. Settings belong to this app itself a
 
 **Desktop**: the gear at the bottom of the icon rail (or ⌘,) switches to the settings module within the current window, opening the item last viewed (the first time “General”). The sidebar's first row “Settings”, no back (switch away via the icon rail), below it the three items (each with a line icon in front; “About” shows an amber dot when this build has an available or required update), the current item filled `sel`, the keyboard focus ring using only `:focus-visible` and the focus synchronized with the current item, never two lit at once. On the right is the selected page, content width `page`, centered, the page title at the top. Esc doesn't respond; tapping “Sessions” in the icon rail returns to the session from before entering settings. When narrow, navigation is a page of its own.
 
-**iPhone**: “Settings” in the home screen's More menu (the round “…” at the top right) opens the settings sheet from below, a round × at the top-left, the title “Settings” centered, no large title. The first level is one iOS 26 grouped card (corner radius about 26, single rows looking like capsules; in light a white card with a slightly darker page background and a `hair` thin border, in dark the existing background; rows ≥ 44), three rows, each with a line icon in front and › after, the “About” row's end showing the version “0.1.0” (with an amber dot before the version when a TestFlight update is available or required). The next level pushes in, a round ‹ at the top-left, the title centered. Group names on cards use body type `text2`. With 5 or fewer options, the row end shows “current value ⌃⌄” and pops a menu in place; with more, the row end shows “current value ›” and pushes the choice page.
+**iPhone**: “Settings” in the Manage tab pushes the settings page, the title “Settings” centered, no large title (on iPad it opens from More, in the main area). The first level is one iOS 26 grouped card (corner radius about 26, single rows looking like capsules; in light a white card with a slightly darker page background and a `hair` thin border, in dark the existing background; rows ≥ 44), three rows, each with a line icon in front and › after, the “About” row's end showing the version “0.1.0” (with an amber dot before the version when a TestFlight update is available or required). The next level pushes in, a round ‹ at the top-left, the title centered. Group names on cards use body type `text2`. With 5 or fewer options, the row end shows “current value ⌃⌄” and pops a menu in place; with more, the row end shows “current value ›” and pushes the choice page.
 
 | Page | Content |
 |---|---|
@@ -142,7 +143,7 @@ Three items: General, Notifications, About. Settings belong to this app itself a
 
 **Switches**: hand-drawn switches (`switch`), on iPhone sized like the system's; on when desktop uses the system accent and iPhone the system green (`systemSwitch`), off `fill2`, the knob white. The highlight color is only for switches; check marks in choices, circles and squares in option blocks, buttons, and focus rings are all neutral (foundations §Colors “Switches follow the system”); switching animation see motion "Settings switch". Language switching takes effect immediately without restarting (flows §9).
 
-**SwiftUI** (mobile): `.sheet` containing `NavigationStack` + `Form` + `NavigationLink` / `Menu` / `Picker`. The language preference is stored in `@AppStorage`, immediate switching relies on `.environment(\.locale, …)`; whether `Text` table lookups follow the locale is unverified and must be tried on a device, falling back to jumping to the system App language settings if it doesn't.
+**SwiftUI** (mobile): `Form` + `NavigationLink` / `Menu` / `Picker`. The language preference is stored in `@AppStorage`, immediate switching relies on `.environment(\.locale, …)`; whether `Text` table lookups follow the locale is unverified and must be tried on a device, falling back to jumping to the system App language settings if it doesn't.
 
 ## 4. Devices
 
@@ -224,7 +225,7 @@ Three items: General, Notifications, About. Settings belong to this app itself a
 
 **States**:
 
-- **Error** (any domain's: the red dot on the icon rail's “Devices” and on the iPhone More menu's “Devices”, §1): backup failed, update all had a failure, an online device's memory or disk reached 90%. CPU at 90% only draws red on the card, not lighting the red dot. Offline and unreachable don't count.
+- **Error** (any domain's: the red dot on the icon rail's “Devices” and on the iPhone Manage tab's “Devices”, §1): backup failed, update all had a failure, an online device's memory or disk reached 90%. CPU at 90% only draws red on the card, not lighting the red dot. Offline and unreachable don't count.
 - **Node offline**: a hollow dot “Offline 1 day”, the whole card faded, only its line dashed; no red. A node is online only while its node connection to the hub is up; the same device's client being online doesn't count.
 - **Unreachable** (hub unreachable): the frame header a hollow dot “Unreachable” + “Retry” (writing “Connecting” when tapped); all lines dashed, cards shown as they last looked and faded, no resources or update state drawn, still tappable to view. The whole domain shows no red: a backup failure before connecting isn't drawn either, and “Backups & Recovery Key” writes no “Last backup”. Controls that need the hub are natively unavailable (not keyboard-reachable either), “+ Add” and “+ Pair” can't be pressed.
 
@@ -237,7 +238,7 @@ Three items: General, Notifications, About. Settings belong to this app itself a
 
 **iPhone**:
 
-- “Devices” in the home screen's More menu pushes the devices page, title “Devices”, every domain one under another under its name; the page's last row is “Join Domain” (pushing the join domain page), however many domains there are.
+- “Devices” in the Manage tab pushes the devices page, title “Devices”, every shown domain one under another under its name; the page's last row is “Join Domain” (pushing the join domain page), however many domains there are.
 - The page, top to bottom: (when unreachable one row with a hollow dot “Unreachable” + “Retry”) the hub card (as desktop, › at the row end) → a thin vertical line centered (`lineStrong`, dashed when unreachable) → the “Nodes (3)” group → the vertical line → the “Clients (2)” group. Each group name row has a round + at the row end (hit zone 44, not pressable when unreachable), pushing “Add Node” / “Pair Client”.
 - Node row: the first row as the desktop card; below it one row of resources laid out horizontally, “CPU”, “Memory”, “Disk” each with a small graphic, no numbers (the numbers are in the status card); below that the agent marks, left-aligned with the resource labels; offline ones only one row. Client row is one row. › at the row ends. At the largest accessibility text sizes the name and labels stay on the first row (the name truncated) and the state moves below. Touch has no hover, and cards of the same device aren't lit together.
 - Tapping the hub card pushes the hub page (title “Hub”), tapping a node row or client row pushes the “Node” / “Client” pages; the content is the desktop drawer's first level, with the name and icon centered in the page header. Tapping a category row pushes the second level: the navigation bar title is the device name (the domain name for the hub), the category name becomes the first group's name, with no subtitle or small text.
@@ -302,7 +303,7 @@ The cached view stays visible across all of these unavailable states on both des
 
 When a domain is in these states, its rows show from cache next to the other domains':
 
-- Its sessions, tasks and devices don't light the icon rail or the More menu amber or red (the state is unknown).
+- Its sessions, tasks and devices don't light the icon rail or the iPhone's “Manage” amber or red (the state is unknown).
 - Sessions: every session row is a hollow dot, opening shows content, sending is impossible (components §7).
 - Scheduled tasks: the list and task pages are viewable from cache, “Run Now”, “Pause / Resume”, “Edit”, “New” and other ones needing the hub are natively unavailable; the tasks' dots are drawn as last known, with no text added.
 - Devices: as §4 “Unreachable”.
