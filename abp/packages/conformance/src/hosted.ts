@@ -140,18 +140,26 @@ export class HostedHub {
   constructor(
     readonly store: Store,
     host = "hosted",
+    maxFramePayload?: number,
   ) {
     this.host = host;
-    this.aggregator = new Aggregator(new AggregatorEngine({ server: { name: "hosting-hub" } }), {
+    this.aggregator = new Aggregator(new AggregatorEngine({ server: { name: "hosting-hub" }, ...(maxFramePayload === undefined ? {} : { maxFramePayload }) }), {
       clients: { send: () => undefined, close: () => undefined },
       upstreams: {
         open: async (link, h, kind) => {
           if (kind !== "store" || this.#down || !this.#shipped) throw new Error(`${h.id} cannot be reached`);
           this.#link = link;
           const shipped = this.#shipped;
-          shipped.connected((bytes) => {
-            if (this.#link === link && this.#shipped === shipped) void this.aggregator.onLinkBytes(link, bytes);
-          });
+          shipped.connected(
+            (bytes) => {
+              if (this.#link === link && this.#shipped === shipped) void this.aggregator.onLinkBytes(link, bytes);
+            },
+            () => {
+              if (this.#link !== link) return;
+              this.#link = undefined;
+              void this.aggregator.onLinkClosed(link, "dropped");
+            },
+          );
         },
         send: (link, bytes) => {
           if (link === this.#link) this.#shipped?.received(bytes);
@@ -222,7 +230,7 @@ export class HostedHub {
 export interface HostedStoresOptions {
   /** The store the aggregator keeps the data in: a product's store (default a fresh {@link MemoryStore} for each new world). */
   readonly hubStore?: () => Store;
-  /** Settings of the shipped stores. */
+  /** Settings of the shipped stores. The aggregator takes their `maxFramePayload` too. */
   readonly shipped?: ShippedStoreOptions;
 }
 
@@ -236,7 +244,7 @@ export function hostedStores(options: HostedStoresOptions = {}): WorldStores {
   return {
     fresh() {
       const outbox = new MemoryOutbox();
-      const hub = new HostedHub(options.hubStore?.() ?? new MemoryStore());
+      const hub = new HostedHub(options.hubStore?.() ?? new MemoryStore(), undefined, options.shipped?.maxFramePayload);
       const shipped = ShippedStore.from(outbox, { records: [] }, options.shipped);
       // The aggregator starts and connects while the world's first steps run (all in memory).
       const ready = hub.start().then(() => hub.attach(shipped));

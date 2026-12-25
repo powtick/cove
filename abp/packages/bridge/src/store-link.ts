@@ -71,7 +71,9 @@ export const StoreReadResultSchema = z
     z.object({ kind: z.literal("raw"), records: z.array(RawRecordSchema), more }),
     z.object({ kind: z.literal("events"), events: z.array(EventEnvelopeSchema), more }),
     z.object({ kind: z.literal("term"), entries: z.array(TermEntrySchema), more }),
-    z.object({ kind: z.literal("turns"), page: TurnPageSchema }),
+    z
+      .object({ kind: z.literal("turns"), page: TurnPageSchema })
+      .describe("The newest turns asked for, whole; fewer than the `limit` when more would not fit a frame, with `has_more_before` for the rest."),
     z.object({ kind: z.literal("summaries"), page: SummaryPageSchema }),
   ])
   .describe("Result of `store/read`, of the kind asked for.");

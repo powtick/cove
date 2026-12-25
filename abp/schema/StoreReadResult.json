@@ -85,7 +85,8 @@
       "required": [
         "kind",
         "page"
-      ]
+      ],
+      "description": "The newest turns asked for, whole; fewer than the `limit` when more would not fit a frame, with `has_more_before` for the rest."
     },
     {
       "type": "object",

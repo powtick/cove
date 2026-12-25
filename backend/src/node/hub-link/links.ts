@@ -129,11 +129,17 @@ export class LinkManager {
   }
 
   #wireStoreLink(link: string, conn: WsConnection): void {
-    this.#store.connected((bytes) => {
-      if (this.#links.get(link)?.conn === conn) {
-        conn.sendBinary(bytes);
-      }
-    });
+    this.#store.connected(
+      (bytes) => {
+        if (this.#links.get(link)?.conn === conn) {
+          conn.sendBinary(bytes);
+        }
+      },
+      // The store gave the link up. Left open, the hub would wait out its heartbeat before it asks for another.
+      () => {
+        if (this.#links.get(link)?.conn === conn) this.close(link, "store_link_dropped");
+      },
+    );
     conn.onBinary((bytes) => {
       if (this.#links.get(link)?.conn === conn) {
         const wasLinked = this.#store.linked;

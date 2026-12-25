@@ -405,7 +405,7 @@ An aggregator may keep the store of an upstream itself, so that the upstream's m
 | --- | --- | --- | --- |
 | `store/open` | `StoreOpenParams` | `StoreOpenResult` | The first request: the versions the machine speaks and, optionally, its host id; another host than the one the link was opened for, or no common version, is refused and the link closed. |
 | `store/ship` | `StoreShipParams` | `{}` | One outbox record (`ShippedRecord`): `n`, the session and its writes (`ShippedWrite`, the bridge's store outputs unchanged), `more` while a batch goes on in the next record. Answered once the record is stored, or at once when the aggregator has it already. |
-| `store/read` | `StoreRead` | `StoreReadResult` | A read of raw records, events, the terminal log, a projection page or the summary table, answered after the records shipped before it are stored. A long list is cut to fit a frame and says `more`. A store that cannot read answers `store_failed` with `retryable: true`. |
+| `store/read` | `StoreRead` | `StoreReadResult` | A read of raw records, events, the terminal log, a projection page or the summary table, answered after the records shipped before it are stored. A long list is cut to fit a frame and says `more`. A projection page is cut to its newest whole turns, at least one, and says `has_more_before`. A store that cannot read answers `store_failed` with `retryable: true`; an answer that no frame can hold is `store_failed` without it, because the same read would fail again. |
 
 Rules for what is shipped:
 

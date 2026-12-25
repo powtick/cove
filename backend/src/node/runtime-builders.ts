@@ -144,7 +144,7 @@ export async function buildOutboxAndStore(paths: NodePaths, loadedIdentity: Node
     host: loadedIdentity.host_id,
     clock: options.clock,
     checkpointEvery: options.checkpointEvery ?? OUTBOX_CHECKPOINT_EVERY,
-    onError: () => log.warn("shipped_store_error", { code: "store_error" }),
+    onError: (_message, error) => log.warn("shipped_store_error", { ...error }),
   });
   return { outbox, store };
 }

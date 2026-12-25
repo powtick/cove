@@ -26,6 +26,7 @@ import {
   compareSummaries,
   type FrontClient,
   filterEvent,
+  fitPage,
   frontClient,
   headAfter,
   historyFromPage,
@@ -33,6 +34,7 @@ import {
   itemField,
   itemFieldText,
   itemMeta,
+  jsonBytes,
   pageToken,
   parsePageToken,
   RpcError,
@@ -93,6 +95,7 @@ import {
   FrameDecoder,
   FrameKind,
   failure,
+  HEADER_LEN,
   isErrorResponse,
   type Message,
   notification,
@@ -2967,7 +2970,13 @@ export class AggregatorEngine {
     if (read?.kind !== "node") return;
     this.#reads.delete(request);
     const up = this.#ups.get(read.host);
-    if (up?.store && up.store.link === read.link) this.#storeSend(up, up.store, success(read.id, this.#readResult(result)));
+    if (up?.store && up.store.link === read.link) {
+      // An answer the other end cannot take would break the link, and the same read would break the next one.
+      const answer = encodeRpc(success(read.id, this.#readResult(result)));
+      const bytes = answer.length - HEADER_LEN;
+      if (bytes <= this.#maxPayload) this.#linkSend(up.store, answer);
+      else this.#storeSend(up, up.store, failure(read.id, abpError("store_failed", `the answer takes ${bytes} bytes, more than a frame holds (${this.#maxPayload})`).object));
+    }
     this.#nodeReadEnded(read, request);
   }
 
@@ -2985,7 +2994,11 @@ export class AggregatorEngine {
     if (m?.hosted?.busy?.op.kind === "read" && up) this.#hostedDone(up, m, m.hosted.busy.op);
   }
 
-  /** A read's answer as it goes on the link: a list cut short to fit a frame says so (`more`). */
+  /**
+   * A read's answer as it goes on the link. A list cut short to fit a frame
+   * says so (`more`); a page of turns keeps its newest whole turns, at least
+   * one, and says there are older ones.
+   */
   #readResult(result: StoreReadResult): JsonValue {
     const budget = Math.floor(this.#maxPayload / 2);
     const cut = <T>(list: readonly T[], encode: (x: T) => JsonValue): { list: JsonValue[]; more: boolean } => {
@@ -2993,12 +3006,23 @@ export class AggregatorEngine {
       let bytes = 0;
       for (const x of list) {
         const json = encode(x);
-        bytes += JSON.stringify(json).length;
+        bytes += jsonBytes(json) + 1;
         if (out.length > 0 && bytes > budget) return { list: out, more: true };
         out.push(json);
       }
       return { list: out, more: false };
     };
+    if (result.kind === "turns" && jsonBytes(result.page) > budget) {
+      const { page } = result;
+      const kept = new Set(fitPage(page, budget).turns.map((t) => t.id));
+      const newest: TurnPage = {
+        turns: page.turns.filter((t) => kept.has(t.id)),
+        items: page.items.filter((i) => kept.has(i.turn)),
+        interactions: page.interactions.filter((i) => kept.has(i.turn)),
+        has_more_before: page.has_more_before || kept.size < page.turns.length,
+      };
+      return StoreReadResultSchema.encode({ kind: "turns", page: newest }) as unknown as JsonObject;
+    }
     const encoded = StoreReadResultSchema.encode(result) as unknown as JsonObject;
     switch (result.kind) {
       case "raw":

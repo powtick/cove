@@ -17,6 +17,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
+- In a long conversation, a rewind no longer cuts a device's sync off every minute, which held up all of its sessions: messages stayed unconfirmed and finished turns kept showing as running. Upgrade the hub and the device's node.
 - Replies to a Claude Code scheduled reminder now appear in a turn of their own instead of under the message before it, and your next message no longer removes the reminder as if you had rewound.
 - HTML files that use browser storage, cookies or page history while they start now open in the file preview instead of a blank page. What such a page stores is gone when you close it.
 
