@@ -295,6 +295,48 @@ describe("node/launcher", () => {
     terminals.close();
   });
 
+  test("gives each agent the plugins' tools its own way, and nothing where there are none", async () => {
+    const paths = createNodePaths(makeTempDir());
+    const { starts, terminals } = await openTerminals(paths);
+    const files: unknown[] = [];
+    let tools = true;
+    const launcher = new NodeLauncher({
+      paths,
+      terminals,
+      repos: new RepoRegistry({ path: paths.reposFile, clock: new FakeClock(), generateId: () => "ws-1" }),
+      attachments: new AttachmentStager({ paths, http: { download: async () => ({ ok: false, status: 404 }) }, getSource: () => undefined }),
+      isHubConnected: () => true,
+      defaultCwd: makeTempDir(),
+      selfCommand: ["/opt/cove", "--flag"],
+      addToolServer: async (file, server) => {
+        files.push({ file, server });
+      },
+      fetchLaunchParams: async () => ({ env: {}, ...(tools && { tools: true as const }) }),
+    });
+    const start = async (session: string, program: string) => {
+      expect((await launcher.launch(session, { abp_session: session, mode: "new" }, { program, args: ["--prompt"], env: {} }, {})).ok).toBe(true);
+      return starts.at(-1)?.args ?? [];
+    };
+    const env = { COVE_NODE_DIR: paths.root, ABP_SESSION_ID: "s-claude" };
+    const [flag = "", value = ""] = (await start("s-claude", "claude")).at(-1)?.split(/=(.*)/s) ?? [];
+    expect(flag).toBe("--mcp-config");
+    expect(JSON.parse(value)).toEqual({ mcpServers: { cove: { command: "/opt/cove", args: ["--flag", "mcp"], env } } });
+    expect((await start("s-codex", "codex")).slice(1)).toEqual(
+      ['command="/opt/cove"', 'args=["--flag","mcp"]', "tool_timeout_sec=90", `env.COVE_NODE_DIR=${JSON.stringify(paths.root)}`, 'env.ABP_SESSION_ID="s-codex"'].flatMap((entry) => [
+        "-c",
+        `mcp_servers.cove.${entry}`,
+      ]),
+    );
+    // Its file is the same for every session.
+    expect(await start("s-agy", "agy")).toEqual(["--prompt"]);
+    expect(files).toEqual([{ file: ".gemini/config/mcp_config.json", server: { command: "/opt/cove", args: ["--flag", "mcp"], env: { COVE_NODE_DIR: paths.root } } }]);
+    expect(await start("s-shell", "/bin/zsh")).toEqual(["--prompt"]);
+    tools = false;
+    expect(await start("s-none", "codex")).toEqual(["--prompt"]);
+    terminals.detachAll();
+    terminals.close();
+  });
+
   test("keeps long-term keys out of a host that writes startup env, through the cove exec wrapper", async () => {
     const clock = new FakeClock();
     const paths = createNodePaths(makeTempDir());

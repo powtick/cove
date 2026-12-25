@@ -5,6 +5,7 @@ import { COVE_PREFIX } from "../ops/index.js";
 import { type CliAction, errorAction, type ParseCliOptions } from "./actions.js";
 import { getCliAbpParamsSchema, getOperationSpec } from "./catalog.js";
 import { type CliGlobalMeta, parseFlags, parsePositiveInt, stripGlobalFlags } from "./flags.js";
+import { parsePlugin } from "./parse-plugins.js";
 import { parseRegistration } from "./parse-registration.js";
 import { parseAgent, parseAnswer, parseBackground, parseClose, parseCreate, parseInterrupt, parseRead, parseRename, parseResume, parseSend, parseWait } from "./parse-sessions.js";
 import { parseRepo, parseWorktree } from "./parse-worktrees.js";
@@ -164,6 +165,8 @@ function parseCommand(command: string, rest: readonly string[], meta: CliGlobalM
     case "provider":
     case "model":
       return parseRegistration(command, rest, meta, opts);
+    case "plugin":
+      return parsePlugin(rest, meta, opts);
     case "domain":
       return parseDomain(rest, meta);
     case "backup": {

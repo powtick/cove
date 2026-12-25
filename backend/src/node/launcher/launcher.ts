@@ -19,6 +19,7 @@ import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import { isAbsolutePathFor, isPathWithinFor, samePathFor } from "../../shared/path-forms.js";
 import type { LaunchEnvFile } from "../../shared/schemas/launch.js";
 import { AGENT_CATALOG, type AgentDescriptor } from "../agents/catalog.js";
+import { type ToolWiring, toolArgs } from "../agents/tool-server.js";
 import type { NodePaths } from "../storage/paths.js";
 import type { SessionTerminals } from "../terminal/sessions.js";
 import type { RepoRegistry } from "../worktrees/repos.js";
@@ -43,8 +44,10 @@ export interface NodeLauncherOptions {
   readonly lookupSessionWorkspace?: (session: string) => string | undefined;
   readonly resolveWorktreePath?: (worktreeOrWorkspaceId: string) => string | undefined;
   readonly settingsMerger?: SettingsMerger;
-  /** How to invoke this Cove build for the launch wrapper (`cove exec`); absent leaves long-term keys in the terminal env. */
+  /** How to invoke this Cove build, for the launch wrapper (`cove exec`) and the tools (`cove mcp`); absent leaves long-term keys in the terminal env and the tools out. */
   readonly selfCommand?: readonly string[];
+  /** Enters the tools in the file of an agent that has no argument for them. */
+  readonly addToolServer?: ToolWiring["addToFile"];
   readonly onLaunched?: (session: string, workspaceId: string, subdir?: string) => void;
   readonly onLiveSessionsChanged?: () => void;
   readonly beforeLaunch?: () => Promise<void>;
@@ -66,6 +69,7 @@ export class NodeLauncher implements Launcher {
   readonly #resolveWorktreePath: ((id: string) => string | undefined) | undefined;
   readonly #settingsMerger: SettingsMerger | undefined;
   readonly #selfCommand: readonly string[] | undefined;
+  readonly #toolWiring: ToolWiring;
   readonly #onLaunched: NodeLauncherOptions["onLaunched"];
   readonly #onLiveSessionsChanged: (() => void) | undefined;
   readonly #beforeLaunch: (() => Promise<void>) | undefined;
@@ -92,6 +96,7 @@ export class NodeLauncher implements Launcher {
     this.#resolveWorktreePath = options.resolveWorktreePath;
     this.#settingsMerger = options.settingsMerger;
     this.#selfCommand = options.selfCommand;
+    this.#toolWiring = { self: options.selfCommand, nodeDir: options.paths.root, addToFile: options.addToolServer };
     this.#onLaunched = options.onLaunched;
     this.#onLiveSessionsChanged = options.onLiveSessionsChanged;
     this.#beforeLaunch = options.beforeLaunch;
@@ -243,11 +248,8 @@ export class NodeLauncher implements Launcher {
       });
       if (!prepared.ok) return { ok: false, reason: prepared.reason };
 
-      const catalogPath = this.#paths.launchCatalogFile(session);
-      if (launchParams.model_catalog) {
-        await writeJsonAtomic(catalogPath, launchParams.model_catalog, SECURE_FILE_MODE);
-        prepared.args.push("-c", TOML_PROFILE.catalog + "=" + JSON.stringify(catalogPath));
-      } else await removeIfExists(catalogPath);
+      prepared.args.push(...(await this.#catalogArgs(session, launchParams)));
+      if (launchParams.tools) prepared.args.push(...(await toolArgs(this.#findDescriptor(spec.program)?.tools, session, this.#toolWiring)));
       const command = await this.#terminalCommand({ request, spec, args: prepared.args, launchParams, envPath });
       if (!command.ok) {
         this.#log.error("session_launch_failed", { session, mode: request.mode, code: command.reason });
@@ -306,6 +308,14 @@ export class NodeLauncher implements Launcher {
         if (createdStagedDir) await this.#attachments.cleanupSession(session).catch(() => undefined);
       }
     }
+  }
+
+  /** The arguments for a service's own model catalog, written beside the settings. */
+  async #catalogArgs(session: string, params: LaunchParamsResult): Promise<string[]> {
+    const path = this.#paths.launchCatalogFile(session);
+    if (params.model_catalog) await writeJsonAtomic(path, params.model_catalog, SECURE_FILE_MODE);
+    else await removeIfExists(path);
+    return params.model_catalog ? ["-c", `${TOML_PROFILE.catalog}=${JSON.stringify(path)}`] : [];
   }
 
   /** The command and environment the terminal gets, with long-term keys moved to a 0600 file when needed. */

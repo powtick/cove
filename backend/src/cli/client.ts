@@ -1,7 +1,7 @@
 // Local CLI client connecting to `~/.cove/node/cli.sock` over newline-delimited JSON.
 import type { JsonValue } from "@agent-bridge/protocol";
 
-import { cliWriteId, lostCliReply } from "../ops/cli-session.js";
+import { cliCallTimeoutMs, cliWriteId, lostCliReply } from "../ops/cli-session.js";
 import { type Scheduler, systemScheduler } from "../platform/clock.js";
 import { createBunUnixTransport, type UnixLineConnection, type UnixSocketTransport } from "../platform/socket.js";
 import { NODE_REQUEST_TIMEOUT_MS } from "../shared/constants.js";
@@ -22,7 +22,7 @@ export class CliSocketClient {
   readonly #socketPath: string;
   readonly #transport: UnixSocketTransport;
   readonly #scheduler: Scheduler;
-  readonly #timeoutMs: number;
+  readonly #timeoutMs: number | undefined;
   readonly #nextId: () => string;
   #seq = 0;
 
@@ -30,7 +30,7 @@ export class CliSocketClient {
     this.#socketPath = options.socketPath;
     this.#transport = options.transport ?? createBunUnixTransport();
     this.#scheduler = options.scheduler ?? systemScheduler;
-    this.#timeoutMs = options.timeoutMs ?? NODE_REQUEST_TIMEOUT_MS;
+    this.#timeoutMs = options.timeoutMs;
     this.#nextId = options.nextId ?? (() => `cli-${++this.#seq}`);
   }
 
@@ -43,7 +43,7 @@ export class CliSocketClient {
       ...(args.files && { files: [...args.files] }),
       ...(args.sessionId === undefined ? {} : { session_id: args.sessionId }),
     };
-    return this.#send(req, this.#timeoutMs);
+    return this.#send(req, this.#timeoutMs ?? cliCallTimeoutMs(args.op));
   }
 
   async hook(
@@ -52,7 +52,7 @@ export class CliSocketClient {
   ): Promise<CliHookReply | undefined> {
     const id = this.#nextId();
     const request = "terminal" in args ? { ...args, id, kind: "terminal_hook" as const } : { ...args, id, kind: "hook" as const };
-    const reply = await this.#send(request, this.#timeoutMs, connection);
+    const reply = await this.#send(request, this.#timeoutMs ?? NODE_REQUEST_TIMEOUT_MS, connection);
     if (!reply.ok) return undefined;
     const parsed = CliHookReplySchema.safeParse(reply.result);
     return parsed.success ? parsed.data : undefined;

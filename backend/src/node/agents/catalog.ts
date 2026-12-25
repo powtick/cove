@@ -5,6 +5,7 @@ import type { ConfigOption, JsonObject, Result } from "@agent-bridge/protocol";
 import { launchModes } from "../../shared/agent-modes.js";
 
 import { agyLaunchChoices, claudeLaunchChoices, codexLaunchChoices, type LaunchConfigProbe } from "./config.js";
+import { claudeToolArgs, codexToolArgs, type ToolServer } from "./tool-server.js";
 
 export type AgentLoginCheck = {
   readonly args: readonly string[];
@@ -87,6 +88,8 @@ export interface AgentDescriptor {
   readonly registersStagedDirectory?: boolean;
   /** CLI flags in `launch_params.args` that override earlier occurrences from the adapter spec. */
   readonly overrideFlags?: readonly string[];
+  /** How the plugins' tools reach it: in its arguments, or in a file below the home directory that lists MCP servers. */
+  readonly tools?: { readonly args: (server: ToolServer) => readonly string[] } | { readonly file: string };
   /** Launch configuration options advertised under ABP `bridge.lifecycle@1` (absent for terminal-only shells). */
   readonly launchConfig?: readonly ConfigOption[];
   readonly probeConfig?: (probe: LaunchConfigProbe) => Promise<ConfigOption[]>;
@@ -134,6 +137,7 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
     mergeSettings: mergeLaunchSettings,
     registersStagedDirectory: true,
     overrideFlags: ["--model"],
+    tools: { args: claudeToolArgs },
     probeConfig: claudeLaunchChoices,
     launchConfig: launchModes("claude-code"),
   },
@@ -171,6 +175,7 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
     // Plain `codex login` waits for a browser on this device.
     loginCommand: { program: "codex", args: ["login", "--device-auth"] },
     overrideFlags: ["-m", "--model"],
+    tools: { args: codexToolArgs },
     probeConfig: codexLaunchChoices,
     launchConfig: launchModes("codex"),
   },
@@ -196,6 +201,7 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
     loginCommand: { program: "agy", args: ["login", "--no-browser"] },
     loginPastesCode: true,
     overrideFlags: ["--model"],
+    tools: { file: ".gemini/config/mcp_config.json" },
     probeConfig: agyLaunchChoices,
     launchConfig: launchModes("agy"),
   },

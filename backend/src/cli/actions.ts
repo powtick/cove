@@ -32,6 +32,17 @@ export type CliAction =
   | { readonly kind: "skill" }
   | { readonly kind: "help" }
   | { readonly kind: "call"; readonly op: string; readonly params: JsonValue; readonly meta: CliGlobalMeta }
+  /** Writes the example library, or adds a plugin to one. */
+  | { readonly kind: "plugin_new"; readonly folder: string; readonly id?: string; readonly name?: string; readonly meta: CliGlobalMeta }
+  /** Installs a plugin from a folder here or a repository, or upgrades it. */
+  | {
+      readonly kind: "plugin_install";
+      readonly from: { readonly url: string } | { readonly folder: string };
+      readonly plugin?: string;
+      readonly key?: string;
+      readonly requestId: string;
+      readonly meta: CliGlobalMeta;
+    }
   /** `session/prompt`, optionally steered in now and/or followed until the turn ends. */
   | {
       readonly kind: "send";

@@ -130,8 +130,9 @@ export class CliSocketServer {
     return { id: req.id, ok: true, result };
   }
 
-  /** A prompt's local files, uploaded through the node and appended to its parts. */
+  /** Local files, uploaded through the node: a prompt's go to its parts, a plugin's package is named by its `ref`. */
   async #attachFiles(op: string, params: JsonValue, files: readonly string[]): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
+    if (op === "plugin/preview") return this.#attachPackage(params, files);
     const prompt = METHODS["session/prompt"].params.safeParse(params);
     if (op !== "session/prompt" || !prompt.success) return { ok: false, error: { name: "invalid_params" } };
     if (!this.#uploadFile) return { ok: false, error: { name: "host_unreachable" } };
@@ -142,6 +143,15 @@ export class CliSocketServer {
       parts.push(uploaded.part);
     }
     return { ok: true, params: JsonValueSchema.parse({ ...prompt.data, parts }) };
+  }
+
+  async #attachPackage(params: JsonValue, files: readonly string[]): Promise<{ ok: true; params: JsonValue } | { ok: false; error: NodeError }> {
+    const [file, ...more] = files;
+    if (file === undefined || more.length > 0 || !isJsonObject(params)) return { ok: false, error: { name: "invalid_params" } };
+    if (!this.#uploadFile) return { ok: false, error: { name: "host_unreachable" } };
+    const uploaded = await this.#uploadFile(file);
+    if (!uploaded.ok) return uploaded;
+    return "ref" in uploaded.part ? { ok: true, params: { ...params, package: uploaded.part.ref } } : { ok: false, error: { name: "internal" } };
   }
 
   // Reserve the turn before any asynchronous identity check. A held decision yields its

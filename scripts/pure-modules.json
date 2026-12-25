@@ -48,6 +48,7 @@
     { "path": "backend/src/hub/stamp.ts", "why": "write the hub-owned session and input metadata" },
     { "path": "backend/src/hub/watch/log.ts", "why": "numbering and replay of the changes a connection can see" },
     { "path": "backend/src/cli/actions.ts", "why": "the parsed CLI actions and the wait plan" },
+    { "path": "backend/src/cli/parse-plugins.ts", "why": "CLI plugin subcommand parsers with injected request id generator and directory" },
     { "path": "backend/src/cli/parse-registration.ts", "why": "parses provider and model commands into hub operations" },
     { "path": "backend/src/cli/catalog.ts", "why": "CLI operation catalog, help text, and --skill doc derived from ops/" },
     { "path": "backend/src/cli/flags.ts", "why": "pure CLI flag parser and integer option helpers" },

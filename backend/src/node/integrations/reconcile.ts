@@ -9,10 +9,14 @@ import { AGENT_HOOKS } from "../../shared/agent-hooks.js";
 import { defaultNodeDirectory } from "../../shared/node-socket.js";
 import type { AgentFileStatus } from "../../shared/schemas/device.js";
 import { commandWord } from "../../shared/shell-word.js";
+import { AGENT_CATALOG } from "../agents/catalog.js";
+import { toolServer } from "../agents/tool-server.js";
 import { directoryExists, replaceIfCurrent, snapshot } from "./files.js";
 import { reconcileHookSocket } from "./hook-socket.js";
 import { type HookFile, planHooks, type ReconcileMode, validHookBinary } from "./plan.js";
-import { reconcileSkill } from "./skill.js";
+import { renderPluginSkill } from "./plugin-skill.js";
+import { reconcileSkills } from "./skill.js";
+import { reconcileToolFile } from "./tool-file.js";
 import { reconcileTrust } from "./trust.js";
 
 interface AgentFilesOptions {
@@ -92,7 +96,8 @@ export async function reconcileAgentFiles(options: AgentFilesOptions, mode: Reco
   const nodeDir = resolve(options.nodeDir ?? defaultNodeDirectory(home, platform));
   const bin = mode !== "uninstall" && isAbsolute(requested) ? await realpath(requested).catch(() => requested) : requested;
   const facts = { home, ...(options.codexHome ? { codex_home: resolve(options.codexHome) } : {}) };
-  const skillDoc = mode === "uninstall" ? "" : renderSkillDoc([bin, ...(options.args ?? [])].map((word) => commandWord(word, platform)).join(" "));
+  const self = [bin, ...(options.args ?? [])];
+  const skills = { cove: renderSkillDoc(self.map((word) => commandWord(word, platform)).join(" ")), "cove-plugin-creator": renderPluginSkill() };
   const results: AgentFileStatus[] = [];
   for (const [agent, source] of AGENT_HOOKS) {
     const target = source.targets({ facts }).find((t) => t.scope === "user");
@@ -101,7 +106,13 @@ export async function reconcileAgentFiles(options: AgentFilesOptions, mode: Reco
     // Adapters build paths with `/`; Windows trust keys and native files use the native separator.
     const path = platform === "win32" && (/^[A-Za-z]:[\\/]/.test(targetPath) || targetPath.startsWith("\\\\")) ? win32.normalize(targetPath) : targetPath;
     results.push(await reconcileHooks({ agent, source, target: { ...target, path }, bin, args: options.args }, mode, options));
-    results.push(await reconcileSkill(agent, dirname(path), skillDoc, mode));
+    results.push(await reconcileSkills(agent, dirname(path), skills, mode));
+    const tools = AGENT_CATALOG[agent]?.tools;
+    if (tools === undefined || !("file" in tools)) continue;
+    const file = await reconcileToolFile({ path: resolve(home, tools.file), server: toolServer(self, nodeDir), mode, clock: options.clock, platform }).catch(
+      (error): Pick<AgentFileStatus, "state" | "reason"> => ({ state: "error", reason: error instanceof Error ? error.message : String(error) }),
+    );
+    if (file !== undefined) results.push({ agent, kind: "tools", ...file });
   }
   await reconcileHookSocket(home, nodeDir, mode, results, platform);
   return results;
