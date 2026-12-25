@@ -42,7 +42,8 @@ export const history: HistorySource = {
     let title = named ? (str(named.customTitle) ?? str(named.aiTitle)) : undefined;
     if (title === undefined) {
       for (const line of lines) {
-        if (line.type !== "user" || line.isSidechain === true) continue;
+        // A meta line is never what the user typed, also when it starts a turn (a schedule that came due).
+        if (line.type !== "user" || line.isSidechain === true || line.isMeta === true) continue;
         const parsed = userLine(line);
         if ((parsed.kind === "prompt" || parsed.kind === "command") && taskNotification(parsed.text) === undefined) {
           title = firstLine(parsed.text);

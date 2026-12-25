@@ -17,6 +17,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ### Fixed
 
+- Replies to a Claude Code scheduled reminder now appear in a turn of their own instead of under the message before it, and your next message no longer removes the reminder as if you had rewound.
 - HTML files that use browser storage, cookies or page history while they start now open in the file preview instead of a blank page. What such a page stores is gone when you close it.
 
 ## [0.1.16] - 2026-12-23

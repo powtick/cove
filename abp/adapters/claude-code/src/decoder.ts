@@ -97,7 +97,7 @@ import {
 import { mcpName, resultText, TODO_TOOLS, todoStatus, todoWriteEntries, toolContent, toolKind, toolLocations, toolTitle } from "./tools.js";
 
 /** Version of the terminal decoder, stamped into item sources. */
-export const DECODER_VERSION = "1.3.14";
+export const DECODER_VERSION = "1.3.15";
 
 /** How long what a hook starts waits for its record line before it is shown from the hook alone. */
 export const RECORD_WAIT_MS = 5_000;
@@ -618,6 +618,8 @@ class ClaudeDecoder implements Decoder {
     const notification = parsed.kind === "prompt" ? taskNotification(text) : undefined;
     const originKind = str(obj(line.origin)?.kind);
     const system = notification !== undefined || (originKind !== undefined && originKind !== "human") || line.promptSource === "system";
+    // A wakeup or a cron job that came due: its prompt is what woke the agent.
+    const scheduled = notification === undefined && str(line.scheduledTaskId) !== undefined;
     const file = record.file?.path ?? "";
 
     // The prompt a hook started from its own data already: the line confirms it.
@@ -631,7 +633,12 @@ class ClaudeDecoder implements Decoder {
     ) {
       this.#lines.set(`prompt-${promptId}`, { turn: hookTurn, file });
       this.#lines.set(uuid, { turn: hookTurn, file });
-      this.#core.put({ ...hookItem, source: { ...hookItem.source, channel: "transcript", records: [...(hookItem.source.records ?? []), record.seq] } });
+      const source: Item["source"] = { ...hookItem.source, channel: "transcript", records: [...(hookItem.source.records ?? []), record.seq] };
+      if (scheduled) {
+        // The hook looks like one for a typed prompt; only the line tells them apart.
+        this.#updateTurn(hookTurn, { initiator: { kind: "system" }, wake: { kind: "schedule", event: hookItem.id } });
+        this.#core.put({ ...hookItem, actor: { kind: "system" }, body: { type: "background_event", kind: "schedule", text }, fallback: text, source });
+      } else this.#core.put({ ...hookItem, source });
       return;
     }
 
@@ -651,7 +658,7 @@ class ClaudeDecoder implements Decoder {
     if (typedAt >= 0) this.#typed.splice(typedAt, 1);
     const matched = system ? undefined : this.#ledger.userMessage(text);
     const turn = this.#startTurn(turnId, at, {
-      ...(notification && { wake: originOf(this.#core.work, notification, uuid) }),
+      ...(notification ? { wake: originOf(this.#core.work, notification, uuid) } : scheduled ? { wake: { kind: "schedule", event: uuid } } : {}),
       initiator: { kind: system ? "system" : "user" },
       ...(matched ? { input: matched.input_id } : {}),
       ...(matched?.ext ? { ext: matched.ext } : {}),
@@ -661,6 +668,11 @@ class ClaudeDecoder implements Decoder {
     this.#lines.set(uuid, { turn, file });
     if (notification) {
       this.#notified(record, notification, turn, at, uuid, fromHook ? p!.seq : record.seq);
+      this.#flushBoundaryAfterPrompt();
+      return;
+    }
+    if (scheduled) {
+      this.#core.put(this.#core.newItem(uuid, turn, { kind: "system" }, { type: "background_event", kind: "schedule", text }, text, record, at));
       this.#flushBoundaryAfterPrompt();
       return;
     }
@@ -704,6 +716,9 @@ class ClaudeDecoder implements Decoder {
     }
     const removed = this.#order.slice(after + 1);
     if (removed.length === 0) return;
+    // Only turns the record showed can be missing from its chain; one known from hooks alone was never on it.
+    const recorded = new Set([...this.#lines.values()].map((l) => l.turn));
+    if (!removed.some((id) => recorded.has(id))) return;
     this.#rewindTo(removed);
   }
 
