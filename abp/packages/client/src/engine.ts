@@ -255,9 +255,9 @@ export class ClientEngine {
   }
 
   /** Issues a request for any method, extension methods (`_<ns>/<method>`) included. */
-  request(method: string, params: JsonObject = {}): ClientOutput[] {
+  request(method: string, params: JsonObject = {}, timeoutMs = this.#timeoutMs): ClientOutput[] {
     const id = this.#nextId++;
-    const deadlineMs = this.#nowMs + this.#timeoutMs;
+    const deadlineMs = this.#nowMs + timeoutMs;
     const session = typeof params.session === "string" ? params.session : "";
     const kind = PENDING_KIND[method as Command["method"]] ?? "other";
     this.#pending.set(id, { kind, session, deadlineMs });
