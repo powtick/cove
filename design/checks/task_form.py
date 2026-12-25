@@ -244,3 +244,47 @@ async def sending(browser, base):
         await text.press("End")
         await text.press("Enter")
         assert await text.input_value() == "核对操作字号\n" and await p.locator(BOX).count() == 1
+
+
+# One small file picked in the dialog's box.
+PICK_FILE = """(() => {
+    const picker = document.querySelector("[role=dialog] input[type=file]");
+    Object.defineProperty(picker, "files", {value: [new File(["x"], "notes.txt", {type: "text/plain", lastModified: 0})], configurable: true});
+    picker.dispatchEvent(new Event("change", {bubbles: true}));
+    delete picker.files;
+})()"""
+
+
+async def leaving(browser, base):
+    """Closing asks only while this opening has changes, a file alone included."""
+    async with form(browser, base, "") as p:
+        async def close():
+            await p.locator(BOX).get_by_role("button", name="关闭", exact=True).click()
+            await still(p)
+            return await p.locator("[data-confirm]").count()
+
+        async def discard():
+            await p.locator("[data-confirm]").get_by_role("button", name="放弃", exact=True).click()
+            await still(p)
+
+        await p.get_by_role("textbox", name="名称").fill("临时")
+        assert await close() == 1, "a changed name asks"
+        await discard()
+        await open_new(p)
+        assert await close() == 0, "an untouched dialog closes at once, whatever the one before had"
+        await open_new(p)
+        await p.evaluate(PICK_FILE)
+        await still(p)
+        assert await close() == 1, "a file alone asks"
+        await discard()
+        await open_new(p)
+        # A single time starts tomorrow, also when today's has passed; without a date it cannot be saved.
+        await p.get_by_role("textbox", name="提示词").fill("核对")
+        await pick(p, "重复", "一次")
+        date = p.locator(f"{BOX} input[type=date]")
+        now = await p.evaluate(f"new Intl.DateTimeFormat('en-CA', {{ timeZone: {ST}.snap.time_zone }}).format(new Date(Date.parse({ST}.snap.now) + 864e5))")
+        assert await date.input_value() == now, (await date.input_value(), now)
+        create = p.get_by_role("button", name="创建", exact=True)
+        assert await create.is_enabled()
+        await date.fill("")
+        assert await create.is_disabled()

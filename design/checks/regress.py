@@ -25,6 +25,7 @@ import projects
 import navigation
 import agent_name
 import task_form
+import task_page
 import windows_paths
 import desktop_commands
 import desktop_layout
@@ -1059,6 +1060,8 @@ async def desktop(browser, base: str) -> None:
         await pg.keyboard.press("ArrowDown")
     session_key = await pg.evaluate(selected)
     await pg.keyboard.press("Enter")
+    # The session's box takes the focus once it is drawn.
+    await settled(pg)
     opened = await pg.evaluate(f"{st}.detail.id ?? null")
     await pg.focus("#session-tree")
     await pg.keyboard.press("ArrowLeft")
@@ -3102,6 +3105,9 @@ LOCAL_CASES = {
     "D157d": ("long model names in a narrow window are fully readable on the new session page and the task form, not pushing out the send button", task_form.desktop_model_size),
     "D159": ("the automation dialog in a narrow window keeps every choice's full name", task_form.narrow),
     "D159b": ("in the automation dialog the text stays through sending to a session and back, at 15/25, and Enter is a new line", task_form.sending),
+    "D159c": ("closing the automation dialog asks only while this opening has changes, a file alone included; a single time starts tomorrow and needs its date", task_form.leaving),
+    "D159d": ("a queued run that writes to a session is cancelled without opening it, and its row opens the session", task_page.runs),
+    "D159e": ("another domain's automation closes the device drawer; with its hub out of reach, Resume and the examples are unavailable", task_page.domains),
     "D158": ("clones of the same name and branch in scheduled tasks select only one, and saving, editing and running still use the second", task_form.clones),
     "D156": ("the agent picker, session rows and creation receipts in both languages write Antigravity, the command identifier unchanged", agent_name.desktop),
     "D103": ("a sent message joins below the preceding text and follows to the bottom, doesn't move after scrolling up, and the round button returns to the bottom", send.desktop),

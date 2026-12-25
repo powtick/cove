@@ -19,7 +19,7 @@ export function runOf(hubId: string, run: TaskRun): Run {
     ...(run.summary !== undefined && { note: run.summary }),
     ...(run.exit_code !== undefined && { exit: run.exit_code }),
     ...(run.session !== undefined && { session: scoped(hubId, run.session) }),
-    ...(started_at && finished_at && { took: Math.max(0, (Date.parse(finished_at) - Date.parse(started_at)) / 1000) }),
+    ...(started_at && finished_at && { took: Math.max(0, Math.round((Date.parse(finished_at) - Date.parse(started_at)) / 1000)) }),
   };
 }
 

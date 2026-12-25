@@ -1,5 +1,5 @@
 import { Clock, Play, X } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useOpsState } from "../data/ops-state";
 import { SAVE_KEY } from "../data/tasks-web";
@@ -17,12 +17,13 @@ import { IconButton } from "../ui/IconButton";
 import { Modal } from "../ui/Modal";
 import { type TaskDraft, taskActions } from "./actions";
 import { LaunchFields } from "./LaunchFields";
+import { keptModel, type TaskLaunch } from "./launch";
 import { nameFrom, sessionTo } from "./outcome";
-import { isRule } from "./RuleFields";
+import { isRule } from "./rule";
 import { closeEditor, type Editing, useTasks } from "./store";
 import { Stage } from "./TaskParts";
 import { TriggerFields } from "./TriggerFields";
-import { type TaskLaunch, useTaskLaunch } from "./use-task-launch";
+import { useTaskLaunch } from "./use-task-launch";
 import { useNextRuns } from "./use-times";
 
 /** What the dialog changes. The text and the files are the box's, kept as any draft's. */
@@ -54,22 +55,16 @@ export function TaskEditor() {
   const t = useT();
   const editing = useTasks((s) => s.editing);
   const dirty = useRef(false);
+  const [onDirty] = useState(() => (on: boolean) => {
+    dirty.current = on;
+  });
   const close = () => {
     if (!dirty.current) return closeEditor();
     useConfirm.getState().open({ title: t("tasks.discardAsk"), body: t("tasks.discardLost"), action: t("tasks.discardOk"), run: closeEditor });
   };
   return (
     <Modal open={editing !== null} onClose={close} label={t(editing?.id ? "tasks.editTitle" : "tasks.new")} className="h-dialog-form-h max-h-full w-dialog-form max-w-full narrow:h-full narrow:w-full">
-      {editing && (
-        <Body
-          key={editing.id ?? "new"}
-          editing={editing}
-          onCancel={close}
-          onDirty={(on) => {
-            dirty.current = on;
-          }}
-        />
-      )}
+      {editing && <Body key={editing.id ?? "new"} editing={editing} onCancel={close} onDirty={onDirty} />}
     </Modal>
   );
 }
@@ -95,15 +90,16 @@ function Body({ editing, onDirty, onCancel }: { editing: Editing; onDirty: (dirt
   const { action } = draft;
   // Sending to a session keeps what a new one would start with, for going back.
   const [fresh, setFresh] = useState<NewAction>(() => (action.kind === "new" ? action : newAction(snap, domain)));
-  const launch = useTaskLaunch(fresh);
+  const launch = keptModel(useTaskLaunch(fresh), fresh, was?.action);
   const times = useNextRuns(domain, draft.rule, draft.tz);
   const change = (to: Partial<Draft>) => {
     const next = { ...draft, ...to };
     setDraft(next);
     if (next.action.kind === "new") setFresh(next.action);
-    onDirty(JSON.stringify(next) !== JSON.stringify(initial.draft) || files !== initial.files);
   };
-  const ready = isRule(draft.rule) && !times.invalid && canRun(draft.action, snap) && (launch.ready || was !== undefined) && !(files ?? []).some((f) => f.upload !== undefined);
+  const dirty = JSON.stringify([draft, filesKey(files)]) !== JSON.stringify([initial.draft, filesKey(initial.files)]);
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+  const ready = isRule(draft.rule) && !times.invalid && canRun(draft.action, snap) && (launch.ready || was !== undefined) && !(files ?? []).some((f) => f.upload !== undefined || f.tooBig);
   const save = async () => {
     setSaving(true);
     const saved = await taskActions.save(toSave({ draft, was, domain, files: files ?? [], launch, unnamed: t("tasks.untitled") }));
@@ -154,6 +150,9 @@ function canRun(action: TaskAction, snap: Snapshot): boolean {
   return action.kind === "send" ? sessionTo(snap, action) !== undefined : action.project !== "";
 }
 
+/** Which files a box holds, and how each goes. */
+const filesKey = (files: readonly Picked[] = []) => files.map((f) => [f.name, f.size, f.part && "ref" in f.part ? f.part.ref : f.ref, f.asFile === true]);
+
 /** A saved message's files, as the box shows them: they are uploaded already. */
 function filesOf(action: TaskAction, hubId: string): Picked[] {
   return action.attachments.map(({ name, ref, as }) => ({
@@ -168,10 +167,9 @@ function filesOf(action: TaskAction, hubId: string): Picked[] {
 function toSave({ draft, was, domain, files, launch, unnamed }: { draft: Draft; was: Task | undefined; domain: string; files: readonly Picked[]; launch: TaskLaunch; unnamed: string }): TaskDraft {
   const { action, rule, tz, parallel } = draft;
   const name = draft.name.trim() || nameFrom(action.prompt) || unnamed;
-  const sent = files.filter((f) => !f.tooBig);
-  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, action, files: sent };
+  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, action, files };
   const { service: _service, ...rest } = action;
   const { service } = launch.ready ? launch.choice : action;
   const set: NewAction = { ...rest, ...(service ? { service } : {}), config: { ...(launch.ready ? launch.config : action.config) } };
-  return { was, domain, name, rule, tz, parallel, action: set, files: canAttachFiles(action.agent) ? forModel(sent, launch.image) : [] };
+  return { was, domain, name, rule, tz, parallel, action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
 }

@@ -29,16 +29,15 @@ export function hubActions(runtime: HubDataRuntime): TaskActions {
       return false;
     }
   };
-  /** The same for one task. */
-  const act = (id: string, op: string, write: (requestId: string) => Promise<void>) => {
+  /** The same for one task. Only a write that carries a request id can be looked up by it later. */
+  const act = (id: string, op: string, write: () => Promise<void>, requestId?: string) =>
+    runDetached(op, send({ key: id, hubId: unscoped(id)?.hub ?? "", op, ...(requestId !== undefined && { requestId }) }, write));
+  const make = (id: string, op: string, write: (requestId: string) => Promise<void>) => {
     const requestId = crypto.randomUUID();
-    runDetached(
-      op,
-      send({ key: id, hubId: unscoped(id)?.hub ?? "", op, requestId }, () => write(requestId)),
-    );
+    act(id, op, () => write(requestId), requestId);
   };
   return {
-    run: (id) => act(id, "task/run", (requestId) => runTaskOp(runtime, id, requestId)),
+    run: (id) => make(id, "task/run", (requestId) => runTaskOp(runtime, id, requestId)),
     pause: (id, paused) => act(id, paused ? "task/pause" : "task/resume", () => pauseTaskOp(runtime, id, paused)),
     hold: (domain, paused) =>
       runDetached(
@@ -46,7 +45,7 @@ export function hubActions(runtime: HubDataRuntime): TaskActions {
         send({ key: holdKey(domain), hubId: domain, op: "domain/update_settings" }, () => holdDomainOp(runtime, domain, paused)),
       ),
     cancel: (task, run) => act(task, "task/cancel_run", () => cancelRunOp(runtime, run)),
-    duplicate: (id) => act(id, "task/duplicate", async (requestId) => openTask(await duplicateTaskOp(runtime, id, requestId))),
+    duplicate: (id) => make(id, "task/duplicate", async (requestId) => openTask(await duplicateTaskOp(runtime, id, requestId))),
     remove: (id) =>
       act(id, "task/delete", async () => {
         await deleteTaskOp(runtime, id);

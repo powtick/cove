@@ -4,7 +4,7 @@ import { type Run, SIZE, type Task, type Translate } from "../shared";
 import { useStore } from "../store";
 import { outcomeText } from "./outcome";
 import { openRun } from "./store";
-import { useNearTime } from "./TaskParts";
+import { useNearTime, useWaiting } from "./TaskParts";
 
 /** How many runs a strip shows. */
 const SHOWN = 12;
@@ -36,9 +36,10 @@ export function RunStrip({ task, next }: { task: Task; next: string | undefined 
     .filter((r) => r.state !== "queued")
     .slice(0, SHOWN)
     .reverse();
+  const run = at === null ? undefined : runs[at];
+  const waiting = useWaiting(run);
   const latest = runs.at(-1);
   if (!latest) return null;
-  const run = at === null ? undefined : runs[at];
   const session = run?.session;
   const find = (e: PointerEvent<HTMLElement>) => {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
@@ -64,7 +65,7 @@ export function RunStrip({ task, next }: { task: Task; next: string | undefined 
       {at !== null && (run || next) && (
         <span role="tooltip" className="run-tip flex flex-col rounded-item bg-surface px-1 py-tight text-caption text-text2 shadow-pop" style={{ "--at": at } as CSSProperties}>
           <span className="tabular-nums">{run ? near(run.at) : t("tasks.next", { when: near(next ?? "") })}</span>
-          {run && <span className={run.state === "failed" ? "text-err" : "text-text"}>{outcomeText(t, run)}</span>}
+          {run && <span className={run.state === "failed" ? "text-err" : "text-text"}>{outcomeText(t, run, waiting)}</span>}
         </span>
       )}
     </span>

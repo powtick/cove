@@ -1,5 +1,6 @@
 import { ChevronRight, CirclePlay, Copy, Ellipsis, Paperclip, Pause, PencilLine, Play, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
+import { holdKey } from "../data/tasks-web";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
 import { PageBar } from "../nav/PageBar";
@@ -13,9 +14,11 @@ import { IconButton } from "../ui/IconButton";
 import { MiddleText } from "../ui/MiddleText";
 import { taskActions } from "./actions";
 import { Held, useHeld } from "./Held";
+import type { TaskLaunch } from "./launch";
+import { outcomeText } from "./outcome";
 import { openEditor, openRun, showTaskList } from "./store";
-import { Outcome, useNearTime, Who } from "./TaskParts";
-import { type TaskLaunch, useTaskLaunch } from "./use-task-launch";
+import { Outcome, useNearTime, useWaiting, Who } from "./TaskParts";
+import { useTaskLaunch } from "./use-task-launch";
 import { useNextRuns, useRuns } from "./use-times";
 
 /** Deleted cannot be undone: the window's confirmation says its records go with it (states.md §6). */
@@ -76,6 +79,7 @@ export function TaskPage({ task }: { task: Task }) {
             {task.paused && <span className="shrink-0 text-small font-normal text-text3">{t("tasks.paused")}</span>}
           </h1>
           <OpsBanner opKey={id} />
+          <OpsBanner opKey={holdKey(task.domain)} />
           <Held domain={task.domain} />
           <div className="flex shrink-0 flex-col divide-y divide-hair2 overflow-hidden rounded-card bg-surface shadow-raised">
             <When task={task} disabled={out} />
@@ -188,35 +192,33 @@ function Runs({ task, out }: { task: Task; out: boolean }) {
   );
 }
 
+/** The whole row opens its session, from a button under its words; a queued one can be cancelled at its end. */
 function RunRow({ run, onCancel }: { run: Run; onCancel: (() => void) | undefined }) {
   const t = useT();
   const near = useNearTime();
+  const waiting = useWaiting(run);
   const { session } = run;
-  const body = (
-    <>
+  return (
+    <li className="run-row text-base" data-task-run={run.state} data-opens={session ? "" : undefined}>
+      {session && (
+        <button
+          type="button"
+          aria-label={t("nav.labelWith", { name: near(run.at), state: outcomeText(t, run, waiting) })}
+          onClick={() => openRun(session)}
+          className="absolute inset-0 outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
+        />
+      )}
       <span className="text-text2">{near(run.at)}</span>
       <span className="flex min-w-0 items-center gap-1">
         <Outcome run={run} wrap={run.state === "failed"} />
       </span>
-      <span className="flex justify-end gap-2 text-text3">
+      <span className="run-more flex justify-end gap-2 text-text3">
         {run.by === "manual" && <span>{t("tasks.manual")}</span>}
         {run.took !== undefined && <span>{duration(run.took, t)}</span>}
       </span>
-      <span className="flex justify-end">
-        {session && <Icon icon={ChevronRight} className="size-icon-sm text-text3" />}
-        {onCancel && <IconButton icon={X} label={t("tasks.cancelRun")} small onClick={onCancel} />}
+      <span className="run-end flex justify-end">
+        {onCancel ? <IconButton icon={X} label={t("tasks.cancelRun")} small onClick={onCancel} /> : session && <Icon icon={ChevronRight} className="size-icon-sm text-text3" />}
       </span>
-    </>
-  );
-  return (
-    <li className="flex" data-task-run={run.state}>
-      {session ? (
-        <button type="button" onClick={() => openRun(session)} className="run-row w-full text-left text-base outline-none hover:bg-fill focus-visible:inset-ring focus-visible:inset-ring-ring">
-          {body}
-        </button>
-      ) : (
-        <div className="run-row w-full text-base">{body}</div>
-      )}
     </li>
   );
 }

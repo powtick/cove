@@ -230,7 +230,11 @@ export class DomainSync {
   #drop(topics: readonly Synced[]): void {
     const data = this.#host.get();
     const kept = topics.filter((t) => data.cursors[t] !== undefined);
-    if (kept.length > 0) this.#host.set(kept.reduce(withoutTopic, data), []);
+    if (kept.length > 0)
+      this.#host.set(
+        kept.reduce(withoutTopic, data),
+        kept.map((topic) => ({ topic, replace: true as const })),
+      );
   }
 
   /** The link went: nothing is live until the next one is ready. */

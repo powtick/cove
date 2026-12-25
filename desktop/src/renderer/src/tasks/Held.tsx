@@ -1,6 +1,6 @@
 import { Pause } from "lucide-react";
 import { useT } from "../i18n";
-import type { Translate } from "../shared";
+import { isUsable, type Translate } from "../shared";
 import { useStore } from "../store";
 import { useConfirm } from "../ui/Confirm";
 import { Button } from "../ui/Form";
@@ -28,12 +28,16 @@ export function askHold(t: Translate, domain: string) {
 /** Every automation of the domain is paused: said once, over them, with the way back. */
 export function Held({ domain }: { domain: string }) {
   const t = useT();
-  if (!useHeld(domain)) return null;
+  const held = useHeld(domain);
+  const out = useStore((s) => !isUsable(s.snap, domain));
+  if (!held) return null;
   return (
     <div role="status" className="flex min-h-option items-center gap-1 rounded-card bg-fill2 pr-1 pl-2 text-base text-text">
       <Icon icon={Pause} className="text-text2" />
       <span className="flex-1">{t("tasks.allPaused")}</span>
-      <Button onClick={() => taskActions.hold(domain, false)}>{t("tasks.resume")}</Button>
+      <Button disabled={out} onClick={() => taskActions.hold(domain, false)}>
+        {t("tasks.resume")}
+      </Button>
     </div>
   );
 }

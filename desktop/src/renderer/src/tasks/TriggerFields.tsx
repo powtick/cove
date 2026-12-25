@@ -1,16 +1,18 @@
+import { TASK_RUNNING_MAX } from "@cove/backend/ops";
 import { Clock } from "lucide-react";
 import { useT } from "../i18n";
 import { describeRule } from "../shared";
 import { useStore } from "../store";
 import { Select } from "../ui/Form";
 import { Icon } from "../ui/Icon";
-import { Field, isRule, KINDS, RuleFields, switchKind } from "./RuleFields";
+import { Field, RuleFields } from "./RuleFields";
+import { isRule, KINDS, switchKind } from "./rule";
 import type { Draft } from "./TaskEditor";
 import { useNearTime } from "./TaskParts";
 import type { Times } from "./use-times";
 
 /** 1: the next run queues. Above it, that many go on at once and the rest queue. */
-const AT_ONCE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const AT_ONCE = Array.from({ length: TASK_RUNNING_MAX }, (_, i) => i + 1);
 
 /** When it runs: the rule in words, its fields, the next times, and what happens when a run is still under way. */
 export function TriggerFields({ draft, times, onChange }: { draft: Draft; times: Times; onChange: (to: Partial<Draft>) => void }) {

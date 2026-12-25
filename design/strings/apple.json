@@ -537,6 +537,7 @@
   "A session is running": { "from": "newSession.running" },
   "What should we do in %@?": { "from": "newSession.ask", "args": ["project"] },
   "Describe the task": { "from": "newSession.describe" },
+  "Run a command": { "from": "detail.runCommand" },
   "No projects on %@ yet": { "from": "newSession.noProject", "args": ["machine"] },
   "%@ is not installed on %@": { "from": "newSession.notInstalled", "args": ["agent", "machine"] },
   "%@ is offline. Reconnecting": { "from": "newSession.reconnecting", "args": ["machine"] },

@@ -26,7 +26,7 @@ export function outcomeText(t: Translate, run: Run, waiting = false): string {
 }
 
 /** The run a row tells about: the latest that started; a skipped one only while there is no other. */
-export const lastRun = (task: Task): Run | undefined => task.runs.find((r) => r.state !== "queued" && r.state !== "skipped") ?? task.runs.find((r) => r.state === "skipped");
+export const lastRun = (task: Pick<Task, "runs">): Run | undefined => task.runs.find((r) => r.state !== "queued" && r.state !== "skipped") ?? task.runs.find((r) => r.state === "skipped");
 
 /** The session an automation writes to, while it is open. */
 export const sessionTo = (snap: Snapshot, action: TaskAction) => (action.kind === "send" ? snap.sessions.find((s) => s.id === action.session) : undefined);

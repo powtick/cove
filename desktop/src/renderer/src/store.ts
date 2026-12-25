@@ -124,7 +124,8 @@ const chrome: Part<
   setSettingsGroup: (settingsGroup) => set({ settingsGroup, settingsPage: "group" }),
   openDrawer: (drawer, domain) =>
     set((s) => ({ module: "devices", drawer, sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar, railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
-  openTask: (task, domain) => set((s) => ({ module: "tasks", task, railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
+  openTask: (task, domain) =>
+    set((s) => ({ module: "tasks", task, railOpen: false, ...(domain && domain !== s.domain && s.snap.domains.some((d) => d.id === domain) ? { domain, drawer: null } : {}) })),
   setDomain: (domain) => {
     const s = get();
     if (domain === s.domain || !s.snap.domains.some((d) => d.id === domain)) return;

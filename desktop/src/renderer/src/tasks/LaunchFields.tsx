@@ -29,8 +29,8 @@ import {
 import { useStore } from "../store";
 import { DropMenu, MenuItem, MenuSeparator, SubMenu } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
+import type { TaskLaunch } from "./launch";
 import { sessionTo } from "./outcome";
-import type { TaskLaunch } from "./use-task-launch";
 
 /**
  * What it does: the new-session page's box, saved instead of sent. Over it, whether each run opens a session of its
@@ -78,6 +78,7 @@ export function LaunchFields({
         draftKey={draftKey}
         label={t("detail.prompt")}
         tall
+        plain
         autoFocus={autoFocus}
         // design-lint: allow H13 (the new-session box in the automation dialog, states.md §4)
         placeholder={t(command ? "detail.runCommand" : "newSession.describe")}
