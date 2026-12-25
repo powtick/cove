@@ -438,7 +438,7 @@ export function mockPluginOps(state: MockState, listeners: HubListeners, op: OpN
         .flatMap((plugin) =>
           plugin.manifest.tools.map((tool) => ({ ...tool, plugin: plugin.id, plugin_key: plugin.key, plugin_name: plugin.manifest.name, ...(plugin.account && { account: plugin.account.name }) })),
         );
-      return { revision: String(tools.length), tools };
+      return { revision: JSON.stringify(tools), tools };
     }
     case "plugin/call_tool": {
       const p = raw as OpParams<typeof op>;
