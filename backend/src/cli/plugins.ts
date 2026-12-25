@@ -6,7 +6,7 @@ import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { OPS, PluginManifestSchema, type PluginOffer, type PluginSource } from "../ops/index.js";
-import { packPluginFolder } from "../shared/plugin-folder.js";
+import { PLUGIN_FOLDER_TOO_LARGE, packPluginFolder } from "../shared/plugin-folder.js";
 import type { CliAction } from "./actions.js";
 import type { CliError } from "./output.js";
 import library from "./plugin-library.json" with { type: "json" };
@@ -83,7 +83,8 @@ async function fromFolder(call: CliCaller, folder: string): Promise<Reply<Offere
     const { offers, package: ref } = read.value;
     return { ok: true, value: { offers, source: (path) => ({ from: "package", package: ref, path }) } };
   } catch (error) {
-    return { ok: false, error: { name: "invalid_params", retryable: false, message: error instanceof Error ? error.message : String(error) } };
+    const message = error instanceof Error ? error.message : String(error);
+    return { ok: false, error: { name: message === PLUGIN_FOLDER_TOO_LARGE ? "attachment_too_large" : "invalid_params", retryable: false, message } };
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

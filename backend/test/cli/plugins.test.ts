@@ -13,7 +13,7 @@ import { installPlugin, newPlugin } from "../../src/cli/plugins.js";
 import type { CliCaller } from "../../src/cli/wait.js";
 import { CliSocketServer } from "../../src/node/cli-socket/server.js";
 import { callTimeoutMs } from "../../src/ops/index.js";
-import { NODE_REQUEST_TIMEOUT_MS, PLUGIN_FETCH_TIMEOUT_MS, PLUGIN_PACKAGES_TIMEOUT_MS, PLUGIN_START_TIMEOUT_MS, PLUGIN_TOOL_TIMEOUT_MS } from "../../src/shared/constants.js";
+import { AGENT_TOOL_TIMEOUT_S, NODE_REQUEST_TIMEOUT_MS, PLUGIN_FETCH_TIMEOUT_MS, PLUGIN_PACKAGES_TIMEOUT_MS, PLUGIN_START_TIMEOUT_MS, PLUGIN_TOOL_TIMEOUT_MS } from "../../src/shared/constants.js";
 import { pluginManifest } from "../contract/plugin-fixture.js";
 import { FakeClock, FakeScheduler, FakeUnixTransport } from "../node/helpers.js";
 
@@ -118,6 +118,7 @@ test("the node uploads the package and names it, and waits for a hub that starts
   expect(callTimeoutMs("session/list")).toBe(NODE_REQUEST_TIMEOUT_MS);
   expect(callTimeoutMs("plugin/install")).toBeGreaterThan(PLUGIN_FETCH_TIMEOUT_MS + PLUGIN_PACKAGES_TIMEOUT_MS + PLUGIN_START_TIMEOUT_MS);
   expect(callTimeoutMs("plugin/call_tool")).toBeGreaterThan(PLUGIN_TOOL_TIMEOUT_MS);
+  expect(callTimeoutMs("plugin/call_tool")).toBeLessThan(AGENT_TOOL_TIMEOUT_S * 1000);
   await server.stop();
 });
 

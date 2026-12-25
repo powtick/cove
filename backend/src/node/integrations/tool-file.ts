@@ -23,7 +23,7 @@ function readServers(text: string): { readonly config: JsonObject; readonly serv
     return undefined;
   }
   if (!isJsonObject(config)) return undefined;
-  const servers = config[SERVERS] ?? {};
+  const { [SERVERS]: servers = {} } = config;
   return isJsonObject(servers) ? { config, servers } : undefined;
 }
 

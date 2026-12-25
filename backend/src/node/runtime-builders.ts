@@ -250,7 +250,7 @@ export function buildLauncher(deps: {
     ...(deps.options.selfCommand === undefined ? {} : { selfCommand: deps.options.selfCommand }),
     addToolServer: async (file, server) => {
       const { homeDir, clock, platform = process.platform } = deps.options;
-      const failed = (error: unknown) => ({ state: "error", reason: errorCodeForLog(error, "write_failed") });
+      const failed = (error: unknown) => ({ state: "error", reason: errorCodeForLog(error, "io_error") });
       const done = await reconcileToolFile({ path: join(homeDir, file), server, mode: "add", clock, platform }).catch(failed);
       if (done?.reason !== undefined) deps.log.warn("agent_file_failed", { kind: "tools", state: done.state, reason: done.reason });
     },

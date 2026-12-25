@@ -13,7 +13,7 @@ import { type Outcome, ok, refuse } from "../../outcome.js";
 import { openPackage, pick, type Unpacked } from "./libraries.js";
 import type { PluginModule } from "./module.js";
 import { argumentProblem, toolResult } from "./tools.js";
-import { canWork, pluginState } from "./view.js";
+import { pluginState } from "./view.js";
 
 export type PluginOpDeps = Pick<HandlerDeps, "db" | "clock" | "newId" | "cursor" | "hub"> & { readonly module: PluginModule };
 type Reply<N extends keyof typeof PLUGIN_OPS> = Promise<Outcome<Handled<OpResult<N>>>>;
@@ -93,7 +93,7 @@ export async function pluginLibraryRemove(deps: PluginOpDeps, p: OpParams<"plugi
 
 async function uploaded(deps: PluginOpDeps, ref: string) {
   const bytes = await deps.module.upload(ref);
-  return bytes === undefined ? refuse("not_found") : openPackage(bytes, deps.hub.version);
+  return bytes.ok ? openPackage(bytes.value, deps.hub.version) : bytes;
 }
 
 export async function pluginPreview(deps: PluginOpDeps, p: OpParams<"plugin/preview">): Reply<"plugin/preview"> {
@@ -259,7 +259,7 @@ export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OP
     const tool = row.manifest.tools.find((one) => one.name === p.tool);
     if (tool === undefined) return refuse("not_found");
     const stopped = notRunning(deps, row);
-    if (stopped !== undefined || !canWork(row)) return stopped ?? refuse("plugin_not_running", { reason: "needs_settings" });
+    if (stopped !== undefined) return stopped;
     const problem = argumentProblem(tool, p.arguments);
     if (problem !== undefined) return refuse("invalid_arguments", { reason: problem });
     const result = toolResult(await deps.module.plugins.call(row.id, "tools/call", { name: tool.name, arguments: p.arguments }, PLUGIN_TOOL_TIMEOUT_MS));

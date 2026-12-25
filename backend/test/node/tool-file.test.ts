@@ -53,6 +53,7 @@ test("a server of the user's own named cove, and a file that is not JSON, stay a
     [JSON.stringify({ mcpServers: { cove: { command: "/usr/bin/other", args: ["mcp"] } } }), "conflict"],
     ["{ // mine", "corrupt"],
     ["[]", "corrupt"],
+    [JSON.stringify({ mcpServers: null }), "corrupt"],
   ] as const) {
     const { path, run } = setup(text);
     expect(await run("add")).toMatchObject({ state });

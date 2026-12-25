@@ -12,6 +12,7 @@ import { PLUGIN_PACKAGE_MAX_BYTES } from "../../../shared/constants.js";
 import type { Logger } from "../../../shared/log.js";
 import { getFile } from "../../db/repos/files.js";
 import type { AttachmentStore } from "../../files/store.js";
+import { type Outcome, ok, refuse } from "../../outcome.js";
 import { PluginFiles } from "./files.js";
 import { Libraries } from "./libraries.js";
 import type { RepositoryHttp } from "./repository.js";
@@ -32,8 +33,8 @@ export interface PluginModule {
   readonly plugins: Plugins;
   readonly libraries: Libraries;
   readonly files: PluginFiles;
-  /** An uploaded file's bytes; `undefined` when there is none, or it is too large for a package. */
-  readonly upload: (ref: string) => Promise<Uint8Array | undefined>;
+  /** An uploaded package's bytes. */
+  readonly upload: (ref: string) => Promise<Outcome<Uint8Array>>;
   readonly changed: (plugins: readonly string[]) => void;
 }
 
@@ -59,9 +60,10 @@ export function pluginModule(machine: PluginMachine, deps: PluginModuleDeps): Pl
     plugins: new Plugins({ ...deps, files, spawn: machine.spawn }),
     libraries: new Libraries({ db, clock, newId, files, hubVersion, http: machine.http }),
     upload: async (ref) => {
-      if ((await getFile(db, ref)) === undefined) return undefined;
+      if ((await getFile(db, ref)) === undefined) return refuse("not_found");
       const path = attachments.pathOf(ref);
-      return (await stat(path)).size > PLUGIN_PACKAGE_MAX_BYTES ? undefined : new Uint8Array(await readFile(path));
+      if ((await stat(path)).size > PLUGIN_PACKAGE_MAX_BYTES) return refuse("attachment_too_large", { max_bytes: PLUGIN_PACKAGE_MAX_BYTES });
+      return ok(new Uint8Array(await readFile(path)));
     },
   };
 }

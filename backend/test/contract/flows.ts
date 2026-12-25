@@ -164,6 +164,20 @@ export async function checkServiceRedaction(target: ContractTarget) {
   });
 }
 
+/** What was typed to sign in and what the plugin got for it stay in the hub. */
+export async function checkPluginRedaction(target: ContractTarget) {
+  await withPeer(target, "owner", async (call) => {
+    const { login, turn } = operationFixtures["plugin/login_answer"].params;
+    const plugin = { plugin: ids.plugin };
+    const replies = [await call(opMethod("plugin/login_answer"), { ...plugin, login, turn, values: { token: "typed-password" } })];
+    for (const op of ["plugin/list", "plugin/get", "plugin/logs", "plugin/events", "plugin/restart"] as const) replies.push(await call(opMethod(op), op === "plugin/list" ? {} : plugin));
+    for (const reply of replies) {
+      expect(reply.error).toBeUndefined();
+      expect(JSON.stringify(reply.result)).not.toMatch(/typed-password|fixture-token/);
+    }
+  });
+}
+
 export async function checkRemovedServiceChoice(target: ContractTarget) {
   await withPeer(target, "owner", async (call) => {
     readResult(await call(opMethod("provider/remove"), { provider: ids.service }), OPS["provider/remove"].result);
