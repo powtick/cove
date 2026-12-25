@@ -23,7 +23,7 @@ Background, text, and separators are one slightly cool grey scale (hue in blue-g
 |---|---|
 | `page` | The browser dev panel's canvas (in the app it's the system window background) |
 | `win` | The details area's background (conversation, title bar) |
-| `canvas` | The module pages' background (settings, devices, scheduled tasks): light grey in light mode, holding white `surface` cards, same as `win` in dark; not used on the conversation page |
+| `canvas` | The module pages' background (settings, devices, automations): light grey in light mode, holding white `surface` cards, same as `win` in dark; not used on the conversation page |
 | `side` | The sidebar's solid background (desktop, iPhone, iPad); the command background inside a permission card |
 | `surface` | The new session page's composer, cards, settings groups (solid), dialogs; the bottom area's solid background when transparency is reduced. In dark it is one step lighter than `win`, floating up on brighter surfaces |
 | `fill` / `fill2` | Hover, pressed, code block background / inline code background, your own message bubbles, secondary buttons |
@@ -45,7 +45,7 @@ The primary color is black and white.
 
 **Switches follow the system.** Mostly black, white, and grey: the system's highlight color is used only for the switch's on state, everywhere else is neutral.
 
-- Switch on: on desktop it's the system accent `systemAccent` (the Electron main process reads it with `systemPreferences.getAccentColor()` and listens for accent changes, writing them into CSS variables through the bridge; in a browser it uses CSS `AccentColor` first, falling back to system blue; macOS switches *are* the accent color). On iPhone it's the system green `systemSwitch` (SwiftUI `Toggle` default, explicit `.tint(.green)`). Switches in settings and a scheduled task's enabled switch all follow this. The desktop's dev panel can switch among several system accents (blue, purple, orange, graphite) to see the switch under each.
+- Switch on: on desktop it's the system accent `systemAccent` (the Electron main process reads it with `systemPreferences.getAccentColor()` and listens for accent changes, writing them into CSS variables through the bridge; in a browser it uses CSS `AccentColor` first, falling back to system blue; macOS switches *are* the accent color). On iPhone it's the system green `systemSwitch` (SwiftUI `Toggle` default, explicit `.tint(.green)`). Switches in settings and in a form all follow this. The desktop's dev panel can switch among several system accents (blue, purple, orange, graphite) to see the switch under each.
 - The rest is neutral: radio and checkbox check marks (question cards, forms, choices in settings, menu check marks) are `accent` with an `onAccent` dot or check (white background with black check in dark, black background with white check in light); the keyboard focus ring is neutral grey `ring`; primary buttons, the sidebar's current row (`sel`), and segmented controls are neutral. The iPhone app's AccentColor is set neutral (white in dark, black in light), so system controls' check marks and selection marks follow in black and white.
 - Option blocks (forms, choices in settings) have no border: unselected shows only a hollow circle or square in front (`text3`, stroke `stroke.selected`); selected fills the whole block with `sel` and fills the circle or square solid (`accent` with an `onAccent` dot for radio, a check for checkbox); hover and pressed are `fill`. Numbered rows in question cards work likewise (selected fills `sel`, the number square inverts, components §8).
 - System colors are used only on switches, checked by lint H12. The meanings of amber, red, and green don't change.
@@ -55,14 +55,14 @@ The primary color is black and white.
 | `systemAccent` | Desktop switch on; follows the system accent, system blue when the system gives none |
 | `systemSwitch` | iPhone switch on (iOS system green) |
 
-Status colors are only for status marks: the mark at the end of a session row (the same mark at the end of a folded domain, device, repository or worktree row), the dots of background items, and the dots in scheduled tasks and the devices module:
+Status colors are only for status marks: the mark at the end of a session row (the same mark at the end of a folded domain, device, repository or worktree row), the dots of background items, and the dots in Automations and the devices module:
 
 | Name | Meaning |
 |---|---|
 | `run` | Running: a three-quarter arc turning, as bright as body text (`text`'s value), `spin` across and `dot-ring` thick; the one status that is not a dot (outside the conversation: session rows, folded domains, devices, repositories and worktrees, worktrees in the new-session project menu, scheduled-task runs) |
 | `wait` | Needs you: a solid amber dot (the only warm color in the interface, used only on this dot; cards don't use amber, draw no side lines, borders, or fills; doesn't move) |
 | `err` | Error / failed / connection dropped: a solid red dot; red means failure only |
-| `ok` | Done-unseen (this turn finished and hasn't been seen): a solid green dot. Also success: the dot on the successful row in a scheduled task's run history (normal tasks in the list and successful backups draw no dot) |
+| `ok` | Done-unseen (this turn finished and hasn't been seen): a solid green dot. Also success: a test that passed (an automation's run and a backup that succeeded draw no dot) |
 | `text3` | Unknown state (device offline, hub unreachable) and skipped runs: a hollow ring of the dot's size; idle (seen) draws nothing |
 
 Rules:
@@ -112,9 +112,9 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 | Step | Size/line height | Where used |
 |---|---|---|
 | Auxiliary `caption` | 12/16 | Counts, small labels (device name, “Recommended”, “Optional”), a card's first row (“Question · 1 / 3”), the title bar's secondary row, code block headers' language names |
-| Secondary `small` | 13/18 | Sidebar subsections and the bottom row (“Archive N”), the right panel's top bar and file tree, menus, buttons, text inside cards (question 600, options 400), group headings (settings, scheduled tasks, 600) and descriptions, pills, text inside expanded thinking, confirmation dialogs |
-| Main `base` | 14/22 | The title bar's session name (600), the sidebar's three levels and top entries, “Worked for 41s” and tool rows, settings rows, the scheduled task list and details, the search field |
-| Title `title` | 18/24, 600 | Whole-page titles (settings group pages, the scheduled task page), the sidebar's first row module names (“Sessions”, “Scheduled Tasks”, “Settings”) |
+| Secondary `small` | 13/18 | Sidebar subsections and the bottom row (“Archive N”), the right panel's top bar and file tree, menus, buttons, text inside cards (question 600, options 400), group headings (settings, automations, 600) and descriptions, pills, text inside expanded thinking, confirmation dialogs |
+| Main `base` | 14/22 | The title bar's session name (600), the sidebar's three levels and top entries, “Worked for 41s” and tool rows, settings rows, automations and their pages, the search field |
+| Title `title` | 18/24, 600 | Whole-page titles (settings group pages, Automations), the sidebar's first row module names (“Sessions”, “Settings”) |
 | Conversation body `chat` | 15/25 | Agent replies, bubbles, mail, error cards, reader body (Markdown, see “Conversation body” below); the composer of a session and the new session page (typed text and placeholder at the same size) |
 | Monospaced `code` | 13/20 | Code blocks, diffs, commands, tool output (the terminal surface uses the terminal's own type size) |
 
@@ -128,10 +128,10 @@ On desktop, English and digits use Geist, Chinese uses the system PingFang SC, c
 | largeTitle | 34/41, 700 | The home screen's large title “Sessions” (only the home screen uses a large title) |
 | title2 | 22/28, 500 | The new-session question (“What should we do in harbor?”) and the iPad's empty detail (“Sessions”) |
 | headline | 17/22, 600 | Titles of pushed pages and sheet top bars (centered) |
-| body | 17/22 | The home screen's devices and repositories (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the scheduled task list |
+| body | 17/22 | The home screen's devices and repositories (500) and sessions (400), the composer, tool rows, settings rows and group names above cards (`text2`), the rule in an automation's row (500) |
 | Conversation body `chat` | 17/25 | Agent replies, bubbles, mail, error cards, reader body (Markdown, see “Conversation body” below) |
 | subheadline | 15/20 | The home screen's domain captions (600, `text3`) and worktrees, card questions (600) and options, secondary lists, buttons |
-| footnote | 13/18 | Times, counts, small labels, a card's first row, the scheduled task domain group headings (600), description rows |
+| footnote | 13/18 | Times, counts, small labels, a card's first row, description rows |
 | Monospaced `code` | 13/20 | Code, diffs, commands, tool output |
 
 - System controls such as menus, sheets, switches, and system lists follow system defaults, with unchanged sizes. Inline code is monospaced on both ends, the same size as the surrounding text.
@@ -214,7 +214,7 @@ One name per role, values in `radius` in `tokens.json` (CSS `--radius-*`, deskto
 - **The desktop sidebar uses a solid `side`**: the icon rail and sidebar are both solid, with a permanent `hair` vertical line between them and the details area (`win`); no system sidebar material (vibrancy). With the sidebar folded away (and in the devices module) the icon rail takes the main area's ground instead, keeping its `hair` line ([modules](modules.md) §1).
 - **The iPhone and iPad sidebar uses a solid `side`**, not the floating glass sidebar that 26 enables by default (when implementing, turn off `NavigationSplitView`'s default background and use `side`).
 - **The rest of the shell uses system materials**: toolbars, system sheets, popovers use system defaults. Desktop menus are hand-drawn, frosted glass by default ([states.md §7](states.md#7-menus)).
-- **Module page backing**: the page background of settings, devices, and scheduled tasks is `canvas`, groups and cards are `surface`: in light, white cards on light grey, in dark, on brighter surfaces. The conversation page and new session page remain `win`.
+- **Module page backing**: the page background of settings, devices, and automations is `canvas`, groups and cards are `surface`: in light, white cards on light grey, in dark, on brighter surfaces. The conversation page and new session page remain `win`.
 - **Content is solid**: messages, code, permission commands, questions, the terminal are all on predictable solid colors.
 - **The bottom area uses a system material**: messages scrolling under it show through a little. On 26 use Liquid Glass (`glassEffect`), earlier systems `.regularMaterial`; with Reduce Transparency on, switch to solid `surface`. Questions, commands, and the composer inside it are still solid text.
 - No two semi-transparent layers stack. No hand-drawn glass between the bottom area and a card.
@@ -228,7 +228,7 @@ One name per role, values in `radius` in `tokens.json` (CSS `--radius-*`, deskto
 | Name | Used for |
 |---|---|
 | `xs` | Small controls: switch knobs, the current segment of segmented controls, the × in an attachment's corner; the block lifted while reordering the session list (components §1) |
-| `raised` | Small blocks in the conversation (plan document block, error card), settings groups, device cards, scheduled task detail blocks |
+| `raised` | Small blocks in the conversation (plan document block, error card), settings groups, device cards, the blocks on an automation's page |
 | `dock` | The bottom area (composer, cards; when both are there only the focused one, the other `dock-rest`, `dock-pair` when adjacent in dark, see “Cards and forms keep only the outer frame” above), the new session page's composer, the first launch card |
 | `pop` | Menus, popovers, the slash command table |
 | `modal` | Dialogs, the sidebar covering the details |

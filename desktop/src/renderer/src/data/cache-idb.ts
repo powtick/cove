@@ -8,7 +8,7 @@ import type { Hello } from "./link";
 import { CACHED, type CachedTopic } from "./sync";
 
 /** The layout of the database; bumping it drops every cache. */
-const LAYOUT = 1;
+const LAYOUT = 2;
 const CURSORS = "cursors";
 const META = "meta";
 const STORES = [...CACHED, CURSORS, META];

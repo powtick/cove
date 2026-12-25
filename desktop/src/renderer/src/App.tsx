@@ -17,8 +17,8 @@ import { useSettings } from "./settings/store";
 import { useAppUpdateStore } from "./settings/update";
 import { Sidebar } from "./sidebar/Sidebar";
 import { WindowControls } from "./sidebar/WindowControls";
-import { useStore } from "./store";
-import { TasksPage, useTaskListIsPage } from "./tasks/TasksPage";
+import { hasSidebar, useStore } from "./store";
+import { TasksPage } from "./tasks/TasksPage";
 import { ConfirmHost } from "./ui/Confirm";
 import { IconButton } from "./ui/IconButton";
 import { Presence } from "./ui/Presence";
@@ -30,8 +30,8 @@ const showPanel = !inElectron && new URLSearchParams(location.search).get("panel
  * The window (feedback 6, modules §1): the icon rail | the sidebar, whose content follows the module |
  * the main area. Wide: the sidebar docked, or folded away so only the rail is left; medium: the rail,
  * the sidebar called over the main area; narrow (only in a browser): one page at a time, the rail
- * called over it from the button at the top left. The device module has no sidebar: its canvas starts
- * right of the rail.
+ * called over it from the button at the top left. The automations and the devices have no sidebar: their page
+ * starts right of the rail.
  */
 function MainPage() {
   const module = useStore((s) => s.module);
@@ -48,14 +48,13 @@ function Window() {
   const settingsPage = useStore((s) => s.settingsPage);
   const railOpen = useStore((s) => s.railOpen);
   const first = useStore((s) => s.first);
-  const taskList = useTaskListIsPage();
   const { setSidebar, setRailOpen } = useStore.getState();
   if (first) return <FirstLaunch />;
   const main = <MainPage />;
-  const sidebarShown = module !== "devices";
+  const sidebarShown = hasSidebar(module);
   const overlay = sidebarShown && sidebar === "overlay";
   if (tier === "narrow") {
-    const listPage = module === "sessions" ? page === "list" : module === "tasks" ? taskList : module === "settings" && settingsPage === "nav";
+    const listPage = module === "sessions" ? page === "list" : module === "settings" && settingsPage === "nav";
     return (
       <>
         {listPage ? <Sidebar variant="page" /> : main}
@@ -79,18 +78,18 @@ function Window() {
 /**
  * The top row over the rail and the sidebar: the OS's window controls (macOS traffic lights; gray
  * stand-ins in the browser preview), then the button that folds the sidebar away and brings it back
- * (⌘\); the device module has no sidebar, so no button. It stays put whatever the sidebar does; the
+ * (⌘\); a module without a sidebar has no button. It stays put whatever the sidebar does; the
  * rail and the sidebar start under it.
  */
 function ControlsRow() {
   const t = useT();
   const shown = useStore((s) => s.sidebar !== "rail");
-  const devices = useStore((s) => s.module === "devices");
+  const foldable = useStore((s) => hasSidebar(s.module));
   const toggleSidebar = useStore((s) => s.toggleSidebar);
   return (
     <div className="pointer-events-none absolute top-0 left-0 z-30 flex h-bar items-center gap-1 px-2">
       <WindowControls />
-      {!devices && (
+      {foldable && (
         <span className="pointer-events-auto">
           <IconButton icon={PanelLeft} label={t(shown ? "nav.collapse" : "nav.expand")} onClick={toggleSidebar} />
         </span>

@@ -15,4 +15,4 @@ The desktop (TypeScript, `desktop/`) and the mobile end (Swift, `apple/Sources/C
 
 - Input objects keep the `snake_case` field names of `@cove/backend/ops` and `@agent-bridge/protocol`, so both the TS and Swift tests can deserialize them directly.
 - All times are fixed ISO 8601 strings and don't depend on the current clock.
-- `tools/mock-hub/test/usecases.test.ts` schema-checks every JSON and verifies it against the reference implementation, run automatically with `bun run check`.
+- `tools/mock-hub/test/usecases.test.ts` schema-checks every JSON and verifies it against the reference implementation (`schedule-text.json` against the desktop's own functions in `desktop/test/schedule.test.ts`), run automatically with `bun run check`.

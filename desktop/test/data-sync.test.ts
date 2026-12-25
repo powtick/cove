@@ -62,7 +62,7 @@ describe("keeping a domain's lists", () => {
     const { wire, sync, data, phases } = setup();
     wire.connect();
     await wire.settle();
-    expect(lists(wire.methods).sort()).toEqual(["_cove/device/list", "_cove/domain/get", "_cove/provider/list", "_cove/session/list", "_cove/worktree/list"]);
+    expect(lists(wire.methods).sort()).toEqual(["_cove/device/list", "_cove/domain/get", "_cove/provider/list", "_cove/session/list", "_cove/task/list", "_cove/worktree/list"]);
     const d = data();
     expect(Object.keys(d.sessions).length).toBeGreaterThan(0);
     expect(d.devices[MOCK_DEFAULTS.deviceMiniId]?.name).toBeString();

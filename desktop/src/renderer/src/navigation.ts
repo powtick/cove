@@ -4,7 +4,7 @@ import type { Jump } from "./state";
 import { type Drawer, type Store, useStore } from "./store";
 
 /** A step undone in the current module. The path is discarded on a new destination or domain. */
-type Step = { drawer: Drawer } | { jump: Jump } | "settings" | "detail";
+type Step = { drawer: Drawer } | { task: string } | { jump: Jump } | "settings" | "detail";
 const ahead: Step[] = [];
 let restoring = false;
 
@@ -15,6 +15,7 @@ function hasSession(s: Store, id: string) {
 export function canGoBack(s: Store): boolean {
   if (s.first) return false;
   if (s.module === "devices") return !!s.drawer;
+  if (s.module === "tasks") return s.task !== null;
   if (s.module === "settings") return s.tier === "narrow" && s.settingsPage === "group";
   if (s.module !== "sessions") return false;
   if (s.tier === "narrow") return s.page === "detail";
@@ -42,6 +43,7 @@ export function forward(s: Store): boolean {
     if (step === "detail") useStore.setState({ page: "detail" });
     else if (step === "settings") s.setSettingsGroup(s.settingsGroup);
     else if ("drawer" in step) s.openDrawer(step.drawer);
+    else if ("task" in step) s.openTask(step.task);
     else s.jump(step.jump.to, step.jump.anchor);
   } finally {
     restoring = false;
@@ -56,6 +58,7 @@ function returned(prev: Store, next: Store): Step | undefined {
     const parent = next.drawer;
     if (!parent || (d.kind === "card" && d.page && parent.kind === "card" && parent.id === d.id && parent.role === d.role && !parent.page)) return { drawer: d };
   }
+  if (prev.module === "tasks" && prev.task !== null && next.task === null) return { task: prev.task };
   if (prev.module === "settings" && prev.tier === "narrow" && prev.settingsPage === "group" && next.settingsPage === "nav") return "settings";
   if (prev.module !== "sessions") return;
   if (prev.tier === "narrow" && prev.page === "detail" && next.page === "list" && prev.detail === next.detail) return "detail";
@@ -65,6 +68,7 @@ function returned(prev: Store, next: Store): Step | undefined {
 
 function changed(prev: Store, next: Store) {
   if (prev.module === "devices") return prev.drawer !== next.drawer;
+  if (prev.module === "tasks") return prev.task !== next.task;
   if (prev.module === "settings") return prev.settingsPage !== next.settingsPage || prev.settingsGroup !== next.settingsGroup;
   return prev.page !== next.page || prev.detail !== next.detail || prev.trail !== next.trail;
 }

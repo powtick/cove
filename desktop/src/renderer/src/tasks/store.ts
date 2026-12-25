@@ -1,102 +1,65 @@
 import { create } from "zustand";
+import { runDetached } from "../../../shared/detached";
 import { live } from "../data/live";
-import { type Actor, deleteTask, duplicateTask, loadTasks, makeT, runTask, STRINGS, saveTask, setPaused, type Task } from "../shared";
+import { useOpsState } from "../data/ops-state";
+import { keep, lookUp, peerOf, usePeers } from "../data/peers";
+import { unscoped } from "../data/view";
+import { loadTasks, type Rule, type Task } from "../shared";
 import { useStore } from "../store";
+import { timed } from "./timed";
 
-/** Who this window acts as when it changes a task (the operations record writes the same). */
-export const ME: Actor = { kind: "you", device: "MacBook Pro" };
-
-interface TasksState {
-  tasks: Task[];
-  /** The task in the detail column. */
-  selected: string | null;
-  /** Narrower than wide: the list, or the task's page. */
-  view: "list" | "task";
-  /** The form: editing a task, or a new one (`id: null`). */
-  form: { id: string | null } | null;
-  /** Per task, the start of the last run its page has shown: a failure after it lights the rail's red dot. */
-  seen: Record<string, string>;
-  select(id: string | null): void;
-  /** The task's page is on screen: its last run counts as seen. */
-  markSeen(id: string): void;
-  back(): void;
-  newTask(): void;
-  edit(id: string): void;
-  closeForm(): void;
-  save(task: Task): void;
-  setPaused(id: string, paused: boolean): void;
-  duplicate(id: string): void;
-  remove(id: string): void;
-  run(id: string): void;
+/** The one dialog that makes or changes an automation. */
+export interface Editing {
+  /** The one being changed; null: a new one. */
+  readonly id: string | null;
+  readonly domain: string;
+  /** Which part of its page was pressed: the dialog opens on it. */
+  readonly part?: "trigger" | "action";
+  /** What a new one starts from, picked among the examples. */
+  readonly example?: { readonly name: string; readonly rule: Rule; readonly prompt: string };
 }
 
-const fresh = () => {
-  const { dataset, lang, domain } = useStore.getState();
-  // Scheduled tasks come with M3; until then the App has none (the samples are for the preview).
-  const tasks = live ? [] : loadTasks(dataset, lang);
-  return { tasks, selected: (tasks.find((x) => x.domain === domain) ?? tasks[0])?.id ?? null, view: "list" as const, form: null, seen: {} };
+interface TasksState {
+  /** Every domain's, in the order they were made (modules §2). */
+  readonly tasks: readonly Task[];
+  /** The domains whose tasks are all paused. */
+  readonly held: readonly string[];
+  readonly editing: Editing | null;
+}
+
+/** The hub's tasks come from data/screens.ts; a browser tab shows the samples. */
+const fresh = (): TasksState => {
+  const { dataset, lang, snap } = useStore.getState();
+  return { tasks: live ? [] : loadTasks(dataset, lang).map((task) => timed(task, snap.now)), held: [], editing: null };
 };
 
-export const useTasks = create<TasksState>()((set, get) => ({
-  ...fresh(),
-  // A task of another domain: the window works in that domain from then on (a new task goes there).
-  select: (selected) => {
-    const domain = get().tasks.find((x) => x.id === selected)?.domain;
-    if (domain) useStore.getState().setDomain(domain);
-    set({ selected, view: selected ? "task" : "list", form: null });
-  },
-  markSeen: (id) =>
-    set((s) => {
-      const at = s.tasks.find((x) => x.id === id)?.runs[0]?.at;
-      return at && s.seen[id] !== at ? { seen: { ...s.seen, [id]: at } } : s;
-    }),
-  back: () => set((s) => (s.form ? { form: null } : { view: "list" })),
-  newTask: () => set({ form: { id: null }, view: "task" }),
-  edit: (id) => set({ form: { id }, selected: id, view: "task" }),
-  closeForm: () => set({ form: null }),
-  save: (task) => {
-    const now = useStore.getState().snap.now;
-    set((s) => ({ tasks: saveTask(s.tasks, task, ME, now), selected: task.id, form: null }));
-  },
-  setPaused: (id, paused) => set((s) => ({ tasks: setPaused(s.tasks, id, paused, ME, useStore.getState().snap.now) })),
-  duplicate: (id) => {
-    const s = get();
-    const src = s.tasks.find((x) => x.id === id);
-    if (!src) return;
-    const taken = new Set(s.tasks.map((x) => x.id));
-    let n = s.tasks.length + 1;
-    while (taken.has(`t${n}`)) n += 1;
-    const name = STRINGS[useStore.getState().lang].tasks.copyName.replace("{name}", src.name);
-    set({ tasks: duplicateTask(s.tasks, id, `t${n}`, name, ME, useStore.getState().snap.now), selected: `t${n}` });
-  },
-  // The one after it in the same domain's list takes its place (else the one before).
-  remove: (id) =>
-    set((s) => {
-      const domain = s.tasks.find((x) => x.id === id)?.domain;
-      const mine = s.tasks.filter((x) => x.domain === domain);
-      const i = mine.findIndex((x) => x.id === id);
-      const left = mine.filter((x) => x.id !== id);
-      return { tasks: deleteTask(s.tasks, id), selected: left[Math.min(i, left.length - 1)]?.id ?? null, view: "list" };
-    }),
-  // Run Now: a new session on the task's machine, or the message into its session. Skipped if the last run is still going.
-  run: (id) => {
-    const s = get();
-    const task = s.tasks.find((x) => x.id === id);
-    if (!task) return;
-    const main = useStore.getState();
-    const result = runTask(main.snap, s.tasks, task, makeT(STRINGS[main.lang]));
-    if (result.snap !== main.snap) useStore.setState({ snap: result.snap });
-    set({ tasks: result.tasks });
-  },
-}));
+export const useTasks = create<TasksState>()(fresh);
 
-// A new dataset or language reloads the sample; the same sample in another language keeps what was seen.
-useStore.subscribe((s, prev) => {
-  if (!live && (s.dataset !== prev.dataset || s.lang !== prev.lang)) useTasks.setState({ ...fresh(), seen: s.dataset === prev.dataset ? useTasks.getState().seen : {} });
-});
+if (!live) {
+  useStore.subscribe((s, prev) => {
+    if (s.dataset !== prev.dataset || s.lang !== prev.lang) useTasks.setState(fresh());
+  });
+}
 
-/** Opens a task's page from anywhere (a session's title bar, a task's message in a conversation). */
+/** Opens an automation's page from anywhere (a session's title bar, its message in a conversation, a notification). */
 export function openTask(id: string) {
-  useStore.getState().setModule("tasks");
-  useTasks.getState().select(id);
+  const task = useTasks.getState().tasks.find((x) => x.id === id);
+  // One the hub has just made, or that a notification names as the window opens, is on its way here.
+  useStore.getState().openTask(id, task?.domain ?? unscoped(id)?.hub);
+}
+
+export const showTaskList = () => useStore.getState().openTask(null);
+export const openEditor = (editing: Editing) => useTasks.setState({ editing });
+export const closeEditor = () => useTasks.setState({ editing: null });
+
+/** Opens the session of a run. One archived long ago is not in the lists: it is read by its id first. */
+export function openRun(session: string) {
+  const { snap, openSession } = useStore.getState();
+  if (!live || [...snap.sessions, ...snap.archived].some((x) => x.id === session)) return openSession(session);
+  const found = lookUp(live, session).then(() => {
+    if (!peerOf(usePeers.getState(), session)) return;
+    keep(session);
+    useOpsState.getState().expectOpen(session);
+  });
+  runDetached("task.open_run", found);
 }

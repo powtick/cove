@@ -7,6 +7,7 @@ import {
   ChangedParamsSchema,
   CONNECTION_METHODS,
   type CoveSession,
+  type CoveTask,
   type CoveWorkspace,
   type Device,
   type Domain,
@@ -63,9 +64,10 @@ export type ChangedParams =
   | { readonly topic: "devices"; readonly cursor: Cursor; readonly upserts?: readonly Device[]; readonly removes?: readonly string[] }
   | { readonly topic: "worktrees"; readonly cursor: Cursor; readonly upserts?: readonly CoveWorkspace[]; readonly removes?: readonly string[] }
   | { readonly topic: "services"; readonly cursor: Cursor; readonly upserts?: readonly Provider[]; readonly removes?: readonly string[] }
+  | { readonly topic: "tasks"; readonly cursor: Cursor; readonly upserts?: readonly CoveTask[]; readonly removes?: readonly string[] }
   | { readonly topic: "domain"; readonly cursor: Cursor; readonly value: Domain }
   | { readonly topic: "device_resources"; readonly cursor: Cursor; readonly value: Readonly<Record<string, Resources>> }
-  | { readonly topic: Exclude<Topic, "sessions" | "devices" | "worktrees" | "services" | "domain" | "device_resources">; readonly cursor: Cursor; readonly key?: string };
+  | { readonly topic: Exclude<Topic, "sessions" | "devices" | "worktrees" | "services" | "tasks" | "domain" | "device_resources">; readonly cursor: Cursor; readonly key?: string };
 export type WatchEntry = { topic: Topic; key?: string | undefined; after?: Cursor | undefined; live?: boolean | undefined };
 export type Watched = z.output<typeof WatchResultSchema>["subscriptions"][number];
 

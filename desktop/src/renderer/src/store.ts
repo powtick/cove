@@ -37,7 +37,7 @@ import { type ActionRecord, type Actions, SETTINGS_GROUPS, type SettingsGroup, t
  */
 
 export type { ActionRecord, Anchor, ConnectionScenario, Detail, Drawer, DrawerPage, Module, Reader, SettingsGroup, SidebarMode, Store, Tier, Width } from "./state";
-export { ACCENTS, SETTINGS_GROUPS, WIDTHS } from "./state";
+export { ACCENTS, hasSidebar, SETTINGS_GROUPS, WIDTHS } from "./state";
 
 type Part<T> = StateCreator<Store, [], [], T>;
 type Setter = Parameters<Part<unknown>>[0];
@@ -73,6 +73,7 @@ const chrome: Part<
     | "openSettings"
     | "setSettingsGroup"
     | "openDrawer"
+    | "openTask"
     | "setDomain"
     | "setFirst"
     | "setConnection"
@@ -107,7 +108,7 @@ const chrome: Part<
       recorder(set)({ action: "open", session: jump.from, machine: machineOf(s.snap, jump.from), face: "chat" });
       return;
     }
-    set(s.module === "settings" ? { settingsPage: "nav" } : { page: "list" });
+    set(s.module === "settings" ? { settingsPage: "nav" } : s.module === "tasks" ? { task: null } : { page: "list" });
   },
   showList: () => set({ page: "list" }),
 
@@ -123,6 +124,7 @@ const chrome: Part<
   setSettingsGroup: (settingsGroup) => set({ settingsGroup, settingsPage: "group" }),
   openDrawer: (drawer, domain) =>
     set((s) => ({ module: "devices", drawer, sidebar: s.sidebar === "overlay" ? "rail" : s.sidebar, railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
+  openTask: (task, domain) => set((s) => ({ module: "tasks", task, railOpen: false, ...(domain && s.snap.domains.some((d) => d.id === domain) ? { domain } : {}) })),
   setDomain: (domain) => {
     const s = get();
     if (domain === s.domain || !s.snap.domains.some((d) => d.id === domain)) return;
@@ -159,6 +161,7 @@ const prefs: Part<Pick<Actions, "setTheme" | "setLang" | "setMarks" | "setPopup"
       readers: s.readers,
       domain: s.domain,
       drawer: s.drawer,
+      task: s.task,
       trail: s.trail,
     });
   },

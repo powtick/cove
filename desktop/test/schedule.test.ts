@@ -1,83 +1,120 @@
 import { describe, expect, test } from "bun:test";
+import { RuleSchema } from "@cove/backend/ops";
 import type { Snapshot } from "../../design/fixtures/attention.js";
 import emptyJson from "../../design/fixtures/empty.json";
 import sampleJson from "../../design/fixtures/sample.json";
 import {
+  cancelRun,
+  describeCron,
   describeRule,
   duplicateTask,
-  lastResult,
+  folderAt,
+  localTime,
+  type NewAction,
+  nearTime,
   nextRuns,
   parseCron,
-  runMachine,
-  runNow,
+  placeText,
   runTask,
   runTime,
   saveTask,
-  setPaused,
+  shortRule,
   type Task,
-  taskFolderKey,
-  taskFolders,
-  unseenFailures,
+  targetOf,
 } from "../../design/fixtures/schedule.js";
 import tasksJson from "../../design/fixtures/tasks.json";
 import en from "../../design/strings/en.json";
 import { makeT } from "../../design/strings/format.js";
 import zh from "../../design/strings/zh.json";
+import useCases from "../../design/usecases/schedule-text.json";
 
 const NOW = "2026-12-05T10:30:00Z"; // a Saturday, 18:30 in Shanghai
 const SH = "Asia/Shanghai";
 const tasks = tasksJson.demo as Task[];
+const sample = sampleJson as Snapshot;
 const tz = makeT(zh);
 const te = makeT(en);
-const you = { kind: "you", device: "MacBook Pro" } as const;
 
-describe("schedule", () => {
-  test("a scheduled checkout follows project and worktree ids across a rename", () => {
+const byId = (id: string) => {
+  const task = tasks.find((x) => x.id === id);
+  if (!task) throw new Error(`no sample task ${id}`);
+  return task;
+};
+const newAction = (id: string): NewAction => {
+  const { action } = byId(id);
+  if (action.kind !== "new") throw new Error(`${id} opens no session`);
+  return action;
+};
+
+describe("where a task works", () => {
+  test("a checkout is kept by its project and worktree ids, so a changed branch or path does not lose it", () => {
     const snap = emptyJson as Snapshot;
     const trees = snap.worktrees.map((w) => ({ ...w, id: "tree/one" }));
-    const copy = trees.find((w) => w.project === "harbor-copy")!;
+    const copy = trees.find((w) => w.project === "harbor-copy");
+    if (!copy) throw new Error("no second harbor");
     const selected = { ...copy, branch: "feature/one", id: "tree:two", path: "~/other", main: false };
     const both = { ...snap, worktrees: [...trees, selected] };
-    const rows = taskFolders(both, "mini");
-    expect(rows.map((row) => row.label)).toEqual(["harbor", "harbor", "harbor · feature/one"]);
-    expect(new Set(rows.map((row) => row.key)).size).toBe(3);
-    const saved = rows[2]!.target;
-    expect(saved).toMatchObject({ project: "harbor-copy", worktree_id: selected.id });
+    const saved = folderAt(both, { machine: "mini", repo: "harbor", project: "harbor-copy", branch: "feature/one" });
+    expect(saved).toEqual({ machine: "mini", project: "harbor-copy", worktree_id: "tree:two" });
     const renamed = { ...both, worktrees: [...trees, { ...selected, branch: "feature/changed", path: "~/moved" }] };
-    expect(taskFolders(renamed, "mini").find((row) => row.key === taskFolderKey(saved))?.label).toBe("harbor · feature/changed");
-    const task = tasks[0]!;
-    if (task.action.kind !== "new") throw new Error("missing new-session task");
-    const action = { ...task.action, ...saved };
-    const run = (snap: Snapshot, target = action) => runTask(snap, [task], { ...task, action: target, runs: [] }, tz);
-    const started = run(renamed);
+    expect(targetOf(renamed, saved)).toMatchObject({ repo: "harbor", project: "harbor-copy", branch: "feature/changed" });
+
+    const task: Task = { ...byId("t1"), runs: [], action: { ...newAction("t1"), ...saved } };
+    const started = runTask(renamed, [task], task.id, "r1");
     const session = started.snap.sessions.at(-1);
     expect(session).toMatchObject({ project: "harbor-copy", branch: "feature/changed", task: task.id });
     expect(started.snap.worktrees).toEqual(renamed.worktrees);
-    expect(started.tasks[0]?.runs[0]).toMatchObject({ result: "running", session: session?.id });
-    const removed = run({ ...snap, worktrees: trees });
-    expect(removed.snap.sessions).toEqual([]);
-    expect(removed.tasks[0]?.runs[0]).toMatchObject({ result: "failed", reason: tz("tasks.folderMissing") });
-    const fresh = run(renamed, { ...action, worktree: "new" });
-    expect(fresh.snap.sessions.at(-1)?.project).toBe("harbor-copy");
-    expect(fresh.snap.worktrees.at(-1)?.path).toStartWith("~/.cove/worktrees/harbor-copy/");
+    expect(started.tasks[0]?.runs[0]).toMatchObject({ state: "running", session: session?.id });
+
+    // The other harbor's checkout of the same name does not stand in for it.
+    const gone = runTask({ ...snap, worktrees: trees }, [task], task.id, "r1");
+    expect(gone.snap.sessions).toEqual([]);
+    expect(gone.tasks[0]?.runs[0]).toMatchObject({ state: "failed", reason: "workspace_gone" });
   });
 
-  test("run now leaves busy or offline destinations alone, and can still send to a session", () => {
-    const snap = sampleJson as Snapshot;
-    const byId = (id: string) => tasks.find((x) => x.id === id)!;
-    const busy = byId("t2");
-    const skipped = runTask(snap, tasks, busy, tz);
-    expect(skipped.snap).toBe(snap);
-    expect(skipped.tasks.find((t) => t.id === busy.id)?.runs[0]?.result).toBe("skipped");
-    const failed = runTask(snap, tasks, byId("t4"), tz);
-    expect(failed.snap).toBe(snap);
-    expect(failed.tasks.find((t) => t.id === "t4")?.runs[0]).toMatchObject({ result: "failed", reason: tz("conn.deviceOffline") });
-    const ready = { ...busy, runs: [] };
-    const sent = runTask(snap, [ready], ready, tz);
-    expect(sent.tasks[0]?.runs[0]).toMatchObject({ result: "running", session: "s03" });
-    expect(sent.snap.sessions.find((s) => s.id === "s03")?.phase).toBe("running");
+  test("a worktree of its own starts from the project, whichever checkout was picked", () => {
+    const task: Task = { ...byId("t1"), runs: [], action: { ...newAction("t1"), own: true } };
+    const { snap } = runTask(sample, [task], task.id, "r1");
+    expect(snap.worktrees.at(-1)?.path).toStartWith("~/.cove/worktrees/harbor/");
   });
 
+  test("a line names the device and the project, and the branch of a checkout that is not the main one", () => {
+    expect(placeText(sample, newAction("t1"))).toBe("Mac mini / harbor · chore/deps");
+    expect(placeText(sample, { ...newAction("t1"), own: true })).toBe("Mac mini / harbor");
+    expect(placeText(sample, { ...newAction("t1"), project: "gone" })).toBeUndefined();
+  });
+});
+
+describe("running now", () => {
+  const run = (task: Task) => runTask(sample, [task], task.id, "r").tasks[0];
+
+  test("over the limit it queues; under it, it starts beside the others", () => {
+    const one = run(byId("t2"));
+    expect(one?.runs[0]).toMatchObject({ id: "r", state: "queued", by: "manual" });
+    expect(one?.queued).toBe(byId("t2").queued + 1);
+    const more = run({ ...byId("t2"), parallel: 2 });
+    expect(more?.runs[0]).toMatchObject({ state: "running", session: "s03" });
+  });
+
+  test("a queued run that is cancelled never ran", () => {
+    const [task] = cancelRun([byId("t2")], "t2-r3");
+    expect(task?.queued).toBe(1);
+    expect(task?.runs[0]).toMatchObject({ id: "t2-r3", state: "skipped", reason: "cancelled" });
+    // The one under way is not in the queue.
+    expect(cancelRun([byId("t2")], "t2-r1")).toEqual([byId("t2")]);
+  });
+
+  test("a device out of reach or a closed session fails it at once and changes nothing else", () => {
+    const away: Task = { ...byId("t4"), action: { ...newAction("t4"), machine: "build-02" } };
+    const offline = runTask(sample, [away], "t4", "r");
+    expect(offline.snap).toBe(sample);
+    expect(offline.tasks[0]?.runs[0]).toMatchObject({ state: "failed", reason: "host_unreachable" });
+    const closed = run({ ...byId("t2"), runs: [], action: { kind: "send", session: "gone", prompt: "", attachments: [] } });
+    expect(closed?.runs[0]).toMatchObject({ state: "failed", reason: "session_closed" });
+  });
+});
+
+describe("when a rule runs", () => {
   test("weekdays skip the weekend", () => {
     expect(nextRuns({ kind: "weekdays", time: "09:00" }, SH, NOW)).toEqual(["2026-12-07T01:00:00.000Z", "2026-12-08T01:00:00.000Z", "2026-12-09T01:00:00.000Z"]);
   });
@@ -91,13 +128,14 @@ describe("schedule", () => {
   });
 
   test("every N minutes and hours, on the clock", () => {
-    expect(nextRuns({ kind: "every", n: 15, unit: "minute" }, SH, NOW)).toEqual(["2026-12-05T10:45:00.000Z", "2026-12-05T11:00:00.000Z", "2026-12-05T11:15:00.000Z"]);
-    expect(nextRuns({ kind: "every", n: 6, unit: "hour" }, SH, NOW, 2)).toEqual(["2026-12-05T16:00:00.000Z", "2026-12-05T22:00:00.000Z"]);
+    expect(nextRuns({ kind: "every", minutes: 15 }, SH, NOW)).toEqual(["2026-12-05T10:45:00.000Z", "2026-12-05T11:00:00.000Z", "2026-12-05T11:15:00.000Z"]);
+    expect(nextRuns({ kind: "every", minutes: 360 }, SH, NOW, 2)).toEqual(["2026-12-05T16:00:00.000Z", "2026-12-05T22:00:00.000Z"]);
   });
 
-  test("once: only while it is still ahead", () => {
-    expect(nextRuns({ kind: "once", at: "2026-12-08T02:00:00Z" }, SH, NOW)).toEqual(["2026-12-08T02:00:00.000Z"]);
-    expect(nextRuns({ kind: "once", at: "2026-12-01T02:00:00Z" }, SH, NOW)).toEqual([]);
+  test("once: only while it is still ahead, in the task's zone", () => {
+    expect(nextRuns({ kind: "once", at: "2026-12-08T10:00" }, SH, NOW)).toEqual(["2026-12-08T02:00:00.000Z"]);
+    expect(nextRuns({ kind: "once", at: "2026-12-01T10:00" }, SH, NOW)).toEqual([]);
+    expect(localTime("2026-12-08T02:00:00Z", SH)).toBe("2026-12-08T10:00");
   });
 
   test("cron: ranges, steps, and either day field", () => {
@@ -113,61 +151,53 @@ describe("schedule", () => {
     expect(a).toBe("2027-03-13T14:00:00.000Z");
     expect(b).toBe("2027-03-14T13:00:00.000Z");
   });
+});
 
-  test("one sentence per rule, in both languages", () => {
-    expect(describeRule({ kind: "weekdays", time: "09:00" }, SH, tz, "zh")).toBe("每个工作日 09:00（Asia/Shanghai）");
-    expect(describeRule({ kind: "weekly", days: [0, 1, 5], time: "17:00" }, SH, tz, "zh")).toBe("每周一、五、日 17:00（Asia/Shanghai）");
-    expect(describeRule({ kind: "weekly", days: [6], time: "17:00" }, SH, te, "en")).toBe("Every Sat at 17:00 (Asia/Shanghai)");
-    expect(describeRule({ kind: "every", n: 30, unit: "minute" }, SH, tz, "zh")).toBe("每 30 分钟");
-    expect(describeRule({ kind: "cron", expr: "nope" }, SH, tz, "zh")).toBe("时间格式无效");
-    expect(runTime("2026-12-07T01:00:00Z", SH, "zh")).toBe("12月7日 周一 09:00");
-    expect(runTime("2026-12-07T01:00:00Z", SH, "en")).toBe("Mon, Dec 7, 09:00");
+describe("design/usecases/schedule-text.json", () => {
+  for (const { id, input, expected } of useCases.cases) {
+    test(id, () => {
+      const rule = RuleSchema.parse(input.rule);
+      const { timezone, local_timezone: local } = input;
+      expect({ zh: describeRule(rule, timezone, tz, local), en: describeRule(rule, timezone, te, local) }).toEqual(expected.detail);
+      expect({ zh: shortRule(rule, tz), en: shortRule(rule, te) }).toEqual(expected.compact);
+    });
+  }
+});
+
+describe("how a time reads", () => {
+  test("a run time has its weekday and date", () => {
+    expect(runTime("2026-12-07T01:00:00Z", SH, tz)).toBe("12月7日 周一 09:00");
+    expect(runTime("2026-12-07T01:00:00Z", SH, te)).toBe("Mon, Dec 7, 09:00");
   });
 
-  test("run now: skipped while the last run is still going", () => {
-    const busy = runNow(tasks, "t2", NOW);
-    expect(busy.run?.result).toBe("skipped");
-    const free = runNow(tasks, "t1", NOW, "n99");
-    expect(free.run).toEqual({ at: NOW, result: "running", session: "n99" });
-    expect(lastResult(free.tasks.find((x) => x.id === "t1")!)).toBe("running");
+  test("next to now: the day by name, then its weekday, then the date", () => {
+    const near = (iso: string) => nearTime(iso, NOW, SH, tz);
+    expect(near("2026-12-05T01:00:00Z")).toBe("今天 09:00");
+    expect(near("2026-12-05T17:00:00Z")).toBe("明天 01:00");
+    expect(near("2026-12-04T01:00:00Z")).toBe("昨天 09:00");
+    expect(near("2026-12-09T01:00:00Z")).toBe("周三 09:00");
+    expect(near("2026-12-12T01:00:00Z")).toBe("12/12 09:00");
+    expect(nearTime("2026-11-20T01:00:00Z", NOW, SH, te)).toBe("Nov 20, 09:00");
   });
 
-  test("a run goes to the task's device, or to the one its session is on", () => {
-    const snap = sampleJson as Snapshot;
-    const byId = (id: string) => tasks.find((x) => x.id === id)!;
-    expect(runMachine(snap, byId("t1"))).toBe("mini"); // a new session on its own device
-    expect(runMachine(snap, byId("t2"))).toBe("mini"); // a message to s03, which is on the Mac mini
-    expect(runMachine(snap, { ...byId("t2"), action: { kind: "send", session: "gone", prompt: "" } })).toBeUndefined();
-  });
-
-  test("duplicate: right after the original, paused, no runs", () => {
-    const next = duplicateTask(tasks, "t1", "t9", "copy", you, NOW);
-    const i = next.findIndex((x) => x.id === "t1");
-    expect(next[i + 1]).toMatchObject({ id: "t9", name: "copy", paused: true, runs: [] });
-    expect(next[i + 1]!.changed).toBeUndefined();
-  });
-
-  test("pause and save record who changed it", () => {
-    const paused = setPaused(tasks, "t1", true, you, NOW).find((x) => x.id === "t1")!;
-    expect(paused.paused).toBe(true);
-    expect(paused.changed).toEqual({ by: you, at: NOW });
-    const added = saveTask(tasks, { ...tasks[0]!, id: "t10", name: "new" }, you, NOW);
-    expect(added.at(-1)).toMatchObject({ id: "t10", runs: [], created: { by: you, at: NOW } });
+  test("an agent's own cron is put in words only when a sentence says it exactly", () => {
+    expect(describeCron("0 9 * * 1-5", SH, tz)).toBe("每个工作日 09:00（Asia/Shanghai）");
+    expect(describeCron("0 9 1 * *", SH, tz)).toBeUndefined();
+    expect(describeRule({ kind: "cron", expr: "nope" }, SH, tz)).toBe("时间格式无效");
   });
 });
 
-describe("unseen failures", () => {
-  test("a task whose last run failed counts until its page has shown that run", () => {
-    const ids = (seen: Record<string, string>) => unseenFailures(tasks, seen).map((x) => x.id);
-    expect(ids({})).toEqual(["t6", "t4"]);
-    const t6 = tasks.find((x) => x.id === "t6")!;
-    expect(ids({ t6: t6.runs[0]!.at })).toEqual(["t4"]);
-    // A later failure is news again.
-    const again = runNow(tasks, "t6", NOW).tasks.map((x) => (x.id === "t6" ? { ...x, runs: [{ ...x.runs[0]!, result: "failed" as const }, ...x.runs.slice(1)] } : x));
-    expect(unseenFailures(again, { t6: t6.runs[0]!.at }).map((x) => x.id)).toEqual(["t6", "t4"]);
+describe("the list", () => {
+  test("a copy stands after the original, paused, with nothing run", () => {
+    const next = duplicateTask(tasks, "t2", "t9");
+    const at = next.findIndex((x) => x.id === "t2");
+    expect(next[at + 1]).toMatchObject({ id: "t9", name: byId("t2").name, paused: true, runs: [], queued: 0 });
+    expect(next).toHaveLength(tasks.length + 1);
   });
 
-  test("an older failure under a later success does not count", () => {
-    expect(unseenFailures(tasks, {}).some((x) => x.id === "t1")).toBe(false);
+  test("saving keeps an automation's place; a new one goes last", () => {
+    const renamed = saveTask(tasks, { ...byId("t2"), name: "x" });
+    expect(renamed.findIndex((x) => x.name === "x")).toBe(tasks.findIndex((x) => x.id === "t2"));
+    expect(saveTask(tasks, { ...byId("t2"), id: "t9" }).at(-1)?.id).toBe("t9");
   });
 });

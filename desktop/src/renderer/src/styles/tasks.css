@@ -1,0 +1,312 @@
+/* Automations (tasks/, modules §2): the list, one automation's page, a run's bars. */
+
+.task-page {
+  --column: var(--spacing-page-list);
+
+  container: task-page / inline-size;
+}
+
+.task-page[data-record] {
+  --column: var(--spacing-page-record);
+}
+
+.task-column {
+  width: 100%;
+  max-width: var(--column);
+}
+
+/* The page's name and everything under it start on one line: the column's, in a narrow page still clear of the window
+   controls, which reach over the rail's edge. */
+.task-head,
+.task-scroll {
+  padding-inline: max(calc(var(--spacing) * 4), calc((100cqw - var(--column)) / 2)) calc(var(--spacing) * 2);
+}
+
+[data-tier="narrow"] .task-head,
+[data-tier="narrow"] .task-scroll {
+  padding-inline: calc(var(--spacing) * 2);
+}
+
+.task-scroll {
+  scrollbar-gutter: stable;
+  padding-block: var(--spacing) calc(var(--spacing) * 6);
+}
+
+/* One grid for every row of every domain, so the columns stand in line down the page. */
+.task-list {
+  display: grid;
+  grid-template-columns: fit-content(calc(var(--spacing) * 30)) minmax(0, 7fr) minmax(0, 5fr) max-content max-content;
+  row-gap: calc(var(--spacing) * 2);
+}
+
+.task-list section,
+.task-list ul,
+.task-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.task-domain {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--spacing-tight);
+  height: var(--spacing-heading);
+}
+
+.task-over {
+  grid-column: 1 / -1;
+}
+
+.task-over:not(:empty):has(> :not(:empty)) {
+  margin-bottom: var(--spacing);
+}
+
+.task-row {
+  position: relative;
+  align-items: center;
+  min-height: calc(var(--spacing) * 6);
+  padding-block: var(--spacing-tight);
+}
+
+.task-row + .task-row {
+  border-top: 1px solid var(--color-hair2);
+}
+
+.task-row:first-child {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
+}
+
+.task-row:last-child {
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+/* The whole row is one button under its words; only the bars and the actions take the pointer themselves. */
+.task-row > span {
+  position: relative;
+  pointer-events: none;
+}
+
+.task-row[data-paused] > .task-when,
+.task-row[data-paused] > .task-what {
+  --color-text: var(--color-text2);
+}
+
+/* On a filled row the faint text goes up a step, as in the session list: it stays readable. */
+.task-row:hover,
+button.run-row:hover,
+.task-part:enabled:hover {
+  --color-text3: var(--color-text2);
+}
+
+.task-when {
+  padding-inline: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+}
+
+.task-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: calc(var(--spacing) * 1.5);
+  min-width: 0;
+  padding-inline-end: calc(var(--spacing) * 3);
+}
+
+.task-came {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+  min-width: 0;
+}
+
+.task-row > .task-strip {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline-start: calc(var(--spacing) * 3);
+  pointer-events: auto;
+}
+
+.task-next {
+  min-width: calc(var(--spacing) * 14);
+  padding-inline: calc(var(--spacing) * 2.5) calc(var(--spacing) * 2);
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* What can be done at once lies over the next run's time while the row is pointed at or has the focus. */
+.task-row > .task-acts {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(var(--spacing) * 2);
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.task-row:not(:hover, :focus-within) > .task-acts {
+  opacity: 0;
+}
+
+.task-row:is(:hover, :focus-within) > .task-next {
+  opacity: 0;
+}
+
+/* Too narrow for five columns: when and what on the first line, how it went and its runs under them. */
+@container task-page (max-width: 960px) {
+  .task-row {
+    row-gap: calc(var(--spacing-tight) / 2);
+    padding-block: var(--spacing);
+  }
+
+  .task-what {
+    grid-column: 2 / -1;
+  }
+
+  .task-came {
+    grid-row: 2;
+    grid-column: 1 / span 3;
+    padding-inline-start: calc(var(--spacing) * 2);
+  }
+
+  .task-row > .task-strip,
+  .task-next {
+    grid-row: 2;
+  }
+}
+
+@container task-page (max-width: 560px) {
+  .task-when,
+  .task-what {
+    grid-column: 1 / -1;
+  }
+
+  .task-what {
+    padding-inline-start: calc(var(--spacing) * 2);
+  }
+
+  .task-came {
+    grid-row: 3;
+  }
+
+  .task-row > .task-strip,
+  .task-next {
+    grid-row: 3;
+  }
+
+  .task-row > .task-strip {
+    display: none;
+  }
+}
+
+/* A part of an automation's page: its name, what it says, the pencil under the pointer. */
+.task-part {
+  display: grid;
+  grid-template-columns: calc(var(--spacing) * 7) minmax(0, 1fr) var(--spacing-icon);
+  gap: var(--spacing);
+  align-items: start;
+  min-height: var(--spacing-option);
+}
+
+/* A run: when, what came of it, by hand or not and how long it took, › or ×. */
+.run-row {
+  display: grid;
+  grid-template-columns: calc(var(--spacing) * 14) minmax(0, 1fr) max-content var(--spacing-act);
+  column-gap: calc(var(--spacing) * 2);
+  align-items: center;
+  min-height: var(--spacing-option);
+  padding: var(--spacing-tight) calc(var(--spacing) * 2);
+}
+
+@container task-page (max-width: 560px) {
+  .run-row {
+    grid-template-columns: max-content minmax(0, 1fr) var(--spacing-act);
+  }
+
+  .run-row > :nth-child(3) {
+    display: none;
+  }
+}
+
+.run-strip {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Taller than the bars, so the pointer finds them. */
+.run-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-tight);
+  height: calc(var(--spacing-run-bar-h) + var(--spacing) * 1.5);
+  padding-block: calc(var(--spacing) * 0.75);
+  outline: none;
+}
+
+.run-bars[data-opens] {
+  cursor: pointer;
+}
+
+.run-bar {
+  position: relative;
+  flex: none;
+  width: var(--spacing-run-bar);
+  height: var(--spacing-run-bar-h);
+  overflow: hidden;
+  border-radius: calc(var(--spacing-run-bar) / 2);
+  background: var(--color-line-strong);
+}
+
+.run-bar[data-run="running"],
+.run-bar[data-on] {
+  background: var(--color-text);
+}
+
+.run-bar[data-run="failed"] {
+  background: var(--color-err);
+}
+
+.run-bar[data-run="skipped"] {
+  height: calc(var(--spacing-run-bar-h) / 3);
+}
+
+/* The next run: an outline that fills up as its time comes. */
+.run-bar[data-run="next"] {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+}
+
+.run-bar[data-run="next"]::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(100% * var(--waited, 0));
+  background: var(--color-line-strong);
+  content: "";
+}
+
+/* Over the bar it speaks of, which it is centered on. */
+.run-tip {
+  position: absolute;
+  bottom: 100%;
+  left: calc((var(--at) + 0.5) * (var(--spacing-run-bar) + var(--spacing-tight)) - var(--spacing-tight) / 2);
+  z-index: 5;
+  width: max-content;
+  max-width: calc(var(--spacing) * 36);
+  overflow-wrap: anywhere;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.example-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--spacing) * 33)), 1fr));
+  grid-auto-rows: 1fr;
+  gap: calc(var(--spacing) * 1.5);
+}
+
+/* A terminal's message is a command: it is written in the code face, as the terminal shows it. */
+.command-box textarea {
+  font-family: var(--font-mono);
+}

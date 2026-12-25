@@ -1,13 +1,13 @@
-// Validates all 6 shared cross-platform JSON use-case suites in `design/usecases/` against
+// Validates the shared cross-platform JSON use-case suites in `design/usecases/` (schedule-text.json is in
+// desktop/test/schedule.test.ts, against the wording the desktop shows) against
 // `@cove/backend/ops`, `@agent-bridge/protocol`, and pure reference evaluators.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type AttachmentParams, AttachmentParamsSchema, type SessionState, SessionStateSchema } from "@agent-bridge/protocol";
-import { type Device, DeviceSchema, type Resources, ResourcesSchema, type Rule, RuleSchema, SHARED_CONSTANTS } from "@cove/backend/ops";
+import { type Device, DeviceSchema, type Resources, ResourcesSchema, SHARED_CONSTANTS } from "@cove/backend/ops";
 
 const USECASES_DIR = resolve(import.meta.dir, "../../../design/usecases");
-const STRINGS_DIR = resolve(import.meta.dir, "../../../design/strings");
 
 function loadJson<T>(dir: string, name: string): T {
   return JSON.parse(readFileSync(resolve(dir, name), "utf8")) as T;
@@ -158,192 +158,6 @@ describe("design/usecases/session-status.json", () => {
     }
   });
 });
-
-describe("design/usecases/schedule-text.json", () => {
-  interface Case {
-    id: string;
-    input: { rule: Rule; timezone: string; local_timezone: string };
-    expected: { detail: { zh: string; en: string }; compact: { zh: string; en: string } };
-  }
-
-  interface StringsFile {
-    tasks: {
-      rule: Record<string, string>;
-      day: Record<string, string>;
-    };
-  }
-
-  const suite = loadJson<{ version: number; cases: Case[] }>(USECASES_DIR, "schedule-text.json");
-  const zh = loadJson<StringsFile>(STRINGS_DIR, "zh.json");
-  const en = loadJson<StringsFile>(STRINGS_DIR, "en.json");
-
-  function simplifyCron(expr: string): { valid: false } | { valid: true; rule?: Rule } {
-    const fields = expr.trim().split(/\s+/);
-    if (fields.length !== 5) return { valid: false };
-    const [m, h, dom, mon, dow] = fields as [string, string, string, string, string];
-    const isNum = (s: string, min: number, max: number) => /^\d+$/.test(s) && Number(s) >= min && Number(s) <= max;
-    const pad = (s: string) => s.padStart(2, "0");
-
-    // Step minutes: */N * * * *
-    const stepMin = /^\*\/(\d+)$/.exec(m);
-    if (stepMin && h === "*" && dom === "*" && mon === "*" && dow === "*") {
-      const n = Number(stepMin[1]);
-      if (n >= 1 && n <= 59) return { valid: true, rule: { kind: "every", minutes: n } };
-      return { valid: false };
-    }
-    // Step hours: 0 */N * * *
-    const stepHr = /^\*\/(\d+)$/.exec(h);
-    if (m === "0" && stepHr && dom === "*" && mon === "*" && dow === "*") {
-      const n = Number(stepHr[1]);
-      if (n >= 1 && n <= 23) return { valid: true, rule: { kind: "every", minutes: n * 60 } };
-      return { valid: false };
-    }
-    if (isNum(m, 0, 59) && isNum(h, 0, 23) && dom === "*" && mon === "*") {
-      const time = `${pad(h)}:${pad(m)}`;
-      if (dow === "*") return { valid: true, rule: { kind: "daily", time } };
-      if (dow === "1-5") return { valid: true, rule: { kind: "weekdays", time } };
-      if (/^[0-7](,[0-7])*$/.test(dow)) {
-        const days = [...new Set(dow.split(",").map((d) => Number(d) % 7))];
-        return { valid: true, rule: { kind: "weekly", days, time } };
-      }
-    }
-    // Generic 5-field validity check
-    const fieldOk = (f: string, min: number, max: number) =>
-      f.split(",").every((part) => {
-        const match = /^(\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(part);
-        if (!match) return false;
-        const lo = match[1] === "*" ? min : Number(match[2]);
-        const hi = match[1] === "*" ? max : match[3] !== undefined ? Number(match[3]) : match[4] ? max : lo;
-        const step = match[4] ? Number(match[4]) : 1;
-        return lo >= min && hi <= max && lo <= hi && step >= 1;
-      });
-    if (fieldOk(m, 0, 59) && fieldOk(h, 0, 23) && fieldOk(dom, 1, 31) && fieldOk(mon, 1, 12) && fieldOk(dow, 0, 7)) {
-      return { valid: true };
-    }
-    return { valid: false };
-  }
-
-  function formatOnceParts(at: string): { month: number; day: number; wd: number; time: string } {
-    const [datePart, timePart] = at.split("T");
-    const [y, mo, d] = (datePart ?? "").split("-").map(Number);
-    const utc = new Date(Date.UTC(y ?? 2026, (mo ?? 1) - 1, d ?? 1));
-    return { month: mo ?? 1, day: d ?? 1, wd: utc.getUTCDay(), time: timePart ?? "00:00" };
-  }
-
-  function stripTz(text: string, tz: string, lang: "zh" | "en", showTz: boolean): string {
-    if (showTz) return text;
-    if (lang === "en") return text.replace(` (${tz})`, "");
-    const token = `\uFF08${tz}\uFF09`;
-    const idx = text.indexOf(token);
-    if (idx < 0) return text;
-    const before = text.slice(0, idx);
-    const after = text.slice(idx + token.length);
-    return after.length > 0 ? `${before} ${after}` : before;
-  }
-
-  function fmt(tpl: string, vars: Record<string, string | number>): string {
-    return tpl.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
-  }
-
-  function formatRule(rule: Rule, tz: string, localTz: string): { detail: { zh: string; en: string }; compact: { zh: string; en: string } } {
-    const showTz = tz !== localTz;
-    const effective = rule.kind === "cron" ? simplifyCron(rule.expr) : { valid: true as const, rule };
-    if (!effective.valid) {
-      return {
-        detail: { zh: zh.tasks.rule.invalid!, en: en.tasks.rule.invalid! },
-        compact: { zh: zh.tasks.rule.invalid!, en: en.tasks.rule.invalid! },
-      };
-    }
-    const r = effective.rule ?? rule;
-
-    if (r.kind === "daily") {
-      return {
-        detail: {
-          zh: stripTz(fmt(zh.tasks.rule.daily!, { time: r.time, tz }), tz, "zh", showTz),
-          en: stripTz(fmt(en.tasks.rule.daily!, { time: r.time, tz }), tz, "en", showTz),
-        },
-        compact: {
-          zh: stripTz(fmt(zh.tasks.rule.daily!, { time: r.time, tz }), tz, "zh", false),
-          en: `Daily ${r.time}`,
-        },
-      };
-    }
-    if (r.kind === "weekdays") {
-      const zhFull = stripTz(fmt(zh.tasks.rule.weekdays!, { time: r.time, tz }), tz, "zh", showTz);
-      return {
-        detail: {
-          zh: zhFull,
-          en: stripTz(fmt(en.tasks.rule.weekdays!, { time: r.time, tz }), tz, "en", showTz),
-        },
-        compact: {
-          zh: zhFull.replace(/^[\u4e00-\u9fff]{2}/, "").replace(/\uFF08.*\uFF09$/, ""),
-          en: `Weekdays ${r.time}`,
-        },
-      };
-    }
-    if (r.kind === "weekly") {
-      const sorted = [...r.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-      const zhDays = sorted.map((d) => zh.tasks.day[String(d)]).join(zh.tasks.day.sep);
-      const enDays = sorted.map((d) => en.tasks.day[String(d)]).join(en.tasks.day.sep);
-      const zhFull = stripTz(fmt(zh.tasks.rule.weekly!, { days: zhDays, time: r.time, tz }), tz, "zh", showTz);
-      return {
-        detail: {
-          zh: zhFull,
-          en: stripTz(fmt(en.tasks.rule.weekly!, { days: enDays, time: r.time, tz }), tz, "en", showTz),
-        },
-        compact: {
-          zh: zhFull.slice(1).replace(/\uFF08.*\uFF09$/, ""),
-          en: `${enDays} ${r.time}`,
-        },
-      };
-    }
-    if (r.kind === "every") {
-      if (r.minutes % 60 === 0) {
-        const hrs = r.minutes / 60;
-        const zhTxt = hrs === 1 ? zh.tasks.rule.everyHour! : fmt(zh.tasks.rule.everyHours!, { n: hrs });
-        const enTxt = hrs === 1 ? en.tasks.rule.everyHour! : fmt(en.tasks.rule.everyHours!, { n: hrs });
-        return { detail: { zh: zhTxt, en: enTxt }, compact: { zh: zhTxt, en: hrs === 1 ? "Hourly" : `Every ${hrs}h` } };
-      }
-      const zhTxt = r.minutes === 1 ? zh.tasks.rule.everyMinute! : fmt(zh.tasks.rule.everyMinutes!, { n: r.minutes });
-      const enTxt = r.minutes === 1 ? en.tasks.rule.everyMinute! : fmt(en.tasks.rule.everyMinutes!, { n: r.minutes });
-      return { detail: { zh: zhTxt, en: enTxt }, compact: { zh: zhTxt, en: r.minutes === 1 ? "Every min" : `Every ${r.minutes}m` } };
-    }
-    if (r.kind === "once") {
-      const p = formatOnceParts(r.at);
-      const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      const zhWhen = `${p.month}\u6708${p.day}\u65e5 \u5468${zh.tasks.day[String(p.wd)]} ${p.time}`;
-      const enWhen = `${en.tasks.day[String(p.wd)]}, ${monthsEn[p.month - 1]} ${p.day}, ${p.time}`;
-      return {
-        detail: {
-          zh: stripTz(fmt(zh.tasks.rule.once!, { when: zhWhen, tz }), tz, "zh", showTz),
-          en: stripTz(fmt(en.tasks.rule.once!, { when: enWhen, tz }), tz, "en", showTz),
-        },
-        compact: {
-          zh: `${p.month}/${p.day} ${p.time}`,
-          en: `${monthsEn[p.month - 1]} ${p.day}, ${p.time}`,
-        },
-      };
-    }
-    return {
-      detail: {
-        zh: stripTz(fmt(zh.tasks.rule.cron!, { expr: r.expr.trim(), tz }), tz, "zh", showTz),
-        en: stripTz(fmt(en.tasks.rule.cron!, { expr: r.expr.trim(), tz }), tz, "en", showTz),
-      },
-      compact: { zh: "cron", en: "Cron" },
-    };
-  }
-
-  test("all schedule-text inputs conform to RuleSchema and match expected wording", () => {
-    expect(suite.version).toBe(1);
-    expect(suite.cases.length).toBeGreaterThanOrEqual(12);
-
-    for (const c of suite.cases) {
-      expect(RuleSchema.safeParse(c.input.rule).success, `${c.id}: valid Rule`).toBe(true);
-      expect(formatRule(c.input.rule, c.input.timezone, c.input.local_timezone), c.id).toEqual(c.expected);
-    }
-  });
-});
-
 describe("design/usecases/resources.json", () => {
   const suite = loadJson<{
     version: number;
