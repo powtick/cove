@@ -98,7 +98,7 @@ struct NewSessionView: View {
             if let failure = model.failure {
                 FailureLine(failure: failure)
             } else if let unavailable = model.unavailableReason, model.visibleComposerBlock == nil {
-                Text(reason(unavailable))
+                Text(verbatim: unavailable.sentence)
                     .font(CoveTheme.Typography.subheadline)
                     .foregroundStyle(CoveTheme.Colors.text2)
                     .padding(.horizontal, CoveTheme.Space.s1)
@@ -132,13 +132,6 @@ struct NewSessionView: View {
         }
     }
 
-    private func reason(_ unavailable: NewSessionUnavailableReason) -> String {
-        switch unavailable {
-        case .noProjects(let machine): String(localized: "No projects on \(machine) yet")
-        case .notInstalled(let machine, let agent): String(localized: "\(agent) is not installed on \(machine)")
-        }
-    }
-
     private func send() {
         promptFocused = false
         dismissSessionKeyboard()
@@ -146,6 +139,15 @@ struct NewSessionView: View {
             if let created = await model.create() {
                 onCreated(created)
             }
+        }
+    }
+}
+
+extension NewSessionUnavailableReason {
+    var sentence: String {
+        switch self {
+        case .noProjects(let machine): String(localized: "No projects on \(machine) yet")
+        case .notInstalled(let machine, let agent): String(localized: "\(agent) is not installed on \(machine)")
         }
     }
 }
@@ -238,8 +240,6 @@ struct FailureLine: View {
 
 private struct NewSessionAgentTitle: ViewModifier {
     let model: NewSessionModel
-    @Environment(\.displayScale) private var scale
-    @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .body) private var size = CoveTheme.Size.mark
 
     func body(content: Content) -> some View {
@@ -258,33 +258,8 @@ private struct NewSessionAgentTitle: ViewModifier {
                 }
             }
             if model.creatingSince == nil && !model.agents.isEmpty {
-                ToolbarTitleMenu { picker }
+                ToolbarTitleMenu { NewSessionAgentPicker(model: model) }
             }
         }
-    }
-
-    private var picker: some View {
-        let selection = Binding<String?>(
-            get: { model.agent.flatMap { $0.installed ? $0.id : nil } },
-            set: { if let id = $0 { model.chooseAgent(id) } })
-        return Picker("Agent", selection: selection) {
-            ForEach(model.agents) { agent in
-                Label {
-                    Text(agent.name)
-                } icon: {
-                    if let image = mark(agent.id) { image }
-                }
-                .tag(agent.id)
-            }
-        }
-        .pickerStyle(.inline)
-        .accessibilityIdentifier("new-agent")
-    }
-
-    private func mark(_ id: String) -> Image? {
-        let renderer = ImageRenderer(
-            content: AgentMarkView(agentID: id, size: size).environment(\.colorScheme, scheme))
-        renderer.scale = scale
-        return renderer.uiImage.map { Image(uiImage: $0).renderingMode(.original) }
     }
 }

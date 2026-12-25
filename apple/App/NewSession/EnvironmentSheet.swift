@@ -10,6 +10,8 @@ enum EnvironmentPage: Hashable {
 /// Device changes take effect immediately. A final checkout or folder choice closes the sheet.
 struct EnvironmentSheet: View {
     @Bindable var model: NewSessionModel
+    /// An automation has a switch for a new worktree each time instead (modules.md §2).
+    var offersNewWorktree = true
     let onChosen: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -52,9 +54,9 @@ struct EnvironmentSheet: View {
             .navigationDestination(for: EnvironmentPage.self) { page in
                 switch page {
                 case .project(let id):
-                    ProjectCheckoutsPage(model: model, projectID: id, onChosen: onChosen) {
-                        path.append(.newWorktree(id))
-                    }
+                    ProjectCheckoutsPage(
+                        model: model, projectID: id, onChosen: onChosen,
+                        onNewWorktree: offersNewWorktree ? { path.append(.newWorktree(id)) } : nil)
                 case .newWorktree(let id):
                     NewWorktreeFormView(model: model, projectID: id, onChosen: onChosen)
                 }
@@ -290,7 +292,7 @@ private struct ProjectCheckoutsPage: View {
     @Bindable var model: NewSessionModel
     let projectID: String
     let onChosen: () -> Void
-    let onNewWorktree: () -> Void
+    let onNewWorktree: (() -> Void)?
 
     var body: some View {
         let project = model.world?.project(projectID)
@@ -326,9 +328,11 @@ private struct ProjectCheckoutsPage: View {
                         }
                     }
                 }
-                Button(action: onNewWorktree) {
-                    Label("New Worktree…", systemImage: "plus")
-                        .foregroundStyle(CoveTheme.Colors.text)
+                if let onNewWorktree {
+                    Button(action: onNewWorktree) {
+                        Label("New Worktree…", systemImage: "plus")
+                            .foregroundStyle(CoveTheme.Colors.text)
+                    }
                 }
             } header: {
                 Text("Worktrees")

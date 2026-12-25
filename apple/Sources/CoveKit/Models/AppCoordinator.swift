@@ -39,6 +39,8 @@ public final class AppCoordinator {
     internal var liveResourceDomainIDs = Set<String>()
     public var deviceResourcesLive: Bool { !liveResourceDomainIDs.isEmpty }
     public var lastActionError: String?
+    /// What could not be done to an automation, or to all of a domain's, by its key.
+    var automationFailures: [String: SessionFailure] = [:]
     #if canImport(CryptoKit)
         @ObservationIgnored var pushRegistrations: [String: PushRegistration] = [:]
     #endif

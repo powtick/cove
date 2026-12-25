@@ -263,36 +263,3 @@ struct ConnectDomainView: View {
         PairingFailureCopy.line(for: .unreachable)
     }
 }
-
-/// Lightweight Scheduled Tasks surface reachable from Session List (expanded in I3 / M2b).
-struct TasksPlaceholderView: View {
-    @Bindable var coordinator: AppCoordinator
-
-    var body: some View {
-        List {
-            ForEach(coordinator.appStore.shownDomains, id: \.id) { domain in
-                Section(domain.record.name) {
-                    let tasks = domain.tasks.values.sorted { $0.name < $1.name }
-                    if tasks.isEmpty {
-                        Text("Nothing recorded")
-                            .font(CoveTheme.Typography.subheadline)
-                            .foregroundStyle(CoveTheme.Colors.text3)
-                    } else {
-                        ForEach(tasks, id: \.id) { task in
-                            HStack(spacing: CoveTheme.Space.s1) {
-                                Text(task.name)
-                                    .foregroundStyle(CoveTheme.Colors.text)
-                                Spacer()
-                                if task.unseenFailure {
-                                    StatusDotView(state: .error, size: CoveTheme.Size.dotSmall)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle("Scheduled Tasks")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
