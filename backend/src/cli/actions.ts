@@ -9,6 +9,8 @@ export interface ParseCliOptions {
   readonly sessionId?: string | undefined;
   readonly resolveCwd: (path?: string) => string;
   readonly generateRequestId: () => string;
+  /** This device's IANA time zone, for a task's times. */
+  readonly timezone?: () => string;
 }
 
 /** One validated operation call; `op` is already known to be callable from the CLI. */
@@ -48,6 +50,8 @@ export type CliAction =
   | { readonly kind: "close"; readonly calls: readonly CliCloseStep[]; readonly meta: CliGlobalMeta }
   /** Wait until each session's current turn ends. */
   | { readonly kind: "wait"; readonly sessions: readonly string[]; readonly any: boolean; readonly timeoutSeconds: number; readonly meta: CliGlobalMeta }
+  /** Pause or resume every scheduled task by the domain's own switch. */
+  | { readonly kind: "pause_all"; readonly paused: boolean; readonly meta: CliGlobalMeta }
   | { readonly kind: "error"; readonly message: string; readonly exitCode: 2 };
 
 export function errorAction(message: string): CliAction {
