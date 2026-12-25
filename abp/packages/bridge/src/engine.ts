@@ -1688,13 +1688,14 @@ export class BridgeEngine {
       run: null,
     };
     if (s.tl.session.native && s.form === "terminal") patch.resumable = true;
-    this.#patch(s, patch);
+    // In one step with the presence: whoever sees the session exited can tell how.
+    if (exit !== undefined && !restarting) this.#metaPatch(s, { exit }, patch);
+    else this.#patch(s, patch);
     s.facts = { ...s.facts, terminal_writable: false, agent_link: false };
     this.#syncCapabilities(s);
     s.stopAtMs = undefined;
     // An ordered rollover is not a session exit. The product can archive a failed relaunch, never its temporary gap.
     if (restarting) return this.#restartLaunch(s);
-    if (exit !== undefined) this.#metaPatch(s, { exit });
     if (reason !== undefined) this.#error("agent_exited", reason, s.id);
     if (s.restart?.phase === "waiting") {
       const done = s.restartDone;
@@ -6081,9 +6082,9 @@ export class BridgeEngine {
     done({ ok: true, value: {} });
   }
 
-  /** Changes metadata no decoder can recover: the raw record keeps it for the next epoch. */
-  #metaPatch(s: S, patch: Pick<SessionPatch, "close" | "exit">): void {
-    this.#patch(s, patch);
+  /** Changes metadata no decoder can recover, together with `rest`: the raw record keeps it for the next epoch. */
+  #metaPatch(s: S, patch: Pick<SessionPatch, "close" | "exit">, rest?: SessionPatch): void {
+    this.#patch(s, { ...rest, ...patch });
     this.#appendRaw(s, "input", { text: JSON.stringify({ kind: "meta", patch }) }, { label: "meta" });
   }
 
