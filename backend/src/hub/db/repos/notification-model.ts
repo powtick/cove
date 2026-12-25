@@ -11,6 +11,8 @@ export interface Notice extends PushLocation {
   interaction_kind?: string | undefined;
   preview?: string | undefined;
   background?: PushBody["background"];
+  /** A scheduled task's run tells this itself; `session` is the task when the run has none. */
+  task?: PushBody["task"];
 }
 
 export interface Target {

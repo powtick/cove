@@ -15,6 +15,7 @@ import {
   activeNotices,
   desktopSnapshot,
   type NoticeDelivery,
+  noticeInfo,
   noticesByKey,
   notificationSession,
   posted,
@@ -23,6 +24,7 @@ import {
   rememberOccurrences,
   retiredKeys,
   type SessionInfo,
+  taskNotices,
   turnReplies,
   writeNotices,
   writeRecipients,
@@ -31,9 +33,10 @@ import { forgetPushClient, pushRegistration, pushTargets, registerPush } from ".
 import type { ClosingReason } from "../../gateway/gateway.js";
 import type { JobOutcome } from "../../jobs/runner.js";
 import { ok, refuse } from "../../outcome.js";
+import { firstSentence, replyTurn } from "../../sessions/reply.js";
 import { pageNotices } from "./background.js";
-import { notificationKey } from "./identity.js";
-import { address, firstSentence, newestNotices, PresenceBoard, planDelivery, replyTurn } from "./policy.js";
+import { notificationIdentity, notificationKey } from "./identity.js";
+import { address, newestNotices, PresenceBoard, planDelivery } from "./policy.js";
 import { cancelSends, enqueue, jobTarget, postponeEscalations } from "./queue.js";
 import { NotifyStreams } from "./streams.js";
 
@@ -201,6 +204,51 @@ export class PushCoordinator {
     });
   }
 
+  /** A scheduled task's run that ended without a turn: a command, or a launch that failed. */
+  async taskRun(run: {
+    readonly task: string;
+    readonly run: string;
+    readonly session?: string | undefined;
+    readonly ok: boolean;
+    readonly reason?: string | undefined;
+    readonly preview?: string | undefined;
+    readonly at: string;
+  }) {
+    await this.#serial(async () => {
+      const { db, domain, clock } = this.deps;
+      const kind = run.ok ? "done" : "error";
+      const location = { domain, session: run.session ?? run.task, request: run.run, occurrence: run.at };
+      const notice: Notice = {
+        ...location,
+        ...notificationIdentity(location, kind),
+        kind,
+        revision: 1,
+        closed: false,
+        event_at: run.at,
+        preview: run.preview,
+        task: { id: run.task, ...(run.reason !== undefined && { reason: run.reason }) },
+      };
+      const told = await db.transaction(async (tx) => {
+        const info = await noticeInfo(tx, notice);
+        if (!info) return undefined;
+        const change = planDelivery(notice, undefined, [], { targets: await pushTargets(tx), info, presence: this.presence, now: clock.now().getTime() });
+        await this.#save(tx, change ? [change] : []);
+        return change && { change, info };
+      });
+      if (told) this.#publish([told.change], told.info);
+    });
+  }
+
+  /** The user looked at the task. */
+  async taskSeen(task: string): Promise<void> {
+    await this.#serial(async () => {
+      const { db, domain } = this.deps;
+      const changes = await db.transaction(async (tx) => this.#withdraw(tx, await taskNotices(tx, domain, task)));
+      const info = changes[0] && (await noticeInfo(db, changes[0].notice));
+      if (info) this.#publish(changes, info);
+    });
+  }
+
   async #withdraw(tx: SqlRunner, notes: Notice[]) {
     const targets = await recipients(
       tx,
@@ -332,7 +380,7 @@ export class PushCoordinator {
     if (!recipient) return undefined;
     const registration = await pushRegistration(tx, box, on.client);
     if (!registration || (!withdraw && (!registration.prefs[n.kind] || this.presence.viewing(n.session)))) return undefined;
-    const info = await notificationSession(tx, n.session);
+    const info = await noticeInfo(tx, n);
     if (!info) return undefined;
     const provider = this.deps.mobile;
     if (!provider) throw new ApnsUnconfigured();
@@ -346,7 +394,7 @@ export class PushCoordinator {
       lastAttempt: recipient.attempted,
       delivery: {
         message,
-        body: { title: info.title, device: info.device, agent: info.agent, interaction_kind: n.interaction_kind, background: n.background, preview: n.preview },
+        body: { title: info.title, device: info.device, agent: info.agent, interaction_kind: n.interaction_kind, background: n.background, task: n.task, preview: n.preview },
         sound: registration.prefs.sound,
       },
     };

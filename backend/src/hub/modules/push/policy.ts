@@ -1,9 +1,10 @@
 import { type EventEnvelope, type Interaction, isJsonObject, knownEvent, type PendingInput, type Turn } from "@agent-bridge/protocol";
 import { COVE_EXT } from "../../../ops/types/session.js";
-import { NOTIFY_PREVIEW_MAX_CHARS, PUSH_ESCALATE_MS } from "../../../shared/constants.js";
+import { PUSH_ESCALATE_MS } from "../../../shared/constants.js";
 import type { PushKind, PushLocation } from "../../../shared/schemas/push.js";
 import { type Notice, occurrenceReceipt, type Target } from "../../db/repos/notification-model.js";
 import type { NoticeDelivery, Recipient, SessionInfo } from "../../db/repos/notifications.js";
+import { preview, replyTurn } from "../../sessions/reply.js";
 
 export function newestNotices(notices: Notice[], retired: Set<string>): Notice[] {
   const latest = new Map<string, Notice>();
@@ -12,36 +13,6 @@ export function newestNotices(notices: Notice[], retired: Set<string>): Notice[]
     if (notice.revision >= (latest.get(notice.key)?.revision ?? 0)) latest.set(notice.key, notice);
   }
   return [...latest.values()].sort((a, b) => a.key.localeCompare(b.key));
-}
-
-export function preview(text: string | undefined): string | undefined {
-  // The wire schema bounds UTF-16 units. Do not split a surrogate pair at the boundary.
-  return (
-    text
-      ?.slice(0, NOTIFY_PREVIEW_MAX_CHARS)
-      .replace(/[\uD800-\uDBFF]$/u, "")
-      .replaceAll("\0", "�")
-      .replace(/[\uD800-\uDFFF]/gu, "�") || undefined
-  );
-}
-
-// Pin the locale so the same reply has the same preview on hubs with different system languages.
-const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
-
-export function firstSentence(text: string | undefined): string | undefined {
-  if (!text) return undefined;
-  return preview(sentences.segment(text.trim()).containing(0)?.segment.trim());
-}
-
-export function replyTurn(env: EventEnvelope): string | undefined {
-  const type = env.event.type;
-  if (type !== "item_added" && type !== "item_updated") return undefined;
-  const event = knownEvent(env.event);
-  if (event?.type !== type) return undefined;
-  const { item } = event;
-  if (!item.final || item.hidden || item.parent || item.actor.kind === "subagent") return undefined;
-  const { body } = item;
-  return body.type === "agent_message" && body.delivery !== "async" && body.phase !== "commentary" ? item.turn : undefined;
 }
 
 function isNoticeEvent(type: string): boolean {

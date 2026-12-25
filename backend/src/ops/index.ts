@@ -43,6 +43,9 @@ export {
   PRESENCE_REPORT_INTERVAL_MS,
   PUSH_ESCALATE_MS,
   READ_TURNS_DEFAULT,
+  TASK_PREVIEW_DEFAULT,
+  TASK_RECENT_RUNS,
+  TASK_RUNNING_MAX,
 } from "../shared/constants.js";
 export { DESKTOP_TARGET, DESKTOP_ZIP, releaseUrlPath } from "../shared/release-path.js";
 export { agentUnavailableReasons } from "../shared/schemas/device.js";

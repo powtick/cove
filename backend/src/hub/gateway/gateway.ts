@@ -85,7 +85,7 @@ export class Gateway {
         if (rate !== undefined) options.onResourcesRate?.(rate);
       },
     });
-    this.deps = { ...options.deps, cursor: (topic) => this.watchers.cursor(topic) };
+    this.deps = { ...options.deps, cursor: (topic, key) => this.watchers.cursor(topic, key) };
     this.publisher = new Publisher(this.deps, this.watchers, this.deps.peerEvents);
     this.#log = options.log ?? noopLogger;
     this.calls = new OpCalls(this.deps, this.#log);
@@ -197,10 +197,12 @@ export class Gateway {
     if (effects?.code_used) publishCodeUsed(this.#conns.values(), effects.code_used);
     if (effects?.sessions) this.#onSessions(effects.sessions);
     if (effects?.seen) await this.deps.push?.seen(effects.seen.session, effects.seen.through);
+    if (effects?.task_seen) await this.deps.push?.taskSeen(effects.task_seen);
     if (effects?.agent_setup !== undefined) this.deps.agentSetups.ready(effects.agent_setup);
     if (effects?.close_clients !== undefined) await this.closeClients(effects.close_clients, "credential_revoked");
     if (effects?.remove_nodes !== undefined) await this.#retireNodes(effects.remove_nodes);
     await this.publisher.effects(effects);
+    if (effects?.automations) await this.deps.schedules?.drainAll();
     if (effects?.restart_hub) this.deps.restartHub?.();
   }
 

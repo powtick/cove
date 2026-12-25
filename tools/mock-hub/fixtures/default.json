@@ -17,7 +17,7 @@
       "id": "0190a8f0-0000-7000-8000-000000000030",
       "device": "0190a8f0-0000-7000-8000-000000000021"
     },
-    "modules": ["push", "backup", "automations"],
+    "modules": ["push", "automations", "backup", "automations"],
     "server_time": "2026-12-07T02:00:00.000Z",
     "constants": {
       "resource_warn_percent": 70,
@@ -56,6 +56,12 @@
       "connection": {
         "value": {
           "attachment_max_bytes": 524288000
+        },
+        "version": 1
+      },
+      "automations": {
+        "value": {
+          "paused": false
         },
         "version": 1
       }
@@ -5069,6 +5075,7 @@
         "prompt": "Check outdated dependencies and summarize.",
         "attachments": []
       },
+      "max_running": 1,
       "created_at": "2026-12-01T02:00:00.000Z",
       "updated_at": "2026-12-05T02:00:00.000Z",
       "created_by": {
@@ -5089,9 +5096,24 @@
         "trigger": "schedule",
         "state": "ok",
         "session": "0190a8f0-0000-7000-8000-000000000291",
+        "summary": "Two dependencies are outdated.",
         "started_at": "2026-12-06T23:00:00.000Z",
         "finished_at": "2026-12-06T23:04:00.000Z"
       },
+      "recent_runs": [
+        {
+          "id": "0190a8f0-0000-7000-8000-000000000411",
+          "task": "0190a8f0-0000-7000-8000-000000000401",
+          "planned_at": "2026-12-06T23:00:00.000Z",
+          "trigger": "schedule",
+          "state": "ok",
+          "session": "0190a8f0-0000-7000-8000-000000000291",
+          "summary": "Two dependencies are outdated.",
+          "started_at": "2026-12-06T23:00:00.000Z",
+          "finished_at": "2026-12-06T23:04:00.000Z"
+        }
+      ],
+      "queued": 0,
       "unseen_failure": false,
       "version": 1
     }
@@ -5105,6 +5127,7 @@
         "trigger": "schedule",
         "state": "ok",
         "session": "0190a8f0-0000-7000-8000-000000000291",
+        "summary": "Two dependencies are outdated.",
         "started_at": "2026-12-06T23:00:00.000Z",
         "finished_at": "2026-12-06T23:04:00.000Z"
       }

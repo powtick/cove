@@ -14,6 +14,9 @@ public struct CoveTask: Codable, Hashable, Sendable {
     /// `_` are reserved for extensions.
     public var pausedReason: CoveTask.PausedReason?
     public var action: TaskAction
+    /// Runs that may go on at the same time. With 1, a run waits for the previous one. Runs over
+    /// the limit are queued, never dropped.
+    public var maxRunning: Int
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var createdAt: Timestamp
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
@@ -22,7 +25,12 @@ public struct CoveTask: Codable, Hashable, Sendable {
     public var updatedBy: CoveActor
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var nextAt: Timestamp?
+    /// The latest run that started.
     public var lastRun: TaskRun?
+    /// The latest runs, newest first, without the queued ones.
+    public var recentRuns: [TaskRun]
+    /// Runs waiting for an earlier one to finish.
+    public var queued: Int
     /// The latest failure was not looked at yet.
     public var unseenFailure: Bool
     public var version: Int
@@ -34,12 +42,15 @@ public struct CoveTask: Codable, Hashable, Sendable {
         paused: Bool,
         pausedReason: CoveTask.PausedReason? = nil,
         action: TaskAction,
+        maxRunning: Int,
         createdAt: Timestamp,
         updatedAt: Timestamp,
         createdBy: CoveActor,
         updatedBy: CoveActor,
         nextAt: Timestamp? = nil,
         lastRun: TaskRun? = nil,
+        recentRuns: [TaskRun],
+        queued: Int,
         unseenFailure: Bool,
         version: Int
     ) {
@@ -49,12 +60,15 @@ public struct CoveTask: Codable, Hashable, Sendable {
         self.paused = paused
         self.pausedReason = pausedReason
         self.action = action
+        self.maxRunning = maxRunning
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.createdBy = createdBy
         self.updatedBy = updatedBy
         self.nextAt = nextAt
         self.lastRun = lastRun
+        self.recentRuns = recentRuns
+        self.queued = queued
         self.unseenFailure = unseenFailure
         self.version = version
     }
@@ -66,12 +80,15 @@ public struct CoveTask: Codable, Hashable, Sendable {
         case paused
         case pausedReason = "paused_reason"
         case action
+        case maxRunning = "max_running"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case createdBy = "created_by"
         case updatedBy = "updated_by"
         case nextAt = "next_at"
         case lastRun = "last_run"
+        case recentRuns = "recent_runs"
+        case queued
         case unseenFailure = "unseen_failure"
         case version
     }
@@ -84,15 +101,22 @@ public struct CoveTask: Codable, Hashable, Sendable {
         self.paused = try c.decode(Bool.self, forKey: .paused)
         self.pausedReason = try c.decodeIfPresent(CoveTask.PausedReason.self, forKey: .pausedReason)
         self.action = try c.decode(TaskAction.self, forKey: .action)
+        self.maxRunning = try c.decode(Int.self, forKey: .maxRunning)
         self.createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
         self.updatedAt = try c.decode(Timestamp.self, forKey: .updatedAt)
         self.createdBy = try c.decode(CoveActor.self, forKey: .createdBy)
         self.updatedBy = try c.decode(CoveActor.self, forKey: .updatedBy)
         self.nextAt = try c.decodeIfPresent(Timestamp.self, forKey: .nextAt)
         self.lastRun = try c.decodeIfPresent(TaskRun.self, forKey: .lastRun)
+        self.recentRuns = try c.decode([TaskRun].self, forKey: .recentRuns)
+        self.queued = try c.decode(Int.self, forKey: .queued)
         self.unseenFailure = try c.decode(Bool.self, forKey: .unseenFailure)
         self.version = try c.decode(Int.self, forKey: .version)
         if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
+        if self.maxRunning < 1 { throw schemaViolation("max_running must be at least 1", at: c.codingPath + [CodingKeys.maxRunning]) }
+        if self.maxRunning > 10 { throw schemaViolation("max_running must be at most 10", at: c.codingPath + [CodingKeys.maxRunning]) }
+        if self.queued < 0 { throw schemaViolation("queued must be at least 0", at: c.codingPath + [CodingKeys.queued]) }
+        if self.queued > 9007199254740991 { throw schemaViolation("queued must be at most 9007199254740991", at: c.codingPath + [CodingKeys.queued]) }
         if self.version < 1 { throw schemaViolation("version must be at least 1", at: c.codingPath + [CodingKeys.version]) }
         if self.version > 9007199254740991 { throw schemaViolation("version must be at most 9007199254740991", at: c.codingPath + [CodingKeys.version]) }
     }
@@ -105,12 +129,15 @@ public struct CoveTask: Codable, Hashable, Sendable {
         try c.encode(self.paused, forKey: .paused)
         try c.encodeIfPresent(self.pausedReason, forKey: .pausedReason)
         try c.encode(self.action, forKey: .action)
+        try c.encode(self.maxRunning, forKey: .maxRunning)
         try c.encode(self.createdAt, forKey: .createdAt)
         try c.encode(self.updatedAt, forKey: .updatedAt)
         try c.encode(self.createdBy, forKey: .createdBy)
         try c.encode(self.updatedBy, forKey: .updatedBy)
         try c.encodeIfPresent(self.nextAt, forKey: .nextAt)
         try c.encodeIfPresent(self.lastRun, forKey: .lastRun)
+        try c.encode(self.recentRuns, forKey: .recentRuns)
+        try c.encode(self.queued, forKey: .queued)
         try c.encode(self.unseenFailure, forKey: .unseenFailure)
         try c.encode(self.version, forKey: .version)
     }

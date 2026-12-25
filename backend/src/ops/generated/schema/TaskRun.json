@@ -27,21 +27,34 @@
     },
     "state": {
       "type": "string",
-      "description": "Where the run is. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "description": "Where the run is: `queued` until an earlier one has finished, `stopped` when the user interrupted it, `skipped` when it never started. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
       "examples": [
+        "queued",
         "running",
         "ok",
         "failed",
+        "stopped",
         "skipped"
       ]
     },
     "reason": {
-      "description": "Why it failed or was skipped (`previous_running`, `host_unreachable`, `hub_offline`, …).",
+      "description": "Why it failed, stopped or was skipped: `hub_offline`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`, or the name of the error the launch met.",
       "type": "string"
     },
     "session": {
+      "description": "The session it opened or wrote to.",
       "type": "string",
       "minLength": 1
+    },
+    "summary": {
+      "description": "The first sentence of the agent's answer, a command's last line, or what went wrong.",
+      "type": "string"
+    },
+    "exit_code": {
+      "description": "What a terminal command exited with.",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
     },
     "started_at": {
       "type": "string",

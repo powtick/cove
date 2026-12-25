@@ -33,6 +33,7 @@ export async function loadDomain(deps: HandlerDeps, db: SqlRunner = deps.db): Pr
     name: settings.name.value.name,
     backup: settings.backup,
     connection: settings.connection,
+    automations: settings.automations,
     recovery_method: settings.recovery.value.method,
     backup_running: running !== undefined,
     last_backup: await latestFinished(db),
@@ -60,13 +61,16 @@ export async function domainUpdateSettings(deps: HandlerDeps, params: OpParams<"
     if (!(await deps.dirWritable(params.value.path))) return refuse("dir_unwritable", { field: "path" });
   }
   const now = deps.clock.now();
-  const version =
-    params.key === "backup"
-      ? await updateSetting(deps.db, { key: "backup", value: params.value, version: params.version }, now)
-      : await updateSetting(deps.db, { key: "connection", value: params.value, version: params.version }, now);
+  const version = await writeSetting(deps, params, now);
   const domain = await loadDomain(deps);
   if (version === undefined) return refuse("conflict", { current: jsonObject(domain) });
-  return ok({ result: { domain }, effects: { domain: true } });
+  return ok({ result: { domain }, effects: { domain: true, ...(params.key === "automations" && { automations: true }) } });
+}
+
+function writeSetting(deps: HandlerDeps, { key, value, version }: OpParams<"domain/update_settings">, now: Date): Promise<number | undefined> {
+  if (key === "backup") return updateSetting(deps.db, { key, value, version }, now);
+  if (key === "connection") return updateSetting(deps.db, { key, value, version }, now);
+  return updateSetting(deps.db, { key, value, version }, now);
 }
 
 /** Starts a backup now; the result comes on the `domain` topic when it ends. */

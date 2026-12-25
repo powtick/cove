@@ -131,27 +131,37 @@ public struct Domain: Codable, Hashable, Sendable {
     public struct Settings: Codable, Hashable, Sendable {
         public var backup: Domain.Settings.Backup
         public var connection: Domain.Settings.Connection
+        /// Absent on a hub from before scheduled tasks.
+        public var automations: Domain.Settings.Automations?
 
-        public init(backup: Domain.Settings.Backup, connection: Domain.Settings.Connection) {
+        public init(
+            backup: Domain.Settings.Backup,
+            connection: Domain.Settings.Connection,
+            automations: Domain.Settings.Automations? = nil
+        ) {
             self.backup = backup
             self.connection = connection
+            self.automations = automations
         }
 
         private enum CodingKeys: String, CodingKey {
             case backup
             case connection
+            case automations
         }
 
         public init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.backup = try c.decode(Domain.Settings.Backup.self, forKey: .backup)
             self.connection = try c.decode(Domain.Settings.Connection.self, forKey: .connection)
+            self.automations = try c.decodeIfPresent(Domain.Settings.Automations.self, forKey: .automations)
         }
 
         public func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode(self.backup, forKey: .backup)
             try c.encode(self.connection, forKey: .connection)
+            try c.encodeIfPresent(self.automations, forKey: .automations)
         }
 
         public struct Backup: Codable, Hashable, Sendable {
@@ -200,6 +210,36 @@ public struct Domain: Codable, Hashable, Sendable {
             public init(from decoder: any Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
                 self.value = try c.decode(ConnectionSettings.self, forKey: .value)
+                self.version = try c.decode(Int.self, forKey: .version)
+                if self.version < 1 { throw schemaViolation("version must be at least 1", at: c.codingPath + [CodingKeys.version]) }
+                if self.version > 9007199254740991 { throw schemaViolation("version must be at most 9007199254740991", at: c.codingPath + [CodingKeys.version]) }
+            }
+
+            public func encode(to encoder: any Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(self.value, forKey: .value)
+                try c.encode(self.version, forKey: .version)
+            }
+        }
+
+        /// Absent on a hub from before scheduled tasks.
+        public struct Automations: Codable, Hashable, Sendable {
+            public var value: AutomationsSettings
+            public var version: Int
+
+            public init(value: AutomationsSettings, version: Int) {
+                self.value = value
+                self.version = version
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case value
+                case version
+            }
+
+            public init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                self.value = try c.decode(AutomationsSettings.self, forKey: .value)
                 self.version = try c.decode(Int.self, forKey: .version)
                 if self.version < 1 { throw schemaViolation("version must be at least 1", at: c.codingPath + [CodingKeys.version]) }
                 if self.version > 9007199254740991 { throw schemaViolation("version must be at most 9007199254740991", at: c.codingPath + [CodingKeys.version]) }

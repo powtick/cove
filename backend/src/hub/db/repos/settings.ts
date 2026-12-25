@@ -2,7 +2,7 @@
 // against the `ops/` schemas when read, so a bad row fails loudly instead of reaching a client.
 import * as z from "zod";
 
-import { BackupSettingsSchema, ConnectionSettingsSchema } from "../../../ops/index.js";
+import { AutomationsSettingsSchema, BackupSettingsSchema, ConnectionSettingsSchema, SETTING_DEFAULTS } from "../../../ops/index.js";
 import type { SqlRunner } from "../../../platform/db.js";
 import type { InitialSettings } from "../../domain/settings.js";
 import { int, json, text } from "./row.js";
@@ -11,6 +11,7 @@ const VALUES = {
   name: z.object({ name: z.string() }),
   backup: BackupSettingsSchema,
   connection: ConnectionSettingsSchema,
+  automations: AutomationsSettingsSchema,
   recovery: z.object({ method: z.enum(["random", "passphrase"]) }),
 } as const;
 
@@ -32,9 +33,11 @@ export async function readSettings(db: SqlRunner): Promise<StoredSettings | unde
   const name = pick(by, "name", VALUES.name);
   const backup = pick(by, "backup", VALUES.backup);
   const connection = pick(by, "connection", VALUES.connection);
+  // A domain set up by the previous release, on a database this one had already migrated, has no such row.
+  const automations = pick(by, "automations", VALUES.automations) ?? { value: SETTING_DEFAULTS.automations, version: 1 };
   const recovery = pick(by, "recovery", VALUES.recovery);
   if (name === undefined || backup === undefined || connection === undefined || recovery === undefined) return undefined;
-  return { name, backup, connection, recovery };
+  return { name, backup, connection, automations, recovery };
 }
 
 function pick<T>(by: ReadonlyMap<string, { value: unknown; version: number }>, key: Key, schema: z.ZodType<T>): { value: T; version: number } | undefined {
@@ -45,7 +48,7 @@ function pick<T>(by: ReadonlyMap<string, { value: unknown; version: number }>, k
 /** Writes the first values (`cove hub setup`); a domain already set up keeps its own. */
 export async function insertSettings(tx: SqlRunner, initial: InitialSettings, now: Date): Promise<void> {
   const at = now.toISOString();
-  for (const key of ["name", "backup", "connection", "recovery"] as const) {
+  for (const key of ["name", "backup", "connection", "automations", "recovery"] as const) {
     await tx.query("insert into domain_settings (key, value, version, created_at, updated_at) values ($1, $2::text::jsonb, 1, $3, $3) on conflict (key) do nothing", [
       key,
       JSON.stringify(initial[key]),

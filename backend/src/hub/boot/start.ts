@@ -32,6 +32,7 @@ import { ensureRecurringJobs, jobHandlers } from "../jobs/handlers.js";
 import { JobRunner } from "../jobs/runner.js";
 import { pushJobHandlers } from "../modules/push/jobs.js";
 import { refuse } from "../outcome.js";
+import { taskJobHandlers } from "../schedules/jobs.js";
 import type { Listen } from "../server.js";
 import { serveHub } from "../server.js";
 import { prepareTrial } from "../updates/activation.js";
@@ -138,9 +139,9 @@ function makeBackups(
   });
 }
 
-function enabledJobHandlers(deps: Parameters<typeof jobHandlers>[0], backup: boolean) {
-  const { backup_daily, ...core } = jobHandlers(deps);
-  return { ...core, ...(backup && { backup_daily }) };
+function enabledJobHandlers(app: HubApp, deps: Omit<Parameters<typeof jobHandlers>[0], "uploads">, backup: boolean) {
+  const { backup_daily, ...core } = jobHandlers({ ...deps, uploads: app.uploads });
+  return { ...core, ...(backup && { backup_daily }), ...(app.push && pushJobHandlers(app.push)), ...(app.schedules && taskJobHandlers(app.schedules, deps.clock)) };
 }
 
 async function recoveredBlobs(root: string) {
@@ -275,11 +276,11 @@ export async function startHub(options: HubStartOptions, machine: HubMachine): P
     const listener = listenRunning(running, options, identity, machine, release);
     release.push(startAdvertising(listener.port, running, onError));
     const backupEnabled = config.modules.includes("backup");
-    const handlers = { ...enabledJobHandlers({ ...deps, backups, uploads: app.uploads }, backupEnabled), ...(app.push && pushJobHandlers(app.push)) };
+    const handlers = enabledJobHandlers(app, { ...deps, backups }, backupEnabled);
     const jobs = new JobRunner({ ...deps, scheduler: machine.scheduler, handlers, onError });
     worker = jobs;
     release.push(() => jobs.stop());
-    await ensureRecurringJobs({ pushEnabled: !!app.push, backupEnabled, db, clock: machine.clock, newId: machine.newId, localOffset: machine.localOffset });
+    await ensureRecurringJobs({ pushEnabled: !!app.push, tasksEnabled: !!app.schedules, backupEnabled, db, clock: machine.clock, newId: machine.newId, localOffset: machine.localOffset });
     jobs.wake();
     const ticking = machine.scheduler.scheduleEvery(() => runDetached("hub_tick", running.tick(), onError), HUB_TICK_INTERVAL_MS);
     release.push(() => ticking.cancel());

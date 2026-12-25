@@ -32,6 +32,12 @@
     "action": {
       "$ref": "TaskAction.json"
     },
+    "max_running": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "Runs that may go on at the same time. With 1, a run waits for the previous one. Runs over the limit are queued, never dropped."
+    },
     "created_at": {
       "type": "string",
       "format": "date-time",
@@ -54,7 +60,21 @@
       "description": "RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision."
     },
     "last_run": {
+      "description": "The latest run that started.",
       "$ref": "TaskRun.json"
+    },
+    "recent_runs": {
+      "type": "array",
+      "items": {
+        "$ref": "TaskRun.json"
+      },
+      "description": "The latest runs, newest first, without the queued ones."
+    },
+    "queued": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "Runs waiting for an earlier one to finish."
     },
     "unseen_failure": {
       "type": "boolean",
@@ -72,10 +92,13 @@
     "triggers",
     "paused",
     "action",
+    "max_running",
     "created_at",
     "updated_at",
     "created_by",
     "updated_by",
+    "recent_runs",
+    "queued",
     "unseen_failure",
     "version"
   ],

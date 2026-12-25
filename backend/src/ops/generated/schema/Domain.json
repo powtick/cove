@@ -70,6 +70,24 @@
             "value",
             "version"
           ]
+        },
+        "automations": {
+          "description": "Absent on a hub from before scheduled tasks.",
+          "type": "object",
+          "properties": {
+            "value": {
+              "$ref": "AutomationsSettings.json"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "value",
+            "version"
+          ]
         }
       },
       "required": [

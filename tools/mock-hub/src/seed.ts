@@ -21,6 +21,7 @@ import { loadPersistedAuth, savePersistedAuth } from "./persist.js";
 import { isoAt, TopicLog, toJson } from "./protocol.js";
 import type { MockFsEntry, MockWorkspace } from "./state.js";
 import { DEFAULT_NOTIFY_PREFS, type MockSessionRecord, type MockState, mockAgentConfig, nextId, nodeHost, sessionCapabilities } from "./state.js";
+import { runFields } from "./tasks.js";
 
 /** The mock answers the operations of every module but the IM channel. */
 export const MOCK_MODULES: readonly HubModule[] = [...DEFAULT_MODULES, "automations"];
@@ -204,6 +205,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
         },
         version: 1,
       },
+      automations: { value: { ...SETTING_DEFAULTS.automations }, version: 1 },
     },
     update: {},
     backup: {
@@ -966,6 +968,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     trigger: "schedule",
     state: "ok",
     session: a01.id,
+    summary: "Two dependencies are outdated.",
     started_at: ts(-60 * 3),
     finished_at: ts(-60 * 3 + 4),
   };
@@ -990,8 +993,9 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     updated_at: ts(-60 * 24 * 2),
     created_by: actorAlex,
     updated_by: actorAlex,
+    max_running: 1,
     next_at: ts(60 * 21),
-    last_run: task1Run,
+    ...runFields([task1Run]),
     unseen_failure: false,
     version: 1,
   };

@@ -98,6 +98,7 @@ export const ERROR_GUIDE = {
   version_changed: ["The available release changed since selection.", "Refresh cove domain get and confirm the newly advertised version."],
   invalid_rule: ["The task's schedule rule is invalid.", "Read the reason and correct the schedule or time zone."],
   once_done: ["The one-time task already ran.", "Create a new schedule or run the task explicitly when appropriate."],
+  run_started: ["The execution already started.", "Interrupt it in its session instead."],
   device_not_usable: ["The selected device cannot run this task.", "Choose an eligible node from cove device ls."],
   attachment_too_large: ["The attachment exceeds the advertised byte limit.", "Reduce or split the attachment below max_bytes."],
   offset_mismatch: ["The upload chunk starts at the wrong offset.", "Continue at the offset returned by the server."],
