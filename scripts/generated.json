@@ -30,6 +30,13 @@
       "outputs": ["backend/src/ops/generated/schema/", "backend/src/ops/generated/exit-codes.json", "apple/Sources/CoveKit/Generated/CoveOps.swift"]
     },
     {
+      "name": "plugin library for cove plugin new",
+      "sources": ["tools/plugin-library/**", "scripts/gen-plugin-library.ts"],
+      "generate": ["bun", "scripts/gen-plugin-library.ts"],
+      "check": ["bun", "scripts/gen-plugin-library.ts", "--check"],
+      "outputs": ["backend/src/cli/plugin-library.json"]
+    },
+    {
       "name": "iPhone file page renderer",
       "sources": [
         "desktop/src/renderer/src/files/page-bundle.ts",

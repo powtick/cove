@@ -1,10 +1,11 @@
 import type { GuideError } from "./cli-errors.js";
+import { PLUGIN_COMMANDS } from "./cli-plugin.js";
 import { DOMAIN_OPS } from "./domain.js";
 import { PROVIDER_OPS } from "./provider.js";
 import { PROVIDER_EXAMPLES as ex } from "./provider-examples.js";
 import { WORKTREE_LOOKUP_ERRORS, WORKTREE_OPS } from "./worktree.js";
 
-interface CommandGuide {
+export interface CommandGuide {
   readonly usage: string;
   readonly summary: string;
   readonly output: string;
@@ -439,4 +440,5 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     errors: [],
     diagnostic: "Use the installed absolute path if the shell cannot find cove.",
   },
+  ...PLUGIN_COMMANDS,
 ];

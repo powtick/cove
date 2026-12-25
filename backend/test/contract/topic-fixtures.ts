@@ -13,6 +13,8 @@ export interface TopicStep {
 export interface TopicFixture {
   readonly block: Block;
   readonly key?: string;
+  /** Parameters of the list the topic starts from. */
+  readonly list?: JsonObject;
   readonly initial: JsonObject;
   readonly steps: readonly [TopicStep, TopicStep];
   /** Client entrypoints for targets that cannot inject the node-side event used by the main case. */
@@ -116,10 +118,29 @@ export const topicFixtures: Readonly<Record<Topic, TopicFixture>> = {
   task_runs: {
     block: "B8",
     key: ids.task,
+    list: { task: ids.task },
     initial: { items: [{ id: ids.taskRun, task: ids.task }] },
     steps: [
       step("task/run", { task: ids.task, request_id: ids.request }, { upserts: [{ task: ids.task, trigger: "manual" }] }),
       step("task/run", { task: ids.task, request_id: ids.secondRequest }, { upserts: [{ task: ids.task, trigger: "manual" }] }),
+    ],
+  },
+  plugins: {
+    block: "B10",
+    initial: { items: [{ id: ids.plugin, state: "running" }] },
+    steps: [
+      step("plugin/update", { plugin: ids.plugin, version, enabled: false }, { upserts: [{ id: ids.plugin, state: "disabled" }] }),
+      step("plugin/remove", { plugin: ids.plugin }, { removes: [ids.plugin] }),
+    ],
+  },
+  plugin_events: {
+    block: "B10",
+    key: ids.plugin,
+    list: { plugin: ids.plugin },
+    initial: { items: [{ id: ids.pluginEvent }] },
+    steps: [
+      step("plugin/send_test", { plugin: ids.plugin, type: "message" }, { upserts: [{ plugin: ids.plugin, test: true }] }),
+      step("plugin/send_test", { plugin: ids.plugin, type: "message" }, { upserts: [{ plugin: ids.plugin, test: true }] }),
     ],
   },
 };

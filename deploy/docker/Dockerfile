@@ -14,6 +14,7 @@ COPY abp/packages ./abp/packages
 COPY abp/adapters ./abp/adapters
 COPY backend ./backend
 COPY deploy ./deploy
+COPY .claude/skills/cove-plugin-creator ./.claude/skills/cove-plugin-creator
 RUN bun install --production --frozen-lockfile --filter @cove/backend
 
 COPY --chmod=0644 THIRD_PARTY_NOTICES.md /app/THIRD_PARTY_NOTICES.md

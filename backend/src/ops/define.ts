@@ -45,7 +45,7 @@ export interface OpSpec<P extends z.ZodType = z.ZodType, R extends z.ZodType = z
 }
 
 /** Topics of `_cove/watch` (docs/architecture/api.md §4.2). */
-export const TOPIC_NAMES = ["sessions", "devices", "device_resources", "domain", "worktrees", "services", "tasks", "task_runs"] as const;
+export const TOPIC_NAMES = ["sessions", "devices", "device_resources", "domain", "worktrees", "services", "tasks", "task_runs", "plugins", "plugin_events"] as const;
 export type Topic = (typeof TOPIC_NAMES)[number];
 
 type Defaulted = "module" | "errors" | "scope" | "paged" | "secret_result" | "provisional";

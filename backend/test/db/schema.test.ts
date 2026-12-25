@@ -160,13 +160,14 @@ test("a trial leaves the matching legacy fingerprint for rollback, then a normal
 });
 
 test("the one-time baseline adoption preserves the domain and runs only subsequent migrations", async () => {
-  await using fixture = await openWithSchema();
+  await using fixture = await openTestDatabase();
   const { db } = fixture;
+  report(await ensureSchema(db, { files: files.slice(0, BASELINE.version), range: { min: BASELINE.version, max: BASELINE.version + 1 }, clock: fakeClock() }));
   await sample(db);
   await markLegacy(db, BASELINE.fingerprint);
   const result = report(await ensureSchema(db, { ...nextBuild(), backup }));
   expect(result.transition).toBe("adopted");
-  expect(result.applied).toEqual([SCHEMA_RANGE.max]);
+  expect(result.applied).toEqual([...migrations(files).flatMap((file) => (file.version > BASELINE.version ? [file.version] : [])), SCHEMA_RANGE.max]);
   expect((await db.query("select id, migration_probe from devices")).rows).toEqual([{ id: "d1", migration_probe: null }]);
   expect((await db.query("select to_regclass('schema_state') as old")).rows).toEqual([{ old: null }]);
   expect(report(await ensureSchema(db, options())).transition).toBeUndefined();

@@ -6,6 +6,7 @@ import type * as z from "zod";
 import { DEVICE_OPS } from "./device.js";
 import { DOMAIN_OPS } from "./domain.js";
 import { FS_OPS } from "./fs.js";
+import { PLUGIN_OPS } from "./plugin.js";
 import { PROVIDER_OPS } from "./provider.js";
 import { PUSH_OPS } from "./push.js";
 import { REQUEST_OPS } from "./request.js";
@@ -24,6 +25,7 @@ export const OPS = {
   ...DOMAIN_OPS,
   ...PROVIDER_OPS,
   ...TASK_OPS,
+  ...PLUGIN_OPS,
   ...PUSH_OPS,
 } as const;
 
@@ -72,6 +74,7 @@ export {
   type SessionLaunchProgress,
   SessionLaunchProgressSchema,
 } from "./notifications.js";
+export { isPackaged, type PackageFile, tarParts } from "./plugin-package.js";
 export { PROVIDER_EXAMPLES } from "./provider-examples.js";
 export { NotifyPrefsSchema } from "./push.js";
 export { RequestStateSchema } from "./request.js";

@@ -67,7 +67,7 @@ async function start(client: Subscriber, topic: Topic, fixture: TopicFixture): P
   if (initial !== undefined) {
     const op = ops[initial];
     if (op === undefined) throw new Error(`missing initial operation ${initial}`);
-    const reply = await client.call(opMethod(initial), fixture.key === undefined ? {} : { task: fixture.key });
+    const reply = await client.call(opMethod(initial), fixture.list ?? {});
     readResult(reply, op.result);
     expect(contains(reply.result, fixture.initial)).toBe(true);
     after = readCursor.parse(reply.result).cursor;

@@ -10,6 +10,7 @@ import { addressesOf, parseConfigFile, parseHostPort, resolveHubConfig } from ".
 import { ensureIdentity } from "../../src/hub/boot/identity.js";
 import { hubPaths } from "../../src/hub/boot/layout.js";
 import { type HubMachine, startHub } from "../../src/hub/boot/start.js";
+import { SCHEMA_RANGE } from "../../src/hub/db/migrations/load.js";
 import { runningBackup, startBackup } from "../../src/hub/db/repos/backups.js";
 import { insertSettings } from "../../src/hub/db/repos/settings.js";
 import { initialSettings } from "../../src/hub/domain/settings.js";
@@ -285,7 +286,7 @@ describe("schema migration at start-up", () => {
     await rejects(() => startHub(opts, machine(db, dumping)), /schema_failed/);
     expect((await db.query("select fingerprint from schema_state")).rows).toEqual([{ fingerprint: oldFingerprint }]);
     const newer = cleanup.use(await openSchemaDatabase());
-    await newer.db.query("insert into schema_migrations values (6, 'later', $1)", [new Date(NOW).toISOString()]);
+    await newer.db.query("insert into schema_migrations values ($2, 'later', $1)", [new Date(NOW).toISOString(), SCHEMA_RANGE.max + 1]);
     await rejects(() => startHub(opts, machine(newer.db, dumping)), /schema_too_new/);
     expect(await readdir(join(dir, "backups")).catch(() => [])).toEqual([]);
   });

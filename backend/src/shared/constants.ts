@@ -285,3 +285,57 @@ export const WINDOWS_UPDATE_PROBE_MS = 30 * SECOND_MS;
 export const HUB_UPDATE_PREPARATION_MS = 10 * MINUTE_MS;
 /** Time to hear from a trial, and then to become healthy after preparation. */
 export const HUB_UPDATE_HEALTH_MS = 30 * SECOND_MS;
+
+/** The version of `cove-plugin.json` and `cove-library.json` this Cove reads. */
+export const PLUGIN_MANIFEST_SCHEMA = 1;
+/** The plugin protocol spoken over a plugin's standard input and output. */
+export const PLUGIN_PROTOCOL_VERSION = 1;
+/** `mcp__cove__<key>__<tool>` stays under the 64 characters the strictest model interfaces take. */
+export const PLUGIN_ID_MAX_CHARS = 20;
+export const PLUGIN_TOOL_NAME_MAX_CHARS = 30;
+/** A name, a label, a one-line description in a manifest. */
+export const PLUGIN_TEXT_MAX_CHARS = 200;
+/** The most settings, event types or tools one manifest lists. */
+export const PLUGIN_FIELDS_MAX = 100;
+export const PLUGIN_ICON_MAX_BYTES = 64 * 1024;
+export const PLUGIN_EVENT_TITLE_MAX_CHARS = 200;
+export const PLUGIN_EVENT_SUMMARY_MAX_CHARS = 500;
+export const PLUGIN_EVENT_BODY_MAX_CHARS = 64 * 1024;
+export const PLUGIN_EVENTS_KEEP_MS = 30 * DAY_MS;
+/** How often the hub looks for new versions in plugin libraries. */
+export const PLUGIN_LIBRARY_CHECK_MS = DAY_MS;
+/** An uploaded folder or a repository's archive. */
+export const PLUGIN_PACKAGE_MAX_BYTES = 50 * MIB;
+/** One message of the plugin protocol. */
+export const PLUGIN_LINE_MAX_BYTES = 2 * MIB;
+/** A tool's whole result, as JSON. */
+export const PLUGIN_RESULT_MAX_BYTES = MIB;
+export const PLUGIN_LOG_LINES = 500;
+export const PLUGIN_LOG_LINE_MAX_CHARS = 2000;
+/** A plugin answers `initialize` within this, or did not start. */
+export const PLUGIN_START_TIMEOUT_MS = 30 * SECOND_MS;
+export const PLUGIN_CALL_TIMEOUT_MS = 30 * SECOND_MS;
+export const PLUGIN_TOOL_TIMEOUT_MS = MINUTE_MS;
+/** How often `cove mcp` looks whether the tools changed. */
+export const MCP_TOOLS_POLL_MS = 30 * SECOND_MS;
+/** An agent that starts waits this long for the list; a later one is announced to it. */
+export const MCP_TOOLS_WAIT_MS = 3 * SECOND_MS;
+/** How long an agent waits for a tool: longer than the hub does, so that the hub says what happened. */
+export const AGENT_TOOL_TIMEOUT_S = 90;
+/** The next step of a sign-in that waits for a person at a page or a code. */
+export const PLUGIN_LOGIN_TIMEOUT_MS = 10 * MINUTE_MS;
+export const PLUGIN_PING_INTERVAL_MS = 30 * SECOND_MS;
+/** Unanswered pings in a row before a plugin is restarted. */
+export const PLUGIN_PINGS_MISSED_MAX = 2;
+export const PLUGIN_RESTART_INITIAL_MS = SECOND_MS;
+export const PLUGIN_RESTART_MAX_MS = 5 * MINUTE_MS;
+/** Failed starts in a row before clients are told. */
+export const PLUGIN_FAILURES_SHOWN = 3;
+/** A plugin that stayed up this long starts again without a longer wait. */
+export const PLUGIN_STABLE_MS = MINUTE_MS;
+/** Between asking a plugin to end and ending it. */
+export const PLUGIN_STOP_GRACE_MS = 5 * SECOND_MS;
+/** Installing the packages of a plugin's `bun.lock`. */
+export const PLUGIN_PACKAGES_TIMEOUT_MS = 2 * MINUTE_MS;
+/** Reading a repository: each request. */
+export const PLUGIN_FETCH_TIMEOUT_MS = MINUTE_MS;

@@ -24,6 +24,34 @@ import { sessionList, sessionMarkSeen } from "../handlers/sessions.js";
 import { sessionSwitchHistory, sessionSwitchService } from "../handlers/switch-service.js";
 import { type UpdateHandlerDeps, updateRetry, updateStart } from "../handlers/updates.js";
 import { fsSearch, repoBranches, repoMove, repoRemove, requestGet, worktreeCreate, worktreeList, worktreeRemove } from "../handlers/worktrees.js";
+import type { PluginModule } from "../modules/plugins/module.js";
+import {
+  type PluginOpDeps,
+  pluginCallTool,
+  pluginConfigOptions,
+  pluginEvents,
+  pluginGet,
+  pluginIcon,
+  pluginInstall,
+  pluginLibraryAdd,
+  pluginLibraryList,
+  pluginLibraryRefresh,
+  pluginLibraryRemove,
+  pluginList,
+  pluginLoginAnswer,
+  pluginLoginCancel,
+  pluginLoginStart,
+  pluginLogs,
+  pluginPreview,
+  pluginRecent,
+  pluginRemove,
+  pluginRestart,
+  pluginSendTest,
+  pluginSignOut,
+  pluginTools,
+  pluginUpdate,
+  pluginUpgrade,
+} from "../modules/plugins/ops.js";
 import type { PushCoordinator } from "../modules/push/coordinator.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { modelCreate, modelList, modelMenu, modelRemove, modelUpdate, providerCreate, providerList, providerRemove, providerUpdate } from "../services/ops.js";
@@ -46,6 +74,8 @@ export type OpDeps = UpdateHandlerDeps &
   NodeDeps &
   SessionPorts & {
     readonly push: PushCoordinator | undefined;
+    /** Absent while the module `plugins` is off; its operations are refused before they get here. */
+    readonly plugins: PluginModule | undefined;
     readonly modules: readonly HubModule[];
     readonly secretBox: SecretBox;
     readonly randomBytes: (count: number) => Uint8Array;
@@ -109,6 +139,11 @@ function onPushClient<R>(ctx: OpContext, run: (push: PushCoordinator, client: st
   const { push } = ctx.deps;
   if (!push) return refuse("internal");
   return ctx.caller.client ? run(push, ctx.caller.client) : refuse("forbidden");
+}
+
+function onPlugins<R>(ctx: OpContext, run: (deps: PluginOpDeps) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
+  const { plugins } = ctx.deps;
+  return plugins ? run({ ...ctx.deps, module: plugins }) : Promise.resolve(refuse("internal"));
 }
 
 /** Session handlers take the actor stamped as the creator. */
@@ -199,4 +234,28 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("domain/rename", OPS["domain/rename"].params, (c, p) => domainRename(c.deps, p)),
   entry("domain/update_settings", OPS["domain/update_settings"].params, (c, p) => domainUpdateSettings(c.deps, p)),
   entry("backup/run", OPS["backup/run"].params, (c) => backupRun(c.deps)),
+  entry("plugin/list", OPS["plugin/list"].params, (c, p) => onPlugins(c, (deps) => pluginList(deps, p))),
+  entry("plugin/get", OPS["plugin/get"].params, (c, p) => onPlugins(c, (deps) => pluginGet(deps, p))),
+  entry("plugin/icon", OPS["plugin/icon"].params, (c, p) => onPlugins(c, (deps) => pluginIcon(deps, p))),
+  entry("plugin/library_list", OPS["plugin/library_list"].params, (c, p) => onPlugins(c, (deps) => pluginLibraryList(deps, p))),
+  entry("plugin/library_add", OPS["plugin/library_add"].params, (c, p) => onPlugins(c, (deps) => pluginLibraryAdd(deps, p))),
+  entry("plugin/library_refresh", OPS["plugin/library_refresh"].params, (c, p) => onPlugins(c, (deps) => pluginLibraryRefresh(deps, p))),
+  entry("plugin/library_remove", OPS["plugin/library_remove"].params, (c, p) => onPlugins(c, (deps) => pluginLibraryRemove(deps, p))),
+  entry("plugin/preview", OPS["plugin/preview"].params, (c, p) => onPlugins(c, (deps) => pluginPreview(deps, p))),
+  entry("plugin/install", OPS["plugin/install"].params, (c, p) => onPlugins(c, (deps) => pluginInstall(deps, p))),
+  entry("plugin/upgrade", OPS["plugin/upgrade"].params, (c, p) => onPlugins(c, (deps) => pluginUpgrade(deps, p))),
+  entry("plugin/update", OPS["plugin/update"].params, (c, p) => onPlugins(c, (deps) => pluginUpdate(deps, p))),
+  entry("plugin/config_options", OPS["plugin/config_options"].params, (c, p) => onPlugins(c, (deps) => pluginConfigOptions(deps, p))),
+  entry("plugin/restart", OPS["plugin/restart"].params, (c, p) => onPlugins(c, (deps) => pluginRestart(deps, p))),
+  entry("plugin/sign_out", OPS["plugin/sign_out"].params, (c, p) => onPlugins(c, (deps) => pluginSignOut(deps, p))),
+  entry("plugin/remove", OPS["plugin/remove"].params, (c, p) => onPlugins(c, (deps) => pluginRemove(deps, p))),
+  entry("plugin/login_start", OPS["plugin/login_start"].params, (c, p) => onPlugins(c, (deps) => pluginLoginStart(deps, p))),
+  entry("plugin/login_answer", OPS["plugin/login_answer"].params, (c, p) => onPlugins(c, (deps) => pluginLoginAnswer(deps, p))),
+  entry("plugin/login_cancel", OPS["plugin/login_cancel"].params, (c, p) => onPlugins(c, (deps) => pluginLoginCancel(deps, p))),
+  entry("plugin/recent", OPS["plugin/recent"].params, (c, p) => onPlugins(c, (deps) => pluginRecent(deps, p))),
+  entry("plugin/events", OPS["plugin/events"].params, (c, p) => onPlugins(c, (deps) => pluginEvents(deps, p))),
+  entry("plugin/send_test", OPS["plugin/send_test"].params, (c, p) => onPlugins(c, (deps) => pluginSendTest(deps, p))),
+  entry("plugin/tools", OPS["plugin/tools"].params, (c) => onPlugins(c, pluginTools)),
+  entry("plugin/call_tool", OPS["plugin/call_tool"].params, (c, p) => onPlugins(c, (deps) => pluginCallTool(deps, p))),
+  entry("plugin/logs", OPS["plugin/logs"].params, (c, p) => onPlugins(c, (deps) => pluginLogs(deps, p))),
 ]);

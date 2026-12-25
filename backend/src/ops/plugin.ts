@@ -1,0 +1,180 @@
+// Plugins: installing them, signing in, what they send and what agents call (docs/architecture/plugins.md).
+import { JsonObjectSchema } from "@agent-bridge/protocol";
+import * as z from "zod";
+
+import { defineOp } from "./define.js";
+import {
+  Empty,
+  Id,
+  PluginEventSchema,
+  PluginKey,
+  PluginLibrarySchema,
+  PluginManifestSchema,
+  PluginOfferSchema,
+  PluginOptionSchema,
+  PluginSchema,
+  PluginSourceSchema,
+  PluginToolEntrySchema,
+  PluginToolResultSchema,
+  page,
+  pageParams,
+  RequestId,
+  Version,
+  watchedPage,
+} from "./types/index.js";
+
+const read = { module: "plugins", callers: ["client", "cli"], milestone: "M5", audit: false } as const;
+const write = { module: "plugins", callers: ["client", "cli"], milestone: "M5", audit: true } as const;
+const app = { ...write, callers: ["client"] } as const;
+
+const Ref = Id.describe("The plugin's id or short name.");
+const PluginResult = z.object({ plugin: PluginSchema });
+const Settings = JsonObjectSchema.describe("By field key: a string (`text`, `select`), a boolean (`switch`) or a list of strings (`list`).");
+
+export const PLUGIN_OPS = {
+  "plugin/list": defineOp({
+    description: "The domain's plugins.",
+    params: z.object({ ...pageParams }),
+    result: watchedPage(PluginSchema),
+    ...read,
+    paged: true,
+    topic: "plugins",
+  }),
+  "plugin/get": defineOp({
+    description: "One plugin, its manifest and its settings.",
+    params: z.object({ plugin: Ref }),
+    result: PluginResult.extend({ manifest: PluginManifestSchema, settings: Settings }),
+    ...read,
+  }),
+  "plugin/icon": defineOp({
+    description: "A plugin's picture.",
+    params: z.object({ icon: Id }),
+    result: z.object({ png: z.string().describe("Base64.") }),
+    ...read,
+    callers: ["client"],
+  }),
+  "plugin/library_list": defineOp({
+    description: "The plugin libraries added to the domain, with the plugins each has.",
+    params: z.object({ ...pageParams }),
+    result: page(PluginLibrarySchema),
+    ...read,
+    paged: true,
+  }),
+  "plugin/library_add": defineOp({
+    description: "Adds a public repository by its address: a plugin library, or one plugin. Adding it again reads it again.",
+    params: z.object({ request_id: RequestId, url: z.string().trim().min(1) }),
+    result: z.object({ library: PluginLibrarySchema }),
+    errors: ["library_unreachable", "plugin_invalid"],
+    ...write,
+  }),
+  "plugin/library_refresh": defineOp({
+    description: "Reads a library's repository again.",
+    params: z.object({ library: Id }),
+    result: z.object({ library: PluginLibrarySchema }),
+    errors: ["library_unreachable", "plugin_invalid"],
+    ...app,
+  }),
+  "plugin/library_remove": defineOp({
+    description: "Forgets a library. Its installed plugins stay, without updates.",
+    params: z.object({ library: Id }),
+    result: Empty,
+    ...app,
+  }),
+  "plugin/preview": defineOp({
+    description: "Reads an uploaded folder: the plugins in it, before anything is installed.",
+    params: z.object({ package: z.string().min(1).describe("The uploaded `.tar.gz`: its `ref`.") }),
+    result: z.object({ package: z.string().describe("The same `ref`, to install from."), offers: z.array(PluginOfferSchema) }),
+    errors: ["plugin_invalid"],
+    ...read,
+  }),
+  "plugin/install": defineOp({
+    description: "Installs a plugin and starts it. It runs on the hub as the hub's own user.",
+    params: z.object({ request_id: RequestId, source: PluginSourceSchema, key: PluginKey.optional().describe("Its short name; by default the manifest's id. Cannot be changed later.") }),
+    result: PluginResult,
+    errors: ["name_taken", "plugin_invalid", "plugin_failed", "library_unreachable"],
+    ...write,
+  }),
+  "plugin/upgrade": defineOp({
+    description: "Installs another version of a plugin, by default its library's. If that does not start, the one before goes on.",
+    params: z.object({ request_id: RequestId, plugin: Ref, source: PluginSourceSchema.optional() }),
+    result: PluginResult,
+    errors: ["plugin_invalid", "plugin_failed", "library_unreachable"],
+    ...write,
+  }),
+  "plugin/update": defineOp({
+    description: "Changes a plugin's settings, or turns it off and on. It restarts with the new settings.",
+    params: z.object({ plugin: Ref, version: Version, settings: Settings.optional(), enabled: z.boolean().optional() }),
+    result: PluginResult,
+    errors: ["invalid_settings"],
+    ...app,
+  }),
+  "plugin/config_options": defineOp({
+    description: "The choices of one setting, asked of the plugin. Empty when it has none to offer.",
+    params: z.object({ plugin: Ref, key: z.string().min(1) }),
+    result: z.object({ options: z.array(PluginOptionSchema) }),
+    errors: ["plugin_not_running", "plugin_timeout"],
+    ...read,
+    callers: ["client"],
+  }),
+  "plugin/restart": defineOp({ description: "Stops a plugin and starts it again.", params: z.object({ plugin: Ref }), result: PluginResult, ...write }),
+  "plugin/sign_out": defineOp({ description: "Forgets a plugin's credentials.", params: z.object({ plugin: Ref }), result: PluginResult, ...app }),
+  "plugin/remove": defineOp({ description: "Removes a plugin with its credentials, settings and events.", params: z.object({ plugin: Ref }), result: Empty, ...app }),
+  "plugin/login_start": defineOp({
+    description: "Starts signing in; the steps come with the plugin (`Plugin.login`). A sign-in already under way starts over.",
+    params: z.object({ plugin: Ref }),
+    result: PluginResult,
+    errors: ["plugin_not_running"],
+    ...app,
+  }),
+  "plugin/login_answer": defineOp({
+    description: "Answers the current step of a sign-in.",
+    params: z.object({ plugin: Ref, login: Id, turn: z.int().min(1), values: z.record(z.string(), z.string()) }),
+    result: Empty,
+    errors: ["expired"],
+    ...app,
+  }),
+  "plugin/login_cancel": defineOp({ description: "Gives up a sign-in.", params: z.object({ plugin: Ref, login: Id }), result: Empty, ...app }),
+  "plugin/recent": defineOp({
+    description: "The latest events, read from the service and not kept: shown after signing in, to see that it works.",
+    params: z.object({ plugin: Ref }),
+    result: z.object({ events: z.array(PluginEventSchema) }),
+    errors: ["plugin_not_running", "plugin_timeout"],
+    ...read,
+    callers: ["client"],
+  }),
+  "plugin/events": defineOp({
+    description: "The events a plugin received, newest first.",
+    params: z.object({ plugin: Ref, type: z.string().min(1).optional(), ...pageParams }),
+    result: watchedPage(PluginEventSchema),
+    ...read,
+    paged: true,
+    topic: "plugin_events",
+  }),
+  "plugin/send_test": defineOp({
+    description: "Adds one event of a type, marked as a test.",
+    params: z.object({ plugin: Ref, type: z.string().min(1) }),
+    result: z.object({ event: PluginEventSchema }),
+    ...app,
+  }),
+  "plugin/tools": defineOp({
+    description: "The tools agents can call now. `revision` changes whenever they do.",
+    params: z.object({}),
+    result: z.object({ revision: z.string(), tools: z.array(PluginToolEntrySchema) }),
+    ...read,
+    callers: ["cli"],
+  }),
+  "plugin/call_tool": defineOp({
+    description: "Calls a plugin's tool.",
+    params: z.object({ request_id: RequestId, plugin: Ref, tool: z.string().min(1), arguments: JsonObjectSchema }),
+    result: PluginToolResultSchema,
+    errors: ["plugin_not_running", "plugin_timeout", "invalid_arguments"],
+    ...write,
+    secret_result: true,
+  }),
+  "plugin/logs": defineOp({
+    description: "What a plugin wrote since the hub started, oldest first: the last 500 lines.",
+    params: z.object({ plugin: Ref }),
+    result: z.object({ lines: z.array(z.object({ at: z.string(), text: z.string() })) }),
+    ...read,
+  }),
+} as const;

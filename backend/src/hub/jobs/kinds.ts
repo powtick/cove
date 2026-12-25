@@ -14,6 +14,8 @@ export const JOB_KINDS = {
   push_withdraw: "push_withdraw",
   push_escalate: "push_escalate",
   cleanup_notifications: "cleanup_notifications",
+  cleanup_plugin_events: "cleanup_plugin_events",
+  check_plugin_libraries: "check_plugin_libraries",
 } as const;
 
 export type JobKind = (typeof JOB_KINDS)[keyof typeof JOB_KINDS];
@@ -37,6 +39,8 @@ export const RETRY = {
   push_withdraw: PUSH_RETRY,
   push_escalate: PUSH_RETRY,
   cleanup_notifications: RECURRING,
+  cleanup_plugin_events: RECURRING,
+  check_plugin_libraries: RECURRING,
   backup_daily: RECURRING,
   cleanup_uploads: RECURRING,
   cleanup_requests: RECURRING,

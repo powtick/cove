@@ -19,6 +19,10 @@ import {
   DomainSchema,
   OPS,
   type OpResult,
+  type Plugin,
+  type PluginLibrary,
+  PluginLibrarySchema,
+  PluginSchema,
   type Posted,
   PostedSchema,
   type Provider,
@@ -29,7 +33,7 @@ import {
   type TaskRun,
   TaskRunSchema,
 } from "@cove/backend/ops";
-
+import { pluginView } from "./plugins.js";
 import { assertValid, assertValidJson } from "./protocol.js";
 import { mockModelMenu } from "./providers.js";
 import { createSeedState, MOCK_DEFAULTS, MOCK_MODULES } from "./seed.js";
@@ -56,6 +60,8 @@ export interface MockFixtureBundle {
   readonly model_menus: Record<string, OpResult<"model/menu">[]>;
   readonly tasks: CoveTask[];
   readonly task_runs: Record<string, TaskRun[]>;
+  readonly plugins: Plugin[];
+  readonly plugin_libraries: PluginLibrary[];
   readonly notifications: Posted[];
 }
 
@@ -135,6 +141,8 @@ export function buildFixtureBundle(scenario: ScenarioName = "default"): MockFixt
     model_menus: modelMenus,
     tasks,
     task_runs: taskRuns,
+    plugins: [...state.plugins.installed.values()].map((plugin) => assertValid("fixture.plugin", PluginSchema, pluginView(state, plugin))),
+    plugin_libraries: [...state.plugins.libraries.values()].map((library) => assertValid("fixture.plugin_library", PluginLibrarySchema, library)),
     notifications,
   };
 }

@@ -34,6 +34,7 @@ import { FsWatchHub } from "./handlers/fs-watch.js";
 import type { SessionReads } from "./handlers/read.js";
 import { onHubStartedUpdates, type UpdateHandlerDeps } from "./handlers/updates.js";
 import { HubHttp } from "./http/router.js";
+import { type PluginMachine, type PluginModule, pluginModule } from "./modules/plugins/module.js";
 import { PushCoordinator } from "./modules/push/coordinator.js";
 import { relevant } from "./modules/push/policy.js";
 import { PushTimeline } from "./modules/push/timeline.js";
@@ -70,6 +71,8 @@ export interface HubAppOptions {
   readonly dirWritable: (path: string) => Promise<boolean>;
   readonly contentDecoder?: ContentDecoder;
   readonly releaseKey?: string | undefined;
+  /** What the module `plugins` runs on; without it the module has nothing to run. */
+  readonly plugins?: PluginMachine | undefined;
   readonly log?: Logger;
   /** Wraps the gateway's way into the aggregator (the contract tests trace what the gateway lets through). */
   readonly wrapUpstream?: (upstream: Upstream) => Upstream;
@@ -87,6 +90,7 @@ function sessionReads(store: WatchedStore): SessionReads {
 
 export class HubApp {
   readonly push: PushCoordinator | undefined;
+  readonly plugins: PluginModule | undefined;
   readonly pushTimeline: PushTimeline;
   readonly gateway: Gateway;
   readonly aggregator: Aggregator;
@@ -142,6 +146,7 @@ export class HubApp {
     const modules = options.modules ?? DEFAULT_MODULES;
     const wake = options.wakeJobs ?? (() => undefined);
     this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile }) : undefined;
+    this.plugins = this.#makePlugins(options, modules);
     const peerEvents = new PeerEvents(options.epoch);
     const store = this.#watchStore(db, peerEvents);
     this.pushTimeline = new PushTimeline(db, store, this.push, (session) => this.#log.error("push_timeline_failed", { session }), options.hub.id);
@@ -154,6 +159,7 @@ export class HubApp {
       deps: {
         modules,
         push: this.push,
+        plugins: this.plugins,
         ...options.update,
         dispatchToNode: (device, frame) => this.registry.get(device)?.send(frame),
         db,
@@ -186,6 +192,16 @@ export class HubApp {
       retireNodes: (devices) => retireNodes(this.#retirement, devices),
     });
     this.http = this.#makeHttp(options);
+  }
+
+  #makePlugins(options: HubAppOptions, modules: readonly HubModule[]): PluginModule | undefined {
+    if (!modules.includes("plugins") || options.plugins === undefined) return undefined;
+    const { db, clock, scheduler, newId, attachmentStore: attachments, hub } = options;
+    return pluginModule(options.plugins, {
+      ...{ db, clock, scheduler, newId, attachments, hubVersion: hub.version, secretBox: this.#secretBox, log: this.#log },
+      changed: (ids) => runDetached("plugins_changed", this.gateway.publisher.plugins(ids), (task) => this.#log.error(task, {})),
+      received: (event) => this.gateway.publisher.pluginEvent(event),
+    });
   }
 
   #makeHttp(options: HubAppOptions): HubHttp {
@@ -252,6 +268,7 @@ export class HubApp {
         publisher: this.gateway.publisher,
         launches: this.launches,
         secretBox: this.#secretBox,
+        offersTools: () => this.plugins?.plugins.hasTools() ?? Promise.resolve(false),
         callCli: (principal, op, params, isOpen, requestId) => this.gateway.callCli(principal, op, params, isOpen, requestId),
         applyEffects: (effects) => this.gateway.applyEffects(effects),
         updateDeps: this.gateway.deps,
@@ -303,6 +320,7 @@ export class HubApp {
   async close(): Promise<void> {
     this.#pruning?.cancel();
     this.#switchCoordinator.close();
+    await this.plugins?.plugins.stop();
     await this.fsDownloads.close().catch(() => this.#log.error("fs_download_close", {}));
     await this.#fileCleanup;
     await this.gateway.closeAll("hub_restarting");

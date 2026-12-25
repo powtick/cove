@@ -1,0 +1,86 @@
+// An example that needs no service: it ticks once a minute and keeps a few notes in memory.
+// It uses every part of a plugin once; delete what yours does not need.
+import { type Context, type CoveEvent, emit, loginExpired, run } from "./cove.ts";
+
+const MINUTE = 60_000;
+let context: Context;
+const notes: { id: string; text: string; at: string }[] = [];
+
+/** The event of one minute. Its number is its id and its cursor, so nothing is missing or double after a restart. */
+export function tick(minute: number): CoveEvent {
+  const at = new Date(minute * MINUTE).toISOString();
+  return { id: `tick-${minute}`, cursor: String(minute), at, type: "tick", source: { id: "clock", name: "Clock" }, title: `It is ${at.slice(11, 16)} UTC` };
+}
+
+/** The minutes after `cursor` up to now; none the first time. */
+export function due(cursor: string | null, now: number): number[] {
+  const current = Math.floor(now / MINUTE);
+  const last = cursor === null ? current : Number(cursor);
+  return Array.from({ length: Math.max(0, current - last) }, (_, i) => last + i + 1);
+}
+
+/** A key that starts with `demo-short` stops working after five minutes, to try signing in again. */
+function expireLater(): void {
+  if (context.secrets.key?.startsWith("demo-short")) setTimeout(loginExpired, 5 * MINUTE);
+}
+
+if (import.meta.main) {
+  let form: Record<string, string> = {};
+  await run({
+    start: (given) => {
+      context = given;
+      if (given.account) expireLater();
+    },
+    listen: (cursor) => {
+      let last = cursor ?? String(Math.floor(Date.now() / MINUTE));
+      let busy = false;
+      const catchUp = async () => {
+        if (busy || context.settings.ticks === false) return;
+        busy = true;
+        try {
+          for (const minute of due(last, Date.now())) {
+            await emit(tick(minute));
+            last = String(minute);
+          }
+        } catch (error) {
+          console.error(error);
+        } finally {
+          busy = false;
+        }
+      };
+      setInterval(catchUp, 1000);
+    },
+    recent: () => [tick(Math.floor(Date.now() / MINUTE))],
+    login: {
+      start: () => ({
+        kind: "form",
+        fields: [
+          { key: "name", label: "Name", required: true },
+          { key: "key", label: "Key (starts with demo-)", type: "password", required: true },
+        ],
+      }),
+      next: (values) => {
+        if (values.code !== undefined) {
+          if (values.code !== "1234") throw new Error("That is not the code. It is 1234.");
+          return { kind: "done", account: { id: form.name ?? "", name: form.name ?? "" }, secrets: { key: form.key ?? "" } };
+        }
+        if (!values.key?.startsWith("demo-")) throw new Error("The key starts with demo-.");
+        form = values;
+        return { kind: "page", url: "https://example.com/", paste: "Code (type 1234)" };
+      },
+    },
+    options: () => [
+      { value: "work", label: "Work" },
+      { value: "home", label: "Home" },
+    ],
+    tools: {
+      list: () => (notes.length === 0 ? "There are no notes yet." : notes.map((note) => `- ${note.text}`).join("\n")),
+      add: async ({ text }) => {
+        const note = { id: `note-${crypto.randomUUID()}`, text: String(text), at: new Date().toISOString() };
+        notes.push(note);
+        await emit({ id: note.id, at: note.at, type: "note_added", source: { id: "notes", name: "Notes" }, title: note.text });
+        return "Added.";
+      },
+    },
+  });
+}

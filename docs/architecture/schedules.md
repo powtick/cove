@@ -1,6 +1,6 @@
 # Scheduled tasks
 
-Scheduled tasks are the built-in hub module `automations`, not an extension: they can be switched off in the hub configuration, and while off `task/*` returns `module_disabled` and clients do not show the scheduled tasks page (see [extensions.md](extensions.md#9-built-in-hub-modules)).
+Scheduled tasks are the built-in hub module `automations`, not an extension: they can be switched off in the hub configuration, and while off `task/*` returns `module_disabled` and clients do not show the scheduled tasks page (see [extensions.md](extensions.md#1-built-in-hub-modules)).
 
 - When due, the hub opens a new session per the task's settings, or sends a message to an existing session.
 - It goes through the same operation set the app and the command line use.
@@ -25,7 +25,7 @@ A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
   - **Open a new session**: device, agent (or terminal), directory (or "new worktree each time"), permission mode, service (subscription if not chosen, see [models.md](models.md)), model, first message, attachments. A terminal has no permission mode, service or model, and the first message becomes the command to run. The model stores the real model id plus service id, not levels such as "default / fast / deep"; the agent dropdown filters by the selected device, listing only installed ones, all selectable, without showing whether logged in.
   - **Send to an existing session**: session, message.
 - **State**: enabled or paused.
-- **Who created it, who changed it**: which client, which session's agent, or an extension (see [extensions.md](extensions.md#3-permissions)). Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
+- **Who created it, who changed it**: which client or which session's agent. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
 - **`version`**: used as an optimistic lock, see [database.md](database.md#3-writing-performance-transactions-deadlocks).
 
 **Run records** are stored in a separate table `task_runs`, deleted along with the task. Each record has:
@@ -70,7 +70,7 @@ Each task keeps its most recent 500 run records; older ones are regularly cleane
 
 ## 4. Operations and CLI
 
-- **Operations**: add these operations in `ops/`, each corresponding to one permission (see [extensions.md](extensions.md#3-permissions)):
+- **Operations**: add these operations in `ops/`:
   - `task/list`, `task/get`;
   - `task/create`, `task/update`, `task/delete`, `task/duplicate`;
   - `task/pause`, `task/resume`, `task/run`;

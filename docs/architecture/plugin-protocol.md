@@ -1,0 +1,71 @@
+# Writing plugins: manifest, protocol, signing in
+
+For whoever writes a plugin. How the hub installs and runs plugins and gives agents their tools is in [plugins.md](plugins.md). A complete example is `tools/plugin-library/plugins/notes/`; its `src/cove.ts` implements the plugin's side of the protocol in one file without packages, and plugins copy it.
+
+`cove plugin new` writes that example library, or adds a plugin to one. `cove plugin install`, `list`, `events`, `logs` and `call` are what an agent needs to finish it. The skill `cove-plugin-creator` explains the work; the node installs it for the agents next to the `cove` skill.
+
+## 1. The manifest `cove-plugin.json`
+
+The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
+
+| Field | Meaning |
+|---|---|
+| `schema` | `1` |
+| `id` | Lower-case letters, digits and `-`, at most 20 characters. The same for every account of one service |
+| `name`, `description` | Shown in the app; one language |
+| `icon` | A square PNG in the folder, at most 64 KB. PNG because the iPhone cannot draw a downloaded SVG |
+| `version` | Three numbers. A higher one in the library is an update |
+| `cove` | The oldest hub it runs on |
+| `server` | The command, run in the plugin's folder. `bun` means the one inside Cove, so TypeScript needs nothing installed. The Docker image has no Python or Node.js: anything else has to be a program for the hub's platform |
+| `hosts` | The addresses it uses, shown before installing. Not enforced |
+| `login` | Whether it needs an account |
+| `config[]` | `key`, `label`, `type` (`text`, `list`, `switch`, `select`), `required`, fixed `options` |
+| `events[]` | `type`, `name`, `source_name` and `key_name` (what a source and a key are called), `actor`, `prompt`, `sample` |
+| `tools[]` | `name` (at most 30 characters), `title`, `description`, `access`, `input_schema` |
+
+- Unknown fields are ignored. A wrong `schema`, a newer `cove` or a bad field refuses the plugin and names the field; in a library the other plugins are still offered.
+- `access: "read"` says the tool changes nothing outside. It is **not a permission**: every agent can call every tool. It becomes MCP's `readOnlyHint`, by which Codex decides whether to ask and Claude Code runs calls side by side; it tells an agent whether to repeat a call that timed out; and trying another tool by hand in the app asks first. A tool that says nothing counts as a write.
+
+### An event
+
+`PluginEventInputSchema`: `id`, `at` and `type` and `title` always; `cursor`, `source { id, name }`, `key`, `summary`, `body` (Markdown), `link`, `actor { id, name, me?, trusted? }` when there is one.
+
+- Events of the same kind share four things: the plugin's `kind`, the account's id, `source.id` and `type`. Ids are compared, never names. Without a `source` the whole account is the source.
+- `key` names the thing the event is about (a thread, a pull request).
+- Text that is too long is cut, not refused: title 200 characters, summary 500, body 64 KB. A link that is not `http(s)` is dropped.
+
+## 2. The protocol
+
+JSON-RPC 2.0 over standard input and output, one message per line, at most 2 MB. Anything else the plugin prints, and all of standard error, goes to its log. A plugin ends when its input closes.
+
+| From | Method | |
+|---|---|---|
+| hub | `initialize` | `{ protocol: 1, key, account, secrets, settings }`; answered within 30 seconds |
+| hub | `events/start` | `{ cursor }`: go on after it; `null` the first time, from now on, without history. Sent only when the plugin is signed in and its required settings are there |
+| hub | `events/recent` | Optional: the latest few events, read only, shown once after signing in |
+| hub | `login/start`, `login/next { values? }` | The next step, or `done` ([§3](#3-signing-in)); `login/cancel` is a notification |
+| hub | `config/options { key }` | Optional: the choices of a setting, `{ options: { value, label }[] }`. Without it the person types |
+| hub | `tools/call { name, arguments }` | An MCP tool result; 60 seconds |
+| hub | `ping` | Every 30 seconds; two unanswered in a row restart the plugin |
+| plugin | `event` | One event. **Answered once it is stored**; the plugin sends the next one after that |
+| plugin | `secrets/update { secrets }` | A refreshed token |
+| plugin | `login/expired` (notification) | The service no longer accepts the credentials |
+| plugin | `problem { message }` (notification) | The service cannot be reached; `null` when it works again |
+
+Nothing is lost and nothing comes twice because of two rules: the event and its cursor are stored in one transaction, and `(plugin, event id)` is unique. A repeated event is answered like a new one.
+
+## 3. Signing in
+
+The plugin answers `login/start` and every `login/next` with a step:
+
+| Step | Cove shows | Continues |
+|---|---|---|
+| `form { title?, fields[] }` | Fields; `password` ones hidden | with the values |
+| `page { url, code?, paste? }` | A button that opens the page, the code to type there, and with `paste` a field for what the page gives back | with `paste`, once it is filled in; without, when the plugin answers `login/next` by itself |
+| `qr { content, hint? }` | The QR code | when the plugin answers; a new `qr` step replaces an expired one |
+| `done { account, secrets }` | — | The credentials are sealed and the plugin restarts with them |
+
+- An error answers a form or a paste: the same step comes back with the message. A step that waits for the service ends after 10 minutes.
+- The sign-in is part of `Plugin.login` and pushed like every change: started on the desktop, it can go on on the phone. Whoever answers a step first moves it on (`turn`).
+- Signing in again has to be the same account, or it is refused: whatever is set up for this account would silently get another one's events. Signing out first forgets the account.
+- There is no OAuth redirect: a service cannot redirect to a hub with a self-signed certificate. Plugins use a code, or a page that gives one back.

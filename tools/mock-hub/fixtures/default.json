@@ -17,7 +17,7 @@
       "id": "0190a8f0-0000-7000-8000-000000000030",
       "device": "0190a8f0-0000-7000-8000-000000000021"
     },
-    "modules": ["push", "backup", "automations"],
+    "modules": ["push", "plugins", "backup", "automations"],
     "server_time": "2026-12-07T02:00:00.000Z",
     "constants": {
       "resource_warn_percent": 70,
@@ -5110,6 +5110,358 @@
       }
     ]
   },
+  "plugins": [
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000702",
+      "kind": "github",
+      "key": "github",
+      "name": "GitHub",
+      "description": "Receives CI results, reviews and issues, searches code and comments",
+      "installed_version": "1.4.2",
+      "library": "0190a8f0-0000-7000-8000-000000000701",
+      "account": {
+        "id": "octo",
+        "name": "octo-harbor"
+      },
+      "state": "running",
+      "has_login": true,
+      "has_settings": true,
+      "created_at": "2026-11-28T18:00:00.000Z",
+      "version": 1
+    },
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000703",
+      "kind": "linear",
+      "key": "linear",
+      "name": "Linear",
+      "description": "Receives issues assigned to you and changes their status",
+      "installed_version": "1.0.0",
+      "library": "0190a8f0-0000-7000-8000-000000000701",
+      "account": {
+        "id": "harbor",
+        "name": "Harbor"
+      },
+      "state": "login_expired",
+      "has_login": true,
+      "has_settings": false,
+      "created_at": "2026-11-28T18:00:00.000Z",
+      "version": 1
+    },
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000704",
+      "kind": "sentry",
+      "key": "sentry",
+      "name": "Sentry",
+      "description": "Receives new errors and reads their details",
+      "installed_version": "0.3.1",
+      "update": "0.4.0",
+      "library": "0190a8f0-0000-7000-8000-000000000701",
+      "account": {
+        "id": "harbor",
+        "name": "harbor"
+      },
+      "state": "running",
+      "has_login": true,
+      "has_settings": false,
+      "created_at": "2026-11-28T18:00:00.000Z",
+      "version": 1
+    }
+  ],
+  "plugin_libraries": [
+    {
+      "id": "0190a8f0-0000-7000-8000-000000000701",
+      "url": "https://github.com/harbor/plugins",
+      "name": "Harbor plugins",
+      "single": false,
+      "offers": [
+        {
+          "path": "plugins/github",
+          "manifest": {
+            "schema": 1,
+            "id": "github",
+            "name": "GitHub",
+            "description": "Receives CI results, reviews and issues, searches code and comments",
+            "version": "1.4.2",
+            "server": ["bun", "src/server.ts"],
+            "hosts": ["api.github.com"],
+            "login": true,
+            "config": [
+              {
+                "key": "repositories",
+                "label": "Repositories",
+                "type": "list"
+              },
+              {
+                "key": "interval",
+                "label": "Check every",
+                "type": "select",
+                "options": [
+                  {
+                    "value": "1",
+                    "label": "1 minute"
+                  },
+                  {
+                    "value": "5",
+                    "label": "5 minutes"
+                  }
+                ]
+              },
+              {
+                "key": "ignore_bots",
+                "label": "Ignore bots",
+                "type": "switch"
+              }
+            ],
+            "events": [
+              {
+                "type": "ci_failed",
+                "name": "CI failed",
+                "source_name": "Repository",
+                "actor": "none"
+              },
+              {
+                "type": "review_requested",
+                "name": "Review requested",
+                "source_name": "Repository",
+                "key_name": "Pull request",
+                "actor": "person"
+              },
+              {
+                "type": "mentioned",
+                "name": "Mentioned",
+                "source_name": "Repository",
+                "actor": "person"
+              }
+            ],
+            "tools": [
+              {
+                "name": "search",
+                "title": "Search code, issues and pull requests",
+                "description": "Searches GitHub.",
+                "access": "read",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string",
+                      "description": "What to look for"
+                    }
+                  },
+                  "required": ["query"]
+                }
+              },
+              {
+                "name": "comment",
+                "title": "Comment",
+                "description": "Comments on an issue or pull request.",
+                "access": "write",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string",
+                      "description": "Its number"
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "Markdown"
+                    }
+                  },
+                  "required": ["number", "body"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": "plugins/linear",
+          "manifest": {
+            "schema": 1,
+            "id": "linear",
+            "name": "Linear",
+            "description": "Receives issues assigned to you and changes their status",
+            "version": "1.0.0",
+            "server": ["bun", "src/server.ts"],
+            "hosts": ["api.linear.app"],
+            "login": true,
+            "config": [],
+            "events": [
+              {
+                "type": "assigned",
+                "name": "Assigned to me",
+                "source_name": "Team",
+                "actor": "person"
+              }
+            ],
+            "tools": [
+              {
+                "name": "update",
+                "title": "Change an issue",
+                "description": "Changes an issue's status.",
+                "access": "write",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "issue": {
+                      "type": "string",
+                      "description": "Its id"
+                    }
+                  },
+                  "required": ["issue"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": "plugins/notes",
+          "icon": "notes-icon",
+          "manifest": {
+            "schema": 1,
+            "id": "notes",
+            "name": "Notes",
+            "description": "An example: one event a minute, and notes to read and add",
+            "icon": "icon.png",
+            "version": "0.1.0",
+            "server": ["bun", "src/server.ts"],
+            "runs_on": "hub",
+            "hosts": [],
+            "login": true,
+            "config": [
+              {
+                "key": "ticks",
+                "label": "One event a minute",
+                "type": "switch"
+              },
+              {
+                "key": "books",
+                "label": "Notebooks",
+                "type": "list"
+              }
+            ],
+            "events": [
+              {
+                "type": "tick",
+                "name": "Every minute",
+                "actor": "none"
+              },
+              {
+                "type": "note_added",
+                "name": "Note added",
+                "source_name": "Notebook",
+                "actor": "none",
+                "sample": {
+                  "title": "Buy milk",
+                  "summary": "An example note"
+                }
+              }
+            ],
+            "tools": [
+              {
+                "name": "list",
+                "title": "List notes",
+                "description": "Lists all notes, oldest first.",
+                "access": "read",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              },
+              {
+                "name": "add",
+                "title": "Add a note",
+                "description": "Adds one note.",
+                "access": "write",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "description": "The note's text.",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["text"]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "path": "plugins/rss",
+          "manifest": {
+            "schema": 1,
+            "id": "rss",
+            "name": "RSS",
+            "description": "Follows sites and blogs",
+            "version": "1.0.0",
+            "server": ["bun", "src/server.ts"],
+            "hosts": [],
+            "login": false,
+            "config": [
+              {
+                "key": "feeds",
+                "label": "Feeds",
+                "type": "list",
+                "required": true
+              }
+            ],
+            "events": [
+              {
+                "type": "article",
+                "name": "New article",
+                "source_name": "Site",
+                "actor": "none"
+              }
+            ],
+            "tools": []
+          }
+        },
+        {
+          "path": "plugins/sentry",
+          "manifest": {
+            "schema": 1,
+            "id": "sentry",
+            "name": "Sentry",
+            "description": "Receives new errors and reads their details",
+            "version": "0.4.0",
+            "server": ["bun", "src/server.ts"],
+            "hosts": ["sentry.io"],
+            "login": true,
+            "config": [],
+            "events": [
+              {
+                "type": "new_error",
+                "name": "New error",
+                "source_name": "Project",
+                "actor": "none"
+              }
+            ],
+            "tools": [
+              {
+                "name": "read",
+                "title": "Read an error",
+                "description": "Reads an error's details.",
+                "access": "read",
+                "input_schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "Its id"
+                    }
+                  },
+                  "required": ["id"]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "skipped": [],
+      "checked_at": "2026-12-07T01:00:00.000Z"
+    }
+  ],
   "notifications": [
     {
       "id": "0190a8f0-0000-7000-8000-000000000501",

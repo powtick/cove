@@ -19,13 +19,15 @@
               "worktrees",
               "services",
               "tasks",
-              "task_runs"
+              "task_runs",
+              "plugins",
+              "plugin_events"
             ]
           },
           "key": {
             "type": "string",
             "minLength": 1,
-            "description": "The task of a keyed topic."
+            "description": "The task or plugin of a keyed topic."
           },
           "after": {
             "$ref": "Cursor.json"

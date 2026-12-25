@@ -1,0 +1,8 @@
+# Notes
+
+An example that needs no service. Sign in with any name, a key that starts with `demo-` and the code `1234`. A key that starts with `demo-short` expires after five minutes, to try signing in again.
+
+- `cove-plugin.json`: what the plugin is, its events, tools and settings.
+- `src/server.ts`: what it does.
+- `src/cove.ts`: the plugin protocol. Copy it as it is.
+- `test/`: `bun test`.

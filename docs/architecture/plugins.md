@@ -1,0 +1,123 @@
+# Plugins
+
+A plugin connects Cove to one service: it receives events, and it gives agents tools. This page is about the hub's side: how plugins run, where they come from and how agents reach their tools. What a plugin has to do is in [plugin-protocol.md](plugin-protocol.md). The tables are in [tables.md §3.10](tables.md#310-m5-plugins-0005_pluginssql).
+
+The feature is the hub module `plugins` ([extensions.md](extensions.md#1-built-in-hub-modules)), on by default. "Plugin" is the word everywhere: UI, operations, tables, files and commands.
+
+## 1. What a plugin can do
+
+| | |
+|---|---|
+| Events | Hands over what happened in the service. The hub keeps each event once, for 30 days |
+| Tools | Called by agents as MCP tools, or tried by hand in the app |
+| Sign-in | Asks for what it needs in steps; Cove draws them and keeps the credentials |
+| Settings | Declares fields; Cove draws, checks and keeps them |
+
+It has no UI of its own, cannot call Cove's operations, does not run on nodes, and gets no public address: it polls the service or keeps a connection open. Events do not reach the inbox or start scheduled tasks yet.
+
+## 2. Running
+
+- **One process each**, a child of the hub, started after the hub is healthy (an update on trial starts none, so the old hub's plugins are never doubled) and stopped with it.
+- **As the hub's own user, without isolation**: root in Docker. Installing a plugin is running a program that can read the hub's files, `master.key` included. The install screen and [SECURITY.md](../../SECURITY.md) say so; updates therefore are always confirmed by a person.
+- **Environment**: `PATH`, `HOME`, language, time zone, temporary directory and proxies. Not the database URL. Credentials come in `initialize`, never in arguments or the environment.
+- **Packages**: a plugin with `dependencies` needs a `bun.lock`. The hub installs them with `--frozen-lockfile --production --ignore-scripts`, and runs plugins with `--no-install`.
+- **Restarts**: after one second, doubling up to five minutes, for ever. Clients see `starting` until the third failure in a row, then `failed` with the reason. One minute up forgets the failures.
+- **State** (`Plugin.state`): `disabled`, `failed`, `needs_login`, `login_expired`, `needs_settings`, `starting`, `running`, in this order of precedence. Only enabled, credentials and expiry are stored; the rest is computed.
+- Changing settings, signing in and turning on or off restart the process.
+- **Log**: the last 500 lines, in memory. Values given as secrets are masked.
+
+## 3. Libraries and installing
+
+A **plugin library** is a folder or public repository with `cove-library.json` (`{ "schema": 1, "name": "…" }`) and one folder per plugin under `plugins/`. A repository or folder with `cove-plugin.json` at its root is a **single plugin**.
+
+- **From a repository**: the hub asks `<address>.git/info/refs` for the default branch's commit and downloads that commit's archive. It needs no git. This works with GitHub, GitLab and Forgejo sites (Codeberg); Gitee serves no archive without signing in. Only `https`, only public repositories, at most 50 MB.
+- **From a folder**: the desktop and `cove plugin install` pack it (without `.git`, `node_modules` and `.env`) and upload it like an attachment.
+- **Short name** (`Plugin.key`): by default the manifest's `id`. A second account of the same service gets another one, such as `lark-2`. It is part of the tools' names and never changes.
+- **Updates**: raising `version` on the default branch is all. The hub looks once a day, clients when they open the page. An update never installs itself.
+- **Upgrading** runs the new version in place of the old one; if it does not start within 30 seconds, the old one goes on. Credentials, settings and the cursor stay.
+- **Removing** deletes the credentials, settings, events and files. Removing a library keeps its plugins, without updates.
+
+Files are under the data directory's `plugins/`: `installed/` (one folder per installed version), `libraries/` (archives) and `icons/`.
+
+## 4. Tools for agents
+
+```
+agent ── MCP over stdin/stdout ── cove mcp ── cli.sock ── node ──── hub ──── plugin
+```
+
+Agents do not connect to the hub themselves: its certificate is self-signed and they hold no credential. The node's connection already is authenticated, so each session's `cove mcp` uses it. Credentials never leave the hub.
+
+- **How it gets there**: `launch_params` tells the node with `tools: true` that some enabled plugin has a tool. Claude Code then starts with `--mcp-config` and Codex with `-c mcp_servers.cove.…`, next to the servers the user configured. Antigravity has no such argument: the node keeps one entry `cove` in `~/.gemini/config/mcp_config.json` and leaves the rest alone. Without such a plugin nothing is added anywhere.
+- **Started by hand**: an agent typed into a terminal has no MCP server (Antigravity does); it uses `cove plugin call`, which the `cove` skill describes.
+- **Names**: `<key>__<tool>`, in Claude Code `mcp__cove__<key>__<tool>`: at most 63 characters. The description starts with the plugin's name and account, which tells two accounts apart.
+- **Approval** follows the agent's own mode. Cove adds no limit and allows nothing in the user's name.
+- **Results**: MCP content (text and images), at most 1 MB. A tool's own failure is a result with `isError`. Arguments are checked against `input_schema` first. After a timeout, a read may be repeated; for a write the agent is told to check first.
+- **Changes**: `cove mcp` asks for the tools every 30 seconds and tells the agent when they changed.
+- **Audit**: the session, the plugin and the outcome; neither arguments nor results.
+
+## 5. Operations, topics and errors
+
+The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_covewatch-the-remaining-topics) and [§7](api.md#7-error-names-and-cli-exit-codes). `plugin` takes the id or the short name (`Plugin.key`).
+
+### 5.1 Operations (`_cove/plugin/*`, M5)
+
+| Operation | Parameters → return | Errors | Who | Page | Screen |
+|---|---|---|---|---|---|
+| `plugin/list` | `{ after?, limit? }` → `{ items: Plugin[], next?, cursor }` | — | C·CLI | Paginated | Plugins |
+| `plugin/get` | `{ plugin }` → `{ plugin, manifest, settings }` | — | C·CLI | — | Plugins (detail) |
+| `plugin/icon` | `{ icon }` → `{ png }` | — | C | — | Plugins |
+| `plugin/library_list` | `{ after?, limit? }` → `{ items: PluginLibrary[], next? }` | — | C·CLI | Paginated | Plugins |
+| `plugin/library_add` | `{ request_id, url }` → `{ library }` | `library_unreachable { reason }`, `plugin_invalid { field, reason }` | C·CLI | — | Plugins (Add, Remote repository) |
+| `plugin/library_refresh` | `{ library }` → `{ library }` | `library_unreachable`, `plugin_invalid` | C | — | Plugins (Check for updates, opening the page) |
+| `plugin/library_remove` | `{ library }` → `{}` | — | C | — | Plugins |
+| `plugin/preview` | `{ package: ref }` → `{ package, offers: PluginOffer[] }` | `plugin_invalid` | C·CLI | — | Plugins (Add, Local folder) |
+| `plugin/install` | `{ request_id, source, key? }` → `{ plugin }` | `name_taken`, `plugin_invalid`, `plugin_failed { reason }`, `library_unreachable` | C·CLI | — | Plugins (install, add an account) |
+| `plugin/upgrade` | `{ request_id, plugin, source? }` → `{ plugin }` | `plugin_invalid`, `plugin_failed`, `library_unreachable` | C·CLI | — | Plugins (Update) |
+| `plugin/update` | `{ plugin, version, settings?, enabled? }` → `{ plugin }` | `invalid_settings { field }` | C | — | Plugins (settings, turn on or off) |
+| `plugin/config_options` | `{ plugin, key }` → `{ options: { value, label }[] }` | `plugin_not_running { reason }`, `plugin_timeout` | C | — | Plugins (settings) |
+| `plugin/restart` | `{ plugin }` → `{ plugin }` | — | C·CLI | — | Plugins |
+| `plugin/sign_out` | `{ plugin }` → `{ plugin }` | — | C | — | Plugins |
+| `plugin/remove` | `{ plugin }` → `{}` | — | C | — | Plugins |
+| `plugin/login_start` | `{ plugin }` → `{ plugin }` | `plugin_not_running` | C | — | Plugins (sign in) |
+| `plugin/login_answer` | `{ plugin, login, turn, values: Record<string, string> }` → `{}` | `expired` | C | — | Plugins (sign in) |
+| `plugin/login_cancel` | `{ plugin, login }` → `{}` | — | C | — | Plugins (sign in) |
+| `plugin/recent` | `{ plugin }` → `{ events: PluginEvent[] }` | `plugin_not_running`, `plugin_timeout` | C | — | Plugins (after signing in) |
+| `plugin/events` | `{ plugin, type?, after?, limit? }` → `{ items: PluginEvent[], next?, cursor }` | — | C·CLI | Paginated | Plugins (detail) |
+| `plugin/send_test` | `{ plugin, type }` → `{ event }` | — | C | — | Plugins (detail) |
+| `plugin/tools` | `{}` → `{ revision, tools: PluginToolEntry[] }` | — | CLI | — | `cove mcp` |
+| `plugin/call_tool` | `{ request_id, plugin, tool, arguments }` → `{ content, isError? }` | `plugin_not_running`, `plugin_timeout`, `invalid_arguments { reason }` | C·CLI | — | Agents; Plugins (try a tool) |
+| `plugin/logs` | `{ plugin }` → `{ lines: { at, text }[] }` | — | C·CLI | — | Plugins (log) |
+
+- `source` is `{ from: "library", library, path }` or `{ from: "package", package: ref, path }`, where `ref` is an uploaded `.tar.gz` ([api.md §5.1](api.md#51-for-clients)) and `path` an offer's.
+- `library_unreachable`'s `reason` is `bad_address`, `not_found`, `unsupported`, `too_large` or `network`. `plugin_invalid` with the reason `missing` means that neither `cove-library.json` nor `cove-plugin.json` is there. `plugin_not_running`'s `reason` is the plugin's state.
+- `login_answer` carries credentials: it has no `request_id`, so nothing of it is kept in the request ledger, and the audit log records only the operation.
+- The result of `call_tool` is not kept for a repeated `request_id`; repeating it answers `result_unknown`, and the tool does not run twice.
+
+```ts
+Plugin  = { id, kind, key, name, description, icon?, installed_version, update?, library?, account?: { id, name },
+            state: "needs_login" | "needs_settings" | "starting" | "running" | "login_expired" | "failed" | "disabled",
+            problem?, login?: { id, turn, step?, failure?, error? }, has_login: boolean, has_settings: boolean,
+            created_at, version: int }
+PluginLibrary = { id, url, name, single: boolean, offers: PluginOffer[], skipped: { path, reason }[], checked_at }
+PluginOffer   = { path, icon?, manifest }              // plugin-protocol.md §1
+PluginEvent   = { id, plugin, type, at, received_at, source?: { id, name }, key?, title, summary?, body?,
+                  link?: { label, url }, actor?: { id, name, me?, trusted? }, test?: true }
+```
+
+### 5.2 Topics
+
+| topic | key | Where the initial value comes from | What is pushed | When pushed | M |
+|---|---|---|---|---|---|
+| `plugins` | — | `plugin/list` | The whole `Plugin` / removed ids | Installing, changes, every change of state, each step of a sign-in, a new version in its library | M5 |
+| `plugin_events` | plugin id | `plugin/events` | The whole `PluginEvent` | An event arrived | M5 |
+
+### 5.3 Errors
+
+| name | code | retryable | Fields | Where it occurs |
+|---|---|---|---|---|
+| `library_unreachable` | -32009 | Yes | `reason` | Adding and refreshing plugin libraries |
+| `plugin_invalid` | -32006 | No | `field`, `reason` | Reading a plugin's files |
+| `plugin_failed` | -32006 | No | `reason` | Installing and upgrading: the plugin did not start |
+| `plugin_not_running` | -32006 | No | `reason` | Asking a plugin that cannot answer now |
+| `plugin_timeout` | -32009 | No | — | The plugin did not answer; a write may have happened |
+| `invalid_arguments` | -32602 | No | `reason` | Tool arguments against their schema |

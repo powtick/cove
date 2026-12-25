@@ -18,6 +18,10 @@
 !abp/packages/**
 !abp/adapters/
 !abp/adapters/**
+!.claude/
+!.claude/skills/
+!.claude/skills/cove-plugin-creator/
+!.claude/skills/cove-plugin-creator/SKILL.md
 !deploy/
 !deploy/cove-bin.txt
 !deploy/check-hc.sh

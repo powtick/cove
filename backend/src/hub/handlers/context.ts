@@ -79,6 +79,8 @@ export interface Effects {
   readonly devices?: readonly string[];
   /** Model services that changed. */
   readonly services?: readonly string[];
+  /** Plugins that changed or are gone, and events they received. */
+  readonly plugins?: readonly string[];
   /** A setup terminal now has a client-visible id and can emit any buffered hints. */
   readonly agent_setup?: string;
   readonly domain?: boolean;

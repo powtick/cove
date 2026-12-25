@@ -58,7 +58,9 @@ Every fact is written down in one place and linked from everywhere else. This pa
 | [architecture/storage.md](architecture/storage.md) | Hosted store, node outbox, offline behavior, backups and restore |
 | [architecture/push.md](architecture/push.md) | Push triggers, APNs encryption, notification handling |
 | [architecture/deployment.md](architecture/deployment.md) | Processes, TLS and addresses, pairing, install and upgrade, building the apps, moving a hub, configuration |
-| [architecture/extensions.md](architecture/extensions.md) | Hub modules and future extensions: manifest, permissions, lifecycle |
+| [architecture/extensions.md](architecture/extensions.md) | The hub's built-in modules and the IM channel |
+| [architecture/plugins.md](architecture/plugins.md) | Plugins: running, libraries, tools for agents, operations |
+| [architecture/plugin-protocol.md](architecture/plugin-protocol.md) | Writing a plugin: manifest, events, protocol, signing in |
 | [architecture/schedules.md](architecture/schedules.md) | Scheduled tasks: model, scheduling, edge cases, operations |
 | [architecture/development.md](architecture/development.md) | The version table, directory layout and module boundaries, local database, mock hub, common commands |
 | [architecture/conventions.md](architecture/conventions.md) | Code conventions: layering, capabilities not special cases, shared constants, defense, performance, security, tests |

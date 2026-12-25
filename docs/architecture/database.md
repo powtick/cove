@@ -33,7 +33,7 @@ What data is stored is in [storage.md](storage.md), each table's columns and the
 
 - **Names**: table and column names use lowercase `snake_case`.
   - table names are plural, such as `devices` and `task_runs`.
-  - business tables carry no prefix. Extensions use tables prefixed `ext_` (see [extensions.md](extensions.md)).
+  - business tables carry no prefix. Plugins have no tables of their own (see [plugins.md](plugins.md)).
 - **Primary keys**:
   - use `text` for externally generated ids (time-ordered ids injected by the caller, see [AGENTS.md](../../AGENTS.md));
   - do not use auto-increment sequences as external ids.

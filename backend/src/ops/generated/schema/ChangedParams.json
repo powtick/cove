@@ -208,12 +208,76 @@
         "key": {
           "type": "string",
           "minLength": 1,
-          "description": "The task of a keyed topic."
+          "description": "The task or plugin of a keyed topic."
         },
         "upserts": {
           "type": "array",
           "items": {
             "$ref": "TaskRun.json"
+          }
+        },
+        "removes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "topic",
+        "cursor",
+        "key"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "const": "plugins"
+        },
+        "cursor": {
+          "$ref": "Cursor.json"
+        },
+        "upserts": {
+          "type": "array",
+          "items": {
+            "$ref": "Plugin.json"
+          }
+        },
+        "removes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "topic",
+        "cursor"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "topic": {
+          "type": "string",
+          "const": "plugin_events"
+        },
+        "cursor": {
+          "$ref": "Cursor.json"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The task or plugin of a keyed topic."
+        },
+        "upserts": {
+          "type": "array",
+          "items": {
+            "$ref": "PluginEvent.json"
           }
         },
         "removes": {

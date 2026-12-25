@@ -439,6 +439,47 @@ describe("mock-hub complete OPS coverage", () => {
     callOk("client/set_notify_prefs", { prefs: { pending: true, done: false, error: true, sound: false } });
     callOk("presence/report", { active: true, foreground_session: null });
 
+    // Plugins: installing, signing in with one wrong answer, events, tools and removing
+    type InstalledPlugin = { plugin: { id: string; state: string; version: number; login?: { id: string; turn: number; error?: string; step?: { kind: string } } } };
+    const libraries = callOk<{ items: { id: string; offers: { path: string }[] }[] }>("plugin/library_list", {});
+    const library = libraries.items[0]!.id;
+    callOk("plugin/library_refresh", { library });
+    callOk("plugin/library_add", { request_id: "plugins-1", url: "github.com/you/more" });
+    callErr("plugin/library_add", { request_id: "plugins-2", url: "nonsense" }, "library_unreachable");
+    callOk("plugin/preview", { package: "upload" });
+    callOk("plugin/icon", { icon: "notes-icon" });
+    const source = { from: "library", library, path: "plugins/notes" };
+    const installed = callOk<InstalledPlugin>("plugin/install", { request_id: "plugins-3", source });
+    expect(installed.plugin.state).toBe("needs_login");
+    const plugin = installed.plugin.id;
+    callErr("plugin/install", { request_id: "plugins-4", source }, "name_taken");
+    const login = () => callOk<InstalledPlugin>("plugin/get", { plugin }).plugin.login!;
+    const answer = (value: string) => callOk("plugin/login_answer", { plugin, login: login().id, turn: login().turn, values: { value } });
+    callOk("plugin/login_start", { plugin });
+    answer("wrong");
+    expect(login()).toMatchObject({ error: expect.any(String), step: { kind: "form" } });
+    answer("right");
+    callOk("plugin/login_cancel", { plugin, login: login().id });
+    callOk("plugin/login_start", { plugin });
+    answer("right");
+    answer("code");
+    expect(callOk<InstalledPlugin>("plugin/restart", { plugin }).plugin.state).toBe("running");
+    callOk("plugin/config_options", { plugin, key: "books" });
+    callOk("plugin/recent", { plugin });
+    callOk("plugin/send_test", { plugin, type: "tick" });
+    expect(callOk<{ items: unknown[] }>("plugin/events", { plugin, type: "tick" }).items).toHaveLength(1);
+    expect(callOk<{ tools: unknown[] }>("plugin/tools", {}, MOCK_DEFAULTS.defaultToken, cli).tools.length).toBeGreaterThan(0);
+    callOk("plugin/call_tool", { request_id: "plugins-5", plugin, tool: "list", arguments: {} });
+    callOk("plugin/logs", { plugin });
+    const { version } = callOk<InstalledPlugin>("plugin/get", { plugin }).plugin;
+    expect(callOk<InstalledPlugin>("plugin/update", { plugin, version, enabled: false }).plugin.state).toBe("disabled");
+    callErr("plugin/recent", { plugin }, "plugin_not_running");
+    callOk("plugin/upgrade", { request_id: "plugins-6", plugin });
+    callOk("plugin/sign_out", { plugin });
+    callOk("plugin/remove", { plugin });
+    callOk("plugin/library_remove", { library });
+    expect(callOk<{ items: { id: string }[] }>("plugin/list", {}).items.map((one) => one.id)).not.toContain(plugin);
+
     // Assert 100% of OPS were covered!
     const allOps = Object.keys(OPS) as OpName[];
     const missing = allOps.filter((op) => !covered.has(op));

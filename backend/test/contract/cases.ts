@@ -5,6 +5,7 @@ import { PAGE_MAX_LIMIT } from "../../src/shared/constants.js";
 import type { ContractCase } from "./case.js";
 import { type Actor, agent, branch, ids, manualOnlyAgent, newerVersion, path, rule, standard, variant, version } from "./fixtures.js";
 import { operationFixtures } from "./operations.js";
+import { offered, pluginKey } from "./plugin-fixture.js";
 
 export const operations = Object.keys(operationFixtures) as OpName[];
 export const pages = operations.filter((op) => OPS[op].paged);
@@ -121,6 +122,33 @@ const errors: readonly ContractCase[] = [
   },
   { ...forOperation("task/resume"), title: "does not resume a completed one-off task", seed: variant("task_once_done"), expect: { error: "once_done" } },
   { ...forOperation("task/preview"), title: "rejects an unknown time zone", params: { rule, timezone: "Invalid/Fixture" }, expect: { error: "invalid_rule" } },
+  { ...forOperation("plugin/get"), title: "does not find an unknown plugin", params: { plugin: "nobody" }, expect: { error: "not_found" } },
+  {
+    ...forOperation("plugin/library_add"),
+    title: "names an address that is no repository",
+    params: { request_id: ids.request, url: "nonsense" },
+    expect: { error: "library_unreachable", data: { reason: "bad_address" } },
+  },
+  { ...forOperation("plugin/install"), title: "refuses a short name in use", params: { request_id: ids.request, source: offered, key: pluginKey }, expect: { error: "name_taken" } },
+  {
+    ...forOperation("plugin/update"),
+    title: "refuses a setting of the wrong kind",
+    params: { plugin: ids.plugin, version, settings: { quiet: "yes" } },
+    expect: { error: "invalid_settings", data: { field: "quiet" } },
+  },
+  {
+    ...forOperation("plugin/update"),
+    title: "returns the current object when the version is stale",
+    params: { plugin: ids.plugin, version: version + 5, enabled: false },
+    expect: { error: "conflict", data: { current: { id: ids.plugin } } },
+  },
+  { ...forOperation("plugin/login_answer"), title: "refuses an answer to an earlier step", params: { plugin: ids.plugin, login: ids.pluginLogin, turn: 1, values: {} }, expect: { error: "expired" } },
+  {
+    ...forOperation("plugin/call_tool"),
+    title: "checks the arguments against the tool's schema",
+    params: { request_id: ids.request, plugin: ids.plugin, tool: "send", arguments: { text: 1 } },
+    expect: { error: "invalid_arguments" },
+  },
   { ...forOperation("push/register"), title: "only accepts iOS clients", actor: "owner", expect: { error: "forbidden" } },
 ];
 

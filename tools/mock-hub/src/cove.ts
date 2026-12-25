@@ -27,6 +27,7 @@ import * as z from "zod";
 import { appendEvent, type ConnectionContext, deliverFirstInput } from "./abp.js";
 import { dispatchExtendedOp } from "./cove-extra.js";
 import { preserveAuthAcrossReset } from "./persist.js";
+import { mockPluginOps } from "./plugins.js";
 import { assertValid, assertValidJson, compareSemver, isoAt, MockError, paginate, personalizeDeviceChange, toJson } from "./protocol.js";
 import { applyModel, mockProviderOps, mockSelection, registrationFingerprint } from "./providers.js";
 import { applyScenario, createSeedState } from "./seed.js";
@@ -270,7 +271,12 @@ export function handleCoveMethod(state: MockState, listeners: HubListeners, ctx:
     }
   }
 
-  const rawResult = op.startsWith("provider/") || op.startsWith("model/") ? mockProviderOps(state, listeners, op, params) : dispatchOp(state, listeners, ctx, op, params);
+  const rawResult =
+    op.startsWith("provider/") || op.startsWith("model/")
+      ? mockProviderOps(state, listeners, op, params)
+      : op.startsWith("plugin/")
+        ? mockPluginOps(state, listeners, op, params)
+        : dispatchOp(state, listeners, ctx, op, params);
   const validated = assertValidJson(`ops.result(${op})`, spec.result, rawResult);
 
   if (requestId) {

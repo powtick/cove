@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { importApnsKey } from "../../platform/apns-key.js";
+import { spawnChild } from "../../platform/child.js";
 import { type Scheduler, systemScheduler } from "../../platform/clock.js";
 import { newId, randomBytes, spkiFingerprint } from "../../platform/crypto.js";
 import { openDatabase } from "../../platform/db.js";
@@ -155,6 +156,8 @@ function realMachine(): HubMachine {
     newId,
     randomBytes,
     runner,
+    spawnChild,
+    execPath: process.execPath,
     listen: listenHub,
     openDatabase: (url) => openDatabase({ url }),
     readNetworkHosts: () => networkHosts(runner),
