@@ -120,4 +120,16 @@ extension AppCoordinator {
             }
         }
     }
+
+    /// The domain filter: every page lists only this domain, or all of them (nil). Kept on this device; an unfinished
+    /// new session stays where it was.
+    public func setDomainFilter(_ domainID: String?) {
+        guard appStore.chosenScope != domainID else { return }
+        appStore.setScope(domainID)
+        Task {
+            // Whichever write runs last keeps the latest choice.
+            let chosen = appStore.chosenScope
+            applySavedPreferences(await configStore.update { $0.domainFilter = chosen })
+        }
+    }
 }

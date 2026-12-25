@@ -83,6 +83,18 @@ struct SessionNavigationTests {
         NavigationRow.rows(nav, expanded: expanded, archiveOpen: false, searching: searching).map(\.id)
     }
 
+    @Test func aSingleShownDomainHasNoCaptionAndIgnoresItsFold() {
+        let lab = hubs.sources.filter { $0.id == "lab" }
+        let nav = SessionNavigation.build(sources: lab, tree: hubs.tree, layout: .init())
+        let shown = ["n:lab::node", "g:lab::node::harbor", "s:lab::s1"]
+        for folds in [[:], ["d:lab": false]] {
+            let rows = NavigationRow.rows(nav, expanded: folds, archiveOpen: false, searching: false, single: true)
+            #expect(rows.map(\.id) == shown)
+            #expect(!rows.contains { if case .domain = $0 { true } else { false } })
+        }
+        #expect(outline(nav, expanded: ["d:lab": false]) == ["d:lab"])
+    }
+
     @Test func domainsThenDevicesThenRepositoriesWithThePrimaryCheckoutMerged() {
         let nav = hubs.nav()
         #expect(

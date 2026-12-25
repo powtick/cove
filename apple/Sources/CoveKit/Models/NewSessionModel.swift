@@ -52,7 +52,7 @@ public final class NewSessionModel {
         let previousDomainID = domainID
         switch entry {
         case .home:
-            guard !written || domain == nil || domainID != store.selectedDomainID else { return }
+            guard !written || domain == nil || domainID != store.newSessionDomainID else { return }
             if written { resetTarget() } else { reset() }
             let start = homeStart()
             domainID = start.domainID
@@ -71,17 +71,17 @@ public final class NewSessionModel {
         failure = nil
     }
 
-    /// The session last looked at in the domain the app works in, else that domain's first session, else just the
-    /// domain: the list shows every domain, the general New Session stays in this one.
+    /// The session last looked at in the filtered domain, or without a filter in the one the app works in, else that
+    /// domain's first session, else just the domain.
     private func homeStart() -> (domainID: String?, session: ScopedSessionID?) {
         if let last = store.lastViewedSessionID, store.domain(id: last.domainID)?.sessions[last.sessionID] != nil {
             return (last.domainID, last)
         }
-        let repositories = store.mergedSessionTree().repositories.filter { $0.domainID == store.selectedDomainID }
+        let repositories = store.mergedSessionTree().repositories.filter { $0.domainID == store.newSessionDomainID }
         if let top = repositories.lazy.flatMap(\.branches).first(where: { !$0.sessions.isEmpty })?.sessions.first {
             return (top.scopedID.domainID, top.scopedID)
         }
-        return (store.selectedDomainID, nil)
+        return (store.newSessionDomainID, nil)
     }
 
     private func restoreDraft() {

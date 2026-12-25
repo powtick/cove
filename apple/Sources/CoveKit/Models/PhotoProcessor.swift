@@ -120,4 +120,48 @@ public enum PhotoProcessor {
             )
         #endif
     }
+
+    /// A domain logo's side in pixels: the largest circle (44 points) at three times, with room to spare.
+    static let logoSide = 256
+
+    /// The picture's centred square as a PNG of `logoSide`; the circle is only drawn (design/modules.md §4).
+    public static func squareLogo(data: Data) throws -> Data {
+        #if canImport(CoreGraphics) && canImport(ImageIO) && canImport(UniformTypeIdentifiers)
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                let width = properties[kCGImagePropertyPixelWidth] as? Int,
+                let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
+            else { throw PhotoProcessorError.invalidImageData }
+            // Decode so that the short edge still covers the square, however long the other one is.
+            let long = (Double(max(width, height)) / Double(min(width, height)) * Double(logoSide)).rounded(.up)
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: min(long, Double(max(width, height))),
+            ]
+            guard let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+                let canvas = CGContext(
+                    data: nil, width: logoSide, height: logoSide, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { throw PhotoProcessorError.invalidImageData }
+            canvas.interpolationQuality = .high
+            let scale = Double(logoSide) / Double(min(picture.width, picture.height))
+            let size = CGSize(width: Double(picture.width) * scale, height: Double(picture.height) * scale)
+            let origin = CGPoint(
+                x: (Double(logoSide) - size.width) / 2, y: (Double(logoSide) - size.height) / 2)
+            canvas.draw(picture, in: CGRect(origin: origin, size: size))
+            let output = NSMutableData()
+            guard let square = canvas.makeImage(),
+                let destination = CGImageDestinationCreateWithData(
+                    output, UTType.png.identifier as CFString, 1, nil)
+            else { throw PhotoProcessorError.encodingFailed }
+            CGImageDestinationAddImage(destination, square, nil)
+            guard CGImageDestinationFinalize(destination) else { throw PhotoProcessorError.encodingFailed }
+            return output as Data
+        #else
+            guard !data.isEmpty else { throw PhotoProcessorError.invalidImageData }
+            return data
+        #endif
+    }
 }

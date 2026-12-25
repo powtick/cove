@@ -526,4 +526,30 @@ struct UseCasesTests {
             #expect(actual == dotCase.expected.errorDot, "Domain dot \(dotCase.id)")
         }
     }
+
+    // MARK: domain-name.json
+
+    private struct DomainNameFixture: Decodable {
+        struct Case: Decodable {
+            struct Expected: Decodable {
+                let fits: Bool
+                let label: String
+            }
+
+            let id: String
+            let input: String
+            let expected: Expected
+        }
+
+        let cases: [Case]
+    }
+
+    @Test func domainNamesFollowTheSharedCases() throws {
+        let fixture = try Self.loadJSON("domain-name.json", as: DomainNameFixture.self)
+        #expect(!fixture.cases.isEmpty)
+        for sample in fixture.cases {
+            #expect(DomainName.fits(sample.input) == sample.expected.fits, "Fits \(sample.id)")
+            #expect(DomainName.label(sample.input) == sample.expected.label, "Label \(sample.id)")
+        }
+    }
 }

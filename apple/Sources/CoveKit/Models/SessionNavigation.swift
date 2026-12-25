@@ -333,9 +333,9 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
     }
 
     /// The rows shown under the folds: a missing key is expanded; searching expands everything.
-    public static func rows(_ nav: SessionNavigation, expanded: [String: Bool], archiveOpen: Bool, searching: Bool)
-        -> [NavigationRow]
-    {
+    public static func rows(
+        _ nav: SessionNavigation, expanded: [String: Bool], archiveOpen: Bool, searching: Bool, single: Bool = false
+    ) -> [NavigationRow] {
         var rows: [NavigationRow] = []
         func open(_ key: String) -> Bool { searching || expanded[key] != false }
         func repoRows(_ repo: NavRepo, underPins: Bool) {
@@ -362,9 +362,11 @@ public enum NavigationRow: Identifiable, Hashable, Sendable {
             if isOpen { for repo in nav.pinned { repoRows(repo, underPins: true) } }
         }
         for domain in nav.domains {
-            let isOpen = open("d:\(domain.id)")
-            let inside = domain.devices.flatMap(\.repos).flatMap(\.sessions)
-            rows.append(.domain(domain, expanded: isOpen, lead: isOpen ? .none : lead(inside)))
+            let isOpen = single || open("d:\(domain.id)")
+            if !single {
+                let inside = domain.devices.flatMap(\.repos).flatMap(\.sessions)
+                rows.append(.domain(domain, expanded: isOpen, lead: isOpen ? .none : lead(inside)))
+            }
             guard isOpen else { continue }
             for device in domain.devices {
                 let deviceOpen = !device.repos.isEmpty && open("n:\(device.id)")
