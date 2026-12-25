@@ -8,6 +8,7 @@ import {
   CONNECTION_METHODS,
   type CoveSession,
   type CoveWorkspace,
+  callTimeoutMs,
   type Device,
   type Domain,
   OPS,
@@ -15,6 +16,7 @@ import {
   type OpParams,
   type OpResult,
   opMethod,
+  type Plugin,
   type Provider,
   type Resources,
   SHARED_CONSTANTS,
@@ -28,7 +30,7 @@ import { CoveError } from "./link";
 
 /** What a call needs of a link. */
 export interface Requester {
-  request(method: string, params?: JsonObject): Promise<JsonValue>;
+  request(method: string, params?: JsonObject, timeoutMs?: number): Promise<JsonValue>;
 }
 
 /** The largest page the contract allows: lists are read whole, a page at a time. */
@@ -50,7 +52,7 @@ function params<S extends z.ZodType>(schema: S, value: unknown, what: string): J
 /** One `_cove` operation. */
 export async function call<N extends OpName>(link: Requester, name: N, input: OpParams<N>): Promise<OpResult<N>> {
   const spec = OPS[name];
-  const raw = await link.request(opMethod(name), params(spec.params, input, name));
+  const raw = await link.request(opMethod(name), params(spec.params, input, name), callTimeoutMs(name));
   return checked(spec.result, raw, name) as OpResult<N>;
 }
 
@@ -63,9 +65,10 @@ export type ChangedParams =
   | { readonly topic: "devices"; readonly cursor: Cursor; readonly upserts?: readonly Device[]; readonly removes?: readonly string[] }
   | { readonly topic: "worktrees"; readonly cursor: Cursor; readonly upserts?: readonly CoveWorkspace[]; readonly removes?: readonly string[] }
   | { readonly topic: "services"; readonly cursor: Cursor; readonly upserts?: readonly Provider[]; readonly removes?: readonly string[] }
+  | { readonly topic: "plugins"; readonly cursor: Cursor; readonly upserts?: readonly Plugin[]; readonly removes?: readonly string[] }
   | { readonly topic: "domain"; readonly cursor: Cursor; readonly value: Domain }
   | { readonly topic: "device_resources"; readonly cursor: Cursor; readonly value: Readonly<Record<string, Resources>> }
-  | { readonly topic: Exclude<Topic, "sessions" | "devices" | "worktrees" | "services" | "domain" | "device_resources">; readonly cursor: Cursor; readonly key?: string };
+  | { readonly topic: Exclude<Topic, "sessions" | "devices" | "worktrees" | "services" | "plugins" | "domain" | "device_resources">; readonly cursor: Cursor; readonly key?: string };
 export type WatchEntry = { topic: Topic; key?: string | undefined; after?: Cursor | undefined; live?: boolean | undefined };
 export type Watched = z.output<typeof WatchResultSchema>["subscriptions"][number];
 

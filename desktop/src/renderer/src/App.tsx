@@ -11,12 +11,14 @@ import { useGlobalKeys } from "./keys";
 import { Rail } from "./nav/Rail";
 import { FirstLaunch } from "./onboard/FirstLaunch";
 import { inElectron, usePlatform } from "./platform";
+import { PluginsMain } from "./plugins/PluginsPage";
 import { resolveTheme, SYSTEM_DARK } from "./settings/preferences";
 import { SettingsMain } from "./settings/SettingsPage";
 import { useSettings } from "./settings/store";
 import { useAppUpdateStore } from "./settings/update";
 import { Sidebar } from "./sidebar/Sidebar";
 import { WindowControls } from "./sidebar/WindowControls";
+import { hasSidebar } from "./state";
 import { useStore } from "./store";
 import { TasksPage, useTaskListIsPage } from "./tasks/TasksPage";
 import { ConfirmHost } from "./ui/Confirm";
@@ -37,6 +39,7 @@ function MainPage() {
   const module = useStore((s) => s.module);
   if (module === "settings") return <SettingsMain />;
   if (module === "tasks") return <TasksPage />;
+  if (module === "plugins") return <PluginsMain />;
   return module === "devices" ? <DevicesMain /> : <Detail />;
 }
 
@@ -52,7 +55,7 @@ function Window() {
   const { setSidebar, setRailOpen } = useStore.getState();
   if (first) return <FirstLaunch />;
   const main = <MainPage />;
-  const sidebarShown = module !== "devices";
+  const sidebarShown = hasSidebar(module);
   const overlay = sidebarShown && sidebar === "overlay";
   if (tier === "narrow") {
     const listPage = module === "sessions" ? page === "list" : module === "tasks" ? taskList : module === "settings" && settingsPage === "nav";
@@ -79,18 +82,18 @@ function Window() {
 /**
  * The top row over the rail and the sidebar: the OS's window controls (macOS traffic lights; gray
  * stand-ins in the browser preview), then the button that folds the sidebar away and brings it back
- * (⌘\); the device module has no sidebar, so no button. It stays put whatever the sidebar does; the
+ * (⌘\); a module without a sidebar has no button. It stays put whatever the sidebar does; the
  * rail and the sidebar start under it.
  */
 function ControlsRow() {
   const t = useT();
   const shown = useStore((s) => s.sidebar !== "rail");
-  const devices = useStore((s) => s.module === "devices");
+  const foldable = useStore((s) => hasSidebar(s.module));
   const toggleSidebar = useStore((s) => s.toggleSidebar);
   return (
     <div className="pointer-events-none absolute top-0 left-0 z-30 flex h-bar items-center gap-1 px-2">
       <WindowControls />
-      {!devices && (
+      {foldable && (
         <span className="pointer-events-auto">
           <IconButton icon={PanelLeft} label={t(shown ? "nav.collapse" : "nav.expand")} onClick={toggleSidebar} />
         </span>

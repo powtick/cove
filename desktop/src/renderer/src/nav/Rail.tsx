@@ -1,9 +1,10 @@
-import { CalendarClock, type LucideIcon, MessagesSquare, MonitorSmartphone, Settings } from "lucide-react";
+import { Blocks, CalendarClock, type LucideIcon, MessagesSquare, MonitorSmartphone, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 import { useDevicesInError } from "../devices/model";
 import { useDevices } from "../devices/store";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
+import { usePluginsNeedAttention } from "../plugins/api";
 import { needsUpdateEntryDot, useAppUpdate } from "../settings/update";
 import { type Attention, attentionOf, buildTree, conversationsOf, isUsable, RANK, unseenFailures } from "../shared";
 import { type Module, useStore } from "../store";
@@ -17,10 +18,10 @@ const MARKS = 4;
 
 /**
  * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules: sessions,
- * scheduled tasks and devices; the gear at the bottom opens settings. The current module sits on a rounded `sel`
+ * scheduled tasks, plugins and devices; the gear at the bottom opens settings. The current module sits on a rounded `sel`
  * ground. Every dot covers every joined domain: Sessions carries the most urgent session (amber waiting on you before
  * red error, the same rule as a folded row); Scheduled Tasks a red dot while a task's last run failed and nobody has
- * opened it; Devices a red dot while a domain's devices are in error (modules §4“status”). A domain that cannot be
+ * opened it; Plugins a red dot while one is signed out or stopped working; Devices a red dot while a domain's devices are in error (modules §4“status”). A domain that cannot be
  * used lights none (its states are not known). With the sidebar folded away and
  * the sessions module on screen, the sessions waiting on you or in error follow under a hairline as their
  * own logos, each with its dot at the top right (one click opens one), so nothing that needs you hides. The window controls' row is above it:
@@ -38,6 +39,8 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const tasks = useTasks((s) => s.tasks);
   const seen = useTasks((s) => s.seen);
   const automations = useModuleOn("automations");
+  const plugins = useModuleOn("plugins");
+  const pluginStopped = usePluginsNeedAttention();
   const usable = (domain: string) => isUsable(snap, domain);
   // Terminals show their status on their own rows only (components §1).
   const urgent = buildTree(conversationsOf(snap))
@@ -72,6 +75,16 @@ export function Rail({ onPick }: { onPick?: () => void }) {
         />
         {automations && (
           <RailButton icon={CalendarClock} name={t("nav.tasks")} state={failed ? t("nav.taskFailed") : null} dot={failed ? "error" : null} selected={module === "tasks"} onClick={() => go("tasks")} />
+        )}
+        {plugins && (
+          <RailButton
+            icon={Blocks}
+            name={t("nav.plugins")}
+            state={pluginStopped ? t("nav.pluginAttention") : null}
+            dot={pluginStopped ? "error" : null}
+            selected={module === "plugins"}
+            onClick={() => go("plugins")}
+          />
         )}
         <RailButton
           icon={MonitorSmartphone}

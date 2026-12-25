@@ -1,5 +1,6 @@
 import { activeJump } from "./opening";
 import { currentPlatform } from "./platform";
+import { usePluginPages } from "./plugins/store";
 import type { Jump } from "./state";
 import { type Drawer, type Store, useStore } from "./store";
 
@@ -15,6 +16,7 @@ function hasSession(s: Store, id: string) {
 export function canGoBack(s: Store): boolean {
   if (s.first) return false;
   if (s.module === "devices") return !!s.drawer;
+  if (s.module === "plugins") return usePluginPages.getState().page !== null;
   if (s.module === "settings") return s.tier === "narrow" && s.settingsPage === "group";
   if (s.module !== "sessions") return false;
   if (s.tier === "narrow") return s.page === "detail";
@@ -74,7 +76,15 @@ export function watchNavigation() {
   ahead.length = 0;
   let last = navigation();
   currentPlatform().setNavigation(last.back, last.forward);
-  return useStore.subscribe((next, prev) => {
+  const publish = (next: Store) => {
+    const now = navigation(next);
+    if (now.back !== last.back || now.forward !== last.forward) currentPlatform().setNavigation(now.back, now.forward);
+    last = now;
+  };
+  const offPlugins = usePluginPages.subscribe((s, prev) => {
+    if (s.page !== prev.page) publish(useStore.getState());
+  });
+  const off = useStore.subscribe((next, prev) => {
     if (prev.module !== next.module || prev.domain !== next.domain || prev.tier !== next.tier || prev.first !== next.first || prev.dataset !== next.dataset) {
       ahead.length = 0;
     } else if (!restoring && changed(prev, next)) {
@@ -82,8 +92,10 @@ export function watchNavigation() {
       if (step) ahead.push(step);
       else ahead.length = 0;
     }
-    const now = navigation(next);
-    if (now.back !== last.back || now.forward !== last.forward) currentPlatform().setNavigation(now.back, now.forward);
-    last = now;
+    publish(next);
   });
+  return () => {
+    offPlugins();
+    off();
+  };
 }

@@ -1,0 +1,566 @@
+{
+  "manifests": {
+    "github": {
+      "schema": 1,
+      "id": "github",
+      "name": "GitHub",
+      "description": "Receives CI results, reviews and issues, searches code and comments",
+      "version": "1.4.2",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["api.github.com"],
+      "login": true,
+      "config": [
+        {
+          "key": "repositories",
+          "label": "Repositories",
+          "type": "list"
+        },
+        {
+          "key": "interval",
+          "label": "Check every",
+          "type": "select",
+          "options": [
+            {
+              "value": "1",
+              "label": "1 minute"
+            },
+            {
+              "value": "5",
+              "label": "5 minutes"
+            }
+          ]
+        },
+        {
+          "key": "ignore_bots",
+          "label": "Ignore bots",
+          "type": "switch"
+        }
+      ],
+      "events": [
+        {
+          "type": "ci_failed",
+          "name": "CI failed",
+          "source_name": "Repository"
+        },
+        {
+          "type": "review_requested",
+          "name": "Review requested",
+          "source_name": "Repository"
+        },
+        {
+          "type": "mentioned",
+          "name": "Mentioned",
+          "source_name": "Repository"
+        },
+        {
+          "type": "issue_opened",
+          "name": "New issue",
+          "source_name": "Repository"
+        },
+        {
+          "type": "merged",
+          "name": "Pull request merged",
+          "source_name": "Repository"
+        }
+      ],
+      "tools": [
+        {
+          "name": "search",
+          "title": "Search code, issues and pull requests",
+          "description": "Search code, issues and pull requests",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "What to look for"
+              }
+            },
+            "required": ["query"]
+          }
+        },
+        {
+          "name": "read",
+          "title": "Read an issue, pull request or file",
+          "description": "Read an issue, pull request or file",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Its address"
+              }
+            },
+            "required": ["url"]
+          }
+        },
+        {
+          "name": "checks",
+          "title": "Read CI results and logs",
+          "description": "Read CI results and logs",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "description": "Branch or commit"
+              }
+            },
+            "required": ["ref"]
+          }
+        },
+        {
+          "name": "comment",
+          "title": "Comment",
+          "description": "Comment",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string",
+                "description": "Its number"
+              },
+              "body": {
+                "type": "string",
+                "description": "Markdown"
+              }
+            },
+            "required": ["number", "body"]
+          }
+        }
+      ]
+    },
+    "lark": {
+      "schema": 1,
+      "id": "lark",
+      "name": "Lark",
+      "description": "Receives messages that mention you, sends messages and reads documents",
+      "version": "0.6.0",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["open.feishu.cn"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "mentioned",
+          "name": "Mentioned",
+          "source_name": "Group"
+        },
+        {
+          "type": "direct",
+          "name": "Direct message"
+        }
+      ],
+      "tools": [
+        {
+          "name": "search",
+          "title": "Search messages and documents",
+          "description": "Search messages and documents",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "What to look for"
+              }
+            },
+            "required": ["query"]
+          }
+        },
+        {
+          "name": "send",
+          "title": "Send a message",
+          "description": "Send a message",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "chat": {
+                "type": "string",
+                "description": "Group or person"
+              },
+              "text": {
+                "type": "string",
+                "description": "Text"
+              }
+            },
+            "required": ["chat", "text"]
+          }
+        }
+      ]
+    },
+    "sentry": {
+      "schema": 1,
+      "id": "sentry",
+      "name": "Sentry",
+      "description": "Receives new errors and alerts and reads their details",
+      "version": "0.3.1",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["sentry.io"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "new_error",
+          "name": "New error",
+          "source_name": "Project"
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "title": "Read an error",
+          "description": "Read an error",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Its id"
+              }
+            },
+            "required": ["id"]
+          }
+        }
+      ]
+    },
+    "linear": {
+      "schema": 1,
+      "id": "linear",
+      "name": "Linear",
+      "description": "Receives issues assigned to you and changes their status",
+      "version": "0.2.0",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["api.linear.app"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "assigned",
+          "name": "Assigned to me",
+          "source_name": "Team"
+        }
+      ],
+      "tools": [
+        {
+          "name": "search",
+          "title": "Search issues",
+          "description": "Search issues",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "What to look for"
+              }
+            },
+            "required": ["query"]
+          }
+        },
+        {
+          "name": "update",
+          "title": "Change an issue",
+          "description": "Change an issue",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "issue": {
+                "type": "string",
+                "description": "Its id"
+              }
+            },
+            "required": ["issue"]
+          }
+        }
+      ]
+    },
+    "telegram": {
+      "schema": 1,
+      "id": "telegram",
+      "name": "Telegram",
+      "description": "Sends and receives messages through a bot",
+      "version": "0.3.0",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["api.telegram.org"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "message",
+          "name": "Message received",
+          "source_name": "Chat"
+        }
+      ],
+      "tools": [
+        {
+          "name": "send",
+          "title": "Send a message",
+          "description": "Send a message",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Text"
+              }
+            },
+            "required": ["text"]
+          }
+        }
+      ]
+    },
+    "rss": {
+      "schema": 1,
+      "id": "rss",
+      "name": "RSS",
+      "description": "Follows sites and blogs",
+      "version": "0.1.4",
+      "server": ["bun", "src/server.ts"],
+      "hosts": [],
+      "login": false,
+      "config": [
+        {
+          "key": "feeds",
+          "label": "Feeds",
+          "type": "list",
+          "required": true
+        }
+      ],
+      "events": [
+        {
+          "type": "article",
+          "name": "New article",
+          "source_name": "Site"
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "title": "Read an article",
+          "description": "Read an article",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "Its address"
+              }
+            },
+            "required": ["url"]
+          }
+        }
+      ]
+    },
+    "notion": {
+      "schema": 1,
+      "id": "notion",
+      "name": "Notion",
+      "description": "Searches, reads and edits pages",
+      "version": "0.2.2",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["api.notion.com"],
+      "login": true,
+      "config": [],
+      "events": [],
+      "tools": [
+        {
+          "name": "search",
+          "title": "Search pages",
+          "description": "Search pages",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "What to look for"
+              }
+            },
+            "required": ["query"]
+          }
+        }
+      ]
+    }
+  },
+  "installed": {
+    "studio": [
+      {
+        "kind": "github",
+        "account": "octo-workshop",
+        "state": "running",
+        "settings": {
+          "repositories": ["harbor", "lantern"],
+          "interval": "1",
+          "ignore_bots": true
+        }
+      },
+      {
+        "kind": "lark",
+        "account": "Studio bot",
+        "state": "running"
+      },
+      {
+        "kind": "sentry",
+        "account": "harbor",
+        "state": "running",
+        "update": "0.4.0"
+      }
+    ],
+    "lab": [
+      {
+        "kind": "github",
+        "account": "octo-lab",
+        "state": "running"
+      },
+      {
+        "kind": "linear",
+        "account": "tidepool",
+        "state": "login_expired",
+        "last_event_at": "2026-12-03T08:12:00Z"
+      }
+    ]
+  },
+  "events": [
+    {
+      "type": "review_requested",
+      "title": "#412 Replace the expired signature check",
+      "summary": "+86 −24, 3 files",
+      "source": "lantern",
+      "at": "2026-12-05T09:52:00Z",
+      "body": "Version 0.9 of the signing library is no longer maintained. This uses the system's own check: old signatures still pass, expired ones are refused.",
+      "link": {
+        "label": "Open pull request",
+        "url": "https://github.com/octo-workshop/lantern/pull/412"
+      }
+    },
+    {
+      "type": "review_requested",
+      "title": "#409 Fix garbled exports",
+      "summary": "+12 −3, 1 file",
+      "source": "harbor",
+      "at": "2026-12-05T07:08:00Z"
+    },
+    {
+      "type": "review_requested",
+      "title": "#401 New sign-in page",
+      "summary": "+410 −188, 21 files",
+      "source": "harbor",
+      "at": "2026-12-04T15:30:00Z"
+    },
+    {
+      "type": "review_requested",
+      "title": "#398 Update the packager",
+      "summary": "+64 −71, 5 files",
+      "source": "lantern",
+      "at": "2026-12-04T11:02:00Z"
+    },
+    {
+      "type": "review_requested",
+      "title": "#390 Remove the old settings page",
+      "summary": "+4 −312, 9 files",
+      "source": "harbor",
+      "at": "2026-12-02T09:40:00Z"
+    },
+    {
+      "type": "review_requested",
+      "title": "#386 Split logs by day",
+      "summary": "+40 −8, 2 files",
+      "source": "lantern",
+      "at": "2026-12-01T18:21:00Z"
+    },
+    {
+      "type": "ci_failed",
+      "title": "CI failed on main",
+      "source": "harbor",
+      "at": "2026-12-05T08:20:00Z"
+    }
+  ],
+  "library": {
+    "domain": "studio",
+    "name": "My plugins",
+    "url": "https://github.com/you/my-plugins",
+    "offers": ["linear", "telegram", "rss", "notion"]
+  },
+  "login": [
+    {
+      "key": "name",
+      "label": "Account",
+      "required": true
+    },
+    {
+      "key": "token",
+      "label": "Access token",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "newer": {
+    "sentry": {
+      "schema": 1,
+      "id": "sentry",
+      "name": "Sentry",
+      "description": "Receives new errors and alerts and reads their details",
+      "version": "0.4.0",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["sentry.io", "eu.sentry.io"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "new_error",
+          "name": "New error",
+          "source_name": "Project"
+        },
+        {
+          "type": "regressed",
+          "name": "Error came back",
+          "source_name": "Project"
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "title": "Read an error",
+          "description": "Read an error",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Its id"
+              }
+            },
+            "required": ["id"]
+          }
+        },
+        {
+          "name": "resolve",
+          "title": "Mark as resolved",
+          "description": "Mark as resolved",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Its id"
+              }
+            },
+            "required": ["id"]
+          }
+        }
+      ]
+    }
+  }
+}

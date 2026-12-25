@@ -1,0 +1,177 @@
+"""Interaction regressions of the desktop plugins module (modules §6), called by regress.py. The evidence is the sample mode's action log and the page, never waiting on fixed durations.
+
+Run alone: python3 design/checks/plugins.py (it starts the server itself, see harness.py).
+"""
+
+import asyncio
+import json
+
+from harness import ST, desktop_server, open_desktop, still
+from playwright.async_api import async_playwright, expect
+
+LOG = f"{ST}.log.map((r) => [r.action, r.domain ?? null, r.plugin ?? null])"
+
+
+async def open_plugins(browser, base, query="", width=1280):
+    p = await open_desktop(browser, base, f"module=plugins{query}", width)
+    p.set_default_timeout(5000)
+    await still(p)
+    return p
+
+
+def domain(p, name):
+    return p.locator(f"[data-plugin-domain={name}]")
+
+
+async def install(browser, base):
+    """Installing from a library goes on to signing in; every request goes once, to that domain."""
+    p = await open_plugins(browser, base)
+    try:
+        studio = domain(p, "studio")
+        await studio.get_by_role("button", name="安装 Telegram").click()
+        dialog = p.get_by_role("dialog")
+        await expect(dialog).to_contain_text("api.telegram.org")
+        await expect(dialog).to_contain_text("保存的密钥")
+        await dialog.get_by_role("button", name="安装", exact=True).click()
+        fields = dialog.get_by_role("textbox")
+        await fields.first.fill("cove_bot")
+        await dialog.locator("input[type=password]").fill("wrong")
+        await dialog.get_by_role("button", name="登录", exact=True).click()
+        # A refused answer brings the same step back with its reason.
+        await expect(dialog.get_by_role("alert")).to_be_visible()
+        await dialog.get_by_role("textbox").first.fill("cove_bot")
+        await dialog.locator("input[type=password]").fill("right")
+        await p.keyboard.press("Enter")
+        await expect(dialog).to_contain_text("已连接")
+        await dialog.get_by_role("button", name="完成").click()
+        await still(p)
+        await expect(p.locator("main h1")).to_have_text("Telegram")
+        await expect(p.locator("main header p")).to_have_text("工坊 · cove_bot")
+        me = "studio-telegram"
+        log = await p.evaluate(LOG)
+        assert log == [["plugin/install", "studio", None], ["plugin/login_start", "studio", me], ["plugin/login_answer", "studio", me], ["plugin/login_answer", "studio", me]], log
+        # Installed, it has left the library's section; another domain's list is as it was.
+        await p.keyboard.press("Escape")
+        await still(p)
+        assert await studio.get_by_role("button", name="安装 Telegram").count() == 0
+        assert await domain(p, "lab").get_by_role("button", name="Telegram", exact=True).count() == 0
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def trouble(browser, base):
+    """An expired sign-in is said once on its row, with the button that mends it, and lights the rail."""
+    p = await open_plugins(browser, base)
+    try:
+        lab = domain(p, "lab")
+        dot = p.locator("nav[aria-label=模块] button[title=插件] .rail-dot")
+        await expect(lab).to_contain_text("登录已过期，2 天未收到事件")
+        assert await dot.get_attribute("data-attention") == "error"
+        await lab.get_by_role("button", name="重新登录").click()
+        dialog = p.get_by_role("dialog")
+        await dialog.get_by_role("textbox").first.fill("tidepool")
+        await dialog.locator("input[type=password]").fill("right")
+        await p.keyboard.press("Enter")
+        await expect(dialog).to_contain_text("已连接")
+        await p.keyboard.press("Escape")
+        await still(p)
+        await expect(lab).not_to_contain_text("登录已过期")
+        assert await dot.count() == 0
+        # “Update” updates; the button goes with the newer version.
+        update = domain(p, "studio").get_by_role("button", name="更新", exact=True)
+        await update.click()
+        # This version asks for more: it says so and waits.
+        await expect(dialog).to_contain_text("eu.sentry.io")
+        await expect(dialog).to_contain_text("标为已解决")
+        assert "plugin/upgrade" not in json.dumps(await p.evaluate(LOG))
+        await dialog.get_by_role("button", name="更新", exact=True).click()
+        await expect(update).to_have_count(0)
+        # Removing is asked once, with what goes along; Cancel sends nothing.
+        github = domain(p, "studio").locator("li", has=p.get_by_role("button", name="GitHub", exact=True))
+        for answer, left in (("取消", 1), ("移除", 0)):
+            await github.hover()
+            await github.get_by_role("button", name="更多").click()
+            await p.get_by_role("menuitem", name="移除").click()
+            box = p.get_by_role("alertdialog")
+            await expect(box).to_contain_text("收到的事件")
+            await box.get_by_role("button", name=answer, exact=True).click()
+            await still(p)
+            assert await domain(p, "studio").get_by_role("button", name="GitHub", exact=True).count() == left, answer
+        log = [entry[0] for entry in await p.evaluate(LOG)]
+        assert log == ["plugin/login_start", "plugin/login_answer", "plugin/upgrade", "plugin/remove"], log
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def page(browser, base):
+    """Events open in place a page at a time; a tool that writes asks before it runs."""
+    p = await open_plugins(browser, base)
+    try:
+        await domain(p, "studio").get_by_role("button", name="GitHub", exact=True).click()
+        await p.get_by_role("button", name="请求我评审", exact=True).click()
+        events = p.get_by_role("region", name="事件")
+        await expect(events.locator("time")).to_have_count(5)
+        await events.get_by_role("button", name="下一页").click()
+        await expect(events.locator("time")).to_have_count(1)
+        await expect(events.get_by_role("button", name="下一页")).to_be_disabled()
+        await events.get_by_role("button", name="上一页").click()
+        await expect(events.locator("time")).to_have_count(5)
+        tools = p.get_by_role("region", name="工具")
+        for name in ("搜索代码、Issue 和 PR", "发表评论"):
+            await tools.get_by_role("button", name=name, exact=True).click()
+            await tools.get_by_role("button", name="试用").click()
+            box = p.get_by_role("alertdialog")
+            if name == "发表评论":
+                await expect(box).to_contain_text("真的执行")
+                await box.get_by_role("button", name="试用").click()
+            await expect(tools.get_by_role("region", name="结果")).to_be_visible()
+        calls = [entry for entry in await p.evaluate(LOG) if entry[0] == "plugin/call_tool"]
+        assert len(calls) == 2, calls
+        # Esc goes back to the home page; ⌘\\ folds nothing here.
+        await p.locator("main h1").click()
+        await p.keyboard.press("Escape")
+        await still(p)
+        await expect(p.locator("main h1")).to_have_text("插件")
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
+async def widths(browser, base):
+    """Two columns while there is room, one in the one-column layout; nothing runs out of the window."""
+    seen = {}
+    for width in (1280, 760, 400):
+        p = await open_plugins(browser, base, "&data=worst", width)
+        try:
+            seen[width] = await p.evaluate("""() => {
+              const list = document.querySelector('[data-plugin-domain] ul');
+              const main = document.querySelector('[data-module=plugins] .overflow-y-auto');
+              return [new Set([...list.children].map((e) => Math.round(e.getBoundingClientRect().left))).size, main.scrollWidth <= main.clientWidth];
+            }""")
+        finally:
+            await p.close()
+    assert seen == {1280: [2, True], 760: [2, True], 400: [1, True]}, json.dumps(seen)
+
+
+CASES = {
+    "D240": ("installing a plugin says what it may do, signs in, takes a refused answer back to its step, and asks each thing of that domain once", install),
+    "D241": ("an expired sign-in shows on its row and the rail until signed in again; Update and Remove go once, Cancel sends nothing", trouble),
+    "D242": ("a plugin's events open in place five a page, a tool that writes asks before running, Esc goes back", page),
+    "D243": ("the plugins' columns follow the window's width without horizontal scrolling", widths),
+}
+
+
+async def main():
+    with desktop_server() as url:
+        async with async_playwright() as p:
+            browser = await p.chromium.launch()
+            for number, (title, check) in CASES.items():
+                await check(browser, url)
+                print("PASS", number, title)
+            await browser.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

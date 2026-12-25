@@ -3,13 +3,13 @@
 // of the item it triggers (states.md §7), from the same row for the host they run in. The renderer
 // matches key presses against the same rows.
 //
-// ⌘1 / ⌘2 / ⌘3 switch modules (sessions, scheduled tasks, devices), as the macOS convention for the sections of a
+// ⌘1 / ⌘2 / ⌘3 / ⌘4 switch modules (sessions, scheduled tasks, devices, plugins), as the macOS convention for the sections of a
 // window's sidebar; the session's two faces (chat, terminal) take ⌥⌘1 / ⌥⌘2 (feedback 6). The file panel is
 // ⌥⌘B, as the editors' side bars are; ⌘S saves the file open in it.
 //
 // The browser column is a proposal: ⌘N, ⌘W and ⌘T belong to the browser and never reach a page, so
 // the web build uses ⌥ combos for them; ⌘F stays the browser's own find, search moves to ⌘K; ⌘1 / ⌘2
-// switch browser tabs, so the faces move to ⌥1 / ⌥2 and the modules to ⌥⇧1 / ⌥⇧2 / ⌥⇧3; ⌘, is the
+// switch browser tabs, so the faces move to ⌥1 / ⌥2 and the modules to ⌥⇧1 … ⌥⇧4; ⌘, is the
 // browser's settings, ours move to ⌥,. List keys (↑↓ ← → Enter Esc) are the same everywhere and are
 // not in the table.
 
@@ -25,6 +25,7 @@ export type Command =
   | "forward"
   | "sessionsModule"
   | "tasksModule"
+  | "pluginsModule"
   | "devicesModule"
   | "chatFace"
   | "terminalFace"
@@ -54,6 +55,7 @@ export const SHORTCUTS: Record<Command, Record<Host, Combo | null>> = {
   sessionsModule: { electron: { mod: true, code: "Digit1" }, browser: { alt: true, shift: true, code: "Digit1" } },
   tasksModule: { electron: { mod: true, code: "Digit2" }, browser: { alt: true, shift: true, code: "Digit2" } },
   devicesModule: { electron: { mod: true, code: "Digit3" }, browser: { alt: true, shift: true, code: "Digit3" } },
+  pluginsModule: { electron: { mod: true, code: "Digit4" }, browser: { alt: true, shift: true, code: "Digit4" } },
   chatFace: { electron: { mod: true, alt: true, code: "Digit1" }, browser: { alt: true, code: "Digit1" } },
   terminalFace: { electron: { mod: true, alt: true, code: "Digit2" }, browser: { alt: true, code: "Digit2" } },
   files: { electron: { mod: true, alt: true, code: "KeyB" }, browser: { alt: true, code: "KeyB" } },

@@ -135,9 +135,9 @@ export class DomainLink {
   }
 
   /** A request on the ready link. */
-  request(method: string, params: JsonObject = {}): Promise<JsonValue> {
+  request(method: string, params: JsonObject = {}, timeoutMs?: number): Promise<JsonValue> {
     if (!this.#ready) return Promise.reject(new CoveError("not_connected"));
-    return this.#call(method, params);
+    return this.#call(method, params, timeoutMs);
   }
 
   /**
@@ -224,10 +224,10 @@ export class DomainLink {
     if (wasReady) this.#o.emit({ kind: "down" });
   }
 
-  #call(method: string, params: JsonObject): Promise<JsonValue> {
+  #call(method: string, params: JsonObject, timeoutMs?: number): Promise<JsonValue> {
     const engine = this.#engine;
     if (!engine) return Promise.reject(new CoveError("not_connected"));
-    return this.#await(engine.request(method, params));
+    return this.#await(engine.request(method, params, timeoutMs));
   }
 
   /** Sends what `outputs` say and waits for the answer to the request among them. */

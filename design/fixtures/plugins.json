@@ -1,0 +1,566 @@
+{
+  "manifests": {
+    "github": {
+      "schema": 1,
+      "id": "github",
+      "name": "GitHub",
+      "description": "接收 CI、评审和 Issue，搜索代码、发表评论",
+      "version": "1.4.2",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["api.github.com"],
+      "login": true,
+      "config": [
+        {
+          "key": "repositories",
+          "label": "监听的仓库",
+          "type": "list"
+        },
+        {
+          "key": "interval",
+          "label": "拉取间隔",
+          "type": "select",
+          "options": [
+            {
+              "value": "1",
+              "label": "1 分钟"
+            },
+            {
+              "value": "5",
+              "label": "5 分钟"
+            }
+          ]
+        },
+        {
+          "key": "ignore_bots",
+          "label": "忽略机器人",
+          "type": "switch"
+        }
+      ],
+      "events": [
+        {
+          "type": "ci_failed",
+          "name": "CI 失败",
+          "source_name": "仓库"
+        },
+        {
+          "type": "review_requested",
+          "name": "请求我评审",
+          "source_name": "仓库"
+        },
+        {
+          "type": "mentioned",
+          "name": "提到我",
+          "source_name": "仓库"
+        },
+        {
+          "type": "issue_opened",
+          "name": "有新 Issue",
+          "source_name": "仓库"
+        },
+        {
+          "type": "merged",
+          "name": "PR 合并",
+          "source_name": "仓库"
+        }
+      ],
+      "tools": [
+        {
+          "name": "search",
+          "title": "搜索代码、Issue 和 PR",
+          "description": "搜索代码、Issue 和 PR",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "要找的内容"
+              }
+            },
+            "required": ["query"]
+          }
+        },
+        {
+          "name": "read",
+          "title": "读取 Issue、PR 或文件",
+          "description": "读取 Issue、PR 或文件",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "地址"
+              }
+            },
+            "required": ["url"]
+          }
+        },
+        {
+          "name": "checks",
+          "title": "读取 CI 结果和日志",
+          "description": "读取 CI 结果和日志",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "description": "分支或提交"
+              }
+            },
+            "required": ["ref"]
+          }
+        },
+        {
+          "name": "comment",
+          "title": "发表评论",
+          "description": "发表评论",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": "string",
+                "description": "编号"
+              },
+              "body": {
+                "type": "string",
+                "description": "Markdown"
+              }
+            },
+            "required": ["number", "body"]
+          }
+        }
+      ]
+    },
+    "lark": {
+      "schema": 1,
+      "id": "lark",
+      "name": "飞书",
+      "description": "接收群里 @ 你的消息，发消息、查文档",
+      "version": "0.6.0",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["open.feishu.cn"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "mentioned",
+          "name": "@ 我",
+          "source_name": "群"
+        },
+        {
+          "type": "direct",
+          "name": "收到私聊"
+        }
+      ],
+      "tools": [
+        {
+          "name": "search",
+          "title": "搜索消息和文档",
+          "description": "搜索消息和文档",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "要找的内容"
+              }
+            },
+            "required": ["query"]
+          }
+        },
+        {
+          "name": "send",
+          "title": "发送消息",
+          "description": "发送消息",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "chat": {
+                "type": "string",
+                "description": "群或人"
+              },
+              "text": {
+                "type": "string",
+                "description": "内容"
+              }
+            },
+            "required": ["chat", "text"]
+          }
+        }
+      ]
+    },
+    "sentry": {
+      "schema": 1,
+      "id": "sentry",
+      "name": "Sentry",
+      "description": "接收新错误和告警，读取错误详情",
+      "version": "0.3.1",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["sentry.io"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "new_error",
+          "name": "有新错误",
+          "source_name": "项目"
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "title": "读取错误详情",
+          "description": "读取错误详情",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "编号"
+              }
+            },
+            "required": ["id"]
+          }
+        }
+      ]
+    },
+    "linear": {
+      "schema": 1,
+      "id": "linear",
+      "name": "Linear",
+      "description": "接收指派给你的任务，修改任务状态",
+      "version": "0.2.0",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["api.linear.app"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "assigned",
+          "name": "指派给我",
+          "source_name": "团队"
+        }
+      ],
+      "tools": [
+        {
+          "name": "search",
+          "title": "搜索任务",
+          "description": "搜索任务",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "要找的内容"
+              }
+            },
+            "required": ["query"]
+          }
+        },
+        {
+          "name": "update",
+          "title": "修改任务状态",
+          "description": "修改任务状态",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "issue": {
+                "type": "string",
+                "description": "编号"
+              }
+            },
+            "required": ["issue"]
+          }
+        }
+      ]
+    },
+    "telegram": {
+      "schema": 1,
+      "id": "telegram",
+      "name": "Telegram",
+      "description": "通过 Bot 收发消息",
+      "version": "0.3.0",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["api.telegram.org"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "message",
+          "name": "收到消息",
+          "source_name": "会话"
+        }
+      ],
+      "tools": [
+        {
+          "name": "send",
+          "title": "发送消息",
+          "description": "发送消息",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "内容"
+              }
+            },
+            "required": ["text"]
+          }
+        }
+      ]
+    },
+    "rss": {
+      "schema": 1,
+      "id": "rss",
+      "name": "RSS",
+      "description": "订阅网站和博客的更新",
+      "version": "0.1.4",
+      "server": ["bun", "src/server.ts"],
+      "hosts": [],
+      "login": false,
+      "config": [
+        {
+          "key": "feeds",
+          "label": "订阅地址",
+          "type": "list",
+          "required": true
+        }
+      ],
+      "events": [
+        {
+          "type": "article",
+          "name": "有新文章",
+          "source_name": "网站"
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "title": "读取一篇文章",
+          "description": "读取一篇文章",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "地址"
+              }
+            },
+            "required": ["url"]
+          }
+        }
+      ]
+    },
+    "notion": {
+      "schema": 1,
+      "id": "notion",
+      "name": "Notion",
+      "description": "搜索、读取和编辑页面",
+      "version": "0.2.2",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["api.notion.com"],
+      "login": true,
+      "config": [],
+      "events": [],
+      "tools": [
+        {
+          "name": "search",
+          "title": "搜索页面",
+          "description": "搜索页面",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "要找的内容"
+              }
+            },
+            "required": ["query"]
+          }
+        }
+      ]
+    }
+  },
+  "installed": {
+    "studio": [
+      {
+        "kind": "github",
+        "account": "octo-workshop",
+        "state": "running",
+        "settings": {
+          "repositories": ["harbor", "lantern"],
+          "interval": "1",
+          "ignore_bots": true
+        }
+      },
+      {
+        "kind": "lark",
+        "account": "工坊机器人",
+        "state": "running"
+      },
+      {
+        "kind": "sentry",
+        "account": "harbor",
+        "state": "running",
+        "update": "0.4.0"
+      }
+    ],
+    "lab": [
+      {
+        "kind": "github",
+        "account": "octo-lab",
+        "state": "running"
+      },
+      {
+        "kind": "linear",
+        "account": "tidepool",
+        "state": "login_expired",
+        "last_event_at": "2026-12-03T08:12:00Z"
+      }
+    ]
+  },
+  "events": [
+    {
+      "type": "review_requested",
+      "title": "#412 换掉过期的签名校验",
+      "summary": "+86 −24，3 个文件",
+      "source": "lantern",
+      "at": "2026-12-05T09:52:00Z",
+      "body": "签名库 0.9 已经停止维护，这里换成系统自带的校验。旧的签名文件仍然能通过，过期的会直接拒绝。",
+      "link": {
+        "label": "打开 PR",
+        "url": "https://github.com/octo-workshop/lantern/pull/412"
+      }
+    },
+    {
+      "type": "review_requested",
+      "title": "#409 修复导出乱码",
+      "summary": "+12 −3，1 个文件",
+      "source": "harbor",
+      "at": "2026-12-05T07:08:00Z"
+    },
+    {
+      "type": "review_requested",
+      "title": "#401 登录页改版",
+      "summary": "+410 −188，21 个文件",
+      "source": "harbor",
+      "at": "2026-12-04T15:30:00Z"
+    },
+    {
+      "type": "review_requested",
+      "title": "#398 升级打包工具",
+      "summary": "+64 −71，5 个文件",
+      "source": "lantern",
+      "at": "2026-12-04T11:02:00Z"
+    },
+    {
+      "type": "review_requested",
+      "title": "#390 去掉旧的设置页",
+      "summary": "+4 −312，9 个文件",
+      "source": "harbor",
+      "at": "2026-12-02T09:40:00Z"
+    },
+    {
+      "type": "review_requested",
+      "title": "#386 日志按天分文件",
+      "summary": "+40 −8，2 个文件",
+      "source": "lantern",
+      "at": "2026-12-01T18:21:00Z"
+    },
+    {
+      "type": "ci_failed",
+      "title": "main 上的 CI 失败",
+      "source": "harbor",
+      "at": "2026-12-05T08:20:00Z"
+    }
+  ],
+  "library": {
+    "domain": "studio",
+    "name": "我的插件库",
+    "url": "https://github.com/you/my-plugins",
+    "offers": ["linear", "telegram", "rss", "notion"]
+  },
+  "login": [
+    {
+      "key": "name",
+      "label": "账号",
+      "required": true
+    },
+    {
+      "key": "token",
+      "label": "访问令牌",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "newer": {
+    "sentry": {
+      "schema": 1,
+      "id": "sentry",
+      "name": "Sentry",
+      "description": "接收新错误和告警，读取错误详情",
+      "version": "0.4.0",
+      "server": ["bun", "src/server.ts"],
+      "hosts": ["sentry.io", "eu.sentry.io"],
+      "login": true,
+      "config": [],
+      "events": [
+        {
+          "type": "new_error",
+          "name": "有新错误",
+          "source_name": "项目"
+        },
+        {
+          "type": "regressed",
+          "name": "错误再次出现",
+          "source_name": "项目"
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "title": "读取错误详情",
+          "description": "读取错误详情",
+          "access": "read",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "编号"
+              }
+            },
+            "required": ["id"]
+          }
+        },
+        {
+          "name": "resolve",
+          "title": "标为已解决",
+          "description": "标为已解决",
+          "access": "write",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "编号"
+              }
+            },
+            "required": ["id"]
+          }
+        }
+      ]
+    }
+  }
+}

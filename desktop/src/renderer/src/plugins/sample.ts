@@ -1,0 +1,263 @@
+// Plugins in a browser tab (the dev preview): a hub that lives in memory and answers the same requests. Signing in takes
+// any value; `wrong` is refused, to see the step come back with its error.
+import type { OpParams, OpResult, Plugin, PluginEvent, PluginLibrary, PluginLoginStep, PluginManifest, PluginOffer, PluginSettings } from "@cove/backend/ops";
+import samplesEn from "@design/fixtures/plugins.en.json";
+import samplesZh from "@design/fixtures/plugins.json";
+import { create } from "zustand";
+import { CoveError } from "../data/link";
+import { recordAction, useStore } from "../store";
+import type { Ask, PluginOp } from "./api";
+
+interface Kept {
+  readonly manifest: PluginManifest;
+  readonly settings: PluginSettings;
+  readonly events: readonly PluginEvent[];
+}
+
+interface Sample {
+  readonly plugins: Readonly<Record<string, Readonly<Record<string, Plugin>>>>;
+  readonly kept: Readonly<Record<string, Kept>>;
+  readonly libraries: Readonly<Record<string, readonly PluginLibrary[]>>;
+}
+
+type Installed = { kind: string; account: string; state: string; settings?: PluginSettings; update?: string; last_event_at?: string };
+type Event = { type: string; title: string; source: string; at: string; summary?: string; body?: string; link?: { label: string; url: string } };
+interface Data {
+  manifests: Record<string, PluginManifest>;
+  installed: Record<string, Installed[]>;
+  events: Event[];
+  library: { domain: string; name: string; url: string; offers: string[] };
+  /** Newer versions a library has of what is installed. */
+  newer: Record<string, PluginManifest>;
+  login: Extract<PluginLoginStep, { kind: "form" }>["fields"];
+}
+
+/** The one place where the sample crosses over from the types JSON gives it. */
+const typed = (sample: unknown) => sample as Data;
+const data = () => typed(useStore.getState().lang === "zh" ? samplesZh : samplesEn);
+const now = () => useStore.getState().snap.now;
+const offerOf = (manifest: PluginManifest): PluginOffer => ({ path: `plugins/${manifest.id}`, manifest });
+
+function viewOf(id: string, key: string, manifest: PluginManifest, more: Partial<Plugin>): Plugin {
+  return {
+    id,
+    kind: manifest.id,
+    key,
+    name: manifest.name,
+    description: manifest.description,
+    installed_version: manifest.version,
+    state: "running",
+    tools: manifest.tools.map(({ name, title }) => ({ name, title })),
+    has_login: manifest.login,
+    has_settings: manifest.config.length > 0,
+    created_at: now(),
+    version: 1,
+    ...more,
+  };
+}
+
+function eventOf(plugin: string, i: number, { source, ...event }: Event): PluginEvent {
+  return { ...event, id: `${plugin}-${i}`, plugin, received_at: event.at, source: { id: source, name: source } };
+}
+
+function fresh(): Sample {
+  const { dataset } = useStore.getState();
+  const { manifests, installed, events, library, newer } = data();
+  if (dataset === "empty") return { plugins: {}, kept: {}, libraries: {} };
+  const plugins: Record<string, Record<string, Plugin>> = {};
+  const kept: Record<string, Kept> = {};
+  const from = { id: `library-${library.domain}`, url: library.url, name: library.name, single: false, skipped: [], checked_at: now() };
+  const offers = [...Object.values(newer), ...library.offers.flatMap((id) => (manifests[id] ? [manifests[id]] : []))].map(offerOf);
+  for (const [domain, list] of Object.entries(installed)) {
+    plugins[domain] = {};
+    for (const [i, { kind, account, settings = {}, state, ...more }] of list.entries()) {
+      const manifest = manifests[kind];
+      if (!manifest) continue;
+      const id = `${domain}-${kind}`;
+      plugins[domain][id] = viewOf(id, kind, manifest, { ...more, state, account: { id: account, name: account }, created_at: `2026-11-0${i + 1}T08:00:00Z`, library: from.id });
+      kept[id] = { manifest, settings, events: kind === "github" ? events.map((event, n) => eventOf(id, n, event)) : [] };
+    }
+  }
+  return { plugins, kept, libraries: { [library.domain]: [{ ...from, offers }] } };
+}
+
+export const usePluginSample = create<Sample>()(() => ({ plugins: {}, kept: {}, libraries: {} }));
+usePluginSample.setState(fresh());
+useStore.subscribe((s, prev) => {
+  if (s.dataset !== prev.dataset || s.lang !== prev.lang) usePluginSample.setState(fresh());
+});
+
+const form = (): PluginLoginStep => ({ kind: "form", fields: data().login });
+
+/** The folder “Local Folder” picks in the preview. */
+export const sampleFolder = () => Promise.resolve({ ref: "sample-package", folder: "~/code/my-plugins" });
+
+class Domain {
+  readonly #domain: string;
+  constructor(domain: string) {
+    this.#domain = domain;
+  }
+
+  find(ref: string): Plugin {
+    const plugin = usePluginSample.getState().plugins[this.#domain]?.[ref];
+    if (!plugin) throw new CoveError("not_found");
+    return plugin;
+  }
+
+  put(plugin: Plugin, kept?: Partial<Kept>): { plugin: Plugin } {
+    const next = { ...plugin, version: plugin.version + 1 };
+    usePluginSample.setState((s) => {
+      const before = s.kept[plugin.id];
+      const after = kept && { manifest: data().manifests[plugin.kind] as PluginManifest, settings: {}, events: [], ...before, ...kept };
+      return { plugins: { ...s.plugins, [this.#domain]: { ...s.plugins[this.#domain], [plugin.id]: next } }, ...(after && { kept: { ...s.kept, [plugin.id]: after } }) };
+    });
+    return { plugin: next };
+  }
+
+  remove(id: string): void {
+    usePluginSample.setState((s) => {
+      const { [id]: _, ...left } = s.plugins[this.#domain] ?? {};
+      return { plugins: { ...s.plugins, [this.#domain]: left } };
+    });
+  }
+
+  /** What a plugin is once nothing is in its way any more. */
+  settled(plugin: Plugin): Plugin["state"] {
+    if (plugin.has_login && !plugin.account) return "needs_login";
+    const { manifest, settings = {} } = usePluginSample.getState().kept[plugin.id] ?? {};
+    const missing = manifest?.config.some((field) => field.required && !(settings[field.key] as string | string[] | undefined)?.length);
+    return missing ? "needs_settings" : "running";
+  }
+
+  install({ source, key }: OpParams<"plugin/install">): { plugin: Plugin } {
+    const manifest = data().manifests[source.path.split("/").at(-1) ?? ""];
+    if (!manifest) throw new CoveError("not_found");
+    const id = `${this.#domain}-${key ?? manifest.id}`;
+    if (usePluginSample.getState().plugins[this.#domain]?.[id]) throw new CoveError("name_taken");
+    const plugin = viewOf(id, key ?? manifest.id, manifest, source.from === "library" ? { library: source.library } : {});
+    this.put(plugin, { manifest });
+    return this.put({ ...plugin, state: this.settled(plugin) });
+  }
+
+  answer({ plugin: ref, turn, values }: OpParams<"plugin/login_answer">): void {
+    const plugin = this.find(ref);
+    const login = plugin.login;
+    if (!login) throw new CoveError("expired");
+    if (Object.values(values).includes("wrong")) this.put({ ...plugin, login: { ...login, turn: turn + 1, error: "It does not accept this." } });
+    else {
+      const { login: _, last_event_at: __, ...signedIn } = plugin;
+      const next = { ...signedIn, account: plugin.account ?? { id: values.name ?? "", name: values.name ?? "" } };
+      this.put({ ...next, state: this.settled(next) });
+    }
+  }
+
+  libraries(): readonly PluginLibrary[] {
+    return usePluginSample.getState().libraries[this.#domain] ?? [];
+  }
+
+  setLibraries(libraries: readonly PluginLibrary[]): void {
+    usePluginSample.setState((s) => ({ libraries: { ...s.libraries, [this.#domain]: libraries } }));
+  }
+
+  addLibrary(url: string): PluginLibrary {
+    if (url.split("/").length < 5) throw new CoveError("library_unreachable", { reason: "bad_address" });
+    if (url.includes("empty")) throw new CoveError("plugin_invalid", { field: "cove-plugin.json", reason: "missing" });
+    const known = this.libraries().find((one) => one.url === url);
+    if (known) return known;
+    const { manifests, library } = data();
+    const single = url.includes("single");
+    const offers = (single ? ["rss"] : library.offers).flatMap((id) => (manifests[id] ? [offerOf(manifests[id])] : []));
+    const added: PluginLibrary = { id: `library-${this.#domain}-${this.libraries().length}`, url, name: library.name, single, offers, skipped: [], checked_at: now() };
+    this.setLibraries([...this.libraries(), added]);
+    return added;
+  }
+
+  events({ plugin, type, after, limit = 50 }: OpParams<"plugin/events">): OpResult<"plugin/events"> {
+    const all = (usePluginSample.getState().kept[plugin]?.events ?? []).filter((event) => type === undefined || event.type === type);
+    const from = after === undefined ? 0 : all.findIndex((event) => event.id === after) + 1;
+    const items = all.slice(from, from + limit);
+    const last = items.at(-1);
+    return { items: [...items], cursor: { epoch: 1, seq: 0 }, ...(last && from + limit < all.length && { next: last.id }) };
+  }
+
+  test(ref: string, type: string): PluginEvent {
+    const { manifest, events } = usePluginSample.getState().kept[ref] ?? {};
+    const name = manifest?.events.find((one) => one.type === type)?.name ?? type;
+    const event: PluginEvent = { id: `${ref}-test-${events?.length ?? 0}`, plugin: ref, type, at: now(), received_at: now(), title: name, test: true };
+    this.put(this.find(ref), { events: [event, ...(events ?? [])] });
+    return event;
+  }
+}
+
+type Answers = { readonly [N in PluginOp]?: (domain: Domain, params: OpParams<N>) => OpResult<N> };
+
+const ANSWERS: Answers = {
+  "plugin/get": (domain, { plugin }) => {
+    const kept = usePluginSample.getState().kept[plugin];
+    if (!kept) throw new CoveError("not_found");
+    return { plugin: domain.find(plugin), manifest: kept.manifest, settings: kept.settings };
+  },
+  "plugin/library_list": (domain) => ({ items: [...domain.libraries()] }),
+  "plugin/library_add": (domain, { url }) => ({ library: domain.addLibrary(url) }),
+  "plugin/library_refresh": (domain, { library }) => {
+    const found = domain.libraries().find((one) => one.id === library);
+    if (!found) throw new CoveError("not_found");
+    return { library: found };
+  },
+  "plugin/library_remove": (domain, { library }) => {
+    domain.setLibraries(domain.libraries().filter((one) => one.id !== library));
+    return {};
+  },
+  "plugin/preview": (_, params) => ({ package: params.package, offers: [offerOf(data().manifests.rss as PluginManifest)] }),
+  "plugin/install": (domain, params) => domain.install(params),
+  "plugin/upgrade": (domain, { plugin }) => {
+    const { update, ...found } = domain.find(plugin);
+    const manifest = data().newer[found.kind] ?? (data().manifests[found.kind] as PluginManifest);
+    return domain.put({ ...found, installed_version: update ?? found.installed_version }, { manifest });
+  },
+  "plugin/update": (domain, { plugin, settings, enabled }) => {
+    const found = domain.find(plugin);
+    if (settings) domain.put(found, { settings: settings as PluginSettings });
+    return domain.put({ ...found, state: enabled === false ? "disabled" : domain.settled(found) });
+  },
+  "plugin/config_options": (_, { key }) => ({ options: key === "repositories" ? ["harbor", "lantern", "tidepool"].map((value) => ({ value, label: value })) : [] }),
+  "plugin/restart": (domain, { plugin }) => domain.put({ ...domain.find(plugin), state: domain.settled(domain.find(plugin)) }),
+  "plugin/sign_out": (domain, { plugin }) => {
+    const { account: _, ...found } = domain.find(plugin);
+    return domain.put({ ...found, state: "needs_login" });
+  },
+  "plugin/remove": (domain, { plugin }) => {
+    domain.remove(plugin);
+    return {};
+  },
+  "plugin/login_start": (domain, { plugin }) => domain.put({ ...domain.find(plugin), login: { id: "sign-in", turn: 1, step: form() } }),
+  "plugin/login_answer": (domain, params) => {
+    domain.answer(params);
+    return {};
+  },
+  "plugin/login_cancel": (domain, { plugin }) => {
+    const { login: _, ...found } = domain.find(plugin);
+    domain.put(found);
+    return {};
+  },
+  "plugin/recent": (domain, { plugin }) => ({ events: domain.events({ plugin, limit: 3 }).items }),
+  "plugin/events": (domain, params) => domain.events(params),
+  "plugin/send_test": (domain, { plugin, type }) => ({ event: domain.test(plugin, type) }),
+  "plugin/call_tool": (_, params) => ({ content: [{ type: "text", text: JSON.stringify(params.arguments, null, 2) }] }),
+  "plugin/logs": () => ({
+    lines: [
+      { at: now(), text: "started" },
+      { at: now(), text: "poll 200 84ms" },
+    ],
+  }),
+};
+
+/** What only reads, or was not asked by a person, stays out of the record of actions. */
+const QUIET = /\/(get|icon|library_list|events|recent|logs|config_options|preview|library_refresh)$/;
+
+export const sampleAsk: Ask = async (domain, op, params) => {
+  if (!QUIET.test(op)) recordAction({ action: op, domain, ...("plugin" in params && { plugin: String(params.plugin) }) });
+  const answer = ANSWERS[op];
+  if (!answer) throw new CoveError("not_found");
+  return answer(new Domain(domain), params);
+};

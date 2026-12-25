@@ -45,7 +45,7 @@ Combined keys with ⌘ always go to the app (except a few line-editing keys on t
 |---|---|---|---|
 | New Session | ⌘N | ⌥N | App-level |
 | Search | ⌘F | ⌘K | App-level |
-| Sessions / Scheduled Tasks / Devices | ⌘1 / ⌘2 / ⌘3 | ⌥⇧1 / ⌥⇧2 / ⌥⇧3 | App-level |
+| Sessions / Scheduled Tasks / Devices / Plugins | ⌘1 / ⌘2 / ⌘3 / ⌘4 | ⌥⇧1 / ⌥⇧2 / ⌥⇧3 / ⌥⇧4 | App-level |
 | Settings | ⌘, | ⌥, | App-level |
 | Collapse / expand the sidebar | ⌘\ | ⌘\ | App-level |
 | Back | ⌘[ | ⌥← | App-level |
@@ -318,7 +318,7 @@ The menu bar is a macOS habit, its content generated from the shortcut table abo
 | Cove | About Cove, Settings… (⌘,), Services, Hide, Show All, Quit (all system items). Outside macOS there is no such menu, and “Settings” moves to the end of the “Session” menu |
 | Session | New Session (⌘N), Search (⌘F), a separator, Chat (⌥⌘1), Terminal (⌥⌘2), File Panel (⌥⌘B), Save File (⌘S), a separator, Close Session (⌘W) |
 | Edit | The system Edit menu (Undo, Cut, Copy, Paste, Select All, Dictation, emoji), with no items added |
-| View | Sessions (⌘1), Scheduled Tasks (⌘2), Devices (⌘3), a separator, Show or Hide Sidebar (⌘\; greyed in the devices module), Back (⌘[), a separator, Actual Size (⌘0), Zoom In (⌘+), Zoom Out (⌘−), a separator, Enter Full Screen |
+| View | Sessions (⌘1), Scheduled Tasks (⌘2), Devices (⌘3), Plugins (⌘4), a separator, Show or Hide Sidebar (⌘\; no effect in the devices and plugins modules), Back (⌘[), a separator, Actual Size (⌘0), Zoom In (⌘+), Zoom Out (⌘−), a separator, Enter Full Screen |
 | Window | Minimize, Zoom, a separator, Close Window (⇧⌘W) |
 
 - **⌘W belongs to sessions, and the window's “Close Window” gives way to ⇧⌘W**: in this product closing a session is more common than closing a window (components §5).

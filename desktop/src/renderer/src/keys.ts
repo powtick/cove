@@ -12,10 +12,12 @@ import { moduleOn } from "./nav/modules";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
 import { currentPlatform } from "./platform";
+import { usePluginPages } from "./plugins/store";
 import { attentionOf, hasChat } from "./shared";
 import { type Command, commandOf } from "./shortcuts";
 import { SEARCH_ID } from "./sidebar/SearchRow";
 import { TREE_ID } from "./sidebar/SessionTree";
+import { hasSidebar } from "./state";
 import { type Store, useStore } from "./store";
 
 const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
@@ -124,6 +126,10 @@ function save(s: Store): boolean {
 function back(s: Store): boolean {
   if (!canGoBack(s)) return false;
   if (s.module === "devices") return drawerBack();
+  if (s.module === "plugins") {
+    usePluginPages.getState().show(null);
+    return true;
+  }
   const toList = s.module === "sessions" && !activeJump(s);
   s.back();
   if (toList) focusSoon(TREE_ID);
@@ -151,9 +157,8 @@ const COMMANDS: Record<Command, (s: Store) => boolean> = {
   search,
   closeSession,
   interrupt,
-  // The device module has no sidebar to fold (modules §1).
   toggleSidebar: (s) => {
-    if (s.module === "devices") return false;
+    if (!hasSidebar(s.module)) return false;
     s.toggleSidebar();
     return true;
   },
@@ -164,6 +169,11 @@ const COMMANDS: Record<Command, (s: Store) => boolean> = {
   tasksModule: (s) => {
     if (!moduleOn("automations")) return false;
     s.setModule("tasks");
+    return true;
+  },
+  pluginsModule: (s) => {
+    if (!moduleOn("plugins")) return false;
+    s.setModule("plugins");
     return true;
   },
   devicesModule: (s) => {
@@ -197,7 +207,7 @@ function onEscape(): boolean {
     s.setRailOpen(false);
     return true;
   }
-  if (s.module === "settings" || s.module === "devices" || (s.tier === "narrow" && s.page === "detail")) return run("back");
+  if (s.module === "settings" || !hasSidebar(s.module) || (s.tier === "narrow" && s.page === "detail")) return run("back");
   return false;
 }
 

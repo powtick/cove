@@ -151,6 +151,11 @@ export interface HubBridge {
   leave(hubId: string): Promise<HubResult<{ revoked: boolean }>>;
   /** Uploads an attachment via /files/uploads using the domain's sealed credential and pinned TLS socket. */
   uploadFile(input: { hub_id: string; name: string; mime: string; bytes: Uint8Array }, progress?: (offset: number) => void): Promise<HubResult<UploadedFile>>;
+  /**
+   * Packs a plugin's folder on this computer and uploads it. The system panel picks the folder; `folder` starts it at one
+   * uploaded before, or skips the panel when that was in this run. Null: the panel was cancelled.
+   */
+  uploadPluginFolder(input: { hub_id: string; folder?: string }): Promise<HubResult<{ readonly ref: string; readonly folder: string } | null>>;
   /** Downloads an attachment via GET /files/{ref} using the domain's sealed credential and pinned TLS socket. */
   downloadFile(input: DownloadInput): Promise<HubResult<DownloadedFile>>;
   /**
@@ -277,6 +282,7 @@ export const CHANNEL = {
   hubPair: "cove:hub-pair",
   hubLeave: "cove:hub-leave",
   hubUploadFile: "cove:hub-upload-file",
+  hubUploadPluginFolder: "hub:upload-plugin-folder",
   hubUploadProgress: "cove:hub-upload-progress",
   hubSaveFile: "cove:hub-save-file",
   hubPreviewFile: "cove:hub-preview-file",

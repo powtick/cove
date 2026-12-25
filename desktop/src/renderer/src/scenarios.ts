@@ -24,7 +24,7 @@ export function initial(): Pick<State, "host" | "width" | "theme" | "lang" | "ma
     dataset: pick("data", ["demo", "worst", "empty"], "demo"),
     first: q.get("first") === "1",
     connection: pick("conn", ["sample", "machine", "hub", "restart"], "sample"),
-    module: pick("module", ["sessions", "tasks", "devices", "settings"], "sessions"),
+    module: pick("module", ["sessions", "tasks", "plugins", "devices", "settings"], "sessions"),
   };
 }
 

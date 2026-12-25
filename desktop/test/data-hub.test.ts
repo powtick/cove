@@ -72,8 +72,8 @@ describe("the window's data of a domain", () => {
     await first.flush();
     const seen = first.entry().data;
     first.runtime.stop();
-    const { services, ...cached } = seen.cursors;
-    expect(services).toBeDefined();
+    const { services, plugins, ...cached } = seen.cursors;
+    expect([services, plugins]).not.toContain(undefined);
     expect(first.cacheOf()?.stored()?.data.cursors).toEqual(cached);
     expect(first.cacheOf()?.stored()?.data.providers).toEqual({});
 
@@ -106,7 +106,7 @@ describe("the window's data of a domain", () => {
     const second = setup(wire, first.caches);
     await second.runtime.refresh();
     await wire.settle();
-    expect(wire.methods.slice(at).filter((m) => m.endsWith("/list"))).toEqual(["_cove/provider/list"]);
+    expect(wire.methods.slice(at).filter((m) => m.endsWith("/list"))).toEqual(["_cove/provider/list", "_cove/plugin/list"]);
     expect(wire.methods.slice(at).filter((m) => m === "_cove/domain/get")).toHaveLength(1);
     expect(second.entry().data.devices[MOCK_DEFAULTS.deviceMiniId]?.name).toBe("Renamed while closed");
     await second.flush();

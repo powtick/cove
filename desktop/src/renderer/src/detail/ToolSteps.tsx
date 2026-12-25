@@ -9,6 +9,7 @@ import { itemContent, itemContentLimit } from "../data/session-actions";
 import { useT } from "../i18n";
 import { FileLink } from "../md/FileLink";
 import { Markdown } from "../md/Markdown";
+import { usePluginToolName } from "../plugins/tool-name";
 import { machineOf } from "../scenarios";
 import { completePart, duration, exampleReader, isLong, type Part, partLines, preview, runTimer, toolDetail, toolTime } from "../shared";
 import { recordAction, useStore } from "../store";
@@ -99,6 +100,7 @@ function StepLine({ id, index, at, turn, step }: { id: string; index: number; at
   const key = stepKeyOf(id, index, turn, step, at);
   const open = useOpened((s) => s.open[key] === true);
   const toggle = useOpened((s) => s.toggle);
+  const pluginTool = usePluginToolName(step.mcp);
   if (step.background) return <BackgroundStep id={step.background} />;
   if (step.tool === "think") return <ThinkLine stepKey={key} open={open} onToggle={() => toggle(key)} step={step} />;
   if (step.tool === "create") return <CreateLine step={step} />;
@@ -117,7 +119,7 @@ function StepLine({ id, index, at, turn, step }: { id: string; index: number; at
         className="group/step flex h-row items-center gap-1 rounded-item text-base text-text2 outline-none hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring"
       >
         {failed ? <Glyph icon={TOOL_ICON[step.tool]} dot="err" /> : <Icon icon={TOOL_ICON[step.tool]} className={running ? "text-text2" : "text-text3"} />}
-        <span className={`min-w-0 flex-1 truncate text-left ${running ? "shimmer font-medium" : ""}`}>{step.label}</span>
+        <span className={`min-w-0 flex-1 truncate text-left ${running ? "shimmer font-medium" : ""}`}>{pluginTool ?? step.label}</span>
         {running && step.since ? <StepClock since={step.since} /> : <StepResult step={step} />}
         <Icon icon={ChevronRight} className={`size-icon-sm text-text3 ${open ? "rotate-90" : "invisible group-hover/step:visible group-focus-visible/step:visible"}`} />
       </button>
