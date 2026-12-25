@@ -44,7 +44,7 @@ const KEYED: ReadonlySet<string> = new Set(
 );
 
 /** Fields that name what an operation acted on, for the audit log's `target`. */
-const TARGET_FIELDS = ["device", "client", "task", "workspace", "worktree", "provider", "model", "service", "plugin", "library"] as const;
+const TARGET_FIELDS = ["device", "client", "task", "run", "workspace", "worktree", "provider", "model", "service", "plugin", "library"] as const;
 
 export class OpCalls {
   readonly #deps: OpDeps;
@@ -65,7 +65,8 @@ export class OpCalls {
       this.#log.error("op_failed", { op, code, ...(session && { session }), request_id: requestId ?? context.requestId ?? this.#deps.newId() });
     };
     try {
-      const module = op === "domain/update_settings" && isJsonObject(params) && params.key === "backup" ? "backup" : OPS[op].module;
+      const setting = op === "domain/update_settings" ? stringOf(isJsonObject(params) ? params : undefined, "key") : undefined;
+      const module = setting === "backup" || setting === "automations" ? setting : OPS[op].module;
       if (stage === "ready" && module !== null && !this.#deps.modules.includes(module)) return { outcome: refuse("module_disabled", { module }) };
       const result = await this.#call(principal, op, params, stage, connection);
       if (!result) {

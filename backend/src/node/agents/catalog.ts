@@ -88,6 +88,8 @@ export interface AgentDescriptor {
   readonly registersStagedDirectory?: boolean;
   /** CLI flags in `launch_params.args` that override earlier occurrences from the adapter spec. */
   readonly overrideFlags?: readonly string[];
+  /** Runs the `command` launch setting and ends with it (ABP `bridge.lifecycle@1` `command`). */
+  readonly runsCommand?: boolean;
   /** How the plugins' tools reach it: in its arguments, or in a file below the home directory that lists MCP servers. */
   readonly tools?: { readonly args: (server: ToolServer) => readonly string[] } | { readonly file: string };
   /** Launch configuration options advertised under ABP `bridge.lifecycle@1` (absent for terminal-only shells). */
@@ -215,6 +217,7 @@ export const AGENT_CATALOG: Readonly<Record<string, AgentDescriptor>> = {
     alwaysInstalled: true,
     loginAlwaysOk: true,
     hostsForegroundAgent: true,
+    runsCommand: true,
   },
 };
 

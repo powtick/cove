@@ -1,82 +1,65 @@
 # Scheduled tasks
 
-Scheduled tasks are the built-in hub module `automations`, not an extension: they can be switched off in the hub configuration, and while off `task/*` returns `module_disabled` and clients do not show the scheduled tasks page (see [extensions.md](extensions.md#1-built-in-hub-modules)).
+Scheduled tasks are the built-in hub module `automations`, not an extension: they can be switched off in the hub configuration, and while off `task/*` returns `module_disabled` and clients do not show the page (see [extensions.md](extensions.md#1-built-in-hub-modules)).
 
 - When due, the hub opens a new session per the task's settings, or sends a message to an existing session.
 - It goes through the same operation set the app and the command line use.
 
-The UI is the "Scheduled tasks" module page in the design rules ([design/README.md](../../design/README.md)).
+The interface calls them "Automations" (「自动化」) and is specified in [design/modules.md](../../design/modules.md#2-automations).
 
 ## 1. Model
 
 A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
 
-- **Basic**: name, owning domain.
-- **Triggers**: a list, so that other kinds can join later. For now a task has exactly one, a schedule: a time rule and its time zone.
-- **Time rule**, six kinds:
-  - daily;
-  - weekdays;
-  - weekly (choose days of the week);
-  - every N minutes or N hours;
-  - once (date plus time);
-  - cron (5 fields).
-- **Time zone**: IANA name, defaulting to the time zone of the client that created the task.
+- **Name**.
+- **Triggers**: a list, so that other kinds can join later. For now a task has exactly one, a schedule: a time rule and its time zone (IANA name, by default the creating client's).
+- **Time rule**, six kinds: daily; weekdays; weekly (choose days); every N minutes or N hours; once (date plus time); cron (5 fields). Several times a day are written as cron.
 - **What to do**, two kinds:
-  - **Open a new session**: device, agent (or terminal), directory (or "new worktree each time"), permission mode, service (subscription if not chosen, see [models.md](models.md)), model, first message, attachments. A terminal has no permission mode, service or model, and the first message becomes the command to run. The model stores the real model id plus service id, not levels such as "default / fast / deep"; the agent dropdown filters by the selected device, listing only installed ones, all selectable, without showing whether logged in.
-  - **Send to an existing session**: session, message.
-- **State**: enabled or paused.
+  - **Open a new session**: device, agent (or terminal), directory (or "new worktree each time"), permission mode, service (subscription if not chosen, see [models.md](models.md)), model, first message, attachments. The model stores the real model id plus service id, not levels such as "default / fast / deep". The session's title is the task's name. A new worktree starts from the repository's current branch and gets an automatic name.
+  - **Send to an existing session**: session, message, attachments.
+  - Attachments are uploaded files. The hub keeps each one's own file name with the task, whatever name the client sent.
+- **`max_running`**: how many of its runs may go on at once, 1 to 10. With 1, the default, a run waits for the previous one. A task that sends to a session always has 1.
+- **State**: running on its schedule, or paused and why: by the user, a one-time task that is over, or after a restore.
 - **Who created it, who changed it**: which client or which session's agent. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
-- **`version`**: used as an optimistic lock, see [database.md](database.md#3-writing-performance-transactions-deadlocks).
+- **`version`**: an optimistic lock for edits, see [database.md](database.md#3-writing-performance-transactions-deadlocks). The schedule moving on does not change it.
 
-**Run records** are stored in a separate table `task_runs`, deleted along with the task. Each record has:
+A **terminal** task has the agent `shell`: its message is a command. The hub creates the session with the `command` launch setting, the shell runs it and ends, and the session keeps the exit code and the last line ([terminals.md](terminals.md)). The node has to know that setting (`command` in ABP's `bridge.lifecycle@1`); a run on an older node fails with `node_outdated`.
 
-- planned time, actual start and end times;
-- the result, four kinds: running, succeeded, failed (with reason), skipped (with reason);
-- the session it opened.
-
-Each task keeps its most recent 500 run records; older ones are regularly cleaned up by the hub.
+**Runs** are in the table `task_runs`, deleted along with the task. Each has its planned time, start and end, state, reason, the session it opened or wrote to, a one-line summary (the first sentence of the answer, a command's last line, or what went wrong) and, for a command, the exit code. A task keeps its latest 500 finished runs; older ones are regularly cleaned up.
 
 ## 2. Scheduling
 
-- **Scheduling is a pure state machine**:
-  - inputs: the task list, the state of the last run, the current time. Time is passed in from outside.
-  - outputs: "what should run now" and "the earliest next time".
-  - "the earliest next time" is written into the hub's to-do table, and a background program wakes it when due (see [storage.md](storage.md#hub-to-do-table)). Any task change triggers recomputation.
-  - a domain has one hub, so no distributed lock is needed.
-- **Computing times**:
-  - the time rule computation, including time zones and daylight saving, is written only once on the hub;
-  - the "next three times" clients must display is computed by the hub via `task/preview`; neither client writes its own copy.
-  - rule text on the list and task pages is written in product language (such as "every Saturday 18:00") and computed by the hub as well; cron source text appears only on the edit page, and the time zone is not shown when it matches the local one.
-- **After the due time**:
-  1. first write a "running" run record.
-  2. then call `session/create` or `send` as "scheduled task "name"", the same path as the app and the command line.
-  3. the message's source is recorded in ABP's `ext` (`_cove.origin = task:<task-id>`), and clients write the source in the title bar and above that message accordingly.
-- **How the result is computed**:
-  - **Success**: the session's turn completes normally.
-  - **Failure**: an error, launch failure, device offline.
-  - the result is based on the session's state events, and the hub writes it back to the run record on receipt.
-  - notifications are the usual three kinds (pending, completed, error), triggered by the session itself, with no extra kind added.
+- **Time computation** lives in one pure module, `hub/schedules/rule.ts`. The next times clients show come from `task/preview` and `task/get`; no client computes its own. A clock time keeps its hour across daylight saving; one the clock skips runs an hour later that day, one that happens twice runs once. An interval goes on through both changes.
+- **Waking up**: each task that has a next time has one `task_due` row in the hub's to-do table (see [storage.md](storage.md#hub-to-do-table)). Changing, pausing or resuming a task replaces the row, so a job that is already being handled for the old time does nothing.
+- **At the due time**, one transaction holds the task's row, writes the run (`running` or `queued`) and moves the task on to its next time. Then the launch goes out, outside the transaction, as the scheduled task: `session/create`, or `session/prompt` with `when_busy: queue`, through the gateway like everyone else's requests. The run's id is both the request id and the message id, so asking twice opens one session and sends one message.
+- **Following a run**: the hub reads how it ends from the session, not from the launch.
+  - A new session's run ends with its first turn; a message's run ends with the turn that message started, whatever else happens in that session. Background work the turn left behind does not hold the run open.
+  - A command's run ends with the terminal: exit code 0 is success, anything else is a failure.
+  - If the session ends first, the run is stopped when the user closed it, else failed.
+  - The answer's last message can be recorded after its turn ended; the summary is filled in then.
+- **Nothing is only in memory**: at start and every minute the hub looks at the runs that are going on and at the queues, and takes up what a stopped hub left behind. A launch that was cut off and left no session within two minutes has failed.
 
-## 3. Edge cases
+## 3. Runs
 
-- **The previous run has not finished**: this one is skipped, recorded as "skipped: previous run not finished".
-  - for tasks that open a new session: "not finished" means the session opened last time has not ended this turn.
-  - for tasks that send to an existing session: the previous message is still queued or running.
-- **Node offline**: when the target device is offline at the due time, this run records "failed: device offline" (`host_unreachable`); the hub does not queue for it, wait for the device to return, or rerun it (see [boundary.md](boundary.md#where-the-gateway-sits-what-it-does)).
-- **Times missed while the hub is down**: not rerun. After the hub starts, each missed task gets only one "skipped: hub offline" record.
-- **Paused**: no runs, no records. After resuming, it starts from the next time.
-- **Run now**: ignores the time rule, runs once immediately, and likewise obeys "skip if the previous run has not finished".
-- **One-time tasks**: automatically become paused after running, kept for convenience to run again.
+States: `queued`, `running`, `ok`, `failed`, `stopped` (the user interrupted or closed it: no failure), `skipped` (it never started).
+
+- **The previous run has not finished**: with room under `max_running` the run starts next to it, otherwise it is queued. The queue has no limit and nothing is dropped; runs start in order as earlier ones end. A run started by hand follows the same rule. A queued run can be cancelled (`task/cancel_run`), and starts with the task as it is by then.
+- **The hub was down at the due time**: never run, however short the gap. After the hub starts, a task gets one `skipped` record with `hub_offline`, however many times it missed. The hub's machine having slept counts the same: its clock jumped by more than a minute.
+- **The device is offline at the due time**: the run fails at once with `host_unreachable`; the hub does not queue it, wait for the device or run it later (see [boundary.md](boundary.md#where-the-gateway-sits-what-it-does)). Only in the 30 seconds after the hub itself started or woke does it ask again, because its devices are still connecting.
+- **Paused**: no runs and no records. Scheduled runs already in the queue wait until the task resumes, which starts from its next time.
+- **All paused** (domain setting `automations`): the same for every task, each keeping its own paused state.
+- **Run now** works on a paused task too, and does not wait behind a held queue.
+- **One-time tasks** are paused (`once_done`) once their time has passed, run or missed. A new time arms them again.
+- **Editing the target session or device away**: a closed session is not resumed, the run fails with `session_closed`.
+
+Reasons (`TASK_RUN_REASONS`): `hub_offline`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`. A launch can also fail with the name of another error from `ops/errors.ts`; clients show those as a failed launch.
+
+**Notifications**: every success and every failure is told about, not merged, under each client's own switches for completed and error. A run that ends with a turn is told about by the session's ordinary notification. A command, and a run that failed without a turn, is told about by the task itself ([push.md](push.md#triggers-and-filtering)). Stopped and skipped runs are silent.
+
+**Unseen failure** (`unseen_failure`, the red dot): the last failed run ended after the task was last opened on any client, and no run that ended later succeeded.
 
 ## 4. Operations and CLI
 
-- **Operations**: add these operations in `ops/`:
-  - `task/list`, `task/get`;
-  - `task/create`, `task/update`, `task/delete`, `task/duplicate`;
-  - `task/pause`, `task/resume`, `task/run`;
-  - `task/runs`;
-  - `task/preview`, `task/mark_seen` (item by item in [api.md](api.md#37-scheduled-tasks-_covetask-m4)).
-- **Command line**: `cove task …` is generated from the same operation definitions. Agents in sessions can also create and change tasks, with no extra restriction at the product layer, as with the other operations in [Between agents](agent-comms.md).
-- **Code location**:
-  - the hub's `hub/schedules/`: model, scheduling state machine, execution;
-  - the time rule computation lives in one of its pure modules, tested with daylight saving and cron cases.
+- **Operations** (`_cove/task/*`): list, get, create, update, delete, duplicate, pause, resume, run, cancel_run, runs, preview, mark_seen, item by item in [api.md](api.md#37-scheduled-tasks-_covetask).
+- **Command line**: `cove task …`. Agents in sessions can also create and change tasks, with no extra restriction at the product layer, as with the other operations in [Between agents](agent-comms.md).
+- **Code location**, `hub/schedules/`: `rule.ts` (times), `admission.ts` (what may start, since when the hub is awake) and `outcome.ts` (how a run ended) are pure; `service.ts` starts and follows runs; `launch.ts` turns a task into the calls; `ops.ts` answers the operations.

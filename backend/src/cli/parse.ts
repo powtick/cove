@@ -8,6 +8,7 @@ import { type CliGlobalMeta, parseFlags, parsePositiveInt, stripGlobalFlags } fr
 import { parsePlugin } from "./parse-plugins.js";
 import { parseRegistration } from "./parse-registration.js";
 import { parseAgent, parseAnswer, parseBackground, parseClose, parseCreate, parseInterrupt, parseRead, parseRename, parseResume, parseSend, parseWait } from "./parse-sessions.js";
+import { parseTask } from "./parse-tasks.js";
 import { parseRepo, parseWorktree } from "./parse-worktrees.js";
 import { parsePagedList, validatedAbpCall, validatedCall, validatedOpCall } from "./validate.js";
 
@@ -160,6 +161,8 @@ function parseCommand(command: string, rest: readonly string[], meta: CliGlobalM
       return parseWorktree(rest, meta, opts);
     case "repo":
       return parseRepo(rest, meta, opts);
+    case "task":
+      return parseTask(rest, meta, opts);
     case "device":
       return parseDevice(rest, meta);
     case "provider":

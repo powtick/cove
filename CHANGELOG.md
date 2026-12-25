@@ -10,6 +10,13 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+### Added
+
+- Automations, on desktop, iPhone and iPad: have an agent work at a time you set. Each run opens a new session, runs a command in a terminal, or writes to a session you already have, daily, on weekdays, weekly, at an interval, once, or by a cron rule. While one run goes on the next one queues, or up to ten run at once. The page shows how the last runs went and lists every run, and you get a notification for each run that succeeds or fails. Pause one or all of them, run one now, or start from an example. The hub and the device need this version of Cove.
+- `cove task` lists, adds, edits, pauses, runs and removes automations from the command line.
+- Plugins connect a domain to other services: they receive events such as messages, and give agents tools. Install one from a public repository or a folder on your computer under Plugins on the desktop, sign in there, and every agent in the domain can use its tools, as its own approval mode allows. The iPhone app doesn't show them yet. A plugin runs on the hub and can read the hub's files and saved keys: install only what you trust.
+- `cove plugin` starts a plugin library from a template, installs and updates plugins and calls their tools. The `cove-plugin-creator` skill in the repository teaches an agent to write one.
+
 ## [0.1.17] - 2026-12-25
 
 ### Added

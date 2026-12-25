@@ -127,6 +127,7 @@ let schemaTypes: [String: @Sendable (Data) throws -> JSONValue] = [
     "SessionBackgroundStopParams": { try roundTrip(SessionBackgroundStopParams.self, $0) },
     "SessionCloseParams": { try roundTrip(SessionCloseParams.self, $0) },
     "SessionCommandParams": { try roundTrip(SessionCommandParams.self, $0) },
+    "SessionExit": { try roundTrip(SessionExit.self, $0) },
     "SessionForkParams": { try roundTrip(SessionForkParams.self, $0) },
     "SessionForkResult": { try roundTrip(SessionForkResult.self, $0) },
     "SessionHead": { try roundTrip(SessionHead.self, $0) },

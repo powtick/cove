@@ -45,7 +45,7 @@ Combined keys with ⌘ always go to the app (except a few line-editing keys on t
 |---|---|---|---|
 | New Session | ⌘N | ⌥N | App-level |
 | Search | ⌘F | ⌘K | App-level |
-| Sessions / Scheduled Tasks / Devices / Plugins | ⌘1 / ⌘2 / ⌘3 / ⌘4 | ⌥⇧1 / ⌥⇧2 / ⌥⇧3 / ⌥⇧4 | App-level |
+| Sessions / Automations / Devices / Plugins | ⌘1 / ⌘2 / ⌘3 / ⌘4 | ⌥⇧1 / ⌥⇧2 / ⌥⇧3 / ⌥⇧4 | App-level |
 | Settings | ⌘, | ⌥, | App-level |
 | Collapse / expand the sidebar | ⌘\ | ⌘\ | App-level |
 | Back | ⌘[ | ⌥← | App-level |
@@ -58,7 +58,7 @@ Combined keys with ⌘ always go to the app (except a few line-editing keys on t
 
 - The browser column is only for dev mode: ⌘N, ⌘W, ⌘F, ⌘1, ⌘, go to the browser and can't reach the page, replaced with ⌥ combinations. The installed client uses only the desktop column. List keys (↑↓ ← → Return esc Space) are the same in both columns on both ends and don't enter this table.
 - **App-level** works at any time (on desktop it switches modules and the sidebar follows; iPad full screen as desktop; a single column pushes that page). Zoom scales the whole interface together, remembered across launches (foundations §Type).
-- **Session-level** targets the session being viewed on screen (on Mac and iPad full screen the one in the details area; in a single column only on a session page). List pages, the new session page, settings, and whole-page scheduled tasks and devices have no target, and these keys don't respond (nothing interrupts, closes, or switches the surface of a session behind them); when the corresponding button or menu item is unavailable the shortcut is unavailable too (a closed or device-offline session's ⌘. sends no interrupt).
+- **Session-level** targets the session being viewed on screen (on Mac and iPad full screen the one in the details area; in a single column only on a session page). List pages, the new session page, settings, automations and devices have no target, and these keys don't respond (nothing interrupts, closes, or switches the surface of a session behind them); when the corresponding button or menu item is unavailable the shortcut is unavailable too (a closed or device-offline session's ⌘. sends no interrupt).
 - **One keystroke does one thing**: the same command may come both from a key and from the native menu (whichever arrives first is up to the system), a second within 100 ms counts as the same press and is ignored.
 - While a menu, popover, or sheet is open none of these keys respond; close it first; esc in the composer belongs to the composer.
 - **⌘.** always targets the main session, even with the focus in Agent details; stopping an Agent or a background item uses its own stop button (background §6), with no shortcut.
@@ -283,9 +283,9 @@ Every joined domain is in the one list (components §1, modules §1 “Domains�
 
 Desktop: watching a session in Workshop, a Laboratory session starts needing you → its row gets the amber dot, and so does the icon rail's “Sessions” (it counts every domain) → click the row → the session opens in place; the window now works in Laboratory: the sidebar's “New Session” starts there and the devices drawer, if open on a Workshop card, closes; the list doesn't move or refold → open a Workshop session again → the window works in Workshop. No request is sent for any of this beyond the `mark_seen` an opened session requires.
 
-Scheduled tasks list every domain's tasks, grouped under domain captions when there are several; opening one makes the window work in its domain, so “+” creates there. The devices module draws every domain's topology one under another; tapping a card or a column's “Add” / “Pair” opens the drawer in that card's domain.
+Automations list every domain's, each under its domain when there are several, with its own “New” there; opening one makes the window work in its domain. The devices module draws every domain's topology one under another; tapping a card or a column's “Add” / “Pair” opens the drawer in that card's domain.
 
-iPhone: the home list holds every domain under its caption; tapping a row pushes it; More → Devices lists every domain's devices; More → Scheduled Tasks every domain's tasks. Tapping a notification: back to the home root, then push that session.
+iPhone: the home list holds every domain under its caption; tapping a row pushes it; More → Devices lists every domain's devices; More → Automations every domain's automations. Tapping a notification: back to the home root, then push that session.
 
 Ids from different hubs never mix: two hubs may both have a session `s01`; they are two rows, each opening, closing and sending on its own hub. Leaving a domain (§13) removes its rows, caption and cache; after the last domain is left, back to the pairing page.
 
@@ -297,12 +297,12 @@ Mac: drag a log file into the conversation → a file block “build.log · 2.3 
 
 Tapping a thumbnail in a message views it large; tapping a file block uses the system preview. Failed uploads are marked red, tapped to retry; × removes. With the device offline there is no + (components §7 “Attachments”).
 
-## 17. On iPhone: scheduled tasks, devices, settings, search
+## 17. On iPhone: automations, devices, settings, search
 
 The home screen is the session list (modules §1).
 
-- **More**: the round “…” at the top right → a menu: “Devices”, “Scheduled Tasks”, a separator, “Settings”. A red dot on “…” and on the matching item when a domain has a device error or an unseen failed run; amber on “Settings” when an update is required.
-- **Scheduled Tasks**: More → “Scheduled Tasks” → push the scheduled tasks page (round ‹ at the top-left, the title centered, round + at the top-right), every domain's tasks under domain captions when there are several → tap a row to push the task page → the round ‹ goes back one level at a time to the home screen. Opening a task whose latest run failed counts as seen, 0 requests.
+- **More**: the round “…” at the top right → a menu: “Devices”, “Automations”, a separator, “Settings”. A red dot on “…” and on the matching item when a domain has a device error or an unseen failed run; amber on “Settings” when an update is required.
+- **Automations**: More → “Automations” → push the list (round ‹ at the top-left, the title centered, ⋯ and + at the top-right or in each domain's header) → tap a row to push its page → “Trigger” or “Action” brings up the dialog as a sheet, a run pushes its session → the round ‹ goes back one level at a time. Opening a page whose latest run failed counts as seen: 1 `task/mark_seen`.
 - **Devices**: More → “Devices” → push the devices page: every domain's topology one under another, with “Join Domain” as the last row → tap the hub card, a node row, or a client row to push that page → tap a category row to push one more level → the round ‹ goes back level by level to the home screen.
 - **Settings**: More → “Settings” → the settings sheet covers the home screen from below → the round × at the top-left closes it, returning to the home screen's previous position; inside the sheet going down a level pushes, with a round ‹ at the top-left.
 - **Search**: the round magnifier at the bottom-left → the bottom switches to a search field and “Cancel”, the focus goes in and the keyboard comes up, the list filters in place across every domain (results keeping the list's shape, §14) → scrolling the list or tapping the list's blank area only dismisses the keyboard, the search term and results kept → tapping a result: search ends (the term cleared, the keyboard dismissed, the bottom back to search and “New Session”), then the session is pushed; back is the normal home screen, only the rows above that session unfolded → “Cancel” clears it and the bottom returns.
@@ -318,7 +318,7 @@ The menu bar is a macOS habit, its content generated from the shortcut table abo
 | Cove | About Cove, Settings… (⌘,), Services, Hide, Show All, Quit (all system items). Outside macOS there is no such menu, and “Settings” moves to the end of the “Session” menu |
 | Session | New Session (⌘N), Search (⌘F), a separator, Chat (⌥⌘1), Terminal (⌥⌘2), File Panel (⌥⌘B), Save File (⌘S), a separator, Close Session (⌘W) |
 | Edit | The system Edit menu (Undo, Cut, Copy, Paste, Select All, Dictation, emoji), with no items added |
-| View | Sessions (⌘1), Scheduled Tasks (⌘2), Devices (⌘3), Plugins (⌘4), a separator, Show or Hide Sidebar (⌘\; no effect in the devices and plugins modules), Back (⌘[), a separator, Actual Size (⌘0), Zoom In (⌘+), Zoom Out (⌘−), a separator, Enter Full Screen |
+| View | Sessions (⌘1), Automations (⌘2), Devices (⌘3), Plugins (⌘4), a separator, Show or Hide Sidebar (⌘\; greyed in Automations, Devices and Plugins), Back (⌘[), a separator, Actual Size (⌘0), Zoom In (⌘+), Zoom Out (⌘−), a separator, Enter Full Screen |
 | Window | Minimize, Zoom, a separator, Close Window (⇧⌘W) |
 
 - **⌘W belongs to sessions, and the window's “Close Window” gives way to ⇧⌘W**: in this product closing a session is more common than closing a window (components §5).

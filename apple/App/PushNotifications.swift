@@ -167,7 +167,7 @@ final class PushNotifications: NSObject, UIApplicationDelegate, ObservableObject
 struct NotificationRouting: ViewModifier {
     @ObservedObject var notifications: PushNotifications
     let coordinator: AppCoordinator
-    let open: (ScopedSessionID) -> Void
+    let open: (NotificationDestination) -> Void
 
     private struct Registration: Equatable {
         let domains: Set<String>
@@ -203,7 +203,7 @@ struct NotificationRouting: ViewModifier {
                     await coordinator.selectDomain(target.domainID)
                 }
                 guard !Task.isCancelled, target == notifications.openedLocalSession else { return }
-                open(target)
+                open(.session(target))
                 notifications.openedLocalSession = nil
             }
     }

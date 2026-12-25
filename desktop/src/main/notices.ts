@@ -10,7 +10,7 @@ import { fill } from "../../../design/strings/format.js";
 import { knownAgent } from "../shared/agents";
 import type { LocalSendNotice, NoticeTarget } from "../shared/bridge";
 import icons from "../shared/notice-icons.json";
-import { firstSentence, type NoticeStrings, pendingText } from "../shared/notice-text";
+import { firstSentence, type NoticeStrings, pendingText, runText } from "../shared/notice-text";
 import type { ListFile } from "./domains";
 
 /** A notification as the OS shows it. */
@@ -62,8 +62,9 @@ function isBackgroundError(item: Posted): boolean {
 
 /** Both sync and posted use the same text, including silent replacements of a completed turn. */
 export function noticeText(item: Posted, strings: NoticeStrings): { title: string; body: string } {
-  const title = fill(strings.notify.title, { session: item.title, machine: item.device });
+  const title = item.device ? fill(strings.notify.title, { session: item.title, machine: item.device }) : item.title;
   const preview = item.preview?.trim();
+  if (item.task) return { title, body: preview || runText(strings, item.kind, item.task.reason) };
   if (item.kind === "done") return { title, body: preview ? firstSentence(preview) : strings.settings.notify.done };
   if (item.kind === "error") {
     const line = preview?.split("\n", 1)[0]?.trim();
@@ -177,6 +178,7 @@ export class NoticeBoard {
       session: item.session,
       ...(item.background?.root_agent ? { root_agent: item.background.root_agent } : {}),
       ...(item.interaction === undefined ? {} : { interaction: item.interaction }),
+      ...(item.task === undefined ? {} : { task: item.task.id }),
     };
     return () => this.#o.open(target);
   }

@@ -17,6 +17,8 @@ export interface NoticeTarget {
   readonly session: string;
   readonly interaction?: string;
   readonly root_agent?: string;
+  /** About an automation's run that no turn told of: its page opens. */
+  readonly task?: string;
 }
 
 /** A local system notification raised by the sending client when a message definitively failed before bridge acceptance. */

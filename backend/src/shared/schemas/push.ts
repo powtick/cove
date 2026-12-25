@@ -30,6 +30,10 @@ export const PushBodySchema = z.object({
       root_agent: Id.optional().describe("Outermost agent to open, including the target itself for a direct sub-agent."),
     })
     .optional(),
+  task: z
+    .object({ id: Id, reason: z.string().optional().describe("Why the run failed, a `TaskRun.reason`.") })
+    .optional()
+    .describe("A scheduled task's run that no session event tells about: a command that ended, or a launch that failed. `session` is the run's session, or the task when it has none."),
   title: z.string(),
   device: z.string(),
   preview: z.string().optional(),

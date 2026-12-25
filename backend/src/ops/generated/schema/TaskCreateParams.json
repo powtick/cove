@@ -19,6 +19,12 @@
     "action": {
       "$ref": "TaskAction.json"
     },
+    "max_running": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "Runs that may go on at the same time. With 1, a run waits for the previous one. Runs over the limit are queued, never dropped."
+    },
     "paused": {
       "type": "boolean"
     }

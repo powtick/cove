@@ -8,9 +8,12 @@ import type { SqlDatabase } from "../../platform/db.js";
 import type { Resources } from "../../shared/schemas/device.js";
 import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
 import { sessionLookup } from "../db/repos/sessions.js";
+import { runsById } from "../db/repos/task-runs.js";
+import { tasksById } from "../db/repos/tasks.js";
 import { type Effects, type HandlerDeps, jsonObject } from "../handlers/context.js";
 import { sessionViews } from "../handlers/sessions.js";
 import { devicesChange, domainChange, resourcesChange } from "../handlers/topics.js";
+import { runView, taskViews } from "../schedules/view.js";
 import { providersById } from "../services/repo.js";
 import type { Change, Numbered } from "../watch/log.js";
 import type { PeerEvents } from "../watch/peer-events.js";
@@ -53,6 +56,8 @@ export class Publisher {
     if (effects.services !== undefined) await this.services(effects.services);
     if (effects.domain === true) await this.domain();
     if (effects.sessions !== undefined) await this.sessions(effects.sessions);
+    if (effects.tasks !== undefined) await this.tasks(effects.tasks);
+    if (effects.task_runs !== undefined) await this.taskRuns(effects.task_runs);
     if (effects.plugins !== undefined) await this.plugins(effects.plugins);
   }
 
@@ -70,6 +75,23 @@ export class Publisher {
       ...(services.size > 0 ? { upserts: [...services.values()].map(jsonObject) } : {}),
       ...(removes.length > 0 ? { removes } : {}),
     });
+  }
+
+  /** Scheduled tasks, one that is gone being a remove. */
+  async tasks(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const views = await taskViews(this.#db, await tasksById(this.#db, ids));
+    const kept = new Set(views.map((task) => task.id));
+    const removes = [...new Set(ids)].filter((id) => !kept.has(id));
+    this.#watchers.publish({ topic: "tasks", ...(views.length > 0 ? { upserts: views.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes } : {}) });
+  }
+
+  /** Runs, to whoever looks at their task. */
+  async taskRuns(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const byTask = new Map<string, JsonObject[]>();
+    for (const run of (await runsById(this.#db, ids)).map(runView)) byTask.set(run.task, [...(byTask.get(run.task) ?? []), jsonObject(run)]);
+    for (const [key, upserts] of byTask) this.#watchers.publish({ topic: "task_runs", key, upserts });
   }
 
   /** Plugins, one that is gone being a remove. */

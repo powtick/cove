@@ -1,4 +1,4 @@
-import { ArrowUp, CircleAlert, FileText, ImageIcon, Plus, Trash2, X } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { type ClipboardEvent, createRef, type DragEvent, type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useStore as useZustand } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -11,15 +11,13 @@ import { bridge } from "../platform/electron";
 import { forModel } from "../shared";
 import { useStore } from "../store";
 import { commandsOf } from "../transcript";
-import { ContextMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
 import { Presence } from "../ui/Presence";
-import { AttachmentTile } from "./Attachments";
 import { type Choice, ChoiceList, choicesFor, type MentionSearch, useMentions } from "./ChoiceList";
 import { CommandMenus } from "./Choices";
+import { AttachedRow, BottomRow, SendButton } from "./ComposerParts";
 import { stageFiles } from "./draft-uploads";
 import { attached, draftSelections, drafts, MAX_FILES, type Picked, selectOnMount, setAttachments, watchAttachments } from "./drafts";
-import { UploadStatus } from "./UploadStatus";
 import { useStripHeight } from "./useStripHeight";
 
 const NO_FEED = createStore<FeedState>()(() => EMPTY_FEED);
@@ -68,7 +66,9 @@ interface BoxProps {
   action?: (draft: { text: string; files: Picked[] }, send: () => void) => ReactNode;
   /** `@` looks for files in the session's folder (one `fs/search` per change); absent, `@` is just text. */
   mention?: MentionSearch | undefined;
-  onSend: (text: string, files: Picked[]) => void;
+  /** Every change of the text, for a box whose text is saved with a form; Enter is a new line there. */
+  onText?: (text: string) => void;
+  onSend?: (text: string, files: Picked[]) => void;
 }
 
 /**
@@ -98,6 +98,7 @@ export function ComposerBox({
   retry,
   action,
   mention,
+  onText,
   onSend,
 }: BoxProps) {
   const availableCommands = useCommands(draftKey, plain);
@@ -137,6 +138,7 @@ export function ComposerBox({
     setDismissed(false);
     setActive(0);
     drafts.set(draftKey, value);
+    onText?.(value);
     search(value, caret);
   };
   const shown = heldText ?? text;
@@ -163,7 +165,7 @@ export function ComposerBox({
     if (!ready) return;
     const name = text.trim().split(/\s+/, 1)[0];
     if (name && availableCommands.some((c) => c.interactive && c.name === name)) return openCommand(name);
-    onSend(text, sendable);
+    onSend?.(text, sendable);
     clear();
   };
 
@@ -216,12 +218,12 @@ export function ComposerBox({
           placeholder={disabled ? note : placeholder}
           onPaste={paste}
           onChange={(e) => update(e.target.value, e.target.selectionStart)}
-          onKeyDown={(e) => boxKeys(e, { choices, active, setActive, dismiss: () => setDismissed(true), pick, send })}
+          onKeyDown={(e) => boxKeys(e, { choices, active, setActive, dismiss: () => setDismissed(true), pick, ...(onSend ? { send } : {}) })}
           className={`grow-field block w-full flex-1 resize-none bg-transparent px-2 text-chat text-text outline-none placeholder:text-text3 disabled:text-text3 ${fieldHeight(disabled, tall)}`}
         />
         <CommandMenus value={menus}>
           <BottomRow imagesOnly={attach?.allowFiles === false} canAttach={canAttach} strip={disabled} left={left} right={right} onAdd={add}>
-            {sendSlot({ disabled, retry, action: action && (() => action({ text, files: sendable }, send)), send: <SendButton ready={ready} onSend={send} /> })}
+            {sendSlot({ disabled, retry, action: action && (() => action({ text, files: sendable }, send)), send: onSend && <SendButton ready={ready} onSend={send} /> })}
           </BottomRow>
         </CommandMenus>
       </div>
@@ -331,7 +333,7 @@ function useAttachments(draftKey: string, attach: Attach, disabled: boolean) {
  */
 function boxKeys(
   e: KeyboardEvent<HTMLTextAreaElement>,
-  keys: { choices: Choice[]; active: number; setActive: (i: number) => void; dismiss: () => void; pick: (choice: Choice | undefined) => void; send: () => void },
+  keys: { choices: Choice[]; active: number; setActive: (i: number) => void; dismiss: () => void; pick: (choice: Choice | undefined) => void; send?: () => void },
 ) {
   if (e.nativeEvent.isComposing) return;
   const { choices, active } = keys;
@@ -355,143 +357,7 @@ function boxKeys(
     keys.dismiss();
     e.currentTarget.blur();
   }
-  if (e.key !== "Enter" || e.shiftKey) return;
+  if (e.key !== "Enter" || e.shiftKey || !keys.send) return;
   e.preventDefault();
   keys.send();
-}
-
-/** Click a thumbnail to preview it. Right-click for its send format and removal. */
-function AttachedRow({
-  files,
-  faded,
-  allowFiles,
-  allAsFiles,
-  onToggleAsFile,
-  retryFile,
-  onRemove,
-}: {
-  files: Picked[];
-  allowFiles: boolean;
-  faded: boolean;
-  retryFile: (f: Picked) => void;
-  allAsFiles: boolean;
-  onToggleAsFile: (f: Picked) => void;
-  onRemove: (f: Picked) => void;
-}) {
-  const t = useT();
-  return (
-    <div className="flex flex-wrap gap-2 px-2 pt-2">
-      {files.map((f, i) => (
-        <ContextMenu
-          key={`${f.name}-${f.size}-${f.url ?? i}`}
-          className="flex"
-          canOpen={() => true}
-          menu={
-            <>
-              {allowFiles && !allAsFiles && f.image && !f.tooBig && (
-                <>
-                  <MenuItem icon={f.asFile ? ImageIcon : FileText} onClick={() => onToggleAsFile(f)}>
-                    {t(f.asFile ? "attach.asImage" : "attach.asFile")}
-                  </MenuItem>
-                  <MenuSeparator />
-                </>
-              )}
-              <MenuItem icon={Trash2} danger onClick={() => onRemove(f)}>
-                {t("attach.removeItem")}
-              </MenuItem>
-            </>
-          }
-        >
-          <AttachmentTile
-            item={f}
-            tooBig={f.tooBig === true}
-            faded={faded}
-            asFile={allAsFiles || f.asFile === true}
-            previewable={!f.tooBig && f.upload === undefined}
-            status={f.upload === undefined ? null : <UploadStatus item={f} retry={() => retryFile(f)} />}
-          >
-            <button
-              type="button"
-              aria-label={t("attach.remove", { name: f.name })}
-              title={t("attach.remove", { name: f.name })}
-              onClick={() => onRemove(f)}
-              className="absolute -top-1 -right-1 flex size-mark items-center justify-center rounded-pill bg-surface text-text2 shadow-xs ring-1 ring-hair outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="size-icon-sm" strokeWidth={2} aria-hidden="true" />
-            </button>
-          </AttachmentTile>
-        </ContextMenu>
-      ))}
-    </div>
-  );
-}
-
-/**
- * The row under the text: ＋ and the caller's options at the left (the permission mode), its options at the right
- * (agent, model), then send. In the strip (nothing can be sent), only Retry beside the sentence.
- */
-function BottomRow({
-  imagesOnly,
-  canAttach,
-  strip,
-  left,
-  right,
-  onAdd,
-  children,
-}: {
-  imagesOnly: boolean;
-  canAttach: boolean;
-  strip: boolean;
-  left: ReactNode;
-  right: ReactNode;
-  onAdd: (list: FileList | null) => void;
-  children: ReactNode;
-}) {
-  const t = useT();
-  if (strip) return <div className="flex shrink-0 items-center">{children}</div>;
-  return (
-    <div className="composer-actions flex min-h-send flex-wrap items-center gap-tight">
-      {canAttach && (
-        <label
-          title={t("detail.attach")}
-          className="composer-corner flex size-hit items-center justify-center text-text2 hover:bg-fill hover:text-text has-focus-visible:inset-ring has-focus-visible:inset-ring-ring"
-        >
-          <input
-            type="file"
-            accept={imagesOnly ? "image/*" : undefined}
-            multiple
-            aria-label={t("detail.attach")}
-            className="sr-only"
-            onChange={(e) => {
-              onAdd(e.currentTarget.files);
-              e.currentTarget.value = "";
-            }}
-          />
-          <Icon icon={Plus} />
-        </label>
-      )}
-      {left}
-      {/* Too narrow (or large text): the right group moves to the next line whole, still at the right (components §7). */}
-      <span className="ml-auto flex max-w-full min-w-0 items-center gap-tight">
-        {right}
-        {children}
-      </span>
-    </div>
-  );
-}
-
-export function SendButton({ ready, onSend }: { ready: boolean; onSend: () => void }) {
-  const t = useT();
-  return (
-    <button
-      type="button"
-      aria-label={t("detail.send")}
-      title={t("detail.send")}
-      disabled={!ready}
-      onClick={onSend}
-      className="flex size-send shrink-0 items-center justify-center rounded-pill bg-text text-win outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-fill2 disabled:text-text3"
-    >
-      <Icon icon={ArrowUp} />
-    </button>
-  );
 }

@@ -154,27 +154,33 @@ public enum TaskAction: Codable, Hashable, Sendable {
         public struct AttachmentCreate: Codable, Hashable, Sendable {
             public var ref: String
             public var `as`: TaskAction.Create.AttachmentCreate.As
+            /// The file's name; the hub fills it in.
+            public var name: String?
 
-            public init(ref: String, `as`: TaskAction.Create.AttachmentCreate.As) {
+            public init(ref: String, `as`: TaskAction.Create.AttachmentCreate.As, name: String? = nil) {
                 self.ref = ref
                 self.as = `as`
+                self.name = name
             }
 
             private enum CodingKeys: String, CodingKey {
                 case ref
                 case `as`
+                case name
             }
 
             public init(from decoder: any Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
                 self.ref = try c.decode(String.self, forKey: .ref)
                 self.as = try c.decode(TaskAction.Create.AttachmentCreate.As.self, forKey: .as)
+                self.name = try c.decodeIfPresent(String.self, forKey: .name)
             }
 
             public func encode(to encoder: any Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encode(self.ref, forKey: .ref)
                 try c.encode(self.as, forKey: .as)
+                try c.encodeIfPresent(self.name, forKey: .name)
             }
 
             public enum As: String, Codable, Hashable, Sendable, CaseIterable {
@@ -221,27 +227,33 @@ public enum TaskAction: Codable, Hashable, Sendable {
         public struct AttachmentSend: Codable, Hashable, Sendable {
             public var ref: String
             public var `as`: TaskAction.Send.AttachmentSend.As
+            /// The file's name; the hub fills it in.
+            public var name: String?
 
-            public init(ref: String, `as`: TaskAction.Send.AttachmentSend.As) {
+            public init(ref: String, `as`: TaskAction.Send.AttachmentSend.As, name: String? = nil) {
                 self.ref = ref
                 self.as = `as`
+                self.name = name
             }
 
             private enum CodingKeys: String, CodingKey {
                 case ref
                 case `as`
+                case name
             }
 
             public init(from decoder: any Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
                 self.ref = try c.decode(String.self, forKey: .ref)
                 self.as = try c.decode(TaskAction.Send.AttachmentSend.As.self, forKey: .as)
+                self.name = try c.decodeIfPresent(String.self, forKey: .name)
             }
 
             public func encode(to encoder: any Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encode(self.ref, forKey: .ref)
                 try c.encode(self.as, forKey: .as)
+                try c.encodeIfPresent(self.name, forKey: .name)
             }
 
             public enum As: String, Codable, Hashable, Sendable, CaseIterable {

@@ -1459,25 +1459,25 @@ async def desktop(browser, base: str) -> None:
     nums = await pg.evaluate("[...document.querySelector(\"[data-detail='s01/0/4'] .diff-scroll\").children].slice(0, 6).map(r => r.children[0].textContent)")
     ok("D28 an edit's diff has line numbers: counting from 8 after @@ -8 +8, deleted lines use the old numbers", nums[:4] == ["", "8", "9", "10"] and nums[4] == "11" and nums[5] == "12", nums)
 
-    # D29 scheduled tasks: an empty name can't be saved; a mistyped time turns red and doesn't take effect; saving adds one row to the list; deleting pops a confirmation once (states §6) with focus on “Cancel”
+    # D29 automations: nothing to do can't be saved; a mistyped time turns red and doesn't take effect; saving adds one row; deleting pops a confirmation once (states §6) with focus on “Cancel”
     await fresh("module=tasks")
-    # The list is the tasks sidebar now (feedback 6).
-    listed = lambda: pg.get_by_role("navigation", name="定时任务").locator("li", has_text="每晚备份检查").count()  # noqa: E731
-    await pg.get_by_role("button", name="新建定时任务").first.click()
-    save = pg.get_by_role("button", name="保存")
-    empty = await save.is_disabled()
+    listed = lambda: pg.locator("[data-task-row]", has_text="每晚备份检查").count()  # noqa: E731
+    await pg.get_by_role("button", name="新建", exact=True).first.click()
+    save = pg.get_by_role("button", name="创建", exact=True)
     await pg.get_by_label("名称", exact=True).fill("每晚备份检查")
+    empty = await save.is_disabled()
     await pg.get_by_label("时刻", exact=True).fill("25:00")
-    sentence = pg.locator("main [aria-live=polite]", has_text="（").first
+    sentence = pg.get_by_role("region", name="触发").locator(".truncate").first
     bad = (await pg.get_by_label("时刻", exact=True).get_attribute("aria-invalid"), "09:00" in await sentence.inner_text())
     await pg.get_by_label("时刻", exact=True).fill("21:30")
     good = "21:30" in await sentence.inner_text()
-    await pg.get_by_label("第一条消息", exact=True).fill("看一下昨晚的备份有没有成功")
+    await pg.get_by_role("textbox", name="提示词").fill("看一下昨晚的备份有没有成功")
     saved = False
     if await save.is_enabled():
         await save.click()
-        await settled(pg)
+        await still(pg)
         saved = await listed() == 1
+    await pg.get_by_role("button", name="每晚备份检查").click()
     await pg.get_by_role("button", name="更多").click()
     await pg.get_by_role("menuitem", name="删除").click()
     confirm = pg.locator("[data-confirm]")
@@ -1487,29 +1487,14 @@ async def desktop(browser, base: str) -> None:
     await confirm.get_by_role("button", name="删除", exact=True).click()
     await still(pg)
     ok(
-        "D29 scheduled tasks: no name can't be saved, 25:00 turns red and doesn't take effect, filled in it saves and adds one row; deleting pops the confirmation “Delete scheduled task “每晚备份检查”?” “This can't be undone”, focus on “Cancel”, deleting only on “Delete”",
-        empty and bad == ("true", True) and good and saved and "删除定时任务「每晚备份检查」？" in asked[0] and "删除后无法恢复" in asked[0] and asked[1] == "取消" and await listed() == 0,
+        "D29 automations: nothing to do can't be saved, 25:00 turns red and doesn't take effect, filled in it saves and adds one row; deleting pops the confirmation “Delete automation “每晚备份检查”?” “This can't be undone”, focus on “Cancel”, deleting only on “Delete”, back at the list",
+        empty and bad == ("true", True) and good and saved and "删除自动化「每晚备份检查」？" in asked[0] and "删除后无法恢复" in asked[0] and asked[1] == "取消" and await listed() == 0 and await pg.locator("[data-task-row]").count() == 6,
         (empty, bad, good, saved, asked),
     )
 
-    # D29b Run Now with the task's device offline: this run is recorded directly as “Failed: the device is offline”, not waiting for the device and not queued (2026-12-10)
-    await fresh("module=tasks")
-    await pg.get_by_role("navigation", name="定时任务").locator("li", has_text="夜间基准测试").click()
-    await settled(pg)
-    runs = pg.get_by_role("region", name="运行记录").locator("li")
-    before = await runs.count()
-    await pg.get_by_role("button", name="立即运行").click()
-    await settled(pg)
-    after = (await runs.count(), (await runs.first.inner_text()).strip())
-    ok(
-        "D29b Run Now on “夜间基准测试” (build-02 offline): one more run record, directly “Failed: the device is offline”, not shown as running",
-        after[0] == before + 1 and "失败：设备离线" in after[1],
-        (before, after),
-    )
-
-    # D29c Run Now on a task sent to an existing session whose device is offline: likewise recorded as failed directly, the session not turned running
+    # D29b Run Now while the automation's session is out of reach: recorded directly as “Device offline”, not waiting for the device, the session not turned running (2026-12-10)
     await fresh("module=tasks&data=worst&conn=machine")
-    await pg.get_by_role("navigation", name="定时任务").locator("li", has_text="夜间全量回归测试").click()
+    await pg.get_by_role("button", name="夜间全量回归测试").click()
     await settled(pg)
     # The sample has w049 running already; stop it first so a run that marks it running shows.
     await pg.evaluate("window.coveDebug.simulate('w049', 'stopped')")
@@ -1521,9 +1506,46 @@ async def desktop(browser, base: str) -> None:
     await settled(pg)
     after = (await runs.count(), (await runs.first.inner_text()).strip(), await pg.evaluate(w049))
     ok(
-        "D29c Run Now on “夜间全量回归测试” (sent to w049, its m1 offline): one more run record, directly “Failed: the device is offline”, the session state unchanged",
-        after[0] == before[0] + 1 and "失败：设备离线" in after[1] and before[1] == after[2] == "stopped",
+        "D29b Run Now on “夜间全量回归测试” (sent to w049, its m1 offline): one more run record, directly “Device offline”, the session state unchanged",
+        after[0] == before[0] + 1 and "设备离线" in after[1] and before[1] == after[2] == "stopped",
         (before, after),
+    )
+
+    # D29c a run over the limit queues and is counted on the row; cancelled, it was skipped
+    await fresh("module=tasks")
+    row = pg.locator("[data-task-row=t2]")
+    await row.hover()
+    await row.get_by_role("button", name="立即运行").click()
+    await settled(pg)
+    queued = await row.inner_text()
+    await row.locator("> button").click()
+    await settled(pg)
+    runs = pg.get_by_role("region", name="运行记录").locator("li")
+    first = await runs.first.inner_text()
+    await runs.first.get_by_role("button", name="取消排队").click()
+    await settled(pg)
+    cancelled = await runs.first.inner_text()
+    ok(
+        "D29c Run Now while the last run is under way: the row counts one more queued, the page lists it first; cancelled it reads “Skipped · cancelled”",
+        "排队 3" in queued and "排队中" in first and "已跳过 · 已取消" in cancelled,
+        (queued, first, cancelled),
+    )
+
+    # D29d “Pause All” holds one domain after a confirmation, says so once over its rows, and gives each its own pause back
+    await fresh("module=tasks")
+    domain = pg.locator("[data-task-domain=studio]")
+    await domain.get_by_role("button", name="全部暂停").click()
+    await still(pg)
+    asked = await pg.locator("[data-confirm]").inner_text()
+    await pg.locator("[data-confirm]").get_by_role("button", name="全部暂停").click()
+    await still(pg)
+    held = (await domain.get_by_role("status").inner_text(), await domain.locator("[data-paused]").count(), await pg.locator("[data-task-domain=lab]").get_by_role("status").count())
+    await domain.get_by_role("button", name="恢复", exact=True).first.click()
+    await still(pg)
+    ok(
+        "D29d “Pause All” of 工坊 asks once, writes “All paused” over its four rows only, and Resume brings them back",
+        "暂停「工坊」的全部自动化？" in asked and "全部已暂停" in held[0] and held[1:] == (4, 0) and await domain.locator("[data-paused]").count() == 0,
+        (asked, held),
     )
 
     # D30 settings: changing the language switches at once, no restart; switching back to sessions from the icon rail returns to the same session, draft kept
@@ -1707,10 +1729,10 @@ async def desktop(browser, base: str) -> None:
     session_side = await pg.get_by_role("navigation", name="会话").evaluate(
         "(n) => ({ buttons: [...n.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent.trim()), tree: !!n.querySelector('#session-tree') })"
     )
-    await rail_nav().get_by_role("button", name="定时任务").click()
+    await rail_nav().get_by_role("button", name="自动化").click()
     await settled(pg)
     tasks_rail = await pg.evaluate(RAIL)
-    task_rows = await pg.get_by_role("navigation", name="定时任务").locator("li").count()
+    task_rows = await pg.locator("[data-task-row]").count()
     task_main = await pg.locator("main h1").first.inner_text()
     await rail_nav().get_by_role("button", name="设置").click()
     await settled(pg)
@@ -1722,18 +1744,18 @@ async def desktop(browser, base: str) -> None:
     after = await pg.evaluate(f"{st}.detail")
     names = [x["title"] for x in home["items"]]
     ok(
-        "D38 the icon rail is 52 wide at the far left: sessions, scheduled tasks, devices, and settings at the bottom (a gear), no domain mark or menu; 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / the scheduled task list (every domain's six) / settings' three groups, settings having no “Back”; the selected session unchanged after switching back",
+        "D38 the icon rail is 52 wide at the far left: sessions, scheduled tasks, devices, and settings at the bottom (a gear), no domain mark or menu; 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
         home["rail"] == {"left": 0, "width": 52}
         and home["menus"] == 0
-        and names == ["会话", "定时任务", "设备", "设置"]
+        and names == ["会话", "自动化", "设备", "设置"]
         and all(x["w"] == x["h"] == 36 for x in home["items"])
         and [x["icon"] for x in home["items"]] == [18, 18, 18, 18]
         and [x["current"] for x in home["items"]] == ["page", None, None, None]
         and home["items"][0]["bg"] == sel and home["items"][1]["bg"] == "rgba(0, 0, 0, 0)"
         and home["sidebar"] == ["会话"] and session_side["tree"]
         and "搜索" in session_side["buttons"] and "新会话" in session_side["buttons"]
-        and not any(b in session_side["buttons"] for b in ("定时任务", "设置"))
-        and tasks_rail["sidebar"] == ["定时任务"] and [x["current"] for x in tasks_rail["items"]] == [None, "page", None, None] and task_rows == 6 and task_main == "依赖巡检"
+        and not any(b in session_side["buttons"] for b in ("自动化", "设置"))
+        and tasks_rail["sidebar"] == [] and [x["current"] for x in tasks_rail["items"]] == [None, "page", None, None] and task_rows == 6 and task_main == "自动化"
         and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
         and after == before,
         (home, session_side, tasks_rail["sidebar"], task_rows, task_main, settings_rail["sidebar"], groups, backs, before, after),
@@ -1784,17 +1806,17 @@ async def desktop(browser, base: str) -> None:
     await pg.get_by_role("button", name="打开导航").first.click()
     await still(pg)
     drawer = await pg.evaluate(RAIL)
-    await pg.get_by_role("navigation", name="模块").get_by_role("button", name="定时任务").click()
+    await pg.get_by_role("navigation", name="模块").get_by_role("button", name="设置").click()
     await still(pg)
     picked = (await pg.evaluate(f"{st}.module"), (await pg.evaluate(RAIL))["rail"])
     await pg.set_viewport_size({"width": 1280, "height": 800})
     await settled(pg)
     wide = await pg.evaluate(RAIL)
     ok(
-        "D41 at 900 wide: the icon rail present, the sidebar folded, pressing covers the main area (starting at the icon rail's right edge), clicking the main area folds it back; at 680 wide: the icon rail folds too, called out by the top-left button, folding back after picking scheduled tasks; back at 1280 all three columns are there",
+        "D41 at 900 wide: the icon rail present, the sidebar folded, pressing covers the main area (starting at the icon rail's right edge), clicking the main area folds it back; at 680 wide: the icon rail folds too, called out by the top-left button, folding back after picking settings; back at 1280 all three columns are there",
         medium["rail"] is not None and medium["sidebar"] == [] and over == ["会话", 52] and gone == 0
-        and narrow["rail"] is None and drawer["rail"] is not None and picked == ("tasks", None)
-        and wide["rail"] is not None and wide["sidebar"] == ["定时任务"],
+        and narrow["rail"] is None and drawer["rail"] is not None and picked == ("settings", None)
+        and wide["rail"] is not None and wide["sidebar"] == ["设置"],
         (medium["sidebar"], over, gone, narrow, drawer.get("rail"), picked, wide["sidebar"]),
     )
 
@@ -2178,14 +2200,17 @@ async def desktop(browser, base: str) -> None:
     await settled(pg)
     await scan("设备离线的会话")
     await fresh("module=tasks")
-    rows = pg.get_by_role("navigation", name="定时任务").locator("li button")
+    rows = pg.locator("[data-task-row] > button")
+    await scan("自动化")
     for i in range(await rows.count()):
         await rows.nth(i).click()
         await settled(pg)
-        await scan(f"定时任务 {i + 1}")
-    await pg.get_by_role("button", name="新建定时任务").first.click()
-    await settled(pg)
-    await scan("新建定时任务")
+        await scan(f"自动化 {i + 1}")
+        await pg.get_by_role("button", name="返回").click()
+        await settled(pg)
+    await pg.get_by_role("button", name="新建", exact=True).first.click()
+    await still(pg)
+    await scan("新建自动化")
     await fresh("module=settings")
     for g in ("general", "notifications", "about"):
         await pg.evaluate(f"{st}.openSettings('{g}')")
@@ -2904,22 +2929,26 @@ async def check_d66(browser, base):
         await pg.evaluate(f"{st}.openSession('{created}')")
         await settled(pg)
         in_created = await pg.evaluate(row)
-        await pg.evaluate(f"{st}.setModule('tasks'); {tasks}.select('t1')")
+        await pg.evaluate(f"{tasks}.openTask('t1')")
         await settled(pg)
-        task_detail = "权限" in await pg.locator("main").inner_text()
-        await pg.evaluate(f"{tasks}.newTask()")
-        await settled(pg)
-        initial = await pg.locator('main [aria-label="agent"]').inner_text()
-        task_model = await pg.locator('main [aria-label="模型"]').inner_text()
+        task_detail = "Opus 5.5 high · Bypass Permissions" in await pg.locator("main").inner_text()
+        await pg.evaluate(f"{tasks}.openEditor({{ id: null, domain: 'studio' }})")
+        await still(pg)
+        initial = await pg.locator('[role=dialog] [aria-label="agent"]').inner_text()
+        task_model = await pg.locator('[role=dialog] [aria-label="模型"]').inner_text()
         calls = await pg.evaluate("window.coveDebug.log().filter(x => x.action === 'create')")
-        ok("D66 one creation carries the original name and effort, a new task continuing the same choice",
+        ok("D66 one creation carries the original name and effort, a new automation continuing the same choice",
            initial == "Codex" and task_model == "GPT-6.2 Sol xhigh"
            and [(c.get("machine"), c.get("model"), c.get("effort"), c.get("service")) for c in calls]
            == [("mini", "gpt-6.2-sol", "xhigh", None)], (initial, task_model, calls))
-        await pg.evaluate(f"{tasks}.edit('t1')")
-        await settled(pg)
-        task_form = await pg.locator('main [aria-label="权限"]').count()
-        await pg.evaluate(f"{tasks}.closeForm(); {st}.setModule('sessions')")
+        await pg.keyboard.press("Escape")
+        await still(pg)
+        await pg.evaluate(f"{tasks}.openEditor({{ id: 't1', domain: 'studio' }})")
+        await still(pg)
+        task_form = await pg.locator('[role=dialog] [aria-label="权限"]').count()
+        await pg.keyboard.press("Escape")
+        await still(pg)
+        await pg.evaluate(f"{st}.setModule('sessions')")
         await settled(pg)
     except Exception as err:  # a control the layout should have is missing: noted, the check fails instead of hanging
         walked = str(err).splitlines()[0]
@@ -2969,14 +2998,15 @@ async def check_d39(browser, base):
     await pg.evaluate(f"window.coveDebug.simulate('{ids[1]}', 'asking')")
     asking = await dot(0)
     tasks_dot = [await dot(1)]
-    await pg.get_by_role("navigation", name="模块").get_by_role("button", name="定时任务").click()
-    side = pg.get_by_role("navigation", name="定时任务")
+    await pg.get_by_role("navigation", name="模块").get_by_role("button", name="自动化").click()
     for name in ("每周集成测试", "夜间基准测试", "依赖巡检"):
-        await side.get_by_role("button", name=name).click()
+        await pg.get_by_role("button", name=name).click()
         await settled(pg)
         tasks_dot.append(await dot(1))
+        await pg.keyboard.press("Escape")
+        await settled(pg)
     ok(
-        "D39 the sessions dot (every domain): amber when a session needs action; no dot when all running (a terminal asking or in error only marks its own row); red when one errored; amber again when another needs action. Scheduled tasks: a task in any domain whose latest run failed and is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
+        "D39 the sessions dot (every domain): amber when a session needs action; no dot when all running (a terminal asking or in error only marks its own row); red when one errored; amber again when another needs action. Automations: one in any domain whose latest failure is unseen gets a red dot, staying while 实验室's 夜间基准测试 is still unseen after 工坊's 每周集成测试 is seen, gone once both are and not relit by seeing another",
         marked and (first, calm, terminal_error, failed, asking) == ("needs_you", None, None, "error", "needs_you") and tasks_dot == ["error", "error", None, None],
         (marked, first, calm, terminal_error, failed, asking, tasks_dot),
     )
@@ -3061,7 +3091,7 @@ SCREEN_CHECKS = {"D39": check_d39, "D66": check_d66, "D79": check_d79}
 # Independently runnable checks. Pass their numbers to design:regress to run just those cases.
 LOCAL_CASES = {
     "D222": ("Add Node copies the selected platform command for one join code and hides the switch for shell-only hubs", devices.install_platform),
-    "D153": ("light and dark task row text contrast in normal, hover, selected and paused states", row_contrast.desktop_tasks),
+    "D153": ("light and dark automation row text contrast in normal, hover and paused states", row_contrast.desktop_tasks),
     "D154": ("light and dark file tree name and Git mark contrast, and editor added/removed line number contrast", row_contrast.desktop_files),
     "D189": ("one edit changing three files, the second page filled by bytes, the path truncated in the middle, the keyboard expanding each block in place from 20 lines", diff_expand.desktop),
     "D62": ("clicking a 实验室 session's notification in the 工坊 hub drawer opens s14 once, the window working in 实验室 and the list still holding both domains", notice_domain),
@@ -3071,7 +3101,8 @@ LOCAL_CASES = {
     "D157": ("a new task prefers the installed default agent, lists installed agents and the terminal per device with marks, selectable while signed out", task_form.agents),
     "D157e": ("Antigravity's login state matches the task model menu, allowing login while signed out", task_form.agent_login),
     "D157d": ("long model names in a narrow window are fully readable on the new session page and the task form, not pushing out the send button", task_form.desktop_model_size),
-    "D159": ("the task form in a narrow window keeps the time zone and the agent's full name", task_form.narrow),
+    "D159": ("the automation dialog in a narrow window keeps every choice's full name", task_form.narrow),
+    "D159b": ("in the automation dialog the text stays through sending to a session and back, at 15/25, and Enter is a new line", task_form.sending),
     "D158": ("clones of the same name and branch in scheduled tasks select only one, and saving, editing and running still use the second", task_form.clones),
     "D156": ("the agent picker, session rows and creation receipts in both languages write Antigravity, the command identifier unchanged", agent_name.desktop),
     "D103": ("a sent message joins below the preceding text and follows to the bottom, doesn't move after scrolling up, and the round button returns to the bottom", send.desktop),

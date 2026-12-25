@@ -21,8 +21,8 @@ struct HomeMoreMenu: View {
                 Button {
                     onOpenModule(.tasks)
                 } label: {
-                    Label("Scheduled Tasks", systemImage: "calendar.badge.clock")
-                    if coordinator.hasFailedScheduledTask { Text("A task run failed") }
+                    Label("Automations", systemImage: "calendar.badge.clock")
+                    if coordinator.hasFailedScheduledTask { Text("An automation failed") }
                 }
             }
             Divider()

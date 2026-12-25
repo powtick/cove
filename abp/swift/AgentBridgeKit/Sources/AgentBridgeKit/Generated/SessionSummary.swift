@@ -28,6 +28,8 @@ public struct SessionSummary: Codable, Hashable, Sendable {
     /// The terminate request for this run, retained after exit and cleared on a successful
     /// relaunch.
     public var close: OperationRequest?
+    /// How the last run ended, cleared on a successful relaunch.
+    public var exit: SessionExit?
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var archivedAt: Timestamp?
     /// Extension data from `session/create`, `session/fork` and `session/set_meta` (merged by
@@ -59,6 +61,7 @@ public struct SessionSummary: Codable, Hashable, Sendable {
         updatedAt: Timestamp,
         lastActivityAt: Timestamp,
         close: OperationRequest? = nil,
+        exit: SessionExit? = nil,
         archivedAt: Timestamp? = nil,
         ext: Ext? = nil,
         model: String? = nil,
@@ -81,6 +84,7 @@ public struct SessionSummary: Codable, Hashable, Sendable {
         self.updatedAt = updatedAt
         self.lastActivityAt = lastActivityAt
         self.close = close
+        self.exit = exit
         self.archivedAt = archivedAt
         self.ext = ext
         self.model = model
@@ -105,6 +109,7 @@ public struct SessionSummary: Codable, Hashable, Sendable {
         case updatedAt = "updated_at"
         case lastActivityAt = "last_activity_at"
         case close
+        case exit
         case archivedAt = "archived_at"
         case ext
         case model
@@ -130,6 +135,7 @@ public struct SessionSummary: Codable, Hashable, Sendable {
         self.updatedAt = try c.decode(Timestamp.self, forKey: .updatedAt)
         self.lastActivityAt = try c.decode(Timestamp.self, forKey: .lastActivityAt)
         self.close = try c.decodeIfPresent(OperationRequest.self, forKey: .close)
+        self.exit = try c.decodeIfPresent(SessionExit.self, forKey: .exit)
         self.archivedAt = try c.decodeIfPresent(Timestamp.self, forKey: .archivedAt)
         self.ext = try c.decodeIfPresent(Ext.self, forKey: .ext)
         self.model = try c.decodeIfPresent(String.self, forKey: .model)
@@ -159,6 +165,7 @@ public struct SessionSummary: Codable, Hashable, Sendable {
         try c.encode(self.updatedAt, forKey: .updatedAt)
         try c.encode(self.lastActivityAt, forKey: .lastActivityAt)
         try c.encodeIfPresent(self.close, forKey: .close)
+        try c.encodeIfPresent(self.exit, forKey: .exit)
         try c.encodeIfPresent(self.archivedAt, forKey: .archivedAt)
         try c.encodeIfPresent(self.ext, forKey: .ext)
         try c.encodeIfPresent(self.model, forKey: .model)

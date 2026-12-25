@@ -49,6 +49,7 @@ export const ids = {
   model: id(49),
   secondModel: id(50),
   secondTaskRun: id(46),
+  queuedRun: id(53),
   auditEntry: id(47),
   secondAuditEntry: id(48),
   plugin: id(60),

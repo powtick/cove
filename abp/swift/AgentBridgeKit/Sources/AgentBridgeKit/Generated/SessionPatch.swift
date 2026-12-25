@@ -43,6 +43,8 @@ public struct SessionPatch: Codable, Hashable, Sendable {
     /// The terminate request for this run, retained after exit and cleared on a successful
     /// relaunch.
     public var close: Patch<OperationRequest>
+    /// How the last run ended, cleared on a successful relaunch.
+    public var exit: Patch<SessionExit>
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var archivedAt: Patch<Timestamp>
     /// Merged by namespace; `null` removes a namespace.
@@ -73,6 +75,7 @@ public struct SessionPatch: Codable, Hashable, Sendable {
         updatedAt: Timestamp? = nil,
         lastActivityAt: Timestamp? = nil,
         close: Patch<OperationRequest> = .absent,
+        exit: Patch<SessionExit> = .absent,
         archivedAt: Patch<Timestamp> = .absent,
         ext: ExtPatch? = nil
     ) {
@@ -100,6 +103,7 @@ public struct SessionPatch: Codable, Hashable, Sendable {
         self.updatedAt = updatedAt
         self.lastActivityAt = lastActivityAt
         self.close = close
+        self.exit = exit
         self.archivedAt = archivedAt
         self.ext = ext
     }
@@ -129,6 +133,7 @@ public struct SessionPatch: Codable, Hashable, Sendable {
         case updatedAt = "updated_at"
         case lastActivityAt = "last_activity_at"
         case close
+        case exit
         case archivedAt = "archived_at"
         case ext
     }
@@ -159,6 +164,7 @@ public struct SessionPatch: Codable, Hashable, Sendable {
         self.updatedAt = try c.decodeIfPresent(Timestamp.self, forKey: .updatedAt)
         self.lastActivityAt = try c.decodeIfPresent(Timestamp.self, forKey: .lastActivityAt)
         self.close = try c.decodePatch(OperationRequest.self, forKey: .close)
+        self.exit = try c.decodePatch(SessionExit.self, forKey: .exit)
         self.archivedAt = try c.decodePatch(Timestamp.self, forKey: .archivedAt)
         self.ext = try c.decodeIfPresent(ExtPatch.self, forKey: .ext)
     }
@@ -189,6 +195,7 @@ public struct SessionPatch: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.updatedAt, forKey: .updatedAt)
         try c.encodeIfPresent(self.lastActivityAt, forKey: .lastActivityAt)
         try c.encodePatch(self.close, forKey: .close)
+        try c.encodePatch(self.exit, forKey: .exit)
         try c.encodePatch(self.archivedAt, forKey: .archivedAt)
         try c.encodeIfPresent(self.ext, forKey: .ext)
     }
@@ -298,6 +305,11 @@ extension Session {
         case .absent: break
         case .null: out.close = nil
         case .value(let value): out.close = value
+        }
+        switch patch.exit {
+        case .absent: break
+        case .null: out.exit = nil
+        case .value(let value): out.exit = value
         }
         switch patch.archivedAt {
         case .absent: break

@@ -1,5 +1,6 @@
 import type { GuideError } from "./cli-errors.js";
 import { PLUGIN_COMMANDS } from "./cli-plugin.js";
+import { TASK_COMMANDS } from "./cli-task.js";
 import { DOMAIN_OPS } from "./domain.js";
 import { PROVIDER_OPS } from "./provider.js";
 import { PROVIDER_EXAMPLES as ex } from "./provider-examples.js";
@@ -244,6 +245,7 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     output: "Workspace record for the directory.",
     errors: ["path_denied", "host_unreachable"],
   },
+  ...TASK_COMMANDS,
   {
     usage: "cove device ls [--limit N] [--after cursor]",
     summary: "Check which devices are online before targeting work.",

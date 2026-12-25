@@ -466,6 +466,9 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
             /// The product can supply credentials for this agent at launch (`session/create` with
             /// `external_auth: true` ignores `auth_required`).
             public var externalAuth: Bool?
+            /// Takes a `command` launch setting: the session runs that one command and ends with
+            /// it.
+            public var command: Bool?
             /// Launch settings offered.
             public var config: [ConfigOption]?
 
@@ -474,12 +477,14 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
                 version: String? = nil,
                 unavailable: BridgeConfig.Lifecycle.Agent.Unavailable? = nil,
                 externalAuth: Bool? = nil,
+                command: Bool? = nil,
                 config: [ConfigOption]? = nil
             ) {
                 self.id = id
                 self.version = version
                 self.unavailable = unavailable
                 self.externalAuth = externalAuth
+                self.command = command
                 self.config = config
             }
 
@@ -488,6 +493,7 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
                 case version
                 case unavailable
                 case externalAuth = "external_auth"
+                case command
                 case config
             }
 
@@ -497,6 +503,7 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
                 self.version = try c.decodeIfPresent(String.self, forKey: .version)
                 self.unavailable = try c.decodeIfPresent(BridgeConfig.Lifecycle.Agent.Unavailable.self, forKey: .unavailable)
                 self.externalAuth = try c.decodeIfPresent(Bool.self, forKey: .externalAuth)
+                self.command = try c.decodeIfPresent(Bool.self, forKey: .command)
                 self.config = try c.decodeIfPresent([ConfigOption].self, forKey: .config)
             }
 
@@ -506,6 +513,7 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
                 try c.encodeIfPresent(self.version, forKey: .version)
                 try c.encodeIfPresent(self.unavailable, forKey: .unavailable)
                 try c.encodeIfPresent(self.externalAuth, forKey: .externalAuth)
+                try c.encodeIfPresent(self.command, forKey: .command)
                 try c.encodeIfPresent(self.config, forKey: .config)
             }
 

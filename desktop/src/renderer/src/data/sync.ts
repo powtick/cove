@@ -4,13 +4,13 @@
 // the hub cannot replay (`reset`: it restarted, or the gap is too old) the list is read again.
 
 import type { Cursor } from "@agent-bridge/protocol";
-import { type CoveSession, type CoveWorkspace, type Device, type Domain, hasTopic, type Plugin, type Provider, type Resources } from "@cove/backend/ops";
+import { type CoveSession, type CoveTask, type CoveWorkspace, type Device, type Domain, hasTopic, type Plugin, type Provider, type Resources } from "@cove/backend/ops";
 import { runDetached } from "../../../shared/detached";
 import { type ChangedParams, call, PAGE_LIMIT, type Requester, type Watched, watch } from "./cove";
 import { CoveError } from "./link";
 
 /** Provider configurations, plugins and their cursors stay in memory. Resource samples are never replayed. */
-export const CACHED = ["sessions", "devices", "worktrees", "domain"] as const;
+export const CACHED = ["sessions", "devices", "worktrees", "tasks", "domain"] as const;
 export type CachedTopic = (typeof CACHED)[number];
 export const SYNCED = [...CACHED, "services", "plugins"] as const;
 export type Synced = (typeof SYNCED)[number];
@@ -21,6 +21,7 @@ export interface DomainData {
   readonly devices: Readonly<Record<string, Device>>;
   readonly workspaces: Readonly<Record<string, CoveWorkspace>>;
   readonly providers: Readonly<Record<string, Provider>>;
+  readonly tasks: Readonly<Record<string, CoveTask>>;
   readonly plugins: Readonly<Record<string, Plugin>>;
   readonly domain: Domain | undefined;
   /** The latest sample per device; only while connected. */
@@ -29,13 +30,14 @@ export interface DomainData {
   readonly cursors: Readonly<Partial<Record<Synced, Cursor>>>;
 }
 
-export const EMPTY: DomainData = { sessions: {}, devices: {}, workspaces: {}, providers: {}, plugins: {}, domain: undefined, resources: {}, cursors: {} };
+export const EMPTY: DomainData = { sessions: {}, devices: {}, workspaces: {}, providers: {}, tasks: {}, plugins: {}, domain: undefined, resources: {}, cursors: {} };
 
 /** What changed in one step, for the cache to write: everything of a topic, or these keys. */
 export type Change = { readonly topic: Synced; readonly replace: true } | { readonly topic: Synced; readonly upserts: readonly string[]; readonly removes: readonly string[] };
 
 const sessionKey = (s: CoveSession) => s.summary.id;
 const providerKey = (p: Provider) => p.id;
+const taskKey = (t: CoveTask) => t.id;
 const pluginKey = (p: Plugin) => p.id;
 const deviceKey = (d: Device) => d.id;
 const workspaceKey = (w: CoveWorkspace) => w.id;
@@ -69,6 +71,8 @@ export function withoutTopic(data: DomainData, topic: Synced): DomainData {
   switch (topic) {
     case "services":
       return { ...data, providers: {}, cursors };
+    case "tasks":
+      return { ...data, tasks: {}, cursors };
     case "plugins":
       return { ...data, plugins: {}, cursors };
     case "domain":
@@ -92,6 +96,13 @@ export function applyChange(data: DomainData, change: ChangedParams & { topic: S
       return [
         { ...data, providers, cursors },
         { ...written, topic: "services" },
+      ];
+    }
+    case "tasks": {
+      const [tasks, written] = merged(data.tasks, taskKey, change.upserts, change.removes);
+      return [
+        { ...data, tasks, cursors },
+        { ...written, topic: "tasks" },
       ];
     }
     case "plugins": {
@@ -164,13 +175,13 @@ export class DomainSync {
   readonly #host: SyncHost;
   /** Bumped by every link; work begun on an older one stops. */
   #gen = 0;
-  readonly #phase: Record<Synced, SyncPhase> = { sessions: "idle", devices: "idle", worktrees: "idle", services: "idle", plugins: "idle", domain: "idle" };
+  readonly #phase: Record<Synced, SyncPhase> = { sessions: "idle", devices: "idle", worktrees: "idle", services: "idle", tasks: "idle", plugins: "idle", domain: "idle" };
   /** Catch-ups in a row from the same cursor, by topic: a change the hub keeps sending that never applies. */
   readonly #stuck: Partial<Record<Synced, { seq: number; times: number }>> = {};
   /** Reads in a row a topic needed because of changes that could not be read. */
   readonly #unreadable: Partial<Record<Synced, number>> = {};
   /** Bumped by every read or catch-up of a topic: the answer of one a later one took over is dropped. */
-  readonly #runs: Record<Synced, number> = { sessions: 0, devices: 0, worktrees: 0, services: 0, plugins: 0, domain: 0 };
+  readonly #runs: Record<Synced, number> = { sessions: 0, devices: 0, worktrees: 0, services: 0, tasks: 0, plugins: 0, domain: 0 };
   /** Whether `device_resources` is watched in 5 s live mode (device screen open) or 60 s background mode. */
   #resourcesLive = false;
   #ready = false;
@@ -209,8 +220,9 @@ export class DomainSync {
   async ready(modules: readonly string[]): Promise<void> {
     const gen = ++this.#gen;
     this.#ready = true;
-    const { cursors } = this.#host.get();
     const topics = SYNCED.filter((t) => hasTopic(modules, t));
+    this.#drop(SYNCED.filter((t) => !topics.includes(t)));
+    const { cursors } = this.#host.get();
     const resume = topics.filter((t) => t !== "domain" && cursors[t] !== undefined);
     for (const t of topics) this.#setPhase(t, resume.includes(t) ? "catching_up" : "listing");
     const runs = Object.fromEntries(resume.map((t) => [t, ++this.#runs[t]])) as Partial<Record<Synced, number>>;
@@ -223,6 +235,13 @@ export class DomainSync {
       for (const t of resume) this.#fail(t, gen, error, runs[t]);
     }
     await Promise.all(fresh);
+  }
+
+  /** What an earlier link read of a module that is off by now. */
+  #drop(topics: readonly Synced[]): void {
+    const data = this.#host.get();
+    const kept = topics.filter((t) => data.cursors[t] !== undefined);
+    if (kept.length > 0) this.#host.set(kept.reduce(withoutTopic, data), []);
   }
 
   /** The link went: nothing is live until the next one is ready. */
@@ -335,6 +354,10 @@ export class DomainSync {
       case "services": {
         const { items, cursor } = await this.#pages((page) => call(link, "provider/list", page));
         return { data: { providers: keyed(items, providerKey) }, cursor };
+      }
+      case "tasks": {
+        const { items, cursor } = await this.#pages((page) => call(link, "task/list", page));
+        return { data: { tasks: keyed(items, taskKey) }, cursor };
       }
       case "plugins": {
         const { items, cursor } = await this.#pages((page) => call(link, "plugin/list", page));

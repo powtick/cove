@@ -78,6 +78,9 @@ async function withReply(call: CliCaller, item: CliWaitItem): Promise<CliWaitIte
 /** The CLI's directory (`cwd`) with links resolved. An explicit --on may name this node; the hub knows which device it resolves to. */
 async function physicalDirectory(params: JsonValue): Promise<JsonValue> {
   if (!isJsonObject(params)) return params;
+  // What a scheduled task does says where, like a session.
+  if (isJsonObject(params.changes)) return { ...params, changes: await physicalDirectory(params.changes) };
+  if (isJsonObject(params.action)) return { ...params, action: await physicalDirectory(params.action) };
   const at = async (here: JsonObject): Promise<JsonObject> => {
     if (typeof here.cwd !== "string") return here;
     const cwd = here.cwd;
@@ -118,7 +121,12 @@ export async function runThinCli(argv: readonly string[], env: ThinCliEnv, deps:
   const generateRequestId = deps.generateRequestId ?? randomUUID;
   const scheduler = deps.scheduler ?? systemScheduler;
   const clock = deps.clock ?? systemClock;
-  const action = parseCliArgs(argv, { sessionId: env.sessionId, generateRequestId, resolveCwd: (path = ".") => resolve(env.cwd ?? process.cwd(), path) });
+  const action = parseCliArgs(argv, {
+    sessionId: env.sessionId,
+    generateRequestId,
+    resolveCwd: (path = ".") => resolve(env.cwd ?? process.cwd(), path),
+    timezone: () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
 
   if (action.kind === "help") {
     writeOut(renderHelpText(env.executable));
@@ -196,6 +204,8 @@ async function runAction(action: Exclude<CliAction, { kind: "events" }>, context
       return finishPlugin("plugin/new", await newPlugin(action), context);
     case "plugin_install":
       return finishPlugin("plugin/install", await installPlugin(action, context.call), context);
+    case "pause_all":
+      return runPauseAll(action.paused, context);
     case "help":
     case "skill":
       return 0;
@@ -215,6 +225,17 @@ function finishPlugin(op: string, done: Awaited<ReturnType<typeof newPlugin>>, c
   if (!done.ok) return context.fail(done.error);
   context.writeOut(formatCliSuccess(op, done.result, context.mode));
   return 0;
+}
+
+/** The switch is a domain setting: read its version, then write it. */
+async function runPauseAll(paused: boolean, context: RunContext): Promise<number> {
+  const read = await context.call.call("domain/get", {});
+  if (!read.ok) return context.fail(read.error);
+  const domain = OPS["domain/get"].result.safeParse(read.result);
+  if (!domain.success) return context.fail(internal("malformed domain/get result from the local node"));
+  const { automations } = domain.data.domain.settings;
+  if (!automations) return context.fail({ name: "module_disabled", retryable: false });
+  return runCall("domain/update_settings", { key: "automations", value: { paused }, version: automations.version }, context);
 }
 
 async function runSend(action: Extract<CliAction, { kind: "send" }>, context: RunContext): Promise<number> {

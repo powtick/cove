@@ -52,7 +52,7 @@ export const acceptance = {
   },
   file_versions: { block: "B7", milestone: "M6", title: "large file is read-only and stale write cannot replace another client's edit", seed: standard, run: checkFileVersions },
   task_preview: { block: "B8", milestone: "M4", title: "six rule types and a daylight-saving transition", seed: standard, run: checkSchedulePreview },
-  running_task: { block: "B8", milestone: "M4", title: "a second manual run is skipped during an active run", seed: variant("previous_run_active"), run: checkRunningTask },
+  running_task: { block: "B8", milestone: "M4", title: "a second manual run waits for the active one", seed: variant("previous_run_active"), run: checkRunningTask },
   revoked_notify: { block: "B9", milestone: "M2", title: "revoked client cannot use /notify", seed: standard, run: (target) => checkRevokedCredential(target, "/notify") },
   plugin_secrets: { block: "B10", milestone: "M5", title: "no plugin operation returns a credential", seed: standard, run: checkPluginRedaction },
   notify_sync: { block: "B9", milestone: "M2", title: "reconnect sync includes the new pending question, not the one answered offline", seed: variant("notify_pending"), run: checkNotifySync },

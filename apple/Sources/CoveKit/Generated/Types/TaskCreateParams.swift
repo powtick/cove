@@ -11,13 +11,24 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
     public var name: String
     public var triggers: TaskTriggers
     public var action: TaskAction
+    /// Runs that may go on at the same time. With 1, a run waits for the previous one. Runs over
+    /// the limit are queued, never dropped.
+    public var maxRunning: Int?
     public var paused: Bool?
 
-    public init(requestID: String, name: String, triggers: TaskTriggers, action: TaskAction, paused: Bool? = nil) {
+    public init(
+        requestID: String,
+        name: String,
+        triggers: TaskTriggers,
+        action: TaskAction,
+        maxRunning: Int? = nil,
+        paused: Bool? = nil
+    ) {
         self.requestID = requestID
         self.name = name
         self.triggers = triggers
         self.action = action
+        self.maxRunning = maxRunning
         self.paused = paused
     }
 
@@ -26,6 +37,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         case name
         case triggers
         case action
+        case maxRunning = "max_running"
         case paused
     }
 
@@ -35,9 +47,14 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         self.name = try c.decode(String.self, forKey: .name)
         self.triggers = try c.decode(TaskTriggers.self, forKey: .triggers)
         self.action = try c.decode(TaskAction.self, forKey: .action)
+        self.maxRunning = try c.decodeIfPresent(Int.self, forKey: .maxRunning)
         self.paused = try c.decodeIfPresent(Bool.self, forKey: .paused)
         if self.requestID.utf16.count < 1 { throw schemaViolation("request_id must have at least 1 characters", at: c.codingPath + [CodingKeys.requestID]) }
         if self.name.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
+        if let v = self.maxRunning {
+            if v < 1 { throw schemaViolation("max_running must be at least 1", at: c.codingPath + [CodingKeys.maxRunning]) }
+            if v > 10 { throw schemaViolation("max_running must be at most 10", at: c.codingPath + [CodingKeys.maxRunning]) }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -46,6 +63,7 @@ public struct TaskCreateParams: Codable, Hashable, Sendable {
         try c.encode(self.name, forKey: .name)
         try c.encode(self.triggers, forKey: .triggers)
         try c.encode(self.action, forKey: .action)
+        try c.encodeIfPresent(self.maxRunning, forKey: .maxRunning)
         try c.encodeIfPresent(self.paused, forKey: .paused)
     }
 }

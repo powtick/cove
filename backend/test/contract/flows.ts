@@ -243,6 +243,6 @@ export async function checkSchedulePreview(target: ContractTarget) {
 export async function checkRunningTask(target: ContractTarget) {
   await withPeer(target, "owner", async (call) => {
     const run = readResult(await call(opMethod("task/run"), { request_id: ids.request, task: ids.task }), OPS["task/run"].result).run;
-    expect(run).toMatchObject({ task: ids.task, trigger: "manual", state: "skipped", reason: "previous_running" });
+    expect(run).toMatchObject({ task: ids.task, trigger: "manual", state: "queued" });
   });
 }

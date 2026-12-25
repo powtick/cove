@@ -230,6 +230,17 @@
         }
       ]
     },
+    "exit": {
+      "description": "How the last run ended, cleared on a successful relaunch.",
+      "anyOf": [
+        {
+          "$ref": "SessionExit.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "archived_at": {
       "anyOf": [
         {

@@ -48,6 +48,7 @@ export function jobHandlers(deps: JobHandlerDeps): JobHandlers {
 export interface RecurringDeps {
   readonly backupEnabled?: boolean;
   readonly pushEnabled?: boolean;
+  readonly tasksEnabled?: boolean;
   readonly pluginsEnabled?: boolean;
   readonly db: SqlDatabase;
   readonly clock: Clock;
@@ -59,7 +60,12 @@ export interface RecurringDeps {
 /** At start: the cleanups' rows, and `backup_daily`'s once the domain is set up. Rows already there are kept. */
 export async function ensureRecurringJobs(deps: RecurringDeps): Promise<void> {
   const now = deps.clock.now();
-  const kinds = [...CLEANUP_KINDS, ...(deps.pushEnabled ? [JOB_KINDS.cleanup_notifications] : []), ...(deps.pluginsEnabled ? [JOB_KINDS.cleanup_plugin_events, JOB_KINDS.check_plugin_libraries] : [])];
+  const kinds = [
+    ...CLEANUP_KINDS,
+    ...(deps.pushEnabled ? [JOB_KINDS.cleanup_notifications] : []),
+    ...(deps.tasksEnabled ? [JOB_KINDS.cleanup_task_runs] : []),
+    ...(deps.pluginsEnabled ? [JOB_KINDS.cleanup_plugin_events, JOB_KINDS.check_plugin_libraries] : []),
+  ];
   for (const kind of kinds) await insertJob(deps.db, { id: deps.newId(), kind, dedupe_key: SINGLE_KEY, params: {}, run_at: now }, now);
   if (deps.backupEnabled !== false && (await readSettings(deps.db)) !== undefined) await ensureDailyBackup(deps);
 }

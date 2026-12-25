@@ -25,6 +25,7 @@ export const TerminalSessionRecordSchema = z.object({
   subdir: z.string().optional(),
   native_id: z.string().min(1).optional(),
   setup: TerminalSetupMetaSchema.optional(),
+  command: z.literal(true).optional().describe("Runs one command and ends with it."),
   display: TerminalDisplaySchema.optional(),
 });
 export type TerminalSessionRecord = z.infer<typeof TerminalSessionRecordSchema>;

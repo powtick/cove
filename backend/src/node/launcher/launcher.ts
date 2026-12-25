@@ -10,7 +10,6 @@ import type { Launcher } from "@agent-bridge/bridge";
 import type { Ext } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 import type * as z from "zod";
-import { TOML_PROFILE } from "../../ops/model-profile.js";
 import type { NODE_REQUESTS } from "../../ops/node-control.js";
 import { programBaseName, resolveLaunchProgram, sameProgramName } from "../../platform/process.js";
 import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS, NODE_LOCAL_FORMAT_VERSION } from "../../shared/constants.js";
@@ -21,11 +20,11 @@ import type { LaunchEnvFile } from "../../shared/schemas/launch.js";
 import { AGENT_CATALOG, type AgentDescriptor } from "../agents/catalog.js";
 import { type ToolWiring, toolArgs } from "../agents/tool-server.js";
 import type { NodePaths } from "../storage/paths.js";
-import type { SessionTerminals } from "../terminal/sessions.js";
+import type { SessionTerminals, TerminalSessionCallbacks } from "../terminal/sessions.js";
 import type { RepoRegistry } from "../worktrees/repos.js";
 import { assembleLaunchArgs, assembleTerminalCommand, extractLoggableLaunchKeyNames, type SettingsMerger, type TerminalCommandAssembly } from "./assemble.js";
 import type { AttachmentStager } from "./attachments.js";
-import { deriveBaseCwd, externalCredentialsRequired, launchStamp, resolveSafeSubdir, type SessionLaunchContext } from "./launch-helpers.js";
+import { deriveBaseCwd, externalCredentialsRequired, launchStamp, modelCatalogArgs, resolveSafeSubdir, type SessionLaunchContext } from "./launch-helpers.js";
 export type LaunchParamsRequest = z.input<typeof NODE_REQUESTS.launch_params.params>;
 export type LaunchParamsResult = z.output<typeof NODE_REQUESTS.launch_params.result>;
 type LaunchOutcome = { ok: boolean; run?: string; terminal?: { writable: boolean; cols: number; rows: number; screen?: boolean }; reason?: string };
@@ -49,6 +48,8 @@ export interface NodeLauncherOptions {
   /** Enters the tools in the file of an agent that has no argument for them. */
   readonly addToolServer?: ToolWiring["addToFile"];
   readonly onLaunched?: (session: string, workspaceId: string, subdir?: string) => void;
+  /** The launched command was over before anyone attached: its exit, which no stream will report. */
+  readonly onEndedAtStart?: TerminalSessionCallbacks["onExited"];
   readonly onLiveSessionsChanged?: () => void;
   readonly beforeLaunch?: () => Promise<void>;
   readonly platform?: NodeJS.Platform;
@@ -71,6 +72,7 @@ export class NodeLauncher implements Launcher {
   readonly #selfCommand: readonly string[] | undefined;
   readonly #toolWiring: ToolWiring;
   readonly #onLaunched: NodeLauncherOptions["onLaunched"];
+  readonly #onEndedAtStart: NonNullable<TerminalSessionCallbacks["onExited"]>;
   readonly #onLiveSessionsChanged: (() => void) | undefined;
   readonly #beforeLaunch: (() => Promise<void>) | undefined;
   readonly #platform: NodeJS.Platform;
@@ -98,6 +100,7 @@ export class NodeLauncher implements Launcher {
     this.#selfCommand = options.selfCommand;
     this.#toolWiring = { self: options.selfCommand, nodeDir: options.paths.root, addToFile: options.addToolServer };
     this.#onLaunched = options.onLaunched;
+    this.#onEndedAtStart = options.onEndedAtStart ?? (() => undefined);
     this.#onLiveSessionsChanged = options.onLiveSessionsChanged;
     this.#beforeLaunch = options.beforeLaunch;
     this.#platform = options.platform ?? process.platform;
@@ -248,7 +251,7 @@ export class NodeLauncher implements Launcher {
       });
       if (!prepared.ok) return { ok: false, reason: prepared.reason };
 
-      prepared.args.push(...(await this.#catalogArgs(session, launchParams)));
+      prepared.args.push(...(await modelCatalogArgs(this.#paths.launchCatalogFile(session), launchParams.model_catalog)));
       if (launchParams.tools) prepared.args.push(...(await toolArgs(this.#findDescriptor(spec.program)?.tools, session, this.#toolWiring)));
       const command = await this.#terminalCommand({ request, spec, args: prepared.args, launchParams, envPath });
       if (!command.ok) {
@@ -271,18 +274,11 @@ export class NodeLauncher implements Launcher {
         env: command.env,
         cols: NODE_DEFAULT_COLS,
         rows: NODE_DEFAULT_ROWS,
+        runsCommand: request.config?.command !== undefined,
       });
 
-      this.#activeRuns.set(session, run);
-      this.#liveSessionCwds.set(session, prepared.cwd);
-      this.#lastSessionContext.set(session, {
-        baseCwd: prepared.baseCwd,
-        ...(prepared.workspaceId === undefined ? {} : { workspaceId: prepared.workspaceId }),
-        ...(prepared.subdir === undefined ? {} : { subdir: prepared.subdir }),
-      });
       committed = true;
-      if (prepared.workspaceId) this.#onLaunched?.(session, prepared.workspaceId, prepared.subdir);
-      this.#onLiveSessionsChanged?.();
+      this.#noteLaunched(session, run, prepared);
 
       const keyNames = extractLoggableLaunchKeyNames(launchParams.env, launchParams.settings_file);
       this.#log.info("session_launched", {
@@ -295,6 +291,8 @@ export class NodeLauncher implements Launcher {
         settings_env_keys: keyNames.settings_env_keys,
         has_settings_file: prepared.hasSettingsFile,
       });
+      // A command can be over already. Its exit waits for this launch to be answered: it takes the session's lock.
+      if (!started.alive) this.#onEndedAtStart(session, { ...started, run });
       return { ok: true, run, terminal: { writable: true, cols: started.cols, rows: started.rows, screen: true } };
     } catch (error) {
       const code = errorCodeForLog(error, "launch_failed");
@@ -310,12 +308,13 @@ export class NodeLauncher implements Launcher {
     }
   }
 
-  /** The arguments for a service's own model catalog, written beside the settings. */
-  async #catalogArgs(session: string, params: LaunchParamsResult): Promise<string[]> {
-    const path = this.#paths.launchCatalogFile(session);
-    if (params.model_catalog) await writeJsonAtomic(path, params.model_catalog, SECURE_FILE_MODE);
-    else await removeIfExists(path);
-    return params.model_catalog ? ["-c", `${TOML_PROFILE.catalog}=${JSON.stringify(path)}`] : [];
+  #noteLaunched(session: string, run: string, started: SessionLaunchContext & { readonly cwd: string }): void {
+    const { baseCwd, workspaceId, subdir } = started;
+    this.#activeRuns.set(session, run);
+    this.#liveSessionCwds.set(session, started.cwd);
+    this.#lastSessionContext.set(session, { baseCwd, ...(workspaceId === undefined ? {} : { workspaceId }), ...(subdir === undefined ? {} : { subdir }) });
+    if (workspaceId) this.#onLaunched?.(session, workspaceId, subdir);
+    this.#onLiveSessionsChanged?.();
   }
 
   /** The command and environment the terminal gets, with long-term keys moved to a 0600 file when needed. */

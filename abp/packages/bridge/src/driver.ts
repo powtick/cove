@@ -9,6 +9,7 @@ import {
   ok,
   type RawRecord,
   type Result,
+  type SessionExit,
   type SessionSummary,
   type TerminalDisplay,
   type Turn,
@@ -319,8 +320,8 @@ export class Bridge {
   }
 
   /** The agent process of a session ended. */
-  closeSession(session: string, reason?: string): Promise<void> {
-    return this.#submit(this.#feed(reason === undefined ? { type: "close_session", session, now_ms: this.#now() } : { type: "close_session", session, reason, now_ms: this.#now() }));
+  closeSession(session: string, reason?: string, exit?: SessionExit): Promise<void> {
+    return this.#submit(this.#feed({ type: "close_session", session, ...(reason === undefined ? {} : { reason }), ...(exit === undefined ? {} : { exit }), now_ms: this.#now() }));
   }
 
   /** The product deleted a session's data. */

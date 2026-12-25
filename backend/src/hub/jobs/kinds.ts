@@ -39,6 +39,8 @@ export const RETRY = {
   push_withdraw: PUSH_RETRY,
   push_escalate: PUSH_RETRY,
   cleanup_notifications: RECURRING,
+  task_due: RECURRING,
+  cleanup_task_runs: RECURRING,
   cleanup_plugin_events: RECURRING,
   check_plugin_libraries: RECURRING,
   backup_daily: RECURRING,

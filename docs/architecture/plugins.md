@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin connects Cove to one service: it receives events, and it gives agents tools. This page is about the hub's side: how plugins run, where they come from and how agents reach their tools. What a plugin has to do is in [plugin-protocol.md](plugin-protocol.md). The tables are in [tables.md §3.10](tables.md#310-m5-plugins-0005_pluginssql).
+A plugin connects Cove to one service: it receives events, and it gives agents tools. This page is about the hub's side: how plugins run, where they come from and how agents reach their tools. What a plugin has to do is in [plugin-protocol.md](plugin-protocol.md). The tables are in [tables.md §3.10](tables.md#310-plugins-0005_automations_pluginssql).
 
 The feature is the hub module `plugins` ([extensions.md](extensions.md#1-built-in-hub-modules)), on by default. "Plugin" is the word everywhere: UI, operations, tables, files and commands.
 

@@ -1126,18 +1126,21 @@ public enum BridgeInput: Codable, Hashable, Sendable {
         /// Session id.
         public var session: String
         public var reason: String?
+        public var exit: SessionExit?
         /// The caller's clock, in milliseconds.
         public var nowMs: Double
 
-        public init(session: String, reason: String? = nil, nowMs: Double) {
+        public init(session: String, reason: String? = nil, exit: SessionExit? = nil, nowMs: Double) {
             self.session = session
             self.reason = reason
+            self.exit = exit
             self.nowMs = nowMs
         }
 
         private enum CodingKeys: String, CodingKey {
             case session
             case reason
+            case exit
             case nowMs = "now_ms"
             case _tag = "type"
         }
@@ -1146,6 +1149,7 @@ public enum BridgeInput: Codable, Hashable, Sendable {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.session = try c.decode(String.self, forKey: .session)
             self.reason = try c.decodeIfPresent(String.self, forKey: .reason)
+            self.exit = try c.decodeIfPresent(SessionExit.self, forKey: .exit)
             self.nowMs = try c.decode(Double.self, forKey: .nowMs)
             if self.nowMs < 0.0 { throw schemaViolation("now_ms must be at least 0", at: c.codingPath + [CodingKeys.nowMs]) }
         }
@@ -1155,6 +1159,7 @@ public enum BridgeInput: Codable, Hashable, Sendable {
             try c.encode("close_session", forKey: ._tag)
             try c.encode(self.session, forKey: .session)
             try c.encodeIfPresent(self.reason, forKey: .reason)
+            try c.encodeIfPresent(self.exit, forKey: .exit)
             try c.encode(self.nowMs, forKey: .nowMs)
         }
     }
@@ -2201,6 +2206,9 @@ public enum BridgeInput: Codable, Hashable, Sendable {
                 /// The product can supply credentials for this agent at launch (`session/create`
                 /// with `external_auth: true` ignores `auth_required`).
                 public var externalAuth: Bool?
+                /// Takes a `command` launch setting: the session runs that one command and ends
+                /// with it.
+                public var command: Bool?
                 /// Launch settings offered.
                 public var config: [ConfigOption]?
 
@@ -2209,12 +2217,14 @@ public enum BridgeInput: Codable, Hashable, Sendable {
                     version: String? = nil,
                     unavailable: BridgeInput.UpdateCapabilities.Lifecycle.Agent.Unavailable? = nil,
                     externalAuth: Bool? = nil,
+                    command: Bool? = nil,
                     config: [ConfigOption]? = nil
                 ) {
                     self.id = id
                     self.version = version
                     self.unavailable = unavailable
                     self.externalAuth = externalAuth
+                    self.command = command
                     self.config = config
                 }
 
@@ -2223,6 +2233,7 @@ public enum BridgeInput: Codable, Hashable, Sendable {
                     case version
                     case unavailable
                     case externalAuth = "external_auth"
+                    case command
                     case config
                 }
 
@@ -2232,6 +2243,7 @@ public enum BridgeInput: Codable, Hashable, Sendable {
                     self.version = try c.decodeIfPresent(String.self, forKey: .version)
                     self.unavailable = try c.decodeIfPresent(BridgeInput.UpdateCapabilities.Lifecycle.Agent.Unavailable.self, forKey: .unavailable)
                     self.externalAuth = try c.decodeIfPresent(Bool.self, forKey: .externalAuth)
+                    self.command = try c.decodeIfPresent(Bool.self, forKey: .command)
                     self.config = try c.decodeIfPresent([ConfigOption].self, forKey: .config)
                 }
 
@@ -2241,6 +2253,7 @@ public enum BridgeInput: Codable, Hashable, Sendable {
                     try c.encodeIfPresent(self.version, forKey: .version)
                     try c.encodeIfPresent(self.unavailable, forKey: .unavailable)
                     try c.encodeIfPresent(self.externalAuth, forKey: .externalAuth)
+                    try c.encodeIfPresent(self.command, forKey: .command)
                     try c.encodeIfPresent(self.config, forKey: .config)
                 }
 

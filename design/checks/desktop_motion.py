@@ -359,14 +359,15 @@ async def spin_sync(browser, base):
     await settled(pg)
     await assert_in_step(pg, 5, '.tree-scroll .dot[data-attention="working"]')
 
-    # Scheduled-task running dots (data-result="running") share the same phase across sidebar and newly opened detail.
+    # A running automation's dot (data-result="running") turns in step with the sessions', in the list and on its page.
     await frames(pg, 6)
     await pg.evaluate(f"{ST}.setModule('tasks')")
     await settled(pg)
     await frames(pg, 6)
-    await pg.get_by_role("navigation", name="定时任务").locator("li", has_text="每小时汇报进度").click()
+    await assert_in_step(pg, 1, '.dot[data-result="running"]')
+    await pg.locator("[data-task-row=t2] > button").click()
     await settled(pg)
-    await assert_in_step(pg, 2, '.dot[data-result="running"]')
+    await assert_in_step(pg, 1, '.dot[data-result="running"]')
     assert not pg.errors, pg.errors
     await pg.close()
 

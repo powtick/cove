@@ -203,6 +203,7 @@ export function hubTarget(openStandard?: () => Promise<TestDatabase>): ContractR
         { block: "B4", milestones: ["M1"] },
         { block: "B5", milestones: ["M1"] },
         { block: "B6", milestones: ["M6"] },
+        { block: "B8", milestones: ["M4"] },
         { block: "B9", milestones: ["M2"] },
         { block: "B10", milestones: ["M5"] },
       ],

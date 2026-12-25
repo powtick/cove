@@ -46,6 +46,7 @@ public struct SessionFailure: Hashable, Sendable {
         case loadBranches
         case addNode, removeNode, updateDevices
         case setUpAgent(AgentSetupKind)
+        case saveAutomation, changeAutomation
     }
 
     /// Why, when it is known; an unknown reason leaves only “Couldn't + action” and the original goes to the details.
@@ -72,6 +73,9 @@ public struct SessionFailure: Hashable, Sendable {
         case branchExists
         case folderExists
         case gitFailed
+        case changedElsewhere
+        case timeOver, timePassed
+        case runStarted
     }
 
     public let action: Action
@@ -154,6 +158,20 @@ public struct SessionFailure: Hashable, Sendable {
             }
         }
         return (failure, nil)
+    }
+
+    /// Saving an automation, or changing one that is there.
+    static func automation(_ action: Action, _ error: any Error) -> Self {
+        let reason: Reason? =
+            switch rpcError(error)?.name {
+            case CoveErrorName.conflict.rawValue: .changedElsewhere
+            case CoveErrorName.invalidRule.rawValue: .timeOver
+            case CoveErrorName.onceDone.rawValue: .timePassed
+            case CoveErrorName.runStarted.rawValue: .runStarted
+            default: nil
+            }
+        guard let reason else { return Self(action: action, error: error, machine: "") }
+        return Self(action: action, reason: reason, details: details(of: error))
     }
 
     /// The sentence on screen (no full stop, no error code).
@@ -248,6 +266,8 @@ public struct SessionFailure: Hashable, Sendable {
         case .setUpAgent(.install): NSLocalizedString("Install failed", comment: "")
         case .setUpAgent(.update): NSLocalizedString("Update failed", comment: "")
         case .setUpAgent(.login): NSLocalizedString("Sign-in failed", comment: "")
+        case .saveAutomation: NSLocalizedString("Couldn’t save", comment: "")
+        case .changeAutomation: NSLocalizedString("Couldn’t complete the action", comment: "")
         }
     }
 
@@ -309,6 +329,10 @@ public struct SessionFailure: Hashable, Sendable {
         case .branchExists: NSLocalizedString("a branch with that name already exists", comment: "")
         case .folderExists: NSLocalizedString("the folder already exists", comment: "")
         case .gitFailed: NSLocalizedString("git failed", comment: "")
+        case .changedElsewhere: NSLocalizedString("it was changed elsewhere", comment: "")
+        case .timeOver: NSLocalizedString("this time won’t come", comment: "")
+        case .timePassed: NSLocalizedString("its time has passed", comment: "")
+        case .runStarted: NSLocalizedString("the run has started", comment: "")
         }
     }
 }

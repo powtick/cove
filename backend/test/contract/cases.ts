@@ -121,6 +121,7 @@ const errors: readonly ContractCase[] = [
     expect: { error: "file_changed" },
   },
   { ...forOperation("task/resume"), title: "does not resume a completed one-off task", seed: variant("task_once_done"), expect: { error: "once_done" } },
+  { ...forOperation("task/cancel_run"), title: "does not cancel a run that started", params: { run: ids.taskRun }, expect: { error: "run_started" } },
   { ...forOperation("task/preview"), title: "rejects an unknown time zone", params: { rule, timezone: "Invalid/Fixture" }, expect: { error: "invalid_rule" } },
   { ...forOperation("plugin/get"), title: "does not find an unknown plugin", params: { plugin: "nobody" }, expect: { error: "not_found" } },
   {

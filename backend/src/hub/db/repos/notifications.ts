@@ -44,6 +44,24 @@ export async function notificationSession(db: SqlRunner, session: string): Promi
   );
 }
 
+/** What a notification says besides what happened: the session it is about, or the scheduled task. */
+export function noticeInfo(db: SqlRunner, notice: Pick<Notice, "session" | "task">): Promise<SessionInfo | undefined> {
+  return notice.task ? taskNotification(db, notice.task.id) : notificationSession(db, notice.session);
+}
+
+/** A task's name, and the device and agent it runs on. */
+async function taskNotification(db: SqlRunner, task: string): Promise<SessionInfo | undefined> {
+  const r = (
+    await db.query(
+      `select t.name as title,coalesce(d.name,'') as device,coalesce(t.action->>'agent',abp_projection(su.summary)->'agent'->>'id','') as agent
+    from tasks t left join sessions s on s.id=t.action->>'session' left join abp_summaries su on su.session=s.id
+    left join devices d on d.id=coalesce(t.action->>'device',s.node_device_id) where t.id=$1`,
+      [task],
+    )
+  ).rows[0];
+  return r && { title: text(r, "title"), device: text(r, "device"), agent: text(r, "agent") };
+}
+
 /** Fetch just the visible answer for each completed turn on the committed page. */
 export async function turnReplies(db: SqlRunner, session: string, epoch: number, turns: string[]) {
   if (!turns.length) return new Map<string, string>();
@@ -61,11 +79,12 @@ export async function turnReplies(db: SqlRunner, session: string, epoch: number,
 
 function rowNotice(r: SqlRow, domain: string): Notice {
   const background = json(r, "background");
+  const task = textOrNull(r, "task_id");
   return {
     key: text(r, "key"),
     id: text(r, "id"),
     domain,
-    session: text(r, "session_id"),
+    session: textOrNull(r, "session_id") ?? text(r, "task_id"),
     request: text(r, "request_id"),
     occurrence: text(r, "occurrence"),
     revision: int(r, "revision"),
@@ -74,6 +93,7 @@ function rowNotice(r: SqlRow, domain: string): Notice {
     preview: textOrNull(r, "preview") ?? undefined,
     interaction_kind: textOrNull(r, "interaction_kind") ?? undefined,
     background: background ? PushBodySchema.shape.background.parse(background) : undefined,
+    task: task === null ? undefined : { id: task, ...(r.reason !== null && { reason: text(r, "reason") }) },
     event_at: iso(r, "event_at"),
   };
 }
@@ -106,11 +126,17 @@ export async function activeNotices(db: SqlRunner, domain: string, session: stri
   return rows.map((r) => rowNotice(r, domain));
 }
 
+/** What a scheduled task's runs told and nobody looked at yet. */
+export async function taskNotices(db: SqlRunner, domain: string, task: string): Promise<Notice[]> {
+  const { rows } = await db.query("select * from notifications where task_id=$1 and state='posted' order by key", [task]);
+  return rows.map((r) => rowNotice(r, domain));
+}
+
 export async function writeNotices(tx: SqlRunner, notices: Notice[], now: Date) {
   await tx.query(
-    `insert into notifications (key,id,session_id,request_id,occurrence,revision,kind,interaction_kind,background,preview,state,event_at,posted_at,withdrawn_at,created_at,updated_at)
-    select key,id,session,request,occurrence,revision,kind,interaction_kind,background,preview,case when closed then 'withdrawn' else 'posted' end,event_at,$2,case when closed then $2::timestamptz end,$2,$2
-    from jsonb_to_recordset($1::text::jsonb) as n(key text,id text,session text,request text,occurrence text,revision bigint,kind text,interaction_kind text,background jsonb,preview text,closed boolean,event_at timestamptz)
+    `insert into notifications (key,id,session_id,task_id,reason,request_id,occurrence,revision,kind,interaction_kind,background,preview,state,event_at,posted_at,withdrawn_at,created_at,updated_at)
+    select key,id,nullif(session,task->>'id'),task->>'id',task->>'reason',request,occurrence,revision,kind,interaction_kind,background,preview,case when closed then 'withdrawn' else 'posted' end,event_at,$2,case when closed then $2::timestamptz end,$2,$2
+    from jsonb_to_recordset($1::text::jsonb) as n(key text,id text,session text,request text,occurrence text,revision bigint,kind text,interaction_kind text,background jsonb,task jsonb,preview text,closed boolean,event_at timestamptz)
     order by key on conflict (key) do update set id=excluded.id,occurrence=excluded.occurrence,revision=excluded.revision,kind=excluded.kind,interaction_kind=excluded.interaction_kind,background=excluded.background,preview=excluded.preview,
     state=excluded.state,event_at=excluded.event_at,withdrawn_at=excluded.withdrawn_at,updated_at=excluded.updated_at`,
     [JSON.stringify(notices), now.toISOString()],
@@ -151,6 +177,7 @@ export function posted(n: Notice, info: Pick<SessionInfo, "title" | "device" | "
     agent: info.agent,
     ...(n.background && { background: n.background }),
     ...(n.interaction_kind && { interaction_kind: n.interaction_kind }),
+    ...(n.task && { task: n.task }),
     title: info.title,
     device: info.device,
     ...(n.preview && { preview: n.preview }),
@@ -164,10 +191,12 @@ export function posted(n: Notice, info: Pick<SessionInfo, "title" | "device" | "
 
 export async function desktopSnapshot(db: SqlRunner, domain: string, client: string): Promise<Posted[]> {
   const { rows } = await db.query(
-    `select n.*,r.previous_id,c.notify_sound,d.name as device,abp_projection(su.summary)->'agent'->>'id' as agent,coalesce(abp_projection(su.summary)->>'title',s.name,s.id) as title
+    `select n.*,r.previous_id,c.notify_sound,coalesce(d.name,'') as device,coalesce(t.action->>'agent',abp_projection(su.summary)->'agent'->>'id','') as agent,
+    coalesce(t.name,abp_projection(su.summary)->>'title',s.name,s.id) as title
     from notification_deliveries r join notifications n on n.key=r.notification_key join clients c on c.id=r.client_id
-    join sessions s on s.id=n.session_id join devices d on d.id=s.node_device_id join abp_summaries su on su.session=s.id
-    where r.client_id=$1 and n.state='posted' and c.revoked_at is null order by n.posted_at,n.key`,
+    left join tasks t on t.id=n.task_id left join sessions s on s.id=coalesce(t.action->>'session',n.session_id)
+    left join devices d on d.id=coalesce(t.action->>'device',s.node_device_id) left join abp_summaries su on su.session=s.id
+    where r.client_id=$1 and n.state='posted' and c.revoked_at is null and (t.id is not null or su.session is not null) order by n.posted_at,n.key`,
     [client],
   );
   return rows.map((r) =>

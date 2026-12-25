@@ -17,8 +17,7 @@ import { attentionOf, hasChat } from "./shared";
 import { type Command, commandOf } from "./shortcuts";
 import { SEARCH_ID } from "./sidebar/SearchRow";
 import { TREE_ID } from "./sidebar/SessionTree";
-import { hasSidebar } from "./state";
-import { type Store, useStore } from "./store";
+import { hasSidebar, type Store, useStore } from "./store";
 
 const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
@@ -119,7 +118,7 @@ function save(s: Store): boolean {
 }
 
 /**
- * Back: the device module's drawer goes back a layer (the first closes it); back to the session a letter or a
+ * Back: the device module's drawer goes back a layer (the first closes it), an automation's page to the list; back to the session a letter or a
  * creation row was followed from (flows §10); in the narrow tier the session page gives way to the list, a
  * settings group to the groups. Modules have no back between them.
  */

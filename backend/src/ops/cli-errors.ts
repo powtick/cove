@@ -98,6 +98,7 @@ export const ERROR_GUIDE = {
   version_changed: ["The available release changed since selection.", "Refresh cove domain get and confirm the newly advertised version."],
   invalid_rule: ["The task's schedule rule is invalid.", "Read the reason and correct the schedule or time zone."],
   once_done: ["The one-time task already ran.", "Create a new schedule or run the task explicitly when appropriate."],
+  run_started: ["The execution already started.", "Interrupt it in its session instead."],
   device_not_usable: ["The selected device cannot run this task.", "Choose an eligible node from cove device ls."],
   library_unreachable: ["The plugin library's repository could not be read.", "Check the address and that the repository is public. GitHub, GitLab and Forgejo sites work."],
   plugin_invalid: ["The plugin's files cannot be used.", "Correct the named field in cove-plugin.json, or the file the reason names, and try again."],

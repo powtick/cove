@@ -43,6 +43,8 @@ import { NodeControl } from "./nodes/control.js";
 import { type LinkSocket, NodeLinks } from "./nodes/links.js";
 import { type ControlSink, NodeRegistry, type OnlineNode } from "./nodes/registry.js";
 import { closeSessionsOf, type RetirementPorts, retireNodes } from "./nodes/retire.js";
+import type { Schedules } from "./schedules/service.js";
+import { wireSchedules } from "./schedules/wire.js";
 import { archiveEnded, hasEnded } from "./sessions/archive.js";
 import { InFlightLaunches } from "./sessions/launches.js";
 import { SwitchCoordinator } from "./sessions/switch-coordinator.js";
@@ -92,6 +94,8 @@ export class HubApp {
   readonly push: PushCoordinator | undefined;
   readonly plugins: PluginModule | undefined;
   readonly pushTimeline: PushTimeline;
+  /** Scheduled tasks; absent while the module `automations` is off. */
+  readonly schedules: Schedules | undefined;
   readonly gateway: Gateway;
   readonly aggregator: Aggregator;
   readonly registry: NodeRegistry;
@@ -147,6 +151,9 @@ export class HubApp {
     const wake = options.wakeJobs ?? (() => undefined);
     this.push = modules.includes("push") ? new PushCoordinator({ db, clock, scheduler, domain: options.hub.id, newId, box: this.#secretBox, wake, mobile }) : undefined;
     this.plugins = this.#makePlugins(options, modules);
+    this.schedules = modules.includes("automations")
+      ? wireSchedules({ db, clock, scheduler, newId, push: this.push, wake, log: this.#log, gateway: () => this.gateway, capabilities: (device) => this.#capabilities(device) })
+      : undefined;
     const peerEvents = new PeerEvents(options.epoch);
     const store = this.#watchStore(db, peerEvents);
     this.pushTimeline = new PushTimeline(db, store, this.push, (session) => this.#log.error("push_timeline_failed", { session }), options.hub.id);
@@ -160,6 +167,7 @@ export class HubApp {
         modules,
         push: this.push,
         plugins: this.plugins,
+        schedules: this.schedules,
         ...options.update,
         dispatchToNode: (device, frame) => this.registry.get(device)?.send(frame),
         db,
@@ -244,6 +252,7 @@ export class HubApp {
       if (node.removed) await closeSessionsOf(app.#retirement, node.device_id);
       await app.#host(node.host_id, node.name);
     }
+    await app.schedules?.sweep();
     app.#pruning = options.scheduler.scheduleEvery(() => app.#prune(), LIMITER_PRUNE_INTERVAL_MS);
     if (!options.deferUpdateHealth) await app.confirmUpdateHealth();
     return app;
@@ -305,6 +314,7 @@ export class HubApp {
 
   /** Lets time pass for the aggregator: pings, silent links, reconnecting. */
   tick(): Promise<void> {
+    this.schedules?.look();
     return this.aggregator.tick();
   }
 
@@ -312,6 +322,7 @@ export class HubApp {
   async idle(): Promise<void> {
     await this.aggregator.idle();
     await this.#summaries;
+    await this.schedules?.idle();
     await this.pushTimeline.idle();
     await this.#fileCleanup;
   }
@@ -319,6 +330,7 @@ export class HubApp {
   /** Tells every client the hub is going, then closes the nodes' connections. */
   async close(): Promise<void> {
     this.#pruning?.cancel();
+    this.schedules?.close();
     this.#switchCoordinator.close();
     await this.plugins?.plugins.stop();
     await this.fsDownloads.close().catch(() => this.#log.error("fs_download_close", {}));
@@ -336,6 +348,7 @@ export class HubApp {
   #prune(): void {
     const now = this.#options.clock.now().getTime();
     this.pushTimeline.retry();
+    if (this.schedules) runDetached("task_sweep", this.schedules.sweep(), (task) => this.#log.error(task, {}));
     this.limiters.pairing.prune(now);
     this.limiters.join.prune(now);
     this.#fileCleanup ??= this.fsDownloads
@@ -384,6 +397,12 @@ export class HubApp {
     await this.gateway.publisher.devices([node.device]);
   }
 
+  /** What the node on this device can do, as its bridge reported it on connecting. */
+  #capabilities(device: string) {
+    const host = this.registry.get(device)?.host;
+    return this.aggregator.engine.hosts().find((info) => info.host.id === host)?.capabilities;
+  }
+
   #watchStore(db: SqlDatabase, peerEvents: PeerEvents) {
     return new WatchedStore(
       db,
@@ -391,6 +410,7 @@ export class HubApp {
       (session, events) => {
         peerEvents.timeline(session, events);
         if (events.some(relevant)) this.pushTimeline.written(session);
+        this.schedules?.written(session, events);
       },
       { launches: this.launches, clock: this.#options.clock, newId: this.#options.newId },
       (id) => this.aggregator.engine.hostOf(id),
@@ -417,6 +437,7 @@ export class HubApp {
           runDetached("fs_watch_archive", this.fsWatches.onSessionArchived(summary.id), (event) => this.#log.error(event, { session: summary.id }));
         }
         await this.gateway.applyEffects(archived?.effects ?? { sessions: [summary.id] });
+        this.schedules?.summaryChanged(summary.id);
       })
       .catch((error: unknown) => this.#log.error("session_push_failed", { session: summary.id, error: error instanceof Error ? error.message : String(error) }));
   }

@@ -54,6 +54,23 @@ import {
 } from "../modules/plugins/ops.js";
 import type { PushCoordinator } from "../modules/push/coordinator.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
+import {
+  type TaskDeps,
+  taskCancelRun,
+  taskCreate,
+  taskDelete,
+  taskDuplicate,
+  taskGet,
+  taskList,
+  taskMarkSeen,
+  taskPause,
+  taskPreview,
+  taskResume,
+  taskRun,
+  taskRuns,
+  taskUpdate,
+} from "../schedules/ops.js";
+import type { Schedules } from "../schedules/service.js";
 import { modelCreate, modelList, modelMenu, modelRemove, modelUpdate, providerCreate, providerList, providerRemove, providerUpdate } from "../services/ops.js";
 import { sessionCreate } from "../sessions/create.js";
 import type { HubAbp, SessionDeps } from "../sessions/deps.js";
@@ -74,6 +91,8 @@ export type OpDeps = UpdateHandlerDeps &
   NodeDeps &
   SessionPorts & {
     readonly push: PushCoordinator | undefined;
+    /** Absent while the module `automations` is off; its operations are refused before they get here. */
+    readonly schedules: Schedules | undefined;
     /** Absent while the module `plugins` is off; its operations are refused before they get here. */
     readonly plugins: PluginModule | undefined;
     readonly modules: readonly HubModule[];
@@ -139,6 +158,11 @@ function onPushClient<R>(ctx: OpContext, run: (push: PushCoordinator, client: st
   const { push } = ctx.deps;
   if (!push) return refuse("internal");
   return ctx.caller.client ? run(push, ctx.caller.client) : refuse("forbidden");
+}
+
+function onTasks<R>(ctx: OpContext, run: (deps: TaskDeps) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
+  const { schedules } = ctx.deps;
+  return schedules ? run({ ...ctx.deps, schedules }) : Promise.resolve(refuse("internal"));
 }
 
 function onPlugins<R>(ctx: OpContext, run: (deps: PluginOpDeps) => Promise<Outcome<Handled<R>>>): Promise<Outcome<Handled<R>>> {
@@ -233,6 +257,19 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("domain/get", OPS["domain/get"].params, (c) => domainGet(c.deps)),
   entry("domain/rename", OPS["domain/rename"].params, (c, p) => domainRename(c.deps, p)),
   entry("domain/update_settings", OPS["domain/update_settings"].params, (c, p) => domainUpdateSettings(c.deps, p)),
+  entry("task/list", OPS["task/list"].params, (c, p) => onTasks(c, (deps) => taskList(deps, p))),
+  entry("task/get", OPS["task/get"].params, (c, p) => onTasks(c, (deps) => taskGet(deps, p))),
+  entry("task/create", OPS["task/create"].params, (c, p) => onTasks(c, (deps) => taskCreate(deps, c.actor, p))),
+  entry("task/update", OPS["task/update"].params, (c, p) => onTasks(c, (deps) => taskUpdate(deps, c.actor, p))),
+  entry("task/delete", OPS["task/delete"].params, (c, p) => onTasks(c, (deps) => taskDelete(deps, p))),
+  entry("task/duplicate", OPS["task/duplicate"].params, (c, p) => onTasks(c, (deps) => taskDuplicate(deps, c.actor, p))),
+  entry("task/pause", OPS["task/pause"].params, (c, p) => onTasks(c, (deps) => taskPause(deps, p))),
+  entry("task/resume", OPS["task/resume"].params, (c, p) => onTasks(c, (deps) => taskResume(deps, p))),
+  entry("task/run", OPS["task/run"].params, (c, p) => onTasks(c, (deps) => taskRun(deps, p))),
+  entry("task/cancel_run", OPS["task/cancel_run"].params, (c, p) => onTasks(c, (deps) => taskCancelRun(deps, p))),
+  entry("task/runs", OPS["task/runs"].params, (c, p) => onTasks(c, (deps) => taskRuns(deps, p))),
+  entry("task/preview", OPS["task/preview"].params, (c, p) => onTasks(c, (deps) => taskPreview(deps, p))),
+  entry("task/mark_seen", OPS["task/mark_seen"].params, (c, p) => onTasks(c, (deps) => taskMarkSeen(deps, p))),
   entry("backup/run", OPS["backup/run"].params, (c) => backupRun(c.deps)),
   entry("plugin/list", OPS["plugin/list"].params, (c, p) => onPlugins(c, (deps) => pluginList(deps, p))),
   entry("plugin/get", OPS["plugin/get"].params, (c, p) => onPlugins(c, (deps) => pluginGet(deps, p))),

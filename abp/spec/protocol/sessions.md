@@ -85,6 +85,7 @@ Rules:
 - `title`, `title_source`: the same title as in the session. For an unnamed session the bridge takes the first nonblank line of the first user message with text, up to 80 Unicode code points (`auto`). Later prompts only change the preview. An agent name for the session replaces the prompt or a previous agent title (`agent`). A user title takes precedence over both.
 - `last_turn`: a preview of the last turn, so a list needs no history: its `status`, `ended_at`, and the start of the user input (`prompt`) and of the last agent text (`reply`), at most 280 characters each.
 - `read_only`: true when the session has none of the capabilities that write to the agent (the input, queue, rewind, fork, config, command and action capabilities, `input.*`, the answering `interaction.*` capabilities and `terminal.input@1`; `session.meta@1` does not count). Typical causes are an external session, an untested agent version and a read-only terminal. It describes the agent side only, never a connection.
+- `close`, `exit`: the terminate request of the last run and how its process ended, until the next run starts.
 - `ext`: the session's `Session.ext`, unchanged, so lists can read product metadata without subscribing to each session.
 
 ```json

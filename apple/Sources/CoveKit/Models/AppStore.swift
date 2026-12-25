@@ -6,7 +6,8 @@ import Observation
 @Observable
 public final class AppStore {
     public private(set) var domains: [DomainModel] = []
-    /// The domains the pages list, in join order. Every page that shows domains reads them here.
+    /// The domains the pages list, in join order. Every page that shows domains reads them here. It only decides
+    /// what a list shows: dots, counts and notifications go on over every domain.
     public var shownDomains: [DomainModel] { domains }
     /// The domain the app works in: the one of the session, task or device opened last (the first joined at
     /// launch). It decides only where the general New Session and a new task go (design/modules.md §1 “Domains”).

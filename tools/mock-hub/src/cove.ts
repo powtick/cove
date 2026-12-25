@@ -48,6 +48,7 @@ import {
   sessionCapabilities,
   withdrawSeen,
 } from "./state.js";
+import { dispatchTaskOp } from "./tasks.js";
 import { archivePlace, makeWorktree, rememberBranch, restoreArchive } from "./worktrees.js";
 
 export const MockSetParamsSchema = z.object({
@@ -660,9 +661,9 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
     }
 
     case "domain/update_settings": {
-      const key = params.key as "backup" | "connection";
+      const key = params.key as "backup" | "connection" | "automations";
       const current = state.domain.settings[key];
-      if (current.version !== Number(params.version)) {
+      if (current?.version !== Number(params.version)) {
         throw new MockError("conflict", "settings version mismatch", { current: current as unknown as JsonValue });
       }
       state.domain = {
@@ -694,9 +695,6 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
       state.notifyPrefs = { ...prefs };
       return { prefs };
     }
-
-    case "task/list":
-      return { ...paginate([...state.tasks.values()], params.after as string | undefined, params.limit as number | undefined), cursor: state.topicLog.cursor("tasks") };
 
     case "update/start": {
       const available = state.domain.update.available?.version;
@@ -788,6 +786,8 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
     }
 
     default: {
+      const task = dispatchTaskOp({ state, listeners, ctx }, op, params);
+      if (task) return task.result;
       const extended = dispatchExtendedOp(state, listeners, ctx, op, params);
       if (extended.handled) return extended.result;
       throw new MockError("internal", `unhandled operation ${op}`);

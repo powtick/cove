@@ -18,9 +18,8 @@ import { useSettings } from "./settings/store";
 import { useAppUpdateStore } from "./settings/update";
 import { Sidebar } from "./sidebar/Sidebar";
 import { WindowControls } from "./sidebar/WindowControls";
-import { hasSidebar } from "./state";
-import { useStore } from "./store";
-import { TasksPage, useTaskListIsPage } from "./tasks/TasksPage";
+import { hasSidebar, useStore } from "./store";
+import { TasksPage } from "./tasks/TasksPage";
 import { ConfirmHost } from "./ui/Confirm";
 import { IconButton } from "./ui/IconButton";
 import { Presence } from "./ui/Presence";
@@ -32,8 +31,8 @@ const showPanel = !inElectron && new URLSearchParams(location.search).get("panel
  * The window (feedback 6, modules §1): the icon rail | the sidebar, whose content follows the module |
  * the main area. Wide: the sidebar docked, or folded away so only the rail is left; medium: the rail,
  * the sidebar called over the main area; narrow (only in a browser): one page at a time, the rail
- * called over it from the button at the top left. The device module has no sidebar: its canvas starts
- * right of the rail.
+ * called over it from the button at the top left. The automations and the devices have no sidebar: their page
+ * starts right of the rail.
  */
 function MainPage() {
   const module = useStore((s) => s.module);
@@ -51,14 +50,13 @@ function Window() {
   const settingsPage = useStore((s) => s.settingsPage);
   const railOpen = useStore((s) => s.railOpen);
   const first = useStore((s) => s.first);
-  const taskList = useTaskListIsPage();
   const { setSidebar, setRailOpen } = useStore.getState();
   if (first) return <FirstLaunch />;
   const main = <MainPage />;
   const sidebarShown = hasSidebar(module);
   const overlay = sidebarShown && sidebar === "overlay";
   if (tier === "narrow") {
-    const listPage = module === "sessions" ? page === "list" : module === "tasks" ? taskList : module === "settings" && settingsPage === "nav";
+    const listPage = module === "sessions" ? page === "list" : module === "settings" && settingsPage === "nav";
     return (
       <>
         {listPage ? <Sidebar variant="page" /> : main}

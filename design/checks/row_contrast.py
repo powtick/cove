@@ -15,21 +15,20 @@ async def desktop_tasks(browser, base):
     for theme in ("light", "dark"):
         p = await open_desktop(browser, base, f"theme={theme}&module=tasks")
         try:
-            row = p.get_by_role("navigation", name="定时任务").locator("li button").nth(1)
-            when = row.locator(".text-caption").last
-            normal = await check(when, "text3")
+            row = p.locator("[data-task-row=t5]")
+            never = row.locator(".task-came span").last
+            normal = await check(never, "text3")
+            await check(row.locator(".task-next"), "text3")
             await row.hover()
-            hover = await check(when, "text2")
-            await row.click()
-            await p.mouse.move(650, 50)
             await still(p)
-            assert await row.get_attribute("aria-current") == "true"
-            selected = await check(when, "text2")
-            assert normal != hover != selected and selected != normal
-            await p.get_by_role("button", name="暂停", exact=True).click()
+            assert await check(never, "text2") != normal
+            await p.mouse.move(1, 1)
+            await row.get_by_role("button", name="暂停").focus()
+            await p.keyboard.press("Enter")
+            await p.evaluate("document.activeElement.blur()")
             await still(p)
-            assert await check(when, "text2") == selected
-            await check(row.locator(".truncate").first, "text2")
+            for part in (".task-when", ".task-what .truncate"):
+                await check(row.locator(part).first, "text2")
             assert not p.errors, p.errors
         finally:
             await p.close()

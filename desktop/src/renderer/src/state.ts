@@ -145,13 +145,13 @@ export type SidebarMode = "docked" | "rail" | "overlay";
 
 /**
  * The window shows one module at a time; the icon rail at the far left switches them (feedback 6):
- * sessions, scheduled tasks and devices at the top, settings at the bottom. The sidebar's content
- * follows; devices has none (modules §1).
+ * sessions, automations and devices at the top, settings at the bottom. The sidebar's content
+ * follows; automations and devices have none (modules §1).
  */
 export type Module = "sessions" | "tasks" | "plugins" | "devices" | "settings";
 
-/** Devices and plugins have no sidebar: their page starts right of the rail. */
-export const hasSidebar = (module: Module) => module !== "devices" && module !== "plugins";
+/** The automations, the plugins and the devices take the whole area right of the rail. */
+export const hasSidebar = (module: Module): boolean => module === "sessions" || module === "settings";
 
 /** Settings: three groups, all about this app (modules §3). */
 export const SETTINGS_GROUPS = ["general", "notifications", "about"] as const;
@@ -216,6 +216,8 @@ export interface State {
   settingsGroup: SettingsGroup;
   /** The device module's drawer; closed when the window goes over to another domain. */
   drawer: Drawer | null;
+  /** The automation whose page is open (modules §2); null: the list. */
+  task: string | null;
   /** Narrow tier, settings: the group list or a group's page. */
   settingsPage: "nav" | "group";
   /** First launch: no domain yet, the window is the pairing page. */
@@ -288,6 +290,8 @@ export interface Actions {
   setSettingsGroup(group: SettingsGroup): void;
   /** The device module, with its drawer showing `drawer` (null: closed); `domain`: the card's, the window then works in it. */
   openDrawer(drawer: Drawer | null, domain?: string): void;
+  /** The automations module, with that one's page open (null: the list); the window then works in its domain. */
+  openTask(id: string | null, domain?: string): void;
   /** The domain the window works in changes (a session, task or device of another domain opened); a device drawer of the one it leaves closes. */
   setDomain(domain: string): void;
   setFirst(first: boolean): void;
@@ -373,6 +377,7 @@ export type Fresh = Pick<
   | "connection"
   | "domain"
   | "drawer"
+  | "task"
 >;
 
 export type Store = State & Actions;

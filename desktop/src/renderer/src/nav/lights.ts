@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import { usePlatform } from "../platform";
-import { hasSidebar } from "../state";
-import { useStore } from "../store";
+import { hasSidebar, useStore } from "../store";
 
 /**
  * With the sidebar folded away (only the rail is left), or in a module without one, the window

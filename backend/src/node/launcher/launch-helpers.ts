@@ -1,8 +1,10 @@
-// Small pure helpers of the node launcher: the `_cove` launch extension, the service rule for external credentials, and safe resolution of a workspace subdirectory.
+// Small helpers of the node launcher: the `_cove` launch extension, the service rule for external credentials, safe resolution of a workspace subdirectory, and the file of a service's model catalog.
 import { isAbsolute, relative, resolve } from "node:path";
-import type { Ext } from "@agent-bridge/protocol";
+import type { Ext, JsonObject } from "@agent-bridge/protocol";
 import * as z from "zod";
+import { TOML_PROFILE } from "../../ops/model-profile.js";
 import { COVE_EXT } from "../../ops/types/session.js";
+import { removeIfExists, SECURE_FILE_MODE, writeJsonAtomic } from "../../shared/json-file.js";
 
 /** Where a session's next launch should start (kept across `session/close` → `session/resume`). */
 export interface SessionLaunchContext {
@@ -23,6 +25,13 @@ const CoveLaunchExtSchema = z.object({
 export function launchStamp(ext: Ext | undefined) {
   const parsed = CoveLaunchExtSchema.safeParse(ext ?? {});
   return parsed.success ? parsed.data[COVE_EXT] : undefined;
+}
+
+/** The arguments for a service's own model catalog, which is written to `path`; without one the file goes. */
+export async function modelCatalogArgs(path: string, catalog: JsonObject | undefined): Promise<string[]> {
+  if (catalog) await writeJsonAtomic(path, catalog, SECURE_FILE_MODE);
+  else await removeIfExists(path);
+  return catalog ? ["-c", `${TOML_PROFILE.catalog}=${JSON.stringify(path)}`] : [];
 }
 
 export function externalCredentialsRequired(p11: boolean | undefined, service: string | undefined): boolean {
