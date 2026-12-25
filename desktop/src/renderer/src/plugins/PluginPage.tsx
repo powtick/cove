@@ -70,6 +70,17 @@ function useDomainName(domain: string): string | undefined {
 
 type Detail = { readonly manifest: PluginManifest; readonly settings: Readonly<Record<string, unknown>> };
 
+/**
+ * Where it came from: its library's repository, or the folder on this computer. Unknown for one whose library was
+ * removed and for one from a folder on another computer.
+ */
+function useSource(domain: string, plugin: Plugin | undefined): ReactNode {
+  const library = usePluginPages((s) => s.libraries[domain]?.find((one) => one.id === plugin?.library));
+  if (library) return <RepositoryLink name={library.name} url={library.url} />;
+  const folder = plugin && !plugin.library && folderOf(plugin.id);
+  return folder ? <span className="wrap-anywhere select-text">{folder}</span> : undefined;
+}
+
 /** What only its own page needs of a plugin, read again when the plugin changed. */
 function useDetail(domain: string, plugin: Plugin | undefined): Detail | undefined {
   const [detail, setDetail] = useState<Detail>();
@@ -99,6 +110,7 @@ function Installed({ domain, id }: { domain: string; id: string }) {
   const domainName = useDomainName(domain);
   const out = useStore((s) => s.snap.domains.find((one) => one.id === domain)?.hub !== undefined);
   const listed = useListed(domain);
+  const source = useSource(domain, plugin);
   // Removed, here or on another client: there is nothing left to show. A list that is being read again says nothing yet.
   const gone = !plugin && listed;
   useEffect(() => {
@@ -123,7 +135,7 @@ function Installed({ domain, id }: { domain: string; id: string }) {
         <>
           <EventTypes domain={domain} plugin={plugin} types={detail.manifest.events} />
           <Tools domain={domain} plugin={plugin} tools={detail.manifest.tools} />
-          <Info version={plugin.installed_version} source={<Source domain={domain} plugin={plugin} />} />
+          <Info version={plugin.installed_version} source={source} />
         </>
       ) : (
         !out && <Loading label={t("plugins.loading")} />
@@ -182,8 +194,12 @@ function Info({ version, source }: { version: string; source: ReactNode }) {
       <dl className="props m-0 gap-x-3 text-base">
         <dt className="py-tight text-text2">{t("plugins.version")}</dt>
         <dd className="m-0 py-tight text-text select-text">{version}</dd>
-        <dt className="py-tight text-text2">{t("plugins.source")}</dt>
-        <dd className="m-0 min-w-0 py-tight text-text">{source}</dd>
+        {source !== undefined && (
+          <>
+            <dt className="py-tight text-text2">{t("plugins.source")}</dt>
+            <dd className="m-0 min-w-0 py-tight text-text">{source}</dd>
+          </>
+        )}
       </dl>
     </Part>
   );
@@ -196,14 +212,6 @@ function RepositoryLink({ name, url }: { name: string; url: string }) {
       <Icon icon={ExternalLink} className="size-icon-sm shrink-0 text-text3" />
     </a>
   );
-}
-
-/** Where it came from: its library's repository, or the folder on this computer. */
-function Source({ domain, plugin }: { domain: string; plugin: Plugin }) {
-  const t = useT();
-  const library = usePluginPages((s) => s.libraries[domain]?.find((one) => one.id === plugin.library));
-  if (library) return <RepositoryLink name={library.name} url={library.url} />;
-  return <span className="wrap-anywhere select-text">{folderOf(plugin.id) ?? t("plugins.folder")}</span>;
 }
 
 /** The same page before it is installed: with what it may do, and Install. */

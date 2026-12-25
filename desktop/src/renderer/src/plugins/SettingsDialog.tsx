@@ -67,8 +67,8 @@ export function SettingsBody({ domain, plugin, onClose }: { domain: string; plug
   );
 }
 
-const isSet = (value: Value | undefined) => typeof value === "boolean" || (value !== undefined && value.length > 0);
-/** A list is typed a line each; empty lines are not entries. */
+const isSet = (value: Value | undefined) => typeof value === "boolean" || (value !== undefined && value.length > 0 && (typeof value === "string" || value.some((one) => one !== "")));
+/** A list is typed a line each; empty lines are not entries, but stay while it is typed. */
 const lines = (text: string) => text.split("\n").map((line) => line.trim());
 const cleaned = (values: PluginSettings): PluginSettings => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, Array.isArray(value) ? value.filter((one) => one !== "") : value]));
 

@@ -1,3 +1,4 @@
+import { PluginKey } from "@cove/backend/ops";
 import { useEffect, useRef, useState } from "react";
 import { runDetached } from "../../../shared/detached";
 import { useWhen } from "../devices/model";
@@ -12,8 +13,6 @@ import { addRepository, attempt, install, type Offered, type PluginDialog, start
 
 /** What a repository's address looks like (states.md §4). */
 const EXAMPLE = "https://github.com/you/my-plugins";
-/** Short names as the hub takes them (`PluginKey`). */
-const SHORT_NAME = /^[a-z][a-z0-9-]{0,19}$/;
 
 const close = () => usePluginPages.getState().ask(null);
 
@@ -131,7 +130,7 @@ function Install({ offered, account }: { offered: Offered; account: boolean }) {
   const at = `install:${domain}:${manifest.id}`;
   const busy = usePluginPages((s) => s.busy[at] === true);
   const run = (work: () => Promise<unknown>) => runDetached("plugins.install", attempt(at, work));
-  const nameError = !SHORT_NAME.test(key) ? t("plugins.errors.short_name") : taken.has(key) ? t("plugins.errors.name_taken") : null;
+  const nameError = !PluginKey.safeParse(key).success ? t("plugins.errors.short_name") : taken.has(key) ? t("plugins.errors.name_taken") : null;
   const title =
     same.length > 0
       ? t("plugins.addAccountTo", { name: manifest.name })
@@ -161,12 +160,14 @@ function Install({ offered, account }: { offered: Offered; account: boolean }) {
         {!account && only && same.length === 1 && (
           <Button
             disabled={busy}
-            onClick={() =>
-              run(async () => {
-                usePluginPages.getState().show({ kind: "plugin", domain, id: only.id });
-                await startUpgrade(domain, only, offered);
-              })
-            }
+            onClick={() => {
+              usePluginPages.getState().show({ kind: "plugin", domain, id: only.id });
+              // Told on the page that is open now.
+              runDetached(
+                "plugins.upgrade",
+                attempt(`plugin:${only.id}`, () => startUpgrade(domain, only, offered)),
+              );
+            }}
           >
             {t("plugins.updateExisting")}
           </Button>
@@ -218,7 +219,8 @@ function Update({ dialog, name }: { dialog: Extract<PluginDialog, { kind: "updat
 /** `github-2` when `github` is taken: a short name that is free. */
 function freeKey(id: string, taken: ReadonlySet<string>): string {
   for (let n = 2; ; n++) {
-    const key = `${id.slice(0, 17)}-${n}`;
+    const end = `-${n}`;
+    const key = id.slice(0, (PluginKey.maxLength ?? id.length) - end.length) + end;
     if (!taken.has(key)) return key;
   }
 }
