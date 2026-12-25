@@ -16,6 +16,7 @@ struct MockHubFixture: Decodable, Sendable {
     let providers: [Provider]
     let modelMenus: [String: [ModelMenuResult]]
     let tasks: [CoveTask]
+    let plugins: [Plugin]
 
     private enum CodingKeys: String, CodingKey {
         case hello

@@ -32,13 +32,15 @@ public struct HubModule: RawRepresentable, Codable, Hashable, Sendable, Expressi
     public static let push = HubModule(rawValue: "push")
     /// `automations`
     public static let automations = HubModule(rawValue: "automations")
+    /// `plugins`
+    public static let plugins = HubModule(rawValue: "plugins")
     /// `im`
     public static let im = HubModule(rawValue: "im")
     /// `backup`
     public static let backup = HubModule(rawValue: "backup")
 
     /// The values this version knows.
-    public static let knownValues: [HubModule] = [.push, .automations, .im, .backup]
+    public static let knownValues: [HubModule] = [.push, .automations, .plugins, .im, .backup]
 
     /// Whether this version knows the value.
     public var isKnown: Bool { Self.knownValues.contains(self) }

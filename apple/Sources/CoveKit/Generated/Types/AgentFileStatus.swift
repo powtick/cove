@@ -6,8 +6,9 @@ import Foundation
 
 public struct AgentFileStatus: Codable, Hashable, Sendable {
     public var agent: String
-    /// The kind of managed agent file. Open enum: unknown values must be accepted and kept. Values
-    /// starting with `_` are reserved for extensions.
+    /// The kind of managed agent file; `tools` is the entry for `cove mcp` where an agent reads it
+    /// from a file. Open enum: unknown values must be accepted and kept. Values starting with `_`
+    /// are reserved for extensions.
     public var kind: AgentFileStatus.Kind
     /// The result of checking or reconciling the file. Open enum: unknown values must be accepted
     /// and kept. Values starting with `_` are reserved for extensions.
@@ -56,8 +57,9 @@ public struct AgentFileStatus: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.manualTrust, forKey: .manualTrust)
     }
 
-    /// The kind of managed agent file. Open enum: unknown values must be accepted and kept. Values
-    /// starting with `_` are reserved for extensions.
+    /// The kind of managed agent file; `tools` is the entry for `cove mcp` where an agent reads it
+    /// from a file. Open enum: unknown values must be accepted and kept. Values starting with `_`
+    /// are reserved for extensions.
     public struct Kind: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
         public var rawValue: String
 
@@ -84,9 +86,11 @@ public struct AgentFileStatus: Codable, Hashable, Sendable {
         public static let hooks = Kind(rawValue: "hooks")
         /// `skill`
         public static let skill = Kind(rawValue: "skill")
+        /// `tools`
+        public static let tools = Kind(rawValue: "tools")
 
         /// The values this version knows.
-        public static let knownValues: [Kind] = [.hooks, .skill]
+        public static let knownValues: [Kind] = [.hooks, .skill, .tools]
 
         /// Whether this version knows the value.
         public var isKnown: Bool { Self.knownValues.contains(self) }

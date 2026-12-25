@@ -444,7 +444,7 @@ public final class AppCoordinator {
         if !bootstrappedDomains.contains(domainID) {
             bootstrappedDomains.insert(domainID)
             // The hub refuses a whole subscription for one topic it does not have.
-            let topics = [CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks]
+            let topics = [CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks, .plugins]
                 .filter { $0.module.map(runtime.model.hasModule) ?? true }
                 .map { TopicKey(topic: $0) }
             for key in topics where key.topic != .domain && runtime.model.cursors[key] == nil {

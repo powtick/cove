@@ -1,0 +1,105 @@
+// @generated for CoveKit by ABP Swift codegen. Do not edit.
+// swift-format-ignore-file
+
+import AgentBridgeKit
+import Foundation
+
+public struct PluginEvent: Codable, Hashable, Sendable {
+    public var id: String
+    public var plugin: String
+    public var type: String
+    /// When it happened.
+    public var at: Timestamp
+    /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
+    public var receivedAt: Timestamp
+    public var source: PluginAccount?
+    public var key: String?
+    public var title: String
+    public var summary: String?
+    public var body: String?
+    public var link: PluginLink?
+    public var actor: PluginActor?
+    public var test: Bool?
+
+    public init(
+        id: String,
+        plugin: String,
+        type: String,
+        at: Timestamp,
+        receivedAt: Timestamp,
+        source: PluginAccount? = nil,
+        key: String? = nil,
+        title: String,
+        summary: String? = nil,
+        body: String? = nil,
+        link: PluginLink? = nil,
+        actor: PluginActor? = nil,
+        test: Bool? = nil
+    ) {
+        self.id = id
+        self.plugin = plugin
+        self.type = type
+        self.at = at
+        self.receivedAt = receivedAt
+        self.source = source
+        self.key = key
+        self.title = title
+        self.summary = summary
+        self.body = body
+        self.link = link
+        self.actor = actor
+        self.test = test
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case plugin
+        case type
+        case at
+        case receivedAt = "received_at"
+        case source
+        case key
+        case title
+        case summary
+        case body
+        case link
+        case actor
+        case test
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(String.self, forKey: .id)
+        self.plugin = try c.decode(String.self, forKey: .plugin)
+        self.type = try c.decode(String.self, forKey: .type)
+        self.at = try c.decode(Timestamp.self, forKey: .at)
+        self.receivedAt = try c.decode(Timestamp.self, forKey: .receivedAt)
+        self.source = try c.decodeIfPresent(PluginAccount.self, forKey: .source)
+        self.key = try c.decodeIfPresent(String.self, forKey: .key)
+        self.title = try c.decode(String.self, forKey: .title)
+        self.summary = try c.decodeIfPresent(String.self, forKey: .summary)
+        self.body = try c.decodeIfPresent(String.self, forKey: .body)
+        self.link = try c.decodeIfPresent(PluginLink.self, forKey: .link)
+        self.actor = try c.decodeIfPresent(PluginActor.self, forKey: .actor)
+        self.test = try c.decodeIfPresent(Bool.self, forKey: .test)
+        if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
+        if self.plugin.utf16.count < 1 { throw schemaViolation("plugin must have at least 1 characters", at: c.codingPath + [CodingKeys.plugin]) }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(self.id, forKey: .id)
+        try c.encode(self.plugin, forKey: .plugin)
+        try c.encode(self.type, forKey: .type)
+        try c.encode(self.at, forKey: .at)
+        try c.encode(self.receivedAt, forKey: .receivedAt)
+        try c.encodeIfPresent(self.source, forKey: .source)
+        try c.encodeIfPresent(self.key, forKey: .key)
+        try c.encode(self.title, forKey: .title)
+        try c.encodeIfPresent(self.summary, forKey: .summary)
+        try c.encodeIfPresent(self.body, forKey: .body)
+        try c.encodeIfPresent(self.link, forKey: .link)
+        try c.encodeIfPresent(self.actor, forKey: .actor)
+        try c.encodeIfPresent(self.test, forKey: .test)
+    }
+}

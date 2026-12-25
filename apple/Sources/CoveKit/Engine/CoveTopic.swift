@@ -11,13 +11,15 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
     case services
     case tasks
     case taskRuns = "task_runs"
+    case plugins
+    case pluginEvents = "plugin_events"
 
     public var description: String { rawValue }
 
-    /// Whether this topic requires a `key` parameter (a task id).
+    /// Whether this topic requires a `key` parameter (a task or plugin id).
     public var requiresKey: Bool {
         switch self {
-        case .taskRuns:
+        case .taskRuns, .pluginEvents:
             return true
         default:
             return false
@@ -28,6 +30,7 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
     public var module: HubModule? {
         switch self {
         case .tasks, .taskRuns: return .automations
+        case .plugins, .pluginEvents: return .plugins
         case .sessions, .devices, .deviceResources, .domain, .worktrees, .services: return nil
         }
     }
@@ -47,6 +50,8 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .services: return .services
         case .tasks: return .tasks
         case .taskRuns: return .taskRuns
+        case .plugins: return .plugins
+        case .pluginEvents: return .pluginEvents
         }
     }
 
@@ -60,6 +65,8 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .services: return .services
         case .tasks: return .tasks
         case .taskRuns: return .taskRuns
+        case .plugins: return .plugins
+        case .pluginEvents: return .pluginEvents
         }
     }
 
@@ -73,6 +80,8 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .services: self = .services
         case .tasks: self = .tasks
         case .taskRuns: self = .taskRuns
+        case .plugins: self = .plugins
+        case .pluginEvents: self = .pluginEvents
         }
     }
 
@@ -86,6 +95,8 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         case .services: self = .services
         case .tasks: self = .tasks
         case .taskRuns: self = .taskRuns
+        case .plugins: self = .plugins
+        case .pluginEvents: self = .pluginEvents
         }
     }
 }
@@ -126,6 +137,8 @@ extension ChangedParams {
         case .services: return TopicKey(topic: .services)
         case .tasks: return TopicKey(topic: .tasks)
         case .taskRuns(let payload): return TopicKey(topic: .taskRuns, key: payload.key)
+        case .plugins: return TopicKey(topic: .plugins)
+        case .pluginEvents(let payload): return TopicKey(topic: .pluginEvents, key: payload.key)
         case .unknown: return nil
         }
     }
@@ -141,6 +154,8 @@ extension ChangedParams {
         case .services(let p): return p.cursor
         case .tasks(let p): return p.cursor
         case .taskRuns(let p): return p.cursor
+        case .plugins(let p): return p.cursor
+        case .pluginEvents(let p): return p.cursor
         case .unknown: return nil
         }
     }

@@ -83,6 +83,7 @@ public final class DomainModel: Identifiable {
     public private(set) var tasks: [String: CoveTask] = [:] {
         didSet { cachedTaskNames = nil }
     }
+    public let plugins = DomainPlugins()
     @ObservationIgnored private var cachedTaskNames: [String: String]?
     var taskNames: [String: String] {
         if let cachedTaskNames { return cachedTaskNames }
@@ -90,7 +91,7 @@ public final class DomainModel: Identifiable {
         cachedTaskNames = names
         return names
     }
-    public private(set) var cursors: [TopicKey: Cursor] = [:]
+    public internal(set) var cursors: [TopicKey: Cursor] = [:]
     /// A credential is saved but could not be read this run: the domain stays, and pairing again replaces it.
     public var credentialUnreadable = false
 
@@ -196,6 +197,7 @@ public final class DomainModel: Identifiable {
         let models = (try? partition.topicValues[TopicKey(topic: .services)]?.decode(as: [ProviderModel].self)) ?? []
         modelsByProvider = Dictionary(grouping: models.filter { services[$0.provider] != nil }, by: \.provider)
         tasks = decodeItems(partition.topicItems[TopicKey(topic: .tasks)] ?? [])
+        plugins.items = decodeItems(partition.topicItems[TopicKey(topic: .plugins)] ?? [])
     }
 
     /// Replaces the session list from a fresh `_cove/session/list` response.
@@ -311,7 +313,8 @@ public final class DomainModel: Identifiable {
             services.removeAll()
             modelsByProvider.removeAll()
         case .tasks: tasks.removeAll()
-        case .deviceResources, .taskRuns:
+        case .plugins: plugins.clear()
+        case .deviceResources, .taskRuns, .pluginEvents:
             break
         }
     }
@@ -328,6 +331,7 @@ public final class DomainModel: Identifiable {
         services.removeAll()
         modelsByProvider.removeAll()
         tasks.removeAll()
+        plugins.clear()
         cursors.removeAll()
     }
 
@@ -439,7 +443,8 @@ public final class DomainModel: Identifiable {
                 tasks.removeValue(forKey: removedID)
             }
 
-        case .taskRuns, .unknown:
+        case .plugins(let payload): plugins.apply(upserts: payload.upserts, removes: payload.removes)
+        case .taskRuns, .pluginEvents, .unknown:
             break
         }
     }

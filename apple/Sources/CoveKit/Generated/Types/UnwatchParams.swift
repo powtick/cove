@@ -27,7 +27,7 @@ public struct UnwatchParams: Codable, Hashable, Sendable {
 
     public struct Subscription: Codable, Hashable, Sendable {
         public var topic: UnwatchParams.Subscription.Topic
-        /// The task of a keyed topic.
+        /// The task or plugin of a keyed topic.
         public var key: String?
 
         public init(topic: UnwatchParams.Subscription.Topic, key: String? = nil) {
@@ -64,6 +64,8 @@ public struct UnwatchParams: Codable, Hashable, Sendable {
             case services
             case tasks
             case taskRuns = "task_runs"
+            case plugins
+            case pluginEvents = "plugin_events"
         }
     }
 }

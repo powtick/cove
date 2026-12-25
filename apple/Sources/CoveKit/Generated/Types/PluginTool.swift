@@ -1,0 +1,98 @@
+// @generated for CoveKit by ABP Swift codegen. Do not edit.
+// swift-format-ignore-file
+
+import AgentBridgeKit
+import Foundation
+
+public struct PluginTool: Codable, Hashable, Sendable {
+    public var name: String
+    public var title: String
+    public var description: String
+    /// `read` changes nothing outside; everything else, and nothing said, counts as a write. Open
+    /// enum: unknown values must be accepted and kept. Values starting with `_` are reserved for
+    /// extensions.
+    public var access: PluginTool.Access?
+    /// JSON Schema of the arguments, as in MCP.
+    public var inputSchema: JSONObject
+
+    public init(
+        name: String,
+        title: String,
+        description: String,
+        access: PluginTool.Access? = nil,
+        inputSchema: JSONObject
+    ) {
+        self.name = name
+        self.title = title
+        self.description = description
+        self.access = access
+        self.inputSchema = inputSchema
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case name
+        case title
+        case description
+        case access
+        case inputSchema = "input_schema"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.title = try c.decode(String.self, forKey: .title)
+        self.description = try c.decode(String.self, forKey: .description)
+        self.access = try c.decodeIfPresent(PluginTool.Access.self, forKey: .access)
+        self.inputSchema = try c.decode(JSONObject.self, forKey: .inputSchema)
+        if self.name.utf16.count > 30 { throw schemaViolation("name must have at most 30 characters", at: c.codingPath + [CodingKeys.name]) }
+        if self.title.utf16.count < 1 { throw schemaViolation("title must have at least 1 characters", at: c.codingPath + [CodingKeys.title]) }
+        if self.title.utf16.count > 200 { throw schemaViolation("title must have at most 200 characters", at: c.codingPath + [CodingKeys.title]) }
+        if self.description.utf16.count < 1 { throw schemaViolation("description must have at least 1 characters", at: c.codingPath + [CodingKeys.description]) }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(self.name, forKey: .name)
+        try c.encode(self.title, forKey: .title)
+        try c.encode(self.description, forKey: .description)
+        try c.encodeIfPresent(self.access, forKey: .access)
+        try c.encode(self.inputSchema, forKey: .inputSchema)
+    }
+
+    /// `read` changes nothing outside; everything else, and nothing said, counts as a write. Open
+    /// enum: unknown values must be accepted and kept. Values starting with `_` are reserved for
+    /// extensions.
+    public struct Access: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
+        public var rawValue: String
+
+        public init(rawValue: String) {
+            self.rawValue = rawValue
+        }
+
+        public init(stringLiteral value: String) {
+            self.rawValue = value
+        }
+
+        public init(from decoder: any Decoder) throws {
+            self.rawValue = try decoder.singleValueContainer().decode(String.self)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.singleValueContainer()
+            try c.encode(rawValue)
+        }
+
+        public var description: String { rawValue }
+
+        /// `read`
+        public static let read = Access(rawValue: "read")
+        /// `write`
+        public static let write = Access(rawValue: "write")
+
+        /// The values this version knows.
+        public static let knownValues: [Access] = [.read, .write]
+
+        /// Whether this version knows the value.
+        public var isKnown: Bool { Self.knownValues.contains(self) }
+    }
+}

@@ -196,6 +196,54 @@ public enum CoveOps {
     public static let taskPreview = CoveMethod<TaskPreviewParams, TaskPreviewResult>(name: "_cove/task/preview")
     /// Clears the task's unseen-failure mark.
     public static let taskMarkSeen = CoveMethod<TaskMarkSeenParams, TaskCreateResult>(name: "_cove/task/mark_seen")
+    /// The domain's plugins.
+    public static let pluginList = CoveMethod<PluginListParams, PluginListResult>(name: "_cove/plugin/list")
+    /// One plugin, its manifest and its settings.
+    public static let pluginGet = CoveMethod<PluginGetParams, PluginGetResult>(name: "_cove/plugin/get")
+    /// A plugin's picture.
+    public static let pluginIcon = CoveMethod<PluginIconParams, PluginIconResult>(name: "_cove/plugin/icon")
+    /// The plugin libraries added to the domain, with the plugins each has.
+    public static let pluginLibraryList = CoveMethod<PluginLibraryListParams, PluginLibraryListResult>(name: "_cove/plugin/library_list")
+    /// Adds a public repository by its address: a plugin library, or one plugin. Adding it again reads it again.
+    public static let pluginLibraryAdd = CoveMethod<PluginLibraryAddParams, PluginLibraryAddResult>(name: "_cove/plugin/library_add")
+    /// Reads a library's repository again.
+    public static let pluginLibraryRefresh = CoveMethod<PluginLibraryRefreshParams, PluginLibraryRefreshResult>(name: "_cove/plugin/library_refresh")
+    /// Forgets a library. Its installed plugins stay, without updates.
+    public static let pluginLibraryRemove = CoveMethod<PluginLibraryRemoveParams, Empty>(name: "_cove/plugin/library_remove")
+    /// Reads an uploaded folder: the plugins in it, before anything is installed.
+    public static let pluginPreview = CoveMethod<PluginPreviewParams, PluginPreviewResult>(name: "_cove/plugin/preview")
+    /// Installs a plugin and starts it. It runs on the hub as the hub's own user.
+    public static let pluginInstall = CoveMethod<PluginInstallParams, PluginInstallResult>(name: "_cove/plugin/install")
+    /// Installs another version of a plugin, by default its library's. If that does not start, the one before goes on.
+    public static let pluginUpgrade = CoveMethod<PluginUpgradeParams, PluginInstallResult>(name: "_cove/plugin/upgrade")
+    /// Changes a plugin's settings, or turns it off and on. It restarts with the new settings.
+    public static let pluginUpdate = CoveMethod<PluginUpdateParams, PluginInstallResult>(name: "_cove/plugin/update")
+    /// The choices of one setting, asked of the plugin. Empty when it has none to offer.
+    public static let pluginConfigOptions = CoveMethod<PluginConfigOptionsParams, PluginConfigOptionsResult>(name: "_cove/plugin/config_options")
+    /// Stops a plugin and starts it again.
+    public static let pluginRestart = CoveMethod<PluginRestartParams, PluginInstallResult>(name: "_cove/plugin/restart")
+    /// Forgets a plugin's credentials.
+    public static let pluginSignOut = CoveMethod<PluginSignOutParams, PluginInstallResult>(name: "_cove/plugin/sign_out")
+    /// Removes a plugin with its credentials, settings and events.
+    public static let pluginRemove = CoveMethod<PluginRemoveParams, Empty>(name: "_cove/plugin/remove")
+    /// Starts signing in; the steps come with the plugin (`Plugin.login`). A sign-in already under way starts over.
+    public static let pluginLoginStart = CoveMethod<PluginLoginStartParams, PluginInstallResult>(name: "_cove/plugin/login_start")
+    /// Answers the current step of a sign-in.
+    public static let pluginLoginAnswer = CoveMethod<PluginLoginAnswerParams, Empty>(name: "_cove/plugin/login_answer")
+    /// Gives up a sign-in.
+    public static let pluginLoginCancel = CoveMethod<PluginLoginCancelParams, Empty>(name: "_cove/plugin/login_cancel")
+    /// The latest events, read from the service and not kept: shown after signing in, to see that it works.
+    public static let pluginRecent = CoveMethod<PluginRecentParams, PluginRecentResult>(name: "_cove/plugin/recent")
+    /// The events a plugin received, newest first.
+    public static let pluginEvents = CoveMethod<PluginEventsParams, PluginEventsResult>(name: "_cove/plugin/events")
+    /// Adds one event of a type, marked as a test.
+    public static let pluginSendTest = CoveMethod<PluginSendTestParams, PluginSendTestResult>(name: "_cove/plugin/send_test")
+    /// The tools agents can call now. `revision` changes whenever they do.
+    public static let pluginTools = CoveMethod<PluginToolsParams, PluginToolsResult>(name: "_cove/plugin/tools")
+    /// Calls a plugin's tool.
+    public static let pluginCallTool = CoveMethod<PluginCallToolParams, PluginToolResult>(name: "_cove/plugin/call_tool")
+    /// What a plugin wrote since the hub started, oldest first: the last 500 lines.
+    public static let pluginLogs = CoveMethod<PluginLogsParams, PluginLogsResult>(name: "_cove/plugin/logs")
     /// Registers this iOS client for push. Payloads are encrypted with X25519 + HKDF-SHA256 + AES-256-GCM; `key_id` goes into the payload so the notification extension finds the private key, and shows a notification without text when it cannot.
     public static let pushRegister = CoveMethod<PushRegisterParams, Empty>(name: "_cove/push/register")
     /// Drops this client's push registration.
@@ -308,6 +356,12 @@ extension CoveErrorName {
     public static let invalidRule = CoveErrorName(rawValue: "invalid_rule", code: -32602, retryable: false)
     public static let onceDone = CoveErrorName(rawValue: "once_done", code: -32004, retryable: false)
     public static let deviceNotUsable = CoveErrorName(rawValue: "device_not_usable", code: -32008, retryable: false)
+    public static let libraryUnreachable = CoveErrorName(rawValue: "library_unreachable", code: -32009, retryable: true)
+    public static let pluginInvalid = CoveErrorName(rawValue: "plugin_invalid", code: -32004, retryable: false)
+    public static let pluginFailed = CoveErrorName(rawValue: "plugin_failed", code: -32004, retryable: false)
+    public static let pluginNotRunning = CoveErrorName(rawValue: "plugin_not_running", code: -32004, retryable: false)
+    public static let pluginTimeout = CoveErrorName(rawValue: "plugin_timeout", code: -32009, retryable: false)
+    public static let invalidArguments = CoveErrorName(rawValue: "invalid_arguments", code: -32602, retryable: false)
     public static let attachmentTooLarge = CoveErrorName(rawValue: "attachment_too_large", code: -32004, retryable: false)
     public static let offsetMismatch = CoveErrorName(rawValue: "offset_mismatch", code: -32010, retryable: false)
     public static let expired = CoveErrorName(rawValue: "expired", code: -32002, retryable: false)

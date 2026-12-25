@@ -27,7 +27,7 @@ public struct WatchResult: Codable, Hashable, Sendable {
 
     public struct Subscription: Codable, Hashable, Sendable {
         public var topic: WatchResult.Subscription.Topic
-        /// The task of a keyed topic.
+        /// The task or plugin of a keyed topic.
         public var key: String?
         public var cursor: Cursor
         /// Changes since `after` are gone (hub restarted or too old): read the list again.
@@ -75,6 +75,8 @@ public struct WatchResult: Codable, Hashable, Sendable {
             case services
             case tasks
             case taskRuns = "task_runs"
+            case plugins
+            case pluginEvents = "plugin_events"
         }
     }
 }
