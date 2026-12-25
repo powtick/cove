@@ -17,7 +17,7 @@
       "id": "0190a8f0-0000-7000-8000-000000000030",
       "device": "0190a8f0-0000-7000-8000-000000000021"
     },
-    "modules": ["push", "schedules", "backup"],
+    "modules": ["push", "backup", "automations"],
     "server_time": "2026-12-07T02:00:00.000Z",
     "constants": {
       "resource_warn_percent": 70,

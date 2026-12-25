@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { MOCK_DEFAULTS } from "@cove/mock-hub";
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { startHubData } from "../src/renderer/src/data/hub";
-import { createPairingOp, domainNoticeOf, fetchNotifyPrefsOp, leaveDomainOp, type PairingRequest, pushDomains, samePairingRequest, setNotifyPrefsOp } from "../src/renderer/src/data/settings-ops";
+import { createPairingOp, domainNoticeOf, domainsWith, fetchNotifyPrefsOp, leaveDomainOp, type PairingRequest, samePairingRequest, setNotifyPrefsOp } from "../src/renderer/src/data/settings-ops";
 import { domainInfo, HUB_ID, MockBridge, MockWire, StepClock } from "./data-wire";
 
 async function setup() {
@@ -81,12 +81,12 @@ describe("D3 settings M1 ops: notify prefs, leave domain, and version/auth notic
 
   test("notification settings list only the domains whose hub has push on (push.md), as its last hello says", async () => {
     const h = await setup();
-    expect(pushDomains(h.runtime.store.getState())).toEqual([HUB_ID]);
-    h.wire.hub.setScenario(undefined, { modules: ["schedules", "backup"] });
+    expect(domainsWith(h.runtime.store.getState(), "push")).toEqual([HUB_ID]);
+    h.wire.hub.setScenario(undefined, { modules: ["automations", "backup"] });
     h.wire.drop();
     h.wire.connect();
     await h.wire.settle();
-    expect(pushDomains(h.runtime.store.getState())).toEqual([]);
+    expect(domainsWith(h.runtime.store.getState(), "push")).toEqual([]);
   });
 
   test("reads and updates per-domain notification preferences via _cove/client/notify_prefs and set_notify_prefs", async () => {

@@ -58,6 +58,9 @@ describe("start-up configuration", () => {
     expect(resolveHubConfig([{ modules: [] }, { database_url: URL, modules: ["push"] }])).toMatchObject({ config: { modules: [] } });
     expect(resolveHubConfig([{ database_url: URL, modules: ["im", "im"] }])).toMatchObject({ config: { modules: ["im"] } });
     expect(resolveHubConfig([{ database_url: URL, modules: ["unknown"] }])).toMatchObject({ ok: false });
+    // The name an installation made before the module was built still has.
+    expect(resolveHubConfig([{ database_url: URL, modules: ["push", "schedules"] }])).toMatchObject({ config: { modules: ["push", "automations"] } });
+    expect(parseConfigFile('{"modules":["schedules"]}')).toEqual({ ok: true, file: { modules: ["automations"] } });
   });
 
   test("a missing database or a bad address is an error, not a guess", () => {

@@ -1,6 +1,6 @@
 # Scheduled tasks
 
-Scheduled tasks are a built-in hub module, not an extension: they can be switched off in the hub configuration, and while off `task/*` returns `module_disabled` and clients do not show the scheduled tasks page (see [extensions.md](extensions.md#9-built-in-hub-modules)).
+Scheduled tasks are the built-in hub module `automations`, not an extension: they can be switched off in the hub configuration, and while off `task/*` returns `module_disabled` and clients do not show the scheduled tasks page (see [extensions.md](extensions.md#9-built-in-hub-modules)).
 
 - When due, the hub opens a new session per the task's settings, or sends a message to an existing session.
 - It goes through the same operation set the app and the command line use.

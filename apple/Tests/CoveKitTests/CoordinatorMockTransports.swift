@@ -275,11 +275,18 @@ actor CoordinatorMockServer {
 
         case CoveOps.watch.name:
             if case .array(let subs) = params["subscriptions"] {
-                for item in subs {
-                    if let topic = item["topic"]?.stringValue {
-                        watchedTopics.append(topic)
-                    }
+                let topics = subs.compactMap { $0["topic"]?.stringValue }
+                // Like the hub: one topic of a module that is off refuses the whole request.
+                let module = topics.compactMap { CoveTopic(rawValue: $0)?.module }
+                    .first { !fixture.hello.modules.contains($0) }
+                if let module {
+                    return [
+                        err(
+                            id, name: CoveErrorName.moduleDisabled.rawValue, message: "off",
+                            extra: ["module": .string(module.rawValue)])
+                    ]
                 }
+                watchedTopics += topics
             }
             return [ok(id, WatchResult(subscriptions: []))]
 

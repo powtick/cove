@@ -61,6 +61,11 @@ public final class AppStore {
         lastViewed[id] = nil
     }
 
+    /// Whether some joined domain's hub has a module on: with none its entry is not there (design/modules.md).
+    public func hasModule(_ module: HubModule) -> Bool {
+        domains.contains { $0.hasModule(module) }
+    }
+
     /// Settings span all domains. Until the first hello, a cached domain has no module list yet.
     public var notificationDomains: [DomainModel] {
         domains.filter { $0.hello?.modules.contains(.push) != false }

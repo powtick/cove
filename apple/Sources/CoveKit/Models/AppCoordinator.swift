@@ -443,19 +443,15 @@ public final class AppCoordinator {
         runtime.startRefetch(for: TopicKey(topic: .domain))
         if !bootstrappedDomains.contains(domainID) {
             bootstrappedDomains.insert(domainID)
-            let coreTopics: [TopicKey] = [
-                TopicKey(topic: .domain),
-                TopicKey(topic: .devices),
-                TopicKey(topic: .worktrees),
-                TopicKey(topic: .sessions),
-                TopicKey(topic: .services),
-                TopicKey(topic: .tasks),
-            ]
-            for key in coreTopics where key.topic != .domain && runtime.model.cursors[key] == nil {
+            // The hub refuses a whole subscription for one topic it does not have.
+            let topics = [CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks]
+                .filter { $0.module.map(runtime.model.hasModule) ?? true }
+                .map { TopicKey(topic: $0) }
+            for key in topics where key.topic != .domain && runtime.model.cursors[key] == nil {
                 runtime.startRefetch(for: key)
             }
             await runtime.waitForPendingRefetches()
-            var watchList = coreTopics.map { key in
+            var watchList = topics.map { key in
                 (key: key, after: runtime.model.cursors[key], live: Optional<Bool>.none)
             }
             watchList.append(
@@ -465,7 +461,7 @@ public final class AppCoordinator {
         if let hosts = try? await runtime.client.listHosts() {
             runtime.model.replaceHosts(hosts)
         }
-        if runtime.model.hello?.modules.contains(.push) == true {
+        if runtime.model.hasModule(.push) {
             _ = try? await loadNotifyPrefs(domainID: domainID)
         }
     }

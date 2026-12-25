@@ -10,7 +10,7 @@
         public var pushDomains: Set<String> {
             Set(
                 appStore.domains.compactMap {
-                    $0.isReachable && $0.hello?.modules.contains(.push) == true ? $0.id : nil
+                    $0.isReachable && $0.hasModule(.push) ? $0.id : nil
                 })
         }
 

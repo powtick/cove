@@ -13,7 +13,6 @@ import {
   CoveTaskSchema,
   type CoveWorkspace,
   CoveWorkspaceSchema,
-  DEFAULT_MODULES,
   type Device,
   DeviceSchema,
   type Domain,
@@ -33,7 +32,7 @@ import {
 
 import { assertValid, assertValidJson } from "./protocol.js";
 import { mockModelMenu } from "./providers.js";
-import { createSeedState, MOCK_DEFAULTS } from "./seed.js";
+import { createSeedState, MOCK_DEFAULTS, MOCK_MODULES } from "./seed.js";
 import { coveSessionView, deviceView, hostInfoOf, nowIso, type ScenarioName } from "./state.js";
 
 export interface MockFixtureBundle {
@@ -70,7 +69,7 @@ export function buildFixtureBundle(scenario: ScenarioName = "default"): MockFixt
     api: COVE_API_VERSION,
     hub: { id: state.domain.hub_id, name: state.domain.name, version: state.domain.hub_version },
     client: { id: clientId, device: deviceId },
-    modules: [...DEFAULT_MODULES],
+    modules: [...MOCK_MODULES],
     server_time: nowIso(state),
     constants: SHARED_CONSTANTS,
   }) as unknown as Record<string, unknown>;

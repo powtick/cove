@@ -4,7 +4,7 @@
 // the hub cannot replay (`reset`: it restarted, or the gap is too old) the list is read again.
 
 import type { Cursor } from "@agent-bridge/protocol";
-import type { CoveSession, CoveWorkspace, Device, Domain, Provider, Resources } from "@cove/backend/ops";
+import { type CoveSession, type CoveWorkspace, type Device, type Domain, hasTopic, type Provider, type Resources } from "@cove/backend/ops";
 import { runDetached } from "../../../shared/detached";
 import { type ChangedParams, call, PAGE_LIMIT, type Requester, type Watched, watch } from "./cove";
 import { CoveError } from "./link";
@@ -191,15 +191,19 @@ export class DomainSync {
     this.#host.phase(topic, phase);
   }
 
-  /** Refresh the domain (including its addresses) on every link. Resume the other lists from kept cursors. */
-  async ready(): Promise<void> {
+  /**
+   * Refresh the domain (including its addresses) on every link. Resume the other lists from kept cursors. The hub
+   * refuses a whole subscription for one topic it does not have, so only topics of the modules it has on are asked for.
+   */
+  async ready(modules: readonly string[]): Promise<void> {
     const gen = ++this.#gen;
     this.#ready = true;
     const { cursors } = this.#host.get();
-    const resume = SYNCED.filter((t) => t !== "domain" && cursors[t] !== undefined);
-    for (const t of SYNCED) this.#setPhase(t, resume.includes(t) ? "catching_up" : "listing");
+    const topics = SYNCED.filter((t) => hasTopic(modules, t));
+    const resume = topics.filter((t) => t !== "domain" && cursors[t] !== undefined);
+    for (const t of topics) this.#setPhase(t, resume.includes(t) ? "catching_up" : "listing");
     const runs = Object.fromEntries(resume.map((t) => [t, ++this.#runs[t]])) as Partial<Record<Synced, number>>;
-    const fresh = SYNCED.filter((t) => !resume.includes(t)).map((t) => this.#relist(t, gen));
+    const fresh = topics.filter((t) => !resume.includes(t)).map((t) => this.#relist(t, gen));
     const resourcesSub = this.#resourcesLive ? { topic: "device_resources" as const, live: true } : { topic: "device_resources" as const };
     try {
       const watched = await watch(this.#host.link, [...resume.map((topic) => ({ topic, after: cursors[topic] })), resourcesSub]);

@@ -24,6 +24,14 @@ public enum CoveTopic: String, CaseIterable, Hashable, Sendable, Codable, Custom
         }
     }
 
+    /// The hub module the topic belongs to; `nil` for the core topics every hub has.
+    public var module: HubModule? {
+        switch self {
+        case .tasks, .taskRuns: return .automations
+        case .sessions, .devices, .deviceResources, .domain, .worktrees, .services: return nil
+        }
+    }
+
     /// Whether the hub replays missed changes from a cursor for this topic.
     public var supportsReplay: Bool {
         self != .deviceResources

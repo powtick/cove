@@ -6,6 +6,7 @@ import {
   type CoveActor,
   type CoveTask,
   DEFAULT_MODULES,
+  type HubModule,
   type Device,
   type Domain,
   PAIRING_CODE_TTL_MS,
@@ -20,6 +21,9 @@ import { loadPersistedAuth, savePersistedAuth } from "./persist.js";
 import { isoAt, TopicLog, toJson } from "./protocol.js";
 import type { MockFsEntry, MockWorkspace } from "./state.js";
 import { DEFAULT_NOTIFY_PREFS, type MockSessionRecord, type MockState, mockAgentConfig, nextId, nodeHost, sessionCapabilities } from "./state.js";
+
+/** The mock answers the operations of every module but the IM channel. */
+export const MOCK_MODULES: readonly HubModule[] = [...DEFAULT_MODULES, "automations"];
 
 export const MOCK_DEFAULTS = {
   host: "127.0.0.1",
@@ -1051,7 +1055,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     hubVersion: "0.2.0",
     hubUnreachable: false,
     apiRange: { min: apiMin, max: apiMax },
-    modules: [...DEFAULT_MODULES],
+    modules: [...MOCK_MODULES],
     latestClient: options.latestClient,
     minClient: { desktop: options.minDesktop ?? "0.1.0", ios: options.minIos ?? "0.1.0" },
     setupDone: true,

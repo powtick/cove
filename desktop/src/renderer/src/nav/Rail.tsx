@@ -10,6 +10,7 @@ import { type Module, useStore } from "../store";
 import { useTasks } from "../tasks/store";
 import { Icon } from "../ui/Icon";
 import { useRailGround } from "./lights";
+import { useModuleOn } from "./modules";
 
 /** How many sessions the folded rail shows as marks before it says “+N”. */
 const MARKS = 4;
@@ -36,6 +37,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const { setModule, openSettings, openSession } = useStore.getState();
   const tasks = useTasks((s) => s.tasks);
   const seen = useTasks((s) => s.seen);
+  const automations = useModuleOn("automations");
   const usable = (domain: string) => isUsable(snap, domain);
   // Terminals show their status on their own rows only (components §1).
   const urgent = buildTree(conversationsOf(snap))
@@ -68,7 +70,9 @@ export function Rail({ onPick }: { onPick?: () => void }) {
           selected={module === "sessions"}
           onClick={() => go("sessions")}
         />
-        <RailButton icon={CalendarClock} name={t("nav.tasks")} state={failed ? t("nav.taskFailed") : null} dot={failed ? "error" : null} selected={module === "tasks"} onClick={() => go("tasks")} />
+        {automations && (
+          <RailButton icon={CalendarClock} name={t("nav.tasks")} state={failed ? t("nav.taskFailed") : null} dot={failed ? "error" : null} selected={module === "tasks"} onClick={() => go("tasks")} />
+        )}
         <RailButton
           icon={MonitorSmartphone}
           name={t("nav.devices")}

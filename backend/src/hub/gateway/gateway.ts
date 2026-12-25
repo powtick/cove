@@ -7,7 +7,7 @@
 import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
 import { encodeFrame, type Frame, type RequestId, type Response } from "@agent-bridge/wire";
 import { cliWriteId } from "../../ops/cli-session.js";
-import { COVE_PREFIX, HelloParamsSchema, isCliAbpMethod, type OpName, opMethod, SHARED_CONSTANTS, UnwatchParamsSchema, WatchParamsSchema } from "../../ops/index.js";
+import { COVE_PREFIX, HelloParamsSchema, isCliAbpMethod, type OpName, opMethod, SHARED_CONSTANTS, topicModule, UnwatchParamsSchema, WatchParamsSchema } from "../../ops/index.js";
 import { COVE_API_VERSION } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
@@ -373,8 +373,8 @@ export class Gateway {
   async #watch(conn: Connection, id: RequestId, params: Params | undefined): Promise<void> {
     const parsed = WatchParamsSchema.safeParse(params);
     if (!parsed.success) return conn.push(errorFrame(id, "invalid_params"));
-    if (!this.deps.modules.includes("schedules") && parsed.data.subscriptions.some(({ topic }) => topic === "tasks" || topic === "task_runs"))
-      return conn.push(errorFrame(id, "module_disabled", { module: "schedules" }));
+    const module = parsed.data.subscriptions.map(({ topic }) => topicModule(topic)).find((m) => m !== undefined && !this.deps.modules.includes(m));
+    if (module) return conn.push(errorFrame(id, "module_disabled", { module }));
     const { acks, following } = await this.watchers.watch(conn.id, parsed.data.subscriptions);
     conn.push(resultFrame(id, jsonObject({ subscriptions: acks })));
     for (const frame of following) conn.push(frame);

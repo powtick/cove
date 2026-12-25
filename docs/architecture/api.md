@@ -204,7 +204,7 @@ client                                   hub
   - unrecognized parameters are ignored, and later parameters do not bump `v`; only bump it when an old app would misread, and reading a `v` newer than the app → hint to update the app; failing to read → "not a Cove pairing link".
 - **`GET /auth/info`** → `{ hub_id, domain_name, hub_version, api: { min, max }, min_client: { desktop, ios }, latest_client?, setup_done }`. If the QR code's `hub_id` differs → the client reports "not this domain". Signed hubs include `latest_client: { ios: { version }, desktop?: { version, target: "macos-arm64", size, sha256 } }`. Both versions equal `hub_version`. Desktop requires a cached, verified ZIP. Its size is in bytes and its SHA-256 is 64 lowercase hex digits. Discovery reads memory even before pairing and never triggers a release check.
 - **ABP `initialize`**: negotiate the protocol version and capabilities per ABP (`protocol_versions`, currently `draft`). The gateway answers with the aggregator's capabilities, dropping ones not open to client connections (`bridge.import@1`); `client.version` below `min_client` returns `client_outdated`.
-- **`_cove/hello`**: parameters `{ api: int[], client: { kind: "desktop" | "ios", version } }` → `{ api: int, hub: { id, name, version }, client: { id, device }, modules: ("push" | "schedules" | "im" | "backup")[], server_time, constants: SharedConstants }`.
+- **`_cove/hello`**: parameters `{ api: int[], client: { kind: "desktop" | "ios", version } }` → `{ api: int, hub: { id, name, version }, client: { id, device }, modules: ("push" | "automations" | "im" | "backup")[], server_time, constants: SharedConstants }`.
   - `api` is filled with the `_cove` API version this client build speaks: from `COVE_API_VERSION` exported by `ops/` (the desktop imports it from `@cove/backend/ops`, iOS uses the generated `CoveAPI.version`), not written separately.
   - `client.device` is "this machine", and clients mark it as local and separate their own device by it.
   - `modules` may be an empty array; it is the modules the hub has enabled, and clients render pages only for enabled modules (see [extensions.md](extensions.md#9-built-in-hub-modules)).
@@ -369,7 +369,7 @@ Omitting `provider` returns the subscription group, with every page carrying `pr
 
 ### 3.7 Scheduled tasks (`_cove/task/*`, M4)
 
-When the scheduled tasks module is off, all task operations return `module_disabled`. Both the app and the CLI can create and change tasks ([schedules.md](schedules.md#4-operations-and-cli)).
+When the `automations` module is off, all task operations return `module_disabled`. Both the app and the CLI can create and change tasks ([schedules.md](schedules.md#4-operations-and-cli)).
 
 | Operation | Parameters → return | Errors | Who | Page | Screen |
 |---|---|---|---|---|---|
@@ -425,7 +425,7 @@ When the scheduled tasks module is off, all task operations return `module_disab
 ### 4.2 `_cove/watch`: the remaining topics
 
 - `_cove/watch { subscriptions: { topic, key?, after?: Cursor, live?: boolean }[] }` → `{ subscriptions: { topic, key?, cursor, reset: boolean }[] }`.
-- When the scheduled tasks module is off, if the request subscribes to `tasks` or `task_runs`, the whole `_cove/watch` request returns `module_disabled { module: "schedules" }`.
+- A topic can belong to a module (`TOPICS[topic].module` in `ops/watch.ts`; `tasks` and `task_runs` belong to `automations`). When that module is off, a request subscribing to it is refused whole with `module_disabled { module }`. Clients leave out the topics of modules that `_cove/hello` does not list, so one missing module never costs them the other lists.
 - `_cove/unwatch { subscriptions: { topic, key? }[] }` → `{}`.
 - Push: `_cove/changed { topic, key?, cursor, upserts?: object[], removes?: string[], value?: object }`.
 - Numbering and catching up are the same as §4.1 (numbered by "topic + key"): each subscription's `cursor` in the reply is that stream's current position, and replayed changes arrive after the reply. The list operation's returned `cursor` is the subscription starting point, so listing then subscribing misses nothing.

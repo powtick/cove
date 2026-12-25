@@ -8,6 +8,7 @@ import { findInTerminal } from "./detail/TerminalFind";
 import { drawerBack } from "./devices/navigation";
 import { isEnlarged, restoreEnlarged } from "./files/enlarge";
 import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
+import { moduleOn } from "./nav/modules";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
 import { currentPlatform } from "./platform";
@@ -161,6 +162,7 @@ const COMMANDS: Record<Command, (s: Store) => boolean> = {
     return true;
   },
   tasksModule: (s) => {
+    if (!moduleOn("automations")) return false;
     s.setModule("tasks");
     return true;
   },

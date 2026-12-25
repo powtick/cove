@@ -66,6 +66,26 @@ struct AppCoordinatorTests {
         await coordinator.releaseDetailModel(for: id)
     }
 
+    /// An older hub, or one with the module off, refuses the whole subscription for one topic it does not have.
+    @Test(.timeLimit(.minutes(1)))
+    @MainActor
+    func aHubWithoutAModuleIsNotAskedForItsTopics() async throws {
+        var fixture = try MockHubFixture.loadDefault()
+        fixture.hello.modules = [.push]
+        let server = CoordinatorMockServer(fixture: fixture)
+        let coordinator = AppCoordinator(
+            credentialStore: InMemoryCredentialStore(), configStore: .inMemory(),
+            wsTransport: CoordinatorMockTransport(server: server))
+        try await coordinator.attachFixtureDomain(try fixture.makeDomainRecord(), token: "tok-1")
+        while !(await server.watchedTopics.contains("sessions")) {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        #expect(await !server.watchedTopics.contains("tasks"))
+        #expect(coordinator.appStore.hasModule(.push))
+        #expect(!coordinator.appStore.hasModule(.automations))
+    }
+
     @Test(.timeLimit(.minutes(1)))
     @MainActor
     func coordinatorBootstrapsTopicsHostsPaginationDrafts() async throws {

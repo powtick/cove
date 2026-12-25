@@ -7,7 +7,7 @@ import { defineOp } from "./define.js";
 import { CoveTaskSchema, Empty, Id, pageParams, RequestId, RuleSchema, TaskActionSchema, TaskRunSchema, Version, watchedPage } from "./types/index.js";
 
 const Timezone = z.string().min(1).describe("IANA time zone.");
-const own = { module: "schedules", callers: ["client", "cli"], milestone: "M4", provisional: true } as const;
+const own = { module: "automations", callers: ["client", "cli"], milestone: "M4", provisional: true } as const;
 const TaskResult = z.object({ task: CoveTaskSchema });
 
 export const TASK_OPS = {

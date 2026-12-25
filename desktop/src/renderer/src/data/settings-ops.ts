@@ -2,7 +2,7 @@
 // `client/set_notify_prefs`), leaving a domain (`hub.leave` + cache drop), and domain connection/version
 // notice classification (`outdated`, `hub_outdated`, `credential_revoked`, `wrong_hub`).
 
-import { COVE_API_VERSION, type OpResult } from "@cove/backend/ops";
+import { COVE_API_VERSION, type HubModule, type OpResult } from "@cove/backend/ops";
 import type { HubBridge, HubResult } from "../../../shared/bridge";
 import { call } from "./cove";
 import type { DomainEntry, HubData, HubDataRuntime } from "./hub";
@@ -10,12 +10,9 @@ import { CoveError } from "./link";
 
 export type NotifyPrefs = OpResult<"client/notify_prefs">["prefs"];
 
-/**
- * The domains whose hub has the push module on, as their last hello (or the cache's) says: the only ones the
- * notification settings list (push.md: with push off a client shows no notification settings).
- */
-export function pushDomains(hub: HubData): string[] {
-  return hub.order.filter((hubId) => hub.domains[hubId]?.hello?.modules.includes("push") === true);
+/** The domains whose hub has `module` on, as their last hello (or the cache's) says: what belongs to it shows only for them. */
+export function domainsWith(hub: HubData, module: HubModule): string[] {
+  return hub.order.filter((hubId) => hub.domains[hubId]?.hello?.modules.includes(module) === true);
 }
 
 export type DomainNotice =

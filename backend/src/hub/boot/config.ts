@@ -8,6 +8,10 @@ import { DEFAULT_MODULES, type HubModule, HubModuleValues } from "../../ops/modu
 import { DEFAULT_PORT, RELEASE_API, RELEASE_REPOSITORY } from "../../shared/constants.js";
 import { type ApnsConfig, ApnsConfigSchema } from "../../shared/schemas/push.js";
 
+/** Names an installed `config.json` or service definition may still give a module. */
+const RENAMED_MODULES: Readonly<Record<string, HubModule>> = { schedules: "automations" };
+const ModuleNameSchema = z.preprocess((name) => (typeof name === "string" ? (RENAMED_MODULES[name] ?? name) : name), HubModuleValues);
+
 export const ReleaseSourceSchema = z.object({
   repository: z
     .string()
@@ -30,7 +34,7 @@ export const HubConfigFileSchema = z.object({
   addrs: z.array(z.string().min(1)).optional().describe("Advertised host:port entries. Include auto to append discovered addresses."),
   apns: ApnsConfigSchema.optional(),
   release: ReleaseSourceSchema.optional(),
-  modules: z.array(HubModuleValues).optional(),
+  modules: z.array(ModuleNameSchema).optional(),
   database_url: z.string().min(1).optional().describe("`postgres://…`; a password in it goes into backups' key bundle."),
 });
 export type HubConfigFile = z.infer<typeof HubConfigFileSchema>;
@@ -73,7 +77,7 @@ export function resolveHubConfig(sources: readonly HubConfigValues[]): ConfigOut
   if (bad !== undefined) return { ok: false, error: `every address must be host:port or auto, got ${JSON.stringify(bad)}` };
   const url = first("database_url");
   if (url === undefined) return { ok: false, error: "database_url is not set (config.json, COVE_DATABASE_URL or --database-url)" };
-  const modules = z.array(HubModuleValues).safeParse(first("modules") ?? DEFAULT_MODULES);
+  const modules = z.array(ModuleNameSchema).safeParse(first("modules") ?? DEFAULT_MODULES);
   if (!modules.success) return { ok: false, error: "unknown hub module" };
   const apns = first("apns");
   const release = first("release");

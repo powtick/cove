@@ -57,7 +57,7 @@ describe("the window's data of a domain", () => {
     await h.wire.settle();
     expect(h.bridge.push).toEqual([true]);
     expect(h.bridge.timing).toEqual({ notify_heartbeat_ms: NOTIFY_HEARTBEAT_MS, push_escalate_ms: PUSH_ESCALATE_MS, presence_report_interval_ms: PRESENCE_REPORT_INTERVAL_MS });
-    h.wire.hub.setScenario(undefined, { modules: ["schedules", "backup"] });
+    h.wire.hub.setScenario(undefined, { modules: ["automations", "backup"] });
     h.bridge.close();
     h.bridge.open();
     await h.wire.settle();

@@ -77,6 +77,6 @@ export { NotifyPrefsSchema } from "./push.js";
 export { RequestStateSchema } from "./request.js";
 export { SESSION_EVENT_TYPES, SESSION_TAIL_MAX, SESSION_TAIL_TURNS, sessionName, shellSession } from "./session.js";
 export * from "./types/index.js";
-export { ChangedParamsSchema, TOPICS, type TopicSpec, UnwatchParamsSchema, WatchParamsSchema, WatchResultSchema } from "./watch.js";
+export { ChangedParamsSchema, hasTopic, TOPICS, type TopicSpec, topicModule, UnwatchParamsSchema, WatchParamsSchema, WatchResultSchema } from "./watch.js";
 export { compareWorkspaceOrder, moveWorkspace, workspacePageAfter, workspacePageToken } from "./workspace-order.js";
 export { WORKTREE_NAME_WORDS, worktreeNameFor } from "./worktree-names.js";
