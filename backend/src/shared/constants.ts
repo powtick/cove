@@ -80,6 +80,8 @@ export const TASK_DEVICE_GRACE_MS = 30 * SECOND_MS;
 export const TASK_DEVICE_RETRY_MS = 2 * SECOND_MS;
 /** A run whose launch gave no answer has failed when no session of it appeared by then. */
 export const TASK_LAUNCH_LOST_MS = 2 * MINUTE_MS;
+/** The answer of a run that ended well can still be written or completed for this long. */
+export const TASK_ANSWER_LATE_MS = 10 * MINUTE_MS;
 
 /** The schema check gives up on a table lock after this instead of blocking reads and writes. */
 export const SCHEMA_LOCK_TIMEOUT_MS = 5 * SECOND_MS;

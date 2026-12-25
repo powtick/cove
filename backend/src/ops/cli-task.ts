@@ -80,7 +80,7 @@ export const TASK_COMMANDS: readonly CommandGuide[] = [
   },
   {
     usage: "cove task cancel <run>",
-    summary: "Take a queued run out of the queue. Interrupt a running one in its session.",
+    summary: "Take a queued run out of the queue. For a run that started, interrupt or close its session instead.",
     output: "The skipped run.",
     errors: ["not_found", ...TASK_OPS["task/cancel_run"].errors],
   },

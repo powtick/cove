@@ -3,7 +3,7 @@
 // one message.
 import type { InputPart, JsonObject } from "@agent-bridge/protocol";
 
-import type { OpParams, TASK_RUN_REASONS, TaskAction } from "../../ops/index.js";
+import { type OpParams, type TASK_RUN_REASONS, type TaskAction, TERMINAL_AGENT } from "../../ops/index.js";
 import type { SqlDatabase } from "../../platform/db.js";
 import { getDevice } from "../db/repos/devices.js";
 import { getNode } from "../db/repos/nodes.js";
@@ -12,9 +12,6 @@ import { findWorktree, workspacePath } from "../db/repos/workspaces.js";
 import type { Principal } from "../gateway/policy/index.js";
 import { jsonObject } from "../handlers/context.js";
 import { getProvider } from "../services/repo.js";
-
-/** The agent id of a plain terminal: its message is a command. */
-export const TERMINAL_AGENT = "shell";
 
 type CreateAction = Extract<TaskAction, { kind: "create" }>;
 type Reason = (typeof TASK_RUN_REASONS)[number];

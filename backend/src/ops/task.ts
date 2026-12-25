@@ -84,7 +84,7 @@ export const TASK_OPS = {
     audit: true,
   }),
   "task/cancel_run": defineOp({
-    description: "Takes a queued run out of the queue: it is recorded as skipped (`cancelled`). A run that started is stopped in its session instead.",
+    description: "Takes a queued run out of the queue: it is recorded as skipped (`cancelled`). A run that started cannot be cancelled (`run_started`): interrupt or close its session.",
     params: z.object({ run: Id }),
     result: z.object({ run: TaskRunSchema }),
     errors: ["run_started"],

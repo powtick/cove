@@ -106,6 +106,14 @@ async function start(options: { readonly at?: number; readonly db?: SqlDatabase 
     await jobs.idle();
     await schedules.idle();
   };
+  /** The turn of a run's message, as the bridge records it. */
+  const record = async (session: string, input: string, over: object = {}) => {
+    const at = clock.now().toISOString();
+    const turn = { id: `turn-${input}`, pos: 1000 + launched.length, initiator: { kind: "user" }, input, status: "completed", started_at: at, ended_at: at, ...over };
+    await database.query("insert into abp_sessions (session, epoch) values ($1, 1) on conflict (session) do update set epoch = 1", [session]);
+    await store.putTurn(session, 1, turn as never);
+    return turn;
+  };
   const handler: Partial<HandlerDeps> = { db, clock, newId };
   const deps = { ...handler, schedules } as TaskDeps;
   jobs.wake();
@@ -166,6 +174,10 @@ async function start(options: { readonly at?: number; readonly db?: SqlDatabase 
         await settle();
       }
     },
+    /** Time passes before the hub gets to anything. */
+    pass: (minutes: number) => {
+      now += minutes * MINUTE;
+    },
     /** The clock jumps: the machine slept. */
     sleep: async (minutes: number) => {
       now += minutes * MINUTE;
@@ -180,12 +192,9 @@ async function start(options: { readonly at?: number; readonly db?: SqlDatabase 
       await again.schedules.sweep();
       return again;
     },
-    /** The turn of a run's message, as the bridge records it. */
+    record,
     turn: async (session: string, input: string, over: object = {}) => {
-      const at = clock.now().toISOString();
-      const turn = { id: `turn-${input}`, pos: 1000 + launched.length, initiator: { kind: "user" }, input, status: "completed", started_at: at, ended_at: at, ...over };
-      await database.query("insert into abp_sessions (session, epoch) values ($1, 1) on conflict (session) do update set epoch = 1", [session]);
-      await store.putTurn(session, 1, turn as never);
+      const turn = await record(session, input, over);
       schedules.written(session, [{ session, epoch: 1, seq: 1, event: { type: "turn_updated", turn } } as never]);
       await settle();
       return turn.id;
@@ -277,6 +286,16 @@ describe("a due task", () => {
     await hub.resume(task.id);
     await hub.advance(10);
     expect((await hub.runs(task.id)).map((run) => run.planned_at)).toEqual(["2030-01-07T08:30:00.000Z"]);
+  });
+
+  test("an edit that leaves the triggers alone leaves a time that has just come alone", async () => {
+    const hub = await start();
+    const task = await hub.create(every(10));
+    await hub.advance(9.5);
+    hub.pass(0.5);
+    await hub.update(task.id, { name: "Renamed", triggers: [{ kind: "schedule", timezone: "UTC", rule: every(10) }] });
+    expect((await hub.runs(task.id)).map((run) => run.planned_at)).toEqual(["2030-01-07T08:10:00.000Z"]);
+    expect((await hub.view(task.id)).task).toMatchObject({ name: "Renamed", next_at: "2030-01-07T08:20:00.000Z" });
   });
 });
 
@@ -467,6 +486,15 @@ describe("how a run ends", () => {
     expect(states(await hub.runs(task.id))).toEqual(["running"]);
     await hub.turn(session, run.id);
     expect(states(await hub.runs(task.id))).toEqual(["ok"]);
+  });
+
+  test("a message's turn is found behind any number of later ones", async () => {
+    const { hub, task, run, session } = await running(toSession);
+    // Nobody hears of them: the hub was down.
+    await hub.record(session, run.id, { pos: 1 });
+    for (let pos = 2; pos < 32; pos++) await hub.record(session, `later-${pos}`, { pos });
+    const again = await hub.restart(1);
+    expect(states(await again.runs(task.id))).toEqual(["ok"]);
   });
 
   test("a message that never arrives ends it", async () => {
