@@ -52,7 +52,7 @@ export { agentFileCheck } from "./agent-file-check.js";
 export { AGENT_ALIASES, type AgentAliasEntry, agentsInPickerOrder, modelProfile, resolveAgentAlias } from "./agents.js";
 export { CONNECTION_METHODS, HelloParamsSchema, HelloResultSchema } from "./connection.js";
 export { type Caller, COVE_PREFIX, defineOp, type Milestone, OP_NAME_RE, type OpSpec, opMethod, type Scope, SNAKE_NAME_RE, TOPIC_NAMES, type Topic } from "./define.js";
-export { domainLabel, domainNameFits } from "./domain-name.js";
+export { DOMAIN_TINTS, domainLabel, domainNameFits, domainTint } from "./domain-name.js";
 export * from "./errors.js";
 export { AuthInfoSchema, CLIENT_ROUTES, CoveClientInfoSchema, HttpErrorBodySchema, type HttpRoute, type LatestClient, LatestClientSchema, NODE_ROUTES, UploadDoneSchema } from "./http.js";
 export { letterText } from "./letter.js";

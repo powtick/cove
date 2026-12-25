@@ -54,7 +54,7 @@ async def sessions(browser, base):
         box = await button.bounding_box()
         assert (box["width"], box["height"], box["x"]) == (36, 36, gear["x"]) and box["y"] + 36 == gear["y"], (box, gear)
         assert await button.get_attribute("aria-label") == "域，所有域"
-        assert await pg.evaluate(MARKS) == [["studio", 14], ["lab", 14]]
+        assert await pg.evaluate(MARKS) == [["studio", 18], ["lab", 18]], "both logos, overlapping"
         before, dots = await pg.evaluate(KEYS), await pg.evaluate(DOTS)
         await button.click()
         await still(pg)
@@ -70,7 +70,7 @@ async def sessions(browser, base):
         shown = await pg.evaluate(KEYS)
         start = before.index("d:lab") + 1
         assert shown and shown == before[start:], (shown, before)
-        assert await pg.evaluate(MARKS) == [["lab", 26]]
+        assert await pg.evaluate(MARKS) == [["lab", 22]]
         assert await button.get_attribute("aria-label") == "域，实验室"
         assert await pg.evaluate(DOTS) == dots, "the rail's dots still count every domain"
         assert await pg.evaluate(f"{ST}.detail") == opened, "the session on screen stays"
@@ -152,21 +152,21 @@ async def logo(browser, base):
         await still(pg)
         name_row = pg.locator("[data-name-row]")
         change = name_row.get_by_role("button", name="更换 logo")
-        assert (await change.text_content()).strip() == "工坊"
+        assert (await change.text_content()).strip() == "工"
         async with pg.expect_file_chooser() as chooser:
             await change.click()
         picture = {"name": "logo.png", "mimeType": "image/png", "buffer": png(300, 200)}
         await (await chooser.value).set_files(picture)
-        await name_row.locator("img").wait_for()
-        size = await name_row.locator("img").evaluate("(e) => e.decode().then(() => [e.naturalWidth, e.naturalHeight, getComputedStyle(e).borderRadius !== '0px'])")
+        await name_row.locator("[data-logo] image").wait_for()
+        size = await name_row.locator("[data-logo] image").evaluate("(e) => { const i = new Image(); i.src = e.href.baseVal; return i.decode().then(() => [i.naturalWidth, i.naturalHeight, !!e.closest('[mask]')]); }")
         assert size == [256, 256, True], size
-        await pg.locator(f"{BUTTON} img[data-domain-mark=studio]").wait_for()
+        await pg.locator(f"{BUTTON} [data-domain-mark=studio][data-logo]").wait_for()
         await change.click()
         await still(pg)
         assert await pg.get_by_role("menuitem").all_inner_texts() == ["选取图片", "移除 logo"]
         await pg.get_by_role("menuitem", name="移除 logo").click()
         await still(pg)
-        assert await name_row.locator("img").count() == 0
+        assert await name_row.locator("[data-logo]").count() == 0
         sent = await pg.evaluate("window.coveDebug.log().filter((x) => x.action === 'domain/set_logo')")
         assert sent == [{"action": "domain/set_logo", "domain": "studio"}] * 2, sent
         # What is not a picture is refused here, and nothing is sent.

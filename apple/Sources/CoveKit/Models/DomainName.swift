@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a domain's name may be and the two characters that stand for a domain without a logo. The same rules as
+/// What a domain's name may be, and the character and tint that stand for a domain without a logo. The same rules as
 /// `backend/src/ops/domain-name.ts`, held together by `design/usecases/domain-name.json`.
 public enum DomainName {
     /// 8 Chinese characters or 16 letters: a wide character counts as two.
@@ -20,8 +20,25 @@ public enum DomainName {
         return width <= maxWidth
     }
 
-    /// The first two characters, spaces left out.
+    /// The first character of the name.
     public static func label(_ name: String) -> String {
-        String(name.filter { !$0.isWhitespace }.prefix(2))
+        String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1))
+    }
+
+    /// How many tints there are for domains without a logo (`domain-1` and up in `design/tokens/tokens.json`).
+    static let tints = 6
+
+    /// Which tint, from 0, a domain has among those joined: its own by id, or the next free one in the order of the ids.
+    public static func tint(_ id: String, joined: [String]) -> Int {
+        let own = { (id: String) in id.utf8.reduce(0) { $0 + Int($1) } % tints }
+        var taken: Set<Int> = []
+        for each in joined.sorted() {
+            if taken.count == tints { taken.removeAll() }
+            var tint = own(each)
+            while taken.contains(tint) { tint = (tint + 1) % tints }
+            if each == id { return tint }
+            taken.insert(tint)
+        }
+        return own(id)
     }
 }

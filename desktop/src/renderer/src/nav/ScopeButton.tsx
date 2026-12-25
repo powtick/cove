@@ -6,7 +6,7 @@ import { DropMenu, MenuItem, MenuSeparator } from "../ui/ContextMenu";
 
 /**
  * The domain filter (modules §1 “Domain filter”), above the gear in the icon rail and nowhere else: the filtered
- * domain's logo, or every domain's side by side. Its menu picks one domain or all of them, for every page at once. Not
+ * domain's logo, or every domain's together. Its menu picks one domain or all of them, for every page at once. Not
  * there with a single domain.
  */
 export function ScopeButton({ onPick }: { onPick?: (() => void) | undefined }) {

@@ -1,21 +1,28 @@
 {
   "version": 1,
   "topic": "domain-name",
-  "description": "A domain's name is at most 16 wide after trimming, a Han, kana, Hangul, full-width or emoji character counting as two. Without a logo the domain is shown by the first two characters of its name, spaces left out.",
+  "description": "A domain's name is at most 16 wide after trimming, a Han, kana, Hangul, full-width or emoji character counting as two. Without a logo the domain is shown by the first character of its name, on one of six tints chosen by its id among the domains joined.",
   "cases": [
-    { "id": "short-han", "input": "工坊", "expected": { "fits": true, "label": "工坊" } },
-    { "id": "eight-han", "input": "公司开发测试环境", "expected": { "fits": true, "label": "公司" } },
-    { "id": "nine-han", "input": "公司开发测试环境二", "expected": { "fits": false, "label": "公司" } },
-    { "id": "sixteen-letters", "input": "My Company Cloud", "expected": { "fits": true, "label": "My" } },
-    { "id": "seventeen-letters", "input": "My Company Clouds", "expected": { "fits": false, "label": "My" } },
-    { "id": "mixed-sixteen", "input": "公司 cloud prod1", "expected": { "fits": true, "label": "公司" } },
-    { "id": "mixed-seventeen", "input": "公司 cloud prod12", "expected": { "fits": false, "label": "公司" } },
-    { "id": "trimmed", "input": "  My Company Cloud  ", "expected": { "fits": true, "label": "My" } },
+    { "id": "short-han", "input": "工坊", "expected": { "fits": true, "label": "工" } },
+    { "id": "eight-han", "input": "公司开发测试环境", "expected": { "fits": true, "label": "公" } },
+    { "id": "nine-han", "input": "公司开发测试环境二", "expected": { "fits": false, "label": "公" } },
+    { "id": "sixteen-letters", "input": "My Company Cloud", "expected": { "fits": true, "label": "M" } },
+    { "id": "seventeen-letters", "input": "My Company Clouds", "expected": { "fits": false, "label": "M" } },
+    { "id": "mixed-sixteen", "input": "公司 cloud prod1", "expected": { "fits": true, "label": "公" } },
+    { "id": "mixed-seventeen", "input": "公司 cloud prod12", "expected": { "fits": false, "label": "公" } },
+    { "id": "trimmed", "input": "  My Company Cloud  ", "expected": { "fits": true, "label": "M" } },
     { "id": "one-character", "input": "家", "expected": { "fits": true, "label": "家" } },
-    { "id": "space-between", "input": "A lab", "expected": { "fits": true, "label": "Al" } },
-    { "id": "kana", "input": "ワークショップ", "expected": { "fits": true, "label": "ワー" } },
-    { "id": "full-width", "input": "ＡＢＣＤＥＦＧＨＩ", "expected": { "fits": false, "label": "ＡＢ" } },
-    { "id": "joined-emoji", "input": "👩‍💻 Lab", "expected": { "fits": true, "label": "👩‍💻L" } },
-    { "id": "combining-mark", "input": "e\u0301cole nationale", "expected": { "fits": true, "label": "e\u0301c" } }
+    { "id": "space-between", "input": "A lab", "expected": { "fits": true, "label": "A" } },
+    { "id": "kana", "input": "ワークショップ", "expected": { "fits": true, "label": "ワ" } },
+    { "id": "full-width", "input": "ＡＢＣＤＥＦＧＨＩ", "expected": { "fits": false, "label": "Ａ" } },
+    { "id": "joined-emoji", "input": "👩‍💻 Lab", "expected": { "fits": true, "label": "👩‍💻" } },
+    { "id": "combining-mark", "input": "e\u0301cole nationale", "expected": { "fits": true, "label": "e\u0301" } }
+  ],
+  "tints": [
+    { "id": "own-tint", "joined": ["studio", "lab"], "expected": [4, 3] },
+    { "id": "any-order", "joined": ["lab", "studio"], "expected": [3, 4] },
+    { "id": "next-free", "joined": ["a", "g", "m"], "expected": [1, 2, 3] },
+    { "id": "joined-later", "joined": ["a", "b", "g"], "expected": [1, 2, 3] },
+    { "id": "seventh-starts-over", "joined": ["a", "b", "c", "d", "e", "f", "g"], "expected": [1, 2, 3, 4, 5, 0, 1] }
   ]
 }
