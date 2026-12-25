@@ -29,8 +29,15 @@ struct HomeTabs<Sessions: View, Manage: View>: View {
                 // design-lint: allow H9 the mark on the tab, not a sentence
                 .badge(coordinator.manageNeedsAttention ? Text(verbatim: "!") : nil)
             if filters {
-                Tab("Domain", systemImage: "circle", value: HomeTab.filter, role: .search) {
+                Tab(value: HomeTab.filter, role: .search) {
                     NavigationStack { Color.clear }.searchable(text: .constant(""))
+                } label: {
+                    // Blank: the filter's own mark is drawn over it.
+                    Label {
+                        Text("Domain")
+                    } icon: {
+                        Image(uiImage: UIImage())
+                    }
                 }
             }
         }
@@ -67,7 +74,8 @@ extension AppCoordinator {
     }
 }
 
-/// Finds the round button the system tab bar keeps for search, hides it, and reports its place in the window.
+/// Finds the round button the system tab bar keeps for search, hides it, and reports its place in the window. Should a
+/// system lay its bar out in a way this does not know, the place is where the button usually is, over the system's own.
 private struct FilterPlace: UIViewRepresentable {
     let shown: Bool
     @Binding var place: CGRect?
@@ -87,6 +95,9 @@ private struct FilterPlace: UIViewRepresentable {
         var found: (CGRect) -> Void = { _ in }
         private var looking: Task<Void, Never>?
 
+        /// The button's side, and its distance from the window's bottom and trailing edges.
+        private static let usual = (side: CGFloat(62), margin: CGFloat(21))
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             look()
@@ -102,16 +113,25 @@ private struct FilterPlace: UIViewRepresentable {
             looking?.cancel()
             guard shown, window != nil else { return }
             looking = Task { [weak self] in
+                var seen = false
                 for wait in [0, 0.1, 0.3, 0.6] {
                     try? await Task.sleep(for: .seconds(wait))
                     guard !Task.isCancelled, let self, let window else { return }
                     guard let bar = Self.tabBar(in: window), let button = Self.roundButton(in: bar, of: bar) else {
                         continue
                     }
+                    seen = true
                     button.alpha = 0
                     let frame = button.convert(button.bounds, to: window)
                     if window.bounds.contains(frame) { found(frame) }
                 }
+                guard !seen, let self, let window else { return }
+                let (side, margin) = Self.usual
+                let leftToRight = effectiveUserInterfaceLayoutDirection == .leftToRight
+                found(
+                    CGRect(
+                        x: leftToRight ? window.bounds.width - margin - side : margin,
+                        y: window.bounds.height - margin - side, width: side, height: side))
             }
         }
 
