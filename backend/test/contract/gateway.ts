@@ -2,7 +2,7 @@ import { expect } from "bun:test";
 import { CursorSchema, InitializeResultSchema, isJsonObject, type JsonObject, METHOD_CATEGORIES, METHODS } from "@agent-bridge/protocol";
 import * as z from "zod";
 
-import { ABP_POLICY, type AbpMethod, type AbpPolicy, HelloResultSchema, OPS, opMethod } from "../../src/ops/index.js";
+import { ABP_POLICY, type AbpMethod, type AbpPolicy, DEFAULT_MODULES, HelloResultSchema, OPS, opMethod } from "../../src/ops/index.js";
 import { COVE_API_VERSION } from "../../src/shared/constants.js";
 import { type ContractTarget, expectError, readResult, rpc } from "./case.js";
 import { agent, ids, later, now } from "./fixtures.js";
@@ -95,7 +95,7 @@ export async function checkHandshake(target: ContractTarget): Promise<void> {
     const greeting = readResult(await call(opMethod("hello"), hello), HelloResultSchema);
     expect(greeting).toMatchObject({ api: COVE_API_VERSION, hub: { id: ids.hub }, client: { id: ids.ownerClient, device: ids.personalDevice } });
     expect(greeting).not.toHaveProperty("member");
-    expect(greeting.modules).toEqual(["push", "schedules", "backup"]);
+    expect(greeting.modules).toEqual(expect.arrayContaining([...DEFAULT_MODULES]));
     expect(greeting.server_time).toBe(now);
     readResult(await call(opMethod("domain/get"), {}), OPS["domain/get"].result);
   } finally {

@@ -37,6 +37,23 @@
         "kind"
       ]
     },
+    "task": {
+      "description": "A scheduled task's run that no session event tells about: a command that ended, or a launch that failed. `session` is the run's session, or the task when it has none.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "description": "Why the run failed, a `TaskRun.reason`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
     "title": {
       "type": "string"
     },

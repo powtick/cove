@@ -18,6 +18,9 @@
  * Nothing is expanded: the program is run as given, never through a shell
  * that would read `$SHELL` itself. It cannot be resumed: a new shell is a
  * new session.
+ *
+ * With the `command` launch setting the shell runs that one command (`-c`)
+ * and ends with it; its exit code is the session's (`Session.exit`).
  */
 
 import { defineAgent, type LaunchRequest, nullDecoder } from "@agent-bridge/adapter";
@@ -33,6 +36,12 @@ const DEFAULT_SHELL = "/bin/sh";
 function shellProgram(request: LaunchRequest): string {
   const named = [request.config?.shell, request.env?.SHELL].find((value) => value !== undefined && value.trim() !== "");
   return named ?? DEFAULT_SHELL;
+}
+
+/** A login shell to type into, or one that runs the `command` launch setting and ends. */
+function shellArgs(request: LaunchRequest): string[] {
+  const command = request.config?.command;
+  return ["-l", ...(command === undefined ? [] : ["-c", command]), ...(request.args ?? [])];
 }
 
 export const shell = defineAgent({
@@ -51,7 +60,7 @@ export const shell = defineAgent({
       sources: {},
       decoder: () => nullDecoder(DECODER_VERSION),
       input: {},
-      launch: (request) => ok({ program: shellProgram(request), args: ["-l", ...(request.args ?? [])], env: { ...request.env } }),
+      launch: (request) => ok({ program: shellProgram(request), args: shellArgs(request), env: { ...request.env } }),
       terminal: { answer: {} },
     },
   },

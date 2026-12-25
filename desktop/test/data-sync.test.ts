@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
-import { DomainSchema, PROVIDER_EXAMPLES } from "@cove/backend/ops";
+import { DEFAULT_MODULES, DomainSchema, PROVIDER_EXAMPLES } from "@cove/backend/ops";
 import { MOCK_DEFAULTS, type ScenarioName } from "@cove/mock-hub";
 import type { ChangedParams, Requester } from "../src/renderer/src/data/cove";
 import { changedOf } from "../src/renderer/src/data/cove";
@@ -22,7 +22,7 @@ function setup(scenarios: ScenarioName[] = [], pageLimit?: number) {
     clock: new StepClock(),
     version: "0.1.0",
     emit: (event) => {
-      if (event.kind === "ready") runDetached("sync.ready", sync?.ready());
+      if (event.kind === "ready") runDetached("sync.ready", sync?.ready(DEFAULT_MODULES));
       if (event.kind === "down") sync?.down();
       if (event.kind === "notification" && event.method === "_cove/changed") {
         const change = changedOf(event.params);
@@ -62,7 +62,7 @@ describe("keeping a domain's lists", () => {
     const { wire, sync, data, phases } = setup();
     wire.connect();
     await wire.settle();
-    expect(lists(wire.methods).sort()).toEqual(["_cove/device/list", "_cove/domain/get", "_cove/provider/list", "_cove/session/list", "_cove/worktree/list"]);
+    expect(lists(wire.methods).sort()).toEqual(["_cove/device/list", "_cove/domain/get", "_cove/provider/list", "_cove/session/list", "_cove/task/list", "_cove/worktree/list"]);
     const d = data();
     expect(Object.keys(d.sessions).length).toBeGreaterThan(0);
     expect(d.devices[MOCK_DEFAULTS.deviceMiniId]?.name).toBeString();
@@ -274,7 +274,7 @@ describe("the order of changes", () => {
 
   test("a duplicate is dropped; a gap subscribes again from the last one applied", async () => {
     const h = scripted();
-    await h.sync.ready();
+    await h.sync.ready(DEFAULT_MODULES);
     expect(h.data().cursors.domain).toEqual({ epoch: 1, seq: 3 });
     h.sync.changed(h.change(4, "four"));
     h.sync.changed(h.change(4, "four again"));
@@ -299,7 +299,7 @@ describe("the order of changes", () => {
   test("a `reset` drops what was kept of the topic, cursor and all, before it is read again", async () => {
     let resets = 0;
     const h = scripted({ reset: () => resets-- > 0 });
-    await h.sync.ready();
+    await h.sync.ready(DEFAULT_MODULES);
     h.seen.length = 0;
     resets = 1;
     h.setSeq(6);
@@ -314,7 +314,7 @@ describe("the order of changes", () => {
 
   test("a change of a kept topic that does not read is answered by reading the topic again; one that never reads fails it", async () => {
     const h = scripted();
-    await h.sync.ready();
+    await h.sync.ready(DEFAULT_MODULES);
     const reads = () => h.calls.filter(([m]) => m === "_cove/domain/get").length;
     const before = reads();
     h.sync.malformed("domain");
@@ -335,7 +335,7 @@ describe("the order of changes", () => {
 
   test("a catch-up's answer that comes after a read took over is dropped: the topic stays where the read is", async () => {
     const h = scripted();
-    await h.sync.ready();
+    await h.sync.ready(DEFAULT_MODULES);
     h.holding.add("_cove/watch");
     h.holding.add("_cove/domain/get");
     h.sync.changed(h.change(9, "nine")); // a gap: a catch-up's watch goes out, and waits
@@ -356,13 +356,13 @@ describe("the order of changes", () => {
 
   test("a new link starts the counts over: what went wrong on the last one is not held against it", async () => {
     const h = scripted();
-    await h.sync.ready();
+    await h.sync.ready(DEFAULT_MODULES);
     for (let i = 0; i < 3; i++) {
       h.sync.malformed("domain");
       await settle([]);
     }
     h.sync.down();
-    await h.sync.ready();
+    await h.sync.ready(DEFAULT_MODULES);
     h.sync.malformed("domain");
     await settle([]);
     expect(h.failures).toEqual([]);
@@ -371,7 +371,7 @@ describe("the order of changes", () => {
 
   test("the same gap again and again reads the topic whole instead of catching up forever", async () => {
     const h = scripted();
-    await h.sync.ready();
+    await h.sync.ready(DEFAULT_MODULES);
     const reads = () => h.calls.filter(([m]) => m === "_cove/domain/get").length;
     const before = reads();
     for (let i = 0; i < 3; i++) {
@@ -383,14 +383,14 @@ describe("the order of changes", () => {
 
   test("a watch answer that leaves a topic out is bad_response, and the topic is not left catching up", async () => {
     const h = scripted({ omit: true });
-    await h.sync.ready();
+    await h.sync.ready(DEFAULT_MODULES);
     expect(h.failures.map(([, name]) => name)).toContain("bad_response");
     expect(h.sync.phase("domain")).not.toBe("catching_up");
   });
 
   test("changes that come while a list is being read are left to the watch after it", async () => {
     const h = scripted();
-    const ready = h.sync.ready();
+    const ready = h.sync.ready(DEFAULT_MODULES);
     h.sync.changed(h.change(4, "early"));
     await ready;
     expect(h.data().domain?.name).toBe(DOMAIN.name);
@@ -399,7 +399,7 @@ describe("the order of changes", () => {
 
   test("work begun on a link that went is dropped", async () => {
     const h = scripted();
-    const ready = h.sync.ready();
+    const ready = h.sync.ready(DEFAULT_MODULES);
     h.sync.down();
     await ready;
     expect(h.data().domain).toBeUndefined();

@@ -46,6 +46,7 @@ private final class CoordinatorMockConnection: WebSocketConnection, @unchecked S
 
 actor CoordinatorMockServer {
     let fixture: MockHubFixture
+    private var hello: HelloResult
     var watchedTopics: [String] = []
     var hostsListCallCount = 0
     var archivedPagesServed = 0
@@ -113,10 +114,17 @@ actor CoordinatorMockServer {
 
     init(fixture: MockHubFixture) {
         self.fixture = fixture
+        hello = fixture.hello
     }
 
     fileprivate func registerConnection(_ connection: CoordinatorMockConnection) {
         activeConnection = connection
+    }
+
+    /// The hub starts again with these modules on.
+    func restart(with modules: [HubModule]) {
+        hello.modules = modules
+        watchedTopics = []
     }
 
     func setUnknownOnCreate(_ enabled: Bool, sequence: [RequestGetResult]) {
@@ -234,7 +242,7 @@ actor CoordinatorMockServer {
             return [ok(id, initRes)]
 
         case CoveOps.hello.name:
-            return [ok(id, fixture.hello)]
+            return [ok(id, hello)]
 
         case "hosts/list":
             hostsListCallCount += 1
@@ -275,11 +283,18 @@ actor CoordinatorMockServer {
 
         case CoveOps.watch.name:
             if case .array(let subs) = params["subscriptions"] {
-                for item in subs {
-                    if let topic = item["topic"]?.stringValue {
-                        watchedTopics.append(topic)
-                    }
+                let topics = subs.compactMap { $0["topic"]?.stringValue }
+                // Like the hub: one topic of a module that is off refuses the whole request.
+                let module = topics.compactMap { CoveTopic(rawValue: $0)?.module }
+                    .first { !hello.modules.contains($0) }
+                if let module {
+                    return [
+                        err(
+                            id, name: CoveErrorName.moduleDisabled.rawValue, message: "off",
+                            extra: ["module": .string(module.rawValue)])
+                    ]
                 }
+                watchedTopics += topics
             }
             return [ok(id, WatchResult(subscriptions: []))]
 

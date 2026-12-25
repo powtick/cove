@@ -34,7 +34,7 @@ struct NotificationSettingsTests {
             now: { .distantPast })
         let store = AppStore(domains: [first, second])
         var hello = fixture.hello
-        hello.modules = [.schedules]
+        hello.modules = [.automations]
         first.apply(.connected(hello))
         second.apply(.connected(hello))
         #expect(store.notificationDomains.isEmpty)

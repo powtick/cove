@@ -69,7 +69,7 @@ export const useOpsState = create<OpsState>()((set) => ({
   clearDomain: (hubId) =>
     set((s) => {
       const prefix = scoped(hubId, "");
-      const keys = new Set([`domain:${hubId}`, `notify:${hubId}`, `update:${hubId}`]);
+      const keys = new Set([`domain:${hubId}`, `notify:${hubId}`, `update:${hubId}`, `tasks:${hubId}`]);
       const errors = Object.fromEntries(Object.entries(s.errors).filter(([k]) => !k.startsWith(prefix) && !k.startsWith(`device:${prefix}`) && !keys.has(k)));
       const unknowns = Object.fromEntries(Object.entries(s.unknowns).filter(([k, v]) => !k.startsWith(prefix) && v.hubId !== hubId));
       const pendingOpen = s.pendingOpen?.id.startsWith(prefix) ? null : s.pendingOpen;

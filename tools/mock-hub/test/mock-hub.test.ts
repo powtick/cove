@@ -657,7 +657,7 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     expect(phone.status).toBe(403);
     expect(((await phone.json()) as { error: { name: string } }).error.name).toBe("forbidden");
 
-    hub.setScenario(undefined, { modules: ["schedules", "backup"] });
+    hub.setScenario(undefined, { modules: ["automations", "backup"] });
     const off = open(hub).res;
     expect(off.status).toBe(409);
     expect(((await off.json()) as { error: { name: string; module?: string } }).error).toMatchObject({ name: "module_disabled", module: "push" });
@@ -686,7 +686,7 @@ describe("mock hub /notify (api.md §4.3, §4.4, §5.1)", () => {
     expect(hub.state.notifications.map((n) => n.id)).toEqual(unseen);
     hub.announceRestart();
     expect((await post({ active: true })).status).toBe(403);
-    hub.setScenario(undefined, { modules: ["schedules"] });
+    hub.setScenario(undefined, { modules: ["automations"] });
     expect((await post({ active: true })).status).toBe(409);
   });
 

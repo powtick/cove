@@ -7,7 +7,7 @@
 import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
 import { encodeFrame, type Frame, type RequestId, type Response } from "@agent-bridge/wire";
 import { cliWriteId } from "../../ops/cli-session.js";
-import { COVE_PREFIX, HelloParamsSchema, isCliAbpMethod, type OpName, opMethod, SHARED_CONSTANTS, UnwatchParamsSchema, WatchParamsSchema } from "../../ops/index.js";
+import { COVE_PREFIX, HelloParamsSchema, isCliAbpMethod, type OpName, opMethod, SHARED_CONSTANTS, topicModule, UnwatchParamsSchema, WatchParamsSchema } from "../../ops/index.js";
 import { COVE_API_VERSION } from "../../shared/constants.js";
 import { runDetached } from "../../shared/detached.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
@@ -85,7 +85,7 @@ export class Gateway {
         if (rate !== undefined) options.onResourcesRate?.(rate);
       },
     });
-    this.deps = { ...options.deps, cursor: (topic) => this.watchers.cursor(topic) };
+    this.deps = { ...options.deps, cursor: (topic, key) => this.watchers.cursor(topic, key) };
     this.publisher = new Publisher(this.deps, this.watchers, this.deps.peerEvents);
     this.#log = options.log ?? noopLogger;
     this.calls = new OpCalls(this.deps, this.#log);
@@ -197,10 +197,12 @@ export class Gateway {
     if (effects?.code_used) publishCodeUsed(this.#conns.values(), effects.code_used);
     if (effects?.sessions) this.#onSessions(effects.sessions);
     if (effects?.seen) await this.deps.push?.seen(effects.seen.session, effects.seen.through);
+    if (effects?.task_seen) await this.deps.push?.taskSeen(effects.task_seen);
     if (effects?.agent_setup !== undefined) this.deps.agentSetups.ready(effects.agent_setup);
     if (effects?.close_clients !== undefined) await this.closeClients(effects.close_clients, "credential_revoked");
     if (effects?.remove_nodes !== undefined) await this.#retireNodes(effects.remove_nodes);
     await this.publisher.effects(effects);
+    if (effects?.automations) await this.deps.schedules?.drainAll();
     if (effects?.restart_hub) this.deps.restartHub?.();
   }
 
@@ -373,8 +375,8 @@ export class Gateway {
   async #watch(conn: Connection, id: RequestId, params: Params | undefined): Promise<void> {
     const parsed = WatchParamsSchema.safeParse(params);
     if (!parsed.success) return conn.push(errorFrame(id, "invalid_params"));
-    if (!this.deps.modules.includes("schedules") && parsed.data.subscriptions.some(({ topic }) => topic === "tasks" || topic === "task_runs"))
-      return conn.push(errorFrame(id, "module_disabled", { module: "schedules" }));
+    const module = parsed.data.subscriptions.map(({ topic }) => topicModule(topic)).find((m) => m !== undefined && !this.deps.modules.includes(m));
+    if (module) return conn.push(errorFrame(id, "module_disabled", { module }));
     const { acks, following } = await this.watchers.watch(conn.id, parsed.data.subscriptions);
     conn.push(resultFrame(id, jsonObject({ subscriptions: acks })));
     for (const frame of following) conn.push(frame);

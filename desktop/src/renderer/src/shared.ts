@@ -133,31 +133,30 @@ export {
   providerCheck,
   providerForm,
   providersIn,
-  taskModelLabel,
   toggleEffort,
   withModel,
   withoutModel,
   withoutProvider,
   withProvider,
 } from "@design/fixtures/providers.js";
-export type { Actor, Rule, Run, Task, TaskAction } from "@design/fixtures/schedule.js";
+export type { NewAction, Rule, Run, Task, TaskAction, TaskFile, TaskFolder } from "@design/fixtures/schedule.js";
 export {
-  defaultTaskFolder,
-  deleteTask,
+  cancelRun,
   describeCron,
   describeRule,
   duplicateTask,
   EVERY,
-  lastResult,
+  folderAt,
+  localTime,
+  nearTime,
   nextRuns,
   parseCron,
+  placeText,
   runTask,
   runTime,
   saveTask,
-  setPaused,
-  taskFolderKey,
-  taskFolders,
-  unseenFailures,
+  shortRule,
+  targetOf,
 } from "@design/fixtures/schedule.js";
 export * from "@design/fixtures/targets.js";
 export { completePart, isLong, type Part, partLines, preview, sampleStep, toolDetail } from "@design/fixtures/tools.js";

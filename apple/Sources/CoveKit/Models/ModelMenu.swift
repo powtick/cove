@@ -86,12 +86,17 @@ public final class ModelMenu {
 
     /// Only an explicit menu choice updates the preference. A temporary fallback on one
     /// device must not displace a preferred model available on another device.
-    func launchSelection(for target: ModelMenuTarget?, fallback: ComposerConfig) -> ModelSelection? {
+    /// `saved`: what an automation runs with. It stands until another is picked here, whatever was picked elsewhere
+    /// and whether or not a menu still has it.
+    func launchSelection(
+        for target: ModelMenuTarget?, fallback: ComposerConfig, saved: ModelSelection? = nil
+    ) -> ModelSelection? {
         guard !failed, let target, target.sameScope(as: self.target), target.signedOut == self.target?.signedOut else {
             return nil
         }
         let groups = groups(fallback: fallback)
-        let preferred = coordinator?.preferences.lastModels?[target.agent] ?? selection
+        let preferred =
+            saved.map { selection ?? $0 } ?? coordinator?.preferences.lastModels?[target.agent] ?? selection
         if let preferred, let group = groups.first(where: { $0.provider == preferred.service }),
             let item = group.items.first(where: { $0.name == preferred.model })
         {
@@ -99,6 +104,7 @@ public final class ModelMenu {
             return ModelSelection(
                 service: group.provider, model: item.name, effort: effort ?? item.defaultEffort ?? item.efforts.first)
         }
+        if let saved, selection == nil { return saved }
         guard let group = groups.first, let item = group.items.first else { return nil }
         return ModelSelection(
             service: group.provider, model: item.name, effort: item.defaultEffort ?? item.efforts.first)

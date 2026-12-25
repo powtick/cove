@@ -54,6 +54,10 @@
       "description": "The terminate request for this run, retained after exit and cleared on a successful relaunch.",
       "$ref": "OperationRequest.json"
     },
+    "exit": {
+      "description": "How the last run ended, cleared on a successful relaunch.",
+      "$ref": "SessionExit.json"
+    },
     "archived_at": {
       "type": "string",
       "format": "date-time",

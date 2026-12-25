@@ -6,7 +6,7 @@ import Testing
 
 /// Decoded subset of `tools/mock-hub/fixtures/default.json` used across offline CoveKit tests.
 struct MockHubFixture: Decodable, Sendable {
-    let hello: HelloResult
+    var hello: HelloResult
     let domain: Domain
     let devices: [Device]
     let hosts: [HostInfo]

@@ -8,6 +8,7 @@ import {
   DEFAULT_MODULES,
   type Device,
   type Domain,
+  type HubModule,
   PAIRING_CODE_TTL_MS,
   type Posted,
   PROVIDER_EXAMPLES,
@@ -20,6 +21,10 @@ import { loadPersistedAuth, savePersistedAuth } from "./persist.js";
 import { isoAt, TopicLog, toJson } from "./protocol.js";
 import type { MockFsEntry, MockWorkspace } from "./state.js";
 import { DEFAULT_NOTIFY_PREFS, type MockSessionRecord, type MockState, mockAgentConfig, nextId, nodeHost, sessionCapabilities } from "./state.js";
+import { runFields } from "./tasks.js";
+
+/** The mock answers the operations of every module but the IM channel. */
+export const MOCK_MODULES: readonly HubModule[] = DEFAULT_MODULES;
 
 export const MOCK_DEFAULTS = {
   host: "127.0.0.1",
@@ -200,6 +205,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
         },
         version: 1,
       },
+      automations: { value: { ...SETTING_DEFAULTS.automations }, version: 1 },
     },
     update: {},
     backup: {
@@ -962,6 +968,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     trigger: "schedule",
     state: "ok",
     session: a01.id,
+    summary: "Two dependencies are outdated.",
     started_at: ts(-60 * 3),
     finished_at: ts(-60 * 3 + 4),
   };
@@ -969,8 +976,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
   const task1: CoveTask = {
     id: "0190a8f0-0000-7000-8000-000000000401",
     name: "Nightly dependency check",
-    rule: { kind: "daily", time: "03:00" },
-    timezone: "UTC",
+    triggers: [{ kind: "schedule", rule: { kind: "daily", time: "03:00" }, timezone: "UTC" }],
     paused: false,
     action: {
       kind: "create",
@@ -987,8 +993,9 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     updated_at: ts(-60 * 24 * 2),
     created_by: actorAlex,
     updated_by: actorAlex,
+    max_running: 1,
     next_at: ts(60 * 21),
-    last_run: task1Run,
+    ...runFields([task1Run]),
     unseen_failure: false,
     version: 1,
   };
@@ -1051,7 +1058,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     hubVersion: "0.2.0",
     hubUnreachable: false,
     apiRange: { min: apiMin, max: apiMax },
-    modules: [...DEFAULT_MODULES],
+    modules: [...MOCK_MODULES],
     latestClient: options.latestClient,
     minClient: { desktop: options.minDesktop ?? "0.1.0", ios: options.minIos ?? "0.1.0" },
     setupDone: true,

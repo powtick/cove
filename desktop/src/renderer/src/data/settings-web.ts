@@ -5,10 +5,10 @@ import { useShallow } from "zustand/react/shallow";
 import { bridge } from "../platform/electron";
 import { useStore } from "../store";
 import { recordWriteFailure } from "./actions";
-import { NO_HUB } from "./hub";
+import { type HubData, NO_HUB } from "./hub";
 import { live } from "./live";
 import { useOpsState } from "./ops-state";
-import { type DomainNotice, domainNoticeOf, fetchNotifyPrefsOp, leaveDomainOp, type NotifyPrefs, pushDomains, setNotifyPrefsOp } from "./settings-ops";
+import { type DomainNotice, domainNoticeOf, domainsWith, fetchNotifyPrefsOp, leaveDomainOp, type NotifyPrefs, setNotifyPrefsOp } from "./settings-ops";
 
 const DEFAULT_PREFS: NotifyPrefs = { pending: true, done: true, error: true, sound: true };
 
@@ -112,9 +112,12 @@ export function useDomainNotice(hubId: string | undefined): DomainNotice | null 
 }
 
 /** Whether `hubId` currently has a ready ABP link. */
-/** The domains the notification settings list (pushDomains); null in a browser tab, whose samples list them all. */
+/** The domains the notification settings list; null in a browser tab, whose samples list them all. */
 export function usePushDomains(): readonly string[] | null {
-  const domains = useZustand(live?.store ?? NO_HUB, useShallow(pushDomains));
+  const domains = useZustand(
+    live?.store ?? NO_HUB,
+    useShallow((hub: HubData) => domainsWith(hub, "push")),
+  );
   return live ? domains : null;
 }
 

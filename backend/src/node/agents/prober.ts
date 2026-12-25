@@ -260,6 +260,7 @@ export class AgentProber {
         ...(agent.version === undefined ? {} : { version: agent.version }),
         ...(reasons.length === 0 ? {} : { unavailable: { reasons } }),
         ...(descriptor?.supportsExternalAuth ? { external_auth: true } : {}),
+        ...(descriptor?.runsCommand ? { command: true } : {}),
       };
     });
   }

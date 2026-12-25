@@ -1,9 +1,13 @@
 // Scheduled tasks (api.md §1.6 and §3.7).
-import { openEnum, TimestampSchema } from "@agent-bridge/protocol";
+import { JsonValueSchema, openEnum, TimestampSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
+import { TASK_RUNNING_MAX } from "../../shared/constants.js";
 import { CoveActorSchema } from "./actor.js";
 import { Id } from "./common.js";
+
+/** The zone a schedule's clock times are in. */
+export const Timezone = z.string().min(1).describe("IANA time zone.");
 
 const Time = z
   .string()
@@ -28,7 +32,28 @@ export const RuleSchema = z
   .describe("When a task runs, in its time zone. Clients word it from shared use cases; the hub only computes times.");
 export type Rule = z.infer<typeof RuleSchema>;
 
-const TaskAttachment = z.object({ ref: z.string(), as: z.enum(["image", "attachment"]) });
+export const KnownTaskTriggerSchema = z.discriminatedUnion("kind", [z.object({ kind: z.literal("schedule"), rule: RuleSchema, timezone: Timezone })]);
+export type KnownTaskTrigger = z.infer<typeof KnownTaskTriggerSchema>;
+export type ScheduleTrigger = Extract<KnownTaskTrigger, { kind: "schedule" }>;
+
+export const UnknownTaskTriggerSchema = z.object({ kind: z.string() }).catchall(JsonValueSchema);
+
+export const TaskTriggerSchema = z.union([KnownTaskTriggerSchema, UnknownTaskTriggerSchema]).describe("What starts a run. Kinds a client does not know are kept.");
+export type TaskTrigger = z.infer<typeof TaskTriggerSchema>;
+
+/** The triggers a task is given: one schedule. */
+export const TaskTriggersSchema = z.array(KnownTaskTriggerSchema).length(1);
+
+/** The schedule among a task's triggers. */
+export function scheduleOf(triggers: readonly TaskTrigger[]): ScheduleTrigger | undefined {
+  for (const trigger of triggers) {
+    const known = KnownTaskTriggerSchema.safeParse(trigger);
+    if (known.success && known.data.kind === "schedule") return known.data;
+  }
+  return undefined;
+}
+
+const TaskAttachment = z.object({ ref: z.string(), as: z.enum(["image", "attachment"]), name: z.string().optional().describe("The file's name; the hub fills it in.") });
 
 export const TaskActionSchema = z
   .discriminatedUnion("kind", [
@@ -51,37 +76,72 @@ export const TaskActionSchema = z
   .describe("What a task does: open a session, or send to one.");
 export type TaskAction = z.infer<typeof TaskActionSchema>;
 
+/** Why a run did not end well. A launch can also fail with the name of an error (`ops/errors.ts`). */
+export const TASK_RUN_REASONS = [
+  "hub_offline",
+  "hub_restarted",
+  "cancelled",
+  "interrupted",
+  "host_unreachable",
+  "device_removed",
+  "node_outdated",
+  "workspace_gone",
+  "service_removed",
+  "agent_unavailable",
+  "launch_failed",
+  "session_closed",
+  "session_error",
+  "command_failed",
+] as const;
+
 export const TaskRunSchema = z
   .object({
     id: Id,
     task: Id,
     planned_at: TimestampSchema,
     trigger: openEnum(["schedule", "manual"], "What started the run."),
-    state: openEnum(["running", "ok", "failed", "skipped"], "Where the run is."),
-    reason: z.string().optional().describe("Why it failed or was skipped (`previous_running`, `host_unreachable`, `hub_offline`, …)."),
-    session: Id.optional(),
+    state: openEnum(
+      ["queued", "running", "ok", "failed", "stopped", "skipped"],
+      "Where the run is: `queued` until an earlier one has finished, `stopped` when the user interrupted it, `skipped` when it never started.",
+    ),
+    reason: z
+      .string()
+      .optional()
+      .describe(`Why it failed, stopped or was skipped: ${TASK_RUN_REASONS.map((reason) => `\`${reason}\``).join(", ")}, or the name of the error the launch met.`),
+    session: Id.optional().describe("The session it opened or wrote to."),
+    summary: z.string().optional().describe("The first sentence of the agent's answer, a command's last line, or what went wrong."),
+    exit_code: z.int().optional().describe("What a terminal command exited with."),
     started_at: TimestampSchema.optional(),
     finished_at: TimestampSchema.optional(),
   })
   .describe("One run of a task.");
 export type TaskRun = z.infer<typeof TaskRunSchema>;
 
+/** How many runs of a task may go on at once; the rest wait their turn. */
+export const MaxRunning = z
+  .int()
+  .min(1)
+  .max(TASK_RUNNING_MAX)
+  .describe("Runs that may go on at the same time. With 1, a run waits for the previous one. Runs over the limit are queued, never dropped.");
+
 export const CoveTaskSchema = z
   .object({
     id: Id,
     name: z.string(),
-    rule: RuleSchema,
-    timezone: z.string().describe("IANA time zone."),
+    triggers: z.array(TaskTriggerSchema),
     paused: z.boolean(),
     paused_reason: openEnum(["user", "once_done", "restored"], "Why it is paused.").optional(),
     action: TaskActionSchema,
+    max_running: MaxRunning,
     created_at: TimestampSchema,
     updated_at: TimestampSchema,
     created_by: CoveActorSchema,
     updated_by: CoveActorSchema,
     next_at: TimestampSchema.optional(),
-    last_run: TaskRunSchema.optional(),
-    unseen_failure: z.boolean().describe("The latest failure was not looked at yet."),
+    last_run: TaskRunSchema.optional().describe("The latest run that started."),
+    recent_runs: z.array(TaskRunSchema).describe("The latest runs, newest first, without the queued ones."),
+    queued: z.int().nonnegative().describe("Runs waiting for an earlier one to finish."),
+    unseen_failure: z.boolean().describe("The latest run that ended failed, and nobody looked at it yet."),
     version: z.int().min(1),
   })
   .describe("A scheduled task (`Task` in the docs).");

@@ -10,6 +10,7 @@ import { readDomain, saveDomain } from "../settings/preferences";
 import { setThisDevices, useSettings } from "../settings/store";
 import { conversationsOf, currentDomain, mostUrgent, onlyDomain, type Snapshot } from "../shared";
 import { type Drawer, useStore } from "../store";
+import { useTasks } from "../tasks/store";
 import { applyHostChanged, refreshDomainHosts } from "./hosts";
 import type { HubData, HubDataRuntime } from "./hub";
 import { loadArchiveForHub, runHubSearch, useListsState } from "./lists-state";
@@ -19,6 +20,7 @@ import { useOpsState } from "./ops-state";
 import { usePeers } from "./peers";
 import { applyCloseReconcile, nextDetail, nextDrawer, nextRemovals, reconcileClosings, withoutDomain } from "./retain";
 import { loadNotifyPrefsOnHub } from "./settings-web";
+import { heldDomains, tasksOf } from "./tasks";
 import { watchRounds } from "./update-rounds";
 import { localDevices, settingsOf, snapshotOf, unscoped } from "./view";
 
@@ -102,6 +104,16 @@ function show(hub: HubData, timeZone: string, seen: Set<string>): void {
   tryOpenPending();
   setThisDevices(localDevices(hub));
   useSettings.setState((s) => ({ data: settingsOf(hub, s.data, APP_VERSION) }));
+  showTasks(hub);
+}
+
+const same = <T>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Only what changed: every session's news comes through here too. */
+function showTasks(hub: HubData): void {
+  const tasks = tasksOf(hub);
+  const held = heldDomains(hub);
+  useTasks.setState((s) => (same(s.tasks, tasks) && same(s.held, held) ? s : { tasks: same(s.tasks, tasks) ? s.tasks : tasks, held }));
 }
 
 /** A different role on the same device opens a new card. Navigating inside the drawer does not. */

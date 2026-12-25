@@ -93,6 +93,7 @@
     "version_changed": 3,
     "invalid_rule": 2,
     "once_done": 3,
+    "run_started": 3,
     "device_not_usable": 4,
     "attachment_too_large": 3,
     "offset_mismatch": 3,

@@ -48,6 +48,29 @@
         "value",
         "version"
       ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "const": "automations"
+        },
+        "value": {
+          "$ref": "AutomationsSettings.json"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "The object's version as last read; a different one gets `conflict`."
+        }
+      },
+      "required": [
+        "key",
+        "value",
+        "version"
+      ]
     }
   ]
 }

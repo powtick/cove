@@ -118,10 +118,6 @@ async def tracks(browser, base):
             corner(await geometry(p.get_by_role("radio", name="终端"), "[role=radiogroup]"), "right", "bottom")
         finally:
             await p.mouse.up()
-    async with scene(browser, base, "module=tasks&theme=light") as p:
-        await p.get_by_role("button", name="新建定时任务").first.click()
-        await still(p)
-        await track(p.locator('[role=radio][aria-checked=true]').first, "[role=radiogroup]")
     async with scene(browser, base, "module=settings") as p:
         await p.evaluate(f"{ST}.openSettings('notifications')")
         await still(p)
@@ -275,7 +271,7 @@ async def lights_ground(browser, base):
             await p.get_by_role("button", name="收起侧栏").click()
             await still(p)
             rail = p.get_by_role("navigation", name="模块")
-            for module in ("定时任务", "设置", "设备", "会话"):
+            for module in ("自动化", "设置", "设备", "会话"):
                 await rail.get_by_role("button", name=module).first.click()
                 await still(p)
                 folded = await p.evaluate(GROUND)

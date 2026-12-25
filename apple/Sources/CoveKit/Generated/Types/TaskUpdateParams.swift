@@ -41,45 +41,52 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
 
     public struct Changes: Codable, Hashable, Sendable {
         public var name: String?
-        public var rule: Rule?
-        /// IANA time zone.
-        public var timezone: String?
+        public var triggers: TaskTriggers?
         public var action: TaskAction?
+        /// Runs that may go on at the same time. With 1, a run waits for the previous one. Runs
+        /// over the limit are queued, never dropped.
+        public var maxRunning: Int?
 
-        public init(name: String? = nil, rule: Rule? = nil, timezone: String? = nil, action: TaskAction? = nil) {
+        public init(
+            name: String? = nil,
+            triggers: TaskTriggers? = nil,
+            action: TaskAction? = nil,
+            maxRunning: Int? = nil
+        ) {
             self.name = name
-            self.rule = rule
-            self.timezone = timezone
+            self.triggers = triggers
             self.action = action
+            self.maxRunning = maxRunning
         }
 
         private enum CodingKeys: String, CodingKey {
             case name
-            case rule
-            case timezone
+            case triggers
             case action
+            case maxRunning = "max_running"
         }
 
         public init(from decoder: any Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.name = try c.decodeIfPresent(String.self, forKey: .name)
-            self.rule = try c.decodeIfPresent(Rule.self, forKey: .rule)
-            self.timezone = try c.decodeIfPresent(String.self, forKey: .timezone)
+            self.triggers = try c.decodeIfPresent(TaskTriggers.self, forKey: .triggers)
             self.action = try c.decodeIfPresent(TaskAction.self, forKey: .action)
+            self.maxRunning = try c.decodeIfPresent(Int.self, forKey: .maxRunning)
             if let v = self.name {
                 if v.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
             }
-            if let v = self.timezone {
-                if v.utf16.count < 1 { throw schemaViolation("timezone must have at least 1 characters", at: c.codingPath + [CodingKeys.timezone]) }
+            if let v = self.maxRunning {
+                if v < 1 { throw schemaViolation("max_running must be at least 1", at: c.codingPath + [CodingKeys.maxRunning]) }
+                if v > 10 { throw schemaViolation("max_running must be at most 10", at: c.codingPath + [CodingKeys.maxRunning]) }
             }
         }
 
         public func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encodeIfPresent(self.name, forKey: .name)
-            try c.encodeIfPresent(self.rule, forKey: .rule)
-            try c.encodeIfPresent(self.timezone, forKey: .timezone)
+            try c.encodeIfPresent(self.triggers, forKey: .triggers)
             try c.encodeIfPresent(self.action, forKey: .action)
+            try c.encodeIfPresent(self.maxRunning, forKey: .maxRunning)
         }
     }
 }

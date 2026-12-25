@@ -122,9 +122,10 @@ export class CliSocketServer {
       if (!attached.ok) return { id: req.id, ok: false, error: attached.error };
       params = attached.params;
     }
-    if (req.op === "session/create" && isJsonObject(params) && params.agent === undefined) {
+    const launched = req.op === "session/create" ? params : createdByTask(req.op, params);
+    if (isJsonObject(launched) && launched.agent === undefined) {
       if (agent === undefined) return { id: req.id, ok: false, error: { name: "invalid_params", retryable: false, message: "create requires --agent outside a recognized session" } };
-      params = { ...params, agent };
+      launched.agent = agent;
     }
     const result = await this.#control.requestCliCall({ identity: session === undefined ? { kind: "device" } : { kind: "session", session }, op: req.op, params });
     return { id: req.id, ok: true, result };
@@ -197,4 +198,12 @@ export class CliSocketServer {
   #send(conn: UnixLineConnection, response: CliSocketResponse): void {
     conn.sendLine(JSON.stringify(response));
   }
+}
+
+/** The session a scheduled task will open, as `cove task create` and `edit` describe it. */
+function createdByTask(op: string, params: JsonValue): JsonValue | undefined {
+  if (!isJsonObject(params)) return undefined;
+  const holder = op === "task/create" ? params : op === "task/update" ? params.changes : undefined;
+  const action = isJsonObject(holder) ? holder.action : undefined;
+  return isJsonObject(action) && action.kind === "create" ? action : undefined;
 }

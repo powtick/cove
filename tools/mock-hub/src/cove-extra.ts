@@ -1,28 +1,13 @@
 import { mockSelection } from "./providers.js";
 // Extended `_cove/*` operation handlers (M3, M4, M6): file panel, agent install/login, model services,
-// scheduled tasks, push/presence, audit & doctor.
+// push/presence, audit & doctor.
 
 import { createHash } from "node:crypto";
-import { type Cursor, type JsonValue, knownItemBody, type Session, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
-import {
-  agentFileCheck,
-  backgroundTask,
-  type CoveTask,
-  type Device,
-  isTaskGroupKind,
-  monitorText,
-  type OpName,
-  READ_TURNS_DEFAULT,
-  type Rule,
-  SHARED_CONSTANTS,
-  type TaskAction,
-  type TaskRun,
-  taskLines,
-} from "@cove/backend/ops";
+import { type Cursor, knownItemBody, type Session, utf8Decode, utf8Encode } from "@agent-bridge/protocol";
+import { agentFileCheck, backgroundTask, type Device, isTaskGroupKind, monitorText, type OpName, READ_TURNS_DEFAULT, SHARED_CONSTANTS, taskLines } from "@cove/backend/ops";
 
 import type { CoveCallContext } from "./cove.js";
 import { isoAt, MockError, paginate, toJson } from "./protocol.js";
-import { computeNextRuns } from "./schedule.js";
 import { MOCK_ADDRESS } from "./seed.js";
 import {
   actorOf,
@@ -82,16 +67,6 @@ export function finishAgentSetup(state: MockState, listeners: HubListeners, rec:
   broadcastDevice(state, listeners, device);
 }
 
-function broadcastTask(state: MockState, listeners: HubListeners, payload: { upserts?: CoveTask[]; removes?: string[] }): void {
-  const change = state.topicLog.append(payload, "tasks");
-  listeners.onTopicChange("tasks", undefined, change);
-}
-
-/** Deterministic upcoming run timestamps from a rule in its IANA time zone (never reads real clock). */
-function previewRuns(state: MockState, rule: Rule, timezone: string, count: number): string[] {
-  return computeNextRuns(state.now(), rule, timezone, count);
-}
-
 /** The session a request names; every mock handler answers `not_found` for an unknown one. */
 function requireSession(state: MockState, sessionId: string): MockSessionRecord {
   const rec = state.sessions.get(sessionId);
@@ -99,7 +74,7 @@ function requireSession(state: MockState, sessionId: string): MockSessionRecord 
   return rec;
 }
 
-/** Dispatches M7/M2b/M3/M4/M6 `_cove/*` operations. Returns `{ handled: false }` if not owned here. */
+/** Dispatches M7/M2b/M3/M6 `_cove/*` operations. Returns `{ handled: false }` if not owned here. */
 export function dispatchExtendedOp(
   state: MockState,
   listeners: HubListeners,
@@ -555,181 +530,6 @@ export function dispatchExtendedOp(
         ...(online ? (device.node?.agent_files ?? []).map(agentFileCheck) : []),
       ];
       return { handled: true, result: { checks } };
-    }
-
-    case "task/get": {
-      const task = state.tasks.get(String(params.task));
-      if (!task) throw new MockError("not_found", "task not found");
-      return { handled: true, result: { task, next_runs: task.paused ? [] : previewRuns(state, task.rule, task.timezone, 3) } };
-    }
-
-    case "task/create": {
-      const rule = params.rule as Rule;
-      const timezone = String(params.timezone);
-      const nextRuns = previewRuns(state, rule, timezone, 1);
-      const action = params.action as TaskAction;
-      if (action.kind === "create") {
-        const dev = state.devices.get(action.device);
-        if (!dev) throw new MockError("device_not_usable", "cannot use target device");
-      } else {
-        const rec = state.sessions.get(action.session);
-        if (!rec) throw new MockError("not_found", "target session not found");
-      }
-      const now = nowIso(state);
-      const actor = actorOf(ctx);
-      const paused = params.paused === true;
-      const task: CoveTask = {
-        id: nextId(state, "0190a8t1"),
-        name: String(params.name),
-        rule,
-        timezone,
-        paused,
-        ...(paused ? { paused_reason: "user" } : {}),
-        action,
-        created_at: now,
-        updated_at: now,
-        created_by: actor,
-        updated_by: actor,
-        ...(paused || nextRuns[0] === undefined ? {} : { next_at: nextRuns[0] }),
-        unseen_failure: false,
-        version: 1,
-      };
-      state.tasks.set(task.id, task);
-      state.taskRuns.set(task.id, []);
-      broadcastTask(state, listeners, { upserts: [task] });
-      return { handled: true, result: { task } };
-    }
-
-    case "task/update": {
-      const task = state.tasks.get(String(params.task));
-      if (!task) throw new MockError("not_found", "task not found");
-      if (task.version !== Number(params.version)) throw new MockError("conflict", "task version mismatch", { current: task as unknown as JsonValue });
-      const changes = params.changes as Partial<{ name: string; rule: Rule; timezone: string; action: TaskAction }>;
-      const nextRule = changes.rule ?? task.rule;
-      const nextTz = changes.timezone ?? task.timezone;
-      const nextRuns = previewRuns(state, nextRule, nextTz, 1);
-      if (changes.action?.kind === "create") {
-        const dev = state.devices.get(changes.action.device);
-        if (!dev) throw new MockError("device_not_usable", "cannot use target device");
-      }
-      if (changes.name !== undefined) task.name = changes.name;
-      if (changes.rule !== undefined) task.rule = changes.rule;
-      if (changes.timezone !== undefined) task.timezone = changes.timezone;
-      if (changes.action !== undefined) task.action = changes.action;
-      if (!task.paused) {
-        if (nextRuns[0] !== undefined) task.next_at = nextRuns[0];
-        else delete task.next_at;
-      }
-      task.updated_at = nowIso(state);
-      task.updated_by = actorOf(ctx);
-      task.version += 1;
-      broadcastTask(state, listeners, { upserts: [task] });
-      return { handled: true, result: { task } };
-    }
-
-    case "task/delete": {
-      const task = state.tasks.get(String(params.task));
-      if (!task) throw new MockError("not_found", "task not found");
-      state.tasks.delete(task.id);
-      state.taskRuns.delete(task.id);
-      broadcastTask(state, listeners, { removes: [task.id] });
-      return { handled: true, result: {} };
-    }
-
-    case "task/duplicate": {
-      const src = state.tasks.get(String(params.task));
-      if (!src) throw new MockError("not_found", "task not found");
-      const now = nowIso(state);
-      const actor = actorOf(ctx);
-      const copy: CoveTask = {
-        ...src,
-        id: nextId(state, "0190a8t1"),
-        name: `${src.name} (copy)`,
-        paused: true,
-        paused_reason: "user",
-        created_at: now,
-        updated_at: now,
-        created_by: actor,
-        updated_by: actor,
-        unseen_failure: false,
-        version: 1,
-      };
-      delete copy.last_run;
-      delete copy.next_at;
-      state.tasks.set(copy.id, copy);
-      state.taskRuns.set(copy.id, []);
-      broadcastTask(state, listeners, { upserts: [copy] });
-      return { handled: true, result: { task: copy } };
-    }
-
-    case "task/pause": {
-      const task = state.tasks.get(String(params.task));
-      if (!task) throw new MockError("not_found", "task not found");
-      task.paused = true;
-      task.paused_reason = "user";
-      delete task.next_at;
-      task.updated_at = nowIso(state);
-      task.updated_by = actorOf(ctx);
-      task.version += 1;
-      broadcastTask(state, listeners, { upserts: [task] });
-      return { handled: true, result: { task } };
-    }
-
-    case "task/resume": {
-      const task = state.tasks.get(String(params.task));
-      if (!task) throw new MockError("not_found", "task not found");
-      if (task.paused_reason === "once_done") throw new MockError("once_done", "one-time task already ran");
-      task.paused = false;
-      delete task.paused_reason;
-      const next = previewRuns(state, task.rule, task.timezone, 1)[0];
-      if (next !== undefined) task.next_at = next;
-      else delete task.next_at;
-      task.updated_at = nowIso(state);
-      task.updated_by = actorOf(ctx);
-      task.version += 1;
-      broadcastTask(state, listeners, { upserts: [task] });
-      return { handled: true, result: { task } };
-    }
-
-    case "task/run": {
-      const task = state.tasks.get(String(params.task));
-      if (!task) throw new MockError("not_found", "task not found");
-      const runs = state.taskRuns.get(task.id) ?? [];
-      const now = nowIso(state);
-      const active = runs.some((r) => r.state === "running");
-      const run: TaskRun = active
-        ? { id: nextId(state, "0190a8r1"), task: task.id, planned_at: now, trigger: "manual", state: "skipped", reason: "previous_running" }
-        : { id: nextId(state, "0190a8r1"), task: task.id, planned_at: now, trigger: "manual", state: "ok", started_at: now, finished_at: now };
-      runs.unshift(run);
-      state.taskRuns.set(task.id, runs);
-      task.last_run = run;
-      const runChange = state.topicLog.append({ upserts: [run] }, "task_runs", task.id);
-      listeners.onTopicChange("task_runs", task.id, runChange);
-      broadcastTask(state, listeners, { upserts: [task] });
-      return { handled: true, result: { run } };
-    }
-
-    case "task/runs": {
-      const task = state.tasks.get(String(params.task));
-      if (!task) throw new MockError("not_found", "task not found");
-      const runs = state.taskRuns.get(task.id) ?? [];
-      return {
-        handled: true,
-        result: { ...paginate(runs, params.after as string | undefined, params.limit as number | undefined), cursor: state.topicLog.cursor("task_runs", task.id) },
-      };
-    }
-
-    case "task/preview": {
-      const count = (params.count as number | undefined) ?? 3;
-      return { handled: true, result: { next: previewRuns(state, params.rule as Rule, String(params.timezone), count) } };
-    }
-
-    case "task/mark_seen": {
-      const task = state.tasks.get(String(params.task));
-      if (!task) throw new MockError("not_found", "task not found");
-      task.unseen_failure = false;
-      broadcastTask(state, listeners, { upserts: [task] });
-      return { handled: true, result: { task } };
     }
 
     case "push/register": {

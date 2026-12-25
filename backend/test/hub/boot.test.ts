@@ -10,6 +10,7 @@ import { addressesOf, parseConfigFile, parseHostPort, resolveHubConfig } from ".
 import { ensureIdentity } from "../../src/hub/boot/identity.js";
 import { hubPaths } from "../../src/hub/boot/layout.js";
 import { type HubMachine, startHub } from "../../src/hub/boot/start.js";
+import { SCHEMA_RANGE } from "../../src/hub/db/migrations/load.js";
 import { runningBackup, startBackup } from "../../src/hub/db/repos/backups.js";
 import { insertSettings } from "../../src/hub/db/repos/settings.js";
 import { initialSettings } from "../../src/hub/domain/settings.js";
@@ -58,6 +59,9 @@ describe("start-up configuration", () => {
     expect(resolveHubConfig([{ modules: [] }, { database_url: URL, modules: ["push"] }])).toMatchObject({ config: { modules: [] } });
     expect(resolveHubConfig([{ database_url: URL, modules: ["im", "im"] }])).toMatchObject({ config: { modules: ["im"] } });
     expect(resolveHubConfig([{ database_url: URL, modules: ["unknown"] }])).toMatchObject({ ok: false });
+    // The name an installation made before the module was built still has.
+    expect(resolveHubConfig([{ database_url: URL, modules: ["push", "schedules"] }])).toMatchObject({ config: { modules: ["push", "automations"] } });
+    expect(parseConfigFile('{"modules":["schedules"]}')).toEqual({ ok: true, file: { modules: ["automations"] } });
   });
 
   test("a missing database or a bad address is an error, not a guess", () => {
@@ -154,7 +158,7 @@ describe("a whole start", () => {
     // The cleanups ran once already and wait for their next turn; no daily backup before the domain is set up.
     await hub.jobs.idle();
     const jobs = await harness.db.query("select kind, run_at > $1 as later from jobs order by kind", [new Date(NOW).toISOString()]);
-    expect(jobs.rows).toEqual(["cleanup_audit", "cleanup_notifications", "cleanup_requests", "cleanup_tokens", "cleanup_uploads"].map((kind) => ({ kind, later: true })));
+    expect(jobs.rows).toEqual(["cleanup_audit", "cleanup_notifications", "cleanup_requests", "cleanup_task_runs", "cleanup_tokens", "cleanup_uploads"].map((kind) => ({ kind, later: true })));
   });
 });
 
@@ -282,7 +286,7 @@ describe("schema migration at start-up", () => {
     await rejects(() => startHub(opts, machine(db, dumping)), /schema_failed/);
     expect((await db.query("select fingerprint from schema_state")).rows).toEqual([{ fingerprint: oldFingerprint }]);
     const newer = cleanup.use(await openSchemaDatabase());
-    await newer.db.query("insert into schema_migrations values (6, 'later', $1)", [new Date(NOW).toISOString()]);
+    await newer.db.query("insert into schema_migrations values ($2, 'later', $1)", [new Date(NOW).toISOString(), SCHEMA_RANGE.max + 1]);
     await rejects(() => startHub(opts, machine(newer.db, dumping)), /schema_too_new/);
     expect(await readdir(join(dir, "backups")).catch(() => [])).toEqual([]);
   });

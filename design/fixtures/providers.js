@@ -55,11 +55,6 @@ export function modelFields({ service, model, effort }) {
   return model ? { ...(service ? { service } : {}), model, ...(effort ? { effort } : {}) } : {};
 }
 
-/** @param {{agent:string, service?:string, model?:string, effort?:string}} action */
-export function taskModelLabel(action) {
-  return action.model ? [modelLabel(action.agent, action.service ?? null, action.model), action.effort].filter(Boolean).join(" ") : "";
-}
-
 /** Sample subscriptions supply display labels separately from their raw names. @param {string} agent @param {string|null} service @param {string} name */
 export function modelLabel(agent, service, name) {
   return service === null ? (modelsOf(agent).find((m) => m.name === name)?.label ?? name) : name;

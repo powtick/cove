@@ -6,7 +6,7 @@
   "description": "Modules enabled on this hub. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
   "examples": [
     "push",
-    "schedules",
+    "automations",
     "im",
     "backup"
   ]

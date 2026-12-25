@@ -17,6 +17,9 @@ export const BUILTIN_AGENTS = {
   shell: { displayName: "Shell", aliases: ["shell"] },
 } as const satisfies Record<string, Omit<AgentAliasEntry, "id">>;
 
+/** A plain terminal. A task that opens one has a command for its message. */
+export const TERMINAL_AGENT = "shell" satisfies keyof typeof BUILTIN_AGENTS;
+
 export const AGENT_ALIASES: readonly AgentAliasEntry[] = Object.entries(BUILTIN_AGENTS).map(([id, entry]) => ({ id, ...entry }));
 
 const PICKER_ORDER = new Map(AGENT_ALIASES.map((entry, index) => [entry.id, index]));

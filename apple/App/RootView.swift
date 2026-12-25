@@ -7,6 +7,16 @@ enum AppRoute: Hashable {
     case newSession
     case join
     case module(HomeModuleDestination)
+    case automation(ScopedTaskID)
+
+    /// The domain whose page it is.
+    var domainID: String? {
+        switch self {
+        case .session(let id): id.domainID
+        case .automation(let id): id.domainID
+        case .newSession, .join, .module: nil
+        }
+    }
 }
 
 /// Top-level adaptive container (`NavigationStack` on iPhone, `NavigationSplitView` on iPad).
@@ -24,7 +34,8 @@ struct RootView: View {
     @State private var pendingLaunchLink: String?
     @State private var showSettingsSheet = false
     @State private var settingsPath: [SettingsRoute] = []
-    @State private var splitDetailPath: [SettingsRoute] = []
+    /// What lies over a module in the split view: a settings page, or an automation.
+    @State private var splitDetailPath = NavigationPath()
     @State private var visibleDetails: Set<ScopedSessionID> = []
 
     private var selectedSessionID: ScopedSessionID? {
@@ -87,12 +98,13 @@ struct RootView: View {
                     }
             }
         }
-        .onChange(of: coordinator.appStore.domains.map(\.id)) { _, joined in
+        .onChange(of: coordinator.appStore.domains.map(\.id)) { before, joined in
             // A domain left takes its pages with it.
-            let gone = { (id: ScopedSessionID) in !joined.contains(id.domainID) }
-            if path.contains(where: { if case .session(let id) = $0 { gone(id) } else { false } }) { path = [] }
-            if case .session(let id) = splitRoute, gone(id) { splitRoute = nil }
-            if let revealed = revealSession, gone(revealed) { revealSession = nil }
+            let gone = { (id: String?) in id.map { !joined.contains($0) } ?? false }
+            if path.contains(where: { gone($0.domainID) }) { path = [] }
+            if gone(splitRoute?.domainID) { splitRoute = nil }
+            if splitRoute == .module(.tasks), before.contains(where: gone) { splitDetailPath = NavigationPath() }
+            if gone(revealSession?.domainID) { revealSession = nil }
         }
         .onChange(of: devicesDomains) { previous, current in
             Task {
@@ -176,6 +188,7 @@ struct RootView: View {
                                     AboutSettingsView(coordinator: coordinator)
                                 }
                             }
+                            .navigationDestination(for: ScopedTaskID.self) { automation($0) }
                     }
                 }
             } else {
@@ -204,7 +217,6 @@ struct RootView: View {
                     settingsPath = []
                     showSettingsSheet = true
                 } else {
-                    splitDetailPath = []
                     openRoute(.module(module))
                 }
             }
@@ -239,7 +251,9 @@ struct RootView: View {
                     isSelected: selectedSessionID == scopedID,
                     onOpenSession: { nextID in openRoute(.session(nextID)) },
                     onNewSessionHere: { openNewSession(from: .session(scopedID)) },
-                    onOpenTask: { _ in openRoute(.module(.tasks)) }
+                    onOpenTask: { task in
+                        openRoute(.automation(ScopedTaskID(domainID: scopedID.domainID, taskID: task)))
+                    }
                 )
                 .id(scopedID)
                 .onAppear { visibleDetails.insert(scopedID) }
@@ -290,9 +304,19 @@ struct RootView: View {
                     isSheet: false
                 )
             case .tasks:
-                TasksPlaceholderView(coordinator: coordinator)
+                AutomationsView(coordinator: coordinator) { openRoute(.automation($0)) }
             }
+
+        case .automation(let id):
+            automation(id)
         }
+    }
+
+    private func automation(_ id: ScopedTaskID) -> some View {
+        AutomationPage(
+            coordinator: coordinator, id: id,
+            onOpenSession: { session in openRoute(.session(session)) },
+            onOpen: { copy in openRoute(.automation(copy)) })
     }
 
     private func releaseWhenOffStack(_ id: ScopedSessionID) {
@@ -350,22 +374,24 @@ struct RootView: View {
         }
     }
 
-    private func openNotification(_ id: ScopedSessionID) {
+    private func openNotification(_ destination: NotificationDestination) {
         showSettingsSheet = false
         connectLink = nil
         coordinator.wantsPairing = false
-        if sizeClass == .regular {
-            splitRoute = .session(id)
-        } else {
-            path = [.session(id)]
+        path = []
+        switch destination {
+        case .session(let id):
+            openRoute(.session(id))
+            revealSession = id
+        case .automation(let id):
+            openRoute(.automation(id))
         }
-        revealSession = id
     }
 
     private func openAppUpdate() {
         if sizeClass == .regular {
             splitRoute = .module(.settings)
-            splitDetailPath = [.about]
+            splitDetailPath = NavigationPath([SettingsRoute.about])
         } else {
             settingsPath = [.about]
             showSettingsSheet = true
@@ -373,11 +399,17 @@ struct RootView: View {
     }
 
     private func openRoute(_ route: AppRoute) {
-        if sizeClass == .regular {
-            splitDetailPath = []
-            splitRoute = route
-        } else {
+        guard sizeClass == .regular else {
             path.append(route)
+            return
+        }
+        if case .automation(let id) = route {
+            // Its list stays under it.
+            splitRoute = .module(.tasks)
+            splitDetailPath = NavigationPath([id])
+        } else {
+            splitDetailPath = NavigationPath()
+            splitRoute = route
         }
     }
 }

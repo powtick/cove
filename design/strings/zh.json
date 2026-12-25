@@ -125,7 +125,13 @@
     "stopAllUnavailable": "无法全部停止：agent 不支持",
     "unknownSubagent": "无法发送：这个 Agent 已不在会话里",
     "invalidTarget": "无法发送：认不准是哪一个 Agent",
-    "agentNotIdle": "无法发送：这个 Agent 正在运行"
+    "agentNotIdle": "无法发送：这个 Agent 正在运行",
+    "conflict": "无法保存：它已在别处修改",
+    "invalidRule": "无法保存：这个时间不会到来",
+    "archived": "无法完成：会话已关闭",
+    "deviceNotUsable": "无法使用这台设备：它已被移除",
+    "onceDone": "无法恢复：时间已过",
+    "runStarted": "无法取消排队：它已开始运行"
   },
   "sendFailure": {
     "service": "没发出：没能切换模型服务",
@@ -249,7 +255,7 @@
     "tocMore": "还有 {n} 项",
     "tocLess": "收起",
     "closeReader": "关闭",
-    "fromTask": "定时任务「{name}」 · {time}",
+    "fromTask": "自动化「{name}」 · {time}",
     "steer": "现在插话",
     "sendNow": "立即发送",
     "offlineComposer": "{machine} 离线，恢复连接后可发送",
@@ -434,7 +440,7 @@
     "zoomOut": "缩小"
   },
   "nav": {
-    "tasks": "定时任务",
+    "tasks": "自动化",
     "settings": "设置",
     "expand": "展开侧栏",
     "collapse": "收起侧栏",
@@ -442,51 +448,56 @@
     "sessions": "会话",
     "openRail": "打开导航",
     "labelWith": "{name}，{state}",
-    "taskFailed": "有任务运行失败",
+    "taskFailed": "有自动化运行失败",
     "modules": "模块",
     "devices": "设备"
   },
   "tasks": {
-    "title": "定时任务",
-    "new": "新建定时任务",
+    "title": "自动化",
+    "new": "新建自动化",
+    "add": "新建",
     "edit": "编辑",
+    "editTitle": "编辑自动化",
     "runNow": "立即运行",
     "pause": "暂停",
-    "resume": "继续",
+    "resume": "恢复",
     "duplicate": "复制",
     "delete": "删除",
-    "deleteAsk": "删除定时任务「{name}」？",
-    "deleteRunsToo": "{n} 条运行记录会一起删除",
+    "deleteAsk": "删除自动化「{name}」？",
+    "deleteRunsToo": "运行记录会一起删除",
     "deleteNoUndo": "删除后无法恢复",
-    "copyName": "{name} 副本",
+    "pauseAll": "全部暂停",
+    "pauseAllAsk": "暂停全部自动化？",
+    "pauseAllOf": "暂停「{domain}」的全部自动化？",
+    "pauseAllCost": "到时间不再运行，正在运行的会继续完成",
+    "allPaused": "全部已暂停",
     "paused": "已暂停",
     "next": "下次 {when}",
-    "noNext": "不再运行",
     "upcoming": "接下来",
-    "when": "时间",
-    "what": "操作",
+    "trigger": "触发",
+    "what": "执行",
     "runs": "运行记录",
     "noRuns": "尚未运行",
-    "created": "创建",
-    "changed": "修改",
-    "byYou": "你 · {device}",
-    "byAgent": "「{session}」里的 agent",
-    "byExtension": "扩展 {name}",
-    "newSession": "新建会话",
-    "sendTo": "发送到已有会话",
-    "session": "会话",
-    "message": "消息",
-    "firstMessage": "第一条消息",
-    "attachments": "附件",
-    "folderMissing": "定时任务的目录不可用",
-    "worktreeNew": "每次新建 worktree",
-    "inWorktree": "{repo} · 新 worktree",
+    "lastRuns": "最近 {n} 次运行",
+    "lastRunsFailed": "最近 {n} 次运行，{k} 次失败",
+    "queued": "排队 {n}",
+    "cancelRun": "取消排队",
+    "manual": "手动",
+    "everyNew": "每次新会话",
+    "toExisting": "发到已有会话",
+    "sendTo": "发到「{session}」",
+    "own": "独立 worktree",
+    "sessionGone": "原来的会话已关闭，重新选择",
+    "folderGone": "目录已不在",
+    "busy": "上一次运行未结束时",
+    "atOnce": "并发 {n} 个",
     "name": "名称",
+    "untitled": "未命名",
     "repeat": "重复",
     "at": "时刻",
     "days": "星期",
     "every": "间隔",
-    "date": "日期",
+    "day_of": "日期",
     "cron": "cron 表达式",
     "tz": "时区",
     "save": "保存",
@@ -495,7 +506,9 @@
     "discardOk": "放弃",
     "discardAsk": "放弃修改？",
     "discardLost": "没保存的修改会丢掉",
-    "fromTask": "定时任务「{name}」",
+    "fromTask": "自动化「{name}」",
+    "blank": "从空白新建",
+    "examples": "示例",
     "kinds": {
       "daily": "每天",
       "weekdays": "工作日",
@@ -504,28 +517,64 @@
       "once": "一次",
       "cron": "cron"
     },
-    "unit": {
-      "minute": "{n} 分钟",
-      "hour": "{n} 小时",
-      "hour1": "1 小时"
-    },
     "result": {
-      "running": "进行中",
+      "queued": "排队中",
+      "running": "正在运行",
+      "waiting": "待处理",
       "ok": "成功",
-      "failed": "失败：{reason}",
-      "skipped": "跳过"
+      "stopped": "已停止",
+      "skipped": "已跳过",
+      "skippedWhy": "已跳过 · {reason}",
+      "exit": "退出码 {n}",
+      "exitNote": "退出码 {n} · {note}"
+    },
+    "reason": {
+      "hub_offline": "中枢离线",
+      "hub_restarted": "中枢重启时中断",
+      "cancelled": "已取消",
+      "interrupted": "已中断",
+      "host_unreachable": "设备离线",
+      "device_removed": "设备已移除",
+      "node_outdated": "设备上的 Cove 需要升级",
+      "workspace_gone": "目录已不在",
+      "service_removed": "模型服务已删除",
+      "agent_unavailable": "agent 不可用",
+      "launch_failed": "没能启动",
+      "session_closed": "会话已关闭",
+      "session_error": "会话出错",
+      "command_failed": "命令失败"
+    },
+    "date": "{month}月{day}日 周{weekday}",
+    "when": "{date} {time}",
+    "near": {
+      "yesterday": "昨天 {time}",
+      "today": "今天 {time}",
+      "tomorrow": "明天 {time}",
+      "weekday": "周{weekday} {time}"
     },
     "rule": {
-      "daily": "每天 {time}（{tz}）",
-      "weekdays": "每个工作日 {time}（{tz}）",
-      "weekly": "每周{days} {time}（{tz}）",
+      "daily": "每天 {time}",
+      "weekdays": "每个工作日 {time}",
+      "weekly": "每周{days} {time}",
       "everyMinutes": "每 {n} 分钟",
       "everyHours": "每 {n} 小时",
       "everyHour": "每小时",
       "everyMinute": "每分钟",
-      "once": "{when}（{tz}）运行一次",
-      "cron": "cron {expr}（{tz}）",
+      "once": "{when} 运行一次",
+      "cron": "cron {expr}",
+      "zoned": "{rule}（{tz}）",
       "invalid": "时间格式无效"
+    },
+    "short": {
+      "daily": "每天 {time}",
+      "weekdays": "工作日 {time}",
+      "weekly": "周{days} {time}",
+      "everyMinutes": "每 {n} 分钟",
+      "everyHours": "每 {n} 小时",
+      "everyHour": "每小时",
+      "everyMinute": "每分钟",
+      "once": "{month}/{day} {time}",
+      "cron": "cron"
     },
     "day": {
       "0": "日",
@@ -536,6 +585,46 @@
       "5": "五",
       "6": "六",
       "sep": "、"
+    },
+    "month": {
+      "1": "1",
+      "2": "2",
+      "3": "3",
+      "4": "4",
+      "5": "5",
+      "6": "6",
+      "7": "7",
+      "8": "8",
+      "9": "9",
+      "10": "10",
+      "11": "11",
+      "12": "12"
+    },
+    "sample": {
+      "morning": {
+        "name": "早间整理",
+        "prompt": "看昨天合并的改动和没做完的分支，列出今天先做的三件事。"
+      },
+      "deps": {
+        "name": "依赖巡检",
+        "prompt": "把依赖升到最新小版本，测试通过就提交，大版本列出来问我。"
+      },
+      "tests": {
+        "name": "夜间测试",
+        "prompt": "跑全部测试。失败的查明原因，能修就修，不能修写清楚。"
+      },
+      "changelog": {
+        "name": "变更日志草稿",
+        "prompt": "把这周合并的 PR 写成变更日志，写给用户看，有破坏性改动的放最前面。"
+      },
+      "links": {
+        "name": "文档链接检查",
+        "prompt": "检查文档里的链接和示例代码，坏的修好，修不了的列出来。"
+      },
+      "worktrees": {
+        "name": "清理 worktree",
+        "prompt": "找出一周没动、已经合并的 worktree，我同意了再删。"
+      }
     }
   },
   "settings": {
@@ -906,7 +995,8 @@
     "asFile": "按文件发送",
     "asImage": "按图片发送",
     "retryUpload": "重试上传 {name}",
-    "uploading": "正在上传"
+    "uploading": "正在上传",
+    "attachments": "附件"
   },
   "form": {
     "number": "需填写数字",

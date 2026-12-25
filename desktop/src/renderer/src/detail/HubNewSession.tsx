@@ -1,21 +1,18 @@
 import { type CoveWorkspace, type Worktree, worktreeNameFor } from "@cove/backend/ops";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useStore as useZustand } from "zustand";
 import { agentIdOf } from "../../../shared/agents";
 import { runDetached } from "../../../shared/detached";
 import { recordWriteFailure } from "../data/actions";
 import { uploadAttachmentsOnHub } from "../data/attachments-web";
-import { configPills, type LaunchPicks, launchConfig, pick, picksAt } from "../data/config-pills";
+import { type LaunchPicks, pick, picksAt } from "../data/config-pills";
 import { branchesOp, type CreatePlace, firstInputOf, hubFolders, placeFor, workspaceFor } from "../data/create-ops";
 import { createSessionOnHub } from "../data/create-web";
-import { refreshDomainHosts, useHostsState } from "../data/hosts";
 import type { HubDataRuntime } from "../data/hub";
 import { NO_LAUNCH } from "../data/launch";
-import { launchSelection } from "../data/model-menu";
 import { useOpsState } from "../data/ops-state";
 import { type Outgoing, outgoingTurn, rememberFirst } from "../data/outbox";
 import { branchName, unscoped } from "../data/view";
-import { useLastModel } from "../settings/last-model";
 import { type Agent, hasChat, hasModel, type Project } from "../shared";
 import type { NewFrom } from "../state";
 import { ModelPicker } from "./Choices";
@@ -24,7 +21,7 @@ import { NewSessionBody, useNewSession } from "./NewSessionBody";
 import { madeWith } from "./new-session";
 import { OpsBanner } from "./OpsBanner";
 import { Pills } from "./SessionPills";
-import { useModelMenu } from "./use-model-menu";
+import { useLaunch } from "./use-launch";
 
 /*
  * The new-session page on a hub (components §11): the same page as the samples', over the hub's devices and projects
@@ -43,7 +40,7 @@ export function HubNewSession({ runtime, from, domain }: { runtime: HubDataRunti
   const workspaces = Object.values(useZustand(runtime.store, (s) => s.domains[hubId]?.data.workspaces) ?? NO_WORKSPACES);
   const devicePlatform = useZustand(runtime.store, (s) => s.domains[hubId]?.data.devices[device]?.platform);
   const place = placeFor(workspaces, device, target, devicePlatform);
-  const launch = useLaunch(runtime, hubId, target.machine, agent);
+  const launch = usePageLaunch(runtime, target.machine, agent);
   const waiting = hasModel(agent) && !launch.online;
   const folders = useMemo(() => hubFolders(runtime, hubId, device), [runtime, hubId, device]);
   const branches = useBranches(runtime, hubId, device, workspaces);
@@ -128,31 +125,14 @@ export function HubNewSession({ runtime, from, domain }: { runtime: HubDataRunti
   );
 }
 
-/** Bind device-specific permissions and the agent preference to the current device's menu. */
-function useLaunch(runtime: HubDataRuntime, hubId: string, machine: string, agent: Agent) {
-  const listed = useHostsState((s) => hubId in s.byHub);
-  useEffect(() => {
-    if (hubId && !listed) runDetached("hosts.list", refreshDomainHosts(runtime, hubId));
-  }, [runtime, hubId, listed]);
-  const id = agentIdOf(agent);
-  const menu = useModelMenu(runtime, machine, hasModel(agent) ? id : undefined);
-  const { config: launch } = menu;
-  const key = `${machine}\n${id}`;
+/** The page's launch settings: permission picks belong to one device and agent, the model picked is this agent's from then on. */
+function usePageLaunch(runtime: HubDataRuntime, machine: string, agent: Agent) {
+  const key = `${machine}\n${agentIdOf(agent)}`;
   const [picked, setPicked] = useState<LaunchPicks>({ key, values: {} });
   const at = picksAt(picked, key);
   if (at !== picked) setPicked(at);
-  const { config, values } = launchConfig(launch, at.values);
-  const pills = configPills(config, launch);
-  const groups = menu.groupsFor(pills.model);
-  const selection = launchSelection(useLastModel(id), values, groups, !!menu.retry);
-  return {
-    ...menu,
-    groups,
-    ...selection,
-    pills,
-    choose: menu.remember,
-    select: (option: string, value: string) => setPicked((p) => pick(picksAt(p, key), option, value)),
-  };
+  const launch = useLaunch(runtime, machine, agent, at);
+  return { ...launch, choose: launch.remember, select: (option: string, value: string) => setPicked((p) => pick(picksAt(p, key), option, value)) };
 }
 
 /** A git project's branches for the new-worktree form: its checkouts' until `repo/branches` has listed them all. */

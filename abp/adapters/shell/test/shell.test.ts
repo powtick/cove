@@ -12,6 +12,11 @@ test("the shell has the terminal plane and bridge metadata, whatever its version
   expect(spec.ok && [spec.value.program, spec.value.args]).toEqual(["/bin/sh", ["-l"]]);
 });
 
+test("a command launch setting runs once in the login shell", () => {
+  const spec = shell.forms.terminal.launch!({ abp_session: "s", mode: "new", config: { shell: "/bin/zsh", command: "bun test; echo $?" } });
+  expect(spec.ok && [spec.value.program, spec.value.args]).toEqual(["/bin/zsh", ["-l", "-c", "bun test; echo $?"]]);
+});
+
 test("the shell to start comes from the launch request: its setting, else SHELL in its environment, else /bin/sh; never the literal $SHELL", () => {
   const program = (request: Partial<Parameters<NonNullable<typeof shell.forms.terminal.launch>>[0]>) => {
     const spec = shell.forms.terminal.launch!({ abp_session: "s", mode: "new", ...request });

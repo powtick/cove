@@ -6,6 +6,7 @@ import * as z from "zod";
 import { ResourcesSchema } from "../shared/schemas/device.js";
 import { CoveWorkspaceSchema } from "../shared/schemas/workspace.js";
 import { type Milestone, TOPIC_NAMES, type Topic } from "./define.js";
+import type { HubModule } from "./modules.js";
 import { CoveSessionSchema, CoveTaskSchema, DeviceSchema, DomainSchema, Id, ProviderSchema, TaskRunSchema } from "./types/index.js";
 
 export interface TopicSpec {
@@ -17,6 +18,8 @@ export interface TopicSpec {
   readonly item?: z.ZodType;
   /** What `value` carries. */
   readonly value?: z.ZodType;
+  /** The hub module it belongs to. A hub with that module off refuses the subscription, so clients leave it out. */
+  readonly module?: HubModule;
   readonly milestone: Milestone;
 }
 
@@ -27,9 +30,21 @@ export const TOPICS = {
   domain: { keyed: false, initial: "domain/get", value: DomainSchema, milestone: "M1" },
   worktrees: { keyed: false, initial: "worktree/list", item: CoveWorkspaceSchema, milestone: "M1" },
   services: { keyed: false, initial: "provider/list", item: ProviderSchema, milestone: "M6" },
-  tasks: { keyed: false, initial: "task/list", item: CoveTaskSchema, milestone: "M4" },
-  task_runs: { keyed: true, initial: "task/runs", item: TaskRunSchema, milestone: "M4" },
+  tasks: { keyed: false, initial: "task/list", item: CoveTaskSchema, module: "automations", milestone: "M4" },
+  task_runs: { keyed: true, initial: "task/runs", item: TaskRunSchema, module: "automations", milestone: "M4" },
 } as const satisfies Record<Topic, TopicSpec>;
+
+/** The module `topic` belongs to; `undefined` for the core topics every hub has. */
+export function topicModule(topic: Topic): HubModule | undefined {
+  const spec: TopicSpec = TOPICS[topic];
+  return spec.module;
+}
+
+/** Whether a hub with these modules on (`_cove/hello.modules`) has the topic. */
+export function hasTopic(modules: readonly string[], topic: Topic): boolean {
+  const module = topicModule(topic);
+  return module === undefined || modules.includes(module);
+}
 
 const TopicSchema = z.enum(TOPIC_NAMES);
 const Key = z.string().min(1).describe("The task of a keyed topic.");

@@ -18,7 +18,7 @@ import { validatedAbpCall, validatedCall, validatedOpCall } from "./validate.js"
 const WAIT_PLAN: CliWaitPlan = { timeoutSeconds: CLI_WAIT_DEFAULT_TIMEOUT_S };
 
 /** Where `cove create` starts: the directory, a worktree of its repository by name, or a new worktree there. */
-function buildCreatePlace(
+export function buildCreatePlace(
   values: Readonly<Record<string, string>>,
   fresh: boolean,
   resolveCwd: ParseCliOptions["resolveCwd"],
@@ -35,7 +35,7 @@ function buildCreatePlace(
   return { ok: true, place: { ...here, new_worktree: made } };
 }
 
-function buildLaunchConfig(values: Readonly<Record<string, string>>): Record<string, string> | undefined {
+export function buildLaunchConfig(values: Readonly<Record<string, string>>): Record<string, string> | undefined {
   const cfg: Record<string, string> = {};
   if (values["--mode"] !== undefined) cfg.mode = values["--mode"];
   if (values["--effort"] !== undefined) cfg.effort = values["--effort"];

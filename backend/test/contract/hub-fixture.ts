@@ -12,11 +12,14 @@ import { startBackup } from "../../src/hub/db/repos/backups.js";
 import { insertClient } from "../../src/hub/db/repos/clients.js";
 import { insertCredential } from "../../src/hub/db/repos/credentials.js";
 import { insertDevice } from "../../src/hub/db/repos/devices.js";
+import { insertJob } from "../../src/hub/db/repos/jobs.js";
 import { insertNode } from "../../src/hub/db/repos/nodes.js";
 import { insertRetainedProfile } from "../../src/hub/db/repos/profile.js";
 import { claimRequest, settleRequest } from "../../src/hub/db/repos/requests.js";
 import { finishSwitch } from "../../src/hub/db/repos/session-services.js";
 import { insertSettings } from "../../src/hub/db/repos/settings.js";
+import { endRun, insertRun } from "../../src/hub/db/repos/task-runs.js";
+import { insertTask } from "../../src/hub/db/repos/tasks.js";
 import { replaceWorkspaces } from "../../src/hub/db/repos/workspaces.js";
 import { initialSettings } from "../../src/hub/domain/settings.js";
 import { paramsHash } from "../../src/hub/gateway/requests.js";
@@ -27,7 +30,26 @@ import type { SecretBox } from "../../src/platform/crypto.js";
 import type { SqlDatabase } from "../../src/platform/db.js";
 import { REQUEST_KEEP_MS } from "../../src/shared/constants.js";
 import { work, workItems } from "./background-fixture.js";
-import { type Actor, agent, backup, branch, deviceName, domainName, ids, installableAgent, manualOnlyAgent, modelAgent, modelFields, now, path, type Seed, switchReceipts } from "./fixtures.js";
+import {
+  type Actor,
+  agent,
+  backup,
+  branch,
+  deviceName,
+  domainName,
+  ids,
+  installableAgent,
+  later,
+  manualOnlyAgent,
+  modelAgent,
+  modelFields,
+  now,
+  path,
+  type Seed,
+  switchReceipts,
+  taskAction,
+  trigger,
+} from "./fixtures.js";
 import { workspace } from "./topic-fixtures.js";
 
 export const HUB_VERSION = "9.0.0";
@@ -175,11 +197,31 @@ async function seedRequests(db: SqlDatabase, at: Date): Promise<void> {
   await settleRequest(db, scope, ids.completedRequest, { ok: true, result }, at);
 }
 
+/** One task on its schedule with a finished run, and one the user paused with a run in its queue. */
+async function seedTasks(db: SqlDatabase, at: Date): Promise<void> {
+  const by = { kind: "device" as const, device: ids.personalDevice, client: ids.ownerClient };
+  const definition = { triggers: [trigger], action: { ...taskAction, attachments: [] }, max_running: 1, by };
+  const due = new Date(later);
+  await insertTask(db, { ...definition, id: ids.task, name: "Existing fixture task", paused: false, next_at: due }, at);
+  await insertTask(db, { ...definition, id: ids.pausedTask, name: "Paused fixture task", paused: true, next_at: undefined }, at);
+  await insertJob(db, { id: `${ids.task}-due`, kind: "task_due", dedupe_key: ids.task, params: {}, run_at: due }, at);
+  await insertRun(db, { id: ids.taskRun, task: ids.task, planned_at: now, trigger: "schedule", state: "running" }, at);
+  await endRun(db, ids.taskRun, "running", { state: "ok" }, at);
+  await insertRun(db, { id: ids.queuedRun, task: ids.pausedTask, planned_at: now, trigger: "schedule", state: "queued" }, at);
+}
+
 /** What a variant changes: only the precondition it names. */
 export async function seedVariant(db: SqlDatabase, seed: Seed, at = new Date(now)): Promise<void> {
+  if (seed.kind === "pagination" && seed.op === "task/runs")
+    await insertRun(db, { id: ids.secondTaskRun, task: ids.task, planned_at: now, trigger: "manual", state: "skipped", reason: "cancelled" }, at);
   if (seed.kind !== "variant") return;
   if (seed.variant === "branch_gone") await db.query("update sessions set worktree_id = $1 where id = $2", [ids.missing, ids.archivedSession]);
   if (seed.variant === "stale_device_version") await db.query("update devices set version = version + 1 where id = $1", [ids.personalDevice]);
+  if (seed.variant === "task_once_done") {
+    const once = [{ ...trigger, rule: { kind: "once", at: "2030-01-07T07:00" } }];
+    await db.query("update tasks set triggers = $2::text::jsonb, paused_reason = 'once_done' where id = $1", [ids.pausedTask, JSON.stringify(once)]);
+  }
+  if (seed.variant === "previous_run_active") await db.query("update task_runs set state = 'running', finished_at = null, session_id = $2 where id = $1", [ids.taskRun, ids.session]);
   if (seed.variant === "backup_running") await startBackup(db, { id: ids.missing, trigger: "manual", path: `${backup.path}/running` }, at);
 }
 
@@ -188,7 +230,10 @@ export async function seedHub(db: SqlDatabase, seed: Seed): Promise<void> {
   const at = new Date(now);
   await seedDomain(db, at);
   await seedDevices(db, at);
-  if (seed.kind !== "variant" || seed.variant !== "empty") await seedSessions(db, at);
+  if (seed.kind !== "variant" || seed.variant !== "empty") {
+    await seedSessions(db, at);
+    await seedTasks(db, at);
+  }
   await seedRequests(db, at);
   await seedVariant(db, seed, at);
 }

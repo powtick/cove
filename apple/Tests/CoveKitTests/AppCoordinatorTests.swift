@@ -66,6 +66,45 @@ struct AppCoordinatorTests {
         await coordinator.releaseDetailModel(for: id)
     }
 
+    /// An older hub, or one with the module off, refuses the whole subscription for one topic it does not have.
+    @Test(.timeLimit(.minutes(1)))
+    @MainActor
+    func aHubWithoutAModuleIsNotAskedForItsTopics() async throws {
+        var fixture = try MockHubFixture.loadDefault()
+        fixture.hello.modules = [.push]
+        let server = CoordinatorMockServer(fixture: fixture)
+        let coordinator = AppCoordinator(
+            credentialStore: InMemoryCredentialStore(), configStore: .inMemory(),
+            wsTransport: CoordinatorMockTransport(server: server))
+        try await coordinator.attachFixtureDomain(try fixture.makeDomainRecord(), token: "tok-1")
+        while !(await server.watchedTopics.contains("sessions")) {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        #expect(await !server.watchedTopics.contains("tasks"))
+        #expect(coordinator.appStore.hasModule(.push))
+        #expect(!coordinator.appStore.hasModule(.automations))
+        let domain = try #require(coordinator.appStore.domains.first)
+
+        /// The connection that follows the hub's restart, once its topics are settled.
+        func reconnected(with modules: [HubModule]) async throws -> Set<String> {
+            await server.restart(with: modules)
+            await coordinator.retryDomain(id: domain.id)
+            let last = modules.contains(.automations) ? "tasks" : "sessions"
+            while !(await server.watchedTopics.contains(last)) {
+                try Task.checkCancellation()
+                await Task.yield()
+            }
+            return Set(await server.watchedTopics)
+        }
+        // Switched on later, it is read and subscribed to without the app starting again.
+        #expect(try await reconnected(with: [.push, .automations]).contains("tasks"))
+        #expect(!domain.tasks.isEmpty)
+        // Switched off, its topic does not take the other subscriptions down with it.
+        #expect(try await !reconnected(with: [.push]).contains("tasks"))
+        #expect(try await reconnected(with: [.push, .automations]).contains("tasks"))
+    }
+
     @Test(.timeLimit(.minutes(1)))
     @MainActor
     func coordinatorBootstrapsTopicsHostsPaginationDrafts() async throws {

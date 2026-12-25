@@ -242,7 +242,7 @@ class Domain {
     // Only the window reads the hello: the main process keeps the domain's /notify while the hub has push on.
     this.#o.bridge.setPush(this.#hubId, hello.modules.includes("push"), PushTimingSchema.parse(hello.constants));
     this.#cache?.note([], true);
-    await this.#sync.ready();
+    await this.#sync.ready(hello.modules);
   }
 
   #refused(error: CoveError, waits: boolean): void {

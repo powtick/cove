@@ -10,7 +10,7 @@
         public var pushDomains: Set<String> {
             Set(
                 appStore.domains.compactMap {
-                    $0.isReachable && $0.hello?.modules.contains(.push) == true ? $0.id : nil
+                    $0.isReachable && $0.hasModule(.push) ? $0.id : nil
                 })
         }
 
@@ -43,7 +43,7 @@
         }
 
         /// Only the authenticated body may identify an agent. A tap never answers an interaction.
-        public func openNotification(_ payload: Data) async -> ScopedSessionID? {
+        public func openNotification(_ payload: Data) async -> NotificationDestination? {
             guard let message = try? JSONDecoder().decode(PushMessage.self, from: payload),
                 let client = client(for: message.domain),
                 let body = try? await domainStore.openPush(message), !Task.isCancelled,
@@ -51,13 +51,23 @@
             else { return nil }
             let id = ScopedSessionID(domainID: message.domain, sessionID: message.session)
             if appStore.selectedDomainID != message.domain { await selectDomain(message.domain) }
+            // A run that no turn told of: its automation, whether or not it has a session.
+            if let task = body.task, !Task.isCancelled {
+                return .automation(ScopedTaskID(domainID: message.domain, taskID: task.id))
+            }
             guard !Task.isCancelled, client === self.client(for: id.domainID), let session = detailModel(for: id)
             else { return nil }
             let receipt =
                 message.kind == .pending
                 ? TimelineReceipt.identifier(request: message.request, occurrence: message.occurrence) : nil
             session.openFromPush(rootAgent: body.background?.rootAgent, receiptID: receipt)
-            return id
+            return .session(id)
         }
+    }
+
+    /// Where a tapped notification leads.
+    public enum NotificationDestination: Equatable, Sendable {
+        case session(ScopedSessionID)
+        case automation(ScopedTaskID)
     }
 #endif

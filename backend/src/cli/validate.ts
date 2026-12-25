@@ -26,13 +26,14 @@ export function validatedAbpCall(method: string, rawParams: unknown, meta: CliGl
 }
 
 /** `ls` of a paged operation: `--limit`, `--after` and the operation's own value flags, named after its params. */
-export function parsePagedList(op: string, args: readonly string[], meta: CliGlobalMeta, extraValues: readonly string[] = []): CliAction {
+export function parsePagedList(op: string, args: readonly string[], meta: CliGlobalMeta, extraValues: readonly string[] = [], fixed: Readonly<Record<string, string>> = {}): CliAction {
   const f = parseFlags(args, { valueFlags: ["--limit", "--after", ...extraValues] });
   if (!f.ok) return errorAction(f.message);
   if (f.positionals.length > 0) return errorAction(`unexpected positional arguments: ${f.positionals.join(" ")}`);
   const limit = parsePositiveInt("--limit", f.values["--limit"]);
   if (!limit.ok) return errorAction(limit.message);
   const params: Record<string, unknown> = {
+    ...fixed,
     ...(limit.value === undefined ? {} : { limit: limit.value }),
     ...(f.values["--after"] === undefined ? {} : { after: f.values["--after"] }),
   };

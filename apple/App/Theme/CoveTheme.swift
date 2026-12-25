@@ -203,6 +203,8 @@ enum CoveTheme {
         static let cpuBarWidth: CGFloat = 3
         static let cpuBarHeight: CGFloat = 14
         static let cpuBarDetailHeight: CGFloat = 24
+        static let runBar: CGFloat = 4
+        static let runBarHeight: CGFloat = 16
         static let connectorHeight: CGFloat = 20
         static let jump: CGFloat = 36
         static let fade: CGFloat = 24

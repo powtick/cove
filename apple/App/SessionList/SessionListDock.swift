@@ -75,24 +75,34 @@ struct SessionListBottomDock: View {
 
                 Spacer()
 
-                Button(action: onNewSession) {
-                    HStack(spacing: CoveTheme.Space.s1) {
-                        Image(systemName: "square.and.pencil")
-                            .font(CoveTheme.Typography.subheadlineSemibold)
-                        Text("New Session")
-                            .font(CoveTheme.Typography.subheadlineSemibold)
-                    }
-                    .foregroundStyle(CoveTheme.Colors.onAccent)
-                    .padding(.horizontal, CoveTheme.Space.s2)
-                    .frame(minHeight: CoveTheme.Size.toolbar)
-                    .background(CoveTheme.Colors.accent, in: Capsule())
-                }
-                .buttonStyle(.covePill)
-                .accessibilityIdentifier("home-new-session")
+                FloatingCapsuleButton(title: "New Session", systemImage: "square.and.pencil", action: onNewSession)
+                    .accessibilityIdentifier("home-new-session")
             }
         }
         .padding(.horizontal, CoveTheme.Space.s2)
         .padding(.vertical, CoveTheme.Space.s1)
+    }
+}
+
+/// The one action of a page, floating at its bottom right: New Session at home, Run Now on an automation's page.
+struct FloatingCapsuleButton: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: CoveTheme.Space.s1) {
+                Image(systemName: systemImage)
+                Text(title)
+            }
+            .font(CoveTheme.Typography.subheadlineSemibold)
+            .foregroundStyle(CoveTheme.Colors.onAccent)
+            .padding(.horizontal, CoveTheme.Space.s2)
+            .frame(minHeight: CoveTheme.Size.toolbar)
+            .background(CoveTheme.Colors.accent, in: Capsule())
+        }
+        .buttonStyle(.covePill)
     }
 }
 

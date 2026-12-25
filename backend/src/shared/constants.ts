@@ -67,8 +67,21 @@ export const RECOVERY_SCRYPT = { n: 2 ** 17, r: 8, p: 1 } as const;
 /** The daily backup runs at this hour, the hub device's local time. */
 export const BACKUP_DAILY_LOCAL_HOUR = 3;
 
-/** Scheduled tasks keep this many of their latest runs. */
+/** Scheduled tasks keep this many of their latest finished runs. */
 export const TASK_RUNS_KEPT = 500;
+/** Most runs of one scheduled task at the same time. */
+export const TASK_RUNNING_MAX = 10;
+/** Runs a task carries itself, for the strip in the list. */
+export const TASK_RECENT_RUNS = 12;
+/** The hub's clock standing still for longer than this means its machine slept: what was due meanwhile was missed. */
+export const HUB_ASLEEP_AFTER_MS = MINUTE_MS;
+/** After the hub starts or wakes, a run waits this long for its device to connect again, asking this often. */
+export const TASK_DEVICE_GRACE_MS = 30 * SECOND_MS;
+export const TASK_DEVICE_RETRY_MS = 2 * SECOND_MS;
+/** A run whose launch gave no answer has failed when no session of it appeared by then. */
+export const TASK_LAUNCH_LOST_MS = 2 * MINUTE_MS;
+/** The answer of a run that ended well can still be written or completed for this long. */
+export const TASK_ANSWER_LATE_MS = 10 * MINUTE_MS;
 
 /** The schema check gives up on a table lock after this instead of blocking reads and writes. */
 export const SCHEMA_LOCK_TIMEOUT_MS = 5 * SECOND_MS;
@@ -117,8 +130,8 @@ export const AGENT_VERSION_TIMEOUT_MS = 10 * SECOND_MS;
 export const AGENT_VERSION_MAX_BYTES = MIB;
 /** How long a package manager may take to name its global directory. */
 export const AGENT_PREFIX_TIMEOUT_MS = 10 * SECOND_MS;
-/** What a device report keeps of a failed install or update: at most this many lines and characters from the end. */
-export const AGENT_SETUP_TAIL_LINES = 40;
+/** How many of its last lines are read from a finished terminal. */
+export const TERMINAL_TAIL_LINES = 40;
 export const AGENT_SETUP_TAIL_CHARS = 4000;
 
 /** Reserve pool capacity for session records and the outbox even if a user path never responds. */

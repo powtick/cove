@@ -49,6 +49,7 @@ export const ids = {
   model: id(49),
   secondModel: id(50),
   secondTaskRun: id(46),
+  queuedRun: id(53),
   auditEntry: id(47),
   secondAuditEntry: id(48),
   missing: id(99),
@@ -84,6 +85,7 @@ export const defaults = { pending: true, done: true, error: true, sound: true };
 export const backup = { ...SETTING_DEFAULTS.backup, path: "/fixture/home/backups" };
 export const connection = SETTING_DEFAULTS.connection;
 export const rule = { kind: "daily", time: "09:00" } as const;
+export const trigger = { kind: "schedule", rule, timezone: "UTC" } as const;
 export const taskAction = { kind: "send", session: ids.session, prompt: "fixture input", attachments: [] } as const;
 export const modelFields = { name: "fixture-model", context_window: 65536, efforts: [], default_effort: null, image_input: false };
 export const serviceKey = "fixture-secret-4827";

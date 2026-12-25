@@ -8,6 +8,7 @@ import { findInTerminal } from "./detail/TerminalFind";
 import { drawerBack } from "./devices/navigation";
 import { isEnlarged, restoreEnlarged } from "./files/enlarge";
 import { canCheckOrSave, panelOf, saveFile, togglePanel } from "./files/store";
+import { moduleOn } from "./nav/modules";
 import { canGoBack, forward, watchNavigation } from "./navigation";
 import { activeJump } from "./opening";
 import { currentPlatform } from "./platform";
@@ -15,7 +16,7 @@ import { attentionOf, hasChat } from "./shared";
 import { type Command, commandOf } from "./shortcuts";
 import { SEARCH_ID } from "./sidebar/SearchRow";
 import { TREE_ID } from "./sidebar/SessionTree";
-import { type Store, useStore } from "./store";
+import { hasSidebar, type Store, useStore } from "./store";
 
 const focusSoon = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
 
@@ -116,7 +117,7 @@ function save(s: Store): boolean {
 }
 
 /**
- * Back: the device module's drawer goes back a layer (the first closes it); back to the session a letter or a
+ * Back: the device module's drawer goes back a layer (the first closes it), an automation's page to the list; back to the session a letter or a
  * creation row was followed from (flows §10); in the narrow tier the session page gives way to the list, a
  * settings group to the groups. Modules have no back between them.
  */
@@ -150,9 +151,8 @@ const COMMANDS: Record<Command, (s: Store) => boolean> = {
   search,
   closeSession,
   interrupt,
-  // The device module has no sidebar to fold (modules §1).
   toggleSidebar: (s) => {
-    if (s.module === "devices") return false;
+    if (!hasSidebar(s.module)) return false;
     s.toggleSidebar();
     return true;
   },
@@ -161,6 +161,7 @@ const COMMANDS: Record<Command, (s: Store) => boolean> = {
     return true;
   },
   tasksModule: (s) => {
+    if (!moduleOn("automations")) return false;
     s.setModule("tasks");
     return true;
   },
@@ -195,7 +196,7 @@ function onEscape(): boolean {
     s.setRailOpen(false);
     return true;
   }
-  if (s.module === "settings" || s.module === "devices" || (s.tier === "narrow" && s.page === "detail")) return run("back");
+  if (s.module === "settings" || s.module === "devices" || s.module === "tasks" || (s.tier === "narrow" && s.page === "detail")) return run("back");
   return false;
 }
 

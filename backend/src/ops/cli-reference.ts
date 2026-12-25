@@ -80,6 +80,7 @@ export const OP_USAGE = {
   "task/pause": "To suspend future executions.",
   "task/resume": "To reactivate a paused schedule.",
   "task/run": "To trigger an execution immediately.",
+  "task/cancel_run": "To take a waiting execution out of the queue.",
   "task/runs": "To diagnose a missed or failed execution.",
   "task/preview": "When validating a schedule before saving.",
   "task/mark_seen": "After the owner inspects a task failure.",

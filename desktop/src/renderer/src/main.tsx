@@ -16,6 +16,7 @@ import { clearDomainPeers } from "./data/peers";
 import { focusedSession, usePresence } from "./data/presence";
 import { showLive } from "./data/screens";
 import { useNotifyPrefsState } from "./data/settings-web";
+import { scoped } from "./data/view";
 import { dropDrafts } from "./detail/drafts";
 import { useExtras } from "./detail/extras";
 import { dropReadingPlaces } from "./detail/reading";
@@ -25,7 +26,7 @@ import { navigation } from "./navigation";
 import { currentPlatform, inElectron } from "./platform";
 import { previewUpdate } from "./platform/browser";
 import { useStore } from "./store";
-import { useTasks } from "./tasks/store";
+import { openEditor, openTask, useTasks } from "./tasks/store";
 import { useNotice } from "./ui/SystemNotice";
 import { installSpinSync } from "./ui/spinSync";
 // Geist (Latin and figures) and Geist Mono ship with the app; Chinese falls back to the system's PingFang SC.
@@ -33,6 +34,7 @@ import "@fontsource-variable/geist";
 import "./styles/mono.css";
 import "@fontsource-variable/jetbrains-mono";
 import "./styles/app.css";
+import "./styles/tasks.css";
 
 // Hooks for design/checks (browser only): read the state, fire simulated hub events.
 if (!inElectron) {
@@ -48,7 +50,7 @@ if (!inElectron) {
         const session = useStore.getState().snap.sessions.find((x) => x.id === id);
         if (session) useExtras.getState().send(session, text, []);
       },
-      tasks: () => useTasks.getState(),
+      tasks: () => ({ ...useTasks.getState(), openTask, openEditor }),
       notify: (id: string) => useNotice.getState().show(id),
       // An interrupt pressed on a session (flows §4), and the sample hub's answer to it (events.md E5).
       interrupt: (id: string) => {
@@ -84,7 +86,7 @@ if (live) {
   followDetail();
   // A system notification clicked (components §13): its session opens, in its domain. Listened for before the
   // first render, because the click that opened the window is handed over as soon as the page has loaded.
-  currentPlatform().onOpenNotice(openNotice);
+  currentPlatform().onOpenNotice((target) => (target.task === undefined ? openNotice(target) : openTask(scoped(target.hub_id, target.task))));
   // Where the person is (data/presence.ts): the window's focus here, the computer's input from the main process.
   window.addEventListener("focus", () => usePresence.setState({ focused: true }));
   window.addEventListener("blur", () => usePresence.setState({ focused: false }));

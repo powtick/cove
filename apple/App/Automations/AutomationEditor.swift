@@ -1,0 +1,123 @@
+import CoveKit
+import SwiftUI
+
+/// The dialog every way in opens (`design/modules.md` §2): New, an example, a part of an automation's page.
+struct AutomationEditor: View {
+    @Bindable var model: AutomationEditorModel
+
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var promptFocused: Bool
+    @State private var showsEnvironment = false
+    @State private var picker: AttachmentPicker?
+    @State private var discarding = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(
+                        "Name", text: $model.name,
+                        // design-lint: allow H13 states.md §4: the name it gets when none is written.
+                        prompt: model.defaultName.isEmpty ? Text("Name") : Text(verbatim: model.defaultName)
+                    )
+                }
+                AutomationTriggerFields(model: model)
+                AutomationActionFields(
+                    model: model, promptFocused: $promptFocused, picker: $picker,
+                    chooseEnvironment: {
+                        promptFocused = false
+                        showsEnvironment = true
+                    })
+                if let failure = model.failure ?? model.box.failure {
+                    Section { FailureLine(failure: failure) }
+                        .listRowBackground(Color.clear)
+                }
+            }
+            .disabled(model.saving)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(model.original == nil ? "New Automation" : "Edit Automation")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        if model.hasChanges { discarding = true } else { dismiss() }
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel("Close")
+                    .disabled(model.saving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if model.saving {
+                        ProgressView()
+                    } else {
+                        Button(model.original == nil ? "Create" : "Save") {
+                            Task { if await model.save() { dismiss() } }
+                        }
+                        .disabled(!model.canSave)
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(model.hasChanges || model.saving)
+        .alert("Discard changes?", isPresented: $discarding) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Unsaved changes will be lost")
+        }
+        .sheet(isPresented: $showsEnvironment) {
+            EnvironmentSheet(model: model.box, offersNewWorktree: false) { showsEnvironment = false }
+        }
+        .modifier(
+            AttachmentPickers(
+                picker: $picker, onPhoto: { await model.box.addPhoto(data: $0) }, onFile: model.box.addFile(at:)))
+    }
+}
+
+/// What it does: whether each run opens a session of its own or writes to one that is there, then the new-session
+/// page's own target and box, saved instead of sent.
+private struct AutomationActionFields: View {
+    @Bindable var model: AutomationEditorModel
+    var promptFocused: FocusState<Bool>.Binding
+    @Binding var picker: AttachmentPicker?
+    let chooseEnvironment: () -> Void
+
+    private var writes: NewSessionBox.Writes {
+        model.sessionID != nil ? .message : model.isCommand ? .command : .launch
+    }
+
+    var body: some View {
+        let box = model.box
+        Section("Action") {
+            Picker("Session", selection: $model.sessionID) {
+                Text("A new session each time").tag(String?.none)
+                if let sessionID = model.sessionID, model.session == nil {
+                    Text("The session was closed. Pick another").tag(String?.some(sessionID))
+                }
+                Section("Send to a session") {
+                    ForEach(model.sessions, id: \.summary.id) { session in
+                        Text(verbatim: model.name(of: session)).tag(String?.some(session.summary.id))
+                    }
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(model.sessionID != nil && model.session == nil ? CoveTheme.Colors.err : CoveTheme.Colors.text2)
+            if model.sessionID == nil {
+                NewSessionTargetBar(
+                    model: box, locked: box.visibleComposerBlock != nil, onOpen: chooseEnvironment
+                )
+                .listRowInsets(.horizontal, CoveTheme.Space.s1)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + CoveTheme.Space.s1Half }
+                if model.canHaveWorktree { Toggle("Own worktree", isOn: $model.ownWorktree) }
+            }
+        }
+        Section {
+            NewSessionBox(model: box, promptFocused: promptFocused, picker: $picker, writes: writes)
+                .listRowInsets(EdgeInsets())
+        } footer: {
+            if model.sessionID == nil, let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }
+        }
+        .task(id: writes == .launch ? box.modelTarget : nil) { if writes == .launch { await box.loadModelMenu() } }
+    }
+}

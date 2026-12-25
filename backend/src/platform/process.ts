@@ -260,7 +260,8 @@ export function resolveLaunchProgram(
 ): { readonly program: string; readonly args: readonly string[] } {
   if (platform !== "win32") return { program, args };
   if (program === "/bin/sh") {
-    return { program: envValue(env, "ComSpec", platform) ?? "cmd.exe", args: args.filter((arg) => arg !== "-l") };
+    // cmd.exe has no login mode, and `/d /s /c` is its `-c`: no AutoRun, and only the outer quotes are stripped.
+    return { program: envValue(env, "ComSpec", platform) ?? "cmd.exe", args: args.flatMap((arg) => (arg === "-l" ? [] : arg === "-c" ? ["/d", "/s", "/c"] : [arg])) };
   }
   try {
     return { program: resolveProgram(program, envValue(env, "PATH", platform), { platform, env }), args };

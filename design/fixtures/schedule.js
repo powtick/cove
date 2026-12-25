@@ -1,41 +1,54 @@
 // @ts-check
 /**
- * Scheduled tasks: when a rule runs next, how it reads, and what the task list does with a task.
+ * Scheduled tasks, “Automations” on screen (modules §2): when a rule runs next, how it reads, and what is done to a
+ * task.
  *
- * The hub stores and runs tasks. The desktop renderer simulates it with these pure functions.
- * The caller supplies the sample's `now`. Nothing here reads the clock.
+ * In the App the hub stores, times and runs tasks (docs/architecture/schedules.md). The desktop preview stands in for
+ * it with these pure functions. The caller supplies the sample's `now`; nothing here reads the clock.
  *
- * A rule is one of: every day at a time, every weekday at a time, some days of the week at a time,
- * every N minutes or hours, once at a moment, or a cron expression (minute hour day month weekday).
- * Every rule but cron becomes the same matcher a cron expression does, so they share one search.
+ * Every rule but “once” becomes the matcher a cron expression does (minute hour day month weekday), so they share one
+ * search and one way to read a cron that says something simpler.
  */
 
 import { connectionOf, createSession, setPhase } from "./attention.js";
-import { freshTarget, projectOf, withWorktree } from "./targets.js";
+import { checkoutTarget, freshTarget, inProject, isMain, mainTarget, projectOf, withWorktree } from "./targets.js";
 
 /** @typedef {import("./attention.js").Agent} Agent */
 /** @typedef {import("./attention.js").Snapshot} Snapshot */
-/** @typedef {import("./attention.js").Worktree} Worktree */
-/** @typedef {{ machine: string, project: string, worktree_id: string, repo: string, branch: string }} TaskFolder */
+/** @typedef {import("./targets.js").Target} Target */
+/** @typedef {"zh" | "en"} Lang */
+/** @typedef {(key: string, vars?: Record<string, string | number>) => string} Translate */
 
 /**
+ * As the hub writes it (`Rule` in api.md). Clock times are local to the task's zone.
  * @typedef {{ kind: "daily", time: string }
  *   | { kind: "weekdays", time: string }
  *   | { kind: "weekly", days: number[], time: string }
- *   | { kind: "every", n: number, unit: "minute" | "hour" }
+ *   | { kind: "every", minutes: number }
  *   | { kind: "once", at: string }
  *   | { kind: "cron", expr: string }} Rule
  *
- * @typedef {TaskFolder & { kind: "new", agent: Agent, worktree: "folder" | "new", mode: string, model?: string, effort?: string, service?: string, prompt: string, attachments: string[] }
- *   | { kind: "send", session: string, prompt: string }} TaskAction
+ * @typedef {{ name: string, ref?: string, as?: "image" | "attachment" }} TaskFile
  *
- * @typedef {{ kind: "you", device: string } | { kind: "agent", session: string }} Actor
+ * Where a task works, by ids: names, branches and folders are read from the snapshot, so none of them goes stale.
+ * Without `worktree_id`: a plain folder. `subdir`: a folder inside, from the command line.
+ * @typedef {{ machine: string, project: string, worktree_id?: string, subdir?: string }} TaskFolder
+ *
+ * `config`: the launch settings by the agent's own option ids (`mode`, `model`, `effort` …). `own`: a new worktree
+ * each time.
+ * @typedef {TaskFolder & { kind: "new", agent: Agent, own: boolean, service?: string, config: Record<string, string>, prompt: string, attachments: TaskFile[] }} NewAction
+ * @typedef {NewAction | { kind: "send", session: string, prompt: string, attachments: TaskFile[] }} TaskAction
  *
  * @typedef {object} Run
- * @property {string} at
- * @property {"running" | "ok" | "failed" | "skipped"} result
- * @property {string} [reason]  failed: why (machine offline, the agent errored …)
+ * @property {string} id
+ * @property {string} at  when it was due
+ * @property {"queued" | "running" | "ok" | "failed" | "stopped" | "skipped"} state
+ * @property {"schedule" | "manual"} by
+ * @property {string} [reason]  a code: why it failed, stopped or was skipped
+ * @property {string} [note]  what came of it: the answer's first sentence, a command's last line, what went wrong
+ * @property {number} [exit]  a command's exit code
  * @property {string} [session]  the session this run opened or wrote to
+ * @property {number} [took]  seconds
  *
  * @typedef {object} Task
  * @property {string} id
@@ -45,13 +58,16 @@ import { freshTarget, projectOf, withWorktree } from "./targets.js";
  * @property {string} tz  IANA time zone the rule's clock times are in
  * @property {boolean} paused
  * @property {TaskAction} action
- * @property {{ by: Actor, at: string }} created
- * @property {{ by: Actor, at: string }} [changed]
- * @property {Run[]} runs  newest first
+ * @property {number} parallel  how many of its runs may go on at once; the others queue
+ * @property {Run[]} runs  the latest, newest first
+ * @property {number} queued  how many wait for an earlier one
+ * @property {boolean} [failed]  its latest failure has not been looked at
+ * @property {string} [next]  the next run, as the hub has it
+ * @property {number} [version]  the hub's, for saving over exactly what was read
  */
 
-/** Minute steps and hour steps the "every N" rule offers (they divide the hour and the day evenly). */
-export const EVERY = { minute: [5, 10, 15, 20, 30], hour: [1, 2, 3, 4, 6, 8, 12] };
+/** Minute and hour steps the “every” rule offers, in minutes: they divide the hour and the day evenly. */
+export const EVERY = [5, 10, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720];
 
 /** @param {number} from @param {number} to */
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -110,10 +126,12 @@ function matcherOf(rule) {
       const dow = rule.kind === "daily" ? null : rule.kind === "weekdays" ? [1, 2, 3, 4, 5] : [...rule.days].sort((a, b) => a - b);
       return { minutes: [m], hours: [h], dom: null, months: null, dow };
     }
-    case "every":
-      return rule.unit === "minute"
-        ? { minutes: range(0, 59).filter((v) => v % rule.n === 0), hours: range(0, 23), dom: null, months: null, dow: null }
-        : { minutes: [0], hours: range(0, 23).filter((v) => v % rule.n === 0), dom: null, months: null, dow: null };
+    case "every": {
+      const n = rule.minutes;
+      return n < 60
+        ? { minutes: range(0, 59).filter((v) => v % n === 0), hours: range(0, 23), dom: null, months: null, dow: null }
+        : { minutes: [0], hours: range(0, 23).filter((v) => (v * 60) % n === 0), dom: null, months: null, dow: null };
+    }
     case "cron":
       return parseCron(rule.expr);
     default:
@@ -144,16 +162,23 @@ function zoned(t, timeZone) {
 
 /**
  * The instant a wall-clock time in a zone falls on (DST gaps move forward, like the hub's scheduler).
- * @param {number} y @param {number} mo @param {number} d @param {number} h @param {number} mi @param {string} timeZone
+ * @param {number} wall the wall clock read as UTC @param {string} timeZone
  */
-function instant(y, mo, d, h, mi, timeZone) {
-  const wall = Date.UTC(y, mo - 1, d, h, mi);
+function instant(wall, timeZone) {
   let t = wall;
   for (let i = 0; i < 2; i++) {
     const z = zoned(t, timeZone);
     t += wall - Date.UTC(z.y, z.mo - 1, z.d, z.h, z.mi);
   }
   return t;
+}
+
+const pad = (/** @type {number} */ n) => String(n).padStart(2, "0");
+
+/** A moment as a “once” rule writes it: `YYYY-MM-DDTHH:MM` in the zone. @param {string} iso @param {string} timeZone */
+export function localTime(iso, timeZone) {
+  const z = zoned(Date.parse(iso), timeZone);
+  return `${z.y}-${pad(z.mo)}-${pad(z.d)}T${pad(z.h)}:${pad(z.mi)}`;
 }
 
 /**
@@ -164,7 +189,8 @@ function instant(y, mo, d, h, mi, timeZone) {
 export function nextRuns(rule, timeZone, nowIso, count = 3) {
   const now = Date.parse(nowIso);
   if (rule.kind === "once") {
-    const at = Date.parse(rule.at);
+    const wall = Date.parse(`${rule.at}:00Z`);
+    const at = Number.isNaN(wall) ? Number.NaN : instant(wall, timeZone);
     return Number.isNaN(at) || at <= now ? [] : [new Date(at).toISOString()];
   }
   const m = matcherOf(rule);
@@ -175,19 +201,15 @@ export function nextRuns(rule, timeZone, nowIso, count = 3) {
   // Cron can say "29 February": look a little over four years ahead before giving up.
   for (let day = 0; day < 1500 && out.length < count; day++) {
     const date = new Date(Date.UTC(today.y, today.mo - 1, today.d + day));
-    const y = date.getUTCFullYear();
-    const mo = date.getUTCMonth() + 1;
-    const d = date.getUTCDate();
-    const wd = date.getUTCDay();
-    if (m.months && !m.months.includes(mo)) continue;
-    const domOk = !m.dom || m.dom.includes(d);
-    const dowOk = !m.dow || m.dow.includes(wd);
+    if (m.months && !m.months.includes(date.getUTCMonth() + 1)) continue;
+    const domOk = !m.dom || m.dom.includes(date.getUTCDate());
+    const dowOk = !m.dow || m.dow.includes(date.getUTCDay());
     // Cron: with both day fields restricted, either one is enough.
     if (m.dom && m.dow ? !(domOk || dowOk) : !(domOk && dowOk)) continue;
     for (const h of m.hours) {
       for (const mi of m.minutes) {
-        const t = instant(y, mo, d, h, mi, timeZone);
-        if (t > now && !out.includes(new Date(t).toISOString())) out.push(new Date(t).toISOString());
+        const at = instant(date.getTime() + (h * 60 + mi) * 60_000, timeZone);
+        if (at > now && !out.includes(new Date(at).toISOString())) out.push(new Date(at).toISOString());
         if (out.length >= count) return out;
       }
     }
@@ -195,218 +217,215 @@ export function nextRuns(rule, timeZone, nowIso, count = 3) {
   return out;
 }
 
-/** @typedef {(key: string, vars?: Record<string, string | number>) => string} Translate */
+// ---------------------------------------------------------------------------------------------
+// How a rule and a time read (design/usecases/schedule-text.json, shared with iOS).
 
-/**
- * The rule as one sentence: 「每个工作日 09:00（Asia/Shanghai）」.
- * @param {Rule} rule @param {string} timeZone @param {Translate} t @param {"zh" | "en"} lang
- */
-export function describeRule(rule, timeZone, t, lang) {
-  if (rule.kind === "once") return Number.isNaN(Date.parse(rule.at)) ? t("tasks.rule.invalid") : t("tasks.rule.once", { when: runTime(rule.at, timeZone, lang), tz: timeZone });
-  if (rule.kind === "cron") return parseCron(rule.expr) ? t("tasks.rule.cron", { expr: rule.expr.trim(), tz: timeZone }) : t("tasks.rule.invalid");
-  return describeRepeat(rule, timeZone, t);
-}
-
-/** Only translate schedules that have an exact equivalent in the task form.
- * @param {string | undefined} expr @param {string} zone @param {Translate} t */
-export function describeCron(expr, zone, t) {
-  const c = expr && parseCron(expr);
-  if (!c || c.months || c.dom) return;
+/** A cron that is one of the simpler rules, as that rule; else undefined. @param {string} expr @returns {Rule | undefined} */
+function simpler(expr) {
+  const c = parseCron(expr);
+  if (!c || c.months || c.dom) return undefined;
   if (c.hours.length === 1 && c.minutes.length === 1) {
-    const time = `${String(c.hours[0]).padStart(2, "0")}:${String(c.minutes[0]).padStart(2, "0")}`;
-    if (!c.dow || c.dow.length === 7) return describeRepeat({ kind: "daily", time }, zone, t);
-    if (c.dow.join(",") === "1,2,3,4,5") return describeRepeat({ kind: "weekdays", time }, zone, t);
-    return describeRepeat({ kind: "weekly", days: c.dow, time }, zone, t);
+    const time = `${pad(c.hours[0] ?? 0)}:${pad(c.minutes[0] ?? 0)}`;
+    if (!c.dow || c.dow.length === 7) return { kind: "daily", time };
+    return c.dow.join(",") === "1,2,3,4,5" ? { kind: "weekdays", time } : { kind: "weekly", days: c.dow, time };
   }
-  if (c.dow) return;
+  if (c.dow) return undefined;
   const hourly = c.minutes.length === 1 && c.minutes[0] === 0;
-  if (!hourly && c.hours.length !== 24) return;
+  if (!hourly && c.hours.length !== 24) return undefined;
   const values = hourly ? c.hours : c.minutes;
   const n = (hourly ? 24 : 60) / values.length;
-  if (values.every((value, index) => value === index * n)) return describeRepeat({ kind: "every", n, unit: hourly ? "hour" : "minute" }, zone, t);
+  return values.every((value, index) => value === index * n) ? { kind: "every", minutes: hourly ? n * 60 : n } : undefined;
 }
 
-/** @param {Exclude<Rule,{kind:"once"|"cron"}>} rule @param {string} timeZone @param {Translate} t */
-function describeRepeat(rule, timeZone, t) {
-  switch (rule.kind) {
-    case "daily":
-      return t("tasks.rule.daily", { time: rule.time, tz: timeZone });
-    case "weekdays":
-      return t("tasks.rule.weekdays", { time: rule.time, tz: timeZone });
-    case "weekly": {
-      const days = [...rule.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => t(`tasks.day.${d}`));
-      return t("tasks.rule.weekly", { days: days.join(t("tasks.day.sep")), time: rule.time, tz: timeZone });
-    }
-    case "every":
-      if (rule.n === 1) return t(rule.unit === "minute" ? "tasks.rule.everyMinute" : "tasks.rule.everyHour");
-      return t(rule.unit === "minute" ? "tasks.rule.everyMinutes" : "tasks.rule.everyHours", { n: rule.n });
-  }
+/** Monday first. @param {number[]} days @param {Translate} t */
+const dayNames = (days, t) =>
+  [...days]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+    .map((d) => t(`tasks.day.${d}`))
+    .join(t("tasks.day.sep"));
+
+/** 「12月8日 周一」 / "Mon, Dec 8". @param {{ mo: number, d: number, wd: number }} z @param {Translate} t */
+const dateText = (z, t) => t("tasks.date", { month: t(`tasks.month.${z.mo}`), day: z.d, weekday: t(`tasks.day.${z.wd}`) });
+
+/** The parts of a “once” rule's local time; null when it does not read as one. @param {string} at */
+function localParts(at) {
+  const wall = Date.parse(`${at}:00Z`);
+  return Number.isNaN(wall) ? null : { ...zoned(wall, "UTC"), time: at.slice(11) };
 }
 
 /**
- * A run time in the task's zone: 「12月8日 周一 09:00」 / "Mon, Dec 8, 09:00".
- * @param {string} iso @param {string} timeZone @param {"zh" | "en"} lang
+ * The rule as one sentence: 「每个工作日 09:00」; its zone follows only when it is not `local`, this device's own.
+ * @param {Rule} rule @param {string} timeZone @param {Translate} t @param {string} [local]
  */
-export function runTime(iso, timeZone, lang) {
-  const t = Date.parse(iso);
-  const z = zoned(t, timeZone);
-  const hhmm = `${String(z.h).padStart(2, "0")}:${String(z.mi).padStart(2, "0")}`;
-  if (lang === "zh") return `${z.mo}月${z.d}日 ${"日一二三四五六"[z.wd] ? `周${"日一二三四五六"[z.wd]}` : ""} ${hhmm}`;
-  const day = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(t);
-  return `${day}, ${hhmm}`;
+export function describeRule(rule, timeZone, t, local) {
+  const said = rule.kind === "cron" ? (simpler(rule.expr) ?? rule) : rule;
+  const zone = (/** @type {string} */ text) => (timeZone === local ? text : t("tasks.rule.zoned", { rule: text, tz: timeZone }));
+  switch (said.kind) {
+    case "daily":
+    case "weekdays":
+      return zone(t(`tasks.rule.${said.kind}`, { time: said.time }));
+    case "weekly":
+      return zone(t("tasks.rule.weekly", { days: dayNames(said.days, t), time: said.time }));
+    case "every":
+      return everyText("rule", said.minutes, t);
+    case "once": {
+      const z = localParts(said.at);
+      return z ? t("tasks.rule.once", { when: zone(t("tasks.when", { date: dateText(z, t), time: z.time })) }) : t("tasks.rule.invalid");
+    }
+    default:
+      return parseCron(said.expr) ? zone(t("tasks.rule.cron", { expr: said.expr.trim() })) : t("tasks.rule.invalid");
+  }
+}
+
+/** The rule in a list row: 「工作日 09:00」 / "Weekdays 09:00". @param {Rule} rule @param {Translate} t */
+export function shortRule(rule, t) {
+  const said = rule.kind === "cron" ? (simpler(rule.expr) ?? rule) : rule;
+  switch (said.kind) {
+    case "daily":
+    case "weekdays":
+      return t(`tasks.short.${said.kind}`, { time: said.time });
+    case "weekly":
+      return t("tasks.short.weekly", { days: dayNames(said.days, t), time: said.time });
+    case "every":
+      return everyText("short", said.minutes, t);
+    case "once": {
+      const z = localParts(said.at);
+      return z ? t("tasks.short.once", { month: t(`tasks.month.${z.mo}`), day: z.d, time: z.time }) : t("tasks.rule.invalid");
+    }
+    default:
+      return parseCron(said.expr) ? t("tasks.short.cron") : t("tasks.rule.invalid");
+  }
+}
+
+/** @param {"rule" | "short"} form @param {number} minutes @param {Translate} t */
+function everyText(form, minutes, t) {
+  const hours = minutes % 60 === 0;
+  const n = hours ? minutes / 60 : minutes;
+  const unit = hours ? "Hour" : "Minute";
+  return n === 1 ? t(`tasks.${form}.every${unit}`) : t(`tasks.${form}.every${unit}s`, { n });
+}
+
+/** What an agent scheduled in its own session, when a sentence says it exactly.
+ * @param {string | undefined} expr @param {string} zone @param {Translate} t */
+export function describeCron(expr, zone, t) {
+  const rule = expr && simpler(expr);
+  return rule ? describeRule(rule, zone, t) : undefined;
+}
+
+/** A run time in the zone: 「12月8日 周一 09:00」 / "Mon, Dec 8, 09:00". @param {string} iso @param {string} timeZone @param {Translate} t */
+export function runTime(iso, timeZone, t) {
+  const z = zoned(Date.parse(iso), timeZone);
+  return t("tasks.when", { date: dateText(z, t), time: `${pad(z.h)}:${pad(z.mi)}` });
+}
+
+/**
+ * A run time next to now: 「今天 16:46」「昨天 09:00」「周一 09:00」, the date once it is a week away.
+ * @param {string} iso @param {string} nowIso @param {string} timeZone @param {Translate} t
+ */
+export function nearTime(iso, nowIso, timeZone, t) {
+  const z = zoned(Date.parse(iso), timeZone);
+  const now = zoned(Date.parse(nowIso), timeZone);
+  const days = Math.round((Date.UTC(z.y, z.mo - 1, z.d) - Date.UTC(now.y, now.mo - 1, now.d)) / 86_400_000);
+  const time = `${pad(z.h)}:${pad(z.mi)}`;
+  const near = { "-1": "yesterday", 0: "today", 1: "tomorrow" }[days];
+  if (near) return t(`tasks.near.${near}`, { time });
+  if (Math.abs(days) < 7) return t("tasks.near.weekday", { weekday: t(`tasks.day.${z.wd}`), time });
+  return t("tasks.short.once", { month: t(`tasks.month.${z.mo}`), day: z.d, time });
 }
 
 // ---------------------------------------------------------------------------------------------
-// What the task list does with a task. Each returns a new list; bad input returns it unchanged.
-
-/** @param {Task[]} tasks @param {string} id @param {boolean} paused @param {Actor} by @param {string} now */
-export function setPaused(tasks, id, paused, by, now) {
-  return tasks.map((x) => (x.id === id ? { ...x, paused, changed: { by, at: now } } : x));
-}
+// What it does, and where.
 
 /**
- * A copy right after the original, paused so it does not fire twice by surprise, with no runs.
- * @param {Task[]} tasks @param {string} id @param {string} newId @param {string} name @param {Actor} by @param {string} now
+ * The new-session page's target for a task's folder; once that is gone, only its device (`repo` "").
+ * @param {Snapshot} snap @param {TaskFolder} folder @returns {Target}
  */
-export function duplicateTask(tasks, id, newId, name, by, now) {
-  const i = tasks.findIndex((x) => x.id === id);
-  const src = tasks[i];
-  if (!src) return tasks;
-  /** @type {Task} */
-  const copy = { ...structuredClone(src), id: newId, name, paused: true, created: { by, at: now }, runs: [] };
-  delete copy.changed;
-  return [...tasks.slice(0, i + 1), copy, ...tasks.slice(i + 1)];
+export function targetOf(snap, { machine, project, worktree_id }) {
+  const own = snap.projects?.find((p) => p.machine === machine && (p.id ?? p.name) === project);
+  if (!own) return { machine, repo: "", branch: "" };
+  if (worktree_id === undefined) return mainTarget(snap, own);
+  // Only unnumbered sample checkouts made during a preview go by their path.
+  const tree = snap.worktrees.find((w) => inProject(own, w) && (w.id ?? w.path) === worktree_id);
+  return tree ? checkoutTarget(own, tree.branch) : { machine, repo: "", branch: "" };
 }
 
-/** @param {Task[]} tasks @param {string} id */
-export function deleteTask(tasks, id) {
-  return tasks.filter((x) => x.id !== id);
+/** A target picked, as the task keeps it. @param {Snapshot} snap @param {Target} target @returns {TaskFolder} */
+export function folderAt(snap, target) {
+  const { machine } = target;
+  const project = projectOf(snap, target);
+  if (!project) return { machine, project: "" };
+  const tree = snap.worktrees.find((w) => inProject(project, w) && w.branch === target.branch);
+  return { machine, project: project.id ?? project.name, ...(project.git && tree ? { worktree_id: tree.id ?? tree.path } : {}) };
 }
+
+/** Where a task works, in a line: 「Mac mini / harbor」, with the branch of a checkout that is not the main one.
+ * @param {Snapshot} snap @param {NewAction} action */
+export function placeText(snap, action) {
+  const target = targetOf(snap, action);
+  if (!target.repo) return undefined;
+  const branch = !action.own && target.branch && !isMain(snap, target) ? ` · ${target.branch}` : "";
+  return `${snap.machines.find((m) => m.id === action.machine)?.name ?? ""} / ${target.repo}${branch}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The preview's own hub. Each returns a new list; bad input returns it unchanged.
+
+/** A copy right after the original, paused so it does not run twice by surprise.
+ * @param {Task[]} tasks @param {string} id @param {string} newId @returns {Task[]} */
+export function duplicateTask(tasks, id, newId) {
+  return tasks.flatMap((x) => (x.id === id ? [x, { ...structuredClone(x), id: newId, paused: true, runs: [], queued: 0, failed: false }] : [x]));
+}
+
+/** A new task goes to the end of the list; an edited one stays in place. @param {Task[]} tasks @param {Task} task @returns {Task[]} */
+export function saveTask(tasks, task) {
+  return tasks.some((x) => x.id === task.id) ? tasks.map((x) => (x.id === task.id ? task : x)) : [...tasks, task];
+}
+
+/** @param {Task} task @param {Run} run @returns {Task} */
+const withRun = (task, run) => ({ ...task, runs: [run, ...task.runs], queued: task.queued + (run.state === "queued" ? 1 : 0) });
 
 /**
- * Save the form: a new task goes to the end of its domain's list; an edited one stays in place.
- * @param {Task[]} tasks @param {Task} task @param {Actor} by @param {string} now
+ * 「立即运行」 in the preview: over the limit the run queues, on a device out of reach it fails, else it starts.
+ * @param {Snapshot} snap @param {Task[]} tasks @param {string} id @param {string} runId
+ * @returns {{ snap: Snapshot, tasks: Task[] }}
  */
-export function saveTask(tasks, task, by, now) {
-  const i = tasks.findIndex((x) => x.id === task.id);
-  if (i < 0) return [...tasks, { ...task, created: { by, at: now }, runs: [] }];
-  return tasks.map((x) => (x.id === task.id ? { ...task, changed: { by, at: now } } : x));
+export function runTask(snap, tasks, id, runId) {
+  const task = tasks.find((x) => x.id === id);
+  if (!task) return { snap, tasks };
+  /** @param {Partial<Run>} run @param {Snapshot} [next] */
+  const ran = (run, next = snap) => ({ snap: next, tasks: tasks.map((x) => (x.id === id ? withRun(x, { id: runId, at: snap.now, state: "failed", by: "manual", ...run }) : x)) });
+  const { action } = task;
+  if (task.runs.filter((r) => r.state === "running").length >= task.parallel) return ran({ state: "queued", ...(action.kind === "send" && { session: action.session }) });
+  if (action.kind === "send") {
+    const target = snap.sessions.find((x) => x.id === action.session);
+    if (!target) return ran({ reason: "session_closed" });
+    if (connectionOf(snap, target.machine) !== "online") return ran({ reason: "host_unreachable" });
+    return ran({ state: "running", session: target.id }, setPhase(snap, target.id, "running"));
+  }
+  if (connectionOf(snap, action.machine) !== "online") return ran({ reason: "host_unreachable" });
+  const started = startSession(snap, task, action);
+  return started ? ran({ state: "running", session: started.session }, started.snap) : ran({ reason: "workspace_gone" });
 }
 
-/** Stable within the selected device, even when two checkouts have the same display name.
- * @param {TaskFolder} folder */
-export const taskFolderKey = (folder) => JSON.stringify([folder.project, folder.worktree_id]);
-
-/** Only unnumbered sample checkouts created during a preview use their path as an id.
- * @param {Worktree} tree @returns {TaskFolder} */
-function taskTarget(tree) {
-  const { machine, repo, branch } = tree;
-  return { machine, project: tree.project ?? repo, worktree_id: tree.id ?? tree.path, repo, branch };
-}
-
-/** @param {Snapshot} snap @param {string} machine */
-export function taskFolders(snap, machine) {
-  return snap.worktrees
-    .filter((w) => w.machine === machine)
-    .map((w) => {
-      const target = taskTarget(w);
-      return { target, key: taskFolderKey(target), label: w.main ? w.repo : `${w.repo} · ${w.branch}` };
-    });
-}
-
-/** @param {Snapshot} snap @param {string} machine @returns {TaskFolder} */
-export function defaultTaskFolder(snap, machine) {
-  const tree = snap.worktrees.find((w) => w.machine === machine && w.main) ?? snap.worktrees.find((w) => w.machine === machine);
-  return tree ? taskTarget(tree) : { machine, project: "", worktree_id: "", repo: "", branch: "" };
-}
-
-/**
- * Resolve the saved identities again at run time. The task's cached names may be stale.
- * @param {Snapshot} snap @param {string} task @param {string} title @param {Extract<TaskAction, { kind: "new" }>} action
- */
-function startTaskSession(snap, task, title, action) {
-  const key = taskFolderKey(action);
-  const tree = snap.worktrees.find((w) => w.machine === action.machine && taskFolderKey(taskTarget(w)) === key);
-  if (!tree) return null;
+/** @param {Snapshot} snap @param {Task} task @param {NewAction} action */
+function startSession(snap, task, action) {
+  const target = targetOf(snap, action);
+  const project = projectOf(snap, target);
+  if (!project) return null;
   const taken = new Set([...snap.sessions, ...snap.archived].map((x) => x.id));
   let n = taken.size + 1;
   while (taken.has(`n${n}`)) n += 1;
-  const { machine, repo, project } = tree;
-  let branch = tree.branch;
-  if (action.worktree === "new") {
-    const source = projectOf(snap, tree);
-    if (!source?.git) return null;
-    branch = `cove/${task}-${n}`;
-    const target = freshTarget(snap, source, { mode: "new", name: branch.replaceAll("/", "-"), branch, base: tree.branch });
-    snap = withWorktree(snap, target);
-  }
   const session = `n${n}`;
-  const next = createSession(snap, { id: session, machine, repo, ...(project !== undefined ? { project } : {}), branch, agent: action.agent, title, task });
+  const branch = action.own ? `cove/${task.id}-${n}` : target.branch;
+  if (action.own && !project.git) return null;
+  const from = action.own ? withWorktree(snap, freshTarget(snap, project, { mode: "new", name: branch.replaceAll("/", "-"), branch, base: target.branch })) : snap;
+  const next = createSession(from, { ...checkoutTarget(project, branch), id: session, agent: action.agent, title: task.name, task: task.id });
   return { snap: next, session };
 }
 
-/**
- * Both previews run against the same checkout. Missing targets and offline devices leave the snapshot alone.
- * @param {Snapshot} snap @param {Task[]} tasks @param {Task} task @param {import("../strings/format.js").Translate} t
- */
-export function runTask(snap, tasks, task, t) {
-  const { id, action } = task;
-  const now = snap.now;
-  /** @param {string} reason */
-  const failed = (reason) => {
-    /** @type {Run} */
-    const run = { at: now, result: "failed", reason };
-    return { snap, tasks: tasks.map((x) => (x.id === id ? { ...x, runs: [run, ...x.runs] } : x)) };
-  };
-  if (lastResult(task) === "running") return { snap, tasks: runNow(tasks, id, now).tasks };
-  const machine = runMachine(snap, task);
-  if (machine !== undefined && connectionOf(snap, machine) !== "online") return failed(t("conn.deviceOffline"));
-  if (action.kind === "send") return { snap: setPhase(snap, action.session, "running"), tasks: runNow(tasks, id, now, action.session).tasks };
-  const next = startTaskSession(snap, id, task.name, action);
-  if (!next) return failed(t("tasks.folderMissing"));
-  return { snap: next.snap, tasks: runNow(tasks, id, now, next.session).tasks };
-}
-
-/**
- * 「立即运行」: one run starts now. If the last run is still going, this one is skipped instead
- * (the same rule the hub applies when the schedule fires).
- * @param {Task[]} tasks @param {string} id @param {string} now @param {string} [session] the session the run opened or wrote to
- * @returns {{ tasks: Task[], run: Run | null }}
- */
-export function runNow(tasks, id, now, session) {
-  const task = tasks.find((x) => x.id === id);
-  if (!task) return { tasks, run: null };
-  const busy = task.runs[0]?.result === "running";
-  /** @type {Run} */
-  const run = busy ? { at: now, result: "skipped" } : { at: now, result: "running", ...(session ? { session } : {}) };
-  return { tasks: tasks.map((x) => (x.id === id ? { ...x, runs: [run, ...x.runs] } : x)), run };
-}
-
-/**
- * The device a run goes to: the task's own when it opens a new session, the one its session is on when
- * it sends a message (`undefined` once that session is gone). A run on an offline device fails at once.
- * @param {import("./attention.js").Snapshot} snap
- * @param {Task} task
- * @returns {string | undefined}
- */
-export function runMachine(snap, task) {
-  const a = task.action;
-  if (a.kind === "new") return a.machine;
-  return [...snap.sessions, ...snap.archived].find((x) => x.id === a.session)?.machine;
-}
-
-/** The status dot of the last run: the color only means something for success and failure. @param {Task} task */
-export function lastResult(task) {
-  return task.runs[0]?.result ?? null;
-}
-
-/**
- * Tasks whose last run failed and that nobody has looked at since (the red dot on the desktop rail's
- * 定时任务, modules §1). `seen` maps a task id to the start time of the last run seen on its page.
- * @param {Task[]} tasks
- * @param {Record<string, string>} seen
- * @returns {Task[]}
- */
-export function unseenFailures(tasks, seen) {
-  return tasks.filter((task) => task.runs[0]?.result === "failed" && seen[task.id] !== task.runs[0].at);
+/** A queued run taken out of the queue. @param {Task[]} tasks @param {string} run @returns {Task[]} */
+export function cancelRun(tasks, run) {
+  return tasks.map((x) =>
+    x.runs.some((r) => r.id === run && r.state === "queued") ? { ...x, queued: x.queued - 1, runs: x.runs.map((r) => (r.id === run ? { ...r, state: "skipped", reason: "cancelled" } : r)) } : x,
+  );
 }

@@ -1,150 +1,118 @@
-import { Plus } from "lucide-react";
-import { useMemo } from "react";
+import { Menu, Pause, Plus } from "lucide-react";
+import { type ReactNode, useMemo } from "react";
+import { holdKey } from "../data/tasks-web";
+import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
-import { PageBar } from "../nav/PageBar";
-import { describeRule, lastResult, nextRuns, runTime, type Task } from "../shared";
-import { SidebarHead, type SidebarVariant } from "../sidebar/SidebarHead";
+import { useDomainsOn } from "../nav/modules";
+import type { Task } from "../shared";
 import { useStore } from "../store";
-import { Button, ResultDot } from "../ui/Form";
+import { Button } from "../ui/Form";
 import { IconButton } from "../ui/IconButton";
-import { useTasks } from "./store";
-import { TaskDetail } from "./TaskDetail";
-import { TaskForm } from "./TaskForm";
+import { Examples } from "./Examples";
+import { askHold, Held, useHeld } from "./Held";
+import { openEditor, useTasks } from "./store";
+import { TaskEditor } from "./TaskEditor";
+import { TaskPage } from "./TaskPage";
+import { TaskRow } from "./TaskRow";
 
-/**
- * The scheduled-tasks module's main area (feedback 6): the chosen task's page or the form. The list is
- * the sidebar (TasksSidebar); the one-column layout shows the list as its own page instead.
- */
+/** Automations (modules §2): every one as a line, or one's own page over the list; there is no sidebar. */
 export function TasksPage() {
-  const form = useTasks((s) => s.form);
-  const count = useDomainTasks().length;
-  if (count === 0 && !form) return <EmptyTasks />;
-  return <main className="flex h-full min-w-0 flex-1 flex-col bg-canvas">{form ? <TaskForm key={form.id ?? "new"} /> : <TaskDetail />}</main>;
-}
-
-/** Picking something in the sidebar called over the main area puts it away. */
-function putAway() {
-  const s = useStore.getState();
-  if (s.sidebar === "overlay") s.setSidebar("rail");
-}
-
-/** Every joined domain's tasks (modules §2), in the order the domains were joined. */
-function useDomainTasks(): Task[] {
-  const tasks = useTasks((s) => s.tasks);
-  const domains = useStore((s) => s.snap.domains);
-  return useMemo(() => domains.flatMap((d) => tasks.filter((task) => task.domain === d.id)), [tasks, domains]);
-}
-
-/** The one-column layout shows the task list as the module's page (with no task form or page over it). */
-export function useTaskListIsPage(): boolean {
-  const count = useDomainTasks().length;
-  return useTasks((s) => s.view === "list" && !s.form) && count > 0;
-}
-
-/** Nothing scheduled: one button, nothing else (addition 7). */
-function EmptyTasks() {
-  const t = useT();
-  const newTask = useTasks((s) => s.newTask);
+  const open = useStore((s) => s.task);
+  const task = useTasks((s) => s.tasks.find((x) => x.id === open));
   return (
-    <main className="flex h-full min-w-0 flex-1 flex-col bg-canvas">
-      <PageBar />
-      <div className="flex flex-1 items-center justify-center pb-bar">
-        <Button tone="primary" icon={Plus} onClick={newTask}>
-          {t("tasks.new")}
-        </Button>
+    <>
+      {task ? <TaskPage key={task.id} task={task} /> : <TaskList />}
+      <TaskEditor />
+    </>
+  );
+}
+
+function TaskList() {
+  const t = useT();
+  const domains = useDomainsOn("automations");
+  const tasks = useTasks((s) => s.tasks);
+  const groups = useMemo(() => domains.map((domain) => ({ domain, tasks: tasks.filter((x) => x.domain === domain.id) })), [domains, tasks]);
+  const current = useStore((s) => s.domain);
+  // With one domain on the page, what is done to a whole domain stands with the page's name; else with the domain's.
+  const [first] = domains;
+  const only = domains.length === 1 ? first : undefined;
+  const none = groups.every((g) => g.tasks.length === 0);
+  return (
+    <main aria-label={t("tasks.title")} className="task-page flex h-full min-w-0 flex-1 flex-col bg-canvas">
+      <PageHead title={t("tasks.title")}>{only && <DomainActions domain={only.id} empty={none} primary />}</PageHead>
+      <div className="task-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="task-column">
+          {none && first ? (
+            <Examples domain={domains.find((d) => d.id === current)?.id ?? first.id} />
+          ) : (
+            <div className="task-list">
+              {groups.map((g) => (
+                <section key={g.domain.id} aria-label={g.domain.name} data-task-domain={g.domain.id}>
+                  {!only && (
+                    <div className="task-domain">
+                      <h2 className="m-0 min-w-0 flex-1 truncate px-1 text-small font-semibold text-text3">{g.domain.name}</h2>
+                      <DomainActions domain={g.domain.id} empty={g.tasks.length === 0} />
+                    </div>
+                  )}
+                  <DomainTasks domain={g.domain.id} out={g.domain.hub !== undefined} tasks={g.tasks} />
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );
 }
 
-/**
- * The scheduled-tasks sidebar (feedback 6): “Scheduled Tasks” and ＋ on the first row, then every domain's tasks; with
- * two domains or more each domain's under its name, a caption with a thin rule as in the session list (modules §2).
- * ＋ makes a task in the domain the window works in.
- */
-export function TasksSidebar({ variant }: { variant: SidebarVariant }) {
+/** The page's name on the column's own edge, clear of the window controls, and what is done from here. */
+function PageHead({ title, children }: { title: string; children: ReactNode }) {
   const t = useT();
-  const tasks = useDomainTasks();
-  const domains = useStore((s) => s.snap.domains);
-  const { newTask } = useTasks.getState();
+  const narrow = useStore((s) => s.tier === "narrow");
+  return (
+    <header className="task-head drag flex h-bar shrink-0 items-center gap-1">
+      {narrow && <IconButton icon={Menu} label={t("nav.openRail")} onClick={() => useStore.getState().setRailOpen(true)} />}
+      <div className="task-column flex min-w-0 items-center gap-1">
+        <h1 className="m-0 min-w-0 flex-1 truncate px-1 text-title text-text">{title}</h1>
+        {children}
+      </div>
+    </header>
+  );
+}
+
+function DomainActions({ domain, empty, primary = false }: { domain: string; empty: boolean; primary?: boolean }) {
+  const t = useT();
+  const held = useHeld(domain);
+  const out = useStore((s) => s.snap.domains.find((d) => d.id === domain)?.hub !== undefined);
   return (
     <>
-      <SidebarHead variant={variant}>
-        <h1 className="m-0 min-w-0 flex-1 truncate px-1 text-title text-text">{t("tasks.title")}</h1>
-        <IconButton
-          icon={Plus}
-          label={t("tasks.new")}
-          onClick={() => {
-            newTask();
-            putAway();
-          }}
-        />
-      </SidebarHead>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        {domains.length > 1 ? (
-          domains.map((d) => {
-            const mine = tasks.filter((task) => task.domain === d.id);
-            return (
-              mine.length > 0 && (
-                <section key={d.id} aria-label={d.name} data-task-domain={d.id}>
-                  <h2 className="mx-1 flex h-heading items-end gap-1 px-1 pb-1 text-small font-semibold text-text3">
-                    <span className="min-w-0 truncate">{d.name}</span>
-                    <span aria-hidden="true" className="mb-tight h-px min-w-1 flex-1 self-center bg-hair" />
-                  </h2>
-                  <TaskList tasks={mine} label={d.name} />
-                </section>
-              )
-            );
-          })
-        ) : (
-          <TaskList tasks={tasks} label={t("tasks.title")} />
-        )}
-      </div>
+      {!held && !empty && (
+        <Button tone="ghost" icon={Pause} disabled={out} onClick={() => askHold(t, domain)}>
+          {t("tasks.pauseAll")}
+        </Button>
+      )}
+      <Button tone={primary ? "primary" : "ghost"} icon={Plus} disabled={out} onClick={() => openEditor({ id: null, domain })}>
+        {t("tasks.add")}
+      </Button>
     </>
   );
 }
 
-function TaskList({ tasks, label }: { tasks: Task[]; label: string }) {
+function DomainTasks({ domain, out, tasks }: { domain: string; out: boolean; tasks: readonly Task[] }) {
+  const held = useHeld(domain);
   return (
-    <ul aria-label={label} className="m-0 flex list-none flex-col p-0">
-      {tasks.map((task) => (
-        <li key={task.id} className="flex">
-          <TaskRow task={task} />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** One task: last result's dot, the name; under it the rule in words and the next run. Paused fades the row. */
-function TaskRow({ task }: { task: Task }) {
-  const t = useT();
-  const lang = useStore((s) => s.lang);
-  const now = useStore((s) => s.snap.now);
-  const chosen = useTasks((s) => s.selected === task.id);
-  const narrow = useStore((s) => s.tier === "narrow");
-  const selected = chosen && !narrow;
-  const select = useTasks((s) => s.select);
-  const next = nextRuns(task.rule, task.tz, now, 1)[0];
-  const when = task.paused ? t("tasks.paused") : next ? t("tasks.next", { when: runTime(next, task.tz, lang) }) : t("tasks.noNext");
-  return (
-    <button
-      type="button"
-      aria-current={selected ? "true" : undefined}
-      onClick={() => {
-        select(task.id);
-        putAway();
-      }}
-      className="selectable-row mx-1 flex min-w-0 flex-1 items-start gap-1 rounded-row px-1 py-1 text-left outline-none focus-visible:inset-ring focus-visible:inset-ring-ring"
-    >
-      <span className={`flex min-w-0 flex-1 flex-col ${task.paused ? "paused-task" : ""}`}>
-        <span className="flex min-w-0 items-center gap-1">
-          <span className="min-w-0 flex-1 truncate text-base text-text">{task.name}</span>
-          <ResultDot result={lastResult(task)} />
-        </span>
-        <span className={`truncate text-caption ${task.paused ? "text-text3" : "text-text2"}`}>{describeRule(task.rule, task.tz, t, lang)}</span>
-        <span className="truncate text-caption text-text3">{when}</span>
-      </span>
-    </button>
+    <>
+      <div className="task-over flex flex-col gap-1">
+        <OpsBanner opKey={holdKey(domain)} />
+        <Held domain={domain} />
+      </div>
+      {tasks.length > 0 && (
+        <ul className="m-0 list-none rounded-card bg-surface p-0 shadow-raised">
+          {tasks.map((task) => (
+            <TaskRow key={task.id} task={task} held={held} out={out} />
+          ))}
+        </ul>
+      )}
+    </>
   );
 }

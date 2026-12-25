@@ -91,7 +91,7 @@ export class TerminalBindings {
   async finish(live: LiveTerminal, tail: TerminalExit["tail"] = (lines) => live.screen.tail(lines)): Promise<void> {
     await live.screen.settled();
     this.untrack(live);
-    const closed = this.#callbacks.onExited?.(live.session, { ...(live.record.run === undefined ? {} : { run: live.record.run }), ...live.exit, tail });
+    const closed = this.#callbacks.onExited?.(live.session, { ...(live.record.run === undefined ? {} : { run: live.record.run }), ...live.exit, ...(live.record.command && { command: true }), tail });
     live.exited.resolve(Promise.all([closed, this.releaseForeground(live)]).then(() => undefined));
     await this.#records.remove(live.session);
     live.screen.dispose();

@@ -125,7 +125,13 @@
     "stopAllUnavailable": "Couldn't stop all: the agent doesn't support it",
     "unknownSubagent": "Couldn't send: this agent is no longer in the session",
     "invalidTarget": "Couldn't send: can't tell which agent this is",
-    "agentNotIdle": "Couldn't send: this agent is running"
+    "agentNotIdle": "Couldn't send: this agent is running",
+    "conflict": "Couldn't save: it was changed elsewhere",
+    "invalidRule": "Couldn't save: this time won't come",
+    "archived": "Couldn't do that: the session is closed",
+    "deviceNotUsable": "Couldn't use this device: it was removed",
+    "onceDone": "Couldn't resume: its time has passed",
+    "runStarted": "Couldn't remove it: the run has started"
   },
   "sendFailure": {
     "service": "Couldn't send: the model provider could not be switched",
@@ -249,7 +255,7 @@
     "tocMore": "{n} more",
     "tocLess": "Show less",
     "closeReader": "Close",
-    "fromTask": "Scheduled task \"{name}\" · {time}",
+    "fromTask": "Automation “{name}” · {time}",
     "steer": "Steer Now",
     "sendNow": "Send Now",
     "offlineComposer": "{machine} is offline. Messages can be sent once it reconnects.",
@@ -434,7 +440,7 @@
     "zoomOut": "Zoom Out"
   },
   "nav": {
-    "tasks": "Scheduled Tasks",
+    "tasks": "Automations",
     "settings": "Settings",
     "expand": "Expand sidebar",
     "collapse": "Collapse sidebar",
@@ -442,51 +448,56 @@
     "sessions": "Sessions",
     "openRail": "Open navigation",
     "labelWith": "{name}, {state}",
-    "taskFailed": "A task run failed",
+    "taskFailed": "An automation failed",
     "modules": "Modules",
     "devices": "Devices"
   },
   "tasks": {
-    "title": "Scheduled Tasks",
-    "new": "New Scheduled Task",
+    "title": "Automations",
+    "new": "New Automation",
+    "add": "New",
     "edit": "Edit",
+    "editTitle": "Edit Automation",
     "runNow": "Run Now",
     "pause": "Pause",
     "resume": "Resume",
     "duplicate": "Duplicate",
     "delete": "Delete",
-    "deleteAsk": "Delete scheduled task “{name}”?",
-    "deleteRunsToo": "Its {n} runs will be deleted too",
+    "deleteAsk": "Delete automation “{name}”?",
+    "deleteRunsToo": "Its runs will be deleted too",
     "deleteNoUndo": "This can’t be undone",
-    "copyName": "{name} copy",
+    "pauseAll": "Pause All",
+    "pauseAllAsk": "Pause all automations?",
+    "pauseAllOf": "Pause all automations in “{domain}”?",
+    "pauseAllCost": "Nothing will run on time. Runs under way will finish",
+    "allPaused": "All paused",
     "paused": "Paused",
     "next": "Next {when}",
-    "noNext": "No upcoming runs",
     "upcoming": "Next runs",
-    "when": "When",
+    "trigger": "Trigger",
     "what": "Action",
     "runs": "Runs",
     "noRuns": "Not run yet",
-    "created": "Created",
-    "changed": "Changed",
-    "byYou": "You · {device}",
-    "byAgent": "The agent in \"{session}\"",
-    "byExtension": "Extension {name}",
-    "newSession": "Start a new session",
-    "sendTo": "Send to a session",
-    "session": "Session",
-    "message": "Message",
-    "firstMessage": "First message",
-    "attachments": "Attachments",
-    "folderMissing": "The scheduled folder is unavailable",
-    "worktreeNew": "A new worktree each time",
-    "inWorktree": "{repo} · new worktree",
+    "lastRuns": "Last {n} runs",
+    "lastRunsFailed": "Last {n} runs, {k} failed",
+    "queued": "{n} queued",
+    "cancelRun": "Remove from Queue",
+    "manual": "Manual",
+    "everyNew": "A new session each time",
+    "toExisting": "Send to a session",
+    "sendTo": "To “{session}”",
+    "own": "Own worktree",
+    "sessionGone": "The session was closed. Pick another",
+    "folderGone": "The folder is gone",
+    "busy": "While one is running",
+    "atOnce": "Up to {n} at once",
     "name": "Name",
+    "untitled": "Untitled",
     "repeat": "Repeat",
     "at": "At",
     "days": "Days",
     "every": "Every",
-    "date": "Date",
+    "day_of": "Date",
     "cron": "Cron expression",
     "tz": "Time zone",
     "save": "Save",
@@ -495,7 +506,9 @@
     "discardOk": "Discard",
     "discardAsk": "Discard changes?",
     "discardLost": "Unsaved changes will be lost",
-    "fromTask": "Scheduled task \"{name}\"",
+    "fromTask": "Automation “{name}”",
+    "blank": "Start from Scratch",
+    "examples": "Examples",
     "kinds": {
       "daily": "Daily",
       "weekdays": "Weekdays",
@@ -504,28 +517,64 @@
       "once": "Once",
       "cron": "Cron"
     },
-    "unit": {
-      "minute": "{n} minutes",
-      "hour": "{n} hours",
-      "hour1": "1 hour"
-    },
     "result": {
+      "queued": "Queued",
       "running": "Running",
+      "waiting": "Needs action",
       "ok": "Succeeded",
-      "failed": "Failed: {reason}",
-      "skipped": "Skipped"
+      "stopped": "Stopped",
+      "skipped": "Skipped",
+      "skippedWhy": "Skipped · {reason}",
+      "exit": "Exit code {n}",
+      "exitNote": "Exit code {n} · {note}"
+    },
+    "reason": {
+      "hub_offline": "hub offline",
+      "hub_restarted": "Cut off when the hub restarted",
+      "cancelled": "cancelled",
+      "interrupted": "Interrupted",
+      "host_unreachable": "Device offline",
+      "device_removed": "The device was removed",
+      "node_outdated": "Cove on the device must be updated",
+      "workspace_gone": "The folder is gone",
+      "service_removed": "The model service was deleted",
+      "agent_unavailable": "The agent is unavailable",
+      "launch_failed": "Couldn’t start",
+      "session_closed": "The session was closed",
+      "session_error": "The session failed",
+      "command_failed": "The command failed"
+    },
+    "date": "{weekday}, {month} {day}",
+    "when": "{date}, {time}",
+    "near": {
+      "yesterday": "Yesterday {time}",
+      "today": "Today {time}",
+      "tomorrow": "Tomorrow {time}",
+      "weekday": "{weekday} {time}"
     },
     "rule": {
-      "daily": "Every day at {time} ({tz})",
-      "weekdays": "Every weekday at {time} ({tz})",
-      "weekly": "Every {days} at {time} ({tz})",
+      "daily": "Every day at {time}",
+      "weekdays": "Every weekday at {time}",
+      "weekly": "Every {days} at {time}",
       "everyMinutes": "Every {n} minutes",
       "everyHours": "Every {n} hours",
       "everyHour": "Every hour",
       "everyMinute": "Every minute",
-      "once": "Once, {when} ({tz})",
-      "cron": "Cron {expr} ({tz})",
+      "once": "Once, {when}",
+      "cron": "Cron {expr}",
+      "zoned": "{rule} ({tz})",
       "invalid": "Invalid time"
+    },
+    "short": {
+      "daily": "Daily {time}",
+      "weekdays": "Weekdays {time}",
+      "weekly": "{days} {time}",
+      "everyMinutes": "Every {n}m",
+      "everyHours": "Every {n}h",
+      "everyHour": "Hourly",
+      "everyMinute": "Every min",
+      "once": "{month} {day}, {time}",
+      "cron": "Cron"
     },
     "day": {
       "0": "Sun",
@@ -536,6 +585,46 @@
       "5": "Fri",
       "6": "Sat",
       "sep": ", "
+    },
+    "month": {
+      "1": "Jan",
+      "2": "Feb",
+      "3": "Mar",
+      "4": "Apr",
+      "5": "May",
+      "6": "Jun",
+      "7": "Jul",
+      "8": "Aug",
+      "9": "Sep",
+      "10": "Oct",
+      "11": "Nov",
+      "12": "Dec"
+    },
+    "sample": {
+      "morning": {
+        "name": "Morning brief",
+        "prompt": "Look at yesterday’s merged changes and the unfinished branches, and list the three things to do first today."
+      },
+      "deps": {
+        "name": "Dependency check",
+        "prompt": "Bump dependencies to their latest minor versions and commit if the tests pass. List major versions and ask me."
+      },
+      "tests": {
+        "name": "Nightly tests",
+        "prompt": "Run all the tests. Find out why any of them fail, fix what you can and write up the rest."
+      },
+      "changelog": {
+        "name": "Changelog draft",
+        "prompt": "Turn the pull requests merged this week into a changelog for users, breaking changes first."
+      },
+      "links": {
+        "name": "Docs link check",
+        "prompt": "Check the links and code samples in the docs. Fix the broken ones and list what you can’t fix."
+      },
+      "worktrees": {
+        "name": "Clean up worktrees",
+        "prompt": "Find merged worktrees nobody touched for a week, and delete them once I agree."
+      }
     }
   },
   "settings": {
@@ -906,7 +995,8 @@
     "asFile": "Send as file",
     "asImage": "Send as image",
     "retryUpload": "Retry uploading {name}",
-    "uploading": "Uploading"
+    "uploading": "Uploading",
+    "attachments": "Attachments"
   },
   "form": {
     "number": "Enter a number",

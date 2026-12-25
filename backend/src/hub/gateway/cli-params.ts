@@ -11,7 +11,7 @@ import { resolveProviderRef } from "../services/repo.js";
 import { sessionSummary } from "../sessions/model.js";
 import { isOpName } from "./calls.js";
 import { cliAnswer } from "./cli-answer.js";
-import { cliCreateParams, cliRepoBranchesParams, cliWorktreeCreateParams, cliWorktreeRemoveParams } from "./cli-places.js";
+import { cliCreateParams, cliRepoBranchesParams, cliTaskParams, cliWorktreeCreateParams, cliWorktreeRemoveParams } from "./cli-places.js";
 import { stringOf } from "./frames.js";
 import type { Principal } from "./policy/index.js";
 
@@ -23,6 +23,7 @@ export async function cliParams(deps: NodeDeps & { db: SqlRunner }, principal: P
   const { db } = deps;
   if (method === "session/create") return jsonParams(await cliCreateParams(deps, principal, params));
   if (!isJsonObject(params)) return ok(params);
+  if (method === "task/create" || method === "task/update") return jsonParams(await cliTaskParams(deps, principal, method, params));
   // Raw calls with an explicit workspace or worktree ID need no directory resolution.
   if ("cwd" in params) {
     if (method === "repo/branches") return jsonParams(await cliRepoBranchesParams(db, principal, params));

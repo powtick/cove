@@ -17,16 +17,17 @@ import {
   newerVersion,
   now,
   path,
-  rule,
   type Seed,
   switchReceipts,
   taskAction,
+  trigger,
   type Variant,
   version,
 } from "../../../backend/test/contract/fixtures.js";
 import { firstResources, linuxResources, workspace } from "../../../backend/test/contract/topic-fixtures.js";
 import type { MockState } from "../src/index.js";
 import { nodeHost } from "../src/state.js";
+import { runFields } from "../src/tasks.js";
 
 const actor = (device: string) => ({ kind: "device", device }) as const;
 const creator = actor(ids.personalDevice);
@@ -167,16 +168,16 @@ function seedServicesAndTasks(state: MockState, seed: Seed): void {
   const ordinary: CoveTask = {
     id: ids.task,
     name: "Existing fixture task",
-    rule,
-    timezone: "UTC",
+    triggers: [trigger],
     paused: false,
     action: { ...taskAction, attachments: [] },
     created_at: now,
     updated_at: now,
     created_by: creator,
     updated_by: creator,
+    max_running: 1,
     next_at: later,
-    last_run: run,
+    ...runFields(isVariant(seed, "previous_run_active") ? [{ ...run, state: "running" }] : [run]),
     unseen_failure: false,
     version,
   };
@@ -190,10 +191,13 @@ function seedServicesAndTasks(state: MockState, seed: Seed): void {
   };
   delete paused.next_at;
   delete paused.last_run;
+  const waiting: TaskRun = { id: ids.queuedRun, task: ids.pausedTask, planned_at: now, trigger: "schedule", state: "queued" };
+  Object.assign(paused, runFields([waiting]));
   state.tasks.clear();
   state.tasks.set(ids.task, ordinary);
   state.tasks.set(ids.pausedTask, paused);
   state.taskRuns.clear();
+  state.taskRuns.set(ids.pausedTask, [waiting]);
   state.taskRuns.set(ids.task, isVariant(seed, "previous_run_active") ? [{ ...run, state: "running" }] : [run]);
   if (seed.kind === "pagination" && seed.op === "task/runs") state.taskRuns.get(ids.task)?.push({ ...run, id: ids.secondTaskRun });
 }

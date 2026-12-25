@@ -3,11 +3,12 @@
 // is asked of the file system by the caller (`dir_unwritable`).
 import type * as z from "zod";
 
-import { type BackupSettingsSchema, type ConnectionSettingsSchema, SETTING_DEFAULTS } from "../../ops/index.js";
+import { type AutomationsSettingsSchema, type BackupSettingsSchema, type ConnectionSettingsSchema, SETTING_DEFAULTS } from "../../ops/index.js";
 import { isAbsolutePathFor } from "../../shared/path-forms.js";
 
 export type BackupSettings = z.infer<typeof BackupSettingsSchema>;
 export type ConnectionSettings = z.infer<typeof ConnectionSettingsSchema>;
+export type AutomationsSettings = z.infer<typeof AutomationsSettingsSchema>;
 
 /** A setting that fails a check, by field name (`invalid_settings { field }`). */
 export interface SettingProblem {
@@ -31,6 +32,7 @@ export interface InitialSettings {
   readonly name: { readonly name: string };
   readonly backup: BackupSettings;
   readonly connection: ConnectionSettings;
+  readonly automations: AutomationsSettings;
   readonly recovery: { readonly method: "random" | "passphrase" };
 }
 
@@ -45,6 +47,7 @@ export function initialSettings(input: {
     name: { name: input.name },
     backup: { ...SETTING_DEFAULTS.backup, path: input.backup_path },
     connection: { ...SETTING_DEFAULTS.connection, ...input.connection },
+    automations: { ...SETTING_DEFAULTS.automations },
     recovery: { method: input.recovery },
   };
 }

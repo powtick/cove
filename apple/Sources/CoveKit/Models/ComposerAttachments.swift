@@ -81,11 +81,18 @@ extension AttachmentComposer {
             let context = attachmentContext
         else { return }
         let item = attachments[index]
-        guard case .accepted(let kind) = context.decide(item.mime, item.sizeBytes, !item.sendAsFile, 0),
-            (kind == .image) == item.sendAsFile
-        else {
-            failure = SessionFailure(action: .attach, reason: .attachmentsUnsupported)
-            return
+        let kind: AttachmentPartKind
+        if case .uploaded = item.state, item.mime.isEmpty {
+            // One of an automation's, which was saved as an image: it can always go as one again.
+            kind = item.sendAsFile ? .image : .attachment
+        } else {
+            guard case .accepted(let decided) = context.decide(item.mime, item.sizeBytes, !item.sendAsFile, 0),
+                (decided == .image) == item.sendAsFile
+            else {
+                failure = SessionFailure(action: .attach, reason: .attachmentsUnsupported)
+                return
+            }
+            kind = decided
         }
         attachments[index].sendAsFile.toggle()
         if case .uploaded(let ref, _) = item.state {

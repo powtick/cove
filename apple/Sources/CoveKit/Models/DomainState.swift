@@ -133,6 +133,11 @@ public final class DomainModel: Identifiable {
         }
     }
 
+    /// Whether the hub has a module on, as its last hello said.
+    public func hasModule(_ module: HubModule) -> Bool {
+        hello?.modules.contains(module) == true
+    }
+
     /// Whether any scheduled task in this domain has an unseen failure.
     public var hasTaskFailure: Bool {
         tasks.values.contains { $0.unseenFailure }

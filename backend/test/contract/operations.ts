@@ -22,6 +22,7 @@ import {
   rule,
   serviceKey,
   taskAction,
+  trigger,
   version,
 } from "./fixtures.js";
 
@@ -153,8 +154,8 @@ export const operationFixtures: FixtureTable = {
   "task/get": { block: "B8", params: currentTask, returns: { task: { id: ids.task } } },
   "task/create": {
     block: "B8",
-    params: { ...request, name: "Fixture task", rule, timezone: "UTC", action: { ...taskAction, attachments: [] } },
-    returns: { task: { created_by: { kind: "device", device: ids.personalDevice, client: ids.ownerClient }, name: "Fixture task", timezone: "UTC" } },
+    params: { ...request, name: "Fixture task", triggers: [trigger], action: { ...taskAction, attachments: [] } },
+    returns: { task: { created_by: { kind: "device", device: ids.personalDevice, client: ids.ownerClient }, name: "Fixture task", triggers: [trigger], max_running: 1, queued: 0 } },
     different: { name: "Different fixture task" },
   },
   "task/update": { block: "B8", params: { ...currentTask, changes: { name: "Renamed task" }, version }, returns: { task: { id: ids.task, name: "Renamed task" } } },
@@ -168,6 +169,7 @@ export const operationFixtures: FixtureTable = {
   "task/pause": { block: "B8", params: currentTask, returns: { task: { id: ids.task, paused: true } } },
   "task/resume": { block: "B8", params: { task: ids.pausedTask }, returns: { task: { id: ids.pausedTask, paused: false } } },
   "task/run": { block: "B8", params: { ...request, ...currentTask }, returns: { run: { task: ids.task, trigger: "manual" } }, different: { task: ids.pausedTask } },
+  "task/cancel_run": { block: "B8", params: { run: ids.queuedRun }, returns: { run: { id: ids.queuedRun, state: "skipped", reason: "cancelled" } } },
   "task/runs": { block: "B8", params: currentTask },
   "task/preview": { block: "B8", params: { rule, timezone: "UTC", count: 1 }, returns: { next: [later] } },
   "task/mark_seen": { block: "B8", params: currentTask, returns: { task: { id: ids.task, unseen_failure: false } } },

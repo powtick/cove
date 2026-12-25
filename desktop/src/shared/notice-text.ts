@@ -12,6 +12,13 @@ export function firstSentence(text: string): string {
   return (end ? line.slice(0, end.index + 1) : line).trim();
 }
 
+/** An automation's run that said nothing itself: that it succeeded, or why not (tasks/outcome.ts has the same words). */
+export function runText(strings: NoticeStrings, kind: string, reason: string | undefined): string {
+  if (kind === "done") return strings.tasks.result.ok;
+  const { reason: words } = strings.tasks;
+  return new Map(Object.entries(words)).get(reason ?? "") ?? words.launch_failed;
+}
+
 export function pendingText(strings: NoticeStrings, kind: string | undefined, summary?: string, prompt?: string): string {
   const preview = summary?.trim();
   switch (kind) {

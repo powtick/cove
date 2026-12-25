@@ -34,7 +34,7 @@ describe("presence (push.md “By presence”, api.md §3.8)", () => {
   });
 
   test("a hub with push off is not told", async () => {
-    const h = await setup(["schedules", "backup"]);
+    const h = await setup(["automations", "backup"]);
     h.reporter.view(scoped(HUB_ID, SESSION));
     h.reporter.idle({ idle_ms: Infinity, input: false });
     await h.wire.settle();

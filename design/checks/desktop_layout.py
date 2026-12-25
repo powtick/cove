@@ -85,21 +85,6 @@ async def typography(browser, base):
     assert not pg.errors, pg.errors
     await pg.close()
 
-    pg = await open_desktop(browser, base, "module=tasks")
-    pg.set_default_timeout(5000)
-    await pg.get_by_role("button", name="新建定时任务").first.click()
-    await still(pg)
-    first = pg.get_by_label("第一条消息", exact=True)
-    await first.fill("核对操作字号")
-    assert await first.evaluate(size) == ["15px", "25px"]
-    await pg.get_by_role("radio", name="发送到已有会话").click()
-    await still(pg)
-    message = pg.get_by_label("消息", exact=True)
-    assert await message.input_value() == "核对操作字号"
-    assert await message.evaluate(size) == ["15px", "25px"]
-    assert not pg.errors, pg.errors
-    await pg.close()
-
 
 async def column(browser, base):
     pg = await open_desktop(browser, base, width=400)

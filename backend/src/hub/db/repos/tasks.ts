@@ -1,0 +1,122 @@
+// `tasks` (docs/architecture/tables.md §3.4): the scheduled tasks as stored. Their runs are in `task-runs.ts`.
+import * as z from "zod";
+
+import { CoveActorSchema, type TaskAction, TaskActionSchema, type TaskTrigger, TaskTriggerSchema } from "../../../ops/index.js";
+import type { CoveActor } from "../../../ops/types/actor.js";
+import type { SqlRow, SqlRunner } from "../../../platform/db.js";
+import { first, IDS, idList, int, iso, isoOrNull, json, text, textOrNull } from "./row.js";
+
+/** Why a task does not run by itself; `null` while it does. */
+export type PausedReason = "user" | "once_done" | "restored";
+
+/** What the user sets. */
+export interface TaskDefinition {
+  readonly name: string;
+  readonly triggers: readonly TaskTrigger[];
+  readonly action: TaskAction;
+  readonly max_running: number;
+}
+
+export interface TaskRow extends TaskDefinition {
+  readonly id: string;
+  readonly paused_reason: PausedReason | null;
+  readonly next_at: string | null;
+  readonly failure_seen_at: string | null;
+  readonly created_by: CoveActor;
+  readonly updated_by: CoveActor;
+  readonly version: number;
+  readonly created_at: string;
+  readonly updated_at: string;
+}
+
+const COLUMNS = "id, name, triggers, action, max_running, paused_reason, next_at, failure_seen_at, created_by, updated_by, version, created_at, updated_at";
+const Triggers = z.array(TaskTriggerSchema);
+const PausedReasonSchema = z.enum(["user", "once_done", "restored"]);
+
+function taskRow(row: SqlRow): TaskRow {
+  const paused = textOrNull(row, "paused_reason");
+  return {
+    id: text(row, "id"),
+    name: text(row, "name"),
+    triggers: Triggers.parse(json(row, "triggers")),
+    action: TaskActionSchema.parse(json(row, "action")),
+    max_running: int(row, "max_running"),
+    paused_reason: paused === null ? null : PausedReasonSchema.parse(paused),
+    next_at: isoOrNull(row, "next_at"),
+    failure_seen_at: isoOrNull(row, "failure_seen_at"),
+    created_by: CoveActorSchema.parse(json(row, "created_by")),
+    updated_by: CoveActorSchema.parse(json(row, "updated_by")),
+    version: int(row, "version"),
+    created_at: iso(row, "created_at"),
+    updated_at: iso(row, "updated_at"),
+  };
+}
+
+export async function getTask(db: SqlRunner, id: string): Promise<TaskRow | undefined> {
+  const row = first((await db.query(`select ${COLUMNS} from tasks where id = $1`, [id])).rows);
+  return row && taskRow(row);
+}
+
+/** Whoever decides what a task does next holds its row: due times, starting a run by hand, the end of a run, edits. */
+export async function lockTask(tx: SqlRunner, id: string): Promise<TaskRow | undefined> {
+  const row = first((await tx.query(`select ${COLUMNS} from tasks where id = $1 for update`, [id])).rows);
+  return row && taskRow(row);
+}
+
+export async function tasksById(db: SqlRunner, ids: readonly string[]): Promise<TaskRow[]> {
+  return (await db.query(`select ${COLUMNS} from tasks where id in ${IDS} order by id`, [idList(ids)])).rows.map(taskRow);
+}
+
+export async function listTasks(db: SqlRunner, after: string | undefined, limit: number): Promise<TaskRow[]> {
+  return (await db.query(`select ${COLUMNS} from tasks where ($1::text is null or id > $1) order by id limit $2`, [after ?? null, limit])).rows.map(taskRow);
+}
+
+export async function insertTask(
+  tx: SqlRunner,
+  task: TaskDefinition & { readonly id: string; readonly paused: boolean; readonly next_at: Date | undefined; readonly by: CoveActor },
+  now: Date,
+): Promise<TaskRow> {
+  const { rows } = await tx.query(
+    `insert into tasks (id, name, triggers, action, max_running, paused_reason, next_at, created_by, updated_by, version, created_at, updated_at)
+     values ($1, $2, $3::text::jsonb, $4::text::jsonb, $5, $6, $7, $8::text::jsonb, $8::text::jsonb, 1, $9, $9) returning ${COLUMNS}`,
+    [
+      task.id,
+      task.name,
+      JSON.stringify(task.triggers),
+      JSON.stringify(task.action),
+      task.max_running,
+      task.paused ? "user" : null,
+      task.next_at?.toISOString() ?? null,
+      JSON.stringify(task.by),
+      now.toISOString(),
+    ],
+  );
+  return onlyRow(rows);
+}
+
+/** Writes the definition of a task its caller has locked; clients edit against `version`. */
+export async function defineTask(tx: SqlRunner, id: string, task: TaskDefinition & { readonly by: CoveActor }, now: Date): Promise<void> {
+  await tx.query(
+    `update tasks set name = $2, triggers = $3::text::jsonb, action = $4::text::jsonb, max_running = $5, updated_by = $6::text::jsonb, version = version + 1, updated_at = $7 where id = $1`,
+    [id, task.name, JSON.stringify(task.triggers), JSON.stringify(task.action), task.max_running, JSON.stringify(task.by), now.toISOString()],
+  );
+}
+
+/** When the task runs next, or why it does not. The schedule moving on is no edit: `version` stays. */
+export async function setSchedule(tx: SqlRunner, id: string, to: { readonly next_at: Date | undefined; readonly paused_reason: PausedReason | null }, now: Date): Promise<void> {
+  await tx.query("update tasks set next_at = $2, paused_reason = $3, updated_at = $4 where id = $1", [id, to.next_at?.toISOString() ?? null, to.paused_reason, now.toISOString()]);
+}
+
+export async function markFailuresSeen(db: SqlRunner, id: string, now: Date): Promise<boolean> {
+  return (await db.query("update tasks set failure_seen_at = $2 where id = $1", [id, now.toISOString()])).count === 1;
+}
+
+export async function deleteTask(tx: SqlRunner, id: string): Promise<boolean> {
+  return (await tx.query("delete from tasks where id = $1", [id])).count === 1;
+}
+
+function onlyRow(rows: readonly SqlRow[]): TaskRow {
+  const row = first(rows);
+  if (row === undefined) throw new Error("no task row returned");
+  return taskRow(row);
+}
