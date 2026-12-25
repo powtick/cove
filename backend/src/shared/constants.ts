@@ -304,8 +304,10 @@ export const PLUGIN_EVENT_BODY_MAX_CHARS = 64 * 1024;
 export const PLUGIN_EVENTS_KEEP_MS = 30 * DAY_MS;
 /** How often the hub looks for new versions in plugin libraries. */
 export const PLUGIN_LIBRARY_CHECK_MS = DAY_MS;
-/** An uploaded folder or a repository's archive. */
+/** An uploaded folder or a repository's archive, as it is transferred. */
 export const PLUGIN_PACKAGE_MAX_BYTES = 50 * MIB;
+/** A folder's files before they are packed: beyond this none is read, so that picking a large folder by mistake costs nothing. */
+export const PLUGIN_FOLDER_MAX_BYTES = 200 * MIB;
 /** One message of the plugin protocol. */
 export const PLUGIN_LINE_MAX_BYTES = 2 * MIB;
 /** A tool's whole result, as JSON. */
@@ -316,11 +318,13 @@ export const PLUGIN_LOG_LINE_MAX_CHARS = 2000;
 export const PLUGIN_START_TIMEOUT_MS = 30 * SECOND_MS;
 export const PLUGIN_CALL_TIMEOUT_MS = 30 * SECOND_MS;
 export const PLUGIN_TOOL_TIMEOUT_MS = MINUTE_MS;
+/** How long `cove mcp` and `cove plugin call` wait for a tool: longer than the hub, so that the hub says what happened. */
+export const PLUGIN_TOOL_WAIT_MS = 75 * SECOND_MS;
 /** How often `cove mcp` looks whether the tools changed. */
 export const MCP_TOOLS_POLL_MS = 30 * SECOND_MS;
 /** An agent that starts waits this long for the list; a later one is announced to it. */
 export const MCP_TOOLS_WAIT_MS = 3 * SECOND_MS;
-/** How long an agent waits for a tool: longer than the hub does, so that the hub says what happened. */
+/** How long an agent waits for a tool: longer than `cove mcp`, whose answer says whether to call again. */
 export const AGENT_TOOL_TIMEOUT_S = 90;
 /** The next step of a sign-in that waits for a person at a page or a code. */
 export const PLUGIN_LOGIN_TIMEOUT_MS = 10 * MINUTE_MS;

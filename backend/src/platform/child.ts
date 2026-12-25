@@ -15,7 +15,7 @@ export interface ChildEvents {
   line(line: string): void;
   /** What it writes to standard error, by line. */
   error(line: string): void;
-  /** The process ended and everything it wrote was read. */
+  /** The process ended and what it wrote was read. */
   exit(code: number): void;
 }
 
@@ -26,10 +26,18 @@ export interface ChildProcess {
   kill(signal: "SIGTERM" | "SIGKILL"): void;
 }
 
+/** A process the child started may hold its output open; what the child itself wrote is there long before. */
+const DRAIN_MS = 500;
+
 /** Starts a child; throws when the program cannot be started at all. */
 export type SpawnChild = (spec: ChildSpec, events: ChildEvents) => ChildProcess;
 
-async function readLines(stream: ReadableStream<Uint8Array>, limit: number, take: (line: string) => void): Promise<void> {
+interface Output {
+  read(): Promise<{ readonly value?: Uint8Array | undefined; readonly done: boolean }>;
+  cancel(): Promise<void>;
+}
+
+async function readLines(output: Output, limit: number, take: (line: string) => void): Promise<void> {
   const decoder = new TextDecoder();
   let rest = "";
   let dropping = false;
@@ -37,7 +45,9 @@ async function readLines(stream: ReadableStream<Uint8Array>, limit: number, take
     if (!dropping) take(text.endsWith("\r") ? text.slice(0, -1) : text);
     dropping = false;
   };
-  for await (const chunk of stream) {
+  for (;;) {
+    const { value: chunk, done } = await output.read();
+    if (done) break;
     const parts = (rest + decoder.decode(chunk, { stream: true })).split("\n");
     rest = parts.pop() ?? "";
     for (const part of parts) cut(part);
@@ -52,10 +62,15 @@ async function readLines(stream: ReadableStream<Uint8Array>, limit: number, take
 export const spawnChild: SpawnChild = (spec, events) => {
   const child: Subprocess<"pipe", "pipe", "pipe"> = spawn([spec.program, ...spec.args], { cwd: spec.cwd, env: { ...spec.env }, stdin: "pipe", stdout: "pipe", stderr: "pipe" });
   const input: FileSink = child.stdin;
-  const read = Promise.allSettled([readLines(child.stdout, spec.maxLineBytes, events.line), readLines(child.stderr, spec.maxLineBytes, events.error)]);
+  const outputs: readonly [Output, Output] = [child.stdout.getReader(), child.stderr.getReader()];
+  const read = Promise.allSettled([readLines(outputs[0], spec.maxLineBytes, events.line), readLines(outputs[1], spec.maxLineBytes, events.error)]);
   child.exited
     .then(async (code) => {
+      const enough = setTimeout(() => {
+        for (const output of outputs) output.cancel().catch(() => undefined);
+      }, DRAIN_MS);
       await read;
+      clearTimeout(enough);
       events.exit(code);
     })
     .catch(() => events.exit(-1));

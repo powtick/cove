@@ -16,6 +16,7 @@ import {
   changePlugin,
   deletePlugin,
   findPlugin,
+  iconsInUse,
   insertPlugin,
   librariesById,
   lockPlugin,
@@ -85,8 +86,9 @@ export class Plugins {
 
   /** Starts every enabled plugin, without waiting for any of them. */
   async start(): Promise<void> {
-    await this.#deps.files.prune(new Set(await pluginFolders(this.#deps.db)));
-    for (const row of await pluginsToRun(this.#deps.db)) this.#quietly(row.id, this.#run(row));
+    const { db, files } = this.#deps;
+    await files.prune(new Set(await pluginFolders(db)), new Set(await iconsInUse(db)));
+    for (const { id } of await pluginsToRun(db)) this.#quietly(id, this.restart(id));
   }
 
   async stop(): Promise<void> {
@@ -126,11 +128,12 @@ export class Plugins {
     return runner.call(method, params, timeoutMs);
   }
 
-  /** The tools of every plugin that can work now; `revision` changes when any of them does. */
+  /**
+   * The tools of every plugin that is on, signed in and set up; `revision` changes when any of them does. One that is
+   * just starting again keeps its tools: a call says why it cannot answer, and the agent's list stays as it is.
+   */
   async tools(): Promise<{ readonly revision: string; readonly tools: PluginToolEntry[] }> {
-    const running = [...this.#entries].filter(([, entry]) => entry.runner.phase === "ready").map(([id]) => id);
-    const rows = await pluginsById(this.#deps.db, running);
-    const tools = rows.filter((row) => row.enabled && canWork(row)).flatMap(toolEntries);
+    const tools = (await pluginsToRun(this.#deps.db)).filter(canWork).flatMap(toolEntries);
     return { revision: sha256Hex(JSON.stringify(tools)), tools };
   }
 
@@ -155,7 +158,7 @@ export class Plugins {
     return ok({ result: { events } });
   }
 
-  /** Whether sessions get the tools at all: some enabled plugin has one. */
+  /** Whether sessions get the tool server at all: some enabled plugin has a tool, if only once it is signed in to. */
   async hasTools(): Promise<boolean> {
     return (await pluginsToRun(this.#deps.db)).some((row) => row.manifest.tools.length > 0);
   }
@@ -172,7 +175,7 @@ export class Plugins {
     const row: NewPlugin = { id: newId(), library, key, folder: folder.value, manifest, icon: icon ?? null };
     return this.#inTurn(row.id, async () => {
       await db.transaction((tx) => insertPlugin(tx, row, clock.now()));
-      const started = await this.#restart(row.id);
+      const started = await (await this.#order(row.id)).started;
       if (started.ok) return ok(row.id);
       await this.#delete(row.id, folder.value);
       this.#changed(row.id);
@@ -193,13 +196,13 @@ export class Plugins {
         await files.remove(folder.value);
         return refuse("not_found");
       }
-      const started = await this.#restart(row.id);
+      const started = await (await this.#order(row.id)).started;
       if (started.ok) {
         await files.remove(before.folder);
         return ok(row.id);
       }
       await this.#change(row.id, { folder: before.folder, manifest: before.manifest, icon: before.icon, library: before.library });
-      await this.#restart(row.id);
+      await (await this.#order(row.id)).started;
       await files.remove(folder.value);
       return refuse("plugin_failed", { reason: started.reason });
     });
@@ -212,13 +215,13 @@ export class Plugins {
       if (before === undefined) return "gone";
       if (before === "stale") return "stale";
       this.logins.drop(id);
-      this.#quietly(id, this.#restart(id));
+      await this.#rerun(id);
       return "ok";
     });
   }
 
   async restart(id: string): Promise<void> {
-    await this.#inTurn(id, async () => this.#quietly(id, this.#restart(id)));
+    await this.#inTurn(id, () => this.#rerun(id));
   }
 
   async remove(row: PluginRow): Promise<void> {
@@ -259,15 +262,29 @@ export class Plugins {
 
   // ------------------------------------------------------------------ running them
 
-  async #restart(id: string): Promise<Started> {
+  /**
+   * Has the plugin run as its row says now. Only in its turn: this resolves once the runner has the order, so orders
+   * come in the order of the turns and a removal is always the last one. `started` tells how it went.
+   */
+  async #order(id: string): Promise<{ readonly started: Promise<Started> }> {
     const row = await this.#deps.db.transaction((tx) => lockPlugin(tx, id));
-    if (row === undefined) return { ok: false, reason: "the plugin was removed" };
-    if (row.enabled) return this.#run(row);
+    if (row === undefined) return { started: Promise.resolve({ ok: false, reason: "the plugin was removed" }) };
+    return { started: row.enabled ? this.#run(row) : this.#halt(id) };
+  }
+
+  /** The same, without waiting for the new process: what becomes of it shows in the plugin's state. */
+  async #rerun(id: string): Promise<void> {
+    const { started } = await this.#order(id);
+    this.#quietly(id, started);
+  }
+
+  async #halt(id: string): Promise<Started> {
     await this.#entries.get(id)?.runner.stop();
     this.#changed(id);
     return { ok: true };
   }
 
+  /** Gives the runner the order before it first waits for anything. */
   async #run(row: PrivatePluginRow): Promise<Started> {
     if (this.#stopped) return { ok: false, reason: "the hub is stopping" };
     const secrets = this.#open(row);
@@ -376,7 +393,7 @@ export class Plugins {
         await changePlugin(tx, id, { account, sealed: secretBox.seal(id, JSON.stringify(secrets)), login_expired: false }, clock.now());
         return true;
       });
-      if (kept) this.#quietly(id, this.#restart(id));
+      if (kept) await this.#rerun(id);
       return kept;
     });
   }

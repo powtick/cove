@@ -24,14 +24,14 @@ It has no UI of its own, cannot call Cove's operations, does not run on nodes, a
 - **Restarts**: after one second, doubling up to five minutes, for ever. Clients see `starting` until the third failure in a row, then `failed` with the reason. One minute up forgets the failures.
 - **State** (`Plugin.state`): `disabled`, `failed`, `needs_login`, `login_expired`, `needs_settings`, `starting`, `running`, in this order of precedence. Only enabled, credentials and expiry are stored; the rest is computed.
 - Changing settings, signing in and turning on or off restart the process.
-- **Log**: the last 500 lines, in memory. Values given as secrets are masked.
+- **Log**: the last 500 lines, in memory. Values given as secrets are masked, those of at least six characters: shorter ones could be any word.
 
 ## 3. Libraries and installing
 
 A **plugin library** is a folder or public repository with `cove-library.json` (`{ "schema": 1, "name": "…" }`) and one folder per plugin under `plugins/`. A repository or folder with `cove-plugin.json` at its root is a **single plugin**.
 
 - **From a repository**: the hub asks `<address>.git/info/refs` for the default branch's commit and downloads that commit's archive. It needs no git. This works with GitHub, GitLab and Forgejo sites (Codeberg); Gitee serves no archive without signing in. Only `https`, only public repositories, at most 50 MB.
-- **From a folder**: the desktop and `cove plugin install` pack it (without `.git`, `node_modules` and `.env`) and upload it like an attachment.
+- **From a folder**: the desktop and `cove plugin install` pack it (without `.git`, `node_modules` and `.env`) and upload it like an attachment, at most 50 MB packed.
 - **Short name** (`Plugin.key`): by default the manifest's `id`. A second account of the same service gets another one, such as `lark-2`. It is part of the tools' names and never changes.
 - **Updates**: raising `version` on the default branch is all. The hub looks once a day, clients when they open the page. An update never installs itself.
 - **Upgrading** runs the new version in place of the old one; if it does not start within 30 seconds, the old one goes on. Credentials, settings and the cursor stay.
@@ -52,7 +52,9 @@ Agents do not connect to the hub themselves: its certificate is self-signed and 
 - **Names**: `<key>__<tool>`, in Claude Code `mcp__cove__<key>__<tool>`: at most 63 characters. The description starts with the plugin's name and account, which tells two accounts apart.
 - **Approval** follows the agent's own mode. Cove adds no limit and allows nothing in the user's name.
 - **Results**: MCP content (text and images), at most 1 MB. A tool's own failure is a result with `isError`. Arguments are checked against `input_schema` first. After a timeout, a read may be repeated; for a write the agent is told to check first.
+- **Which**: those of every plugin that is on, signed in and set up. A plugin that is starting again or keeps failing stays in the list; a call then says why it cannot answer.
 - **Changes**: `cove mcp` asks for the tools every 30 seconds and tells the agent when they changed.
+- **Waiting**: the hub gives a tool 60 seconds, `cove mcp` waits 75 and Codex is set to 90, so the agent always reads the hub's own account of a timeout.
 - **Audit**: the session, the plugin and the outcome; neither arguments nor results.
 
 ## 5. Operations, topics and errors
@@ -70,9 +72,9 @@ The columns are those of [api.md §3](api.md#3-operations), [§4.2](api.md#42-_c
 | `plugin/library_add` | `{ request_id, url }` → `{ library }` | `library_unreachable { reason }`, `plugin_invalid { field, reason }` | C·CLI | — | Plugins (Add, Remote repository) |
 | `plugin/library_refresh` | `{ library }` → `{ library }` | `library_unreachable`, `plugin_invalid` | C | — | Plugins (Check for updates, opening the page) |
 | `plugin/library_remove` | `{ library }` → `{}` | — | C | — | Plugins |
-| `plugin/preview` | `{ package: ref }` → `{ package, offers: PluginOffer[] }` | `plugin_invalid` | C·CLI | — | Plugins (Add, Local folder) |
-| `plugin/install` | `{ request_id, source, key? }` → `{ plugin }` | `name_taken`, `plugin_invalid`, `plugin_failed { reason }`, `library_unreachable` | C·CLI | — | Plugins (install, add an account) |
-| `plugin/upgrade` | `{ request_id, plugin, source? }` → `{ plugin }` | `plugin_invalid`, `plugin_failed`, `library_unreachable` | C·CLI | — | Plugins (Update) |
+| `plugin/preview` | `{ package: ref }` → `{ package, offers: PluginOffer[] }` | `plugin_invalid`, `attachment_too_large` | C·CLI | — | Plugins (Add, Local folder) |
+| `plugin/install` | `{ request_id, source, key? }` → `{ plugin }` | `name_taken`, `plugin_invalid`, `plugin_failed { reason }`, `library_unreachable`, `attachment_too_large` | C·CLI | — | Plugins (install, add an account) |
+| `plugin/upgrade` | `{ request_id, plugin, source? }` → `{ plugin }` | `plugin_invalid`, `plugin_failed`, `library_unreachable`, `attachment_too_large` | C·CLI | — | Plugins (Update) |
 | `plugin/update` | `{ plugin, version, settings?, enabled? }` → `{ plugin }` | `invalid_settings { field }` | C | — | Plugins (settings, turn on or off) |
 | `plugin/config_options` | `{ plugin, key }` → `{ options: { value, label }[] }` | `plugin_not_running { reason }`, `plugin_timeout` | C | — | Plugins (settings) |
 | `plugin/restart` | `{ plugin }` → `{ plugin }` | — | C·CLI | — | Plugins |

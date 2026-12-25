@@ -1,6 +1,6 @@
 // Plugins against a real database, with their processes in memory: what is stored, what survives a failure.
 import { afterEach, expect, test } from "bun:test";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -112,7 +112,7 @@ async function fixture() {
     now += ms;
     scheduler.runDue();
   };
-  return { db, service, fake, received, signIn, installed, row, view, folders, restarted, advance };
+  return { db, root, service, fake, received, signIn, installed, row, view, folders, restarted, advance };
 }
 
 test("a plugin gets its credentials in the greeting, never in its environment, and receives only once signed in", async () => {
@@ -201,8 +201,35 @@ test("signing in again must be the same account; signing out first allows anothe
   expect(await view(id)).toMatchObject({ state: "running", account: other });
 });
 
-test("tools are there while a plugin can work, and their revision follows", async () => {
-  const { service, installed, signIn, view } = await fixture();
+test("what was asked last is what runs: nothing outlives a removal, and the newest settings win", async () => {
+  const { service, fake, installed, row, folders } = await fixture();
+  const id = await installed();
+  const rest = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  };
+  await Promise.all([service.apply(id, { settings: { room: "old" } }), service.restart(id), service.apply(id, { settings: { room: "new" } })]);
+  await rest();
+  expect(service.live(id)?.phase).toBe("ready");
+  expect(fake.last.paramsOf("initialize")).toMatchObject({ settings: { room: "new" } });
+  expect(fake.children.filter((child) => child.signals.length === 0)).toEqual([fake.last]);
+  await Promise.all([service.apply(id, { settings: {} }), service.restart(id), service.remove(await row())]);
+  await rest();
+  expect(fake.children.filter((child) => child.signals.length === 0)).toEqual([]);
+  expect(await folders()).toEqual([]);
+});
+
+test("a start throws away the pictures that no plugin and no library shows", async () => {
+  const { service, db, root, installed } = await fixture();
+  await installed();
+  await db.query("update plugins set icon = 'shown'");
+  await mkdir(join(root, "icons"));
+  for (const name of ["shown.png", "old.png"]) await writeFile(join(root, "icons", name), "");
+  await service.start();
+  expect(await readdir(join(root, "icons"))).toEqual(["shown.png"]);
+});
+
+test("tools are there while a plugin is set up, through its restarts too, and their revision follows", async () => {
+  const { service, fake, installed, signIn, view } = await fixture();
   expect(await service.hasTools()).toBe(false);
   const id = await installed();
   const before = await service.tools();
@@ -212,6 +239,9 @@ test("tools are there while a plugin can work, and their revision follows", asyn
   expect(after.tools).toMatchObject([{ plugin: id, plugin_key: "chat", plugin_name: "Chat", name: "send", account: "Ada" }]);
   expect(after.revision).not.toBe(before.revision);
   expect(await service.hasTools()).toBe(true);
+  fake.last.exit(1);
+  expect((await view(id)).state).toBe("starting");
+  expect(await service.tools()).toEqual(after);
   await service.apply(id, { enabled: false });
   await settled();
   expect((await view(id)).state).toBe("disabled");

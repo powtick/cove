@@ -1,7 +1,7 @@
 // The hub's `plugins/` directory: what is installed, the libraries' archives and the pictures
 // (docs/architecture/storage.md). A folder here belongs to one version of one plugin and never changes.
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import * as z from "zod";
 
 import type { PluginManifest } from "../../../ops/index.js";
@@ -121,10 +121,11 @@ export class PluginFiles {
     return rm(this.#path("installed", folder), { recursive: true, force: true });
   }
 
-  /** At start: folders an interrupted installation or removal left behind. */
-  async prune(used: ReadonlySet<string>): Promise<void> {
+  /** At start: folders an interrupted installation or removal left behind, and pictures nothing shows any more. */
+  async prune(folders: ReadonlySet<string>, icons: ReadonlySet<string>): Promise<void> {
     await rm(this.#path("unpacking"), { recursive: true, force: true });
-    for (const folder of await readdir(this.#path("installed")).catch(() => [])) if (!used.has(folder)) await this.remove(folder);
+    for (const folder of await readdir(this.#path("installed")).catch(() => [])) if (!folders.has(folder)) await this.remove(folder);
+    for (const file of await readdir(this.#path("icons")).catch(() => [])) if (!icons.has(basename(file, ".png"))) await rm(this.#path("icons", file), { force: true });
   }
 
   /** How to start it. `--no-install` keeps Bun from fetching a package it does not find. */

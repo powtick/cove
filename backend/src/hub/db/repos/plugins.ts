@@ -159,6 +159,13 @@ export async function pluginFolders(db: SqlRunner): Promise<string[]> {
   return (await db.query("select folder from plugins")).rows.map((row) => text(row, "folder"));
 }
 
+/** The pictures of the installed plugins and of those the libraries offer. */
+export async function iconsInUse(db: SqlRunner): Promise<string[]> {
+  const installed = (await db.query("select icon from plugins where icon is not null")).rows.map((row) => text(row, "icon"));
+  const libraries = (await db.query(`select ${LIBRARY} from plugin_libraries`)).rows.map(libraryRow);
+  return [...installed, ...libraries.flatMap((library) => library.offers.flatMap((offer) => offer.icon ?? []))];
+}
+
 export interface LibraryRow extends PluginLibrary {
   readonly commit: string;
 }
