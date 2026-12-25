@@ -33,7 +33,8 @@
       "fs_search_default_limit": 20,
       "notify_heartbeat_ms": 30000,
       "presence_report_interval_ms": 30000,
-      "push_escalate_ms": 180000
+      "push_escalate_ms": 180000,
+      "domain_logo_max_bytes": 524288
     }
   },
   "domain": {

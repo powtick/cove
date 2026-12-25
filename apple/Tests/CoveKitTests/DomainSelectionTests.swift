@@ -174,8 +174,11 @@ struct DomainSelectionTests {
         @Test func aDomainLogoIsUploadedOnceKeptAndTakenAway() async throws {
             let files = MockUploadHTTPTransport()
             let h = try await MenuHarness.connected(httpTransport: files)
-            // The recorded hello is from before logos: such a hub offers no change.
-            #expect(!h.coordinator.takesLogo(domainID: h.domain.id))
+            #expect(h.coordinator.takesLogo(domainID: h.domain.id))
+            var older = h.server.fixture.hello
+            older.constants.domainLogoMaxBytes = nil
+            h.domain.apply(.connected(older))
+            #expect(!h.coordinator.takesLogo(domainID: h.domain.id), "a hub from before logos offers no change")
             #expect(h.coordinator.domainLogo(h.domain) == nil)
             var domain = h.server.fixture.domain
             domain.logo = "file-ref-001"
