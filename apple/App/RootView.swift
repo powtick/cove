@@ -98,12 +98,12 @@ struct RootView: View {
                     }
             }
         }
-        .onChange(of: coordinator.appStore.domains.map(\.id)) { _, joined in
+        .onChange(of: coordinator.appStore.domains.map(\.id)) { before, joined in
             // A domain left takes its pages with it.
             let gone = { (id: String?) in id.map { !joined.contains($0) } ?? false }
             if path.contains(where: { gone($0.domainID) }) { path = [] }
             if gone(splitRoute?.domainID) { splitRoute = nil }
-            if splitRoute == .module(.tasks) { splitDetailPath = NavigationPath() }
+            if splitRoute == .module(.tasks), before.contains(where: gone) { splitDetailPath = NavigationPath() }
             if gone(revealSession?.domainID) { revealSession = nil }
         }
         .onChange(of: devicesDomains) { previous, current in

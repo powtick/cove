@@ -91,16 +91,19 @@ struct NewSessionBox: View {
                 .padding(.horizontal, CoveTheme.Space.s1Half)
 
             // design-lint: allow H13 states.md §4: one of the few placeholders allowed, it says what to write.
-            TextField(String(localized: "Describe the task"), text: $model.draftText, axis: .vertical)
-                .font(writes == .command ? CoveTheme.Typography.code : CoveTheme.Typography.body)
-                .foregroundStyle(CoveTheme.Colors.text)
-                .lineLimit(1...ComposerLines.max)
-                .padding(.horizontal, CoveTheme.Space.s2)
-                .focused(promptFocused)
-                .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture { promptFocused.wrappedValue = true }
-                .accessibilityIdentifier("new-prompt")
+            TextField(
+                writes == .command ? String(localized: "Run a command") : String(localized: "Describe the task"),
+                text: $model.draftText, axis: .vertical
+            )
+            .font(writes == .command ? CoveTheme.Typography.code : CoveTheme.Typography.body)
+            .foregroundStyle(CoveTheme.Colors.text)
+            .lineLimit(1...ComposerLines.max)
+            .padding(.horizontal, CoveTheme.Space.s2)
+            .focused(promptFocused)
+            .frame(maxWidth: .infinity, minHeight: CoveTheme.Size.hit, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { promptFocused.wrappedValue = true }
+            .accessibilityIdentifier("new-prompt")
 
             controls
                 .padding(.bottom, CoveTheme.Space.tight)

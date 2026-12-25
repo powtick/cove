@@ -60,7 +60,8 @@ public final class AppCoordinator {
     internal var runtimes: [String: DomainRuntime] = [:]
     @ObservationIgnored private var readingPositions: [ScopedSessionID: SessionReadingPosition] = [:]
     @ObservationIgnored internal var openSessions: [ScopedSessionID: SessionDetailModel] = [:]
-    internal var bootstrappedDomains: Set<String> = []
+    /// The topics read and subscribed to in each domain.
+    private var bootstrappedTopics: [String: Set<CoveTopic>] = [:]
     private var startRequested = false
 
     public init(
@@ -412,7 +413,7 @@ public final class AppCoordinator {
             runtime.cancelAllRefetches()
             await runtime.client.disconnect()
         }
-        bootstrappedDomains.remove(domainID)
+        bootstrappedTopics.removeValue(forKey: domainID)
         liveResourceDomainIDs.remove(domainID)
         notifyPrefsByDomain.removeValue(forKey: domainID)
         withdrawLocalSendNotices(forDomain: domainID)
@@ -443,22 +444,25 @@ public final class AppCoordinator {
         guard let runtime = runtimes[domainID] else { return }
         // A cached cursor can replay deltas, but each new connection also confirms the full address list.
         runtime.startRefetch(for: TopicKey(topic: .domain))
-        if !bootstrappedDomains.contains(domainID) {
-            bootstrappedDomains.insert(domainID)
-            // The hub refuses a whole subscription for one topic it does not have.
-            let topics = [CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks]
-                .filter { $0.module.map(runtime.model.hasModule) ?? true }
-                .map { TopicKey(topic: $0) }
-            for key in topics where key.topic != .domain && runtime.model.cursors[key] == nil {
+        // The hub refuses a whole subscription for one topic it does not have. A module can be switched on later: its
+        // topics are new on the connection that says so.
+        let topics = [CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks, .deviceResources]
+            .filter { $0.module.map(runtime.model.hasModule) ?? true }
+        let known = bootstrappedTopics[domainID] ?? []
+        bootstrappedTopics[domainID] = Set(topics)
+        let new = topics.filter { !known.contains($0) }.map { TopicKey(topic: $0) }
+        if !new.isEmpty {
+            for key in new
+            where key.topic != .domain && key.topic != .deviceResources && runtime.model.cursors[key] == nil {
                 runtime.startRefetch(for: key)
             }
             await runtime.waitForPendingRefetches()
-            var watchList = topics.map { key in
-                (key: key, after: runtime.model.cursors[key], live: Optional<Bool>.none)
-            }
-            watchList.append(
-                (key: TopicKey(topic: .deviceResources), after: nil, live: liveResourceDomainIDs.contains(domainID)))
-            await runtime.client.watch(watchList)
+            await runtime.client.watch(
+                new.map { key in
+                    key.topic == .deviceResources
+                        ? (key: key, after: nil, live: liveResourceDomainIDs.contains(domainID))
+                        : (key: key, after: runtime.model.cursors[key], live: nil)
+                })
         }
         if let hosts = try? await runtime.client.listHosts() {
             runtime.model.replaceHosts(hosts)

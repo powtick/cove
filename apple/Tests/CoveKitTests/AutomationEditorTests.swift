@@ -99,6 +99,91 @@ struct AutomationEditorTests {
         #expect(action == was)
     }
 
+    /// Renaming one never changes what it runs with, whatever the device has lost since.
+    @Test func whatTheDeviceNoLongerHasStaysUntilAnotherIsPicked() async throws {
+        let gone = ModelSelection(service: nil, model: "retired", effort: "high")
+        for agent in ["claude-code", "uninstalled"] {
+            let setup = try await Self.connected { task in
+                guard case .create(var action) = task.action else { return }
+                action.agent = agent
+                action.config = ["model": gone.model, "effort": "high"]
+                task.action = .create(action)
+            }
+            let menu = MenuModel(name: "newest", efforts: ["low"], defaultEffort: "low", imageInput: true)
+            for provider in [nil] + setup.menu.server.fixture.providers.map(Optional.some) {
+                try await setup.menu.server.reply(
+                    CoveOps.modelMenu.name, for: provider?.id,
+                    with: ModelMenuResult(items: [menu], provider: provider?.id, name: provider?.name))
+            }
+            let original = try setup.task()
+            let model = AutomationEditorModel(
+                coordinator: setup.coordinator, domainID: setup.domain.id, original: original)
+            await model.box.loadModelMenu()
+            #expect(model.box.agent?.id == agent)
+            #expect((model.box.unavailableReason != nil) == (agent == "uninstalled"))
+            if agent == "claude-code" {
+                #expect(!model.box.modelMenu.groups(fallback: model.box.config).isEmpty)
+                #expect(model.box.selectedModel == gone)
+            }
+            model.name = "Every night"
+            #expect(await model.save())
+            let sent = try await setup.sent(CoveOps.taskUpdate.name, as: TaskUpdateParams.self)
+            guard case .create(let action) = sent.changes.action else {
+                Issue.record("opens a session of its own")
+                return
+            }
+            #expect(action.agent == agent && action.config["model"] == "retired" && action.config["effort"] == "high")
+        }
+    }
+
+    @Test func aFileThatDidNotGoUpIsNotLeftOutInSilence() async throws {
+        let setup = try await Self.connected()
+        let model = AutomationEditorModel(
+            coordinator: setup.coordinator, domainID: setup.domain.id, original: try setup.task())
+        await model.box.loadModelMenu()
+        #expect(model.canSave)
+        for state in [DraftAttachmentItem.UploadState.failed(message: ""), .tooLarge(maxBytes: 1)] {
+            var file = setup.menu.photo
+            file.state = state
+            model.box.attachments = [file]
+            #expect(!model.canSave)
+        }
+        model.box.removeAttachment(id: setup.menu.photo.id)
+        #expect(model.canSave)
+    }
+
+    @Test func aSavedImageCanGoAsAFileAndBack() async throws {
+        let setup = try await Self.connected { task in
+            guard case .create(var action) = task.action else { return }
+            action.attachments = [.init(ref: "f1", as: .image, name: "a.png")]
+            task.action = .create(action)
+        }
+        let model = AutomationEditorModel(
+            coordinator: setup.coordinator, domainID: setup.domain.id, original: try setup.task())
+        #expect(model.box.taskFiles.map(\.isImage) == [true])
+        model.box.toggleSendAsFile(id: "f1")
+        #expect(model.box.taskFiles.map(\.isImage) == [false])
+        model.box.toggleSendAsFile(id: "f1")
+        #expect(model.box.taskFiles.map(\.isImage) == [true] && model.box.failure == nil)
+    }
+
+    @Test func timesOfARuleThatCannotBeAskedAboutAreNotTheOnesBefore() async throws {
+        let setup = try await Self.connected()
+        let model = AutomationEditorModel(coordinator: setup.coordinator, domainID: setup.domain.id)
+        let next = ["2030-01-07T09:00:00Z", "2030-01-08T09:00:00Z"].map(Timestamp.init(rawValue:))
+        try await setup.menu.server.reply(CoveOps.taskPreview.name, with: TaskPreviewResult(next: next))
+        await model.loadTimes()
+        #expect(model.times.count == 2 && !model.neverRuns)
+        try await setup.menu.server.reply(CoveOps.taskPreview.name, with: TaskPreviewResult(next: []))
+        model.rule = .once(at: "2020-01-01T09:00")
+        await model.loadTimes()
+        #expect(model.times.isEmpty && model.neverRuns)
+        await setup.menu.server.reject(CoveOps.taskPreview.name, name: "internal")
+        model.rule = .daily(time: "10:00")
+        await model.loadTimes()
+        #expect(model.times.isEmpty && !model.neverRuns)
+    }
+
     @Test func writingToASessionQueuesAndKeepsTheText() async throws {
         let setup = try await Self.connected()
         let model = AutomationEditorModel(coordinator: setup.coordinator, domainID: setup.domain.id)
@@ -124,6 +209,7 @@ struct AutomationEditorTests {
             action.agent = AutomationText.terminalAgent
             action.config = [:]
             action.prompt = "bun test"
+            action.attachments = [.init(ref: "f1", as: .attachment, name: "notes.md")]
             task.action = .create(action)
         }
         let model = AutomationEditorModel(
@@ -131,6 +217,7 @@ struct AutomationEditorTests {
             original: try setup.task())
         #expect(model.isCommand && model.canSave)
         model.box.draftText = "bun test --bail"
+        model.box.removeAttachment(id: "f1")
         #expect(await model.save())
         let sent = try await setup.sent(CoveOps.taskUpdate.name, as: TaskUpdateParams.self)
         guard case .create(let action) = sent.changes.action else {
@@ -139,6 +226,7 @@ struct AutomationEditorTests {
         }
         #expect(
             action.agent == AutomationText.terminalAgent && action.prompt == "bun test --bail" && action.config.isEmpty)
+        #expect(action.attachments.isEmpty)
     }
 
     @Test func aRefusalSaysWhyAndKeepsTheDialog() async throws {

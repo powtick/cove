@@ -28,7 +28,7 @@ struct AutomationEditor: View {
                         promptFocused = false
                         showsEnvironment = true
                     })
-                if let failure = model.failure {
+                if let failure = model.failure ?? model.box.failure {
                     Section { FailureLine(failure: failure) }
                         .listRowBackground(Color.clear)
                 }
@@ -118,6 +118,6 @@ private struct AutomationActionFields: View {
         } footer: {
             if model.sessionID == nil, let unavailable = box.unavailableReason { Text(verbatim: unavailable.sentence) }
         }
-        .task(id: box.modelTarget) { if writes == .launch { await box.loadModelMenu() } }
+        .task(id: writes == .launch ? box.modelTarget : nil) { if writes == .launch { await box.loadModelMenu() } }
     }
 }

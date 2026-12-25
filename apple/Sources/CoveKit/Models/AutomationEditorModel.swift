@@ -124,7 +124,7 @@ public final class AutomationEditorModel: Identifiable {
     public var defaultName: String { AutomationText.name(from: box.draftText) }
 
     public var canSave: Bool {
-        guard !saving, rule.isComplete, !neverRuns, !box.attachments.contains(where: \.isUploading),
+        guard !saving, rule.isComplete, !neverRuns, box.attachments.allSatisfy(\.isReadyToSend),
             !box.draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return false }
         return sessionID == nil ? action != nil : session != nil
@@ -132,13 +132,15 @@ public final class AutomationEditorModel: Identifiable {
 
     /// Asks the hub for the next times of the rule as it is written.
     public func loadTimes() async {
-        guard rule.isComplete, let coordinator else { return }
         let (asked, askedZone) = (rule, zone)
-        guard let next = try? await coordinator.nextRuns(of: asked, zone: askedZone, in: domainID),
-            !Task.isCancelled, asked == rule, askedZone == zone
-        else { return }
-        times = next
-        neverRuns = next.isEmpty
+        var next: [Date]?
+        if asked.isComplete, let coordinator {
+            next = try? await coordinator.nextRuns(of: asked, zone: askedZone, in: domainID)
+        }
+        guard !Task.isCancelled, asked == rule, askedZone == zone else { return }
+        // Not known is neither the times of the rule before nor a rule that never comes.
+        times = next ?? []
+        neverRuns = next?.isEmpty == true
     }
 
     private var action: TaskAction? {
@@ -150,6 +152,7 @@ public final class AutomationEditorModel: Identifiable {
         }
         guard var command = box.place(kept, own: ownWorktree && canHaveWorktree) else { return nil }
         command.prompt = box.draftText
+        command.attachments = box.taskFiles.map(\.launched)
         return .create(command)
     }
 
