@@ -22,6 +22,7 @@
       "archive": "Archive",
       "sessions": "Sessions",
       "noResults": "No results for “{q}”",
+      "moreIn": "{n} more in {name}",
       "showSidebar": "Show sidebar",
       "hideSidebar": "Hide sidebar",
       "moveUp": "Move up",
@@ -63,6 +64,7 @@
       "start": "Start on a device"
     },
     "errors": {
+      "picture": "Couldn’t read this picture",
       "host_unreachable": "Can't save while the device is unreachable",
       "file_too_large": "This file is too large to save",
       "read_only_path": "Can't save in a read-only location",
@@ -446,6 +448,7 @@
       "labelWith": "{name}, {state}",
       "taskFailed": "A task run failed",
       "modules": "Modules",
+      "allDomains": "All Domains",
       "devices": "Devices"
     },
     "tasks": {
@@ -591,6 +594,10 @@
     "devices": {
       "title": "Devices",
       "joinDomain": "Join Domain",
+      "changeLogo": "Change Logo",
+      "chooseLogo": "Choose Picture",
+      "removeLogo": "Remove Logo",
+      "nameTooLong": "Name too long",
       "roles": {
         "hub": "Hub",
         "node": "Node",
@@ -1149,6 +1156,7 @@
       "archive": "归档",
       "sessions": "会话",
       "noResults": "没有「{q}」",
+      "moreIn": "{name}还有 {n} 条",
       "showSidebar": "显示侧栏",
       "hideSidebar": "隐藏侧栏",
       "moveUp": "上移",
@@ -1190,6 +1198,7 @@
       "start": "从一台设备开始"
     },
     "errors": {
+      "picture": "无法读取这张图片",
       "host_unreachable": "无法连接设备，文件未保存",
       "file_too_large": "文件过大，无法保存",
       "read_only_path": "这个位置只读，无法保存文件",
@@ -1573,6 +1582,7 @@
       "labelWith": "{name}，{state}",
       "taskFailed": "有任务运行失败",
       "modules": "模块",
+      "allDomains": "所有域",
       "devices": "设备"
     },
     "tasks": {
@@ -1718,6 +1728,10 @@
     "devices": {
       "title": "设备",
       "joinDomain": "加入域",
+      "changeLogo": "更换 logo",
+      "chooseLogo": "选取图片",
+      "removeLogo": "移除 logo",
+      "nameTooLong": "名称过长",
       "roles": {
         "hub": "中枢",
         "node": "节点",

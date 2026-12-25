@@ -170,7 +170,10 @@ export function PairClient({ domain }: { domain: string }) {
   return <LinkBlock link={link} dead={pairing.remaining <= 0} />;
 }
 
-/** Join Domain: the pairing column of the first launch; connected, the drawer closes and the window goes over to the new domain. */
+/**
+ * Join Domain: the pairing column of the first launch; connected, the drawer closes, the window goes over to the new
+ * domain, and every domain shows again, so the new one is not hidden by the domain filter.
+ */
 export function JoinDomain() {
   const incoming = usePendingLink();
   return (
@@ -180,6 +183,7 @@ export function JoinDomain() {
         onConnected={(domain) => {
           incoming.clear();
           useStore.getState().openDrawer(null);
+          useStore.getState().setScope(null);
           if (live) useStore.getState().setDomain(domain.hub_id);
           else joinSampleDomain(connectLink({ hub_id: domain.hub_id, addrs: [...domain.addrs], fingerprint: domain.fingerprint }));
         }}

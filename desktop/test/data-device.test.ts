@@ -8,7 +8,17 @@ import { classifyAttachmentPart } from "../src/renderer/src/data/attachments-ops
 import { memoryBackend } from "../src/renderer/src/data/cache";
 import { configPills } from "../src/renderer/src/data/config-pills";
 import { createSessionOp } from "../src/renderer/src/data/create-ops";
-import { removeNodeOp, renameDeviceOp, renameDomainOp, revokeClientOp, runBackupOp, updateBackupSettingsOp, updateConnectionSettingsOp, updateDevicesOp } from "../src/renderer/src/data/device-ops";
+import {
+  removeNodeOp,
+  renameDeviceOp,
+  renameDomainOp,
+  revokeClientOp,
+  runBackupOp,
+  setDomainLogoOp,
+  updateBackupSettingsOp,
+  updateConnectionSettingsOp,
+  updateDevicesOp,
+} from "../src/renderer/src/data/device-ops";
 import { startHubData } from "../src/renderer/src/data/hub";
 import { CoveError } from "../src/renderer/src/data/link";
 import { applyModelPick, launchSelection, menuItem, modelConfig, modelLabels, readMenu, sessionSelection, sessionSupportsImages, withSubscription } from "../src/renderer/src/data/model-menu";
@@ -113,6 +123,19 @@ describe("D3 device_resources live toggle and M1 device/domain ops", () => {
     }
     expect(takenErr).toBeInstanceOf(CoveError);
     expect((takenErr as CoveError).name).toBe("name_taken");
+  });
+
+  test("domain/set_logo gives the domain a picture and takes it away, and a name too long is refused by the hub", async () => {
+    const h = await setup();
+    const logo = () => h.runtime.store.getState().domains[HUB_ID]?.data.domain?.logo;
+    const ref = "ab".repeat(32);
+    expect(h.runtime.store.getState().domains[HUB_ID]?.hello?.constants.domain_logo_max_bytes).toBeGreaterThan(0);
+    expect((await h.run(setDomainLogoOp(h.runtime, HUB_ID, ref))).logo).toBe(ref);
+    expect(logo()).toBe(ref);
+    expect((await h.run(setDomainLogoOp(h.runtime, HUB_ID))).logo).toBeUndefined();
+    expect(logo()).toBeUndefined();
+    const refused = await h.run(renameDomainOp(h.runtime, HUB_ID, "公司开发测试环境二")).catch((error: unknown) => error);
+    expect(refused).toMatchObject({ name: "name_too_long" });
   });
 
   test("domain/rename, domain/update_settings, and backup/run converge via domain topic push", async () => {

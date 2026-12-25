@@ -2,6 +2,7 @@
 
 import { type Client, SHARED_CONSTANTS } from "@cove/backend/ops";
 import type { SetupKind } from "../devices/setups";
+import { bridge } from "../platform/electron";
 import { recordWriteFailure } from "./actions";
 import {
   type BackupSettingsPatch,
@@ -11,12 +12,14 @@ import {
   renameDomainOp,
   revokeClientOp,
   runBackupOp,
+  setDomainLogoOp,
   startSetupOp,
   stopSetupOp,
   updateBackupSettingsOp,
   updateConnectionSettingsOp,
   updateDevicesOp,
 } from "./device-ops";
+import { CoveError } from "./link";
 import { live } from "./live";
 import { useOpsState } from "./ops-state";
 import { unscoped } from "./view";
@@ -63,6 +66,25 @@ export async function renameDomainOnHub(hubId: string, name: string): Promise<bo
   } catch (error) {
     recordWriteFailure(opKey, { hubId, op: "_cove/domain/rename", error });
     return false;
+  }
+}
+
+/** Uploads the picture and makes it the domain's logo, or takes the logo away; errors show on `domain:<hubId>`. */
+export async function setDomainLogoOnHub(hubId: string, picture: Blob | null): Promise<void> {
+  const upload = bridge()?.hub.uploadFile;
+  if (!live || !upload) return;
+  const opKey = `domain:${hubId}`;
+  useOpsState.getState().clearError(opKey);
+  try {
+    if (!picture) {
+      await setDomainLogoOp(live, hubId);
+      return;
+    }
+    const sent = await upload({ hub_id: hubId, name: "logo.png", mime: picture.type, bytes: new Uint8Array(await picture.arrayBuffer()) });
+    if (!sent.ok) throw new CoveError(sent.error.name, sent.error.data ?? {});
+    await setDomainLogoOp(live, hubId, sent.value.ref);
+  } catch (error) {
+    recordWriteFailure(opKey, { hubId, op: "_cove/domain/set_logo", error });
   }
 }
 

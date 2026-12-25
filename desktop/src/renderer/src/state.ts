@@ -60,6 +60,7 @@ export interface ActionRecord {
     | "remove_project"
     // The device module's (modules §4), named after their hub operation.
     | "domain/rename"
+    | "domain/set_logo"
     | "device/rename"
     | "node/create_join"
     | "client/create_pairing"
@@ -201,11 +202,13 @@ export interface State {
   module: Module;
   /**
    * The domain the window works in (modules §1 “Domains”): the one of the session or new-session page on screen, of the
-   * task or device last opened. The new-session page from “New Session” starts in it and a new task goes in it; the
-   * session list and the rail show every domain regardless. Null only with no domain at all: the sample starts on its
+   * task or device last opened. The new-session page from “New Session” starts in it and a new task goes in it, unless
+   * `scope` names one; what the pages list is up to `scope` alone. Null only with no domain at all: the sample starts on its
    * first one, and in the App the hub data sets it as soon as a domain is there (data/screens.ts).
    */
   domain: string | null;
+  /** The domain filter's choice (modules §1 “Domain filter”), null for all; `scopeOf` says whether it counts now. */
+  scope: string | null;
   settingsGroup: SettingsGroup;
   /** The device module's drawer; closed when the window goes over to another domain. */
   drawer: Drawer | null;
@@ -283,6 +286,8 @@ export interface Actions {
   openDrawer(drawer: Drawer | null, domain?: string): void;
   /** The domain the window works in changes (a session, task or device of another domain opened); a device drawer of the one it leaves closes. */
   setDomain(domain: string): void;
+  /** The domain filter: the pages list only this domain, or all of them (null). Kept on this computer; every window follows. */
+  setScope(scope: string | null): void;
   setFirst(first: boolean): void;
   setConnection(which: ConnectionScenario): void;
   /**

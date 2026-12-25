@@ -26,6 +26,7 @@ import {
   parseCron,
   type Rule,
   runTime,
+  scopeOf,
   type Task,
   type TaskAction,
   taskFolderKey,
@@ -83,7 +84,7 @@ function fromZoned(date: string, time: string, tz: string): string {
 
 /**
  * New or edited scheduled task (addition 7, item 1): name, when (with the sentence and the next three runs
- * as you type), and what it does. A new one goes in the current domain (no domain to pick, modules §2). Save at the top right; leaving with changes asks once in the window's confirmation (states.md §6).
+ * as you type), and what it does. A new one goes in the filtered domain, else the current one (no domain to pick, modules §2). Save at the top right; leaving with changes asks once in the window's confirmation (states.md §6).
  */
 export function TaskForm() {
   const t = useT();
@@ -91,7 +92,7 @@ export function TaskForm() {
   const ts = useTasks.getState();
   const editingId = useTasks((st) => st.form?.id ?? null);
   const original = useTasks((st) => st.tasks.find((x) => x.id === editingId));
-  const [initial] = useState<Task>(() => original ?? blank(s.domain ?? s.snap.domains[0]?.id ?? "", s.snap));
+  const [initial] = useState<Task>(() => original ?? blank(scopeOf(s.snap.domains, s.scope) ?? s.domain ?? s.snap.domains[0]?.id ?? "", s.snap));
   const [draft, setDraft] = useState(initial);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const upcoming = nextRuns(draft.rule, draft.tz, s.snap.now, 3);

@@ -1,4 +1,4 @@
-import { branchKey, groupKey, hasChat, listedSnapshot, type Session, type Snapshot } from "./shared";
+import { branchKey, groupKey, hasChat, listedSnapshot, onlyDomain, type Session, type Snapshot } from "./shared";
 
 /**
  * What the hubs found for a search: `searched` the domains that answered it, `ids` the scoped ids of their hits
@@ -38,4 +38,21 @@ export function searchSnapshot(snap: Snapshot, query: string, hits: SearchHits, 
   const keptProjects = new Set([...hitProjects, ...projects.map(groupKey)]);
   const worktrees = snap.worktrees.filter((w) => hitBranches.has(branchKey(w)) || (w.main && keptProjects.has(groupKey(w))));
   return { ...snap, projects, worktrees, sessions, archived };
+}
+
+/** How many sessions a search found in one domain. */
+export interface DomainHits {
+  readonly id: string;
+  readonly name: string;
+  readonly count: number;
+}
+
+/** What a search found in the domains the filter hides, in the order they were joined; a domain with no hit is left out. */
+export function hitsElsewhere(found: Snapshot, scope: string, domainOf?: (machine: string) => string | undefined): readonly DomainHits[] {
+  return found.domains.flatMap(({ id, name }) => {
+    if (id === scope) return [];
+    const { sessions, archived } = onlyDomain(found, id, domainOf);
+    const count = sessions.length + archived.length;
+    return count > 0 ? [{ id, name, count }] : [];
+  });
 }

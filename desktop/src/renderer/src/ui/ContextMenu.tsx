@@ -75,6 +75,7 @@ export function ContextMenu({
 export function MenuItem({
   children,
   icon,
+  mark,
   end,
   danger = false,
   checked,
@@ -87,6 +88,8 @@ export function MenuItem({
   shortcut?: string | undefined;
   children: ReactNode;
   icon?: LucideIcon | ReactNode;
+  /** In the icon's place, a picture that keeps its own size and colors (a domain's logo). */
+  mark?: ReactNode;
   /** Before the check: a status dot. */
   end?: ReactNode;
   danger?: boolean;
@@ -106,6 +109,7 @@ export function MenuItem({
       className={`group/item flex items-center gap-1 rounded-item px-1 outline-none select-none data-disabled:opacity-40 data-highlighted:bg-sel h-menu-item ${tone}`}
     >
       {lead && <span className={`flex size-icon shrink-0 items-center justify-center ${danger ? "" : "text-text3 group-data-highlighted/item:text-text"}`}>{lead}</span>}
+      {mark}
       <span className="min-w-0 flex-1 truncate pr-1">{children}</span>
       {end}
       {shortcut && (

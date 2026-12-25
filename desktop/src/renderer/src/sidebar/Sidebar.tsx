@@ -7,7 +7,7 @@ import { useT } from "../i18n";
 import { NavRow } from "../nav/NavRow";
 import { useRows } from "../rows";
 import { SettingsNav } from "../settings/SettingsPage";
-import { SIZE } from "../shared";
+import { SIZE, scopeOf } from "../shared";
 import { useStore } from "../store";
 import { TasksSidebar } from "../tasks/TasksPage";
 import { Icon } from "../ui/Icon";
@@ -99,7 +99,8 @@ function ArchiveRow() {
   const setArchiveOpen = useStore((s) => s.setArchiveOpen);
   const archiveState = useListsState((s) => s.archive);
   const count = nav.archived.length;
-  const more = live !== null && hasMoreArchive(archiveState);
+  const scope = useStore((s) => scopeOf(s.snap.domains, s.scope));
+  const more = live !== null && hasMoreArchive(archiveState, scope);
   if (count === 0 && !more) return null;
   return (
     <div className="flex shrink-0 items-center px-1 py-1">
@@ -110,7 +111,7 @@ function ArchiveRow() {
         onClick={() => {
           const next = !open;
           setArchiveOpen(next);
-          if (next && live) runDetached("archive.open", loadArchiveForReadyDomains(false));
+          if (next && live) runDetached("archive.open", loadArchiveForReadyDomains(false, scope));
         }}
         className={`no-drag flex h-hit items-center gap-1 rounded-item px-1 text-small outline-none focus-visible:inset-ring focus-visible:inset-ring-ring ${open ? "bg-sel text-text" : "text-text2 hover:bg-fill hover:text-text"}`}
       >

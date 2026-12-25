@@ -8,7 +8,7 @@ import { APP_VERSION } from "../../../shared/version";
 import { useDevices } from "../devices/store";
 import { readDomain, saveDomain } from "../settings/preferences";
 import { setThisDevices, useSettings } from "../settings/store";
-import { conversationsOf, currentDomain, mostUrgent, onlyDomain, type Snapshot } from "../shared";
+import { conversationsOf, currentDomain, mostUrgent, onlyDomain, type Snapshot, scopeOf } from "../shared";
 import { type Drawer, useStore } from "../store";
 import { applyHostChanged, refreshDomainHosts } from "./hosts";
 import type { HubData, HubDataRuntime } from "./hub";
@@ -79,8 +79,9 @@ function show(hub: HubData, timeZone: string, seen: Set<string>): void {
   useStore.setState((s) => {
     const closed = reconcileClosings(s, hub, snap, unknownCloses);
     settledUnknowns = closed.settledUnknowns;
-    // The domain the window works in (modules §1 “Domains”): the one it was in while it is there, else the first.
-    const domain = currentDomain(snap, s.domain ?? (hub.started ? readDomain(localStorage) : null));
+    // The domain the window works in (modules §1 “Domains”): the one it was in while it is there, else the first. A
+    // window that opens under the domain filter starts in the filtered one.
+    const domain = currentDomain(snap, s.domain ?? (hub.started ? (scopeOf(snap.domains, s.scope) ?? readDomain(localStorage)) : null));
     const base = {
       snap,
       domain,
@@ -122,6 +123,8 @@ export function showLive(runtime: HubDataRuntime): () => void {
     seen.delete(id);
     readySeen.delete(id);
     useStore.setState((s) => withoutDomain(s, id));
+    // The filtered domain is gone: every domain shows, also if it is joined again.
+    if (useStore.getState().scope === id) useStore.getState().setScope(null);
     const { panel, card } = useNoticeCard.getState();
     if ((panel && unscoped(panel.session)?.hub === id) || (card && unscoped(card.session)?.hub === id)) useNoticeCard.setState({ panel: null, card: null });
   });

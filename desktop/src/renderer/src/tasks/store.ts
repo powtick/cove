@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { live } from "../data/live";
-import { type Actor, deleteTask, duplicateTask, loadTasks, makeT, runTask, STRINGS, saveTask, setPaused, type Task } from "../shared";
+import { type Actor, deleteTask, duplicateTask, loadTasks, makeT, runTask, STRINGS, saveTask, scopeOf, setPaused, type Task } from "../shared";
 import { useStore } from "../store";
 
 /** Who this window acts as when it changes a task (the operations record writes the same). */
@@ -31,10 +31,12 @@ interface TasksState {
 }
 
 const fresh = () => {
-  const { dataset, lang, domain } = useStore.getState();
+  const { dataset, lang, domain, snap, scope: chosen } = useStore.getState();
   // Scheduled tasks come with M3; until then the App has none (the samples are for the preview).
   const tasks = live ? [] : loadTasks(dataset, lang);
-  return { tasks, selected: (tasks.find((x) => x.domain === domain) ?? tasks[0])?.id ?? null, view: "list" as const, form: null, seen: {} };
+  const scope = scopeOf(snap.domains, chosen);
+  const first = scope ? tasks.find((x) => x.domain === scope) : (tasks.find((x) => x.domain === domain) ?? tasks[0]);
+  return { tasks, selected: first?.id ?? null, view: "list" as const, form: null, seen: {} };
 };
 
 export const useTasks = create<TasksState>()((set, get) => ({
@@ -89,6 +91,15 @@ export const useTasks = create<TasksState>()((set, get) => ({
     set({ tasks: result.tasks });
   },
 }));
+
+// The domain filter hides the open task: the first task it leaves takes its place, back at the list in one column.
+useStore.subscribe((s, prev) => {
+  if (s.scope === prev.scope) return;
+  const scope = scopeOf(s.snap.domains, s.scope);
+  const { tasks, selected } = useTasks.getState();
+  const shown = scope === null ? tasks : tasks.filter((x) => x.domain === scope);
+  if (!shown.some((x) => x.id === selected)) useTasks.setState({ selected: shown[0]?.id ?? null, view: "list" });
+});
 
 // A new dataset or language reloads the sample; the same sample in another language keeps what was seen.
 useStore.subscribe((s, prev) => {

@@ -138,7 +138,8 @@ export function snapshotOf(hub: HubData, now: string, timeZone: string, extraArc
     const entry = hub.domains[hubId];
     if (!entry) continue;
     const state = hubState(entry);
-    snap.domains.push({ id: hubId, name: domainName(entry), ...(state ? { hub: state } : {}) });
+    const logo = entry.data.domain?.logo;
+    snap.domains.push({ id: hubId, name: domainName(entry), ...(logo ? { logo } : {}), ...(state ? { hub: state } : {}) });
     snap.machines.push(...machinesOf(hubId, Object.values(entry.data.devices)));
     const workspaces = Object.values(entry.data.workspaces).sort(compareWorkspaceOrder);
     snap.worktrees.push(...worktreesOf(hubId, workspaces, entry.data.devices));

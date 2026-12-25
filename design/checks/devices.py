@@ -506,7 +506,7 @@ async def desktop(browser, base: str, ok) -> None:
         (node_buttons, asked, running, during, done, node_failed, retried, hub_failed),
     )
 
-    # D90 Join Domain: always the canvas's top right (one domain or several; the icon rail has no domain menu): it opens the drawer with focus in the pairing link
+    # D90 Join Domain: always the canvas's top right (one domain or several; the icon rail has the domain filter only with several): it opens the drawer with focus in the pairing link
     # input; Esc first leaves the input (flows key handling), another Esc closes it with focus back on “Join Domain”
     JOIN = "[...document.querySelectorAll('[data-join-domain] button')].map((b) => b.textContent.trim())"
     MENU = "document.querySelector('nav[aria-label=\"模块\"] [aria-haspopup=\"menu\"]') !== null"
@@ -528,8 +528,8 @@ async def desktop(browser, base: str, ok) -> None:
     one = (await pg.evaluate(MENU), await pg.evaluate(JOIN), await join_and_back())
     back = (("devices", "joinDomain", "INPUT"), "joinDomain", (None, "join"))
     ok(
-        "D90 Join Domain: with two domains and with one, the canvas's top right “Join Domain” opens the drawer with focus in the pairing link input, the first Esc only leaving the input and the second closing it with focus back on it; the icon rail has no domain menu",
-        several == (False, ["加入域"], back) and one == (False, ["加入域"], back),
+        "D90 Join Domain: with two domains and with one, the canvas's top right “Join Domain” opens the drawer with focus in the pairing link input, the first Esc only leaving the input and the second closing it with focus back on it; the icon rail has the domain filter only with two",
+        several == (True, ["加入域"], back) and one == (False, ["加入域"], back),
         (several, one),
     )
 
@@ -645,7 +645,7 @@ async def desktop(browser, base: str, ok) -> None:
     await fresh("module=devices&still")
     await open_card("hub:mini")
     await button("重命名", "[data-drawer] [data-name-row]")
-    field = pg.locator("[data-drawer] [data-name-row] input")
+    field = pg.locator("[data-drawer] [data-name-row] input[aria-label='重命名']")
     if await field.count() == 1:
         await field.fill("工作室")
         await field.press("Enter")
@@ -665,7 +665,7 @@ async def desktop(browser, base: str, ok) -> None:
     await fresh("module=devices", 1600, 900)
     await open_card("client:iphone")
     await button("重命名", "[data-drawer] [data-name-row]")
-    field = pg.locator("[data-drawer] [data-name-row] input")
+    field = pg.locator("[data-drawer] [data-name-row] input[aria-label='重命名']")
     if await field.count() == 1:
         await field.fill("测试用的那台 iPhone，名字长到卡上要换成两行")
         await field.press("Enter")

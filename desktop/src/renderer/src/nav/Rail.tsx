@@ -11,14 +11,15 @@ import { useTasks } from "../tasks/store";
 import { Icon } from "../ui/Icon";
 import { useRailGround } from "./lights";
 import { useModuleOn } from "./modules";
+import { ScopeButton } from "./ScopeButton";
 
 /** How many sessions the folded rail shows as marks before it says “+N”. */
 const MARKS = 4;
 
 /**
  * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules: sessions,
- * scheduled tasks and devices; the gear at the bottom opens settings. The current module sits on a rounded `sel`
- * ground. Every dot covers every joined domain: Sessions carries the most urgent session (amber waiting on you before
+ * scheduled tasks and devices; the gear at the bottom opens settings, the domain filter sits above it. The current module sits on a rounded `sel`
+ * ground. Every dot covers every joined domain, whatever the filter shows: Sessions carries the most urgent session (amber waiting on you before
  * red error, the same rule as a folded row); Scheduled Tasks a red dot while a task's last run failed and nobody has
  * opened it; Devices a red dot while a domain's devices are in error (modules §4“status”). A domain that cannot be
  * used lights none (its states are not known). With the sidebar folded away and
@@ -97,6 +98,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
         </section>
       )}
       <span className="flex-1" />
+      <ScopeButton onPick={onPick} />
       <RailButton
         name={t("nav.settings")}
         state={settingsDot ? t("conn.clientOutdated") : null}

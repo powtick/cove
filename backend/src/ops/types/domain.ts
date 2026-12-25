@@ -7,6 +7,7 @@ import {
   DEFAULT_BACKUP_DAILY,
   DEFAULT_BACKUP_KEEP_DAILY,
   DEFAULT_BACKUP_KEEP_WEEKLY,
+  DOMAIN_LOGO_MAX_BYTES,
   FS_CHUNK_BYTES,
   FS_EDIT_MAX_BYTES,
   FS_SEARCH_DEFAULT_LIMIT,
@@ -121,6 +122,7 @@ export const SharedConstantsSchema = z
     notify_heartbeat_ms: z.int().positive().optional(),
     presence_report_interval_ms: z.int().positive().optional(),
     push_escalate_ms: z.int().positive().optional(),
+    domain_logo_max_bytes: z.int().positive().optional().describe("The largest domain logo. A hub without `domain/set_logo` leaves it out."),
   })
   .describe("Thresholds and limits clients need.");
 export type SharedConstants = z.infer<typeof SharedConstantsSchema>;
@@ -141,6 +143,7 @@ export const SHARED_CONSTANTS = {
   notify_heartbeat_ms: NOTIFY_HEARTBEAT_MS,
   presence_report_interval_ms: PRESENCE_REPORT_INTERVAL_MS,
   push_escalate_ms: PUSH_ESCALATE_MS,
+  domain_logo_max_bytes: DOMAIN_LOGO_MAX_BYTES,
 } satisfies SharedConstants;
 
 export const AuditEntrySchema = z

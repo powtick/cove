@@ -1,3 +1,4 @@
+import { domainNameFits } from "@cove/backend/ops";
 import { Bot, Brain, ChevronLeft, DatabaseBackup, Network, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { runDetached } from "../../../shared/detached";
@@ -5,7 +6,6 @@ import { deviceClientsOnHub, deviceCommand } from "../data/device-web";
 import { live } from "../data/live";
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
-import { CoveLogo } from "../marks/CoveLogo";
 import { PlatformLogo } from "../marks/PlatformLogo";
 import { isThisDevice, useSettings } from "../settings/store";
 import { agentsSummary, type DomainDevice, deviceIn } from "../shared";
@@ -17,6 +17,7 @@ import { IconButton } from "../ui/IconButton";
 import { AddNode, JoinDomain, PairClient } from "./AddDevice";
 import { AgentsAll, AgentsPage } from "./Agents";
 import { StepText } from "./Cards";
+import { DomainLogo } from "./DomainLogo";
 import { CategoryRow, DangerRow, Failed, Group, NameRow, Row } from "./DrawerParts";
 import { BackupPage, ConnectionPage } from "./HubPages";
 import { ModelsPage } from "./Models";
@@ -137,7 +138,7 @@ function HubLayer({ domain, dev, out }: { domain: string; dev: DomainDevice; out
   return (
     <>
       <OpsBanner opKey={`domain:${domain}`} />
-      <NameRow mark={<CoveLogo className="size-mark shrink-0 text-text" />} name={name} renameKey={`domain:${domain}`} off={out} />
+      <NameRow mark={<DomainLogo id={domain} off={out} />} name={name} renameKey={`domain:${domain}`} off={out} problem={(v) => (domainNameFits(v) ? null : t("devices.nameTooLong"))} />
       <Status domain={domain} dev={dev} out={out} named />
       <Group>
         <CategoryRow

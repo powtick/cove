@@ -4,6 +4,7 @@ import { runDetached } from "../../shared/detached";
 import { App } from "./App";
 import { initBackground } from "./background/sample";
 import { clearDomainAttachments } from "./data/attachments-web";
+import { dropDomainLogo } from "./data/domain-logos";
 import { useHostsState } from "./data/hosts";
 import { clearDomainInterrupts } from "./data/interrupts";
 import { useListsState } from "./data/lists-state";
@@ -76,6 +77,7 @@ if (live) {
     useHostsState.getState().clearDomain(hubId);
     useNotifyPrefsState.getState().clearDomain(hubId);
     clearDomainAttachments(hubId);
+    dropDomainLogo(hubId);
     clearDomainOutgoing(hubId);
     clearDomainInterrupts(hubId);
     clearDomainPeers(hubId);
