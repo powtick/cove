@@ -270,7 +270,7 @@ struct TasksPlaceholderView: View {
 
     var body: some View {
         List {
-            ForEach(coordinator.appStore.domains, id: \.id) { domain in
+            ForEach(coordinator.appStore.shownDomains, id: \.id) { domain in
                 Section(domain.record.name) {
                     let tasks = domain.tasks.values.sorted { $0.name < $1.name }
                     if tasks.isEmpty {

@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { useMemo } from "react";
 import { useT } from "../i18n";
 import { PageBar } from "../nav/PageBar";
+import { useShownDomains } from "../nav/scope";
 import { describeRule, lastResult, nextRuns, runTime, type Task } from "../shared";
 import { SidebarHead, type SidebarVariant } from "../sidebar/SidebarHead";
 import { useStore } from "../store";
@@ -31,7 +32,7 @@ function putAway() {
 /** Every joined domain's tasks (modules §2), in the order the domains were joined. */
 function useDomainTasks(): Task[] {
   const tasks = useTasks((s) => s.tasks);
-  const domains = useStore((s) => s.snap.domains);
+  const domains = useShownDomains();
   return useMemo(() => domains.flatMap((d) => tasks.filter((task) => task.domain === d.id)), [tasks, domains]);
 }
 
@@ -65,7 +66,7 @@ function EmptyTasks() {
 export function TasksSidebar({ variant }: { variant: SidebarVariant }) {
   const t = useT();
   const tasks = useDomainTasks();
-  const domains = useStore((s) => s.snap.domains);
+  const domains = useShownDomains();
   const { newTask } = useTasks.getState();
   return (
     <>
