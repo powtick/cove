@@ -89,8 +89,8 @@ export const topicFixtures: Readonly<Record<Topic, TopicFixture>> = {
     block: "B5",
     initial: { domain: { hub_id: ids.hub, name: domainName } },
     steps: [
-      step("domain/rename", { name: "First domain rename" }, { value: { hub_id: ids.hub, name: "First domain rename" } }),
-      step("domain/rename", { name: "Second domain rename" }, { value: { hub_id: ids.hub, name: "Second domain rename" } }),
+      step("domain/rename", { name: "First rename" }, { value: { hub_id: ids.hub, name: "First rename" } }),
+      step("domain/rename", { name: "Second rename" }, { value: { hub_id: ids.hub, name: "Second rename" } }),
     ],
   },
   worktrees: {
