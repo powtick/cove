@@ -12,7 +12,7 @@ Rules as global:
 - The interface writes domain, hub, node, client; this spec's body still writes hub, node when talking about roles (foundations §Copy “Wording”).
 - **No user accounts**: a domain has no users, profiles, names or avatars, no members, passwords, or login; a new client joins only by pairing code (§5). Messages and receipts write “you”.
 - **Every domain at once**: the session list, automations, plugins, devices and search show every joined domain together, each row in its own domain, until the one domain filter narrows all of them to a single domain (§1 “Domain filter”). No page has a domain switch of its own. Each domain keeps its own hub connection, sign-in, cache and data. Settings (General, Notifications, About) belong to this app itself.
-- **Hub features can be switched on and off**: automations, plugins, push, and backups are features the hub can switch, and the client shows the corresponding entry (the icon rail's and the iPhone Manage tab's “Automations” and “Plugins”, the hub drawer's “Backups & Recovery Key”) only when some joined domain's hub says it's on (a domain whose hub has it off simply has nothing there); when off the entry doesn't appear, not shown as unavailable.
+- **Hub features can be switched on and off**: automations, plugins, push, and backups are features the hub can switch, and the client shows the corresponding entry (“Automations” and “Plugins” on the icon rail, the iPhone's Manage tab and the iPad's More, the hub drawer's “Backups & Recovery Key”) only when some joined domain's hub says it's on (a domain whose hub has it off simply has nothing there); when off the entry doesn't appear, not shown as unavailable.
 
 ---
 

@@ -2,8 +2,8 @@ import CoveKit
 import SwiftUI
 
 /// More (…) on a wide window: Devices, Automations, Plugins, then Settings; red when a domain has a device error, an
-/// automation's unseen failure or a plugin that stopped, amber when the app needs an update. The item with the problem names it as the menu's
-/// subtitle.
+/// automation's unseen failure or a plugin that stopped, amber when the app needs an update. The item with the problem
+/// names it as the menu's subtitle.
 struct HomeMoreMenu: View {
     let coordinator: AppCoordinator
     let onOpenModule: (HomeModuleDestination) -> Void

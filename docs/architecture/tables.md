@@ -544,6 +544,7 @@ When one transaction locks several tables, **follow the order below**, and withi
 ```
 domain_settings → devices → nodes → clients → credentials → one_time_tokens
 → providers → provider_models → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
+→ plugin_libraries → plugins → plugin_events
 → updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
 → device_agents → device_workspaces → requests → jobs → audit_log
 ```

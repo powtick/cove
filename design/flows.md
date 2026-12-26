@@ -287,7 +287,7 @@ Desktop: watching a session in Workshop, a Laboratory session starts needing you
 
 Automations list the shown domains' own, each under its domain when there are several, with its own “New” there; opening one makes the window work in its domain. The devices module draws every shown domain's topology one under another; tapping a card or a column's “Add” / “Pair” opens the drawer in that card's domain.
 
-iPhone: the home list holds every shown domain under its caption; tapping a row pushes it; Manage → Devices lists the shown domains' devices, Manage → Automations their automations. Tapping a notification: to the Sessions tab's root, then push that session (a run no turn told of: Manage, the list, its automation).
+iPhone: the home list holds every shown domain under its caption; tapping a row pushes it; Manage → Devices lists the shown domains' devices, Manage → Automations their automations, Manage → Plugins their plugins. Tapping a notification: to the Sessions tab's root, then push that session (a run no turn told of: Manage, the list, its automation).
 
 Ids from different hubs never mix: two hubs may both have a session `s01`; they are two rows, each opening, closing and sending on its own hub. Leaving a domain (§13) removes its rows, caption and cache; after the last domain is left, back to the pairing page.
 
@@ -321,7 +321,7 @@ The menu bar is a macOS habit, its content generated from the shortcut table abo
 | Cove | About Cove, Settings… (⌘,), Services, Hide, Show All, Quit (all system items). Outside macOS there is no such menu, and “Settings” moves to the end of the “Session” menu |
 | Session | New Session (⌘N), Search (⌘F), a separator, Chat (⌥⌘1), Terminal (⌥⌘2), File Panel (⌥⌘B), Save File (⌘S), a separator, Close Session (⌘W) |
 | Edit | The system Edit menu (Undo, Cut, Copy, Paste, Select All, Dictation, emoji), with no items added |
-| View | Sessions (⌘1), Automations (⌘2), Devices (⌘3), Plugins (⌘4), a separator, Show or Hide Sidebar (⌘\; greyed in Automations, Devices and Plugins), Back (⌘[), a separator, Actual Size (⌘0), Zoom In (⌘+), Zoom Out (⌘−), a separator, Enter Full Screen |
+| View | Sessions (⌘1), Automations (⌘2), Devices (⌘3), Plugins (⌘4), a separator, Show or Hide Sidebar (⌘\; no effect in Automations, Devices and Plugins, which have none), Back (⌘[), a separator, Actual Size (⌘0), Zoom In (⌘+), Zoom Out (⌘−), a separator, Enter Full Screen |
 | Window | Minimize, Zoom, a separator, Close Window (⇧⌘W) |
 
 - **⌘W belongs to sessions, and the window's “Close Window” gives way to ⇧⌘W**: in this product closing a session is more common than closing a window (components §5).
