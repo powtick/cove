@@ -3,6 +3,7 @@
 // alone; and what the M1 jobs delete.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 
+import { PostgresAbpStore } from "../../src/hub/db/abp-store/store.js";
 import { startBackup } from "../../src/hub/db/repos/backups.js";
 import { getJobByKey, insertJob, type JobRow } from "../../src/hub/db/repos/jobs.js";
 import { insertToken } from "../../src/hub/db/repos/tokens.js";
@@ -54,6 +55,7 @@ function recording(overrides: Partial<Record<JobKind, JobHandler>> = {}): { read
     cleanup_requests: overrides.cleanup_requests ?? later,
     cleanup_tokens: overrides.cleanup_tokens ?? later,
     cleanup_audit: overrides.cleanup_audit ?? later,
+    cleanup_terminal_log: overrides.cleanup_terminal_log ?? later,
   };
   return { handlers, ran };
 }
@@ -212,7 +214,7 @@ describe("the M1 jobs", () => {
     await harness.db.query("delete from jobs");
     await ensureRecurringJobs({ db: harness.db, clock, newId, localOffset: () => 0 });
     const kinds = (await harness.db.query("select kind from jobs order by kind")).rows.map((r) => r.kind);
-    expect(kinds).toEqual(["backup_daily", "cleanup_audit", "cleanup_requests", "cleanup_tokens", "cleanup_uploads"]);
+    expect(kinds).toEqual(["backup_daily", "cleanup_audit", "cleanup_requests", "cleanup_terminal_log", "cleanup_tokens", "cleanup_uploads"]);
     const daily = await job("backup_daily");
     expect(new Date(daily?.run_at ?? "").getUTCHours()).toBe(3);
     expect(await ensureDailyBackup({ db: harness.db, clock, newId, localOffset: () => 0 })).toBe(false);
@@ -236,6 +238,30 @@ describe("the M1 jobs", () => {
     expect(await handlers.cleanup_uploads(row("cleanup_uploads"))).toEqual({ kind: "again", at: new Date(clockMs + CLEANUP_INTERVAL_MS) });
     expect(cleaned).toBe(1);
     await harness.db.query("delete from backups where id = 'backup-running'");
+  });
+
+  test("cleanup_terminal_log empties the terminal log and nothing else, but not while a backup runs", async () => {
+    const store = new PostgresAbpStore(harness.db);
+    const session = "terminal-log";
+    await store.appendTerm(session, { seq: 1, at_ms: 1, kind: "output", bytes: new Uint8Array([1]) });
+    await store.appendRaw(session, { seq: 1, channel: "hook", observed_at: now, data: { text: "{}" }, term_seq: 1 });
+    const later: JobOutcome = { kind: "again", at: new Date(clockMs + CLEANUP_INTERVAL_MS) };
+    const run = () => real().cleanup_terminal_log(row("cleanup_terminal_log"));
+
+    await startBackup(harness.db, { id: "backup-running", trigger: "auto", path: "memory/running" }, clock.now());
+    expect(await run()).toEqual(later);
+    expect(await store.readTerm(session)).toHaveLength(1);
+    await harness.db.query("delete from backups where id = 'backup-running'");
+
+    expect(await run()).toEqual(later);
+    expect(await store.readTerm(session)).toEqual([]);
+    expect(await store.readRaw(session)).toHaveLength(1);
+    expect(await run()).toEqual(later);
+    // A node that has not been updated goes on where it was.
+    await store.appendTerm(session, { seq: 2, at_ms: 2, kind: "output", bytes: new Uint8Array([2]) });
+    expect((await store.head(session)).term_seq).toBe(2);
+    expect(await run()).toEqual(later);
+    expect((await store.head(session)).term_seq).toBe(0);
   });
 
   test("cleanup_requests, cleanup_tokens and cleanup_audit delete only what is past its time", async () => {

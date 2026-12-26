@@ -7,6 +7,7 @@ export const JOB_KINDS = {
   cleanup_requests: "cleanup_requests",
   cleanup_tokens: "cleanup_tokens",
   cleanup_audit: "cleanup_audit",
+  cleanup_terminal_log: "cleanup_terminal_log",
   update_round: "update_round",
   task_due: "task_due",
   cleanup_task_runs: "cleanup_task_runs",
@@ -22,7 +23,13 @@ export type JobKind = (typeof JOB_KINDS)[keyof typeof JOB_KINDS];
 
 /** Recurring jobs have one row per kind. */
 export const SINGLE_KEY = "";
-export const CLEANUP_KINDS = [JOB_KINDS.cleanup_uploads, JOB_KINDS.cleanup_requests, JOB_KINDS.cleanup_tokens, JOB_KINDS.cleanup_audit] as const;
+export const CLEANUP_KINDS = [
+  JOB_KINDS.cleanup_uploads,
+  JOB_KINDS.cleanup_requests,
+  JOB_KINDS.cleanup_tokens,
+  JOB_KINDS.cleanup_audit,
+  JOB_KINDS.cleanup_terminal_log,
+] as const;
 export type RecurringKind = typeof JOB_KINDS.backup_daily | (typeof CLEANUP_KINDS)[number];
 
 /** After a failure wait `first_ms`, doubling up to `max_ms`. Recurring jobs have no fixed attempt limit. */
@@ -48,6 +55,7 @@ export const RETRY = {
   cleanup_requests: RECURRING,
   cleanup_tokens: RECURRING,
   cleanup_audit: RECURRING,
+  cleanup_terminal_log: RECURRING,
 } satisfies Partial<Record<JobKind, RetryRule>>;
 export type HandledKind = keyof typeof RETRY;
 

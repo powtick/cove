@@ -191,6 +191,8 @@ export const NOTIFICATIONS_KEEP_DAYS = 7;
 export const CLEANUP_BATCH = 500;
 /** How often each cleanup job runs when its last run left nothing behind. */
 export const CLEANUP_INTERVAL_MS = HOUR_MS;
+/** Emptying the terminal log waits this long for its lock: the writes of sessions queue behind it. */
+export const TERMINAL_LOG_LOCK_TIMEOUT_MS = SECOND_MS;
 /** The hub's job runner takes this many due `jobs` rows at a time. */
 export const JOB_BATCH = 50;
 /** The runner looks at `jobs` at least this often, even when nothing is due sooner (a clock that jumped, a lost wake). */

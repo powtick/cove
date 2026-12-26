@@ -29,7 +29,7 @@ Replicate ABP's development SQLite structure (`abp/tools/dev/src/store/schema.ts
 | `abp_meta` | `key text`, `value text not null` | PK `key` (records the ABP storage structure version) |
 | `abp_sessions` | `session text`, `epoch integer not null default 0` | PK `session` |
 | `abp_raw` | `session text`, `seq bigint`, `record text not null` | PK `(session, seq)` |
-| `abp_term` | `session text`, `seq bigint`, `entry text not null`, `bytes bytea` | PK `(session, seq)` |
+| `abp_term` | `session text`, `seq bigint`, `entry text not null`, `bytes bytea` | PK `(session, seq)`; kept empty ([storage.md](storage.md)) |
 | `abp_epochs` | `session text`, `epoch integer`, `decoder text not null` | PK `(session, epoch)` |
 | `abp_events` | `session text`, `epoch integer`, `seq bigint`, `envelope text not null` | PK `(session, epoch, seq)` |
 | `abp_cursors` | `session text`, `path text`, `cursor text not null` | PK `(session, path)` |
@@ -339,11 +339,11 @@ Domains have no user profile any more, and no operation reads or writes this tab
 
 - unique `(kind, dedupe_key)`; index `(state, run_at)`.
 - Kinds (names written in `hub/jobs/kinds.ts`):
-  - M1: `backup_daily`, `cleanup_uploads`, `cleanup_requests`, `cleanup_tokens`, `cleanup_audit`, `backfill_<n>`;
+  - M1: `backup_daily`, `cleanup_uploads`, `cleanup_requests`, `cleanup_tokens`, `cleanup_audit`, `cleanup_terminal_log`, `backfill_<n>`;
   - M2: `push_send`, `push_withdraw`, `push_escalate`, `cleanup_notifications`;
   - scheduled tasks: `task_due` (one row per task that has a next time, `dedupe_key` = the task id, replaced with a new row whenever that time changes), `cleanup_task_runs`;
   - M7: `update_round`.
-- M1's kinds are resident: one row each (`dedupe_key` an empty string), not deleted when done but `run_at` changed to schedule the next. The four cleanups are written at the hub's first startup and run once immediately; `backup_daily` is written only after the domain is created, first running at the next local 3 a.m. A cleanup batch that deletes a full `CLEANUP_BATCH` rows runs again immediately, otherwise after `CLEANUP_INTERVAL_MS` (1 hour); `cleanup_uploads` skips this round when a backup is running.
+- M1's kinds are resident: one row each (`dedupe_key` an empty string), not deleted when done but `run_at` changed to schedule the next. The cleanups are written at the hub's first startup and run once immediately; `backup_daily` is written only after the domain is created, first running at the next local 3 a.m. A cleanup batch that deletes a full `CLEANUP_BATCH` rows runs again immediately, otherwise after `CLEANUP_INTERVAL_MS` (1 hour); `cleanup_uploads` and `cleanup_terminal_log` skip this round when a backup is running.
 - After a failure it backs off per the rule the kind declares (`JOB_RETRY_FIRST_MS` = starts at 1 minute and doubles, up to `JOB_RETRY_MAX_MS` = 1 hour); resident kinds never give up, and `last_error` stays until the next success; ones with an attempt limit or past `deadline_at` are recorded as `failed` and deleted after `FAILED_JOB_KEEP_MS` (7 days). The hub takes only kinds it recognizes; other kinds written by a newer hub are left alone.
 
 ### 3.2 M2 (`0004_push.sql`)
