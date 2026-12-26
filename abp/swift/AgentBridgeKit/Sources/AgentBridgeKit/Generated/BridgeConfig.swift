@@ -93,6 +93,9 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
     /// Recent terminal output kept for an initial picture without a screen snapshot. Default 64
     /// KiB.
     public var terminalReplayBytes: Int?
+    /// Store each session's terminal output and sizes (`store_term`). Default true. With false
+    /// nothing is stored, and new raw records have no `term_seq`.
+    public var terminalLog: Bool?
     /// How long a local keystroke holds the terminal. Default 1500.
     public var localInputHoldMs: Int?
     /// How long a step machine waits for the local user before giving up. Default 10 000.
@@ -140,6 +143,7 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
         maxFramePayload: Int? = nil,
         terminalHighWater: Int? = nil,
         terminalReplayBytes: Int? = nil,
+        terminalLog: Bool? = nil,
         localInputHoldMs: Int? = nil,
         localInputMaxWaitMs: Int? = nil,
         exitTimeoutMs: Int? = nil
@@ -182,6 +186,7 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
         self.maxFramePayload = maxFramePayload
         self.terminalHighWater = terminalHighWater
         self.terminalReplayBytes = terminalReplayBytes
+        self.terminalLog = terminalLog
         self.localInputHoldMs = localInputHoldMs
         self.localInputMaxWaitMs = localInputMaxWaitMs
         self.exitTimeoutMs = exitTimeoutMs
@@ -226,6 +231,7 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
         case maxFramePayload = "max_frame_payload"
         case terminalHighWater = "terminal_high_water"
         case terminalReplayBytes = "terminal_replay_bytes"
+        case terminalLog = "terminal_log"
         case localInputHoldMs = "local_input_hold_ms"
         case localInputMaxWaitMs = "local_input_max_wait_ms"
         case exitTimeoutMs = "exit_timeout_ms"
@@ -271,6 +277,7 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
         self.maxFramePayload = try c.decodeIfPresent(Int.self, forKey: .maxFramePayload)
         self.terminalHighWater = try c.decodeIfPresent(Int.self, forKey: .terminalHighWater)
         self.terminalReplayBytes = try c.decodeIfPresent(Int.self, forKey: .terminalReplayBytes)
+        self.terminalLog = try c.decodeIfPresent(Bool.self, forKey: .terminalLog)
         self.localInputHoldMs = try c.decodeIfPresent(Int.self, forKey: .localInputHoldMs)
         self.localInputMaxWaitMs = try c.decodeIfPresent(Int.self, forKey: .localInputMaxWaitMs)
         self.exitTimeoutMs = try c.decodeIfPresent(Int.self, forKey: .exitTimeoutMs)
@@ -419,6 +426,7 @@ public struct BridgeConfig: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.maxFramePayload, forKey: .maxFramePayload)
         try c.encodeIfPresent(self.terminalHighWater, forKey: .terminalHighWater)
         try c.encodeIfPresent(self.terminalReplayBytes, forKey: .terminalReplayBytes)
+        try c.encodeIfPresent(self.terminalLog, forKey: .terminalLog)
         try c.encodeIfPresent(self.localInputHoldMs, forKey: .localInputHoldMs)
         try c.encodeIfPresent(self.localInputMaxWaitMs, forKey: .localInputMaxWaitMs)
         try c.encodeIfPresent(self.exitTimeoutMs, forKey: .exitTimeoutMs)

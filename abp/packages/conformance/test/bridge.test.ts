@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { type AgentDefinition, defineAgent, type InputFactories, MAX_HISTORY_DEPTH, pasteAndSubmit, pathWithin, refuse, sentAsMessage, sequence, type TranscriptSource } from "@agent-bridge/adapter";
 import echo from "@agent-bridge/adapter-echo";
 import { RESERVED_CURSOR, type TerminalSpec, Timeline } from "@agent-bridge/bridge";
-import { type PendingInput, rawRecordText, type SessionPatch, type SessionSummary, timestampFromMillis, utf8Encode } from "@agent-bridge/protocol";
+import { type PendingInput, rawRecordText, type SessionPatch, type SessionSummary, type TerminalInfo, timestampFromMillis, utf8Encode } from "@agent-bridge/protocol";
 import { type ScreenSnapshot, screenFromText } from "@agent-bridge/term";
 
 import { echoScript, MemoryStore, World } from "../src/index.js";
@@ -117,6 +117,39 @@ test("resume uses the last successful mode, merges explicit options and never fi
   const reader = await restarted.connect("reader");
   await reader.call("session/resume", { session, idempotency_key: "model", config: { model: "m", effort: "high" } });
   expect(restarted.launches.at(-1)?.request.config).toEqual({ mode: "ask", model: "m", effort: "high" });
+});
+
+test("without a terminal log nothing of the terminal is stored, clients see it as before, and a log turned on again goes on after what is stored", async () => {
+  const before = new World({ adapters: [echo] });
+  const session = await echoScript.start(before);
+  await echoScript.deliver!(before, session, "logged");
+  await before.output(session, "logged\r\n");
+  const logged = await before.store.readTerm(session);
+  const records = (await before.store.head(session)).raw_seq;
+  expect(logged.length).toBeGreaterThan(0);
+  const { terminal } = before.specs.get(session)!;
+  const { run } = before.bridge.engine.session(session)!;
+  const spec = { id: session, agent: "echo", agent_version: "1.0.0", terminal: terminal!, reattach: { run: run!.id } };
+
+  const world = before.restart({ config: { terminal_log: false } });
+  await world.open(spec);
+  const client = await world.connect("phone");
+  const attached = (await client.call("session/subscribe", { session, terminal: true })) as { terminal?: TerminalInfo };
+  await world.output(session, "not logged\r\n");
+  await world.bridge.onTerminalResized(session, 100, 30);
+  await echoScript.deliver!(world, session, "still recorded");
+  expect(client.terminal.get(attached.terminal!.channel)).toContain("not logged");
+  expect(await world.store.readTerm(session)).toEqual(logged);
+  const recorded = await world.store.readRaw(session, { from: records + 1 });
+  expect(recorded.length).toBeGreaterThan(0);
+  expect(recorded.filter((record) => record.term_seq !== undefined)).toEqual([]);
+
+  const again = world.restart({ config: { terminal_log: true } });
+  await again.open(spec);
+  await again.output(session, "logged again\r\n");
+  const seqs = (await again.store.readTerm(session)).map((entry) => entry.seq);
+  expect(seqs).toEqual([...logged.map((entry) => entry.seq), logged.at(-1)!.seq + 1]);
+  expect([...world.errors(), ...again.errors()]).toEqual([]);
 });
 
 describe("record file paths in hooks", () => {

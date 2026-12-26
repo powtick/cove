@@ -124,7 +124,7 @@ The two clients are equally complete (the mobile app is not a remote control), a
 
 | Data | Where |
 |---|---|
-| Original session records, events, terminal output, questions and receipts, queued messages | The hub's Postgres (ABP managed storage); the source is the agent's own record files on the node's disk |
+| Original session records, events, questions and receipts, queued messages | The hub's Postgres (ABP managed storage); the source is the agent's own record files on the node's disk |
 | Incremental writes not yet delivered to the hub | The node's outbox, `~/.cove/node/outbox/` (deleted once acknowledged; the node's other local files are in [storage.md](storage.md#node-local-files)) |
 | Creator relations, inter-agent messages and their state, operation audit records, service-switch receipts | The hub's Postgres. Service-switch receipts are kept with the triggering message's `input_id` in `session_switches` |
 | Domain settings (attachment limit, backup rules); scheduled tasks and run history | The hub's Postgres (see [Hub configuration](deployment.md#hub-configuration), [schedules.md](schedules.md)) |
@@ -138,7 +138,7 @@ The two clients are equally complete (the mobile app is not a remote control), a
 | Closed (archived) sessions | Kept in hub storage indefinitely, never deleted automatically; the agent's original records also stay on the node |
 | Devices in the domain (hardware ID, platform, roles, resource usage, last seen), node and client credential hashes, pairing code hashes, APNs tokens, notification preferences | The hub's Postgres (see [tables.md](tables.md)) |
 | Repository, branch and worktree lists | Looked up live on the node, cached by the hub |
-| Live terminals | The terminal manager (herdr-core) holds processes, screens and scrollback; the node keeps a headless xterm.js per terminal (screen plus 2000 lines of scrollback) and the terminal multiplexer (in memory) |
+| Live terminals | The terminal manager (herdr-core) holds processes, screens and scrollback; the node keeps a headless xterm.js per terminal (screen plus 2000 lines of scrollback, in memory only) and the terminal multiplexer (in memory) |
 | Which terminal belongs to which session | The `cove.session` label on the terminal (stored by the terminal manager); a restarted node re-attaches by it. Launch facts per session (agent, directory, processes) are in the node's `terminals.json` ([storage.md](storage.md#node-local-files)) |
 | Node id, node credential, hub address list, temporary copies of attachments to send | Local files on the node (no database). [Service install and uninstall](deployment.md#install-upgrade-and-uninstall), startup and diagnostics share one node directory, taken from `--node-dir`, then `COVE_NODE_DIR`, then `~/.cove/node` |
 | Domain list, client credentials | Desktop: `domains.json` in the app's user data, with each credential sealed by `safeStorage` in the main process. iOS: Keychain (this device only). What else clients keep locally: [boundary.md](boundary.md#what-clients-cache-what-they-show-when-offline) |

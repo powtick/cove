@@ -378,6 +378,8 @@ export function buildBridge(deps: {
     allow_untested_writes: true,
     resize_policy: "controller",
     terminal_replay_bytes: NODE_TERMINAL_REPLAY_BYTES,
+    // Every redraw of a terminal would become a row on the hub, and nothing reads them back.
+    terminal_log: false,
     startup_timeout_ms: AGENT_STARTUP_TIMEOUT_MS,
     // Each terminal's emulator draws the picture a client gets.
     drawTerminal: (session) => deps.terminals.picture(session),

@@ -11,7 +11,7 @@ import { join } from "node:path";
 import echo from "@agent-bridge/adapter-echo";
 import { Aggregator, AggregatorEngine } from "@agent-bridge/aggregator";
 import { MemoryStore } from "@agent-bridge/conformance";
-import { utf8Decode, utf8Encode } from "@agent-bridge/protocol";
+import { utf8Encode } from "@agent-bridge/protocol";
 
 import { NodeRuntime } from "../../src/node/runtime.js";
 import { IdentityStore } from "../../src/node/storage/identity.js";
@@ -337,7 +337,8 @@ describe("B2 node acceptance", () => {
         .filter((r) => r.channel === "hook")
         .map((r) => r.label),
     ).toEqual(["UserPromptSubmit", "Stop"]);
-    expect((await hubStore.readTerm(session)).flatMap((entry) => (entry.kind === "output" ? [utf8Decode(entry.bytes)] : []))).toContain("during-hub-outage\r\n");
+    // What the terminal drew is not kept.
+    expect(await hubStore.readTerm(session)).toEqual([]);
 
     // --- Acceptance 5: op_call with request_id + hub reconnect request_status lookup ---
     controlServer?.sendText(JSON.stringify({ type: "op_call", id: "op-1", op: "probe_agents", params: {}, request_id: "req-check-1" }));

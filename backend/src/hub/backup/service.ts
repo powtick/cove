@@ -5,13 +5,14 @@
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
 import { runDetached } from "../../shared/detached.js";
-import { allBackups, type BackupOutcome, deleteBackup, dropRunning, failInterrupted, finishBackup, latestGood, startBackup } from "../db/repos/backups.js";
+import { allBackups, type BackupOutcome, type BackupRow, deleteBackup, dropRunning, failInterrupted, finishBackup, latestGood, startBackup } from "../db/repos/backups.js";
 import { readSettings } from "../db/repos/settings.js";
+import { hubUpgrades } from "../db/repos/updates.js";
 import type { BackupStarter } from "../handlers/context.js";
 import { type RecoveryKey, sealKeyBundle } from "./key-bundle.js";
 import { BACKUP_LAYOUT, backupName } from "./layout.js";
 import type { BackupTarget } from "./local-target.js";
-import { backupsToPrune, type Keep } from "./retention.js";
+import { backupsToPrune, type Keep, migrationBackupsToPrune } from "./retention.js";
 import { type LocalOffset, localDayOf, nextDailyBackup } from "./schedule.js";
 
 /** Why a backup failed, as `backups.error_name` and the drawer's “Last backup” show it (storage.md lists them). */
@@ -74,6 +75,7 @@ export interface BackupServiceDeps {
 
 interface BackupRun {
   readonly id: string;
+  readonly trigger: BackupRow["trigger"];
   readonly location: string;
   readonly startedAt: Date;
   readonly target: BackupTarget;
@@ -109,7 +111,7 @@ export class BackupService implements BackupStarter {
     const location = target.locate(backupName(startedAt, id));
     if (!(await startBackup(this.#deps.db, { id, trigger, path: location }, startedAt))) return "in_progress";
     this.#deps.onChanged();
-    this.#running = this.#run({ id, location, startedAt, target, keep: settings.backup.value });
+    this.#running = this.#run({ id, trigger, location, startedAt, target, keep: settings.backup.value });
     runDetached("backup", this.#running, this.#deps.onError);
     return "started";
   }
@@ -126,7 +128,7 @@ export class BackupService implements BackupStarter {
   async backupBesideHub(recorded: string, hasDomain: boolean): Promise<string | undefined> {
     const run = this.#migrationRun();
     // The row names this backup's own directory: one left behind by a crash is pruned like any failed backup.
-    if (!(await startBackup(this.#deps.db, { id: run.id, trigger: "pre_upgrade", path: run.location }, run.startedAt))) return undefined;
+    if (!(await startBackup(this.#deps.db, { id: run.id, trigger: run.trigger, path: run.location }, run.startedAt))) return undefined;
     try {
       return await this.#backupMigration(run, recorded, hasDomain);
     } finally {
@@ -138,7 +140,7 @@ export class BackupService implements BackupStarter {
     const startedAt = this.#deps.clock.now();
     const id = this.#deps.newId();
     const target = this.#deps.targetFor(this.#deps.migrationBackupPath);
-    return { id, startedAt, target, location: target.locate(backupName(startedAt, id)) };
+    return { id, trigger: "pre_upgrade", startedAt, target, location: target.locate(backupName(startedAt, id)) };
   }
 
   async #backupMigration(run: BackupRun, recorded: string, hasDomain: boolean): Promise<string> {
@@ -159,6 +161,14 @@ export class BackupService implements BackupStarter {
     if (settings?.backup.value.auto === true) await this.start("auto");
     const now = this.#deps.clock.now().getTime();
     return new Date(nextDailyBackup(now, this.#deps.localOffset));
+  }
+
+  /** The `cleanup_migration_backups` job. These backups have no row, so what is on disk and the past upgrades decide. */
+  async pruneMigrations(): Promise<void> {
+    const target = this.#deps.targetFor(this.#deps.migrationBackupPath);
+    const listed = new Set((await allBackups(this.#deps.db)).map((row) => row.path));
+    const unlisted = (await target.complete()).filter((backup) => !listed.has(backup.location));
+    for (const location of migrationBackupsToPrune(unlisted, await hubUpgrades(this.#deps.db), this.#deps.clock.now().getTime())) await target.remove(location);
   }
 
   /** Resolves when the backup started last has ended (tests, shutdown). */
@@ -198,7 +208,14 @@ export class BackupService implements BackupStarter {
       await target.writeFile(location, BACKUP_LAYOUT.bundle, bundle);
     }
     // The manifest goes last: a backup without one never finished.
-    const manifest = { format: 1, ...(await this.#deps.identity(migration?.recorded)), ...(beforeSetup && { before_setup: true }), started_at: run.startedAt.toISOString(), trees };
+    const manifest = {
+      format: 1,
+      ...(await this.#deps.identity(migration?.recorded)),
+      ...(beforeSetup && { before_setup: true }),
+      started_at: run.startedAt.toISOString(),
+      trigger: run.trigger,
+      trees,
+    };
     await target.writeFile(location, BACKUP_LAYOUT.manifest, new TextEncoder().encode(`${JSON.stringify(manifest)}\n`));
   }
 

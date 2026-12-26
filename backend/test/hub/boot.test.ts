@@ -149,6 +149,12 @@ describe("a whole start", () => {
     const spool = join(dir, ".downloads");
     await mkdir(spool);
     await writeFile(join(spool, "interrupted"), "temporary blob");
+    // What older versions left: terminal output, and a backup from before a migration.
+    await harness.db.query("insert into abp_term (session, seq, entry) values ('s', 1, '{}')");
+    const outdated = join(hubPaths(dir).backups, "20261101T030000Z-old");
+    await mkdir(outdated, { recursive: true });
+    await writeFile(join(outdated, "manifest.json"), JSON.stringify({ started_at: "2026-11-01T03:00:00.000Z", trigger: "pre_upgrade" }));
+    await harness.db.query("update jobs set run_at = $1", [new Date(NOW).toISOString()]);
     const hub = await startHub(options, machine);
     cleanup.defer(hub.stop);
     await expect(stat(spool)).rejects.toMatchObject({ code: "ENOENT" });
@@ -160,8 +166,15 @@ describe("a whole start", () => {
     expect(info).toMatchObject({ hub_id: hub.hub.id, setup_done: false });
     // The cleanups ran once already and wait for their next turn; no daily backup before the domain is set up.
     await hub.jobs.idle();
+    expect((await harness.db.query("select seq from abp_term")).rows).toEqual([]);
+    await expect(stat(outdated)).rejects.toMatchObject({ code: "ENOENT" });
     const jobs = await harness.db.query("select kind, run_at > $1 as later from jobs order by kind", [new Date(NOW).toISOString()]);
-    expect(jobs.rows).toEqual(["cleanup_audit", "cleanup_notifications", "cleanup_requests", "cleanup_task_runs", "cleanup_tokens", "cleanup_uploads"].map((kind) => ({ kind, later: true })));
+    expect(jobs.rows).toEqual(
+      ["cleanup_audit", "cleanup_migration_backups", "cleanup_notifications", "cleanup_requests", "cleanup_task_runs", "cleanup_terminal_log", "cleanup_tokens", "cleanup_uploads"].map((kind) => ({
+        kind,
+        later: true,
+      })),
+    );
   });
 });
 

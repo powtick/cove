@@ -27,6 +27,13 @@ export interface UpdateRow {
   readonly finished_at: string | null;
 }
 
+/** One round, as far as the hub itself is concerned. */
+export interface HubUpgrade {
+  readonly started_at: string;
+  readonly finished_at: string | null;
+  readonly done: boolean;
+}
+
 export interface UpdateTargetRow {
   readonly update_id: string;
   readonly device_id: string;

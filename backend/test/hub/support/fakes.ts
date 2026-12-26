@@ -81,6 +81,10 @@ export class MemoryTarget implements BackupTarget {
     }
   }
 
+  async complete() {
+    return [];
+  }
+
   async size(backup: string): Promise<number> {
     return [...(this.#files.get(backup)?.values() ?? [])].reduce((n, b) => n + b.length, 0);
   }

@@ -3,10 +3,10 @@
 // full runs again right away; one that found nothing more runs again after `CLEANUP_INTERVAL_MS`.
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
-import { AUDIT_KEEP_DAYS, CLEANUP_BATCH, CLEANUP_INTERVAL_MS } from "../../shared/constants.js";
+import { AUDIT_KEEP_DAYS, CLEANUP_BATCH, CLEANUP_INTERVAL_MS, TERMINAL_LOG_LOCK_TIMEOUT_MS } from "../../shared/constants.js";
 import { nextDailyBackup } from "../backup/schedule.js";
 import { runningBackup } from "../db/repos/backups.js";
-import { deleteExpiredRequestsBatch, deleteExpiredTokens, deleteOldAudit } from "../db/repos/cleanup.js";
+import { clearTerminalLog, deleteExpiredRequestsBatch, deleteExpiredTokens, deleteOldAudit } from "../db/repos/cleanup.js";
 import { insertJob } from "../db/repos/jobs.js";
 import { readSettings } from "../db/repos/settings.js";
 import type { Cleaned } from "../files/uploads.js";
@@ -18,8 +18,11 @@ const DAY_MS = 86_400_000;
 export interface JobHandlerDeps {
   readonly db: SqlDatabase;
   readonly clock: Clock;
-  /** Backs up when the domain says so; returns when to run next. */
-  readonly backups: { daily(): Promise<Date> };
+  readonly backups: {
+    /** Backs up when the domain says so; returns when to run next. */
+    daily(): Promise<Date>;
+    pruneMigrations(): Promise<void>;
+  };
   readonly uploads: { cleanup(): Promise<Cleaned> };
 }
 
@@ -42,6 +45,15 @@ export function jobHandlers(deps: JobHandlerDeps): JobHandlers {
     cleanup_requests: async () => after(await deleteExpiredRequestsBatch(db, clock.now(), CLEANUP_BATCH)),
     cleanup_tokens: async () => after(await deleteExpiredTokens(db, clock.now(), CLEANUP_BATCH)),
     cleanup_audit: async () => after(await deleteOldAudit(db, new Date(clock.now().getTime() - AUDIT_KEEP_DAYS * DAY_MS), CLEANUP_BATCH)),
+    // A database dump holds every table until it ends.
+    cleanup_terminal_log: async () => {
+      if ((await runningBackup(db)) === undefined) await clearTerminalLog(db, TERMINAL_LOG_LOCK_TIMEOUT_MS);
+      return after(0);
+    },
+    cleanup_migration_backups: async () => {
+      await deps.backups.pruneMigrations();
+      return after(0);
+    },
   };
 }
 

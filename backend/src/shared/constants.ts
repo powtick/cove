@@ -66,6 +66,9 @@ export const DOMAIN_LOGO_MAX_BYTES = 512 * 1024;
 export const DEFAULT_BACKUP_DAILY = true;
 export const DEFAULT_BACKUP_KEEP_DAILY = 7;
 export const DEFAULT_BACKUP_KEEP_WEEKLY = 4;
+/** A backup taken before a migration goes after this long, or with this many upgrades of the hub since, whichever comes first. */
+export const MIGRATION_BACKUP_KEEP_MS = 7 * DAY_MS;
+export const MIGRATION_BACKUP_KEEP_UPGRADES = 3;
 /** A recovery passphrase is at least this long; scrypt turns it into the key (N, r, p; storage.md “Recovery keys”). */
 export const RECOVERY_PASSPHRASE_MIN_LENGTH = 16;
 export const RECOVERY_SCRYPT = { n: 2 ** 17, r: 8, p: 1 } as const;
@@ -191,6 +194,8 @@ export const NOTIFICATIONS_KEEP_DAYS = 7;
 export const CLEANUP_BATCH = 500;
 /** How often each cleanup job runs when its last run left nothing behind. */
 export const CLEANUP_INTERVAL_MS = HOUR_MS;
+/** Emptying the terminal log waits this long for its lock: the writes of sessions queue behind it. */
+export const TERMINAL_LOG_LOCK_TIMEOUT_MS = SECOND_MS;
 /** The hub's job runner takes this many due `jobs` rows at a time. */
 export const JOB_BATCH = 50;
 /** The runner looks at `jobs` at least this often, even when nothing is due sooner (a clock that jumped, a lost wake). */

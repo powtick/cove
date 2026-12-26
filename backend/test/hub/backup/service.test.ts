@@ -101,7 +101,7 @@ describe("a backup", () => {
     expect(await readFile(join(row.path, "data", "files", "att-1"), "utf8")).toBe("attachment");
     expect(openKeyBundle(await readFile(join(row.path, BACKUP_LAYOUT.bundle)), recovery.key)).toEqual({ "master.key": new Uint8Array([1, 2, 3]) });
     const manifest = JSON.parse(await readFile(join(row.path, BACKUP_LAYOUT.manifest), "utf8"));
-    expect(manifest).toEqual({ format: 1, hub_id: "hub-1", hub_version: "0.1.0", schema_fingerprint: "fp", started_at: "2026-12-07T03:00:00.000Z", trees: { files: ["att-1"] } });
+    expect(manifest).toEqual({ format: 1, hub_id: "hub-1", hub_version: "0.1.0", schema_fingerprint: "fp", started_at: "2026-12-07T03:00:00.000Z", trigger: "manual", trees: { files: ["att-1"] } });
     expect(row.size_bytes).toBeGreaterThan(0);
     // Started, then ended: the `domain` topic is pushed twice.
     expect(changes).toBe(2);
@@ -117,7 +117,7 @@ describe("a backup", () => {
     const live = await stat(join(files, "att-1"));
     expect([archived.dev, archived.ino]).toEqual([live.dev, live.ino]);
     const manifest = JSON.parse(await readFile(join(location, BACKUP_LAYOUT.manifest), "utf8"));
-    expect(manifest).toMatchObject({ format: 1, hub_id: "hub-1", hub_version: "0.1.0", schema_fingerprint: recorded, started_at: "2026-12-07T03:00:00.000Z" });
+    expect(manifest).toMatchObject({ format: 1, hub_id: "hub-1", hub_version: "0.1.0", schema_fingerprint: recorded, started_at: "2026-12-07T03:00:00.000Z", trigger: "pre_upgrade" });
     expect(await allBackups(db)).toEqual([]);
   });
 
@@ -153,6 +153,65 @@ describe("a backup", () => {
     expect(await backups.backupBesideHub("fp", true)).toBeUndefined();
     expect(await readdir(migrationDir)).toEqual([basename(location)]);
     expect(await allBackups(db)).toMatchObject([{ id: "daily", state: "running" }]);
+  });
+
+  test("migration backups go by their own rule, and no other backup in the same directory does", async () => {
+    migrationDir = backupDir;
+    try {
+      const old = await service(fakeClock("2026-11-01T03:00:00.000Z")).backupBeforeMigration("fp", true);
+      const recent = await service(fakeClock("2026-12-06T03:00:00.000Z")).backupBeforeMigration("fp", true);
+      const daily = service(fakeClock("2026-11-01T04:00:00.000Z"));
+      await daily.start("auto");
+      await daily.settled();
+      const [row] = await allBackups(db);
+      if (row === undefined) throw new Error("no row");
+      // One whose row is gone, and one that is not readable: neither can be told to be a migration backup.
+      const unlisted = service(fakeClock("2026-11-02T05:00:00.000Z"));
+      await unlisted.start("manual");
+      await unlisted.settled();
+      const [manual] = await allBackups(db);
+      if (manual === undefined || manual.id === row.id) throw new Error("no second row");
+      await db.query("delete from backups where id = $1", [manual.id]);
+      const damaged = join(backupDir, backupName(new Date("2026-11-01T06:00:00.000Z"), "damaged"));
+      await mkdir(damaged);
+      await writeFile(join(damaged, BACKUP_LAYOUT.manifest), "{");
+
+      await service().pruneMigrations();
+      expect((await readdir(backupDir)).sort()).toEqual([recent, row.path, manual.path, damaged].map((path) => basename(path)).sort());
+      expect(await stat(old).catch(() => "gone")).toBe("gone");
+      expect(await allBackups(db)).toMatchObject([{ id: row.id }]);
+      expect(await readFile(join(files, "att-1"), "utf8")).toBe("attachment");
+    } finally {
+      migrationDir = join(root, "migration");
+    }
+  });
+
+  test("a migration backup from a version that did not name triggers goes once three upgrades followed it", async () => {
+    const location = await service(fakeClock("2026-12-07T03:00:00.000Z")).backupBeforeMigration("fp", true);
+    const path = join(location, BACKUP_LAYOUT.manifest);
+    const { trigger: _named, ...older } = JSON.parse(await readFile(path, "utf8"));
+    await writeFile(path, JSON.stringify(older));
+    await db.query("insert into devices (id, name, platform, version, created_at, updated_at) values ('hub-device', 'Hub', 'linux', 1, now(), now())");
+    const upgraded = async (at: string) => {
+      const id = `up-${at}`;
+      await db.query("insert into updates (id, version, state, started_at, finished_at, created_at, updated_at) values ($1, '1', 'done', $2, $2::timestamptz + interval '5 minutes', $2, $2)", [
+        id,
+        at,
+      ]);
+      await db.query("insert into update_targets (update_id, device_id, role, state, created_at, updated_at) values ($1, 'hub-device', 'hub', 'done', $2, $2)", [id, at]);
+    };
+    try {
+      const now = service(fakeClock("2026-12-08T12:00:00.000Z"));
+      for (const at of ["2026-12-07T02:59:00Z", "2026-12-08T01:00:00Z", "2026-12-08T02:00:00Z"]) await upgraded(at);
+      await now.pruneMigrations();
+      expect(await readdir(migrationDir)).toEqual([basename(location)]);
+      await upgraded("2026-12-08T03:00:00Z");
+      await now.pruneMigrations();
+      expect(await readdir(migrationDir)).toEqual([]);
+    } finally {
+      await db.query("delete from updates");
+      await db.query("delete from devices where id = 'hub-device'");
+    }
   });
 
   test("beside a running hub: what a crash leaves is cleaned up without touching any other backup", async () => {

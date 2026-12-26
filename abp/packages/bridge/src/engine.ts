@@ -1173,7 +1173,7 @@ export class BridgeEngine {
       return this.#error("invalid_input", `session ${id} is already loaded`, id);
     }
     s.rawSeq = head.raw_seq;
-    s.termSeq = head.term_seq;
+    s.termSeq = this.#keepsTermLog() ? head.term_seq : 0;
     // Keys of ABP's own are bookkeeping, not files to follow.
     s.cursors = Object.fromEntries(Object.entries(head.cursors).filter(([path]) => !path.startsWith(RESERVED_CURSOR)));
     s.undecoded = head.cursors[UNDECODED_CURSOR]?.offset ?? 0;
@@ -3580,7 +3580,12 @@ export class BridgeEngine {
     if (changed) this.#updateStatus(s, { session: s.id, typing: who.conn === undefined ? { where: who.where } : { where: who.where, conn: who.conn } });
   }
 
+  #keepsTermLog(): boolean {
+    return this.#config.terminal_log !== false;
+  }
+
   #storeTerm(s: S, entry: { kind: "output"; bytes: Uint8Array } | { kind: "resize"; cols: number; rows: number }, atMs = this.#eventMs): void {
+    if (!this.#keepsTermLog()) return;
     this.#out.push({ type: "store_term", session: s.id, entry: { seq: ++s.termSeq, at_ms: atMs, ...entry } });
   }
 
