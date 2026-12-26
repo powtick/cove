@@ -32,28 +32,6 @@ public enum AutomationText {
         }
     }
 
-    /// The rule in a row: “Weekdays 09:00”.
-    public static func shortRule(_ rule: Rule) -> String {
-        switch said(rule) {
-        case .daily(let time):
-            return format(NSLocalizedString("Daily %@", comment: "Rule"), time)
-        case .weekdays(let time):
-            return format(NSLocalizedString("Weekdays %@", comment: "Rule"), time)
-        case .weekly(let weekly):
-            return format(
-                NSLocalizedString("COVE_DAYS_TIME", value: "%@ %@", comment: "Days and a time"), days(weekly.days),
-                weekly.time)
-        case .every(let minutes):
-            return shortEvery(minutes)
-        case .once(let at):
-            return onceParts(at).map { shortDate($0.date, time: $0.time) } ?? invalid
-        case .cron(let expression):
-            return CronFields(expression) == nil ? invalid : NSLocalizedString("Cron", comment: "Rule")
-        case .unknown:
-            return invalid
-        }
-    }
-
     public static func every(_ minutes: Int) -> String {
         guard minutes.isMultiple(of: 60) else {
             return minutes == 1
@@ -63,17 +41,6 @@ public enum AutomationText {
         return minutes == 60
             ? NSLocalizedString("Every hour", comment: "Rule")
             : format(NSLocalizedString("Every %lld hours", comment: "Rule"), minutes / 60)
-    }
-
-    private static func shortEvery(_ minutes: Int) -> String {
-        guard minutes.isMultiple(of: 60) else {
-            return minutes == 1
-                ? NSLocalizedString("Every min", comment: "Rule")
-                : format(NSLocalizedString("Every %lldm", comment: "Rule"), minutes)
-        }
-        return minutes == 60
-            ? NSLocalizedString("Hourly", comment: "Rule")
-            : format(NSLocalizedString("Every %lldh", comment: "Rule"), minutes / 60)
     }
 
     /// A time next to now: “Today 16:46”, “Mon 09:00”, the date once it is a week away.

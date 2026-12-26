@@ -13,6 +13,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Changed
 
 - Updating the hub no longer keeps it away while the database is changed: that happens before the restart, and the hub serves meanwhile. A backup is taken first only when stored data is changed or removed. This starts with the update after this version.
+- iPhone and iPad: Automations no longer shows examples while there are none.
 
 ## [0.1.18] - 2026-12-26
 

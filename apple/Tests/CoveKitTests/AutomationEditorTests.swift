@@ -37,12 +37,10 @@ struct AutomationEditorTests {
 
     @Test func aNewOneSendsWhatTheBoxShows() async throws {
         let setup = try await Self.connected()
-        let example = AutomationEditorModel.Example(
-            name: "", rule: .weekly(.init(days: [1], time: "09:00")), prompt: "")
-        let model = AutomationEditorModel(
-            coordinator: setup.coordinator, domainID: setup.domain.id, example: example)
+        let model = AutomationEditorModel(coordinator: setup.coordinator, domainID: setup.domain.id)
         #expect(!model.canSave && !model.hasChanges)
 
+        model.rule = .weekly(.init(days: [1], time: "09:00"))
         model.box.draftText = "Run the tests; fix what fails"
         model.box.attachments = [setup.menu.photo]
         model.box.chooseDevice(NewSessionModelTests.mini)
@@ -56,7 +54,7 @@ struct AutomationEditorTests {
 
         let sent = try await setup.sent(CoveOps.taskCreate.name, as: TaskCreateParams.self)
         #expect(sent.name == "Run the tests" && sent.maxRunning == 3)
-        #expect(sent.triggers == [.schedule(.init(rule: example.rule, timezone: TimeZone.current.identifier))])
+        #expect(sent.triggers == [.schedule(.init(rule: model.rule, timezone: TimeZone.current.identifier))])
         guard case .create(let action) = sent.action else {
             Issue.record("opens a session of its own")
             return
