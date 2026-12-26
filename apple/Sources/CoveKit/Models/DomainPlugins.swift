@@ -12,6 +12,11 @@ public final class DomainPlugins {
     /// until then.
     public internal(set) var libraries: [PluginLibrary]?
 
+    /// What is being installed and updated from here. It goes on when its page is left, and shows when that is opened
+    /// again.
+    var installing: Set<PluginSource> = []
+    var upgrading: Set<String> = []
+
     /// Pictures read so far, by id.
     @ObservationIgnored var icons: [String: Data] = [:]
 

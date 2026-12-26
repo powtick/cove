@@ -10,6 +10,8 @@ struct PluginsView: View {
     @State private var adding: DomainModel?
     /// What could not be read or changed, by domain or library.
     @State private var failures: [String: PluginFailure] = [:]
+    /// Libraries being read again or removed.
+    @State private var changing: Set<String> = []
 
     private var domains: [DomainModel] { coordinator.appStore.shownDomains.filter { $0.hasModule(.plugins) } }
 
@@ -20,7 +22,8 @@ struct PluginsView: View {
         List {
             ForEach(domains) { domain in
                 let offered = domain.plugins.offered
-                if only == nil || !domain.plugins.items.isEmpty || offered.isEmpty {
+                let shows = !domain.plugins.items.isEmpty || offered.isEmpty || failures[domain.id] != nil
+                if only == nil || shows {
                     Section {
                         installed(domain, nothingElse: offered.isEmpty)
                     } header: {
@@ -137,6 +140,7 @@ struct PluginsView: View {
             } label: {
                 Image(systemName: "ellipsis").coveIconFrame(CoveTheme.Size.hit)
             }
+            .disabled(changing.contains(library.id))
             .accessibilityLabel("More")
         }
         .textCase(nil)
@@ -144,7 +148,9 @@ struct PluginsView: View {
 
     private func change(_ library: PluginLibrary, _ work: @escaping () async throws(PluginFailure) -> Void) {
         failures[library.id] = nil
+        changing.insert(library.id)
         Task {
+            defer { changing.remove(library.id) }
             do throws(PluginFailure) { try await work() } catch { failures[library.id] = error }
         }
     }
@@ -173,7 +179,7 @@ private struct PluginRow: View {
                 }
                 .font(CoveTheme.Typography.footnote)
             }
-            if plugin.update != nil {
+            if domain.plugins.update(for: plugin) != nil {
                 Spacer(minLength: 0)
                 Text("Update")
                     .font(CoveTheme.Typography.subheadline)

@@ -18,7 +18,6 @@ struct PluginSheet<Fields: View>: View {
     var body: some View {
         NavigationStack {
             Form { fields() }
-                .disabled(busy)
                 .scrollDismissesKeyboard(.interactively)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
@@ -72,7 +71,7 @@ struct PluginSheets: ViewModifier {
     let coordinator: AppCoordinator
     let domain: DomainModel?
     @Binding var sheet: PluginSheetKind?
-    let onOpen: (ScopedPluginID) -> Void
+    let onOpen: (_ plugin: ScopedPluginID, _ new: Bool) -> Void
 
     func body(content: Content) -> some View {
         content.sheet(item: $sheet) { sheet in
@@ -81,18 +80,20 @@ struct PluginSheets: ViewModifier {
                 case .settings(let plugin):
                     PluginSettingsSheet(coordinator: coordinator, domain: domain, plugin: plugin)
                 case .account(let offered):
-                    PluginAccountSheet(coordinator: coordinator, domain: domain, offered: offered) { open($0, domain) }
+                    PluginAccountSheet(coordinator: coordinator, domain: domain, offered: offered) {
+                        open($0, domain, new: true)
+                    }
                 case .update(let plugin, let offered, let added):
                     PluginUpdateSheet(
                         coordinator: coordinator, domain: domain, plugin: plugin, offered: offered, added: added
-                    ) { open(plugin.id, domain) }
+                    ) { open(plugin.id, domain, new: false) }
                 }
             }
         }
     }
 
-    private func open(_ plugin: String, _ domain: DomainModel) {
-        onOpen(ScopedPluginID(domainID: domain.id, pluginID: plugin))
+    private func open(_ plugin: String, _ domain: DomainModel, new: Bool) {
+        onOpen(ScopedPluginID(domainID: domain.id, pluginID: plugin), new)
     }
 }
 
@@ -119,13 +120,15 @@ struct PluginRepositorySheet: View {
                     // design-lint: allow H13 states.md §4: what an address looks like.
                     prompt: Text(verbatim: "https://github.com/you/my-plugins")
                 )
+                // A field with a prompt doesn't read its own name.
+                .accessibilityLabel("Repository address")
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .focused($typing)
-                .onSubmit { if ready { add() } }
+                .onSubmit { if ready, !busy { add() } }
             }
             if let failure {
                 Section {
@@ -137,6 +140,10 @@ struct PluginRepositorySheet: View {
         }
         .onAppear { typing = true }
         .onChange(of: address) { failure = nil }
+        .onChange(of: busy) { _, reading in
+            // Return put the keyboard away; refused, the address is there to be corrected.
+            if !reading, failure != nil { typing = true }
+        }
     }
 
     private func add() {
@@ -190,7 +197,8 @@ private struct PluginAccountSheet: View {
             ready: problem == nil && domain.isReachable, busy: busy, submit: add
         ) {
             Section {
-                PluginTextRow(label: String(localized: "Short name"), text: $key, invalid: problem != nil)
+                PluginTextRow(label: String(localized: "Short name"), text: $key, invalid: problem != nil).disabled(
+                    busy)
             } footer: {
                 if let problem { RegistrationError(problem) }
             }

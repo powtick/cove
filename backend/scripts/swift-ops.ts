@@ -41,12 +41,19 @@ function doc(text: string, indent: string): string {
   return `${indent}/// ${text.replace(/\s+/g, " ").trim()}\n`;
 }
 
+/** A whole number as Swift source groups it. */
+function int(value: number): string {
+  return value.toLocaleString("en-US").replaceAll(",", "_");
+}
+
+/** How long to wait for a call that is not among the slow ones. */
+const ORDINARY_TIMEOUT_MS = ops.callTimeoutMs("");
+
 function methods(collected: Collected): string {
-  const ordinary = ops.callTimeoutMs("");
   return collected.methods
     .map((m) => {
       const timeout = ops.callTimeoutMs(m.op);
-      const wait = timeout === ordinary ? "" : `, timeoutMs: ${timeout.toLocaleString("en-US").replaceAll(",", "_")}`;
+      const wait = timeout === ORDINARY_TIMEOUT_MS ? "" : `, timeoutMs: ${int(timeout)}`;
       return `${doc(m.description, "    ")}    public static let ${ident(m.swift)} = CoveMethod<${m.params}, ${m.result}>(name: ${JSON.stringify(m.method)}${wait})\n`;
     })
     .join("");
@@ -164,7 +171,7 @@ public struct CoveMethod<Params: Encodable & Sendable, Result: Decodable & Senda
     /// How long to wait for the answer, longer where the hub itself waits for a download or a plugin.
     public let timeoutMs: Int
 
-    init(name: String, timeoutMs: Int = ${ops.callTimeoutMs("").toLocaleString("en-US").replaceAll(",", "_")}) {
+    init(name: String, timeoutMs: Int = ${int(ORDINARY_TIMEOUT_MS)}) {
         self.name = name
         self.timeoutMs = timeoutMs
     }

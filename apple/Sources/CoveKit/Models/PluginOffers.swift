@@ -73,6 +73,14 @@ extension DomainPlugins {
         return OfferedPlugin(library: library, offer: offer)
     }
 
+    /// The newer version of an installed plugin its library has, once the libraries are read.
+    public func update(for plugin: Plugin) -> OfferedPlugin? {
+        plugin.update == nil ? nil : offered(for: plugin)
+    }
+
+    public func isInstalling(_ offered: OfferedPlugin) -> Bool { installing.contains(offered.source) }
+    public func isUpgrading(_ plugin: String) -> Bool { upgrading.contains(plugin) }
+
     /// `github-2` when `github` is taken: a short name that is free for another account.
     public func freeKey(for kind: String) -> String {
         let taken = Set(items.values.map(\.key))

@@ -164,7 +164,8 @@ struct PluginTests {
             var (sent, pauses) = (0, 0)
             _ = try await LongPluginRequest.follow(
                 attempts: attempts, pause: { pauses += 1 },
-                send: {
+                send: { again in
+                    #expect(again == (sent > 0))
                     sent += 1
                     if let error = answers[min(sent, answers.count) - 1] { throw error }
                     return true
@@ -174,20 +175,24 @@ struct PluginTests {
         }
         #expect(try await follow([nil]) == 1)
         #expect(try await follow([.disconnected, .notConnected, running, .notConnected, running, nil]) == 6)
+        // The time ran out while the phone slept; the hub had finished, or is still at it.
+        #expect(try await follow([.timedOut, nil]) == 2)
+        #expect(try await follow([.timedOut, running, .timedOut, running, nil]) == 5)
         // Never sent, still not done after all that time, or the hub stays away: a failure.
-        for answers in [[CoveCallError.notConnected], [running], [.disconnected]] {
+        for answers in [[CoveCallError.notConnected], [running], [.disconnected], [.timedOut]] {
             await #expect(throws: CoveCallError.self) { try await follow(answers) }
         }
     }
 
-    @Test func settingsGoBackAsThePluginDeclaredThem() {
+    @Test func settingsGoBackAsThePluginDeclaredThem() throws {
         let form = PluginSettingsForm(
             coordinator: AppCoordinator(
                 credentialStore: InMemoryCredentialStore(), configStore: .inMemory(),
                 wsTransport: IdleWebSocketTransport()),
             domain: DomainModel(
                 record: DomainRecord(
-                    id: "d", name: "D", addresses: [], fingerprint: Fingerprint(digest: Data(repeating: 1, count: 32))!)
+                    id: "d", name: "D", addresses: [],
+                    fingerprint: try #require(Fingerprint(digest: Data(repeating: 1, count: 32))))
             ),
             plugin: "id-mail")
         #expect(!form.isLoaded && !form.canSave)
@@ -216,7 +221,7 @@ struct PluginTests {
         #expect(form.list("days") == ["6"])
         #expect(
             PluginSettingsForm.cleaned(["feeds": [" a ", "", "b"], "on": true]) == ["feeds": ["a", "b"], "on": true])
-        for empty in [nil, "", [], [""]] as [JSONValue?] { #expect(!PluginSettingsForm.isSet(empty)) }
+        for empty in [nil, "", [], ["", " "]] as [JSONValue?] { #expect(!PluginSettingsForm.isSet(empty)) }
         for set in [false, "x", ["", "x"]] as [JSONValue] { #expect(PluginSettingsForm.isSet(set)) }
     }
 
@@ -260,6 +265,14 @@ struct PluginTests {
         let install = try #require(await server.calls[CoveOps.pluginInstall.name]?.first)
         #expect(install["source"] == ["from": "library", "library": "one", "path": "plugins/rss"])
         #expect(install["key"] == nil && install["request_id"]?.stringValue?.isEmpty == false)
+
+        // Asked again while the hub is at it, it is the same request: nothing is installed twice.
+        await server.reject(CoveOps.pluginInstall.name, name: "request_in_progress")
+        try await server.reply(CoveOps.pluginInstall.name, with: PluginInstallResult(plugin: added))
+        let params = PluginInstallParams(requestID: "r", source: offered.source)
+        let answer = try await coordinator.longPluginCall(CoveOps.pluginInstall, params, in: domain, pause: {})
+        #expect(answer.plugin == added)
+        #expect(await server.calls[CoveOps.pluginInstall.name]?.suffix(2).map { $0["request_id"] } == ["r", "r"])
 
         // An update that asks for more comes back to be said first; nothing was updated.
         let details = PluginGetResult(plugin: added, manifest: Self.manifest("rss"), settings: [:])

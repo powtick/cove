@@ -353,12 +353,12 @@ struct RootView: View {
         case .plugin(let id, let setsUp):
             PluginDetailView(
                 coordinator: coordinator, id: id, overTabBar: sizeClass != .regular, setsUp: setsUp,
-                onInstalled: { replace(route, with: $0) }
+                onInstalled: { replace(route, with: $0, new: $1) }
             )
             .id(id)
         case .pluginOffer(let id):
             PluginOfferPage(coordinator: coordinator, id: id, overTabBar: sizeClass != .regular) {
-                replace(route, with: $0)
+                replace(route, with: $0, new: $1)
             }
         }
     }
@@ -369,9 +369,9 @@ struct RootView: View {
     }
 
     /// A plugin just installed takes the place of the page it was installed from, unless the person has left that one.
-    private func replace(_ page: AppRoute, with plugin: ScopedPluginID) {
+    private func replace(_ page: AppRoute, with plugin: ScopedPluginID, new: Bool) {
         guard (sizeClass == .regular ? splitDetailPath : managePath).last == page else { return }
-        openPluginPage(.plugin(plugin, setsUp: true))
+        openPluginPage(.plugin(plugin, setsUp: new))
     }
 
     private func automation(_ id: ScopedTaskID, overTabBar: Bool) -> some View {

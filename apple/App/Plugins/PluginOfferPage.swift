@@ -7,16 +7,15 @@ struct PluginOfferPage: View {
     let coordinator: AppCoordinator
     let id: ScopedOfferID
     let overTabBar: Bool
-    /// The installed plugin takes this page's place.
-    let onInstalled: (ScopedPluginID) -> Void
+    /// The installed plugin takes this page's place. `new`: not an update, so what it still needs follows.
+    let onInstalled: (_ plugin: ScopedPluginID, _ new: Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var doing: Doing?
+    /// Asking what an update adds.
+    @State private var asking = false
     @State private var failure: String?
     @State private var details = ""
     @State private var sheet: PluginSheetKind?
-
-    private enum Doing { case installing, updating }
 
     private var domain: DomainModel? { coordinator.appStore.domain(id: id.domainID) }
     private var offered: OfferedPlugin? { domain?.plugins.offered(id) }
@@ -38,17 +37,19 @@ struct PluginOfferPage: View {
                 names("Events", manifest.events.map(\.name))
                 names("Tools", manifest.tools.map(\.title))
                 Section("Permissions") {
-                    if !manifest.hosts.isEmpty {
-                        Text("Connects to \(manifest.hosts.joined(separator: String(localized: "plugin.comma")))")
+                    Group {
+                        if !manifest.hosts.isEmpty {
+                            Text("Connects to \(manifest.hosts.joined(separator: String(localized: "plugin.comma")))")
+                        }
+                        Text("Runs on the hub and can read and write the hub's files, including saved keys")
+                        if !manifest.tools.isEmpty { Text("Every agent in this domain can use its tools") }
                     }
-                    Text("Runs on the hub and can read and write the hub's files, including saved keys")
-                    if !manifest.tools.isEmpty { Text("Every agent in this domain can use its tools") }
+                    .foregroundStyle(CoveTheme.Colors.text)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true)
                 PluginInformation(version: manifest.version, library: offered.library)
             }
         }
-        .foregroundStyle(CoveTheme.Colors.text)
         .listStyle(.insetGrouped)
         .navigationTitle(offered?.offer.manifest.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
@@ -59,29 +60,33 @@ struct PluginOfferPage: View {
         }
     }
 
-    private var several: Bool { coordinator.appStore.domains.filter { $0.hasModule(.plugins) }.count > 1 }
+    private var several: Bool { coordinator.appStore.shownDomains.filter { $0.hasModule(.plugins) }.count > 1 }
 
     @ViewBuilder private func names(_ title: LocalizedStringKey, _ names: [String]) -> some View {
         if !names.isEmpty {
-            Section(title) { ForEach(names, id: \.self) { Text(verbatim: $0) } }
+            Section(title) {
+                ForEach(names, id: \.self) { Text(verbatim: $0).foregroundStyle(CoveTheme.Colors.text) }
+            }
         }
     }
 
     private func actions(_ offered: OfferedPlugin, in domain: DomainModel) -> some View {
         let same = domain.plugins.sorted.filter { $0.kind == offered.offer.manifest.id }
+        let only = same.count == 1 ? same.first : nil
+        let updating = asking || only.map { domain.plugins.isUpgrading($0.id) } == true
         return Section {
-            if doing == .installing {
+            if domain.plugins.isInstalling(offered) {
                 WideButton(title: "Installing", prominent: true) {}.disabled(true)
             } else if same.isEmpty {
                 WideButton(title: "Install", prominent: true) { install(offered, in: domain) }
             } else {
                 WideButton(title: "Add Account", prominent: true) { sheet = .account(offered) }
-                    .disabled(doing != nil)
-                if let only = same.first, same.count == 1 {
-                    WideButton(title: doing == .updating ? "Updating" : "Update Installed", prominent: false) {
+                    .disabled(updating)
+                if let only {
+                    WideButton(title: updating ? "Updating" : "Update Installed", prominent: false) {
                         update(only, to: offered, in: domain)
                     }
-                    .disabled(doing != nil)
+                    .disabled(updating)
                 }
             }
         }
@@ -90,30 +95,30 @@ struct PluginOfferPage: View {
     }
 
     private func install(_ offered: OfferedPlugin, in domain: DomainModel) {
-        run(.installing, String(localized: "Couldn't install it")) { () async throws(PluginFailure) in
-            open(try await coordinator.installPlugin(offered, in: domain).id)
+        run(String(localized: "Couldn't install it")) { () async throws(PluginFailure) in
+            open(try await coordinator.installPlugin(offered, in: domain).id, new: true)
         }
     }
 
     private func update(_ plugin: Plugin, to offered: OfferedPlugin, in domain: DomainModel) {
-        run(.updating, String(localized: "Couldn't update it")) { () async throws(PluginFailure) in
+        asking = true
+        run(String(localized: "Couldn't update it")) { () async throws(PluginFailure) in
+            defer { asking = false }
             if let added = try await coordinator.startUpgrade(of: plugin.id, to: offered, in: domain) {
                 sheet = .update(plugin, offered, added)
             } else {
-                open(plugin.id)
+                open(plugin.id, new: false)
             }
         }
     }
 
-    private func open(_ plugin: String) {
-        onInstalled(ScopedPluginID(domainID: id.domainID, pluginID: plugin))
+    private func open(_ plugin: String, new: Bool) {
+        onInstalled(ScopedPluginID(domainID: id.domainID, pluginID: plugin), new)
     }
 
-    private func run(_ what: Doing, _ fallback: String, _ work: @escaping () async throws(PluginFailure) -> Void) {
-        doing = what
+    private func run(_ fallback: String, _ work: @escaping () async throws(PluginFailure) -> Void) {
         failure = nil
         Task {
-            defer { doing = nil }
             do throws(PluginFailure) {
                 try await work()
             } catch {

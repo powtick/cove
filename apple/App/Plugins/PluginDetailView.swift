@@ -7,24 +7,23 @@ struct PluginDetailView: View {
     let coordinator: AppCoordinator
     let id: ScopedPluginID
     let overTabBar: Bool
-    let onInstalled: (ScopedPluginID) -> Void
+    /// Another account of it was added: that one's page takes this one's place.
+    let onInstalled: (_ plugin: ScopedPluginID, _ new: Bool) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var types: [PluginEventType] = []
     @State private var failure: String?
     @State private var details = ""
-    @State private var doing: Doing?
+    @State private var busy = false
     @State private var signingIn = false
     @State private var sheet: PluginSheetKind?
     @State private var removing = false
     /// Signing in and the required settings follow by themselves, until the person leaves one of them.
     @State private var settingUp: Bool
 
-    private enum Doing { case updating, other }
-
     init(
         coordinator: AppCoordinator, id: ScopedPluginID, overTabBar: Bool, setsUp: Bool,
-        onInstalled: @escaping (ScopedPluginID) -> Void
+        onInstalled: @escaping (_ plugin: ScopedPluginID, _ new: Bool) -> Void
     ) {
         self.coordinator = coordinator
         self.id = id
@@ -139,8 +138,8 @@ struct PluginDetailView: View {
     }
 
     /// An update ends on this page; another account has one of its own.
-    private func opened(_ other: ScopedPluginID) {
-        if other != id { onInstalled(other) }
+    private func opened(_ other: ScopedPluginID, _ new: Bool) {
+        if other != id { onInstalled(other, new) }
     }
 
     private func state(_ trouble: PluginTrouble, of plugin: Plugin) -> some View {
@@ -158,19 +157,20 @@ struct PluginDetailView: View {
 
     @ViewBuilder private func actions(_ plugin: Plugin, in domain: DomainModel) -> some View {
         let remedy = plugin.trouble(now: .now)?.remedy
-        let offered = plugin.update == nil ? nil : domain.plugins.offered(for: plugin)
+        let offered = domain.plugins.update(for: plugin)
+        let updating = domain.plugins.isUpgrading(plugin.id)
         if remedy != nil || offered != nil {
             Section {
                 if let remedy { button(for: remedy, plugin) }
                 if let offered {
                     let version = offered.offer.manifest.version
                     WideButton(
-                        title: doing == .updating ? "Updating" : "Update to \(version)", prominent: remedy == nil
+                        title: updating ? "Updating" : "Update to \(version)", prominent: remedy == nil
                     ) { update(plugin, to: offered) }
                 }
             }
             .wideButtons()
-            .disabled(!domain.isReachable || doing != nil)
+            .disabled(!domain.isReachable || busy || updating)
         }
     }
 
@@ -207,7 +207,7 @@ struct PluginDetailView: View {
         } label: {
             Image(systemName: "ellipsis")
         }
-        .disabled(doing != nil)
+        .disabled(busy || domain.plugins.isUpgrading(plugin.id))
         .accessibilityLabel("More")
     }
 
@@ -222,7 +222,7 @@ struct PluginDetailView: View {
     }
 
     private func update(_ plugin: Plugin, to offered: OfferedPlugin) {
-        run(.updating, String(localized: "Couldn't update it")) { domain throws(PluginFailure) in
+        run(String(localized: "Couldn't update it")) { domain throws(PluginFailure) in
             if let added = try await coordinator.startUpgrade(of: plugin.id, to: offered, in: domain) {
                 sheet = .update(plugin, offered, added)
             }
@@ -230,14 +230,14 @@ struct PluginDetailView: View {
     }
 
     private func run(
-        _ what: Doing = .other, _ fallback: String = String(localized: "Couldn't change the plugin"),
+        _ fallback: String = String(localized: "Couldn't change the plugin"),
         _ work: @escaping (DomainModel) async throws(PluginFailure) -> Void
     ) {
-        guard doing == nil, let domain else { return }
-        doing = what
+        guard !busy, let domain else { return }
+        busy = true
         failure = nil
         Task {
-            defer { doing = nil }
+            defer { busy = false }
             do throws(PluginFailure) { try await work(domain) } catch { show(error, fallback) }
         }
     }

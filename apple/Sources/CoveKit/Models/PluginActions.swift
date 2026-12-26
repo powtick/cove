@@ -59,19 +59,24 @@ enum LongPluginRequest {
     /// How many pauses in a row the connection may stay away.
     static let reconnects = 30
 
-    /// `attempts`: how many pauses the hub may still be at it.
+    /// `attempts`: how many pauses the hub may still be at it. `again`: it was sent before, so the hub answers at once.
     static func follow<Answer: Sendable>(
-        attempts: Int, pause: () async throws -> Void, send: () async throws -> Answer
+        attempts: Int, pause: () async throws -> Void, send: (_ again: Bool) async throws -> Answer
     ) async throws -> Answer {
         var (left, away) = (attempts, 0)
         // Before it was sent once, no connection is simply a failure.
         var sent = false
+        var overdue = false
         while true {
             do {
-                return try await send()
+                return try await send(sent)
             } catch CoveCallError.rpc(let rpc) where left > 0 && rpc.matches(.requestInProgress) {
                 left -= 1
                 away = 0
+                overdue = false
+            } catch CoveCallError.timedOut where !overdue {
+                // The time runs on while the phone sleeps: the answer may long be there.
+                overdue = true
             } catch CoveCallError.disconnected where away < reconnects {
                 away += 1
             } catch CoveCallError.notConnected where sent && away < reconnects {
@@ -98,22 +103,27 @@ extension AppCoordinator {
     }
 
     private func sendPluginCall<Params: Encodable & Sendable, Result: Decodable & Sendable>(
-        _ method: CoveMethod<Params, Result>, _ params: Params, in domain: DomainModel
+        _ method: CoveMethod<Params, Result>, _ params: Params, timeoutMs: Int? = nil, in domain: DomainModel
     ) async throws -> Result {
         guard domain.isReachable, let runtime = runtimes[domain.id], runtime.model === domain else {
             throw CoveCallError.notConnected
         }
-        return try await runtime.client.call(method, params)
+        return try await runtime.client.call(method, params, timeoutMs: timeoutMs)
     }
 
+    /// How long to wait for what became of a request the hub already has.
+    private static let askAgainTimeoutMs = 30_000
+
     /// For the requests with an id: see ``LongPluginRequest``.
-    private func longPluginCall<Params: Encodable & Sendable, Result: Decodable & Sendable>(
-        _ method: CoveMethod<Params, Result>, _ params: Params, in domain: DomainModel
+    func longPluginCall<Params: Encodable & Sendable, Result: Decodable & Sendable>(
+        _ method: CoveMethod<Params, Result>, _ params: Params, in domain: DomainModel,
+        pause: () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }
     ) async throws(PluginFailure) -> Result {
         do {
-            return try await LongPluginRequest.follow(
-                attempts: method.timeoutMs / 1000, pause: { try await Task.sleep(for: .seconds(1)) },
-                send: { try await self.sendPluginCall(method, params, in: domain) })
+            return try await LongPluginRequest.follow(attempts: method.timeoutMs / 1000, pause: pause) { again in
+                try await self.sendPluginCall(
+                    method, params, timeoutMs: again ? Self.askAgainTimeoutMs : nil, in: domain)
+            }
         } catch { throw PluginFailure(error) }
     }
 
@@ -196,10 +206,11 @@ extension AppCoordinator {
                 ?? false
         }
         guard !old.isEmpty else { return }
-        for library in old {
-            // A repository out of reach just now only means no news of updates.
-            _ = try? await pluginCall(
-                CoveOps.pluginLibraryRefresh, PluginLibraryRefreshParams(library: library.id), in: domain)
+        await withTaskGroup { group in
+            for library in old {
+                // A repository out of reach just now only means no news of updates.
+                group.addTask { try? await self.refreshPluginLibrary(library.id, in: domain) }
+            }
         }
         try await listPluginLibraries(in: domain)
     }
@@ -241,6 +252,8 @@ extension AppCoordinator {
     public func installPlugin(
         _ offered: OfferedPlugin, key: String? = nil, in domain: DomainModel
     ) async throws(PluginFailure) -> Plugin {
+        domain.plugins.installing.insert(offered.source)
+        defer { domain.plugins.installing.remove(offered.source) }
         let params = PluginInstallParams(requestID: UUIDv7.generate(), source: offered.source, key: key)
         let plugin = try await longPluginCall(CoveOps.pluginInstall, params, in: domain).plugin
         domain.plugins.accept(plugin)
@@ -262,6 +275,8 @@ extension AppCoordinator {
     public func upgradePlugin(
         _ plugin: String, to offered: OfferedPlugin, in domain: DomainModel
     ) async throws(PluginFailure) {
+        domain.plugins.upgrading.insert(plugin)
+        defer { domain.plugins.upgrading.remove(plugin) }
         let params = PluginUpgradeParams(requestID: UUIDv7.generate(), plugin: plugin, source: offered.source)
         domain.plugins.accept(try await longPluginCall(CoveOps.pluginUpgrade, params, in: domain).plugin)
     }

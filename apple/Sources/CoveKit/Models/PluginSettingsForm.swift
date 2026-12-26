@@ -12,7 +12,7 @@ public final class PluginSettingsForm {
     public private(set) var failure: PluginFailure?
     /// The choices of a list or a choice, by field: fixed ones from the manifest, or asked of the plugin. None: the
     /// person types.
-    public private(set) var options: [String: [PluginOption]] = [:]
+    private var options: [String: [PluginOption]] = [:]
     private var values: JSONObject = [:]
     private var saved: JSONObject = [:]
     private var version = 0
@@ -108,17 +108,17 @@ public final class PluginSettingsForm {
         switch value {
         case .bool: true
         case .string(let text): !text.isEmpty
-        case .array(let items): items.contains { $0.stringValue?.isEmpty == false }
+        case .array(let items): !entries(items).isEmpty
         default: false
         }
     }
 
+    private static func entries(_ items: [JSONValue]) -> [String] {
+        items.compactMap(\.stringValue).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
     static func cleaned(_ values: JSONObject) -> JSONObject {
-        values.mapValues { value in
-            guard let items = value.arrayValue else { return value }
-            return .array(
-                items.compactMap(\.stringValue).map { $0.trimmingCharacters(in: .whitespaces) }
-                    .filter { !$0.isEmpty }.map(JSONValue.string))
-        }
+        values.mapValues { value in value.arrayValue.map { .array(entries($0).map(JSONValue.string)) } ?? value }
     }
 }

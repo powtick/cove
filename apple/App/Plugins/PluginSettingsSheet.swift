@@ -18,7 +18,7 @@ struct PluginSettingsSheet: View {
             title: Text("\(plugin.name) Settings"), action: "Save", ready: form.canSave, busy: form.isSaving,
             changed: form.hasChanges, submit: { Task { if await form.save() { dismiss() } } }
         ) {
-            ForEach(form.fields, id: \.key) { PluginSettingField(form: form, field: $0) }
+            ForEach(form.fields, id: \.key) { PluginSettingField(form: form, field: $0) }.disabled(form.isSaving)
             if let failure = form.failure {
                 Section {
                     FailureLine(
@@ -126,7 +126,9 @@ private struct PluginChoices: View {
                 HStack {
                     Text(verbatim: choice.label).foregroundStyle(CoveTheme.Colors.text)
                     Spacer()
-                    if chosen { Image(systemName: "checkmark").foregroundStyle(CoveTheme.Colors.text) }
+                    if chosen {
+                        Image(systemName: "checkmark").foregroundStyle(CoveTheme.Colors.text).accessibilityHidden(true)
+                    }
                 }
                 .contentShape(.rect)
             }
