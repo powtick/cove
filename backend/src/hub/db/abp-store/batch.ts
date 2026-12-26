@@ -35,7 +35,7 @@ async function append(tx: SqlRunner, stream: keyof typeof STREAMS, rows: StreamR
     `with tail as (select max(seq) as seq from ${table} where ${scope}),
       appended as (
         insert into ${table} (${columns})
-        select * from (values ${values(rows, types)}) as incoming
+        select ${columns} from (values ${values(rows, types)}) as incoming (${columns})
         where not exists (select from tail where seq >= $2::bigint)
       )
       select seq from tail where seq >= $2::bigint`,

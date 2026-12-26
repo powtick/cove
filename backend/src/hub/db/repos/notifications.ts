@@ -77,6 +77,10 @@ export async function turnReplies(db: SqlRunner, session: string, epoch: number,
   return new Map(rows.map((r) => [text(r, "turn"), text(r, "reply")]));
 }
 
+const NOTICE = ["key", "id", "session_id", "task_id", "reason", "request_id", "occurrence", "revision", "kind", "interaction_kind", "background", "preview", "state", "event_at"]
+  .map((c) => `n.${c}`)
+  .join(", ");
+
 function rowNotice(r: SqlRow, domain: string): Notice {
   const background = json(r, "background");
   const task = textOrNull(r, "task_id");
@@ -99,7 +103,7 @@ function rowNotice(r: SqlRow, domain: string): Notice {
 }
 
 export async function noticesByKey(db: SqlRunner, domain: string, keys: readonly string[]) {
-  const { rows } = await db.query(`select * from notifications where key in ${IDS} order by key`, [idList(keys)]);
+  const { rows } = await db.query(`select ${NOTICE} from notifications n where key in ${IDS} order by key`, [idList(keys)]);
   return new Map(
     rows.map((r) => {
       const n = rowNotice(r, domain);
@@ -122,13 +126,13 @@ export async function retiredKeys(db: SqlRunner, keys: readonly string[]) {
 }
 
 export async function activeNotices(db: SqlRunner, domain: string, session: string, through: string): Promise<Notice[]> {
-  const { rows } = await db.query("select * from notifications where session_id=$1 and state='posted' and event_at<=$2 order by key", [session, through]);
+  const { rows } = await db.query(`select ${NOTICE} from notifications n where session_id=$1 and state='posted' and event_at<=$2 order by key`, [session, through]);
   return rows.map((r) => rowNotice(r, domain));
 }
 
 /** What a scheduled task's runs told and nobody looked at yet. */
 export async function taskNotices(db: SqlRunner, domain: string, task: string): Promise<Notice[]> {
-  const { rows } = await db.query("select * from notifications where task_id=$1 and state='posted' order by key", [task]);
+  const { rows } = await db.query(`select ${NOTICE} from notifications n where task_id=$1 and state='posted' order by key`, [task]);
   return rows.map((r) => rowNotice(r, domain));
 }
 
@@ -145,7 +149,7 @@ export async function writeNotices(tx: SqlRunner, notices: Notice[], now: Date) 
 
 export async function recipients(db: SqlRunner, keys: readonly string[], client?: string): Promise<Map<string, Recipient[]>> {
   const { rows } = await db.query(
-    `select r.*,c.kind,c.notify_sound from notification_deliveries r join clients c on c.id=r.client_id where r.notification_key in ${IDS} and ($2::text is null or r.client_id=$2) and c.revoked_at is null order by r.notification_key,r.client_id`,
+    `select r.notification_key,r.client_id,r.previous_id,r.attempted_id,c.kind,c.notify_sound from notification_deliveries r join clients c on c.id=r.client_id where r.notification_key in ${IDS} and ($2::text is null or r.client_id=$2) and c.revoked_at is null order by r.notification_key,r.client_id`,
     [idList(keys), client ?? null],
   );
   const result = new Map<string, Recipient[]>();
@@ -191,7 +195,7 @@ export function posted(n: Notice, info: Pick<SessionInfo, "title" | "device" | "
 
 export async function desktopSnapshot(db: SqlRunner, domain: string, client: string): Promise<Posted[]> {
   const { rows } = await db.query(
-    `select n.*,r.previous_id,c.notify_sound,coalesce(d.name,'') as device,coalesce(t.action->>'agent',abp_projection(su.summary)->'agent'->>'id','') as agent,
+    `select ${NOTICE},r.previous_id,c.notify_sound,coalesce(d.name,'') as device,coalesce(t.action->>'agent',abp_projection(su.summary)->'agent'->>'id','') as agent,
     coalesce(t.name,abp_projection(su.summary)->>'title',s.name,s.id) as title
     from notification_deliveries r join notifications n on n.key=r.notification_key join clients c on c.id=r.client_id
     left join tasks t on t.id=n.task_id left join sessions s on s.id=coalesce(t.action->>'session',n.session_id)

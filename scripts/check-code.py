@@ -34,6 +34,8 @@ Rules:
       keychain (SecItem*); these go into CoveKit.
   C12 Swift doesn't output with print, debugPrint, dump or NSLog: use os Logger (except in tests).
   C13 CoveKit and its tests use localization APIs available on Linux and explicitly import Observation.
+  C14 The hub's SQL names its columns, never `select *`, `<table>.*` or `returning *`: a migration adds columns while a hub
+      runs, and a cached statement whose columns change fails inside a transaction.
   C0  Exception markers: the name in `check-code: allow-<name> <reason>` must be registered and the reason must not be
       empty; markers without a reason don't count.
 
@@ -177,6 +179,7 @@ SWIFT_OBSERVATION_USE_RE = re.compile(r"@\s*(?:Observation\s*\.\s*)?(?:Observabl
 SWIFT_OBSERVATION_IMPORT_RE = re.compile(r"^[ \t]*(?:@\w+[ \t]+)*import[ \t]+Observation\b", re.M)
 
 # C0: every exception marker and the rule it silences. A marker needs a reason of at least MIN_REASON characters.
+SQL_STAR_RE = re.compile(r"(?i)(?:\b(?:select|returning)|,)\s+(?:\w+\.)?\*(?=[\s,`\"']|$)|\b(?:select|returning)\s+\w+\.\*|,\w+\.\*")
 MARKERS = {"allow-agent-name": "C3", "allow-wait": "C4"}
 MARKER_RE = re.compile(r"check-code:\s*(\S*)(.*)")
 MIN_REASON = 4
@@ -509,6 +512,16 @@ def check_void_promises(root: Path, rep: Report) -> None:
                 rep.error("C9", f"{r}:{n}", "don't drop promises with `void <expression>`: hand them to runDetached and log failures")
 
 
+def check_named_columns(root: Path, rep: Report) -> None:
+    for path in product_files(root):
+        r = rel(root, path)
+        if not r.startswith("backend/src/hub/") or path.suffix not in TS_JS_SUFFIXES or is_test_file(r):
+            continue
+        for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if SQL_STAR_RE.search(strip_line_comment(line, path.suffix)):
+                rep.error("C14", f"{r}:{n}", "name the columns: a migration may add one while this hub runs, and the cached statement then fails inside a transaction")
+
+
 def check_swift_filenames(root: Path, rep: Report) -> None:
     for path in walk(root / "apple"):
         if path.suffix == ".swift" and path.name != "Package.swift" and not SWIFT_FILENAME_RE.match(path.name):
@@ -608,6 +621,7 @@ def run_checks(root: Path) -> Report:
     check_dependencies(root, rep)
     check_config_reads(root, rep)
     check_void_promises(root, rep)
+    check_named_columns(root, rep)
     check_swift_filenames(root, rep)
     check_app_layer(root, rep)
     check_swift_print(root, rep)
@@ -803,6 +817,9 @@ def self_test() -> bool:
         ),
         set(),
     )
+    for name, sql in (("select", "select * from clients"), ("alias", "select a.id, r.* from runs r"), ("returning", "update clients set name = $1 returning *")):
+        case(f"C14-{name}", lambda p: write(p, "backend/src/hub/bad.ts", f"export const q = `{sql}`;\n"), {"C14"})
+    case("C14-named-ok", lambda p: write(p, "backend/src/hub/ok.ts", "export const q = `select count(*), a.id from runs a`; // not select *\nexport const r = /x.*y/;\n"), set())
     case("C10-swift-lowercase", lambda p: write(p, "apple/App/rootView.swift", "struct RootView {}\n"), {"C10"})
     case("C10-swift-snake", lambda p: write(p, "apple/Sources/CoveKit/machine_list.swift", "struct MachineList {}\n"), {"C10"})
     case("C10-swift-extension-ok", lambda p: write(p, "apple/Sources/CoveKit/Machine+Codable.swift", "extension Machine {}\n"), set())

@@ -56,7 +56,7 @@ export async function pushTargets(tx: SqlRunner): Promise<Target[]> {
 export async function pushRegistration(db: SqlRunner, box: SecretBox, client: string): Promise<(ApnsRegistration & { generation: string; at: number; prefs: Target["prefs"] }) | undefined> {
   const row = (
     await db.query(
-      "select r.*,c.notify_pending,c.notify_done,c.notify_error,c.notify_sound from push_registrations r join clients c on c.id=r.client_id where c.revoked_at is null and r.client_id=$1",
+      "select r.generation,r.token_ciphertext,r.token_nonce,r.environment,r.public_key,r.key_id,r.updated_at,c.notify_pending,c.notify_done,c.notify_error,c.notify_sound from push_registrations r join clients c on c.id=r.client_id where c.revoked_at is null and r.client_id=$1",
       [client],
     )
   ).rows[0];
