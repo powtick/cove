@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-26
+
 ### Added
 
 - Automations, on desktop, iPhone and iPad: have an agent work at a time you set. Each run opens a new session, runs a command in a terminal, or writes to a session you already have, daily, on weekdays, weekly, at an interval, once, or by a cron rule. While one run goes on the next one queues, or up to ten run at once. The page shows how the last runs went and lists every run, and you get a notification for each run that succeeds or fails. Pause one or all of them, run one now, or start from an example. The hub and the device need this version of Cove.
@@ -382,7 +384,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.17...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.18...HEAD
+[0.1.18]: https://github.com/powtick/cove/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/powtick/cove/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/powtick/cove/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/powtick/cove/compare/v0.1.14...v0.1.15
