@@ -73,6 +73,16 @@
         }
       }
     },
+    "A plugin needs attention": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有插件需要处理"
+          }
+        }
+      }
+    },
     "No plugins yet": {
       "localizations": {
         "zh-Hans": {

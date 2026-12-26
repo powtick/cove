@@ -14,6 +14,11 @@ struct ManageView: View {
                         .tasks, "Automations", systemImage: "calendar.badge.clock",
                         problem: coordinator.hasFailedScheduledTask ? "An automation failed" : nil)
                 }
+                if coordinator.appStore.hasModule(.plugins) {
+                    row(
+                        .plugins, "Plugins", systemImage: "puzzlepiece.extension",
+                        problem: coordinator.hasPluginProblem ? "A plugin needs attention" : nil)
+                }
                 row(
                     .devices, "Devices", systemImage: "macbook.and.iphone",
                     problem: coordinator.hasDeviceModuleError ? "Device error" : nil)

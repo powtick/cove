@@ -2,6 +2,7 @@
 import type { Plugin, PluginLibrary, PluginOffer, PluginSource } from "@cove/backend/ops";
 import { create } from "zustand";
 import { CoveError } from "../data/link";
+import { scopeOf } from "../shared";
 import { useStore } from "../store";
 import { type Additions, additions } from "./additions";
 import { ask, newRequestId, uploadFolder } from "./api";
@@ -57,6 +58,13 @@ export const usePluginPages = create<PluginsState>()((set) => ({
   ask: (dialog) => set({ dialog, failure: null }),
   setLibraries: (domain, libraries) => set((s) => ({ libraries: { ...s.libraries, [domain]: libraries } })),
 }));
+
+// The domain filter hides the plugin on screen: its page gives way to the list, as an automation's does.
+useStore.subscribe((s, before) => {
+  const scope = s.scope === before.scope ? null : scopeOf(s.snap.domains, s.scope);
+  const { page, show } = usePluginPages.getState();
+  if (scope !== null && page !== null && page.domain !== scope) show(null);
+});
 
 /** Does something for one row: at most one thing at a time there, and what went wrong is told there. True when it went well. */
 export async function attempt(at: string, work: () => Promise<unknown>): Promise<boolean> {

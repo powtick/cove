@@ -4,6 +4,7 @@
   "COVE_PUSH_ERROR": { "en": "A session reported an error", "zh": "有会话出错", "manual": true },
   "Couldn't load the details": "无法加载详情",
   "Plugins": { "from": "plugins.title" },
+  "A plugin needs attention": { "from": "nav.pluginAttention" },
   "No plugins yet": { "from": "plugins.empty" },
   "No events yet": { "from": "plugins.noEvents" },
   "Events": { "from": "plugins.events" },

@@ -8,9 +8,9 @@ import { call, unwatch, watch } from "../data/cove";
 import { NO_HUB } from "../data/hub";
 import { CoveError } from "../data/link";
 import { live } from "../data/live";
-import { useModuleDomains } from "../nav/modules";
-import { useShownDomains } from "../nav/scope";
+import { useDomainsOn, useModuleDomains } from "../nav/modules";
 import { bridge } from "../platform/electron";
+import { useStore } from "../store";
 import { sampleAsk, sampleFolder, usePluginSample } from "./sample";
 
 export type PluginOp = Extract<OpName, `plugin/${string}`>;
@@ -49,15 +49,12 @@ const inOrder = (plugins: Readonly<Record<string, Plugin>>) => Object.values(plu
 export const needsAttention = (plugin: Plugin) => plugin.state === "login_expired" || plugin.state === "failed";
 
 /** The domains the plugin pages show: those listed whose hub has the module on. */
-export function usePluginDomains() {
-  const shown = useShownDomains();
-  const on = useModuleDomains("plugins");
-  return useMemo(() => (on ? shown.filter((domain) => on.includes(domain.id)) : shown), [shown, on]);
-}
+export const usePluginDomains = () => useDomainsOn("plugins");
 
-/** Whether a plugin of a domain in reach needs attention: the rail's red dot. */
+/** Whether a plugin of a domain in reach needs attention: the rail's red dot, whatever the domain filter shows. */
 export function usePluginsNeedAttention(): boolean {
-  const domains = usePluginDomains();
+  const on = useModuleDomains("plugins");
+  const domains = useStore((s) => s.snap.domains).filter((domain) => !on || on.includes(domain.id));
   const hub = useZustand(live?.store ?? NO_HUB, (s) => s.domains);
   const sample = usePluginSample((s) => s.plugins);
   return domains.some((domain) => !domain.hub && Object.values((live ? hub[domain.id]?.data.plugins : sample[domain.id]) ?? NONE).some(needsAttention));

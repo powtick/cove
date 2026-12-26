@@ -13,9 +13,9 @@ struct PluginsView: View {
             ForEach(domains) { domain in
                 Section {
                     ForEach(domain.plugins.sorted, id: \.id) { plugin in
-                        NavigationLink {
-                            PluginDetailView(coordinator: coordinator, domain: domain, pluginID: plugin.id)
-                        } label: {
+                        NavigationLink(
+                            value: AppRoute.plugin(ScopedPluginID(domainID: domain.id, pluginID: plugin.id))
+                        ) {
                             PluginRow(coordinator: coordinator, domain: domain, plugin: plugin)
                         }
                     }
@@ -28,8 +28,6 @@ struct PluginsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(CoveTheme.Colors.win)
         .navigationTitle("Plugins")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -49,8 +47,8 @@ private struct PluginRow: View {
                 Text(verbatim: plugin.name)
                     .font(CoveTheme.Typography.body)
                     .foregroundStyle(CoveTheme.Colors.text)
-                TimelineView(.everyMinute) { context in
-                    if let trouble = plugin.trouble(now: context.date) {
+                Group {
+                    if let trouble = plugin.trouble(now: .now) {
                         Text(verbatim: trouble.sentence).foregroundStyle(trouble.color)
                     } else if let account = plugin.account {
                         Text(verbatim: account.name).foregroundStyle(CoveTheme.Colors.text2)

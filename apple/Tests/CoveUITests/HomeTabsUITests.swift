@@ -237,6 +237,41 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Manage"].waitForExistence(timeout: 5))
     }
 
+    /// Plugins follow the filter, one that is signed out shows on Manage, and filtering a page's domain away closes it.
+    func testPluginsUnderManage() {
+        let app = launch()
+        choose("Workshop", in: app)
+        app.tabBars.buttons["Manage"].tap()
+        let entry = app.buttons["Plugins"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertEqual(entry.value as? String, "A plugin needs attention", "The mark counts the hidden domain too")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
+        let github = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "GitHub")).firstMatch
+        let linear = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Linear")).firstMatch
+        XCTAssertTrue(github.waitForExistence(timeout: 5))
+        XCTAssertFalse(linear.exists)
+        XCTAssertFalse(app.staticTexts["Workshop"].exists, "The only domain shown has no caption")
+        choose("All Domains", in: app)
+        XCTAssertTrue(linear.waitForExistence(timeout: 5))
+        XCTAssertTrue(linear.label.contains("Sign-in expired"))
+        XCTAssertTrue(app.staticTexts["Workshop"].exists)
+        keep(app, "1-list")
+
+        linear.tap()
+        XCTAssertTrue(app.navigationBars["Linear"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sign In Again"].exists)
+        XCTAssertTrue(app.tabBars.buttons["Manage"].isHittable)
+        keep(app, "2-page")
+        choose("Lab", in: app)
+        XCTAssertTrue(app.navigationBars["Linear"].exists, "A shown domain's page stays")
+        choose("Workshop", in: app)
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
+        XCTAssertTrue(linear.waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Manage"].waitForExistence(timeout: 5))
+    }
+
     /// A notification of an automation opens its page in Manage over the list, whatever was on screen.
     func testNotificationOpensItsAutomation() {
         let app = launch(["-cove-ui-notified"])
@@ -301,6 +336,23 @@ final class HomeTabsUITests: XCTestCase {
         entry.tap()
         XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons.matching(identifier: "New Automation").count, 2)
+        keep(app, "3-wide-list")
+    }
+
+    /// On a wide window the plugins open from More, a plugin's page over their list.
+    func testWidePlugins() throws {
+        let app = try launchWide()
+        app.buttons["home-more"].firstMatch.tap()
+        let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Plugins")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        keep(app, "1-wide-more")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Linear")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Linear"].waitForExistence(timeout: 5))
+        keep(app, "2-wide-page")
+        choose("Workshop", in: app)
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
         keep(app, "3-wide-list")
     }
 

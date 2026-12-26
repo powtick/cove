@@ -4,26 +4,33 @@ import SwiftUI
 /// The events of one kind, newest first; reading on as the list is scrolled.
 struct PluginEventsView: View {
     let title: String
+    let overTabBar: Bool
     @State var feed: PluginEventFeed
 
     var body: some View {
         List {
-            ForEach(feed.items, id: \.id) { event in
-                NavigationLink {
-                    PluginEventView(event: event)
-                } label: {
-                    PluginEventRow(event: event)
+            Group {
+                ForEach(feed.items, id: \.id) { event in
+                    NavigationLink {
+                        PluginEventView(title: title, event: event, overTabBar: overTabBar)
+                    } label: {
+                        PluginEventRow(event: event)
+                    }
+                    .onAppear { Task { await feed.reached(event) } }
                 }
-                .onAppear { Task { await feed.reached(event) } }
+                if let failure = feed.failure {
+                    FailureLine(
+                        sentence: failure.sentence(String(localized: "Couldn't load events")), details: failure.details)
+                } else if feed.isLoaded, feed.items.isEmpty {
+                    Text("No events yet").foregroundStyle(CoveTheme.Colors.text3)
+                }
             }
-            if let failure = feed.failure {
-                FailureLine(
-                    sentence: failure.sentence(String(localized: "Couldn't load events")), details: failure.details)
-            } else if feed.isLoaded, feed.items.isEmpty {
-                Text("No events yet").foregroundStyle(CoveTheme.Colors.text3)
-            }
+            .listRowBackground(CoveTheme.Colors.win)
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(CoveTheme.Colors.win)
+        .fadesUnderTabBar(overTabBar)
         .overlay {
             if !feed.isLoaded, feed.failure == nil { ProgressView() }
         }
@@ -37,14 +44,21 @@ struct PluginEventsView: View {
 private struct PluginEventRow: View {
     let event: PluginEvent
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let head =
+            large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1))
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
+            head {
                 Text(verbatim: event.title)
                     .font(CoveTheme.Typography.body)
                     .foregroundStyle(CoveTheme.Colors.text)
-                    .lineLimit(2)
-                Spacer(minLength: 0)
+                    .lineLimit(large ? nil : 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 TimelineView(.everyMinute) { context in
                     Text(verbatim: CoveCopy.shortTime(iso: event.at.rawValue, now: context.date))
                 }
@@ -56,7 +70,7 @@ private struct PluginEventRow: View {
                 Text(verbatim: line.text)
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text2)
-                    .lineLimit(1)
+                    .lineLimit(large ? nil : 1)
             }
         }
         .accessibilityElement(children: .combine)
@@ -74,9 +88,11 @@ struct PluginEventLine {
     }
 }
 
-/// One event with its text and link.
+/// One event with its text and link, under the name of its kind.
 private struct PluginEventView: View {
+    let title: String
     let event: PluginEvent
+    let overTabBar: Bool
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -92,16 +108,22 @@ private struct PluginEventView: View {
                             .font(CoveTheme.Typography.footnote)
                             .foregroundStyle(CoveTheme.Colors.text2)
                     }
+                    if let at = TimeFormatter.parseISO8601(event.at.rawValue) {
+                        Text(at, format: .dateTime.month().day().hour().minute())
+                            .font(CoveTheme.Typography.footnote)
+                            .foregroundStyle(CoveTheme.Colors.text3)
+                    }
                     if let body = event.body, !body.isEmpty { ChatMarkdownView(markdown: body) }
                 }
                 .textSelection(.enabled)
             }
             if let link = event.link, let url = URL(string: link.url) {
-                Section { Button(link.label) { openURL(url) } }
+                Section { Button(link.label) { openURL(url) }.foregroundStyle(CoveTheme.Colors.link) }
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(CoveCopy.shortTime(iso: event.at.rawValue))
+        .fadesUnderTabBar(overTabBar, ground: Color(uiColor: .systemGroupedBackground))
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
 }

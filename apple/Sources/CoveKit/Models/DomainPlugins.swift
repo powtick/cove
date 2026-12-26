@@ -23,7 +23,8 @@ public final class DomainPlugins {
         items.values.contains { $0.state == .loginExpired || $0.state == .failed }
     }
 
-    func replace(_ plugins: [Plugin]) {
+    /// The whole list, from a fresh `_cove/plugin/list`.
+    public func replace(_ plugins: [Plugin]) {
         items = Dictionary(plugins.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
     }
 

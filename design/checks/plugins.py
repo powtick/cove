@@ -155,11 +155,38 @@ async def widths(browser, base):
     assert seen == {1280: [2, True], 760: [2, True], 400: [1, True]}, json.dumps(seen)
 
 
+async def filtered(browser, base):
+    """The domain filter narrows the page to one domain and closes the page of one it hides; the rail's dot counts every domain."""
+    p = await open_plugins(browser, base)
+    try:
+        scope = f"{ST}.setScope"
+        dot = p.locator("nav[aria-label=模块] button[title=插件] .rail-dot")
+        await p.evaluate(f"{scope}('studio')")
+        await still(p)
+        assert await p.locator("[data-plugin-domain]").count() == 1
+        # The expired sign-in is the hidden domain's.
+        assert await dot.get_attribute("data-attention") == "error"
+        await domain(p, "studio").get_by_role("button", name="GitHub", exact=True).click()
+        await expect(p.locator("main h1")).to_have_text("GitHub")
+        await p.evaluate(f"{scope}(null)")
+        await still(p)
+        await expect(p.locator("main h1")).to_have_text("GitHub")
+        await p.evaluate(f"{scope}('lab')")
+        await still(p)
+        await expect(p.locator("main h1")).to_have_text("插件")
+        assert await p.locator("[data-plugin-domain]").count() == 1
+        assert await p.evaluate(LOG) == []
+        assert not p.errors, p.errors
+    finally:
+        await p.close()
+
+
 CASES = {
     "D240": ("installing a plugin says what it may do, signs in, takes a refused answer back to its step, and asks each thing of that domain once", install),
     "D241": ("an expired sign-in shows on its row and the rail until signed in again; Update and Remove go once, Cancel sends nothing", trouble),
     "D242": ("a plugin's events open in place five a page, a tool that writes asks before running, Esc goes back", page),
     "D243": ("the plugins' columns follow the window's width without horizontal scrolling", widths),
+    "D244": ("the domain filter narrows the plugins, closes a hidden domain's page and leaves the rail's dot", filtered),
 }
 
 

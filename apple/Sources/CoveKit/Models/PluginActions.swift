@@ -29,6 +29,13 @@ public struct PluginFailure: Error, Hashable, Sendable {
 }
 
 extension AppCoordinator {
+    /// Whether a plugin of any joined domain needs a person (`design/modules.md` §1), whatever the filter shows.
+    public var hasPluginProblem: Bool {
+        appStore.domains.contains {
+            $0.isReachable && !$0.isUnavailable && $0.hasModule(.plugins) && $0.plugins.needsAttention
+        }
+    }
+
     private func pluginCall<Params: Encodable & Sendable, Result: Decodable & Sendable>(
         _ method: CoveMethod<Params, Result>, _ params: Params, in domain: DomainModel
     ) async throws(PluginFailure) -> Result {

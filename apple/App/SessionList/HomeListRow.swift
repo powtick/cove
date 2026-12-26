@@ -44,6 +44,7 @@ enum HomeListRow: Identifiable {
 /// Secondary module destinations, reached from the Manage tab or a wide window's More menu.
 enum HomeModuleDestination: Hashable {
     case tasks
+    case plugins
     case devices
     case settings
 }

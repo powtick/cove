@@ -8,6 +8,7 @@ struct PluginSignInPage: View {
     let coordinator: AppCoordinator
     let domain: DomainModel
     let pluginID: String
+    let overTabBar: Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
@@ -49,6 +50,7 @@ struct PluginSignInPage: View {
                 waiting
             }
         }
+        .fadesUnderTabBar(overTabBar, ground: Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Sign In to \(plugin?.name ?? "")")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -114,6 +116,7 @@ private struct PluginSignInStep: View {
 
     @Environment(\.openURL) private var openURL
     @State private var values: [String: String] = [:]
+    @FocusState private var typing: String?
     @State private var copied = false
 
     var body: some View {
@@ -133,6 +136,8 @@ private struct PluginSignInStep: View {
                     HStack(spacing: CoveTheme.Space.s1) {
                         Text(verbatim: code)
                             .font(CoveTheme.Typography.title2.monospaced())
+                            .lineLimit(1)
+                            .minimumScaleFactor(Self.codeShrinks)
                             .foregroundStyle(CoveTheme.Colors.text)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,6 +165,8 @@ private struct PluginSignInStep: View {
     }
 
     private static let pasted = "code"
+    /// A code stays in one piece at the largest text sizes.
+    private static let codeShrinks: CGFloat = 0.5
 
     private func value(_ key: String) -> String {
         values[key, default: ""].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -170,28 +177,28 @@ private struct PluginSignInStep: View {
             .wideButtons()
     }
 
-    @ViewBuilder private func entry(_ label: String, key: String, secret: Bool) -> some View {
+    private func entry(_ label: String, key: String, secret: Bool) -> some View {
         let text = Binding {
             values[key, default: ""]
         } set: {
             values[key] = $0
         }
-        VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: label)
-                .font(CoveTheme.Typography.footnote)
-                .foregroundStyle(CoveTheme.Colors.text2)
-                .accessibilityHidden(true)
+        return LabeledContent {
             Group {
-                if secret {
-                    SecureField(text: text) { Text(verbatim: label) }
-                } else {
-                    TextField(text: text) { Text(verbatim: label) }
-                }
+                if secret { SecureField("", text: text) } else { TextField("", text: text) }
             }
-            .labelsHidden()
+            .focused($typing, equals: key)
+            .accessibilityLabel(label)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .multilineTextAlignment(.trailing)
+            .registrationField(invalid: false)
             .disabled(!available)
+        } label: {
+            Text(verbatim: label)
         }
+        // The label is part of the field.
+        .contentShape(.rect)
+        .onTapGesture { typing = key }
     }
 }

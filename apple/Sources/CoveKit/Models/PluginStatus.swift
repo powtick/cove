@@ -1,6 +1,16 @@
 import AgentBridgeKit
 import Foundation
 
+public struct ScopedPluginID: Hashable, Sendable {
+    public let domainID: String
+    public let pluginID: String
+
+    public init(domainID: String, pluginID: String) {
+        self.domainID = domainID
+        self.pluginID = pluginID
+    }
+}
+
 /// Why a plugin does not work, as its row and page say it (`design/modules.md` §6).
 public enum PluginTrouble: Hashable, Sendable {
     /// `silentDays`: for how many whole days no event came; zero is not said.

@@ -4,36 +4,36 @@ import SwiftUI
 /// One plugin: its account, what stops it with the way out, and the kinds of events it receives.
 struct PluginDetailView: View {
     let coordinator: AppCoordinator
-    let domain: DomainModel
-    let pluginID: String
+    let id: ScopedPluginID
+    let overTabBar: Bool
 
+    @Environment(\.dismiss) private var dismiss
     @State private var types: [PluginEventType] = []
     @State private var failure: String?
     @State private var details = ""
     @State private var restarting = false
     @State private var signingIn = false
 
-    private var plugin: Plugin? { domain.plugins.items[pluginID] }
+    private var domain: DomainModel? { coordinator.appStore.domain(id: id.domainID) }
+    private var plugin: Plugin? { domain?.plugins.items[id.pluginID] }
 
     var body: some View {
         List {
-            if let plugin {
+            if let domain, let plugin {
                 Section {
-                    head(plugin)
-                    TimelineView(.everyMinute) { context in
-                        if let trouble = plugin.trouble(now: context.date) { state(trouble, of: plugin) }
-                    }
+                    head(plugin, in: domain)
+                    if let trouble = plugin.trouble(now: .now) { state(trouble, of: plugin) }
                 }
-                actions(plugin)
+                actions(plugin, in: domain)
                 if let failure { Section { FailureLine(sentence: failure, details: details) } }
                 if !types.isEmpty {
                     Section("Events") {
                         ForEach(types, id: \.type) { type in
                             NavigationLink(type.name) {
                                 PluginEventsView(
-                                    title: type.name,
+                                    title: type.name, overTabBar: overTabBar,
                                     feed: PluginEventFeed(
-                                        coordinator: coordinator, domain: domain, plugin: pluginID, type: type.type))
+                                        coordinator: coordinator, domain: domain, plugin: plugin.id, type: type.type))
                             }
                         }
                     }
@@ -43,13 +43,21 @@ struct PluginDetailView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(plugin?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .fadesUnderTabBar(overTabBar, ground: Color(uiColor: .systemGroupedBackground))
         .navigationDestination(isPresented: $signingIn) {
-            PluginSignInPage(coordinator: coordinator, domain: domain, pluginID: pluginID)
+            if let domain {
+                PluginSignInPage(
+                    coordinator: coordinator, domain: domain, pluginID: id.pluginID, overTabBar: overTabBar)
+            }
         }
-        .task(id: Reading(version: plugin?.installedVersion, reachable: domain.isReachable)) {
-            guard domain.isReachable, plugin != nil else { return }
+        .onChange(of: plugin == nil) { _, gone in
+            // Removed on another client.
+            if gone { dismiss() }
+        }
+        .task(id: Reading(version: plugin?.installedVersion, reachable: domain?.isReachable == true)) {
+            guard let domain, domain.isReachable, plugin != nil else { return }
             do throws(PluginFailure) {
-                types = try await coordinator.pluginEventTypes(pluginID, in: domain)
+                types = try await coordinator.pluginEventTypes(id.pluginID, in: domain)
             } catch {
                 show(error, String(localized: "Couldn't load the plugin"))
             }
@@ -61,7 +69,7 @@ struct PluginDetailView: View {
         let reachable: Bool
     }
 
-    private func head(_ plugin: Plugin) -> some View {
+    private func head(_ plugin: Plugin, in domain: DomainModel) -> some View {
         HStack(spacing: CoveTheme.Space.s1Half) {
             PluginIconView(
                 coordinator: coordinator, domain: domain, icon: plugin.icon, size: CoveTheme.Size.markHero)
@@ -92,7 +100,7 @@ struct PluginDetailView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private func actions(_ plugin: Plugin) -> some View {
+    @ViewBuilder private func actions(_ plugin: Plugin, in domain: DomainModel) -> some View {
         if let remedy = plugin.trouble(now: .now)?.remedy {
             Section {
                 switch remedy {
@@ -101,7 +109,7 @@ struct PluginDetailView: View {
                         signingIn = true
                     }
                 case .restart:
-                    WideButton(title: "Restart", prominent: true) { restart() }.disabled(restarting)
+                    WideButton(title: "Restart", prominent: true) { restart(in: domain) }.disabled(restarting)
                 }
             }
             .wideButtons()
@@ -109,13 +117,13 @@ struct PluginDetailView: View {
         }
     }
 
-    private func restart() {
+    private func restart(in domain: DomainModel) {
         restarting = true
         failure = nil
         Task {
             defer { restarting = false }
             do throws(PluginFailure) {
-                try await coordinator.restartPlugin(pluginID, in: domain)
+                try await coordinator.restartPlugin(id.pluginID, in: domain)
             } catch {
                 show(error, String(localized: "Couldn't change the plugin"))
             }

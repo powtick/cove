@@ -6,9 +6,17 @@ struct PluginIconView: View {
     let coordinator: AppCoordinator
     let domain: DomainModel
     let icon: String?
-    let size: CGFloat
+    @ScaledMetric private var size: CGFloat
 
     @State private var picture: UIImage?
+
+    /// It grows with the text, though less than the words beside it, which need the width.
+    init(coordinator: AppCoordinator, domain: DomainModel, icon: String?, size: CGFloat) {
+        self.coordinator = coordinator
+        self.domain = domain
+        self.icon = icon
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
+    }
 
     var body: some View {
         Group {
@@ -17,7 +25,6 @@ struct PluginIconView: View {
             } else {
                 Image(systemName: "puzzlepiece.extension").resizable().scaledToFit()
                     .foregroundStyle(CoveTheme.Colors.text2)
-                    .padding(size / 6)
             }
         }
         .frame(width: size, height: size)
