@@ -116,7 +116,6 @@ private struct PluginSignInStep: View {
 
     @Environment(\.openURL) private var openURL
     @State private var values: [String: String] = [:]
-    @FocusState private var typing: String?
     @State private var copied = false
 
     var body: some View {
@@ -183,22 +182,6 @@ private struct PluginSignInStep: View {
         } set: {
             values[key] = $0
         }
-        return LabeledContent {
-            Group {
-                if secret { SecureField("", text: text) } else { TextField("", text: text) }
-            }
-            .focused($typing, equals: key)
-            .accessibilityLabel(label)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .multilineTextAlignment(.trailing)
-            .registrationField(invalid: false)
-            .disabled(!available)
-        } label: {
-            Text(verbatim: label)
-        }
-        // The label is part of the field.
-        .contentShape(.rect)
-        .onTapGesture { typing = key }
+        return PluginTextRow(label: label, text: text, secret: secret).disabled(!available)
     }
 }

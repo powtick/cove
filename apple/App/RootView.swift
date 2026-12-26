@@ -10,14 +10,17 @@ enum AppRoute: Hashable {
     /// Settings → About, opened by “Update App” too.
     case about
     case automation(ScopedTaskID)
-    case plugin(ScopedPluginID)
+    /// `setsUp`: just installed, so what it still needs from a person follows by itself.
+    case plugin(ScopedPluginID, setsUp: Bool = false)
+    case pluginOffer(ScopedOfferID)
 
     /// The domain whose page it is.
     var domainID: String? {
         switch self {
         case .session(let id): id.domainID
         case .automation(let id): id.domainID
-        case .plugin(let id): id.domainID
+        case .plugin(let id, _): id.domainID
+        case .pluginOffer(let id): id.domainID
         case .newSession, .join, .module, .about: nil
         }
     }
@@ -26,7 +29,7 @@ enum AppRoute: Hashable {
     var takesTabBar: Bool {
         switch self {
         case .session, .newSession: true
-        case .automation, .plugin, .join, .module, .about: false
+        case .automation, .plugin, .pluginOffer, .join, .module, .about: false
         }
     }
 }
@@ -47,7 +50,7 @@ struct RootView: View {
     @State private var connectLink: String?
     @State private var onboardingLink: String?
     @State private var pendingLaunchLink: String?
-    /// What lies over a module in the split view: About, or an automation.
+    /// What lies over a module in the split view: About, an automation or a plugin.
     @State private var splitDetailPath: [AppRoute] = []
     @State private var visibleDetails: Set<ScopedSessionID> = []
 
@@ -140,8 +143,7 @@ struct RootView: View {
             guard let only else { return }
             let hidden = { (route: AppRoute) in
                 switch route {
-                case .automation(let id): id.domainID != only
-                case .plugin(let id): id.domainID != only
+                case .automation, .plugin, .pluginOffer: route.domainID != only
                 default: false
                 }
             }
@@ -340,7 +342,7 @@ struct RootView: View {
                 AutomationsView(coordinator: coordinator) { openRoute(.automation($0)) }
                     .fadesUnderTabBar(sizeClass != .regular, ground: Color(uiColor: .systemGroupedBackground))
             case .plugins:
-                PluginsView(coordinator: coordinator)
+                PluginsView(coordinator: coordinator, onOpen: openPluginPage)
                     .fadesUnderTabBar(sizeClass != .regular, ground: Color(uiColor: .systemGroupedBackground))
             }
 
@@ -348,9 +350,28 @@ struct RootView: View {
             AboutSettingsView(coordinator: coordinator)
         case .automation(let id):
             automation(id, overTabBar: sizeClass != .regular && tab == .manage && !takesTabBar(route))
-        case .plugin(let id):
-            PluginDetailView(coordinator: coordinator, id: id, overTabBar: sizeClass != .regular)
+        case .plugin(let id, let setsUp):
+            PluginDetailView(
+                coordinator: coordinator, id: id, overTabBar: sizeClass != .regular, setsUp: setsUp,
+                onInstalled: { replace(route, with: $0) }
+            )
+            .id(id)
+        case .pluginOffer(let id):
+            PluginOfferPage(coordinator: coordinator, id: id, overTabBar: sizeClass != .regular) {
+                replace(route, with: $0)
+            }
         }
+    }
+
+    /// A plugin's page lies right over the list.
+    private func openPluginPage(_ route: AppRoute) {
+        if sizeClass == .regular { splitDetailPath = [route] } else { managePath = [.module(.plugins), route] }
+    }
+
+    /// A plugin just installed takes the place of the page it was installed from, unless the person has left that one.
+    private func replace(_ page: AppRoute, with plugin: ScopedPluginID) {
+        guard (sizeClass == .regular ? splitDetailPath : managePath).last == page else { return }
+        openPluginPage(.plugin(plugin, setsUp: true))
     }
 
     private func automation(_ id: ScopedTaskID, overTabBar: Bool) -> some View {

@@ -332,6 +332,7 @@ public final class DomainModel: Identifiable {
         modelsByProvider.removeAll()
         tasks.removeAll()
         plugins.clear()
+        plugins.libraries = nil
         cursors.removeAll()
     }
 

@@ -22,14 +22,16 @@ public enum PluginTrouble: Hashable, Sendable {
     /// The plugin's own words, while it runs.
     case problem(String)
 
-    public enum Remedy: Sendable { case signIn, restart }
+    public enum Remedy: Sendable { case signIn, settings, restart, turnOn }
 
-    /// What a phone can do about it. Settings and turning it on are the desktop's.
+    /// What a person can do about it.
     public var remedy: Remedy? {
         switch self {
         case .loginExpired, .needsLogin: .signIn
+        case .needsSettings: .settings
         case .failed: .restart
-        case .needsSettings, .disabled, .problem: nil
+        case .disabled: .turnOn
+        case .problem: nil
         }
     }
 

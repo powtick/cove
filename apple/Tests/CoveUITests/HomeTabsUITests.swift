@@ -248,11 +248,14 @@ final class HomeTabsUITests: XCTestCase {
         entry.tap()
         XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
         let github = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "GitHub")).firstMatch
-        let linear = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Linear")).firstMatch
+        let linear = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Linear, Sign-in expired"))
+            .firstMatch
         XCTAssertTrue(github.waitForExistence(timeout: 5))
         XCTAssertFalse(linear.exists)
         XCTAssertFalse(app.staticTexts["Workshop"].exists, "The only domain shown has no caption")
+        XCTAssertEqual(app.buttons.matching(identifier: "Add Plugin").count, 1)
         choose("All Domains", in: app)
+        XCTAssertEqual(app.buttons.matching(identifier: "Add Plugin").count, 2, "One for each domain")
         XCTAssertTrue(linear.waitForExistence(timeout: 5))
         XCTAssertTrue(linear.label.contains("Sign-in expired"))
         XCTAssertTrue(app.staticTexts["Workshop"].exists)
@@ -270,6 +273,56 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(linear.waitForNonExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Manage"].waitForExistence(timeout: 5))
+    }
+
+    /// A plugin is added, installed, set and removed on the phone; a domain with nothing has a way to begin.
+    func testManagingPlugins() {
+        let app = launch()
+        choose("Workshop", in: app)
+        app.tabBars.buttons["Manage"].tap()
+        app.buttons["Plugins"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Harbor plugins"].waitForExistence(timeout: 5))
+        let row = { (name: String) in
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        }
+
+        app.navigationBars.buttons["Add Plugin"].tap()
+        XCTAssertTrue(app.navigationBars["Remote Repository"].waitForExistence(timeout: 5))
+        let add = app.navigationBars["Remote Repository"].buttons["Add"]
+        XCTAssertFalse(add.isEnabled)
+        app.textFields["Repository address"].typeText("https://github.com/harbor/plugins")
+        XCTAssertTrue(add.isEnabled)
+        keep(app, "1-add")
+        app.navigationBars["Remote Repository"].buttons["Close"].tap()
+
+        row("RSS").tap()
+        XCTAssertTrue(app.navigationBars["RSS"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Install"].isHittable)
+        XCTAssertTrue(app.staticTexts["New article"].exists)
+        keep(app, "2-offer")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        XCTAssertTrue(row("Sentry").waitForExistence(timeout: 5))
+        XCTAssertTrue(row("Sentry").label.contains("Update"))
+        row("Sentry").tap()
+        XCTAssertTrue(app.buttons["Update to 0.4.0"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+
+        XCTAssertTrue(row("GitHub").waitForExistence(timeout: 5))
+        row("GitHub").tap()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+        app.navigationBars["GitHub"].buttons["More"].tap()
+        for item in ["Restart", "Add Account", "Turn Off", "Sign Out", "Remove"] {
+            XCTAssertTrue(app.buttons[item].waitForExistence(timeout: 5), item)
+        }
+        keep(app, "3-menu")
+        app.buttons["Remove"].tap()
+        XCTAssertTrue(app.alerts["Remove “GitHub”?"].waitForExistence(timeout: 5))
+        app.alerts.buttons["Cancel"].tap()
+        app.navigationBars["GitHub"].buttons["More"].tap()
+        app.buttons["Add Account"].tap()
+        XCTAssertTrue(app.navigationBars["Add a GitHub Account"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Short name"].value as? String, "github-2")
     }
 
     /// A notification of an automation opens its page in Manage over the list, whatever was on screen.
@@ -348,7 +401,7 @@ final class HomeTabsUITests: XCTestCase {
         keep(app, "1-wide-more")
         entry.tap()
         XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Linear")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Linear, Sign-in expired")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Linear"].waitForExistence(timeout: 5))
         keep(app, "2-wide-page")
         choose("Workshop", in: app)

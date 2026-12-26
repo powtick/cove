@@ -8,6 +8,10 @@ import Observation
 public final class DomainPlugins {
     public internal(set) var items: [String: Plugin] = [:]
 
+    /// The libraries added to the domain, as the plugin pages last read them: no topic says when they change. Nil
+    /// until then.
+    public internal(set) var libraries: [PluginLibrary]?
+
     /// Pictures read so far, by id.
     @ObservationIgnored var icons: [String: Data] = [:]
 
@@ -32,6 +36,11 @@ public final class DomainPlugins {
     func accept(_ plugin: Plugin) {
         guard (items[plugin.id]?.version ?? 0) <= plugin.version else { return }
         items[plugin.id] = plugin
+    }
+
+    /// The libraries, from a fresh `_cove/plugin/library_list`.
+    public func replace(libraries: [PluginLibrary]) {
+        self.libraries = libraries
     }
 
     func apply(upserts: [Plugin]?, removes: [String]?) {
