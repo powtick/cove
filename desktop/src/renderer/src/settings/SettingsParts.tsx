@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Copy, type LucideIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useT } from "../i18n";
 import { DropMenu, MenuItem } from "../ui/ContextMenu";
 import { Icon } from "../ui/Icon";
@@ -141,10 +141,27 @@ export function NameButton({ text, disabled = false, onClick }: { text: string; 
 }
 
 /** Renaming in place: Enter or leaving saves, Esc puts the old name back. `title`: the name is a page's title (the device drawer's). */
-export function RenameField({ initial, onDone, onCancel, label, title = false }: { initial: string; onDone: (v: string) => void; onCancel: () => void; label: string; title?: boolean }) {
+export function RenameField({
+  initial,
+  onDone,
+  onCancel,
+  label,
+  title = false,
+  problem,
+}: {
+  initial: string;
+  onDone: (v: string) => void;
+  onCancel: () => void;
+  label: string;
+  title?: boolean;
+  /** What is wrong with a new name, under the field as it is typed; such a name is not saved. */
+  problem?: ((v: string) => string | null) | undefined;
+}) {
   const [value, setValue] = useState(initial);
   const [cancelled, setCancelled] = useState(false);
-  return (
+  const wrong = value.trim() === initial ? null : (problem?.(value) ?? null);
+  const error = useId();
+  const field = (
     <input
       value={value}
       aria-label={label}
@@ -155,7 +172,7 @@ export function RenameField({ initial, onDone, onCancel, label, title = false }:
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          onDone(value);
+          if (!wrong) onDone(value);
         } else if (e.key === "Escape") {
           e.preventDefault();
           setCancelled(true);
@@ -163,9 +180,22 @@ export function RenameField({ initial, onDone, onCancel, label, title = false }:
         }
       }}
       onBlur={() => {
-        if (!cancelled) onDone(value);
+        if (!cancelled && !wrong) onDone(value);
       }}
+      aria-invalid={wrong !== null || undefined}
+      aria-describedby={wrong ? error : undefined}
       className={`h-field w-full min-w-0 rounded-item bg-fill px-1 text-text outline-none focus:inset-ring focus:inset-ring-ring ${title ? "text-title" : "max-w-list text-base"}`}
     />
+  );
+  if (!problem) return field;
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-tight">
+      {field}
+      {wrong && (
+        <span id={error} role="alert" data-form-error="" className="px-1 text-caption text-err">
+          {wrong}
+        </span>
+      )}
+    </span>
   );
 }

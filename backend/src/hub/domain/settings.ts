@@ -3,8 +3,9 @@
 // is asked of the file system by the caller (`dir_unwritable`).
 import type * as z from "zod";
 
-import { type AutomationsSettingsSchema, type BackupSettingsSchema, type ConnectionSettingsSchema, SETTING_DEFAULTS } from "../../ops/index.js";
+import { type AutomationsSettingsSchema, type BackupSettingsSchema, type ConnectionSettingsSchema, domainNameFits, SETTING_DEFAULTS } from "../../ops/index.js";
 import { isAbsolutePathFor } from "../../shared/path-forms.js";
+import { type Outcome, ok, refuse } from "../outcome.js";
 
 export type BackupSettings = z.infer<typeof BackupSettingsSchema>;
 export type ConnectionSettings = z.infer<typeof ConnectionSettingsSchema>;
@@ -22,10 +23,11 @@ export function backupProblem(value: BackupSettings, platform: string): SettingP
   return undefined;
 }
 
-/** A domain name as stored: trimmed; `undefined` when nothing is left. */
-export function domainName(typed: string): string | undefined {
+/** A domain name as stored: trimmed, not empty and not too long. */
+export function domainName(typed: string): Outcome<string> {
   const name = typed.trim();
-  return name === "" ? undefined : name;
+  if (name === "") return refuse("invalid_params");
+  return domainNameFits(name) ? ok(name) : refuse("name_too_long");
 }
 
 export interface InitialSettings {

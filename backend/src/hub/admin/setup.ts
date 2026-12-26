@@ -46,9 +46,10 @@ interface Checked {
 
 function check(req: SetupRequest): Outcome<Checked> {
   const name = domainName(req.domain_name);
-  if (name === undefined || req.device.name.trim() === "") return refuse("invalid_params");
+  if (!name.ok) return name;
+  if (req.device.name.trim() === "") return refuse("invalid_params");
   if (req.recovery.method === "passphrase" && [...req.recovery.passphrase].length < RECOVERY_PASSPHRASE_MIN_LENGTH) return refuse("invalid_params");
-  return ok({ name });
+  return ok({ name: name.value });
 }
 
 export async function setupDomain(deps: SetupDeps, req: SetupRequest | undefined): Promise<Outcome<SetupDone>> {

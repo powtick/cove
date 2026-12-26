@@ -1,11 +1,14 @@
 import CoveKit
 import SwiftUI
 
-/// The home screen: one session list across every joined domain (components §1, modules §1), “Sessions” and More
-/// (…) at the top, search and New Session at the bottom. The order and pins are this device's own
-/// (`NavigationLayout`, kept by the coordinator); folds are kept per scene.
+/// The home screen: one session list across the shown domains (components §1, modules §1). A narrow window has the
+/// system's large title with search and New Session at the top right; a wide one “Sessions”, the domain filter and More
+/// (…) at the top, search and New Session at the bottom. The order and pins are this device's own (`NavigationLayout`,
+/// kept by the coordinator); folds are kept per scene.
 struct SessionListView: View {
     @Bindable var coordinator: AppCoordinator
+    /// Told from outside: the split view's sidebar column reports a compact width of its own.
+    let wide: Bool
     let selectedSession: ScopedSessionID?
     @Binding var revealSession: ScopedSessionID?
     let onOpenSession: (ScopedSessionID) -> Void
@@ -13,7 +16,6 @@ struct SessionListView: View {
     let onOpenModule: (HomeModuleDestination) -> Void
 
     @State private var search = SessionListSearch()
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @SceneStorage("home.folds") private var foldData = Data()
     @State private var reorder = ListReorder()
@@ -21,22 +23,39 @@ struct SessionListView: View {
     @State private var place: PlaceDetails?
     @State private var visibleRows = Set<String>()
     @State private var scrolling: Task<Void, Never>?
+    /// The list went to its last place once; coming back from a page or another tab leaves it where it is.
+    @State private var placed = false
 
     var body: some View {
-        ZStack {
-            CoveTheme.Colors.win.ignoresSafeArea()
-            VStack(spacing: 0) {
-                banners
-                sessionList
-            }
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // A restored list can start below its lazy header without ever creating that row.
-            if !visibleRows.isEmpty, !visibleRows.contains(HomeListRow.header.id) {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HomeMoreMenu(coordinator: coordinator, onOpenModule: onOpenModule)
+        Group {
+            if wide {
+                ZStack {
+                    CoveTheme.Colors.win.ignoresSafeArea()
+                    VStack(spacing: 0) {
+                        HomeBanners(coordinator: coordinator, onOpenSession: onOpenSession)
+                        sessionList.modifier(WideHomeBars(search: $search, onNewSession: { onOpenNewSession(.home) }))
+                    }
                 }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    // A restored list can start below its lazy header without ever creating that row.
+                    if !visibleRows.isEmpty, !visibleRows.contains(HomeListRow.header.id) {
+                        if coordinator.appStore.hasDomainFilter {
+                            ToolbarItem(placement: .topBarTrailing) { filterButton }
+                                .sharedBackgroundVisibility(.hidden)
+                        }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            HomeMoreMenu(coordinator: coordinator, onOpenModule: onOpenModule)
+                        }
+                    }
+                }
+            } else {
+                sessionList
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        VStack(spacing: 0) { HomeBanners(coordinator: coordinator, onOpenSession: onOpenSession) }
+                            .background(CoveTheme.Colors.win)
+                    }
+                    .modifier(NarrowHomeBars(search: $search, onNewSession: { onOpenNewSession(.home) }))
             }
         }
         .sheet(item: $place) { details in
@@ -53,47 +72,9 @@ struct SessionListView: View {
         }
     }
 
-    @ViewBuilder private var banners: some View {
-        ForEach(coordinator.appStore.domains.filter { $0.domainNotice?.isSaidOnHome == true }) { domain in
-            if let notice = domain.domainNotice {
-                DomainNoticeBannerView(
-                    domainName: domain.record.name,
-                    notice: notice,
-                    onRetry: { Task { await coordinator.retryDomain(id: domain.id) } },
-                    onPairAgain: { coordinator.requestPairing() }
-                )
-            }
-        }
-        if let notice = coordinator.unknownRequest {
-            UnknownRequestBannerView(
-                notice: notice,
-                onCheckStatus: {
-                    Task {
-                        if let created = await coordinator.checkUnknownRequest() { onOpenSession(created) }
-                    }
-                },
-                onDismiss: { coordinator.dismissUnknownRequest() }
-            )
-        }
-        if let error = coordinator.lastActionError {
-            HStack(spacing: CoveTheme.Space.s1) {
-                StatusDotView(state: .error, size: CoveTheme.Size.dotSmall)
-                Text(error)
-                    .font(CoveTheme.Typography.footnote)
-                    .foregroundStyle(CoveTheme.Colors.err)
-                Spacer()
-                Button {
-                    coordinator.lastActionError = nil
-                } label: {
-                    Image(systemName: "xmark")
-                        .frame(minWidth: CoveTheme.Size.hit, minHeight: CoveTheme.Size.hit)
-                }
-                .buttonStyle(.coveCircle)
-                .accessibilityLabel("Close")
-            }
-            .padding(.horizontal, CoveTheme.Space.s2)
-            .background(CoveTheme.Colors.errBg)
-        }
+    private var filterButton: some View {
+        DomainFilterMenu(coordinator: coordinator)
+            .frame(width: CoveTheme.Size.domainGroup, height: CoveTheme.Size.domainGroup)
     }
 
     private var layout: NavigationLayout { coordinator.navigationLayout }
@@ -164,9 +145,13 @@ struct SessionListView: View {
         let revealed = full.revealing(search.result ?? revealSession, in: folds)
         let searching = !search.needle.isEmpty
         let rows = HomeListRow.build(
-            nav, expanded: revealed.values, archiveOpen: store.archiveExpanded, searching: searching)
+            nav, expanded: revealed.values, archiveOpen: store.archiveExpanded, searching: searching,
+            single: store.shownDomains.count == 1, titled: wide,
+            elsewhere: store.hitsElsewhere(search.needle).map {
+                .init(id: $0.domain.id, name: $0.domain.record.name, count: $0.count)
+            })
         let navRows = rows.compactMap { if case .row(let row) = $0 { row } else { nil } }
-        let canScroll = selectedSession == nil || sizeClass == .regular
+        let canScroll = selectedSession == nil || wide
         return ScrollViewReader { proxy in
             List(rows) { row in
                 rowView(for: row, nav: nav, navRows: navRows)
@@ -194,6 +179,8 @@ struct SessionListView: View {
             .overlay(alignment: .topLeading) { liftedBlock(rows: rows, nav: nav, navRows: navRows) }
             .sensoryFeedback(.impact(weight: .light), trigger: reorder.lifts)
             .onAppear {
+                guard !placed else { return }
+                placed = true
                 if let saved = store.homeTopRow { proxy.scrollTo(saved, anchor: .top) }
             }
             .onChange(of: visibleRows) { _, visible in
@@ -233,10 +220,6 @@ struct SessionListView: View {
         .listStyle(.plain)
         .environment(\.defaultMinListRowHeight, CoveTheme.Size.row)
         .contentMargins(.bottom, CoveTheme.Size.fade, for: .scrollContent)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            SessionListBottomDock(search: $search, onNewSession: { onOpenNewSession(.home) })
-                .background { CoveBottomFade() }
-        }
         .scrollContentBackground(.hidden)
         .background(CoveTheme.Colors.win)
     }
@@ -250,6 +233,8 @@ struct SessionListView: View {
         case .empty:
             insets.top = CoveTheme.Space.s4
             insets.bottom = CoveTheme.Space.s4
+        case .elsewhere:
+            insets.top = CoveTheme.Space.s2
         case .row(.repo), .row(.branch), .row(.session):
             insets.leading += CoveTheme.Space.indent
         case .row(.device):
@@ -273,10 +258,19 @@ struct SessionListView: View {
                     .font(CoveTheme.Typography.largeTitle)
                     .foregroundStyle(CoveTheme.Colors.text)
                 Spacer()
+                // The filter follows More's middle, not the baseline of the characters inside its circles.
+                let filtering = coordinator.appStore.hasDomainFilter
                 HomeMoreMenu(coordinator: coordinator, onOpenModule: onOpenModule)
+                    .padding(.leading, filtering ? CoveTheme.Size.domainGroup + CoveTheme.Space.s1 : 0)
+                    .overlay(alignment: .leading) { if filtering { filterButton } }
             }
         case .empty:
             SessionListEmptyView(searchQuery: search.needle) { onOpenNewSession(.home) }
+        case .elsewhere(let hits):
+            Text("\(hits.count) more in \(hits.name)")
+                .font(CoveTheme.Typography.footnote)
+                .foregroundStyle(CoveTheme.Colors.text3)
+                .frame(maxWidth: .infinity, alignment: .leading)
         case .row(let item):
             navRow(item)
                 // A lifted row's buttons are off, so the finger lifting where it pressed (or dragging back there)

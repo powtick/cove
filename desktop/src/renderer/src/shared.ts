@@ -42,7 +42,7 @@ export {
 } from "@design/fixtures/devices.js";
 export { exampleReader } from "@design/fixtures/diff-example.js";
 export { type DiffRow, diffRows } from "@design/fixtures/diffs.js";
-export { currentDomain, domainOfSession, isUsable, onlyDomain, PAIR_OUTCOMES, type PairOutcome } from "@design/fixtures/domains.js";
+export { currentDomain, domainOfSession, isUsable, onlyDomain, PAIR_OUTCOMES, type PairOutcome, scopeOf, shownDomains } from "@design/fixtures/domains.js";
 export { extensionOf, FILE_LIMITS, fileKind, hasSource, type Kind as FileKind, LANGUAGE_NAMES, type Language, mayOpen } from "@design/fixtures/file-kinds.js";
 export { codePath, hrefPath, isFolderLink, linkedFile, linkedResource, mayBeFolder, pickSuffixMatch, slug, suffixPath, textPaths } from "@design/fixtures/file-links.js";
 export {

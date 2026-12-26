@@ -7301,6 +7301,86 @@
         }
       }
     },
+    "Manage": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理"
+          }
+        }
+      }
+    },
+    "All Domains": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有域"
+          }
+        }
+      }
+    },
+    "%lld more in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@还有 %1$lld 条"
+          }
+        }
+      }
+    },
+    "Change Logo": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换 logo"
+          }
+        }
+      }
+    },
+    "Choose Picture": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选取图片"
+          }
+        }
+      }
+    },
+    "Remove Logo": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除 logo"
+          }
+        }
+      }
+    },
+    "Name too long": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称过长"
+          }
+        }
+      }
+    },
+    "Couldn’t read this picture": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取这张图片"
+          }
+        }
+      }
+    },
     "COVE_RULE_ZONE": {
       "extractionState": "manual",
       "localizations": {

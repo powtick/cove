@@ -259,6 +259,21 @@ struct FileTransferAndUtilitiesTests {
         #endif
     }
 
+    @Test func aDomainLogoIsTheCentredSquareOfAnyPicture() throws {
+        #if canImport(CoreGraphics) && canImport(ImageIO) && canImport(UniformTypeIdentifiers)
+            for (width, height) in [(3000, 1500), (90, 400), (256, 256)] {
+                let square = try PhotoProcessor.squareLogo(data: makeSyntheticPNG(width: width, height: height))
+                let source = try #require(CGImageSourceCreateWithData(square as CFData, nil))
+                let picture = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                #expect(picture.width == 256 && picture.height == 256)
+                #expect(square.count < SharedConstants.defaults.domainLogoMaxBytes ?? 0)
+            }
+            #expect(throws: PhotoProcessorError.invalidImageData) {
+                try PhotoProcessor.squareLogo(data: Data("notes".utf8))
+            }
+        #endif
+    }
+
     @Test func ansiParserHandlesStandardBrightAnd256Colors() {
         let input = "\u{1B}[1;32mPASS\u{1B}[0m plain \u{1B}[38;5;196mRED\u{1B}[2m dim\u{1B}[0m"
         let runs = ANSIParser.parse(input)

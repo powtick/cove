@@ -14,13 +14,15 @@ const hub = `
 case " $* " in
   *" hub status --json "*)
     done=false
-    if [ -f setup.txt ]; then done=true; fi
+    if [ -s setup.txt ]; then done=true; fi
     printf '{"setup_done":%s,"release":{"checking":false},"fingerprint":"fp","local_addr":"localhost"}\\n' "$done" ;;
   *" hub release-token "*)
     IFS= read -r token
     [ "$token" = "${secret}" ] || exit 11
     echo saved >>"$LOG" ;;
-  *" hub setup "*) echo "keep-private" ;;
+  *" hub setup "*)
+    [ -z "$SETUP_REFUSED" ] || { echo "$SETUP_REFUSED" >&2; exit 2; }
+    echo "keep-private" ;;
   *) exit 12 ;;
 esac
 `;
@@ -139,6 +141,17 @@ test("anonymous Docker setup pulls the owner's release image without downloading
   expect(rebuilt.calls).toContain("/tags/v" + version);
   expect(rebuilt.calls).toContain("docker build --platform linux/arm64 --tag " + image);
   expect(rebuilt.calls).not.toContain("hub setup");
+});
+
+test("a refused setup leaves nothing behind, so the next run sets the domain up", () => {
+  using f = fixture();
+  const refused = f.run({ SETUP_REFUSED: "The domain name is too long." });
+  expect(refused.code).toBe(1);
+  expect(refused.output).toContain("The domain name is too long.");
+  expect(() => f.file("setup.txt")).toThrow();
+  const again = f.run();
+  expect(again.code, again.output).toBe(0);
+  expect(f.file("setup.txt")).toBe("keep-private\n");
 });
 
 test("a private fork can use stdin and fall back to the signed x64 release, without forwarding credentials", () => {

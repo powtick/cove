@@ -32,6 +32,10 @@ public final class AppCoordinator {
     public var retainedEndedSessions: Set<ScopedSessionID> = []
     public var unknownRequest: UnknownRequestNotice?
     public var notifyPrefsByDomain: [String: NotifyPrefs] = [:]
+    /// The logos on hand, by domain (`AppCoordinator+Logos`).
+    internal var domainLogos: [String: DomainLogo] = [:]
+    @ObservationIgnored internal var loadingLogos: Set<String> = []
+    internal let logoStore: DomainLogoStore
     @ObservationIgnored public var isAppActive = true
     @ObservationIgnored public var onLocalSendNotice: (@MainActor (LocalSendNotice) -> Void)?
     @ObservationIgnored public var onWithdrawLocalSendNotices: (@MainActor ([String]) -> Void)?
@@ -73,8 +77,10 @@ public final class AppCoordinator {
         httpTransport: (any HTTPTransport)? = nil,
         clientVersion: String = "0.1.0",
         localDeviceLabel: String = "iPhone",
-        distribution: AppDistribution? = nil
+        distribution: AppDistribution? = nil,
+        logoDirectory: URL? = nil
     ) {
+        self.logoStore = DomainLogoStore(directory: logoDirectory)
         self.appStore = appStore
         self.cache = cache
         self.configStore = configStore
@@ -118,8 +124,10 @@ public final class AppCoordinator {
             let config = LocalConfigStore()
             let keychain = KeychainCredentialStore()
             var sqliteCache: (any DomainCacheStore)?
+            var logos: URL?
             #if canImport(SQLite3)
                 if let dir = try? SQLiteDomainCacheStore.defaultCacheDirectory() {
+                    logos = dir.appendingPathComponent("logos", isDirectory: true)
                     let dbURL = dir.appendingPathComponent("domains.sqlite")
                     sqliteCache = try? SQLiteDomainCacheStore(fileURL: dbURL)
                 }
@@ -134,7 +142,8 @@ public final class AppCoordinator {
                 httpTransport: http,
                 clientVersion: resolvedVersion,
                 localDeviceLabel: localDeviceLabel,
-                distribution: AppDistribution.current()
+                distribution: AppDistribution.current(),
+                logoDirectory: logos
             )
         }
     #endif
@@ -168,6 +177,7 @@ public final class AppCoordinator {
             }
         }
         if let selection { appStore.select(selection) }
+        appStore.setScope(preferences.domainFilter)
         await persistSelection()
         isBootstrapped = true
     }
@@ -280,7 +290,7 @@ public final class AppCoordinator {
 
     /// Menu selections take effect on the main actor before their disk write. A draft or
     /// settings save already in flight can return a snapshot from before the last tap.
-    private func applySavedPreferences(_ stored: LocalPreferences) {
+    func applySavedPreferences(_ stored: LocalPreferences) {
         var updated = stored
         updated.lastModels = preferences.lastModels
         if preferences != updated { preferences = updated }
@@ -344,11 +354,6 @@ public final class AppCoordinator {
     /// Updates and persists the local appearance preference (`system`, `light`, or `dark`).
     public func setAppearance(_ appearance: AppearancePreference) async {
         applySavedPreferences(await configStore.update { $0.appearance = appearance })
-    }
-
-    /// Whether any joined domain has an unseen failed scheduled task run (`design/modules.md` §1).
-    public var hasFailedScheduledTask: Bool {
-        appStore.domains.contains { $0.isReachable && !$0.isUnavailable && $0.hasTaskFailure }
     }
 
     /// Whether any joined domain has a device or hub error (`design/modules.md` §1, §4).
@@ -416,6 +421,8 @@ public final class AppCoordinator {
         bootstrappedTopics.removeValue(forKey: domainID)
         liveResourceDomainIDs.remove(domainID)
         notifyPrefsByDomain.removeValue(forKey: domainID)
+        domainLogos.removeValue(forKey: domainID)
+        await logoStore.clear(domainID: domainID)
         withdrawLocalSendNotices(forDomain: domainID)
         appUpdate.remove(domainID: domainID)
         #if canImport(CryptoKit)

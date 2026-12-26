@@ -10,6 +10,7 @@ import {
   compareWorkspaceOrder,
   connectLink,
   type Device,
+  domainNameFits,
   HubModuleSchema,
   LatestClientSchema,
   type NewWorktree,
@@ -655,7 +656,16 @@ function dispatchOp(state: MockState, listeners: HubListeners, ctx: CoveCallCont
       return { domain: state.domain, cursor: state.topicLog.cursor("domain") };
 
     case "domain/rename": {
-      state.domain = { ...state.domain, name: String(params.name).trim() };
+      const name = String(params.name).trim();
+      if (!domainNameFits(name)) throw new MockError("name_too_long");
+      state.domain = { ...state.domain, name };
+      broadcastDomain(state, listeners);
+      return { domain: state.domain };
+    }
+
+    case "domain/set_logo": {
+      const { logo: _old, ...rest } = state.domain;
+      state.domain = { ...rest, ...(params.logo !== undefined && { logo: String(params.logo) }) };
       broadcastDomain(state, listeners);
       return { domain: state.domain };
     }

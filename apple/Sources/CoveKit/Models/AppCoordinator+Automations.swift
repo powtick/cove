@@ -13,6 +13,11 @@ public struct ScopedTaskID: Hashable, Sendable {
 /// What the Automations page asks of a hub (`docs/architecture/api.md` §3.7). The subscribed tasks are authoritative:
 /// a write only answers whether it went through, and what refused it is said on the automation's own row or page.
 extension AppCoordinator {
+    /// Whether any joined domain has an unseen failed scheduled task run (`design/modules.md` §1).
+    public var hasFailedScheduledTask: Bool {
+        appStore.domains.contains { $0.isReachable && !$0.isUnavailable && $0.hasTaskFailure }
+    }
+
     public func automation(_ id: ScopedTaskID) -> CoveTask? {
         appStore.domain(id: id.domainID)?.tasks[id.taskID]
     }

@@ -11,9 +11,9 @@ struct ConnectDomainView: View {
     @Bindable var coordinator: AppCoordinator
     let showsBrand: Bool
     let initialLink: String?
+    /// Called once the domain is here. Whoever shows this page closes it.
     let onConnected: (String) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @State private var connectLink: String
     @State private var lastAttemptedLink: String?
     @State private var errorText: String?
@@ -231,7 +231,6 @@ struct ConnectDomainView: View {
             switch outcome {
             case .joined(let domainID), .alreadyJoined(let domainID):
                 onConnected(domainID)
-                dismiss()
             }
         } catch let failure as AppCoordinator.PairingFailure {
             apply(failure)

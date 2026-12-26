@@ -60,7 +60,22 @@ export function Failed({ text }: { text: string }) {
  * The first layer's name row: the mark (a platform logo, or Cove's for the hub), the name, This device, and a
  * pencil that renames in place (Enter saves, Esc puts the old name back). Not while the hub is out of reach.
  */
-export function NameRow({ mark, name, tag, renameKey, off }: { mark: ReactNode; name: string; tag?: ReactNode; renameKey: string; off: boolean }) {
+export function NameRow({
+  mark,
+  name,
+  tag,
+  renameKey,
+  off,
+  problem,
+}: {
+  mark: ReactNode;
+  name: string;
+  tag?: ReactNode;
+  renameKey: string;
+  off: boolean;
+  /** What is wrong with a new name (a domain's that is too long). */
+  problem?: (v: string) => string | null;
+}) {
   const t = useT();
   const renaming = useDevices((s) => s.renaming === renameKey);
   const { set, rename } = useDevices.getState();
@@ -68,7 +83,7 @@ export function NameRow({ mark, name, tag, renameKey, off }: { mark: ReactNode; 
     <div className="flex min-h-button items-center gap-1 px-1" data-name-row>
       {mark}
       {renaming ? (
-        <RenameField initial={name} label={t("devices.rename")} title onDone={(v) => rename(renameKey, v)} onCancel={() => set({ renaming: null })} />
+        <RenameField initial={name} label={t("devices.rename")} title problem={problem} onDone={(v) => rename(renameKey, v)} onCancel={() => set({ renaming: null })} />
       ) : (
         <>
           <span className="min-w-0 text-title break-words text-text">{name}</span>

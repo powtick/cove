@@ -3,6 +3,7 @@ import { type MouseEvent, type ReactElement, type RefObject, useLayoutEffect, us
 import { useT } from "../i18n";
 import { AgentMark, StatusMark } from "../marks/AgentMark";
 import { HardwareMark } from "../marks/HardwareMark";
+import { useShownDomains } from "../nav/scope";
 import { rowDomId } from "../rows";
 import { type Attention, connectionOf, DELAY, groupKey, hardwareOf, type NavRow, type Session, type SessionNode, type Snapshot, sessionTitle, type Translate } from "../shared";
 import { useStore } from "../store";
@@ -212,11 +213,12 @@ function HoverActions({ onNew }: { onNew?: (() => void) | undefined }) {
   );
 }
 
-/** “Domain · device”: where a repository is (a pinned one says it at its end). */
+/** “Domain · device”: where a repository is (a pinned one says it at its end); the device alone while one domain is shown. */
 function usePlace(machine: { domain: string; name: string }) {
   const t = useT();
-  const domain = useStore((s) => s.snap.domains.find((d) => d.id === machine.domain)?.name ?? machine.domain);
-  return t("a11y.place", { domain, machine: machine.name });
+  const shown = useShownDomains();
+  const domain = shown.find((d) => d.id === machine.domain)?.name ?? machine.domain;
+  return shown.length === 1 ? machine.name : t("a11y.place", { domain, machine: machine.name });
 }
 
 /** A repository's primary checkout path, or its imported folder path when it has no worktree yet. */

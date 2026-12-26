@@ -4,7 +4,7 @@ import { live } from "../data/live";
 import { useOpsState } from "../data/ops-state";
 import { keep, lookUp, peerOf, usePeers } from "../data/peers";
 import { unscoped } from "../data/view";
-import { loadTasks, type Rule, type Task } from "../shared";
+import { loadTasks, type Rule, scopeOf, type Task } from "../shared";
 import { useStore } from "../store";
 import { timed } from "./timed";
 
@@ -40,6 +40,14 @@ if (!live) {
     if (s.dataset !== prev.dataset || s.lang !== prev.lang) useTasks.setState(fresh());
   });
 }
+
+// The domain filter hides the open automation: its page gives way to the list (modules §1 “Domain filter”).
+useStore.subscribe((s, prev) => {
+  const scope = s.scope === prev.scope ? null : scopeOf(s.snap.domains, s.scope);
+  if (scope === null || s.task === null) return;
+  const open = useTasks.getState().tasks.find((x) => x.id === s.task);
+  if (open && open.domain !== scope) useStore.setState({ task: null });
+});
 
 /** Opens an automation's page from anywhere (a session's title bar, its message in a conversation, a notification). */
 export function openTask(id: string) {

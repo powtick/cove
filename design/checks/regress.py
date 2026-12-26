@@ -16,6 +16,7 @@ import traceback
 import send
 import app_update
 import devices
+import domain_filter
 import files
 import file_preview
 import file_layout
@@ -129,7 +130,8 @@ TYPE_SCAN = """(() => {
   const w = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
     const el = n.parentElement;
-    if (!n.textContent.trim() || el.closest('.xterm')) continue;
+    // A domain's first letter is part of its drawn logo (foundations §Icons and marks).
+    if (!n.textContent.trim() || el.closest('.xterm, [data-domain-mark]')) continue;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     const cs = getComputedStyle(el);
@@ -141,7 +143,7 @@ TYPE_SCAN = """(() => {
   return Object.fromEntries(Object.entries(sizes).map(([k, v]) => [k, v.slice(0, 4)]));
 })()"""
 
-# The icon rail (feedback 6): its module buttons (36 square, 18 icons, tooltip = name), their dots,
+# The icon rail (feedback 6): its module buttons (36 square, 18 icons, tooltip = name), their dots, how many menus it has (the domain filter),
 # the marks under the hairline when the sidebar is folded, and which other navigation (the sidebar) is on screen.
 RAIL = """(() => {
   const rail = document.querySelector('nav[aria-label="模块"]');
@@ -157,7 +159,7 @@ RAIL = """(() => {
       dot: b.querySelector('.rail-dot')?.dataset.attention ?? null,
     };
   };
-  const buttons = [...rail.querySelectorAll('button')].filter((b) => !b.closest('section'));
+  const buttons = [...rail.querySelectorAll('button')].filter((b) => !b.closest('section') && b.getAttribute('aria-haspopup') !== 'menu');
   const marks = [...rail.querySelectorAll('section button')];
   return {
     rail: { left: Math.round(box(rail).left), width: Math.round(box(rail).width) },
@@ -1721,7 +1723,7 @@ async def desktop(browser, base: str) -> None:
         seen,
     )
 
-    # D38 the icon rail switches modules (feedback 6): sessions, scheduled tasks and devices at the top (no domain mark or menu), at the bottom the gear (clicking opens settings); the current module filled sel; the sidebar's content follows, with no “‹ Settings”
+    # D38 the icon rail switches modules (feedback 6): sessions, scheduled tasks and devices at the top, at the bottom the domain filter (domain_filter.py) and the gear (clicking opens settings); the current module filled sel; the sidebar's content follows, with no “‹ Settings”
     await fresh()
     sel = await pg.evaluate(COLOR_OF.format("var(--color-sel)"))
     def rail_nav():
@@ -1747,9 +1749,9 @@ async def desktop(browser, base: str) -> None:
     after = await pg.evaluate(f"{st}.detail")
     names = [x["title"] for x in home["items"]]
     ok(
-        "D38 the icon rail is 52 wide at the far left: sessions, scheduled tasks, devices, and settings at the bottom (a gear), no domain mark or menu; 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
+        "D38 the icon rail is 52 wide at the far left: sessions, automations, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
         home["rail"] == {"left": 0, "width": 52}
-        and home["menus"] == 0
+        and home["menus"] == 1
         and names == ["会话", "自动化", "设备", "设置"]
         and all(x["w"] == x["h"] == 36 for x in home["items"])
         and [x["icon"] for x in home["items"]] == [18, 18, 18, 18]
@@ -3166,6 +3168,7 @@ CASES = collect_cases(
     desktop_surfaces.CASES,
     windows_paths.CASES,
     devices.CASES,
+    domain_filter.CASES,
 )
 
 

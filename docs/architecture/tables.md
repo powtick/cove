@@ -267,7 +267,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 
 | Column | Type | Constraint |
 |---|---|---|
-| `id` | `text` | PK |
+| `id` | `text` | PK; `domain_logo` for the domain's logo, which has no session |
 | `ref` | `text` | not null; FK → `files(ref)` on delete restrict |
 | `session_id` | `text` | FK → `sessions(id)` on delete cascade; Nullable |
 

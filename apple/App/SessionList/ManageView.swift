@@ -1,0 +1,44 @@
+import CoveKit
+import SwiftUI
+
+/// The “Manage” tab (modules §1): the module pages first, then Settings. A row with a problem carries its dot; the
+/// page itself says what is wrong.
+struct ManageView: View {
+    let coordinator: AppCoordinator
+
+    var body: some View {
+        List {
+            Section {
+                if coordinator.appStore.hasModule(.automations) {
+                    row(
+                        .tasks, "Automations", systemImage: "calendar.badge.clock",
+                        problem: coordinator.hasFailedScheduledTask ? "An automation failed" : nil)
+                }
+                row(
+                    .devices, "Devices", systemImage: "macbook.and.iphone",
+                    problem: coordinator.hasDeviceModuleError ? "Device error" : nil)
+            }
+            Section {
+                row(
+                    .settings, "Settings", systemImage: "gearshape",
+                    problem: coordinator.appUpdate.state.showsSettingsDot ? "App update required" : nil,
+                    state: .waiting)
+            }
+        }
+        .navigationTitle("Manage")
+    }
+
+    private func row(
+        _ module: HomeModuleDestination, _ title: LocalizedStringKey, systemImage: String,
+        problem: LocalizedStringKey?, state: SessionDotState = .error
+    ) -> some View {
+        NavigationLink(value: AppRoute.module(module)) {
+            HStack(spacing: CoveTheme.Space.s1) {
+                Label(title, systemImage: systemImage).foregroundStyle(CoveTheme.Colors.text)
+                Spacer()
+                if problem != nil { StatusDotView(state: state, size: CoveTheme.Size.dot) }
+            }
+        }
+        .accessibilityValue(problem.map { Text($0) } ?? Text(verbatim: ""))
+    }
+}

@@ -121,7 +121,7 @@ Resources = { cpu: { per_core: number[], load: [number, number, number] },
 Client  = { id, kind: "desktop" | "ios", app_version, paired_at, last_seen_at?, online, current: boolean }
 
 Domain  = {
-  hub_id, name, hub_version, install: "docker" | "direct",
+  hub_id, name, logo?: ref, hub_version, install: "docker" | "direct",   // name: at most 16 wide, a Chinese character counts as 2 (design/usecases/domain-name.json)
   addrs: string[], fingerprint,               // fingerprint: SHA-256 of the hub certificate public key SPKI, standard base64 (§2 pairing link)
   settings: {                                 // one key per category, each with its own version (tables.md `domain_settings`)
     backup:     { value: { auto: boolean, path, keep_daily: int, keep_weekly: int }, version: int },
@@ -209,7 +209,7 @@ client                                   hub
   - `client.device` is "this machine", and clients mark it as local and separate their own device by it.
   - `modules` may be an empty array; it is the modules the hub has enabled, and clients render pages only for enabled modules and subscribe only to their topics (see [extensions.md](extensions.md#1-built-in-hub-modules)).
   - errors: `client_outdated { min_version }` (closes the connection after replying, and the client goes to "App update required"); `unsupported_version { api: int[] }` (no common `api`; `data.api` is what the hub supports; when the client is newer than the hub, show "Hub update required". ABP's `data.supported` is a string array, so `api` is used here instead).
-  - `constants`: the three resource thresholds 70 / 90, the attachment limit, attachments per message, photo long edge, pagination limit, the per-field read limit for tools `item_content_max_bytes` (optional, default 8 MiB), the files pane editable limit, the default file search result count `fs_search_default_limit` (optional), and the notification stream heartbeat interval `notify_heartbeat_ms`, presence report interval `presence_report_interval_ms`, and away threshold `push_escalate_ms`. These constants are exported with `@cove/backend/ops`, and clients default to the values in generated code.
+  - `constants`: the three resource thresholds 70 / 90, the attachment limit, attachments per message, photo long edge, pagination limit, the per-field read limit for tools `item_content_max_bytes` (optional, default 8 MiB), the files pane editable limit, the default file search result count `fs_search_default_limit` (optional), and the notification stream heartbeat interval `notify_heartbeat_ms`, presence report interval `presence_report_interval_ms`, away threshold `push_escalate_ms`, and the largest domain logo `domain_logo_max_bytes` (absent on a hub without `domain/set_logo`). These constants are exported with `@cove/backend/ops`, and clients default to the values in generated code.
 - **Rules**:
   - `_cove`'s `api` is one integer, currently 2. Adding operations, adding optional fields and adding values to open enums do not bump it; removing, renaming, changing types or changing semantics does. No compatibility layer is written ([operations.md](operations.md#5-version-negotiation)): the hub states only its own version, and `/auth/info`'s `api.min = api.max`; whichever side does not match upgrades.
   - clients ignore unrecognized fields and treat unrecognized enum values as "unknown".
@@ -335,7 +335,8 @@ Per files.md:
 | Operation | Parameters → return | Errors | Who / permission | Page | M | Screen |
 |---|---|---|---|---|---|---|
 | `domain/get` | `{}` → `{ domain, cursor }` | — | C·CLI | — | M1 | Devices (hub drawer), settings (about) |
-| `domain/rename` | `{ name }` → `{ domain }` (last write wins) | — | C·CLI | — | M1 | Devices (hub drawer) |
+| `domain/rename` | `{ name }` → `{ domain }` (last write wins). A name set before the limit stays until the next rename | `name_too_long` | C·CLI | — | M1 | Devices (hub drawer) |
+| `domain/set_logo` | `{ logo?: ref }` → `{ domain }`: an uploaded image of at most `DOMAIN_LOGO_MAX_BYTES` (512 KB); clients send a square of 256 × 256. Left out, the domain has no logo. A `ref` that is not an image returns `invalid_params` | `attachment_too_large` | C | — | M7 | Devices (hub page, the icon before the name) |
 | `domain/update_settings` | `{ key: "backup" \| "connection" \| "automations", value, version }` → `{ domain }` (replaces the whole category; sent once per control changed in the drawer) | `invalid_settings { field }`, `dir_unwritable` | C·CLI | — | M1 | Devices (hub drawer: backup, connection and messages), scheduled tasks (pause all) |
 | `backup/run` | `{ request_id }` → `{ domain }` (results pushed with the `domain` subscription) | `backup_in_progress` | C·CLI | — | M1 | Devices ("Backup and recovery key", "Back up now") |
 | `update/start` | `{ request_id, version }` → `{ round: UpdateRound }` | `update_in_progress`, `no_update_available`, `version_changed { available }` | C·CLI | — | M7 | Devices (version row "Update all"); CLI `cove hub upgrade` |
@@ -437,7 +438,7 @@ When the `automations` module is off, all task operations return `module_disable
 | `sessions` | — | `session/list` | See §4.1 | See §4.1 | M1 |
 | `devices` | — | `device/list` | The whole `Device` / removed ids | Registration, rename, node online/offline, login keychain check, agent probe result changed, agent install or login starting and ending, update state changed, client pairing revoked and online/offline | M1 |
 | `device_resources` | — | Pushes the latest value of all devices once on subscription | `value: { [device]: Resources }` (only devices that changed this time) | Every sample. Nodes report every 5 seconds while a `live: true` subscription exists, otherwise every 60 seconds | M1 |
-| `domain` | — | `domain/get` | The whole `Domain` (`value`) | Domain rename, settings change, address change, backup start and end, a new version, check failure or recovery, every step of all-updates | M1 |
+| `domain` | — | `domain/get` | The whole `Domain` (`value`) | Domain rename, logo change, settings change, address change, backup start and end, a new version, check failure or recovery, every step of all-updates | M1 |
 | `worktrees` | — | `worktree/list` | The whole `Workspace` / removed ids | Changes reported by the node | M1 |
 | `services` | — | `provider/list` | The whole `Provider` / removed ids | Provider changes, and refetching models after in-group model changes | M6 |
 | `tasks` | — | `task/list` | The whole `Task` / removed ids | Changes; every run starting and ending | M4 |
@@ -602,19 +603,18 @@ Names ABP already has are used as is (`forbidden`, `not_initialized`, `unsupport
 | `archived` | -32004 | No | — | Service switch, letters |
 | `path_denied` | -32008 | No | — | Files pane, directories |
 | `read_only_path`, `file_exists`, `file_too_large` | -32004 | No | — | Files pane, worktree creation (the directory exists or the project has a checkout of the same name) |
-| `file_changed` | -32010 | No | `current_version` | File writes |
+| `file_changed`, `offset_mismatch` | -32010 | No | `current_version`; `offset` | File writes; uploads |
 | `is_hub_device`, `is_current_client` | -32004 | No | — | Devices |
 | `hc_service_not_registered` | -32004 | No | — | Startup error logs of macOS's `cove node run` and the `doctor/run` check item; the node keeps running |
 | `not_installable`, `not_installed`, `login_not_supported`, `setup_in_progress` | -32004 | No | See each operation | Installing agents, logging in agents |
-| `invalid_rule` | -32602 | No | `reason` | Scheduled tasks |
+| `invalid_rule`, `name_too_long` | -32602 | No | `reason` (`invalid_rule`) | Scheduled tasks; domain names |
 | `once_done` | -32004 | No | — | Scheduled tasks |
 | `device_not_usable` | -32004 | No | — | Scheduled tasks (the device has no node or was removed) |
 | `invalid_settings`, `dir_unwritable` | -32004 | No | `field` | Domain settings |
 | `backup_in_progress`, `update_in_progress` | -32010 | No | — | Backup, updates |
 | `release_check_failed` | -32009 | Yes | `reason` (`unauthorized`, `not_found`, `network`) | A release download (HTTP 503) or the check after local `cove hub release-token` saves the token (exit code 5). A timeout counts as `network` |
 | `no_update_available`, `version_changed` | -32004 | No | `available` | Updates |
-| `attachment_too_large` | -32004 | No | `max_bytes` | Uploads |
-| `offset_mismatch` | -32010 | No | `offset` | Uploads |
+| `attachment_too_large` | -32004 | No | `max_bytes` | Uploads, domain logo |
 | `expired` | -32002 | No | — | Downloads |
 
 Reason names appearing in run records and states (synonyms of interface errors with the same names): `previous_running`, `host_unreachable`, `hub_offline`, `session_error`, `target_archived`, `service_removed`, `signature_invalid`, `download_failed`, `disk_full`, `pg_dump_failed`, `outbox_disk_full`, `outbox_permission`.

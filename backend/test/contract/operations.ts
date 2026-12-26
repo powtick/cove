@@ -125,6 +125,7 @@ export const operationFixtures: FixtureTable = {
   "agent/login": { block: "B6", params: { ...request, ...owned, agent } },
   "domain/get": { block: "B5", params: {}, returns: { domain: { hub_id: ids.hub, name: domainName } } },
   "domain/rename": { block: "B5", params: { name: "Renamed domain" }, returns: { domain: { hub_id: ids.hub, name: "Renamed domain" } } },
+  "domain/set_logo": { block: "B5", params: {}, returns: { domain: { hub_id: ids.hub } } },
   "domain/update_settings": {
     block: "B5",
     params: { key: "backup", value: { ...backup, auto: !backup.auto }, version },

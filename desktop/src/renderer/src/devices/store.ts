@@ -124,6 +124,7 @@ function leavePreviewDomain(domain: string): void {
   const { detail } = main;
   const gonePage = detail.kind === "session" && ![...snap.sessions, ...snap.archived].some((x) => x.id === detail.id);
   useStore.setState({ snap, drawer: null, first: snap.domains.length === 0, domain: next, ...(gonePage || !next ? { detail: { kind: "empty" as const } } : {}) });
+  if (main.scope === domain) main.setScope(null);
 }
 
 /** Adding a device: the code a drawer shows, its ten minutes, and (dev panel) a device joining with it. */

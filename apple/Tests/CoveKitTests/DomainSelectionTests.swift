@@ -109,4 +109,134 @@ struct DomainSelectionTests {
         await h.coordinator.leaveDomain(domainID: other.id)
         #expect(app.selectedDomainID == nil && app.domains.isEmpty)
     }
+
+    /// Two joined domains with the same rows: the fixture's and a copy of it.
+    private func twoDomains() async throws -> (h: MenuHarness, other: DomainModel) {
+        let h = try await MenuHarness.connected()
+        let other = DomainModel(
+            record: DomainRecord(
+                id: "second", name: "Laboratory", addresses: [], fingerprint: h.domain.record.fingerprint),
+            now: { Date(timeIntervalSince1970: 10) })
+        other.replaceDevices(h.server.fixture.devices, cursor: nil)
+        other.replaceWorkspaces(h.server.fixture.workspaces, cursor: nil)
+        other.replaceSessions(h.server.fixture.sessions, cursor: nil)
+        h.coordinator.appStore.upsert(other)
+        return (h, other)
+    }
+
+    @Test func theDomainFilterNarrowsEveryListAndSendsNewSessionThere() async throws {
+        let (h, other) = try await twoDomains()
+        let app = h.coordinator.appStore
+        #expect(app.scopeID == nil && app.shownDomains.map(\.id) == [h.domain.id, other.id])
+        app.activeSessionID = h.detail.scopedID
+        h.coordinator.setDomainFilter(other.id)
+        #expect(app.scopeID == other.id && app.shownDomains.map(\.id) == [other.id])
+        #expect(Set(app.mergedSessionTree().repositories.map(\.domainID)) == [other.id])
+        #expect(app.navigationSources.map(\.id) == [other.id])
+        // The session on screen and the domain it works in stay; New Session goes to the filtered domain.
+        #expect(app.selectedDomainID == h.domain.id && app.activeSessionID == h.detail.scopedID)
+        let draft = h.coordinator.newSession
+        draft.open(from: .home)
+        #expect(draft.target?.domainID == other.id)
+        draft.draftText = "Still writing"
+        h.coordinator.setDomainFilter(nil)
+        #expect(draft.target?.domainID == other.id && draft.draftText == "Still writing")
+        #expect(app.shownDomains.count == 2)
+    }
+
+    @Test func theDomainFilterIsKeptAndEndsWithItsDomain() async throws {
+        let (h, other) = try await twoDomains()
+        let app = h.coordinator.appStore
+        h.coordinator.setDomainFilter(other.id)
+        while await h.coordinator.configStore.load().domainFilter != other.id { await Task.yield() }
+        await h.coordinator.selectDomain(h.domain.id)
+        #expect(app.scopeID == other.id, "opening another domain's session leaves the filter alone")
+        await h.coordinator.leaveDomain(domainID: other.id)
+        #expect(app.chosenScope == nil && app.shownDomains.map(\.id) == [h.domain.id])
+        #expect(await h.coordinator.configStore.load().domainFilter == nil)
+        h.coordinator.setDomainFilter(h.domain.id)
+        #expect(app.scopeID == nil, "with one domain there is nothing to filter")
+    }
+
+    @Test func joiningADomainShowsEveryDomainAgain() async throws {
+        let fixture = try MockHubFixture.loadDefault()
+        let record = try fixture.makeDomainRecord()
+        let coordinator = AppCoordinator(
+            credentialStore: InMemoryCredentialStore(), configStore: .inMemory(),
+            wsTransport: CoordinatorMockTransport(server: CoordinatorMockServer(fixture: fixture)),
+            httpTransport: PairingHTTPTransport(hello: fixture.hello, domainName: "Workshop", credential: "paired"))
+        for id in ["first", "second"] {
+            coordinator.appStore.upsert(
+                DomainModel(
+                    record: DomainRecord(id: id, name: id, addresses: [], fingerprint: record.fingerprint),
+                    now: { Date(timeIntervalSince1970: 10) }))
+        }
+        coordinator.setDomainFilter("second")
+        let link = ConnectTarget(
+            hubID: record.id, addrs: record.addresses, fingerprint: record.fingerprint.base64, code: "cvt_one_time")
+        #expect(try await coordinator.pairDomain(connectLink: ConnectLink.format(link)) == .joined(domainID: record.id))
+        #expect(coordinator.appStore.scopeID == nil && coordinator.appStore.shownDomains.count == 3)
+    }
+
+    @Test func aSearchCountsWhatTheFilterHides() async throws {
+        let (h, other) = try await twoDomains()
+        let app = h.coordinator.appStore
+        let title = try #require(h.server.fixture.sessions.first?.summary.title)
+        #expect(app.hitsElsewhere(title).isEmpty, "nothing is hidden without a filter")
+        h.coordinator.setDomainFilter(h.domain.id)
+        let hits = app.hitsElsewhere(title)
+        #expect(hits.map(\.domain.id) == [other.id])
+        #expect(try #require(hits.first).count >= 1)
+        #expect(app.hitsElsewhere("no such session anywhere").isEmpty)
+        #expect(app.hitsElsewhere("").isEmpty, "without a search nothing is said about another domain")
+    }
+
+    #if canImport(CoreGraphics) && canImport(ImageIO)
+        @Test func aDomainLogoIsUploadedOnceKeptAndTakenAway() async throws {
+            let files = MockUploadHTTPTransport()
+            let h = try await MenuHarness.connected(httpTransport: files)
+            #expect(h.coordinator.takesLogo(domainID: h.domain.id))
+            var older = h.server.fixture.hello
+            older.constants.domainLogoMaxBytes = nil
+            h.domain.apply(.connected(older))
+            #expect(!h.coordinator.takesLogo(domainID: h.domain.id), "a hub from before logos offers no change")
+            #expect(h.coordinator.domainLogo(h.domain) == nil)
+            var domain = h.server.fixture.domain
+            domain.logo = "file-ref-001"
+            try await h.server.reply(CoveOps.domainSetLogo.name, with: DomainSetLogoResult(domain: domain))
+            // One orange pixel.
+            let picture = try #require(
+                Data(
+                    base64Encoded:
+                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN4kaTzHwAFVwJcR9kWkgAAAABJRU5ErkJggg=="
+                ))
+            try await h.coordinator.setDomainLogo(domainID: h.domain.id, picture: picture)
+            let logo = try #require(h.coordinator.domainLogo(h.domain))
+            #expect(logo.ref == "file-ref-001" && h.domain.domainInfo?.logo == logo.ref)
+            await h.coordinator.loadDomainLogo(domainID: h.domain.id)
+            #expect(await files.recorded.map(\.method) == ["POST", "PATCH"], "the picture just sent is not downloaded")
+
+            domain.logo = nil
+            try await h.server.reply(CoveOps.domainSetLogo.name, with: DomainSetLogoResult(domain: domain))
+            try await h.coordinator.setDomainLogo(domainID: h.domain.id, picture: nil)
+            #expect(h.coordinator.domainLogo(h.domain) == nil && h.domain.domainInfo?.logo == nil)
+            await #expect(throws: PhotoProcessorError.invalidImageData) {
+                try await h.coordinator.setDomainLogo(domainID: h.domain.id, picture: Data("notes".utf8))
+            }
+            #expect(await h.server.calls[CoveOps.domainSetLogo.name]?.count == 2)
+        }
+    #endif
+
+    @Test func aKeptLogoIsReplacedAndForgottenWithItsDomain() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("logos-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = DomainLogoStore(directory: folder)
+        await store.save(DomainLogo(ref: "aa", data: Data([1])), domainID: "home")
+        await store.save(DomainLogo(ref: "bb", data: Data([2])), domainID: "home")
+        #expect(await store.load(domainID: "home", ref: "aa") == nil)
+        #expect(await store.load(domainID: "home", ref: "bb") == Data([2]))
+        #expect(await store.load(domainID: "home", ref: "../bb") == nil)
+        await store.clear(domainID: "home")
+        #expect(await store.load(domainID: "home", ref: "bb") == nil)
+    }
 }

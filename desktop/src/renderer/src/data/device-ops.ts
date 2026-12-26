@@ -30,6 +30,14 @@ export async function renameDomainOp(runtime: HubDataRuntime, hubId: string, nam
   return res.domain;
 }
 
+/** Calls `_cove/domain/set_logo`: an uploaded picture's ref, or none to take the logo away. */
+export async function setDomainLogoOp(runtime: HubDataRuntime, hubId: string, logo?: string): Promise<Domain> {
+  const link = runtime.link(hubId);
+  if (!link?.ready) throw new CoveError("not_connected");
+  const res = await call(link, "domain/set_logo", logo === undefined ? {} : { logo });
+  return res.domain;
+}
+
 export type BackupSettingsPatch = Partial<Domain["settings"]["backup"]["value"]>;
 export type ConnectionSettingsPatch = Partial<Domain["settings"]["connection"]["value"]>;
 

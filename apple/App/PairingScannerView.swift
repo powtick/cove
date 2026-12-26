@@ -182,7 +182,6 @@ struct PairingScannerView: View {
                 switch outcome {
                 case .joined(let domainID), .alreadyJoined(let domainID):
                     onConnected(domainID)
-                    dismiss()
                 }
             } catch let failure as AppCoordinator.PairingFailure {
                 isConnecting = false

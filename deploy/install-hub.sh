@@ -311,7 +311,8 @@ jq -e '.release.checking == false and (.release.check_error == null)' "$work/sta
 if ! jq -e '.setup_done' "$work/status" >/dev/null; then
   [[ -n $domain && ! -e setup.txt ]] || fail 'Existing setup file or missing domain. Check this directory.'
   # Keep the first setup output even if the process is interrupted immediately after initialization.
-  (set -C; hub setup --domain "$domain" >setup.txt)
+  # A refused setup (a domain name that is too long) printed nothing to keep; its empty file would block the next run.
+  (set -C; hub setup --domain "$domain" >setup.txt) || { [[ -s setup.txt ]] || rm -f setup.txt; exit 1; }
   if $direct; then
     jq -r '"Install node: curl -fsSk --pinnedpubkey "+("sha256//"+.fingerprint|@sh)+" "+("https://"+.local_addr+"/install.sh"|@sh)+" | sh"' "$work/status" >>setup.txt
   fi

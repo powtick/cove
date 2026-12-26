@@ -554,6 +554,7 @@ describe("mock hub HTTP endpoints and contract suite", () => {
     expect(p2.status).toBe(200);
     const done = UploadDoneSchema.parse(await p2.json());
     expect(done.kind).toBe("file");
+    expect(done.ref).toMatch(/^[0-9a-f]{64}$/);
 
     const dl = await hub.handleHttp(new Request(`https://127.0.0.1/files/${done.ref}`, { headers: { ...authHeader, range: "bytes=0-4" } }));
     expect(dl.status).toBe(206);

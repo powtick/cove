@@ -33,6 +33,7 @@ COLOR_PAIRS = (
     ("resource percentages", "surface", "res-low res-mid", ""),
     ("resource bars", "surface fill2", "res-low res-mid", "err"),
     ("diff · block headings", "win fill fill2", "text2", ""),
+    *((f"domain without a logo · tint {n}", f"domain-{n}", f"on-domain-{n}", "") for n in range(1, 7)),
     # Conversation, editor popover and native diff block have different backdrops.
     *((f"diff · {label}", f"{base} {ink}-bg", "text text2", ink)
       for base in ("win", "surface", "win fill")

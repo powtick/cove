@@ -13,7 +13,7 @@ final class HomeListTests: XCTestCase {
     }
 
     private struct RowFrames {
-        let header, domain, device, repo, branch, session: CGRect
+        let domain, device, repo, branch, session: CGRect
     }
 
     func testRowGeometryWithoutSeparators() throws {
@@ -28,7 +28,7 @@ final class HomeListTests: XCTestCase {
             let pixels = try snapshot(list)
             // Plain list separators span most of the width, starting at the first text label.
             let width = Int(list.bounds.width)
-            for frame in [frames.header, frames.domain, frames.device, frames.repo, frames.branch] {
+            for frame in [frames.domain, frames.device, frames.repo, frames.branch] {
                 let boundary = Int(frame.maxY)
                 let separator = (boundary - 1...boundary + 1).contains { y in
                     pixels.indices.contains(y) && pixels[y].filter { $0 < 254 }.count > width * 3 / 4
@@ -54,7 +54,8 @@ final class HomeListTests: XCTestCase {
         try withList(typeSize: .accessibility3) { _, frames in
             XCTAssertGreaterThan(frames.device.height, CoveTheme.Size.device)
             XCTAssertGreaterThan(frames.repo.height, CoveTheme.Size.row)
-            XCTAssertGreaterThanOrEqual(frames.branch.height, CoveTheme.Size.hit)
+            // A cell's frame moved by a fraction of a point carries a rounding error.
+            XCTAssertGreaterThanOrEqual(frames.branch.height, CoveTheme.Size.hit - 0.01)
             XCTAssertGreaterThan(frames.session.height, CoveTheme.Size.row)
         }
     }
@@ -101,12 +102,16 @@ final class HomeListTests: XCTestCase {
                 return $0.archivedAt == nil && !branch.isEmpty && domain.devices[$0.device]?.nodeOnline == true
             }, "The layout test needs an active session on a named branch of an online device")
         domain.replaceSessions([session], cursor: nil)
+        // A second domain, or the first one's caption would not be there.
+        let other = DomainModel(
+            record: DomainRecord(id: "other", name: "Other", addresses: [], fingerprint: fingerprint),
+            now: { Date(timeIntervalSince1970: 0) })
         let coordinator = AppCoordinator(
-            appStore: AppStore(domains: [domain]), credentialStore: InMemoryCredentialStore(),
+            appStore: AppStore(domains: [domain, other]), credentialStore: InMemoryCredentialStore(),
             configStore: .inMemory(), wsTransport: URLSessionWebSocketTransport())
         let target = ScopedSessionID(domainID: domain.id, sessionID: session.summary.id)
         let root = SessionListView(
-            coordinator: coordinator, selectedSession: nil, revealSession: .constant(target),
+            coordinator: coordinator, wide: false, selectedSession: nil, revealSession: .constant(target),
             onOpenSession: { _ in }, onOpenNewSession: { _ in }, onOpenModule: { _ in }
         ).dynamicTypeSize(typeSize)
         let host = UIHostingController(rootView: root)
@@ -119,14 +124,15 @@ final class HomeListTests: XCTestCase {
         let list = try XCTUnwrap(collection(in: host.view))
         list.layoutIfNeeded()
         let store = coordinator.appStore
-        let visible = expectation(
-            for: NSPredicate { _, _ in MainActor.assumeIsolated { store.homeTopRow == HomeListRow.header.id } },
-            evaluatedWith: nil)
-        wait(for: [visible], timeout: 5)
         let nav = SessionNavigation.build(
             sources: store.navigationSources, tree: store.mergedSessionTree(), layout: NavigationLayout())
         let rows = HomeListRow.build(
-            nav, expanded: nav.revealing(target, in: [:]).values, archiveOpen: false, searching: false)
+            nav, expanded: nav.revealing(target, in: [:]).values, archiveOpen: false, searching: false, single: false,
+            titled: false)
+        let visible = expectation(
+            for: NSPredicate { _, _ in MainActor.assumeIsolated { store.homeTopRow == rows.first?.id } },
+            evaluatedWith: nil)
+        wait(for: [visible], timeout: 5)
         func frame(_ name: String, matching predicate: (HomeListRow) -> Bool) throws -> CGRect {
             let index = try XCTUnwrap(rows.firstIndex(where: predicate), "Missing \(name) row")
             let path = IndexPath(item: index, section: 0)
@@ -134,7 +140,6 @@ final class HomeListTests: XCTestCase {
             return cell.convert(cell.bounds, to: list).offsetBy(dx: 0, dy: -list.bounds.minY)
         }
         let frames = try RowFrames(
-            header: frame("header") { $0.id == HomeListRow.header.id },
             domain: frame("domain") { if case .row(.domain) = $0 { true } else { false } },
             device: frame("device") { if case .row(.device) = $0 { true } else { false } },
             repo: frame("repository") { if case .row(.repo) = $0 { true } else { false } },

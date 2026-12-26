@@ -89,6 +89,7 @@ export const ERROR_GUIDE = {
   not_installed: ["The agent is missing on this device.", "Install the agent, then refresh the device."],
   login_not_supported: ["The agent has no interactive login flow here.", "Configure the agent's supported credentials on that device."],
   setup_in_progress: ["An agent setup is already running.", "Return to the setup session in the error and let it finish."],
+  name_too_long: ["The domain name is too long.", "Use at most 8 Chinese characters or 16 letters; one Chinese character counts as two letters."],
   invalid_settings: ["A domain setting is invalid.", "Correct the named field and resubmit the settings category."],
   dir_unwritable: ["The service cannot write the configured directory.", "Select a writable path and check permissions."],
   backup_in_progress: ["Another backup is still running.", "Check cove domain get and wait for its result."],

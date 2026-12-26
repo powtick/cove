@@ -11,6 +11,11 @@
     "name": {
       "type": "string"
     },
+    "logo": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The logo's content (`GET /files/{ref}`): a square picture clients draw as a circle."
+    },
     "hub_version": {
       "type": "string"
     },
