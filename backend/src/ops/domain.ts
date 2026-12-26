@@ -4,7 +4,21 @@ import { CursorSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { defineOp } from "./define.js";
-import { AuditEntrySchema, BackupSettingsSchema, ConnectionSettingsSchema, DomainLogo, DomainSchema, Empty, Id, page, pageParams, RequestId, UpdateRoundSchema, Version } from "./types/index.js";
+import {
+  AuditEntrySchema,
+  AutomationsSettingsSchema,
+  BackupSettingsSchema,
+  ConnectionSettingsSchema,
+  DomainLogo,
+  DomainSchema,
+  Empty,
+  Id,
+  page,
+  pageParams,
+  RequestId,
+  UpdateRoundSchema,
+  Version,
+} from "./types/index.js";
 
 const all = { callers: ["client", "cli"] } as const;
 
@@ -41,6 +55,7 @@ export const DOMAIN_OPS = {
     params: z.discriminatedUnion("key", [
       z.object({ key: z.literal("backup"), value: BackupSettingsSchema, version: Version }),
       z.object({ key: z.literal("connection"), value: ConnectionSettingsSchema, version: Version }),
+      z.object({ key: z.literal("automations"), value: AutomationsSettingsSchema, version: Version }),
     ]),
     result: z.object({ domain: DomainSchema }),
     errors: ["invalid_settings", "dir_unwritable"],

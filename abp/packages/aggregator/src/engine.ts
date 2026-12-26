@@ -3555,6 +3555,7 @@ function sessionOf(id: string, summary: SessionSummary | undefined): Session {
     updated_at: summary?.updated_at ?? at,
     last_activity_at: summary?.last_activity_at ?? at,
     ...(summary?.close && { close: summary.close }),
+    ...(summary?.exit && { exit: summary.exit }),
     ...(summary?.archived_at === undefined ? {} : { archived_at: summary.archived_at }),
     ...(summary?.ext ? { ext: summary.ext } : {}),
   } as Session;

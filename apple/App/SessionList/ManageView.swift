@@ -11,8 +11,8 @@ struct ManageView: View {
             Section {
                 if coordinator.appStore.hasModule(.automations) {
                     row(
-                        .tasks, "Scheduled Tasks", systemImage: "calendar.badge.clock",
-                        problem: coordinator.hasFailedScheduledTask ? "A task run failed" : nil)
+                        .tasks, "Automations", systemImage: "calendar.badge.clock",
+                        problem: coordinator.hasFailedScheduledTask ? "An automation failed" : nil)
                 }
                 row(
                     .devices, "Devices", systemImage: "macbook.and.iphone",

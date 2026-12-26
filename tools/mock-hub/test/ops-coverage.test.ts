@@ -427,6 +427,13 @@ describe("mock-hub complete OPS coverage", () => {
     callOk("task/pause", { task: newTask.task.id });
     callOk("task/resume", { task: newTask.task.id });
     callOk("task/run", { request_id: "0190a8ff-0000-7000-8000-000000000114", task: newTask.task.id });
+    // The seeded run is still going on: the one started by hand waits, and can be taken out of the queue.
+    const [seeded] = callOk<{ items: { id: string }[] }>("task/list", {}).items;
+    const running = hub.state.taskRuns.get(seeded!.id)!;
+    running[0] = { ...running[0]!, state: "running" };
+    const waiting = callOk<{ run: { id: string; state: string } }>("task/run", { request_id: "0190a8ff-0000-7000-8000-000000000116", task: seeded!.id });
+    expect(waiting.run.state).toBe("queued");
+    callOk("task/cancel_run", { run: waiting.run.id });
     callOk("task/runs", { task: newTask.task.id });
     callOk("task/mark_seen", { task: newTask.task.id });
     const dup = callOk<{ task: { id: string } }>("task/duplicate", { request_id: "0190a8ff-0000-7000-8000-000000000115", task: newTask.task.id });

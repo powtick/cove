@@ -43,17 +43,27 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
         public var name: String?
         public var triggers: TaskTriggers?
         public var action: TaskAction?
+        /// Runs that may go on at the same time. With 1, a run waits for the previous one. Runs
+        /// over the limit are queued, never dropped.
+        public var maxRunning: Int?
 
-        public init(name: String? = nil, triggers: TaskTriggers? = nil, action: TaskAction? = nil) {
+        public init(
+            name: String? = nil,
+            triggers: TaskTriggers? = nil,
+            action: TaskAction? = nil,
+            maxRunning: Int? = nil
+        ) {
             self.name = name
             self.triggers = triggers
             self.action = action
+            self.maxRunning = maxRunning
         }
 
         private enum CodingKeys: String, CodingKey {
             case name
             case triggers
             case action
+            case maxRunning = "max_running"
         }
 
         public init(from decoder: any Decoder) throws {
@@ -61,8 +71,13 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             self.name = try c.decodeIfPresent(String.self, forKey: .name)
             self.triggers = try c.decodeIfPresent(TaskTriggers.self, forKey: .triggers)
             self.action = try c.decodeIfPresent(TaskAction.self, forKey: .action)
+            self.maxRunning = try c.decodeIfPresent(Int.self, forKey: .maxRunning)
             if let v = self.name {
                 if v.utf16.count < 1 { throw schemaViolation("name must have at least 1 characters", at: c.codingPath + [CodingKeys.name]) }
+            }
+            if let v = self.maxRunning {
+                if v < 1 { throw schemaViolation("max_running must be at least 1", at: c.codingPath + [CodingKeys.maxRunning]) }
+                if v > 10 { throw schemaViolation("max_running must be at most 10", at: c.codingPath + [CodingKeys.maxRunning]) }
             }
         }
 
@@ -71,6 +86,7 @@ public struct TaskUpdateParams: Codable, Hashable, Sendable {
             try c.encodeIfPresent(self.name, forKey: .name)
             try c.encodeIfPresent(self.triggers, forKey: .triggers)
             try c.encodeIfPresent(self.action, forKey: .action)
+            try c.encodeIfPresent(self.maxRunning, forKey: .maxRunning)
         }
     }
 }

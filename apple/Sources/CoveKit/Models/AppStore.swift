@@ -7,7 +7,7 @@ import Observation
 public final class AppStore {
     public private(set) var domains: [DomainModel] = []
     /// The domains the pages list, in join order: all of them, or the filtered one. Every page that shows domains
-    /// reads them here.
+    /// reads them here. It only decides what a list shows: dots, counts and notifications go on over every domain.
     public var shownDomains: [DomainModel] {
         guard let scopeID else { return domains }
         return domains.filter { $0.id == scopeID }

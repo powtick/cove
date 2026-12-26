@@ -57,6 +57,7 @@ export function liveState(lang: Lang): Fresh {
     connection: "sample",
     domain: null,
     drawer: null,
+    task: null,
   };
 }
 
@@ -143,5 +144,6 @@ export function freshState(dataset: Dataset, lang: Lang, connection: ConnectionS
     connection,
     domain,
     drawer: null,
+    task: null,
   };
 }

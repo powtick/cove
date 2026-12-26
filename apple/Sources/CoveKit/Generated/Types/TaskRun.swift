@@ -13,12 +13,21 @@ public struct TaskRun: Codable, Hashable, Sendable {
     /// What started the run. Open enum: unknown values must be accepted and kept. Values starting
     /// with `_` are reserved for extensions.
     public var trigger: TaskRun.Trigger
-    /// Where the run is. Open enum: unknown values must be accepted and kept. Values starting with
-    /// `_` are reserved for extensions.
+    /// Where the run is: `queued` until an earlier one has finished, `stopped` when the user
+    /// interrupted it, `skipped` when it never started. Open enum: unknown values must be accepted
+    /// and kept. Values starting with `_` are reserved for extensions.
     public var state: TaskRun.State
-    /// Why it failed or was skipped (`previous_running`, `host_unreachable`, `hub_offline`, …).
+    /// Why it failed, stopped or was skipped: `hub_offline`, `hub_restarted`, `cancelled`,
+    /// `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`,
+    /// `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`,
+    /// `command_failed`, or the name of the error the launch met.
     public var reason: String?
+    /// The session it opened or wrote to.
     public var session: String?
+    /// The first sentence of the agent's answer, a command's last line, or what went wrong.
+    public var summary: String?
+    /// What a terminal command exited with.
+    public var exitCode: Int?
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var startedAt: Timestamp?
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
@@ -32,6 +41,8 @@ public struct TaskRun: Codable, Hashable, Sendable {
         state: TaskRun.State,
         reason: String? = nil,
         session: String? = nil,
+        summary: String? = nil,
+        exitCode: Int? = nil,
         startedAt: Timestamp? = nil,
         finishedAt: Timestamp? = nil
     ) {
@@ -42,6 +53,8 @@ public struct TaskRun: Codable, Hashable, Sendable {
         self.state = state
         self.reason = reason
         self.session = session
+        self.summary = summary
+        self.exitCode = exitCode
         self.startedAt = startedAt
         self.finishedAt = finishedAt
     }
@@ -54,6 +67,8 @@ public struct TaskRun: Codable, Hashable, Sendable {
         case state
         case reason
         case session
+        case summary
+        case exitCode = "exit_code"
         case startedAt = "started_at"
         case finishedAt = "finished_at"
     }
@@ -67,12 +82,18 @@ public struct TaskRun: Codable, Hashable, Sendable {
         self.state = try c.decode(TaskRun.State.self, forKey: .state)
         self.reason = try c.decodeIfPresent(String.self, forKey: .reason)
         self.session = try c.decodeIfPresent(String.self, forKey: .session)
+        self.summary = try c.decodeIfPresent(String.self, forKey: .summary)
+        self.exitCode = try c.decodeIfPresent(Int.self, forKey: .exitCode)
         self.startedAt = try c.decodeIfPresent(Timestamp.self, forKey: .startedAt)
         self.finishedAt = try c.decodeIfPresent(Timestamp.self, forKey: .finishedAt)
         if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
         if self.task.utf16.count < 1 { throw schemaViolation("task must have at least 1 characters", at: c.codingPath + [CodingKeys.task]) }
         if let v = self.session {
             if v.utf16.count < 1 { throw schemaViolation("session must have at least 1 characters", at: c.codingPath + [CodingKeys.session]) }
+        }
+        if let v = self.exitCode {
+            if v < -9007199254740991 { throw schemaViolation("exit_code must be at least -9007199254740991", at: c.codingPath + [CodingKeys.exitCode]) }
+            if v > 9007199254740991 { throw schemaViolation("exit_code must be at most 9007199254740991", at: c.codingPath + [CodingKeys.exitCode]) }
         }
     }
 
@@ -85,6 +106,8 @@ public struct TaskRun: Codable, Hashable, Sendable {
         try c.encode(self.state, forKey: .state)
         try c.encodeIfPresent(self.reason, forKey: .reason)
         try c.encodeIfPresent(self.session, forKey: .session)
+        try c.encodeIfPresent(self.summary, forKey: .summary)
+        try c.encodeIfPresent(self.exitCode, forKey: .exitCode)
         try c.encodeIfPresent(self.startedAt, forKey: .startedAt)
         try c.encodeIfPresent(self.finishedAt, forKey: .finishedAt)
     }
@@ -125,8 +148,9 @@ public struct TaskRun: Codable, Hashable, Sendable {
         public var isKnown: Bool { Self.knownValues.contains(self) }
     }
 
-    /// Where the run is. Open enum: unknown values must be accepted and kept. Values starting with
-    /// `_` are reserved for extensions.
+    /// Where the run is: `queued` until an earlier one has finished, `stopped` when the user
+    /// interrupted it, `skipped` when it never started. Open enum: unknown values must be accepted
+    /// and kept. Values starting with `_` are reserved for extensions.
     public struct State: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
         public var rawValue: String
 
@@ -149,17 +173,21 @@ public struct TaskRun: Codable, Hashable, Sendable {
 
         public var description: String { rawValue }
 
+        /// `queued`
+        public static let queued = State(rawValue: "queued")
         /// `running`
         public static let running = State(rawValue: "running")
         /// `ok`
         public static let ok = State(rawValue: "ok")
         /// `failed`
         public static let failed = State(rawValue: "failed")
+        /// `stopped`
+        public static let stopped = State(rawValue: "stopped")
         /// `skipped`
         public static let skipped = State(rawValue: "skipped")
 
         /// The values this version knows.
-        public static let knownValues: [State] = [.running, .ok, .failed, .skipped]
+        public static let knownValues: [State] = [.queued, .running, .ok, .failed, .stopped, .skipped]
 
         /// Whether this version knows the value.
         public var isKnown: Bool { Self.knownValues.contains(self) }

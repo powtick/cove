@@ -1,9 +1,10 @@
 // Turn the CLI's device and directory into ordinary params before dispatch through the gateway: the session's place
 // for `session/create`, the repository for `repo/branches` and `worktree/create`, the worktree for `worktree/remove`.
-import type { JsonValue } from "@agent-bridge/protocol";
+import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import { CliCreateParamsSchema } from "../../ops/cli-create.js";
+import { type CliTaskAction, CliTaskCreateParamsSchema, CliTaskUpdateParamsSchema } from "../../ops/cli-task.js";
 import { type CliHere, CliRepoBranchesParamsSchema, CliWorktreeCreateParamsSchema, CliWorktreeRemoveParamsSchema } from "../../ops/cli-worktree.js";
-import type { NewWorktree, OpParams, Place } from "../../ops/index.js";
+import type { NewWorktree, OpParams, Place, TaskAction } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { cliLaunchMode } from "../../shared/agent-modes.js";
 import { isAbsolutePathFor, pathComparisonKey, relativePathFor } from "../../shared/path-forms.js";
@@ -11,8 +12,9 @@ import { RepoDiscoverResultSchema } from "../../shared/schemas/node.js";
 import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
 import { getDevice } from "../db/repos/devices.js";
 import { nodeDeviceByRef } from "../db/repos/nodes.js";
-import { workspacesOf, worktreeDevice } from "../db/repos/workspaces.js";
-import type { NodeDeps } from "../handlers/context.js";
+import { resolveSessionRef } from "../db/repos/session-names.js";
+import { findWorktree, workspacesOf, worktreeDevice } from "../db/repos/workspaces.js";
+import { jsonObject, type NodeDeps } from "../handlers/context.js";
 import { forwardToNode } from "../handlers/worktrees.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { resolveProviderRef } from "../services/repo.js";
@@ -168,4 +170,44 @@ export async function cliWorktreeRemoveParams(db: SqlRunner, principal: Principa
   if (!dir.ok) return dir;
   const found = worktreeIn(dir.value, params.worktree);
   return found.ok ? ok({ ...params, worktree: found.value }) : found;
+}
+
+/** What a task does, by the CLI's directory: the place, agent and service a `cove create` there would use. */
+export async function cliTaskParams(deps: NodeDeps & { db: SqlRunner }, principal: Principal, method: "task/create" | "task/update", raw: JsonObject): Promise<Outcome<object>> {
+  const parsed = method === "task/create" ? CliTaskCreateParamsSchema.safeParse(raw) : CliTaskUpdateParamsSchema.safeParse(raw);
+  if (!parsed.success) return refuse("invalid_params");
+  const holder = "changes" in parsed.data ? parsed.data.changes : parsed.data;
+  const action = holder.action === undefined ? ok(undefined) : await cliTaskAction(deps, principal, holder.action);
+  if (!action.ok) return action;
+  const resolved = action.value === undefined ? {} : { action: action.value };
+  return ok("changes" in parsed.data ? { ...parsed.data, changes: { ...parsed.data.changes, ...resolved } } : { ...parsed.data, ...resolved });
+}
+
+async function cliTaskAction(deps: NodeDeps & { db: SqlRunner }, principal: Principal, action: CliTaskAction): Promise<Outcome<TaskAction>> {
+  if (action.kind === "send") {
+    const session = await resolveSessionRef(deps.db, action.session);
+    return session.ok ? ok({ ...action, session: session.value }) : session;
+  }
+  if (!("place" in action)) return ok(action);
+  const { kind, prompt, attachments, form, ...launch } = action;
+  const made = await cliCreateParams(deps, principal, jsonObject({ request_id: "task", ...launch }));
+  if (!made.ok) return made;
+  const { device, agent, place, subdir, service, config } = made.value;
+  const tree = "worktree" in place ? await findWorktree(deps.db, device, place.worktree) : undefined;
+  if ("worktree" in place && !tree) return refuse("not_found");
+  const workspace = tree?.workspace.id ?? ("workspace" in place ? place.workspace : "new_worktree" in place ? place.new_worktree.workspace : "");
+  return ok({
+    kind,
+    device,
+    agent,
+    workspace,
+    ...(tree && { worktree: tree.worktree.id }),
+    new_worktree: "new_worktree" in place,
+    ...(form !== undefined && { form }),
+    ...(subdir !== undefined && { subdir }),
+    ...(service !== undefined && { service }),
+    config: config ?? {},
+    prompt,
+    attachments,
+  });
 }

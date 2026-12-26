@@ -1,12 +1,12 @@
-// Scheduled tasks (docs/architecture/api.md §3.7, M4).
+// Scheduled tasks (docs/architecture/api.md §3.7).
 import { TimestampSchema } from "@agent-bridge/protocol";
 import * as z from "zod";
 
 import { TASK_PREVIEW_MAX } from "../shared/constants.js";
 import { defineOp } from "./define.js";
-import { CoveTaskSchema, Empty, Id, pageParams, RequestId, RuleSchema, TaskActionSchema, TaskRunSchema, TaskTriggersSchema, Timezone, Version, watchedPage } from "./types/index.js";
+import { CoveTaskSchema, Empty, Id, MaxRunning, pageParams, RequestId, RuleSchema, TaskActionSchema, TaskRunSchema, TaskTriggersSchema, Timezone, Version, watchedPage } from "./types/index.js";
 
-const own = { module: "automations", callers: ["client", "cli"], milestone: "M4", provisional: true } as const;
+const own = { module: "automations", callers: ["client", "cli"], milestone: "M4" } as const;
 const TaskResult = z.object({ task: CoveTaskSchema });
 
 export const TASK_OPS = {
@@ -27,27 +27,27 @@ export const TASK_OPS = {
     audit: false,
   }),
   "task/create": defineOp({
-    description: "Makes a task. The target device must be usable and the target session live.",
-    params: z.object({ request_id: RequestId, name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema, paused: z.boolean().optional() }),
+    description: "Makes a task. The target device must be in the domain and the target session open. A task that writes to a session has `max_running` 1.",
+    params: z.object({ request_id: RequestId, name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema, max_running: MaxRunning.optional(), paused: z.boolean().optional() }),
     result: TaskResult,
-    errors: ["invalid_rule", "device_not_usable"],
+    errors: ["invalid_rule", "device_not_usable", "archived", "attachment_unavailable"],
     ...own,
     audit: true,
   }),
   "task/update": defineOp({
-    description: "Changes a task.",
+    description: "Changes a task. Queued runs start with the changed task. A new time for a one-time task that already ran arms it again.",
     params: z.object({
       task: Id,
-      changes: z.object({ name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema }).partial(),
+      changes: z.object({ name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema, max_running: MaxRunning }).partial(),
       version: Version,
     }),
     result: TaskResult,
-    errors: ["invalid_rule", "device_not_usable"],
+    errors: ["invalid_rule", "device_not_usable", "archived", "attachment_unavailable"],
     ...own,
     audit: true,
   }),
   "task/delete": defineOp({
-    description: "Deletes a task with its run records.",
+    description: "Deletes a task with its run records. Sessions it opened stay, a running one goes on.",
     params: z.object({ task: Id }),
     result: Empty,
     ...own,
@@ -62,14 +62,14 @@ export const TASK_OPS = {
     audit: true,
   }),
   "task/pause": defineOp({
-    description: "Pauses a task at once.",
+    description: "Pauses a task at once. Its scheduled runs in the queue wait until it resumes.",
     params: z.object({ task: Id }),
     result: TaskResult,
     ...own,
     audit: true,
   }),
   "task/resume": defineOp({
-    description: "Resumes a paused task. A one-time task that already ran cannot resume.",
+    description: "Resumes a paused task from its next time. A one-time task whose time has passed cannot resume.",
     params: z.object({ task: Id }),
     result: TaskResult,
     errors: ["once_done"],
@@ -77,9 +77,17 @@ export const TASK_OPS = {
     audit: true,
   }),
   "task/run": defineOp({
-    description: "Runs a task now. If the previous run has not finished, this one is recorded as skipped (`previous_running`).",
+    description: "Runs a task now, paused or not. Over `max_running` it is queued.",
     params: z.object({ request_id: RequestId, task: Id }),
     result: z.object({ run: TaskRunSchema }),
+    ...own,
+    audit: true,
+  }),
+  "task/cancel_run": defineOp({
+    description: "Takes a queued run out of the queue: it is recorded as skipped (`cancelled`). A run that started cannot be cancelled (`run_started`): interrupt or close its session.",
+    params: z.object({ run: Id }),
+    result: z.object({ run: TaskRunSchema }),
+    errors: ["run_started"],
     ...own,
     audit: true,
   }),

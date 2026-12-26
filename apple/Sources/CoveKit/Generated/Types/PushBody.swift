@@ -10,6 +10,9 @@ public struct PushBody: Codable, Hashable, Sendable {
     /// The kind of the pending interaction.
     public var interactionKind: InteractionKind?
     public var background: PushBody.Background?
+    /// A scheduled task's run that no session event tells about: a command that ended, or a launch
+    /// that failed. `session` is the run's session, or the task when it has none.
+    public var task: PushBody.Task?
     public var title: String
     public var device: String
     public var preview: String?
@@ -18,6 +21,7 @@ public struct PushBody: Codable, Hashable, Sendable {
         agent: String? = nil,
         interactionKind: InteractionKind? = nil,
         background: PushBody.Background? = nil,
+        task: PushBody.Task? = nil,
         title: String,
         device: String,
         preview: String? = nil
@@ -25,6 +29,7 @@ public struct PushBody: Codable, Hashable, Sendable {
         self.agent = agent
         self.interactionKind = interactionKind
         self.background = background
+        self.task = task
         self.title = title
         self.device = device
         self.preview = preview
@@ -34,6 +39,7 @@ public struct PushBody: Codable, Hashable, Sendable {
         case agent
         case interactionKind = "interaction_kind"
         case background
+        case task
         case title
         case device
         case preview
@@ -44,6 +50,7 @@ public struct PushBody: Codable, Hashable, Sendable {
         self.agent = try c.decodeIfPresent(String.self, forKey: .agent)
         self.interactionKind = try c.decodeIfPresent(InteractionKind.self, forKey: .interactionKind)
         self.background = try c.decodeIfPresent(PushBody.Background.self, forKey: .background)
+        self.task = try c.decodeIfPresent(PushBody.Task.self, forKey: .task)
         self.title = try c.decode(String.self, forKey: .title)
         self.device = try c.decode(String.self, forKey: .device)
         self.preview = try c.decodeIfPresent(String.self, forKey: .preview)
@@ -57,6 +64,7 @@ public struct PushBody: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.agent, forKey: .agent)
         try c.encodeIfPresent(self.interactionKind, forKey: .interactionKind)
         try c.encodeIfPresent(self.background, forKey: .background)
+        try c.encodeIfPresent(self.task, forKey: .task)
         try c.encode(self.title, forKey: .title)
         try c.encode(self.device, forKey: .device)
         try c.encodeIfPresent(self.preview, forKey: .preview)
@@ -99,6 +107,37 @@ public struct PushBody: Codable, Hashable, Sendable {
             try c.encode(self.task, forKey: .task)
             try c.encode(self.kind, forKey: .kind)
             try c.encodeIfPresent(self.rootAgent, forKey: .rootAgent)
+        }
+    }
+
+    /// A scheduled task's run that no session event tells about: a command that ended, or a launch
+    /// that failed. `session` is the run's session, or the task when it has none.
+    public struct Task: Codable, Hashable, Sendable {
+        public var id: String
+        /// Why the run failed, a `TaskRun.reason`.
+        public var reason: String?
+
+        public init(id: String, reason: String? = nil) {
+            self.id = id
+            self.reason = reason
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case id
+            case reason
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try c.decode(String.self, forKey: .id)
+            self.reason = try c.decodeIfPresent(String.self, forKey: .reason)
+            if self.id.utf16.count < 1 { throw schemaViolation("id must have at least 1 characters", at: c.codingPath + [CodingKeys.id]) }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(self.id, forKey: .id)
+            try c.encodeIfPresent(self.reason, forKey: .reason)
         }
     }
 }

@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { type AgentDefinition, defineAgent, type InputFactories, MAX_HISTORY_DEPTH, pasteAndSubmit, pathWithin, refuse, sentAsMessage, sequence, type TranscriptSource } from "@agent-bridge/adapter";
 import echo from "@agent-bridge/adapter-echo";
 import { RESERVED_CURSOR, type TerminalSpec, Timeline } from "@agent-bridge/bridge";
-import { type PendingInput, rawRecordText, type SessionSummary, timestampFromMillis, utf8Encode } from "@agent-bridge/protocol";
+import { type PendingInput, rawRecordText, type SessionPatch, type SessionSummary, timestampFromMillis, utf8Encode } from "@agent-bridge/protocol";
 import { type ScreenSnapshot, screenFromText } from "@agent-bridge/term";
 
 import { echoScript, MemoryStore, World } from "../src/index.js";
@@ -64,6 +64,27 @@ test("the session and its summary keep a terminate request until the session res
   const listed = (await writer.call("sessions/list", {})) as { sessions: SessionSummary[] };
   expect(listed.sessions.map((entry) => entry.id)).toEqual([session]);
   expect(listed.sessions[0]).not.toHaveProperty("close");
+});
+
+test("the session and its summary keep how the last run ended until the session resumes", async () => {
+  const world = new World({ adapters: [echo], config: { lifecycle: { agents: [{ id: "echo", command: true }] } } });
+  const session = await echoScript.start(world);
+  const writer = await world.connect("writer");
+  await writer.subscribe(session);
+  const exit = { code: 3, last_line: "2 tests failed" };
+  await world.bridge.closeSession(session, "exit:3", exit);
+  await world.settle();
+  expect(writer.snapshot(session).session).toMatchObject({ exit, state: { presence: "exited" } });
+  expect(await writer.call("sessions/list", {})).toMatchObject({ sessions: [{ id: session, exit }] });
+  // Nobody may see the session exited without knowing how: both come in one event.
+  const events = await world.store.readEvents(session, writer.snapshot(session).cursor.epoch);
+  const patches = events.map(({ event }) => (event as { readonly patch?: SessionPatch }).patch);
+  expect(patches.filter((patch) => patch?.state?.presence === "exited")).toMatchObject([{ exit }]);
+
+  await writer.call("session/resume", { session, idempotency_key: "resume" });
+  expect(writer.snapshot(session).session).not.toHaveProperty("exit");
+  const listed = (await writer.call("sessions/list", {})) as { sessions: SessionSummary[] };
+  expect(listed.sessions[0]).not.toHaveProperty("exit");
 });
 
 test("resume uses the last successful mode, merges explicit options and never fills an unknown mode from the host", async () => {

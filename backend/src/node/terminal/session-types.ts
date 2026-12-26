@@ -1,10 +1,10 @@
 // Types and small helpers of the node's terminal layer, kept apart from the state machine in sessions.ts.
 
-import type { TerminalDisplay } from "@agent-bridge/protocol";
+import { type SessionExit, type TerminalDisplay, utf8Encode } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 
 import type { Scheduler } from "../../platform/clock.js";
-import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS } from "../../shared/constants.js";
+import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS, TERMINAL_TAIL_LINES } from "../../shared/constants.js";
 import type { Logger } from "../../shared/log.js";
 import { type StartTerminalCommand, TERMINAL_SESSION_LABEL, type TerminalHost, type TerminalRecord } from "../terminal-hosts/host.js";
 import { NodeTerminal } from "./emulator.js";
@@ -18,6 +18,8 @@ export interface StartTerminalParams {
   readonly subdir?: string;
   readonly nativeId?: string;
   readonly setup?: TerminalSetupMeta;
+  /** The program runs one command: it may be over before anyone attaches, and its last lines are kept. */
+  readonly runsCommand?: boolean;
   /** When false (default), a program that already exited before we attached fails `start()`. */
   readonly allowImmediateExit?: boolean;
   readonly program: string;
@@ -77,6 +79,8 @@ export type ExitFacts = { readonly exitCode?: number; readonly signal?: number |
 
 /** An exit as the terminal layer hands it on. */
 export interface TerminalExit extends ExitFacts {
+  /** The program ran one command, so its last line is worth keeping. */
+  readonly command?: boolean;
   /** The last lines the program left on the terminal, wrapped rows joined. Only while the exit is being handled, and only when they are known. */
   readonly tail?: (lines: number) => string[];
 }
@@ -92,6 +96,24 @@ export function exitInfo(info: ExitFacts): ExitFacts {
 /** Why a session closed, in the form the bridge reports (`exit:<code>` / `signal:<name>`). */
 export function exitReason(info: ExitFacts): string {
   return info.signal !== undefined ? `signal:${info.signal}` : info.exitCode !== undefined ? `exit:${info.exitCode}` : "exited";
+}
+
+/** Longest `last_line` of a session's exit. */
+const EXIT_LINE_MAX = 280;
+
+/** How a session's program ended, as the bridge records it on the session; undefined when nothing is known. */
+export function sessionExit(info: TerminalExit): SessionExit | undefined {
+  const lines = info.command ? (info.tail?.(TERMINAL_TAIL_LINES) ?? []) : [];
+  const lastLine = lines
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .at(-1);
+  if (info.exitCode === undefined && info.signal === undefined) return undefined;
+  return {
+    ...(info.exitCode === undefined ? {} : { code: info.exitCode }),
+    ...(info.signal === undefined ? {} : { signal: String(info.signal) }),
+    ...(lastLine === undefined ? {} : { last_line: lastLine.slice(0, EXIT_LINE_MAX) }),
+  };
 }
 
 function sessionLabel(record: TerminalRecord): string | undefined {
@@ -182,21 +204,22 @@ export function recordFor(params: StartTerminalParams, hostRecord: TerminalRecor
     ...(params.subdir === undefined ? {} : { subdir: params.subdir }),
     ...(params.nativeId === undefined ? {} : { native_id: params.nativeId }),
     ...(params.setup === undefined ? {} : { setup: params.setup }),
+    ...(params.runsCommand ? { command: true } : {}),
   };
 }
 
-/** The program was already gone when we first looked: an immediate exit, unless the caller allows one. */
-export function beforeAttachExit(params: StartTerminalParams, hostRecord: TerminalRecord, ended: TerminalExit): StartedTerminal {
-  if (params.allowImmediateExit !== true) throw new Error(`agent exited during startup (${ended.signal === undefined ? `exit code ${ended.exitCode ?? 0}` : `signal ${ended.signal}`})`);
-  return {
-    ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }),
-    cols: hostRecord.cols,
-    rows: hostRecord.rows,
-    alive: false,
-    ...ended,
-    firstScreen: new Uint8Array(),
-    snapshot: emptySnapshot(hostRecord.cols, hostRecord.rows),
-  };
+/** The program was already gone when we first looked: an immediate exit, unless the caller allows one. A command's last lines are its only output. */
+export async function beforeAttachExit(params: StartTerminalParams, hostRecord: TerminalRecord, ended: TerminalExit, onOutput: TerminalSessionCallbacks["onOutput"]): Promise<StartedTerminal> {
+  if (!params.allowImmediateExit && !params.runsCommand) throw new Error(`agent exited during startup (${ended.signal === undefined ? `exit code ${ended.exitCode ?? 0}` : `signal ${ended.signal}`})`);
+  const { cols, rows } = hostRecord;
+  const firstScreen = utf8Encode(params.runsCommand ? (ended.tail?.(TERMINAL_TAIL_LINES) ?? []).join("\r\n") : "");
+  const screen = new NodeTerminal(cols, rows);
+  screen.feed(firstScreen);
+  await screen.settled();
+  const snapshot = screen.snapshot();
+  screen.dispose();
+  if (firstScreen.length > 0) onOutput?.(params.session, firstScreen, snapshot);
+  return { ...(hostRecord.pid === undefined ? {} : { pid: hostRecord.pid }), cols, rows, alive: false, ...ended, firstScreen, snapshot };
 }
 
 export function deadTerminal(record: TerminalSessionRecord, match: TerminalRecord | undefined, left: TerminalExit | undefined): ReattachedTerminal {

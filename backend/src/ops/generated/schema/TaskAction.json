@@ -67,6 +67,10 @@
                   "image",
                   "attachment"
                 ]
+              },
+              "name": {
+                "description": "The file's name; the hub fills it in.",
+                "type": "string"
               }
             },
             "required": [
@@ -115,6 +119,10 @@
                   "image",
                   "attachment"
                 ]
+              },
+              "name": {
+                "description": "The file's name; the hub fills it in.",
+                "type": "string"
               }
             },
             "required": [

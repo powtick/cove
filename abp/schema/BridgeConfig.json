@@ -95,6 +95,10 @@
                 "description": "The product can supply credentials for this agent at launch (`session/create` with `external_auth: true` ignores `auth_required`).",
                 "type": "boolean"
               },
+              "command": {
+                "description": "Takes a `command` launch setting: the session runs that one command and ends with it.",
+                "type": "boolean"
+              },
               "config": {
                 "description": "Launch settings offered.",
                 "type": "array",

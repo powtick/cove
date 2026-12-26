@@ -67,6 +67,16 @@ function formatWorktreeRows(workspace: Record<string, JsonValue>): (readonly str
   return worktrees.map((tree) => [stringifyCell(workspace.id), stringifyCell(workspace.name), stringifyCell(tree.name), stringifyCell(tree.branch ?? ""), stringifyCell(tree.path)]);
 }
 
+function formatTaskRow(item: Record<string, JsonValue>): readonly string[] {
+  const last = isRecord(item.last_run) ? item.last_run : {};
+  const state = item.paused === true ? "paused" : last.state === "running" ? "running" : "on";
+  return [stringifyCell(item.id), stringifyCell(item.name), state, stringifyCell(item.next_at), stringifyCell(last.state), stringifyCell(item.queued)];
+}
+
+function formatRunRow(item: Record<string, JsonValue>): readonly string[] {
+  return [stringifyCell(item.id), stringifyCell(item.planned_at), stringifyCell(item.state), stringifyCell(item.session), stringifyCell(item.reason ?? item.summary ?? "")];
+}
+
 function formatBranchRow(item: Record<string, JsonValue>): readonly string[] {
   return [stringifyCell(item.name), stringifyCell(item.remote ?? ""), stringifyCell(item.worktree ?? "")];
 }
@@ -110,6 +120,8 @@ function formatOpTable(op: string, result: Record<string, JsonValue>): string | 
   if (op === "session/list") return renderTable(["SESSION", "NAME", "STATUS", "AGENT", "DEVICE", "TITLE"], records.map(formatSessionRow));
   if (op === "device/list") return renderTable(["DEVICE", "NAME", "PLATFORM", "STATE", "ROLE"], records.map(formatDeviceRow));
   if (op === "worktree/list") return renderTable(["WORKSPACE", "PROJECT", "WORKTREE", "BRANCH", "PATH"], records.flatMap(formatWorktreeRows));
+  if (op === "task/list") return renderTable(["TASK", "NAME", "STATE", "NEXT", "LAST", "QUEUED"], records.map(formatTaskRow));
+  if (op === "task/runs") return renderTable(["RUN", "PLANNED", "STATE", "SESSION", "DETAIL"], records.map(formatRunRow));
   if (op === "repo/branches") return renderTable(["BRANCH", "REMOTE", "WORKTREE"], records.map(formatBranchRow));
   if (records.length === 0) return "(empty)\n";
   const keys = Object.keys(records[0] ?? {}).slice(0, 6);

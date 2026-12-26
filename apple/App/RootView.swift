@@ -9,6 +9,24 @@ enum AppRoute: Hashable {
     case module(HomeModuleDestination)
     /// Settings → About, opened by “Update App” too.
     case about
+    case automation(ScopedTaskID)
+
+    /// The domain whose page it is.
+    var domainID: String? {
+        switch self {
+        case .session(let id): id.domainID
+        case .automation(let id): id.domainID
+        case .newSession, .join, .module, .about: nil
+        }
+    }
+
+    /// A session and the new session page have the whole screen, without the tab bar.
+    var takesTabBar: Bool {
+        switch self {
+        case .session, .newSession: true
+        case .automation, .join, .module, .about: false
+        }
+    }
 }
 
 /// Top-level adaptive container (`HomeTabs` on iPhone, `NavigationSplitView` on iPad).
@@ -27,13 +45,19 @@ struct RootView: View {
     @State private var connectLink: String?
     @State private var onboardingLink: String?
     @State private var pendingLaunchLink: String?
+    /// What lies over a module in the split view: About, or an automation.
     @State private var splitDetailPath: [AppRoute] = []
     @State private var visibleDetails: Set<ScopedSessionID> = []
 
+    /// The pages of the tab on screen (compact). What a page opens lies over it, in the same tab.
+    private var stack: [AppRoute] {
+        get { tab == .manage ? managePath : path }
+        nonmutating set { if tab == .manage { managePath = newValue } else { path = newValue } }
+    }
+
     /// The page on screen; nil for a tab's own page.
     private var shownRoute: AppRoute? {
-        if sizeClass == .regular { return splitRoute }
-        return tab == .manage ? managePath.last : path.last
+        sizeClass == .regular ? splitRoute : stack.last
     }
 
     private var selectedSessionID: ScopedSessionID? {
@@ -41,8 +65,7 @@ struct RootView: View {
             if case .session(let id) = splitRoute { return id }
             return nil
         }
-        guard tab == .sessions else { return nil }
-        for route in path.reversed() {
+        for route in stack.reversed() {
             if case .session(let id) = route { return id }
         }
         return nil
@@ -54,7 +77,7 @@ struct RootView: View {
             return []
         }
         return Set(
-            path.compactMap { route in
+            (path + managePath).compactMap { route in
                 if case .session(let id) = route { return id }
                 return nil
             }
@@ -99,14 +122,25 @@ struct RootView: View {
         }
         .onChange(of: coordinator.appStore.domains.map(\.id)) { _, joined in
             // A domain left takes its pages with it.
-            let gone = { (id: ScopedSessionID) in !joined.contains(id.domainID) }
-            if path.contains(where: { if case .session(let id) = $0 { gone(id) } else { false } }) { path = [] }
-            if case .session(let id) = splitRoute, gone(id) { splitRoute = nil }
+            let gone = { (id: String?) in id.map { !joined.contains($0) } ?? false }
+            if path.contains(where: { gone($0.domainID) }) { path = [] }
+            managePath.cut { gone($0.domainID) }
+            splitDetailPath.cut { gone($0.domainID) }
+            if gone(splitRoute?.domainID) { splitRoute = nil }
+            if gone(revealSession?.domainID) { revealSession = nil }
             if joined.isEmpty {
                 managePath = []
                 tab = .sessions
             }
-            if let revealed = revealSession, gone(revealed) { revealSession = nil }
+        }
+        .onChange(of: coordinator.appStore.scopeID) { _, only in
+            // The filter hides the automation on screen: its page gives way to the list.
+            guard let only else { return }
+            let hidden = { (route: AppRoute) in
+                if case .automation(let id) = route { id.domainID != only } else { false }
+            }
+            managePath.cut(from: hidden)
+            splitDetailPath.cut(from: hidden)
         }
         .onChange(of: devicesDomains) { previous, current in
             Task {
@@ -174,7 +208,7 @@ struct RootView: View {
                     }
                 }
             } else {
-                HomeTabs(coordinator: coordinator, tab: $tab, showsBar: tab == .manage || path.isEmpty) {
+                HomeTabs(coordinator: coordinator, tab: $tab, showsBar: !stack.contains(where: \.takesTabBar)) {
                     NavigationStack(path: $path) {
                         sessionListScreen
                             .navigationDestination(for: AppRoute.self) { route in
@@ -184,11 +218,20 @@ struct RootView: View {
                 } manage: {
                     NavigationStack(path: $managePath) {
                         ManageView(coordinator: coordinator)
-                            .navigationDestination(for: AppRoute.self) { routeDestinationView($0) }
+                            .navigationDestination(for: AppRoute.self) { route in
+                                routeDestinationView(route)
+                                    .toolbarVisibility(takesTabBar(route) ? .hidden : .automatic, for: .tabBar)
+                            }
                     }
                 }
             }
         }
+    }
+
+    /// Whether the page, or one under it, takes Manage's tab bar away.
+    private func takesTabBar(_ route: AppRoute) -> Bool {
+        let under = managePath.firstIndex(of: route).map { managePath[..<$0] } ?? []
+        return route.takesTabBar || under.contains(where: \.takesTabBar)
     }
 
     private var sessionListScreen: some View {
@@ -235,7 +278,9 @@ struct RootView: View {
                     isSelected: selectedSessionID == scopedID,
                     onOpenSession: { nextID in openRoute(.session(nextID)) },
                     onNewSessionHere: { openNewSession(from: .session(scopedID)) },
-                    onOpenTask: { _ in openRoute(.module(.tasks)) }
+                    onOpenTask: { task in
+                        openRoute(.automation(ScopedTaskID(domainID: scopedID.domainID, taskID: task)))
+                    }
                 )
                 .id(scopedID)
                 .onAppear { visibleDetails.insert(scopedID) }
@@ -267,10 +312,8 @@ struct RootView: View {
                 if sizeClass == .regular {
                     splitRoute = .session(createdID)
                 } else {
-                    if !path.isEmpty {
-                        path.removeLast()
-                    }
-                    path.append(.session(createdID))
+                    stack.removeLast()
+                    stack.append(.session(createdID))
                 }
             }
 
@@ -285,12 +328,22 @@ struct RootView: View {
             case .settings:
                 SettingsView(coordinator: coordinator)
             case .tasks:
-                TasksPlaceholderView(coordinator: coordinator)
+                AutomationsView(coordinator: coordinator) { openRoute(.automation($0)) }
+                    .fadesUnderTabBar(sizeClass != .regular)
             }
 
         case .about:
             AboutSettingsView(coordinator: coordinator)
+        case .automation(let id):
+            automation(id).fadesUnderTabBar(sizeClass != .regular && !takesTabBar(route) && tab == .manage)
         }
+    }
+
+    private func automation(_ id: ScopedTaskID) -> some View {
+        AutomationPage(
+            coordinator: coordinator, id: id,
+            onOpenSession: { session in openRoute(.session(session)) },
+            onOpen: { copy in openRoute(.automation(copy)) })
     }
 
     private func releaseWhenOffStack(_ id: ScopedSessionID) {
@@ -348,16 +401,25 @@ struct RootView: View {
         }
     }
 
-    private func openNotification(_ id: ScopedSessionID) {
+    /// A session opens in the Sessions tab, an automation in Manage over its list.
+    private func openNotification(_ destination: NotificationDestination) {
         connectLink = nil
         coordinator.wantsPairing = false
+        let route: AppRoute =
+            switch destination {
+            case .session(let id): .session(id)
+            case .automation(let id): .automation(id)
+            }
         if sizeClass == .regular {
-            splitRoute = .session(id)
+            openRoute(route)
+        } else if case .automation = route {
+            tab = .manage
+            managePath = [.module(.tasks), route]
         } else {
             tab = .sessions
-            path = [.session(id)]
+            path = [route]
         }
-        revealSession = id
+        if case .session(let id) = route { revealSession = id }
     }
 
     private func openAppUpdate() {
@@ -371,15 +433,24 @@ struct RootView: View {
     }
 
     private func openRoute(_ route: AppRoute) {
-        if sizeClass == .regular {
-            splitDetailPath = []
-            splitRoute = route
+        guard sizeClass == .regular else {
+            stack.append(route)
             return
         }
-        switch route {
-        case .session, .newSession: tab = .sessions
-        case .join, .module, .about: break
+        if case .automation = route {
+            // Its list stays under it.
+            splitRoute = .module(.tasks)
+            splitDetailPath = [route]
+        } else {
+            splitDetailPath = []
+            splitRoute = route
         }
-        if tab == .manage { managePath.append(route) } else { path.append(route) }
+    }
+}
+
+extension [AppRoute] {
+    /// Closes the first page that matches and all that lies over it.
+    fileprivate mutating func cut(from first: (AppRoute) -> Bool) {
+        if let at = firstIndex(where: first) { removeSubrange(at...) }
     }
 }

@@ -6,7 +6,7 @@ import type { Bridge } from "@agent-bridge/bridge";
 import type { JsonValue } from "@agent-bridge/protocol";
 
 import { resolveLaunchProgram } from "../../platform/process.js";
-import { AGENT_SETUP_TAIL_CHARS, AGENT_SETUP_TAIL_LINES, NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS } from "../../shared/constants.js";
+import { AGENT_SETUP_TAIL_CHARS, NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS, TERMINAL_TAIL_LINES } from "../../shared/constants.js";
 import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import type { DeviceAgent } from "../../shared/schemas/device.js";
 import { type AgentSetupParams, AgentSetupParamsSchema } from "../../shared/schemas/node.js";
@@ -276,7 +276,7 @@ export class AgentSetupManager {
     const bridge = this.#getBridge();
     // Read before the session is gone: a stopped setup is no failure, and the terminal is dropped after this.
     const stopped = bridge?.engine.session(session)?.close !== undefined;
-    const output = record.kind === "login" || stopped ? "" : outputTail(exit.tail?.(AGENT_SETUP_TAIL_LINES) ?? []);
+    const output = record.kind === "login" || stopped ? "" : outputTail(exit.tail?.(TERMINAL_TAIL_LINES) ?? []);
     if (bridge) {
       await bridge.closeSession(session, reason).catch(() => undefined);
       await bridge.forgetSession(session).catch(() => undefined);

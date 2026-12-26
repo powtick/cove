@@ -125,7 +125,7 @@ Domain  = {
   addrs: string[], fingerprint,               // fingerprint: SHA-256 of the hub certificate public key SPKI, standard base64 (§2 pairing link)
   settings: {                                 // one key per category, each with its own version (tables.md `domain_settings`)
     backup:     { value: { auto: boolean, path, keep_daily: int, keep_weekly: int }, version: int },
-    connection: { value: { attachment_max_bytes: int }, version: int },
+    connection: { value: { attachment_max_bytes: int }, version: int }, automations?: { value: { paused: boolean }, version: int },
   },
   update: { available?: { version, notes_url? }, round?: UpdateRound, check_error?: { name: "release_check_failed", reason: "unauthorized" | "not_found" | "network" } },
   backup: { running: boolean, last?: { at, ok: boolean, size_bytes?, error?: string } },
@@ -157,8 +157,8 @@ ModelFields = MenuModel + { context_window: int, other?: string }
 ProviderModel = ModelFields + { id, provider, version }
 
 Task    = { id, name, triggers: TaskTrigger[], paused: boolean, paused_reason?: "user" | "once_done" | "restored",
-            action: TaskAction, created_at, updated_at, created_by: Actor, updated_by: Actor,
-            next_at?, last_run?: TaskRun, unseen_failure: boolean, version: int }
+            action: TaskAction, max_running: 1..10, created_at, updated_at, created_by: Actor, updated_by: Actor, next_at?,
+            last_run?: TaskRun, recent_runs: TaskRun[], queued: int, unseen_failure: boolean, version: int }   // last_run: the latest that started. recent_runs: up to 12, newest first, without the queued ones
 TaskTrigger = { kind: "schedule", rule: Rule, timezone }   // a task has one; kinds a client does not know are kept
 Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
         | { kind: "weekly", days: int[], time }        // 0 = Sunday
@@ -167,10 +167,10 @@ Rule    = { kind: "daily" | "weekdays", time }         // time = "HH:MM"
         | { kind: "cron", expr }
 TaskAction = { kind: "create", device, agent, form?: "terminal", workspace, worktree?: worktree_id,
                new_worktree: boolean, subdir?, service?: provider_id, config: Record<string, string>,
-               prompt: string, attachments: { ref, as: "image" | "attachment" }[] }
-           | { kind: "send", session, prompt: string, attachments: { ref, as: "image" | "attachment" }[] }
-TaskRun = { id, task, planned_at, trigger: "schedule" | "manual", state: "running" | "ok" | "failed" | "skipped",
-            reason?: string, session?, started_at?, finished_at? }
+               prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
+           | { kind: "send", session, prompt: string, attachments: { ref, as: "image" | "attachment", name? }[] }
+TaskRun = { id, task, planned_at, trigger: "schedule" | "manual", state: "queued" | "running" | "ok" | "failed" | "stopped" | "skipped",
+            reason?: string, session?, summary?: string, exit_code?: int, started_at?, finished_at? }   // summary: the answer's first sentence, a command's last line, or what went wrong
 ```
 
 - The session's own shape uses ABP's `Session` / `SessionSummary` entirely; Cove's own fields are in `CoveSession`, and after subscribing, the session snapshot's `Session.ext._cove` shows them.
@@ -337,7 +337,7 @@ Per files.md:
 | `domain/get` | `{}` → `{ domain, cursor }` | — | C·CLI | — | M1 | Devices (hub drawer), settings (about) |
 | `domain/rename` | `{ name }` → `{ domain }` (last write wins). A name set before the limit stays until the next rename | `name_too_long` | C·CLI | — | M1 | Devices (hub drawer) |
 | `domain/set_logo` | `{ logo?: ref }` → `{ domain }`: an uploaded image of at most `DOMAIN_LOGO_MAX_BYTES` (512 KB); clients send a square of 256 × 256. Left out, the domain has no logo. A `ref` that is not an image returns `invalid_params` | `attachment_too_large` | C | — | M7 | Devices (hub page, the icon before the name) |
-| `domain/update_settings` | `{ key: "backup" \| "connection", value, version }` → `{ domain }` (replaces the whole category; sent once per control changed in the drawer) | `invalid_settings { field }`, `dir_unwritable` | C·CLI | — | M1 | Devices (hub drawer: backup, connection and messages) |
+| `domain/update_settings` | `{ key: "backup" \| "connection" \| "automations", value, version }` → `{ domain }` (replaces the whole category; sent once per control changed in the drawer) | `invalid_settings { field }`, `dir_unwritable` | C·CLI | — | M1 | Devices (hub drawer: backup, connection and messages), scheduled tasks (pause all) |
 | `backup/run` | `{ request_id }` → `{ domain }` (results pushed with the `domain` subscription) | `backup_in_progress` | C·CLI | — | M1 | Devices ("Backup and recovery key", "Back up now") |
 | `update/start` | `{ request_id, version }` → `{ round: UpdateRound }` | `update_in_progress`, `no_update_available`, `version_changed { available }` | C·CLI | — | M7 | Devices (version row "Update all"); CLI `cove hub upgrade` |
 | `update/retry` | `{ request_id }` → `{ round }`: **restarts the whole round** — a new round targeting all online devices not yet on the target version, skipping the hub if already updated | `update_in_progress`, `no_update_available` | C·CLI | — | M7 | Devices (version row "Retry") |
@@ -368,7 +368,7 @@ Model names are validated with `ModelName` exported from `ops/`, and native conf
 
 Omitting `provider` returns the subscription group, with every page carrying `provider: null` and `name: null`. Clients identify the subscription group by `provider === null` and show the title in the local language. Provider groups return the registered id and name. When choosing a model, pass the raw model name and level. The `service` field of create, resume and service switch is the provider id. Create and resume use `config.model` and `config.effort`, and when a third-party model is omitted the earliest valid registration is taken. Credentials return only the suffix. Registration and native configuration formats are in [Model access](models.md).
 
-### 3.7 Scheduled tasks (`_cove/task/*`, M4)
+### 3.7 Scheduled tasks (`_cove/task/*`)
 
 When the `automations` module is off, all task operations return `module_disabled`. Both the app and the CLI can create and change tasks ([schedules.md](schedules.md#4-operations-and-cli)).
 
@@ -376,19 +376,19 @@ When the `automations` module is off, all task operations return `module_disable
 |---|---|---|---|---|---|
 | `task/list` | `{ after?, limit? }` → `{ items: Task[], next?, cursor }` | — | C·CLI | Paginated | Scheduled tasks (list, sidebar rows, red dot) |
 | `task/get` | `{ task }` → `{ task, next_runs: timestamp[] }` (the next 3 computed by the hub) | — | C·CLI | — | Scheduled tasks (task page) |
-| `task/create` | `{ request_id, name, triggers, action, paused?: boolean }` → `{ task }` | `invalid_rule { reason }`, `device_not_usable` | C·CLI | — | Scheduled tasks (create) |
-| `task/update` | `{ task, changes: Partial<{ name, triggers, action }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable` | C·CLI | — | Scheduled tasks (edit) |
+| `task/create` | `{ request_id, name, triggers, action, max_running?, paused?: boolean }` → `{ task }` (`max_running` defaults to 1, and stays 1 for a task that writes to a session) | `invalid_rule { reason }`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (create) |
+| `task/update` | `{ task, changes: Partial<{ name, triggers, action, max_running }>, version }` → `{ task }` | `invalid_rule`, `device_not_usable`, `archived`, `attachment_unavailable` | C·CLI | — | Scheduled tasks (edit) |
 | `task/delete` | `{ task }` → `{}` (deletes run records too) | — | C·CLI | — | Scheduled tasks |
 | `task/duplicate` | `{ request_id, task }` → `{ task }` (a paused copy) | — | C | — | Scheduled tasks |
 | `task/pause` | `{ task }` → `{ task }` (stops immediately) | — | C·CLI | — | Scheduled tasks |
-| `task/resume` | `{ task }` → `{ task }` (a one-time task that has already run cannot be resumed) | `once_done` | C·CLI | — | Scheduled tasks |
-| `task/run` | `{ request_id, task }` → `{ run }` (the previous one not finished: this one records `skipped`, reason `previous_running`) | — | C·CLI | — | Scheduled tasks (run now) |
+| `task/resume` | `{ task }` → `{ task }` (a one-time task whose time has passed cannot be resumed) | `once_done` | C·CLI | — | Scheduled tasks |
+| `task/run` | `{ request_id, task }` → `{ run }` (over `max_running` it is `queued`) | — | C·CLI | — | Scheduled tasks (run now) |
+| `task/cancel_run` | `{ run }` → `{ run }` (takes a queued run out of the queue: `skipped`, reason `cancelled`) | `run_started` | C·CLI | — | Scheduled tasks (queued runs) |
 | `task/runs` | `{ task, after?, limit? }` → `{ items: TaskRun[], next?, cursor }` (newest first) | — | C·CLI | Paginated | Scheduled tasks (run records) |
 | `task/preview` | `{ rule, timezone, count?: 1..10 }` → `{ next: timestamp[] }` (default 3; clients do not compute it themselves) | `invalid_rule { reason }` | C | — | Scheduled tasks (create, edit) |
 | `task/mark_seen` | `{ task }` → `{ task }` (clears the "unseen failure" red dot) | — | C | — | Scheduled tasks (opening the task page) |
 
-- Run failure reason names: `previous_running` (skipped), `host_unreachable` (target device offline), `hub_offline` (missed while the hub was down), `launch_failed`, `agent_unavailable`, `service_removed`, `session_error`, `target_archived`.
-- Rule text ("every Saturday 18:00") is translated by clients per a shared use case; the hub only computes times.
+- Run reasons are in `TASK_RUN_REASONS` (`ops/types/task.ts`); a launch can also fail with the name of an error. What each means is in [schedules.md](schedules.md#3-runs). Rule text ("every Saturday 18:00") is worded by clients per a shared use case; the hub only computes times.
 
 ### 3.8 Notifications and presence (M2; notification switches M1)
 
@@ -470,9 +470,9 @@ When the `automations` module is off, all task operations return `module_disable
   - `posted Posted`: first delivery or a silent replacement. With `previous_id`, the old id is removed and the local record updated, with `sound` false.
   - Every `hello.constants.notify_heartbeat_ms` writes the SSE comment `: ping`. The main process resets the read timeout on any byte, and reconnects after two consecutive intervals without bytes. `presence_report_interval_ms` and `push_escalate_ms` are the continuous-activity report interval and the away threshold respectively.
   - `withdrawn { ids }`: answered, seen, or handled elsewhere.
-  - `Posted = { id, kind: "pending" \| "done" \| "error", session, title, device, agent?, interaction_kind?, background?, preview?, request?, interaction?, occurrence?, previous_id?, sound }`: `title` is the session title, `device` the device name, `agent` the session's agent id, and for pending ones `interaction_kind` takes ABP's card type. `preview` is the question text, the dialog or form title or description, the plan title, the reply's first sentence or the error summary (at most 140 characters). `interaction` + `occurrence` locate the card. For ordinary notifications, `request` is the card or turn id. The domain is determined by this stream itself, and copy is localized by `kind`.
+  - `Posted = { id, kind: "pending" \| "done" \| "error", session, title, device, agent?, interaction_kind?, background?, task?, preview?, request?, interaction?, occurrence?, previous_id?, sound }`: `title` is the session title, `device` the device name, `agent` the session's agent id, and for pending ones `interaction_kind` takes ABP's card type. `preview` is the question text, the dialog or form title or description, the plan title, the reply's first sentence or the error summary (at most 140 characters). `interaction` + `occurrence` locate the card. For ordinary notifications, `request` is the card or turn id. The domain is determined by this stream itself, and copy is localized by `kind`.
   - Dialog confirmations and forms both send `kind: "pending"`. The desktop `Posted` and the phone's encrypted body `PushBody` both use `interaction_kind` to indicate the request type, with dialog confirmations as `dialog` and forms as `form`. `preview` first takes the request title `title`, then the description `prompt`, and is omitted when both are empty. Tapping in handles it in the session, see [Push](push.md#triggers-and-filtering).
-  - The desktop `Posted` and the decrypted phone `PushBody` may carry `background: { task, kind, root_agent? }`. `task` is the actual item id, and `kind` follows ABP's background kind. A subagent's pending card carries its id and `kind: "subagent"`, and is still answered with the original card. Nested items use `root_agent` to locate the outermost agent. A failed turn or a confirmed failure to deliver a user input sends `error` with the failure reason when available. Tool exits and background failures are silent. See [Push](push.md#triggers-and-filtering).
+  - The desktop `Posted` and the decrypted phone `PushBody` may carry `background: { task, kind, root_agent? }`. `task` is the actual item id, and `kind` follows ABP's background kind. A subagent's pending card carries its id and `kind: "subagent"`, and is still answered with the original card. Nested items use `root_agent` to locate the outermost agent. A failed turn or a confirmed failure to deliver a user input sends `error` with the failure reason when available. Tool exits and background failures are silent. `task: { id, reason? }` marks a scheduled task's own notification. See [Push](push.md#triggers-and-filtering).
 - Events inside a session all go through ABP (`session/event`, `session/status`, `session/item_stream`, `terminal/*`), and catching up follows ABP's `session/subscribe { after }`. After declaring `session.status@1`, the subscription snapshot's `status.awaiting_prompt` and the same-named field in `session/status` being `true` means the Bridge is still waiting for the first prompt box; `null` in increments clears it.
 
 ## 5. HTTP entry points

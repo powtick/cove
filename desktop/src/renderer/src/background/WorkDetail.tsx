@@ -138,7 +138,6 @@ function Monitor({ item, work }: { item: Entry; work: Work }) {
 function Schedule({ item }: { item: Entry }) {
   const t = useT();
   const zone = useStore((s) => s.snap.time_zone);
-  const lang = useStore((s) => s.lang);
   const rule = describeCron(item.cron, zone, t);
   return (
     <>
@@ -149,7 +148,7 @@ function Schedule({ item }: { item: Entry }) {
       </div>
       <div className="flex flex-wrap gap-1">
         <span className="text-text3">{t("background.nextRun")}</span>
-        <time className="tabular-nums">{item.next_fire_at ? runTime(item.next_fire_at, zone, lang) : "—"}</time>
+        <time className="tabular-nums">{item.next_fire_at ? runTime(item.next_fire_at, zone, t) : "—"}</time>
       </div>
     </>
   );

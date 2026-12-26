@@ -195,6 +195,11 @@ public struct TopicWatchTracker: Sendable {
         return .completed(drained: drained, finalCursor: finalCursor)
     }
 
+    /// Forgets the topics the hub no longer has, without asking it.
+    public mutating func retain(where has: (CoveTopic) -> Bool) {
+        watches = watches.filter { has($0.key.topic) }
+    }
+
     /// Drops buffered deltas from a closed connection while preserving `needsReset` for reconnect.
     public mutating func clearResetBuffers() {
         for key in watches.keys {

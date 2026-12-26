@@ -59,11 +59,11 @@ Replicate ABP's development SQLite structure (`abp/tools/dev/src/store/schema.ts
 
 | Column | Type | Constraint |
 |---|---|---|
-| `key` | `text` | PK; check `key in ('name', 'backup', 'connection', 'recovery')` |
+| `key` | `text` | PK; check `key in ('name', 'backup', 'connection', 'recovery', 'automations')` |
 | `value` | `jsonb` | not null; shape defined by `ops/` zod (per key) |
 | `version` | `int` | not null |
 
-- `name` = `{ name }`; `backup` = `{ auto, path, keep_daily, keep_weekly }`; `connection` = `{ attachment_max_bytes }` (the value in the hub configuration is only the initial value at domain creation); `recovery` = `{ method: "random" | "passphrase" }` (written only by `cove hub`).
+- `name` = `{ name }`; `backup` = `{ auto, path, keep_daily, keep_weekly }`; `connection` = `{ attachment_max_bytes }` (the value in the hub configuration is only the initial value at domain creation); `automations` = `{ paused }` (every scheduled task paused as a whole); `recovery` = `{ method: "random" | "passphrase" }` (written only by `cove hub`).
 - One row per category, each with its own `version`, so `domain/update_settings` carries a version per category (api.md §3.5). Adding a category extends the key constraint in a new migration, `not valid` first then `validate`. Who changed it is in `audit_log`.
 - Runtime state (backup results, update progress) is not kept here, but in `backups`, `updates` / `update_targets`.
 
@@ -273,7 +273,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 
 - partial unique `(ref, session_id) where session_id is not null`; indexes `(session_id)`, `(ref)`.
 - A client with a credential can download it; the node only gets attachments used by local sessions or carried by an in-flight launch.
-- M4 adds `task_id` (§3.4).
+- Scheduled tasks add `task_id` (§3.4).
 - Cleanup: only when an `uploads` entry expired and neither `file_uses` nor a retained `domain_profiles.avatar_ref` references this `ref` is the `files` row and the file deleted.
 
 #### `device_agents`: agents on a device (node probe results)
@@ -341,7 +341,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 - Kinds (names written in `hub/jobs/kinds.ts`):
   - M1: `backup_daily`, `cleanup_uploads`, `cleanup_requests`, `cleanup_tokens`, `cleanup_audit`, `backfill_<n>`;
   - M2: `push_send`, `push_withdraw`, `push_escalate`, `cleanup_notifications`;
-  - M4: `task_due`, `cleanup_task_runs`;
+  - scheduled tasks: `task_due` (one row per task that has a next time, `dedupe_key` = the task id, replaced with a new row whenever that time changes), `cleanup_task_runs`;
   - M7: `update_round`.
 - M1's kinds are resident: one row each (`dedupe_key` an empty string), not deleted when done but `run_at` changed to schedule the next. The four cleanups are written at the hub's first startup and run once immediately; `backup_daily` is written only after the domain is created, first running at the next local 3 a.m. A cleanup batch that deletes a full `CLEANUP_BATCH` rows runs again immediately, otherwise after `CLEANUP_INTERVAL_MS` (1 hour); `cleanup_uploads` skips this round when a backup is running.
 - After a failure it backs off per the rule the kind declares (`JOB_RETRY_FIRST_MS` = starts at 1 minute and doubles, up to `JOB_RETRY_MAX_MS` = 1 hour); resident kinds never give up, and `last_error` stays until the next success; ones with an attempt limit or past `deadline_at` are recorded as `failed` and deleted after `FAILED_JOB_KEEP_MS` (7 days). The hub takes only kinds it recognizes; other kinds written by a newer hub are left alone.
@@ -379,7 +379,7 @@ Desktop presence is registered by in-process notification connections. They are 
 
 Letters and agents' operation records are defined separately in M3 per agent-comms.md; "what other agents did" on a session is first read from `audit_log` (`actor.kind = agent` and `session_id` = this session), without a new table.
 
-### 3.4 M4 (`0004_tasks.sql`)
+### 3.4 Scheduled tasks (`0005_tasks.sql`)
 
 #### `tasks`: scheduled tasks
 
@@ -388,41 +388,40 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `id` | `text` | PK |
 | `name` | `text` | not null |
 | `triggers` | `jsonb` | not null (`TaskTrigger[]`) |
-| `action_kind` | `text` | not null; check `in ('create', 'send')` |
 | `action` | `jsonb` | not null (`TaskAction`; the model stores the real model id, not the level) |
-| `target_device_id` | `text` | FK → `devices(id)` on delete restrict; required for `create` |
-| `target_session_id` | `text` | FK → `sessions(id)` on delete restrict; required for `send` |
-| `paused` | `boolean` | not null |
-| `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`; check `paused = (paused_reason is not null)` |
-| `next_at` | `timestamptz` | Nullable (for display; due handling is managed by `jobs`' `task_due`) |
-| `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it) |
+| `max_running` | `int` | not null; check 1 to 10. 1 queues every run behind the previous one |
+| `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`. A task is paused when it has one |
+| `next_at` | `timestamptz` | Nullable. The `task_due` job with another time is not this task's any more |
+| `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it, with no success after that failure) |
 | `created_by`, `updated_by` | `jsonb` | not null (`Actor`) |
-| `version` | `int` | not null |
-
-- Indexes: `(target_device_id)`, `(target_session_id)`.
-- check: `(action_kind = 'create') = (target_device_id is not null)`; `(action_kind = 'send') = (target_session_id is not null)`.
+| `version` | `int` | not null; moves on edits, not when the schedule goes on |
 
 #### `task_runs`: run records
 
 | Column | Type | Constraint |
 |---|---|---|
-| `id` | `text` | PK |
+| `id` | `text` | PK. Also the request id and the message id of what the run sends |
 | `task_id` | `text` | not null; FK → `tasks(id)` on delete cascade |
 | `planned_at` | `timestamptz` | not null |
 | `trigger` | `text` | not null; check `in ('schedule', 'manual')` |
-| `state` | `text` | not null; check `in ('running', 'ok', 'failed', 'skipped')` |
-| `reason` | `text` | Nullable (reason names in api.md §3.7) |
+| `state` | `text` | not null; check `in ('queued', 'running', 'ok', 'failed', 'stopped', 'skipped')` |
+| `reason` | `text` | Nullable (`TASK_RUN_REASONS`, or the name of the error a launch met) |
 | `session_id` | `text` | FK → `sessions(id)` on delete set null |
-| `trigger_input_id` | `text` | Nullable (the `input_id` of the input sent this time; this turn's completion event is claimed by it, not by any turn of the session) |
+| `turn_id` | `text` | Nullable. The turn whose end is this run's, once known |
+| `summary` | `text` | Nullable |
+| `exit_code` | `int` | Nullable (terminal commands) |
 | `started_at`, `finished_at` | `timestamptz` | Nullable |
 
-- partial unique `(task_id, planned_at) where trigger = 'schedule'` (one due time does not run twice); partial unique `(task_id) where state = 'running'` (manual and scheduled compete for this slot in the same transaction); indexes `(task_id, id desc)`, `(session_id)`.
-- Each task keeps only the most recent `TASK_RUNS_KEPT` = 500, cleaned by `jobs`.
+- partial unique `(task_id, planned_at) where trigger = 'schedule'` (one due time does not run twice); indexes `(task_id, created_at desc, id desc)`, `(task_id, created_at, id)` over queued and running ones, `(session_id)`.
+- Whoever adds, starts or ends a run holds the lock of its task, so the number running never passes `max_running`.
+- The session of a run is found by `sessions.request_id`, also when the launch's answer was lost.
+- Each task keeps only the most recent `TASK_RUNS_KEPT` = 500 finished runs, cleaned by `cleanup_task_runs`.
 
-#### Columns added to other tables
+#### Changes to other tables
 
-- `file_uses` adds `task_id text` FK → `tasks(id)` on delete cascade; partial unique `(ref, task_id) where task_id is not null`; index `(task_id)`; check `num_nonnulls(session_id, task_id) = 1 or id = 'domain_logo'` (`not valid` first then `validate`).
-- `sessions` adds `origin_task_id text` FK → `tasks(id)` on delete set null and `origin_run_id text` FK → `task_runs(id)` on delete set null, each indexed.
+- `file_uses` adds `task_id text` FK → `tasks(id)` on delete cascade; partial unique `(ref, task_id) where task_id is not null`; index `(task_id)`; check `num_nonnulls(session_id, task_id) = 1 or id = 'domain_logo'`. An attachment a task no longer uses expires like an upload that was never sent, unless a session uses it.
+- `notifications` adds `task_id text` FK → `tasks(id)` on delete cascade and `reason text`, and `session_id` becomes nullable: a run that never got a session is still told about. check `num_nonnulls(session_id, task_id) >= 1`. `notification_receipts.session_id` becomes nullable too.
+- `domain_settings` accepts the key `automations`, and an existing domain gets its row.
 
 ### 3.5 M6 providers and models (`0002_core.sql`)
 
@@ -493,8 +492,8 @@ When one transaction locks several tables, **follow the order below**, and withi
 
 ```
 domain_settings → devices → nodes → clients → credentials → one_time_tokens
-→ providers → provider_models → sessions → session_switches → files → domain_profiles → uploads → file_uses
-→ tasks → task_runs → updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
+→ providers → provider_models → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
+→ updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
 → device_agents → device_workspaces → requests → jobs → audit_log
 ```
 
@@ -511,7 +510,8 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | Session creation, second step | `sessions` (insert) → `uploads` (clear the expiry of used uploads) → `file_uses` → `requests` (change to `done`) → `audit_log` |
 | Message triggering a service switch | `sessions` (clear the pending value, update the choice on success) → `session_switches` (insert the receipt). Process exit and resume wait outside the transaction |
 | Session end archiving | `sessions` (write `archived_at`) → `notifications` (withdraw) → `audit_log` |
-| Task due | `tasks` (`for update`, check not paused and `version`) → `task_runs` (insert `running`) → `jobs` (delete this one, insert the next) |
+| Task due | `domain_settings` (read) → `tasks` (`for update`, check that the job's time is still `next_at`) → `task_runs` (insert `running`, `queued` or `skipped`) → `tasks` (next time) → `jobs` (delete this one, insert the next) |
+| Task run starts or ends | `tasks` (`for update`) → `task_runs`. The launch itself happens outside the transaction |
 | Remove a node being updated | After device and session wrap-up, the removal transaction locks `updates`, then marks the corresponding `update_targets` failed; when the whole round ends it deletes the corresponding `jobs` |
 | All-updates start | `updates` (insert) → `update_targets` (insert) → `jobs` (`update_round`) → `audit_log` |
 | After restore | `devices` (`for update`) → `nodes` (read) → `clients` → `credentials` → `tasks` → `jobs` (delete task due times) → `audit_log`; device wrap-up |
@@ -533,6 +533,7 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0002_core.sql` | `domain_settings`, `domain_profiles`, `devices`, `nodes`, `clients`, `credentials`, `one_time_tokens`, `providers`, `provider_models`, `sessions`, `session_switches`, `requests`, `audit_log`, `files`, `uploads`, `file_uses`, `device_agents`, `device_workspaces`, `backups`, `jobs`, enabling `pg_trgm` |
 | `0003_updates.sql` | `updates`, `update_targets`. On hub restart, confirm the first step by target version; on node reconnect, continue the round by the reported version and the persisted target. |
 | `0004_push.sql` | `push_registrations`, `notifications`, `notification_deliveries`, `notification_receipts` |
+| `0005_tasks.sql` | `tasks`, `task_runs`, and the changes in §3.4. Not released yet: tables of features that ship with it are added to this file |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade).
 - `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

@@ -84,6 +84,25 @@ struct AppCoordinatorTests {
         #expect(await !server.watchedTopics.contains("tasks"))
         #expect(coordinator.appStore.hasModule(.push))
         #expect(!coordinator.appStore.hasModule(.automations))
+        let domain = try #require(coordinator.appStore.domains.first)
+
+        /// The connection that follows the hub's restart, once its topics are settled.
+        func reconnected(with modules: [HubModule]) async throws -> Set<String> {
+            await server.restart(with: modules)
+            await coordinator.retryDomain(id: domain.id)
+            let last = modules.contains(.automations) ? "tasks" : "sessions"
+            while !(await server.watchedTopics.contains(last)) {
+                try Task.checkCancellation()
+                await Task.yield()
+            }
+            return Set(await server.watchedTopics)
+        }
+        // Switched on later, it is read and subscribed to without the app starting again.
+        #expect(try await reconnected(with: [.push, .automations]).contains("tasks"))
+        #expect(!domain.tasks.isEmpty)
+        // Switched off, its topic does not take the other subscriptions down with it.
+        #expect(try await !reconnected(with: [.push]).contains("tasks"))
+        #expect(try await reconnected(with: [.push, .automations]).contains("tasks"))
     }
 
     @Test(.timeLimit(.minutes(1)))

@@ -20,7 +20,7 @@ function fromOf(item: Item, message: Body<"user_message">, ctx: TimelineContext,
   const at = item.created_at;
   const cove = item.ext?._cove;
   const actor = CoveActorSchema.safeParse(typeof cove === "object" && cove !== null && !Array.isArray(cove) ? cove.from : undefined);
-  if (actor.success && actor.data.kind === "task") return { kind: "task", task: actor.data.task, at };
+  if (actor.success && actor.data.kind === "task") return { kind: "task", task: scoped(ctx.hubId, actor.data.task), at };
   if (actor.success && actor.data.kind === "agent") return { kind: "letter", session: scoped(ctx.hubId, actor.data.session), at };
   if (message.origin === "agent" && message.from?.session) return { kind: "letter", session: scoped(ctx.hubId, message.from.session), at };
   if (actor.success && actor.data.kind === "device") return { kind: "you", device: ctx.deviceName(actor.data.device), deviceId: scoped(ctx.hubId, actor.data.device), at };

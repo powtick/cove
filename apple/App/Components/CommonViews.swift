@@ -215,10 +215,12 @@ private struct AttachmentChipItemView: View {
                         .font(CoveTheme.Typography.footnoteMedium)
                         .foregroundStyle(CoveTheme.Colors.text)
                         .lineLimit(1)
-                    Text(subtitleText)
-                        .font(CoveTheme.Typography.footnote)
-                        .foregroundStyle(isErrorState ? CoveTheme.Colors.err : CoveTheme.Colors.text3)
-                        .lineLimit(1)
+                    if let subtitleText {
+                        Text(subtitleText)
+                            .font(CoveTheme.Typography.footnote)
+                            .foregroundStyle(isErrorState ? CoveTheme.Colors.err : CoveTheme.Colors.text3)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: CoveTheme.Space.tight)
             }
@@ -234,7 +236,11 @@ private struct AttachmentChipItemView: View {
                     )
             }
             .onTapGesture {
-                if case .failed = item.state { onRetry() } else if item.isImage { showsImage = true }
+                if case .failed = item.state {
+                    onRetry()
+                } else if item.isImage, !item.data.isEmpty {
+                    showsImage = true
+                }
             }
             .sheet(isPresented: $showsImage) {
                 if let image = UIImage(data: item.data) {
@@ -278,12 +284,13 @@ private struct AttachmentChipItemView: View {
         }
     }
 
-    private var subtitleText: String {
+    private var subtitleText: String? {
         switch item.state {
         case .uploading(let progress):
             return "\(Int((progress * 100).rounded()))%"
         case .uploaded:
-            return TimeFormatter.fileSize(bytes: item.sizeBytes)
+            // The size of an automation's file is not kept with it.
+            return item.sizeBytes > 0 ? TimeFormatter.fileSize(bytes: item.sizeBytes) : nil
         case .failed:
             return String(localized: "Retry")
         case .tooLarge:

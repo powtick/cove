@@ -14,6 +14,7 @@ const facts = (over: Partial<DomainFacts> = {}): DomainFacts => ({
   name: settings.name.name,
   backup: { value: settings.backup, version: 1 },
   connection: { value: settings.connection, version: 2 },
+  automations: { value: settings.automations, version: 1 },
   recovery_method: "random",
   backup_running: false,
   ...over,

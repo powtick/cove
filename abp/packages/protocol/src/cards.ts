@@ -71,6 +71,7 @@ export const LifecycleParamsSchema = z
           .boolean()
           .optional()
           .describe("The product can supply credentials for this agent at launch: `session/create` with `external_auth: true` proceeds even when `unavailable.reasons` only names `auth_required`."),
+        command: z.boolean().optional().describe("Takes a `command` launch setting: the session runs that one command and ends with it."),
       }),
     ),
   })

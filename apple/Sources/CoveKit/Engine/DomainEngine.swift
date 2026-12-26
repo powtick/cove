@@ -239,7 +239,11 @@ public struct DomainEngine: Sendable {
     }
 
     /// Re-subscribes all currently tracked topics after a reconnect using stored cursors.
+    /// Topics of a module the hub has off by now are let go: one of them would have the whole request refused.
     public mutating func resubscribeTrackedTopics() -> [DomainEngineOutput] {
+        if let modules = helloResult?.modules {
+            watchTracker.retain { $0.module.map(modules.contains) ?? true }
+        }
         let params = watchTracker.resubscribeParams()
         guard !params.subscriptions.isEmpty else { return [] }
         return sendWatchParams(params)

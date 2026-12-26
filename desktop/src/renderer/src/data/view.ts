@@ -64,7 +64,7 @@ export function sessionOf(hubId: string, session: CoveSession, workspaces: reado
     opened_at: session.opened_at,
     ...(session.seen_at ? { seen_at: session.seen_at } : {}),
     ...(session.archived_at ? { closed_at: session.archived_at } : {}),
-    ...(session.origin ? { task: session.origin.task } : {}),
+    ...(session.origin ? { task: scoped(hubId, session.origin.task) } : {}),
     ...(session.branch_gone ? { branch_gone: true } : {}),
   };
 }

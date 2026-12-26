@@ -31,6 +31,10 @@
     { "path": "backend/src/hub/files/range.ts", "why": "the byte range a download asks for" },
     { "path": "backend/src/hub/sessions/launches.ts", "why": "launches in flight, on a clock passed in" },
     { "path": "backend/src/hub/jobs/kinds.ts", "why": "job kind names for the jobs table" },
+    { "path": "backend/src/hub/schedules/rule.ts", "why": "when a time rule runs next, in its zone" },
+    { "path": "backend/src/hub/schedules/admission.ts", "why": "which runs may start, and since when the hub is awake, on a clock passed in" },
+    { "path": "backend/src/hub/schedules/outcome.ts", "why": "how a scheduled task's run ended" },
+    { "path": "backend/src/hub/sessions/reply.ts", "why": "an answer as one line, and which event brings it" },
     { "path": "backend/src/hub/updates/round.ts", "why": "pure all-device update round planning, hub rollback reconciliation, and progress summary" },
     { "path": "backend/src/node/terminal-hosts/host.ts", "why": "the terminal host interface's values and fixed error names" },
     { "path": "backend/src/node/terminal-hosts/herdr-core/framing.ts", "why": "herdr-core frame encoding and decoding" },
@@ -55,6 +59,7 @@
     { "path": "backend/src/cli/parse-sessions.ts", "why": "CLI session subcommand parsers with injected request id generator" },
     { "path": "backend/src/cli/parse.ts", "why": "CLI argument parser dispatcher with injected request id generator" },
     { "path": "backend/src/cli/parse-worktrees.ts", "why": "CLI repository and worktree subcommand parsers with injected request id generator and directory" },
+    { "path": "backend/src/cli/parse-tasks.ts", "why": "scheduled-task subcommands of the CLI parser" },
     { "path": "backend/src/cli/validate.ts", "why": "validates parsed calls against the ops table and CLI ABP whitelist" },
     { "path": "backend/src/cli/wait.ts", "why": "wait state machine over the session list, with time and calls injected" }
   ],

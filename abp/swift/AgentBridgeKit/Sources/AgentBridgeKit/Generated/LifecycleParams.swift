@@ -39,6 +39,8 @@ public struct LifecycleParams: Codable, Hashable, Sendable {
         /// `external_auth: true` proceeds even when `unavailable.reasons` only names
         /// `auth_required`.
         public var externalAuth: Bool?
+        /// Takes a `command` launch setting: the session runs that one command and ends with it.
+        public var command: Bool?
 
         public init(
             id: String,
@@ -47,7 +49,8 @@ public struct LifecycleParams: Codable, Hashable, Sendable {
             version: String? = nil,
             support: SupportLevel? = nil,
             unavailable: LifecycleParams.Agent.Unavailable? = nil,
-            externalAuth: Bool? = nil
+            externalAuth: Bool? = nil,
+            command: Bool? = nil
         ) {
             self.id = id
             self.name = name
@@ -56,6 +59,7 @@ public struct LifecycleParams: Codable, Hashable, Sendable {
             self.support = support
             self.unavailable = unavailable
             self.externalAuth = externalAuth
+            self.command = command
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -66,6 +70,7 @@ public struct LifecycleParams: Codable, Hashable, Sendable {
             case support
             case unavailable
             case externalAuth = "external_auth"
+            case command
         }
 
         public init(from decoder: any Decoder) throws {
@@ -77,6 +82,7 @@ public struct LifecycleParams: Codable, Hashable, Sendable {
             self.support = try c.decodeIfPresent(SupportLevel.self, forKey: .support)
             self.unavailable = try c.decodeIfPresent(LifecycleParams.Agent.Unavailable.self, forKey: .unavailable)
             self.externalAuth = try c.decodeIfPresent(Bool.self, forKey: .externalAuth)
+            self.command = try c.decodeIfPresent(Bool.self, forKey: .command)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -88,6 +94,7 @@ public struct LifecycleParams: Codable, Hashable, Sendable {
             try c.encodeIfPresent(self.support, forKey: .support)
             try c.encodeIfPresent(self.unavailable, forKey: .unavailable)
             try c.encodeIfPresent(self.externalAuth, forKey: .externalAuth)
+            try c.encodeIfPresent(self.command, forKey: .command)
         }
 
         /// Why a session cannot be created now.

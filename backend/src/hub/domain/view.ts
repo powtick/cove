@@ -2,6 +2,7 @@
 // latest backup and the update state. Pure; `domain/get`, the writes that return the domain and the `domain` topic
 // build it here.
 import type { Domain } from "../../ops/index.js";
+import type { AutomationsSettings } from "./settings.js";
 
 /** A `domain_settings` row whose `value` has been checked against its schema. */
 export interface SettingRow<T> {
@@ -28,6 +29,7 @@ export interface DomainFacts {
   readonly logo?: string | undefined;
   readonly backup: SettingRow<Domain["settings"]["backup"]["value"]>;
   readonly connection: SettingRow<Domain["settings"]["connection"]["value"]>;
+  readonly automations: SettingRow<AutomationsSettings>;
   readonly recovery_method: Domain["recovery_method"];
   /** Whether a backup runs now. */
   readonly backup_running: boolean;
@@ -52,7 +54,11 @@ export function domainView(facts: DomainFacts): Domain {
     install: facts.install,
     addrs: [...facts.addrs],
     fingerprint: facts.fingerprint,
-    settings: { backup: { value: { ...facts.backup.value }, version: facts.backup.version }, connection: { value: { ...facts.connection.value }, version: facts.connection.version } },
+    settings: {
+      backup: { value: { ...facts.backup.value }, version: facts.backup.version },
+      connection: { value: { ...facts.connection.value }, version: facts.connection.version },
+      automations: { value: { ...facts.automations.value }, version: facts.automations.version },
+    },
     update: facts.update ?? {},
     backup,
     recovery_method: facts.recovery_method,

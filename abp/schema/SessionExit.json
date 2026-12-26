@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "SessionExit.json",
+  "type": "object",
+  "properties": {
+    "code": {
+      "description": "Exit code.",
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "signal": {
+      "description": "The signal that ended it.",
+      "type": "string"
+    },
+    "last_line": {
+      "description": "The last line the program left on its terminal, at most 280 characters.",
+      "type": "string"
+    }
+  },
+  "description": "How a process ended, as far as the product knows."
+}

@@ -1,8 +1,9 @@
 import CoveKit
 import SwiftUI
 
-/// More (…) on a wide window: Devices, Scheduled Tasks, then Settings; red when a domain has a device error or an unseen failed
-/// run, amber when the app needs an update. The item with the problem names it as the menu's subtitle.
+/// More (…) on a wide window: Devices, Automations, then Settings; red when a domain has a device error or an
+/// automation's unseen failure, amber when the app needs an update. The item with the problem names it as the menu's
+/// subtitle.
 struct HomeMoreMenu: View {
     let coordinator: AppCoordinator
     let onOpenModule: (HomeModuleDestination) -> Void
@@ -21,8 +22,8 @@ struct HomeMoreMenu: View {
                 Button {
                     onOpenModule(.tasks)
                 } label: {
-                    Label("Scheduled Tasks", systemImage: "calendar.badge.clock")
-                    if coordinator.hasFailedScheduledTask { Text("A task run failed") }
+                    Label("Automations", systemImage: "calendar.badge.clock")
+                    if coordinator.hasFailedScheduledTask { Text("An automation failed") }
                 }
             }
             Divider()
@@ -46,5 +47,6 @@ struct HomeMoreMenu: View {
                 }
         }
         .accessibilityLabel("More")
+        .accessibilityIdentifier("home-more")
     }
 }

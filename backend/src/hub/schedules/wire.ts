@@ -1,0 +1,73 @@
+// Scheduled tasks connected to the running hub: runs go out through the gateway like everyone else's requests, and what
+// changed goes to the watchers and the notifications.
+import { isJsonObject, type JsonObject, LifecycleParamsSchema } from "@agent-bridge/protocol";
+
+import { TERMINAL_AGENT } from "../../ops/index.js";
+import type { Scheduler } from "../../platform/clock.js";
+import type { SqlDatabase } from "../../platform/db.js";
+import type { Clock } from "../../shared/clock.js";
+import type { Logger } from "../../shared/log.js";
+import type { Gateway } from "../gateway/gateway.js";
+import type { Principal } from "../gateway/policy/index.js";
+import { jsonObject } from "../handlers/context.js";
+import type { PushCoordinator } from "../modules/push/coordinator.js";
+import type { Answer } from "./launch.js";
+import { type RunNotice, Schedules } from "./service.js";
+
+export interface ScheduleWiring {
+  readonly db: SqlDatabase;
+  readonly clock: Clock;
+  readonly scheduler: Scheduler;
+  readonly newId: () => string;
+  readonly gateway: () => Gateway;
+  readonly push: PushCoordinator | undefined;
+  /** What the node on a device can do, as its bridge says; absent while it is offline. */
+  readonly capabilities: (device: string) => JsonObject | undefined;
+  readonly wake: () => void;
+  readonly log: Logger;
+}
+
+export function wireSchedules(on: ScheduleWiring): Schedules {
+  const { db, clock, scheduler, newId, gateway, push, capabilities, wake, log } = on;
+  return new Schedules({
+    db,
+    clock,
+    scheduler,
+    newId,
+    wake,
+    log,
+    create: async (as, params) => {
+      const { outcome, effects } = await gateway().calls.call(as, "session/create", jsonObject(params));
+      await gateway().applyEffects(effects);
+      if (!outcome.ok) return { ok: false, error: outcome.error };
+      const session = isJsonObject(outcome.value) && isJsonObject(outcome.value.session) ? outcome.value.session.id : undefined;
+      return typeof session === "string" ? { ok: true, session } : { ok: false, error: "internal" };
+    },
+    prompt: (as, params) => prompt(gateway(), as, params),
+    takesCommand: (device) => {
+      const lifecycle = LifecycleParamsSchema.safeParse(capabilities(device)?.["bridge.lifecycle@1"]);
+      return lifecycle.success ? lifecycle.data.agents.some((agent) => agent.id === TERMINAL_AGENT && agent.command === true) : undefined;
+    },
+    publish: (tasks, runs) => gateway().applyEffects({ tasks, task_runs: runs }),
+    notify: async (notice) => push?.taskRun(noticeOf(notice)),
+  });
+}
+
+async function prompt(gateway: Gateway, as: Principal, params: JsonObject): Promise<Answer> {
+  const { reply, effects } = await gateway.callCli(as, "session/prompt", params, () => true, String(params.input_id));
+  await gateway.applyEffects(effects);
+  if (reply.ok) return { ok: true, session: String(params.session) };
+  return { ok: false, error: typeof reply.error.name === "string" ? reply.error.name : "internal" };
+}
+
+function noticeOf({ task, run }: RunNotice): Parameters<PushCoordinator["taskRun"]>[0] {
+  return {
+    task,
+    run: run.id,
+    session: run.session_id ?? undefined,
+    ok: run.state === "ok",
+    reason: run.reason ?? undefined,
+    preview: run.summary ?? undefined,
+    at: run.finished_at ?? run.created_at,
+  };
+}

@@ -20,7 +20,7 @@ import { isAbsolutePathFor, isPathWithinFor, samePathFor } from "../../shared/pa
 import type { LaunchEnvFile } from "../../shared/schemas/launch.js";
 import { AGENT_CATALOG, type AgentDescriptor } from "../agents/catalog.js";
 import type { NodePaths } from "../storage/paths.js";
-import type { SessionTerminals } from "../terminal/sessions.js";
+import type { SessionTerminals, TerminalSessionCallbacks } from "../terminal/sessions.js";
 import type { RepoRegistry } from "../worktrees/repos.js";
 import { assembleLaunchArgs, assembleTerminalCommand, extractLoggableLaunchKeyNames, type SettingsMerger, type TerminalCommandAssembly } from "./assemble.js";
 import type { AttachmentStager } from "./attachments.js";
@@ -46,6 +46,8 @@ export interface NodeLauncherOptions {
   /** How to invoke this Cove build for the launch wrapper (`cove exec`); absent leaves long-term keys in the terminal env. */
   readonly selfCommand?: readonly string[];
   readonly onLaunched?: (session: string, workspaceId: string, subdir?: string) => void;
+  /** The launched command was over before anyone attached: its exit, which no stream will report. */
+  readonly onEndedAtStart?: TerminalSessionCallbacks["onExited"];
   readonly onLiveSessionsChanged?: () => void;
   readonly beforeLaunch?: () => Promise<void>;
   readonly platform?: NodeJS.Platform;
@@ -67,6 +69,7 @@ export class NodeLauncher implements Launcher {
   readonly #settingsMerger: SettingsMerger | undefined;
   readonly #selfCommand: readonly string[] | undefined;
   readonly #onLaunched: NodeLauncherOptions["onLaunched"];
+  readonly #onEndedAtStart: NonNullable<TerminalSessionCallbacks["onExited"]>;
   readonly #onLiveSessionsChanged: (() => void) | undefined;
   readonly #beforeLaunch: (() => Promise<void>) | undefined;
   readonly #platform: NodeJS.Platform;
@@ -93,6 +96,7 @@ export class NodeLauncher implements Launcher {
     this.#settingsMerger = options.settingsMerger;
     this.#selfCommand = options.selfCommand;
     this.#onLaunched = options.onLaunched;
+    this.#onEndedAtStart = options.onEndedAtStart ?? (() => undefined);
     this.#onLiveSessionsChanged = options.onLiveSessionsChanged;
     this.#beforeLaunch = options.beforeLaunch;
     this.#platform = options.platform ?? process.platform;
@@ -269,18 +273,11 @@ export class NodeLauncher implements Launcher {
         env: command.env,
         cols: NODE_DEFAULT_COLS,
         rows: NODE_DEFAULT_ROWS,
+        runsCommand: request.config?.command !== undefined,
       });
 
-      this.#activeRuns.set(session, run);
-      this.#liveSessionCwds.set(session, prepared.cwd);
-      this.#lastSessionContext.set(session, {
-        baseCwd: prepared.baseCwd,
-        ...(prepared.workspaceId === undefined ? {} : { workspaceId: prepared.workspaceId }),
-        ...(prepared.subdir === undefined ? {} : { subdir: prepared.subdir }),
-      });
       committed = true;
-      if (prepared.workspaceId) this.#onLaunched?.(session, prepared.workspaceId, prepared.subdir);
-      this.#onLiveSessionsChanged?.();
+      this.#noteLaunched(session, run, prepared);
 
       const keyNames = extractLoggableLaunchKeyNames(launchParams.env, launchParams.settings_file);
       this.#log.info("session_launched", {
@@ -293,6 +290,8 @@ export class NodeLauncher implements Launcher {
         settings_env_keys: keyNames.settings_env_keys,
         has_settings_file: prepared.hasSettingsFile,
       });
+      // A command can be over already. Its exit waits for this launch to be answered: it takes the session's lock.
+      if (!started.alive) this.#onEndedAtStart(session, { ...started, run });
       return { ok: true, run, terminal: { writable: true, cols: started.cols, rows: started.rows, screen: true } };
     } catch (error) {
       const code = errorCodeForLog(error, "launch_failed");
@@ -306,6 +305,15 @@ export class NodeLauncher implements Launcher {
         if (createdStagedDir) await this.#attachments.cleanupSession(session).catch(() => undefined);
       }
     }
+  }
+
+  #noteLaunched(session: string, run: string, started: SessionLaunchContext & { readonly cwd: string }): void {
+    const { baseCwd, workspaceId, subdir } = started;
+    this.#activeRuns.set(session, run);
+    this.#liveSessionCwds.set(session, started.cwd);
+    this.#lastSessionContext.set(session, { baseCwd, ...(workspaceId === undefined ? {} : { workspaceId }), ...(subdir === undefined ? {} : { subdir }) });
+    if (workspaceId) this.#onLaunched?.(session, workspaceId, subdir);
+    this.#onLiveSessionsChanged?.();
   }
 
   /** The command and environment the terminal gets, with long-term keys moved to a 0600 file when needed. */

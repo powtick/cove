@@ -4,6 +4,7 @@ import sql0 from "./0001_abp_store.sql" with { type: "text" };
 import sql1 from "./0002_core.sql" with { type: "text" };
 import sql2 from "./0003_updates.sql" with { type: "text" };
 import sql3 from "./0004_push.sql" with { type: "text" };
+import sql4 from "./0005_tasks.sql" with { type: "text" };
 
 export interface SchemaFile {
   readonly name: string;
@@ -16,10 +17,11 @@ export function loadSchemaFiles(): readonly SchemaFile[] {
     { name: "0002_core.sql", sql: sql1 },
     { name: "0003_updates.sql", sql: sql2 },
     { name: "0004_push.sql", sql: sql3 },
+    { name: "0005_tasks.sql", sql: sql4 },
   ];
 }
 
-export const SCHEMA_RANGE = { min: 4, max: 5 } as const;
+export const SCHEMA_RANGE = { min: 5, max: 6 } as const;
 export const BASELINE = { version: 4, fingerprint: "1facd1e56682336a85dc22ea6f704dd7835f2a8d0b3ffc31f91321b2895bcff4" } as const;
 
 export function migrations(files: readonly SchemaFile[]) {

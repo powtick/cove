@@ -43,13 +43,16 @@ export {
   PRESENCE_REPORT_INTERVAL_MS,
   PUSH_ESCALATE_MS,
   READ_TURNS_DEFAULT,
+  TASK_PREVIEW_DEFAULT,
+  TASK_RECENT_RUNS,
+  TASK_RUNNING_MAX,
 } from "../shared/constants.js";
 export { DESKTOP_TARGET, DESKTOP_ZIP, releaseUrlPath } from "../shared/release-path.js";
 export { agentUnavailableReasons } from "../shared/schemas/device.js";
 export { AppleBundleIdSchema, AppleTeamIdSchema, PushBodySchema, PushKindSchema, PushLocationSchema, PushMessageSchema } from "../shared/schemas/push.js";
 export { ABP_POLICY, type AbpMethod, type AbpPolicy, isCliAbpMethod, type Stamp } from "./abp-policy.js";
 export { agentFileCheck } from "./agent-file-check.js";
-export { AGENT_ALIASES, type AgentAliasEntry, agentsInPickerOrder, modelProfile, resolveAgentAlias } from "./agents.js";
+export { AGENT_ALIASES, type AgentAliasEntry, agentsInPickerOrder, modelProfile, resolveAgentAlias, TERMINAL_AGENT } from "./agents.js";
 export { CONNECTION_METHODS, HelloParamsSchema, HelloResultSchema } from "./connection.js";
 export { type Caller, COVE_PREFIX, defineOp, type Milestone, OP_NAME_RE, type OpSpec, opMethod, type Scope, SNAKE_NAME_RE, TOPIC_NAMES, type Topic } from "./define.js";
 export { domainLabel, domainNameFits, domainTint } from "./domain-name.js";

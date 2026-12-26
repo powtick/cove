@@ -5,7 +5,7 @@ import { useDevices } from "../devices/store";
 import { useT } from "../i18n";
 import { AgentMark } from "../marks/AgentMark";
 import { needsUpdateEntryDot, useAppUpdate } from "../settings/update";
-import { type Attention, attentionOf, buildTree, conversationsOf, isUsable, RANK, unseenFailures } from "../shared";
+import { type Attention, attentionOf, buildTree, conversationsOf, isUsable, RANK } from "../shared";
 import { type Module, useStore } from "../store";
 import { useTasks } from "../tasks/store";
 import { Icon } from "../ui/Icon";
@@ -18,15 +18,15 @@ const MARKS = 4;
 
 /**
  * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules: sessions,
- * scheduled tasks and devices; the gear at the bottom opens settings, the domain filter sits above it. The current module sits on a rounded `sel`
- * ground. Every dot covers every joined domain, whatever the filter shows: Sessions carries the most urgent session (amber waiting on you before
- * red error, the same rule as a folded row); Scheduled Tasks a red dot while a task's last run failed and nobody has
- * opened it; Devices a red dot while a domain's devices are in error (modules §4“status”). A domain that cannot be
- * used lights none (its states are not known). With the sidebar folded away and
- * the sessions module on screen, the sessions waiting on you or in error follow under a hairline as their
- * own logos, each with its dot at the top right (one click opens one), so nothing that needs you hides. The window controls' row is above it:
- * the rail starts under that row, and a hairline down its right edge parts it from the sidebar. With no sidebar beside it the row
- * runs into the main area's bar, and the rail takes the main area's ground (useRailGround).
+ * automations and devices; the gear at the bottom opens settings, the domain filter sits above it. The current module
+ * sits on a rounded `sel` ground. Every dot covers every joined domain, whatever the filter shows: Sessions carries the
+ * most urgent session (amber waiting on you before red error, the same rule as a folded row); Automations a red dot
+ * while one's latest failure has not been looked at; Devices a red dot while a domain's devices are in error (modules
+ * §4“status”). A domain that cannot be used lights none (its states are not known). With the sidebar folded away and
+ * the sessions module on screen, the sessions waiting on you or in error follow under a hairline as their own logos,
+ * each with its dot at the top right (one click opens one), so nothing that needs you hides. The window controls' row
+ * is above it: the rail starts under that row, and a hairline down its right edge parts it from the sidebar. With no
+ * sidebar beside it the row runs into the main area's bar, and the rail takes the main area's ground (useRailGround).
  */
 export function Rail({ onPick }: { onPick?: () => void }) {
   const t = useT();
@@ -37,7 +37,6 @@ export function Rail({ onPick }: { onPick?: () => void }) {
   const openId = useStore((s) => (s.module === "sessions" && s.detail.kind === "session" ? s.detail.id : null));
   const { setModule, openSettings, openSession } = useStore.getState();
   const tasks = useTasks((s) => s.tasks);
-  const seen = useTasks((s) => s.seen);
   const automations = useModuleOn("automations");
   const usable = (domain: string) => isUsable(snap, domain);
   // Terminals show their status on their own rows only (components §1).
@@ -46,7 +45,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
     .filter((n) => n.attention === "needs_you" || n.attention === "error")
     .sort((a, b) => RANK[a.attention] - RANK[b.attention]);
   const sessionsDot: Attention | null = urgent[0]?.attention ?? null;
-  const failed = unseenFailures(tasks, seen).some((task) => usable(task.domain));
+  const failed = tasks.some((task) => task.failed && usable(task.domain));
   const devicesRed = useDevicesInError(useDevices((s) => s.rounds));
   const deviceError = [...devicesRed].some(usable);
   const settingsDot = needsUpdateEntryDot(useAppUpdate());

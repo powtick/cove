@@ -178,20 +178,22 @@ public enum CoveOps {
     public static let taskList = CoveMethod<TaskListParams, TaskListResult>(name: "_cove/task/list")
     /// One task and its next 3 run times (the hub computes them).
     public static let taskGet = CoveMethod<TaskGetParams, TaskGetResult>(name: "_cove/task/get")
-    /// Makes a task. The target device must be usable and the target session live.
+    /// Makes a task. The target device must be in the domain and the target session open. A task that writes to a session has `max_running` 1.
     public static let taskCreate = CoveMethod<TaskCreateParams, TaskCreateResult>(name: "_cove/task/create")
-    /// Changes a task.
+    /// Changes a task. Queued runs start with the changed task. A new time for a one-time task that already ran arms it again.
     public static let taskUpdate = CoveMethod<TaskUpdateParams, TaskCreateResult>(name: "_cove/task/update")
-    /// Deletes a task with its run records.
+    /// Deletes a task with its run records. Sessions it opened stay, a running one goes on.
     public static let taskDelete = CoveMethod<TaskDeleteParams, Empty>(name: "_cove/task/delete")
     /// Copies a task; the copy is paused.
     public static let taskDuplicate = CoveMethod<TaskDuplicateParams, TaskCreateResult>(name: "_cove/task/duplicate")
-    /// Pauses a task at once.
+    /// Pauses a task at once. Its scheduled runs in the queue wait until it resumes.
     public static let taskPause = CoveMethod<TaskPauseParams, TaskCreateResult>(name: "_cove/task/pause")
-    /// Resumes a paused task. A one-time task that already ran cannot resume.
+    /// Resumes a paused task from its next time. A one-time task whose time has passed cannot resume.
     public static let taskResume = CoveMethod<TaskResumeParams, TaskCreateResult>(name: "_cove/task/resume")
-    /// Runs a task now. If the previous run has not finished, this one is recorded as skipped (`previous_running`).
+    /// Runs a task now, paused or not. Over `max_running` it is queued.
     public static let taskRun = CoveMethod<TaskRunParams, TaskRunResult>(name: "_cove/task/run")
+    /// Takes a queued run out of the queue: it is recorded as skipped (`cancelled`). A run that started cannot be cancelled (`run_started`): interrupt or close its session.
+    public static let taskCancelRun = CoveMethod<TaskCancelRunParams, TaskCancelRunResult>(name: "_cove/task/cancel_run")
     /// Runs of a task, newest first.
     public static let taskRuns = CoveMethod<TaskRunsParams, TaskRunsResult>(name: "_cove/task/runs")
     /// The next run times of a rule (default 3); clients do not compute them.
@@ -310,6 +312,7 @@ extension CoveErrorName {
     public static let versionChanged = CoveErrorName(rawValue: "version_changed", code: -32004, retryable: false)
     public static let invalidRule = CoveErrorName(rawValue: "invalid_rule", code: -32602, retryable: false)
     public static let onceDone = CoveErrorName(rawValue: "once_done", code: -32004, retryable: false)
+    public static let runStarted = CoveErrorName(rawValue: "run_started", code: -32004, retryable: false)
     public static let deviceNotUsable = CoveErrorName(rawValue: "device_not_usable", code: -32008, retryable: false)
     public static let attachmentTooLarge = CoveErrorName(rawValue: "attachment_too_large", code: -32004, retryable: false)
     public static let offsetMismatch = CoveErrorName(rawValue: "offset_mismatch", code: -32010, retryable: false)

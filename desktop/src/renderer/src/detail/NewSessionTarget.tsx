@@ -1,4 +1,4 @@
-import { ChevronDown, Folder, FolderPlus, Monitor, Plus } from "lucide-react";
+import { ChevronDown, Folder, FolderPlus, type LucideIcon, Monitor, Plus } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { useT } from "../i18n";
 import { checkoutsOf, checkoutTarget, connectionOf, inProject, isMain, mainTarget, type Project, projectOf, projectsOn, type Snapshot, type Target } from "../shared";
@@ -34,8 +34,9 @@ export function TargetChips({
   prompt: () => HTMLElement | null;
   onDevice: (id: string) => void;
   onTarget: (target: Target) => void;
-  onFresh: (project: Project) => void;
-  onImport: () => void;
+  /** “New Worktree…” and “Import Project…”; an automation offers neither. */
+  onFresh?: (project: Project) => void;
+  onImport?: () => void;
 }) {
   const t = useT();
   /** Where the focus goes as the menus shut: the prompt after a pick, nowhere when a window opens, else the chip. */
@@ -126,7 +127,7 @@ export function TargetChips({
                         projectMenu.current?.close();
                       }}
                       finalFocus={finalFocus}
-                      menu={<Checkouts snap={snap} project={p} target={target} onPick={pick} onFresh={openWindow(() => onFresh(p))} />}
+                      menu={<Checkouts snap={snap} project={p} target={target} onPick={pick} onFresh={onFresh && openWindow(() => onFresh(p))} />}
                     />
                   ) : (
                     <MenuItem key={p.id ?? p.name} icon={Folder} checked={p === current} onClick={() => pick(mainTarget(snap, p))}>
@@ -134,10 +135,12 @@ export function TargetChips({
                     </MenuItem>
                   ),
                 )}
-                {projects.length > 0 && <MenuSeparator />}
-                <MenuItem icon={FolderPlus} onClick={openWindow(onImport)}>
-                  {t("newSession.importProject")}
-                </MenuItem>
+                {projects.length > 0 && onImport && <MenuSeparator />}
+                {onImport && (
+                  <MenuItem icon={FolderPlus} onClick={openWindow(onImport)}>
+                    {t("newSession.importProject")}
+                  </MenuItem>
+                )}
               </>
             )}
           </ProjectFilter>
@@ -148,7 +151,7 @@ export function TargetChips({
 }
 
 /** A git project's second level: its main checkout (by its branch), each worktree (its name, a dot while a session runs there, its branch), “New Worktree…”. */
-function Checkouts({ snap, project, target, onPick, onFresh }: { snap: Snapshot; project: Project; target: Target; onPick: (t: Target) => void; onFresh: () => void }) {
+function Checkouts({ snap, project, target, onPick, onFresh }: { snap: Snapshot; project: Project; target: Target; onPick: (t: Target) => void; onFresh: (() => void) | undefined }) {
   const t = useT();
   return (
     <>
@@ -166,18 +169,23 @@ function Checkouts({ snap, project, target, onPick, onFresh }: { snap: Snapshot;
           </span>
         </MenuItem>
       ))}
-      <MenuSeparator />
-      <MenuItem icon={Plus} onClick={onFresh}>
-        {t("newSession.newWorktree")}
-      </MenuItem>
+      {onFresh && (
+        <>
+          <MenuSeparator />
+          <MenuItem icon={Plus} onClick={onFresh}>
+            {t("newSession.newWorktree")}
+          </MenuItem>
+        </>
+      )}
     </>
   );
 }
 
-/** One chip over the box: its icon, what is chosen (cut in the middle), ⌄. */
-function Chip({ icon, text, muted = false }: { icon: typeof Monitor; text: string; muted?: boolean }): ReactNode {
+/** One chip over the box: its icon, what is chosen (cut in the middle), ⌄. `missing`: what was chosen is gone. */
+export function Chip({ icon, text, muted = false, missing = false }: { icon: LucideIcon; text: string; muted?: boolean; missing?: boolean }): ReactNode {
+  const tone = missing ? "text-err hover:bg-fill" : muted ? "text-text3" : "text-text2 hover:bg-fill hover:text-text";
   return (
-    <span className={`flex h-hit max-w-full min-w-0 items-center gap-tight rounded-item px-1 text-small ${muted ? "text-text3" : "text-text2 hover:bg-fill hover:text-text"}`}>
+    <span className={`flex h-hit max-w-full min-w-0 items-center gap-tight rounded-item px-1 text-small ${tone}`}>
       <Icon icon={icon} className="size-icon-sm shrink-0" />
       <MiddleText text={text} />
       <Icon icon={ChevronDown} className="size-icon-sm shrink-0 text-text3" />

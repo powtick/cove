@@ -48,7 +48,7 @@ import type { IdentityStore } from "./storage/identity.js";
 import { createNodePaths, type NodePaths } from "./storage/paths.js";
 import { openTerminalSession } from "./terminal/bridge.js";
 import { TerminalRecords } from "./terminal/records.js";
-import { exitReason, type ReattachedTerminal, SessionTerminals } from "./terminal/sessions.js";
+import { exitReason, type ReattachedTerminal, SessionTerminals, sessionExit } from "./terminal/sessions.js";
 import { startupDecision } from "./terminal/startup.js";
 import { SessionStartupLog } from "./terminal/startup-log.js";
 import type { NodeUpdater } from "./update/updater.js";
@@ -195,13 +195,14 @@ export class NodeRuntime {
     const links = new LinkManager({ dialer, store, getBridge: () => refs.bridge, onStoreLinked: () => refs.onStoreLinked?.(), log });
     const attachments = buildAttachments(paths, httpClient, identity, refs, log);
     const records = new TerminalRecords(paths.terminalsFile);
-    const terminals = await SessionTerminals.open({ records, host: options.terminalHost, scheduler: options.scheduler, callbacks: createTerminalCallbacks(refs, options.terminalHost), log });
+    const callbacks = createTerminalCallbacks(refs, options.terminalHost);
+    const terminals = await SessionTerminals.open({ records, host: options.terminalHost, scheduler: options.scheduler, callbacks, log });
     refs.terminals = terminals;
     const programs = buildProgramEnv(options, runner, catalog);
     const agents = buildAgentProber({ runner, programs, options, catalog, refs });
     const setup = buildSetupManager({ terminals, agents, programs, options, catalog, refs, makeId, log });
     refs.setup = setup;
-    const launcher = buildLauncher({ paths, terminals, repos, attachments, agents, programs, refs, options, catalog, log });
+    const launcher = buildLauncher({ paths, terminals, repos, attachments, agents, programs, refs, options, catalog, onEndedAtStart: callbacks.onExited, log });
     refs.launcher = launcher;
 
     const { worktrees, pathPolicy, worktreeOps, resources } = buildWorkspaceSubsystems({ paths, deviceId: loadedIdentity.device_id, repos, ledger, runner, statsReader, launcher, options, refs, log });
@@ -475,7 +476,7 @@ export class NodeRuntime {
       if (!terminal.alive) {
         const reason = exitReason(terminal);
         await this.launcher.onSessionEnded(terminal.session, run);
-        await this.bridge.closeSession(terminal.session, reason);
+        await this.bridge.closeSession(terminal.session, reason, sessionExit(terminal));
       }
     } catch (error) {
       // If adapter is absent or session was never opened in this configuration, keep the terminal on its own.

@@ -12,6 +12,7 @@ DOTS = "[...document.querySelectorAll('.rail-item')].map((b) => b.querySelector(
 MENU = """[...document.querySelectorAll('[role=menu] [role^=menuitem]')].map((e) => [e.textContent.trim().replace(/^.*(?=工坊|实验室)/, ''), !!e.querySelector('.lucide-check'),
   Math.round(e.querySelector('[data-domain-mark]')?.getBoundingClientRect().width ?? 0)])"""
 FRAMES = "[...document.querySelectorAll('[data-domain-frame]')].map((e) => e.dataset.domainFrame)"
+TASKS = "window.coveDebug.tasks()"
 STORE = "cove.desktop.domain-filter"
 # Tall enough for every row of the sample to be drawn (the list is virtual).
 TALL = 1500
@@ -123,11 +124,26 @@ async def pages(browser, base):
 
         await pg.evaluate(f"{ST}.setModule('tasks')")
         await still(pg)
-        names = await pg.get_by_role("navigation", name="定时任务").locator("li").all_inner_texts()
-        titles = [n.split("\n")[0] for n in names]
-        assert titles == ["升级构建工具链", "夜间基准测试"], titles
-        assert await pg.locator("main h1").first.inner_text() == titles[0], "the page shows a task the list has"
-        assert await pg.locator("[data-task-domain]").count() == 0
+        listed = "[...document.querySelectorAll('[data-task-domain]')].map((e) => [e.dataset.taskDomain, e.querySelectorAll('li').length, !!e.querySelector('h2')])"
+        assert await pg.evaluate(listed) == [["lab", 2, False]], "the filtered domain's automations, without its caption"
+        await pg.get_by_role("main", name="自动化").get_by_role("button", name="新建", exact=True).click()
+        await pg.locator("[role=dialog]").wait_for()
+        assert await pg.evaluate(f"{TASKS}.editing.domain") == "lab", "a new one goes to the filtered domain"
+        await pg.keyboard.press("Escape")
+        await pg.locator("[role=dialog]").wait_for(state="detached")
+
+        # An automation opened from elsewhere leaves the filter alone; filtering its domain away closes it.
+        await pg.evaluate(f"{ST}.openTask('t1', 'studio')")
+        await still(pg)
+        assert await pg.evaluate(f"[{ST}.scope, {ST}.task]") == ["lab", "t1"]
+        await choose(pg, "工坊")
+        assert await pg.evaluate(f"{ST}.task") == "t1", "the shown domain's page stays"
+        await choose(pg, "实验室")
+        assert await pg.evaluate(f"{ST}.task") is None
+        assert await pg.evaluate(listed) == [["lab", 2, False]]
+        await choose(pg, "所有域")
+        assert await pg.evaluate(listed) == [["studio", 4, True], ["lab", 2, True]]
+        await choose(pg, "实验室")
 
         # Leaving the filtered domain shows every domain again.
         await pg.evaluate(f"{ST}.setModule('devices'); {ST}.openDrawer({{ kind: 'card', role: 'hub', id: 'studio' }}, 'lab')")
@@ -216,6 +232,6 @@ async def logo(browser, base):
 
 CASES = {
     "D230": ("the domain filter lists one domain's sessions without its caption or fold, directs New Session, survives a restart, and follows in other windows", sessions),
-    "D231": ("the domain filter narrows devices and tasks, closes a hidden domain's drawer, and ends when its domain is left or another is joined", pages),
+    "D231": ("the domain filter narrows devices and automations, takes a new automation, closes a hidden domain's drawer or automation, and ends when its domain is left or another is joined", pages),
     "D232": ("a domain's logo is cut to a square, shown round and removable, and a name wider than 16 is refused in place", logo),
 }

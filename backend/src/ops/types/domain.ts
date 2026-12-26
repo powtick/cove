@@ -41,10 +41,15 @@ export const ConnectionSettingsSchema = z
   })
   .describe("Domain setting `connection`.");
 
+export const AutomationsSettingsSchema = z
+  .object({ paused: z.boolean().describe("No scheduled task runs by itself. Each task keeps its own paused state, and running one now still works.") })
+  .describe("Domain setting `automations`.");
+
 /** Defaults of the settings when the domain is made (the hub's config may give other first values). */
 export const SETTING_DEFAULTS = {
   backup: { auto: DEFAULT_BACKUP_DAILY, keep_daily: DEFAULT_BACKUP_KEEP_DAILY, keep_weekly: DEFAULT_BACKUP_KEEP_WEEKLY },
   connection: { attachment_max_bytes: DEFAULT_ATTACHMENT_MAX_BYTES },
+  automations: { paused: false },
 } as const;
 
 export const RoundStateSchema = openEnum(["running", "done", "failed"], "Where an update round is.");
@@ -90,6 +95,10 @@ export const DomainSchema = z
     settings: z.object({
       backup: z.object({ value: BackupSettingsSchema, version: z.int().min(1) }),
       connection: z.object({ value: ConnectionSettingsSchema, version: z.int().min(1) }),
+      automations: z
+        .object({ value: AutomationsSettingsSchema, version: z.int().min(1) })
+        .optional()
+        .describe("Absent on a hub from before scheduled tasks."),
     }),
     update: z.object({
       available: z.object({ version: z.string(), notes_url: z.string().optional() }).optional(),

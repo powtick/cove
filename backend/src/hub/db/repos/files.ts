@@ -1,6 +1,7 @@
 // `files`, `uploads`, `file_uses` (docs/architecture/tables.md): attachment content by hash, one row per upload with
 // its resume offset, and what uses which content, a session or the domain (that decides who may read it and when it can go).
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
+import { UNSENT_UPLOAD_TTL_MS } from "../../../shared/constants.js";
 import { first, IDS, idList, int, isoOrNull, text, textOrNull } from "./row.js";
 
 export interface UploadRow {
@@ -144,6 +145,29 @@ export async function setDomainLogo(tx: SqlRunner, ref: string, now: Date): Prom
 
 export async function clearDomainLogo(tx: SqlRunner): Promise<void> {
   await tx.query("delete from file_uses where id = $1", [DOMAIN_LOGO_USE]);
+}
+
+/** These refs, and no others, are used by `task`. Lock order: uploads, then file_uses. */
+export async function keepForTask(tx: SqlRunner, u: { readonly task: string; readonly refs: readonly string[]; readonly newId: () => string }, now: Date): Promise<void> {
+  const at = now.toISOString();
+  const used = (await tx.query("select ref from file_uses where task_id = $1", [u.task])).rows.map((row) => text(row, "ref"));
+  await tx.query(`update uploads set expires_at = null, updated_at = $2 where expires_at is not null and ref in ${IDS}`, [idList(u.refs), at]);
+  const dropped = used.filter((ref) => !u.refs.includes(ref));
+  // Nobody else uses it: its upload expires like one that was never sent.
+  await tx.query(
+    `update uploads set expires_at = $2, updated_at = $3 where expires_at is null and ref in ${IDS}
+       and not exists (select 1 from file_uses fu where fu.ref = uploads.ref and fu.task_id is distinct from $4)`,
+    [idList(dropped), new Date(now.getTime() + UNSENT_UPLOAD_TTL_MS).toISOString(), at, u.task],
+  );
+  await tx.query(`delete from file_uses where task_id = $2 and ref in ${IDS}`, [idList(dropped), u.task]);
+  for (const ref of [...u.refs].sort()) {
+    await tx.query("insert into file_uses (id, ref, task_id, created_at, updated_at) values ($1, $2, $3, $4, $4) on conflict (ref, task_id) where task_id is not null do nothing", [
+      u.newId(),
+      ref,
+      u.task,
+      at,
+    ]);
+  }
 }
 
 /** Whether a session on this node uses the content (`GET /node/files/{ref}`). */

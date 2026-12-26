@@ -279,7 +279,7 @@ struct ChatTurnView: View {
                         openTask(taskID)
                     } label: {
                         Label(
-                            String(localized: "Scheduled task \"\(name ?? taskID)\""),
+                            String(localized: "Automation “\(name ?? taskID)”"),
                             systemImage: "calendar.badge.clock"
                         )
                         .font(CoveTheme.Typography.footnote)

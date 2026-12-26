@@ -140,6 +140,7 @@ export const ERRORS = {
   // Scheduled tasks.
   invalid_rule: cove(C.InvalidParams, false, "reason"),
   once_done: cove(C.PreconditionFailed, false),
+  run_started: cove(C.PreconditionFailed, false),
   device_not_usable: cove(C.Forbidden, false),
   // Uploads and downloads.
   attachment_too_large: cove(C.PreconditionFailed, false, "max_bytes"),

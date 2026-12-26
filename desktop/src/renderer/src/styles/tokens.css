@@ -154,6 +154,8 @@
   --spacing-domain-group: 30px;
   --spacing-list: 320px;
   --spacing-page: 640px;
+  --spacing-page-list: 1120px;
+  --spacing-page-record: 880px;
   --spacing-drawer: 372px;
   --spacing-topology-card: 296px;
   --spacing-topology-hub: 240px;
@@ -192,6 +194,10 @@
   --spacing-jump: 32px;
   --spacing-dialog-browse: 520px;
   --spacing-dialog-browse-h: 440px;
+  --spacing-dialog-form: 760px;
+  --spacing-dialog-form-h: 620px;
+  --spacing-run-bar: 4px;
+  --spacing-run-bar-h: 16px;
   --spacing-onboard: 380px;
   --spacing-composer-max: 220px;
   --spacing-composer-new-max: 260px;

@@ -36,7 +36,7 @@ import { StartupInventory } from "./startup-inventory.js";
 
 // The terminal layer's public shape stays importable from here; the types live in session-types.
 export type { ReattachedTerminal, SessionTerminalsOptions, StartedTerminal, StartTerminalParams, TerminalExit, TerminalSessionCallbacks } from "./session-types.js";
-export { exitReason } from "./session-types.js";
+export { exitReason, sessionExit } from "./session-types.js";
 
 export class SessionTerminals implements Terminals {
   readonly #records: TerminalRecords;
@@ -101,7 +101,7 @@ export class SessionTerminals implements Terminals {
     if (hostRecord.state !== "live") {
       const left = await this.#cleanup.left(record, hostRecord);
       await this.#cleanup.removeFinished(record, hostRecord);
-      return beforeAttachExit(params, hostRecord, left);
+      return beforeAttachExit(params, hostRecord, left, this.#callbacks.onOutput);
     }
     const live = liveTerminal(record, hostRecord, this.#records.lastDisplay);
     const { screen } = live;
@@ -121,7 +121,7 @@ export class SessionTerminals implements Terminals {
       }
       const left = await this.#cleanup.left(record);
       await this.#cleanup.removeFinished(record);
-      return beforeAttachExit(params, hostRecord, { ...live.exit, ...left });
+      return beforeAttachExit(params, hostRecord, { ...live.exit, ...left }, this.#callbacks.onOutput);
     }
   }
 
