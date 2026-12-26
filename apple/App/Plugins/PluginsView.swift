@@ -162,7 +162,12 @@ private struct PluginRow: View {
     let domain: DomainModel
     let plugin: Plugin
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
+        let updates = domain.plugins.update(for: plugin) != nil
+        // Beside the largest type it would leave the name no room.
+        let below = typeSize.isAccessibilitySize
         HStack(spacing: CoveTheme.Space.s1Half) {
             PluginIconView(
                 coordinator: coordinator, domain: domain, icon: plugin.icon, size: CoveTheme.Size.markLarge)
@@ -178,18 +183,23 @@ private struct PluginRow: View {
                     }
                 }
                 .font(CoveTheme.Typography.footnote)
+                if updates, below { update }
             }
-            if domain.plugins.update(for: plugin) != nil {
+            if updates, !below {
                 Spacer(minLength: 0)
-                Text("Update")
-                    .font(CoveTheme.Typography.subheadline)
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                    .fixedSize()
+                update
             }
         }
         .frame(minHeight: CoveTheme.Size.row)
         .opacity(plugin.state == .disabled ? CoveTheme.Opacity.idle : 1)
         .accessibilityElement(children: .combine)
+    }
+
+    private var update: some View {
+        Text("Update")
+            .font(CoveTheme.Typography.subheadline)
+            .foregroundStyle(CoveTheme.Colors.text2)
+            .fixedSize()
     }
 }
 
