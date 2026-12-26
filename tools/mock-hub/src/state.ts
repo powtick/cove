@@ -21,6 +21,7 @@ import type {
 import { agentsInPickerOrder, agentUnavailableReasons, backgroundSummary } from "@cove/backend/ops";
 import type * as z from "zod";
 
+import type { MockPlugins } from "./plugins.js";
 import { isoAt, MockError, type TopicLog, toJson } from "./protocol.js";
 
 export type NotifyPrefs = z.infer<typeof NotifyPrefsSchema>;
@@ -191,6 +192,7 @@ export interface MockState {
   models: Map<string, ProviderModel>;
   tasks: Map<string, CoveTask>;
   taskRuns: Map<string, TaskRun[]>;
+  plugins: MockPlugins;
   notifyPrefs: NotifyPrefs;
   notifications: Posted[];
   uploads: Map<string, MockUpload>;

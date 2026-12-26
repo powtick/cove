@@ -6,6 +6,7 @@ import type * as z from "zod";
 import { DEVICE_OPS } from "./device.js";
 import { DOMAIN_OPS } from "./domain.js";
 import { FS_OPS } from "./fs.js";
+import { PLUGIN_OPS } from "./plugin.js";
 import { PROVIDER_OPS } from "./provider.js";
 import { PUSH_OPS } from "./push.js";
 import { REQUEST_OPS } from "./request.js";
@@ -24,6 +25,7 @@ export const OPS = {
   ...DOMAIN_OPS,
   ...PROVIDER_OPS,
   ...TASK_OPS,
+  ...PLUGIN_OPS,
   ...PUSH_OPS,
 } as const;
 
@@ -53,6 +55,7 @@ export { AppleBundleIdSchema, AppleTeamIdSchema, PushBodySchema, PushKindSchema,
 export { ABP_POLICY, type AbpMethod, type AbpPolicy, isCliAbpMethod, type Stamp } from "./abp-policy.js";
 export { agentFileCheck } from "./agent-file-check.js";
 export { AGENT_ALIASES, type AgentAliasEntry, agentsInPickerOrder, modelProfile, resolveAgentAlias, TERMINAL_AGENT } from "./agents.js";
+export { callTimeoutMs } from "./call-timeout.js";
 export { CONNECTION_METHODS, HelloParamsSchema, HelloResultSchema } from "./connection.js";
 export { type Caller, COVE_PREFIX, defineOp, type Milestone, OP_NAME_RE, type OpSpec, opMethod, type Scope, SNAKE_NAME_RE, TOPIC_NAMES, type Topic } from "./define.js";
 export { domainLabel, domainNameFits, domainTint } from "./domain-name.js";

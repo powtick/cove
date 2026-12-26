@@ -10,12 +10,14 @@ enum AppRoute: Hashable {
     /// Settings → About, opened by “Update App” too.
     case about
     case automation(ScopedTaskID)
+    case plugin(ScopedPluginID)
 
     /// The domain whose page it is.
     var domainID: String? {
         switch self {
         case .session(let id): id.domainID
         case .automation(let id): id.domainID
+        case .plugin(let id): id.domainID
         case .newSession, .join, .module, .about: nil
         }
     }
@@ -24,7 +26,7 @@ enum AppRoute: Hashable {
     var takesTabBar: Bool {
         switch self {
         case .session, .newSession: true
-        case .automation, .join, .module, .about: false
+        case .automation, .plugin, .join, .module, .about: false
         }
     }
 }
@@ -134,10 +136,14 @@ struct RootView: View {
             }
         }
         .onChange(of: coordinator.appStore.scopeID) { _, only in
-            // The filter hides the automation on screen: its page gives way to the list.
+            // The filter hides the automation or the plugin on screen: its page gives way to the list.
             guard let only else { return }
             let hidden = { (route: AppRoute) in
-                if case .automation(let id) = route { id.domainID != only } else { false }
+                switch route {
+                case .automation(let id): id.domainID != only
+                case .plugin(let id): id.domainID != only
+                default: false
+                }
             }
             managePath.cut(from: hidden)
             splitDetailPath.cut(from: hidden)
@@ -333,12 +339,17 @@ struct RootView: View {
             case .tasks:
                 AutomationsView(coordinator: coordinator) { openRoute(.automation($0)) }
                     .fadesUnderTabBar(sizeClass != .regular, ground: Color(uiColor: .systemGroupedBackground))
+            case .plugins:
+                PluginsView(coordinator: coordinator)
+                    .fadesUnderTabBar(sizeClass != .regular, ground: Color(uiColor: .systemGroupedBackground))
             }
 
         case .about:
             AboutSettingsView(coordinator: coordinator)
         case .automation(let id):
             automation(id, overTabBar: sizeClass != .regular && tab == .manage && !takesTabBar(route))
+        case .plugin(let id):
+            PluginDetailView(coordinator: coordinator, id: id, overTabBar: sizeClass != .regular)
         }
     }
 

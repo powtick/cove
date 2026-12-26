@@ -16,9 +16,15 @@ export interface LaunchParamsDeps {
   readonly db: SqlDatabase;
   readonly launches: InFlightLaunches;
   readonly secretBox: SecretBox;
+  readonly offersTools?: (() => Promise<boolean>) | undefined;
 }
 
 export async function launchParams(deps: LaunchParamsDeps, device: string, req: LaunchParamsRequest): Promise<Outcome<LaunchParams>> {
+  const params = await paramsOf(deps, device, req);
+  return params.ok && (await deps.offersTools?.()) ? ok({ ...params.value, tools: true }) : params;
+}
+
+async function paramsOf(deps: LaunchParamsDeps, device: string, req: LaunchParamsRequest): Promise<Outcome<LaunchParams>> {
   const launch = req.launch_id === undefined ? undefined : deps.launches.find(req.launch_id);
   if (launch === undefined) {
     const located = await sessionLocation(deps.db, req.session);

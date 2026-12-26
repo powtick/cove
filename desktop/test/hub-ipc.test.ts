@@ -4,6 +4,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { gunzipSync } from "node:zlib";
 import { CONNECT_LINK_PREFIX, COVE_API_VERSION, connectLink } from "@cove/backend/ops";
 import { DomainStore } from "../src/main/domains";
 import { saveDownload } from "../src/main/files";
@@ -21,7 +22,12 @@ const app: IpcEvent = { senderFrame: { url: APP } };
 const stranger: IpcEvent = { senderFrame: { url: "https://example.invalid/" } };
 
 /** ipcMain as the window would drive it, and everything that comes back out of the main process. */
-function setup(chooseFile: (name: string) => Promise<string | undefined> = async () => undefined, updates?: AppUpdater, opening?: Opening) {
+function setup(
+  chooseFile: (name: string) => Promise<string | undefined> = async () => undefined,
+  updates?: AppUpdater,
+  opening?: Opening,
+  chooseFolder: (start: string | undefined) => Promise<string | undefined> = async () => undefined,
+) {
   const handlers = new Map<string, (event: IpcEvent, ...args: unknown[]) => unknown>();
   const ipc: IpcHost = {
     handle: (channel, listener) => handlers.set(channel, listener),
@@ -61,6 +67,7 @@ function setup(chooseFile: (name: string) => Promise<string | undefined> = async
       return true;
     },
     chooseFile,
+    chooseFolder,
     opening,
   });
   /** Calls a channel the way the window would, keeping whatever it returns. */
@@ -130,6 +137,37 @@ describe("hub IPC", () => {
     expect(await call(CHANNEL.hubSaveFile, app, input)).toEqual({ ok: true, value: true });
     expect(names).toEqual(["archive.zip", "archive.zip"]);
     expect(net.calls.at(-1)).toBe(`workspace a:1 ${SECRET} slot`);
+  });
+
+  test("a plugin's folder is one the person picked, read again in the same run without asking", async () => {
+    const root = await mkdtemp(join(tmpdir(), "cove-plugin-folder-"));
+    try {
+      await writeFile(join(root, "cove-plugin.json"), "{}");
+      const asked: (string | undefined)[] = [];
+      const picks = [undefined, root, "/nowhere/at-all"];
+      const { net, call } = setup(undefined, undefined, undefined, async (start) => {
+        asked.push(start);
+        return picks.shift();
+      });
+      await call(CHANNEL.hubPair, app, LINK);
+      const uploads: { name: string; bytes: Uint8Array }[] = [];
+      net.uploadFile = async (_target, _credential, input) => {
+        uploads.push(input);
+        return { ref: "package-1", kind: "file", mime: input.mime, size: input.bytes.byteLength, name: input.name };
+      };
+      const upload = (folder?: string) => call(CHANNEL.hubUploadPluginFolder, app, { hub_id: HUB, ...(folder !== undefined && { folder }) });
+      expect(await upload()).toEqual({ ok: true, value: null });
+      expect(await upload()).toEqual({ ok: true, value: { ref: "package-1", folder: root } });
+      expect(gunzipSync(uploads[0]?.bytes ?? new Uint8Array()).toString("utf8", 0, 16)).toBe("cove-plugin.json");
+      expect(await upload(root)).toMatchObject({ ok: true, value: { folder: root } });
+      expect(asked).toEqual([undefined, undefined]);
+      // A folder the window names by itself only says where the panel starts.
+      expect(await upload("/Users/me/.ssh")).toEqual({ ok: false, error: { name: "folder_unreadable" } });
+      expect(asked.at(-1)).toBe("/Users/me/.ssh");
+      expect(uploads).toHaveLength(2);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   test("opening in another app goes through the opener only, an HTML file after its warning", async () => {

@@ -62,7 +62,7 @@ describe("keeping a domain's lists", () => {
     const { wire, sync, data, phases } = setup();
     wire.connect();
     await wire.settle();
-    expect(lists(wire.methods).sort()).toEqual(["_cove/device/list", "_cove/domain/get", "_cove/provider/list", "_cove/session/list", "_cove/task/list", "_cove/worktree/list"]);
+    expect(lists(wire.methods).sort()).toEqual(["_cove/device/list", "_cove/domain/get", "_cove/plugin/list", "_cove/provider/list", "_cove/session/list", "_cove/task/list", "_cove/worktree/list"]);
     const d = data();
     expect(Object.keys(d.sessions).length).toBeGreaterThan(0);
     expect(d.devices[MOCK_DEFAULTS.deviceMiniId]?.name).toBeString();
@@ -95,6 +95,20 @@ describe("keeping a domain's lists", () => {
     op("provider/remove", { provider: p.id });
     await wire.settle();
     expect(data().providers[p.id]).toBeUndefined();
+  });
+
+  test("a plugin's change arrives with its topic and a removed one goes", async () => {
+    const { wire, op, data } = setup();
+    wire.connect();
+    await wire.settle();
+    const linear = Object.values(data().plugins).find((plugin) => plugin.key === "linear");
+    if (!linear) throw new Error("plugin missing");
+    op("plugin/update", { plugin: linear.id, version: linear.version, enabled: false });
+    await wire.settle();
+    expect(data().plugins[linear.id]?.state).toBe("disabled");
+    op("plugin/remove", { plugin: linear.id });
+    await wire.settle();
+    expect(data().plugins[linear.id]).toBeUndefined();
   });
 
   test("lists longer than a page are read page by page", async () => {

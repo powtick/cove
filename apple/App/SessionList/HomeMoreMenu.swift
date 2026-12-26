@@ -1,16 +1,16 @@
 import CoveKit
 import SwiftUI
 
-/// More (…) on a wide window: Devices, Automations, then Settings; red when a domain has a device error or an
-/// automation's unseen failure, amber when the app needs an update. The item with the problem names it as the menu's
-/// subtitle.
+/// More (…) on a wide window: Devices, Automations, Plugins, then Settings; red when a domain has a device error, an
+/// automation's unseen failure or a plugin that stopped, amber when the app needs an update. The item with the problem
+/// names it as the menu's subtitle.
 struct HomeMoreMenu: View {
     let coordinator: AppCoordinator
     let onOpenModule: (HomeModuleDestination) -> Void
 
     var body: some View {
         let updateDot = coordinator.appUpdate.state.showsSettingsDot
-        let red = coordinator.hasDeviceModuleError || coordinator.hasFailedScheduledTask
+        let red = coordinator.hasDeviceModuleError || coordinator.hasFailedScheduledTask || coordinator.hasPluginProblem
         return Menu {
             Button {
                 onOpenModule(.devices)
@@ -24,6 +24,14 @@ struct HomeMoreMenu: View {
                 } label: {
                     Label("Automations", systemImage: "calendar.badge.clock")
                     if coordinator.hasFailedScheduledTask { Text("An automation failed") }
+                }
+            }
+            if coordinator.appStore.hasModule(.plugins) {
+                Button {
+                    onOpenModule(.plugins)
+                } label: {
+                    Label("Plugins", systemImage: "puzzlepiece.extension")
+                    if coordinator.hasPluginProblem { Text("A plugin needs attention") }
                 }
             }
             Divider()

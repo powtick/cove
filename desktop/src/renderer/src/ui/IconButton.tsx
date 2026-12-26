@@ -20,7 +20,7 @@ export function IconButton({
   pressed?: boolean;
   onClick: () => void;
 }) {
-  const tone = pressed ? "bg-sel text-text" : `${small ? "text-text3" : "text-text2"} hover:bg-fill hover:text-text`;
+  const tone = pressed ? "bg-sel text-text" : `${small ? "text-text3" : "text-text2"} enabled:hover:bg-fill enabled:hover:text-text`;
   return (
     <button
       type="button"
@@ -29,7 +29,7 @@ export function IconButton({
       disabled={disabled}
       title={label}
       onClick={onClick}
-      className={`no-drag pressable flex ${small ? "size-act" : "size-hit"} ${tone} shrink-0 items-center justify-center rounded-item outline-none focus-visible:inset-ring focus-visible:inset-ring-ring`}
+      className={`no-drag pressable flex ${small ? "size-act" : "size-hit"} ${tone} shrink-0 items-center justify-center rounded-item outline-none focus-visible:inset-ring focus-visible:inset-ring-ring disabled:opacity-40`}
     >
       <Icon icon={icon} className={small ? "size-icon-sm" : ""} />
     </button>

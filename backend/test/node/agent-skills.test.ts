@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ReconcileMode } from "../../src/node/integrations/plan.js";
+import { renderPluginSkill } from "../../src/node/integrations/plugin-skill.js";
 import { reconcileAgentFiles } from "../../src/node/integrations/reconcile.js";
 import { renderSkillDoc, SKILL_MARKER } from "../../src/ops/cli-reference.js";
 import { commandWord } from "../../src/shared/shell-word.js";
@@ -29,6 +30,12 @@ test("all installed agents receive the rendered skill once, upgrade in place wit
     expect(await run("check")).toEqual(Array(3).fill("needs_repair"));
     for (const parent of parents) expect(await readdir(parent)).toEqual([]);
     expect(await run("install")).toEqual(Array(3).fill("repaired"));
+    for (const parent of parents) {
+      const plugin = await readFile(join(parent, "skills", "cove-plugin-creator", "SKILL.md"), "utf8");
+      expect(plugin).toBe(renderPluginSkill());
+      expect(plugin.startsWith(`---\nname: cove-plugin-creator\ndescription:`)).toBe(true);
+      expect(plugin.split("\n")).toContain(SKILL_MARKER);
+    }
     const versions = await Promise.all(paths.map((p) => stat(p)));
     expect(await run("install")).toEqual(Array(3).fill("ok"));
     for (const [i, path] of paths.entries()) {

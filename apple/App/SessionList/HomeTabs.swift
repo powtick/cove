@@ -69,9 +69,9 @@ extension View {
 }
 
 extension AppCoordinator {
-    /// The mark on “Manage”: a device error, an unseen failed run, or an app too old for a hub.
+    /// The mark on “Manage”: a device error, an unseen failed run, a plugin that stopped, or an app too old for a hub.
     var manageNeedsAttention: Bool {
-        hasDeviceModuleError || hasFailedScheduledTask || appUpdate.state.showsSettingsDot
+        hasDeviceModuleError || hasFailedScheduledTask || hasPluginProblem || appUpdate.state.showsSettingsDot
     }
 }
 

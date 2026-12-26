@@ -6,7 +6,7 @@ import { MenuModelSchema } from "./model.js";
 
 export const AgentFileStatusSchema = z.object({
   agent: z.string(),
-  kind: openEnum(["hooks", "skill"], "The kind of managed agent file."),
+  kind: openEnum(["hooks", "skill", "tools"], "The kind of managed agent file; `tools` is the entry for `cove mcp` where an agent reads it from a file."),
   state: openEnum(["ok", "repaired", "needs_repair", "conflict", "corrupt", "needs_trust", "skipped", "error"], "The result of checking or reconciling the file."),
   reason: z.string().optional(),
   manual_trust: z.boolean().optional().describe("The agent requires a one-time review of new hook definitions."),

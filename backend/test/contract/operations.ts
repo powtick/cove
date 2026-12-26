@@ -1,4 +1,5 @@
 // Successful calls use seeded state, rather than guessed inputs produced from the Zod schemas.
+import { createHash } from "node:crypto";
 import type { JsonObject } from "@agent-bridge/protocol";
 
 import type { OpName, OpParams } from "../../src/ops/index.js";
@@ -25,6 +26,7 @@ import {
   trigger,
   version,
 } from "./fixtures.js";
+import { account, iconPng, libraryUrl, newLibraryUrl, offered, packageRef, pluginKey, pluginManifest, pluginSettings, roomOptions, toolResult, upgradeFrom } from "./plugin-fixture.js";
 
 export interface OperationFixture<N extends OpName = OpName> {
   readonly block: Block;
@@ -45,6 +47,8 @@ const linuxNode = { device: ids.linuxDevice };
 const currentTask = { task: ids.task };
 const file = { ...live, path: path.file };
 const request = { request_id: ids.request };
+const plugin = { plugin: ids.plugin };
+const icon = createHash("sha256").update(iconPng).digest("hex");
 
 export const operationFixtures: FixtureTable = {
   "request/get": { block: "B1", params: { request_id: ids.completedRequest }, returns: { state: "done", op: "_cove/worktree/create" } },
@@ -174,6 +178,35 @@ export const operationFixtures: FixtureTable = {
   "task/runs": { block: "B8", params: currentTask },
   "task/preview": { block: "B8", params: { rule, timezone: "UTC", count: 1 }, returns: { next: [later] } },
   "task/mark_seen": { block: "B8", params: currentTask, returns: { task: { id: ids.task, unseen_failure: false } } },
+  "plugin/list": { block: "B10", params: {}, returns: { items: [{ id: ids.plugin, key: pluginKey, state: "running", account, icon }] } },
+  "plugin/get": { block: "B10", params: { plugin: pluginKey }, returns: { plugin: { id: ids.plugin }, manifest: { id: pluginManifest.id }, settings: pluginSettings } },
+  "plugin/icon": { block: "B10", params: { icon }, returns: { png: Buffer.from(iconPng).toString("base64") } },
+  "plugin/library_list": { block: "B10", params: {}, returns: { items: [{ id: ids.pluginLibrary, url: libraryUrl, single: false }] } },
+  "plugin/library_add": { block: "B10", params: { ...request, url: newLibraryUrl }, returns: { library: { url: newLibraryUrl, name: "Fixture library" } }, different: { url: libraryUrl } },
+  "plugin/library_refresh": { block: "B10", params: { library: ids.pluginLibrary }, returns: { library: { id: ids.pluginLibrary } } },
+  "plugin/library_remove": { block: "B10", params: { library: ids.pluginLibrary } },
+  "plugin/preview": { block: "B10", params: { package: packageRef }, returns: { offers: [{ path: "plugins/fixture" }, { path: "plugins/other" }] } },
+  "plugin/install": { block: "B10", params: { ...request, source: offered }, returns: { plugin: { key: "other", kind: "other", library: ids.pluginLibrary } }, different: { key: "another" } },
+  "plugin/upgrade": {
+    block: "B10",
+    params: { ...request, ...plugin, source: upgradeFrom },
+    returns: { plugin: { id: ids.plugin, installed_version: "1.1.0", account } },
+    different: { plugin: pluginKey },
+  },
+  "plugin/update": { block: "B10", params: { ...plugin, version, enabled: false }, returns: { plugin: { id: ids.plugin, state: "disabled", version: version + 1 } } },
+  "plugin/config_options": { block: "B10", params: { ...plugin, key: "rooms" }, returns: { options: roomOptions } },
+  "plugin/restart": { block: "B10", params: plugin, returns: { plugin: { id: ids.plugin } } },
+  "plugin/sign_out": { block: "B10", params: plugin, returns: { plugin: { id: ids.plugin, state: "needs_login" } } },
+  "plugin/remove": { block: "B10", params: plugin },
+  "plugin/login_start": { block: "B10", params: plugin, returns: { plugin: { id: ids.plugin, login: { step: { kind: "form" } } } } },
+  "plugin/login_answer": { block: "B10", params: { ...plugin, login: ids.pluginLogin, turn: 2, values: { token: "fixture-token" } } },
+  "plugin/login_cancel": { block: "B10", params: { ...plugin, login: ids.pluginLogin } },
+  "plugin/recent": { block: "B10", params: plugin, returns: { events: [{ title: "Hello from the fixture" }] } },
+  "plugin/events": { block: "B10", params: plugin, returns: { items: [{ id: ids.pluginEvent, plugin: ids.plugin, type: "message" }] } },
+  "plugin/send_test": { block: "B10", params: { ...plugin, type: "message" }, returns: { event: { plugin: ids.plugin, type: "message", test: true } } },
+  "plugin/tools": { block: "B10", actor: "owner_cli", params: {}, returns: { tools: [{ plugin: ids.plugin, plugin_key: pluginKey, name: "send", access: "write", account: account.name }] } },
+  "plugin/call_tool": { block: "B10", params: { ...request, ...plugin, tool: "send", arguments: { text: "hi" } }, returns: toolResult, different: { arguments: { text: "bye" } } },
+  "plugin/logs": { block: "B10", params: plugin, returns: { lines: [] } },
   "push/register": {
     block: "B9",
     actor: "phone",

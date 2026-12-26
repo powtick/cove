@@ -14,12 +14,14 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - Automations, on desktop, iPhone and iPad: have an agent work at a time you set. Each run opens a new session, runs a command in a terminal, or writes to a session you already have, daily, on weekdays, weekly, at an interval, once, or by a cron rule. While one run goes on the next one queues, or up to ten run at once. The page shows how the last runs went and lists every run, and you get a notification for each run that succeeds or fails. Pause one or all of them, run one now, or start from an example. The hub and the device need this version of Cove.
 - `cove task` lists, adds, edits, pauses, runs and removes automations from the command line.
-- Filter by domain: with more than one domain joined, one button narrows sessions, search, automations and devices to a single domain, on desktop, iPhone and iPad. Notifications, dots and counts still cover every domain, and only you change the filter.
+- Plugins connect a domain to other services: they receive events such as messages, and give agents tools. Install one from a public repository or a folder on your computer under Plugins on the desktop, sign in, and every agent in the domain can use its tools, as its own approval mode allows. iPhone and iPad show them too: what a plugin received, and signing in again when it has expired. A plugin runs on the hub and can read the hub's files and saved keys: install only what you trust.
+- `cove plugin` starts a plugin library from a template, installs and updates plugins and calls their tools. The `cove-plugin-creator` skill in the repository teaches an agent to write one.
+- Filter by domain: with more than one domain joined, one button narrows sessions, search, automations, plugins and devices to a single domain, on desktop, iPhone and iPad. Notifications, dots and counts still cover every domain, and only you change the filter.
 - Give each domain a logo from its page in Devices. It is the same on all your devices; without one, the domain shows the first character of its name. The hub needs this version of Cove.
 
 ### Changed
 
-- iPhone has a tab bar: Sessions, and Manage for automations, devices and settings. Search and New Session are at the top right.
+- iPhone has a tab bar: Sessions, and Manage for automations, plugins, devices and settings. Search and New Session are at the top right.
 - A domain name can be up to 8 Chinese characters or 16 letters. A longer name you already have stays until you rename it.
 
 ## [0.1.17] - 2026-12-25

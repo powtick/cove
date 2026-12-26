@@ -86,7 +86,7 @@ export class Gateway {
       },
     });
     this.deps = { ...options.deps, cursor: (topic, key) => this.watchers.cursor(topic, key) };
-    this.publisher = new Publisher(this.deps, this.watchers, this.deps.peerEvents);
+    this.publisher = new Publisher(this.deps, this.watchers, this.deps.peerEvents, (ids) => this.deps.plugins?.plugins.views(ids) ?? Promise.resolve([]));
     this.#log = options.log ?? noopLogger;
     this.calls = new OpCalls(this.deps, this.#log);
     this.#abpCalls = new AbpCalls(

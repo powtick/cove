@@ -281,6 +281,9 @@ actor CoordinatorMockServer {
         case CoveOps.taskList.name:
             return [ok(id, TaskListResult(items: fixture.tasks, cursor: cursor))]
 
+        case CoveOps.pluginList.name:
+            return [ok(id, PluginListResult(items: fixture.plugins, cursor: cursor))]
+
         case CoveOps.watch.name:
             if case .array(let subs) = params["subscriptions"] {
                 let topics = subs.compactMap { $0["topic"]?.stringValue }

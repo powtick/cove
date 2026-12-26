@@ -2,6 +2,7 @@
 // `LinkManager`, `IdentityStore`, `RequestLedger`, and typed hub requests/notifications.
 import type { JsonValue } from "@agent-bridge/protocol";
 import type * as z from "zod";
+import { callTimeoutMs } from "../../ops/call-timeout.js";
 import { cliWriteId, lostCliReply } from "../../ops/cli-session.js";
 import { NODE_REQUESTS, type NodeToHub, NodeToHubSchema } from "../../ops/node-control.js";
 import type { Scheduler, TimerHandle } from "../../platform/clock.js";
@@ -222,7 +223,7 @@ export class ControlLink {
   }
 
   requestCliCall(params: z.input<typeof NODE_REQUESTS.cli_call.params>): Promise<z.output<typeof NODE_REQUESTS.cli_call.result>> {
-    return this.#request("cli_call", NODE_REQUESTS.cli_call.params.parse(params), NODE_REQUESTS.cli_call.result);
+    return this.#request("cli_call", NODE_REQUESTS.cli_call.params.parse(params), NODE_REQUESTS.cli_call.result, Math.max(this.#requestTimeoutMs, callTimeoutMs(params.op)));
   }
 
   /** Looks up local `requests.json` results for hub reconciliation queries. */
@@ -243,7 +244,7 @@ export class ControlLink {
     this.#ws?.sendText(JSON.stringify(validated));
   }
 
-  #request<T>(type: keyof typeof NODE_REQUESTS, params: Record<string, unknown>, resultSchema: z.ZodType<T>): Promise<T> {
+  #request<T>(type: keyof typeof NODE_REQUESTS, params: Record<string, unknown>, resultSchema: z.ZodType<T>, timeoutMs = this.#requestTimeoutMs): Promise<T> {
     if (!this.connected || !this.#ws) {
       return Promise.reject(new ControlRequestError({ name: "host_unreachable", retryable: true, message: "hub control link is offline" }));
     }
@@ -253,7 +254,7 @@ export class ControlLink {
       const timer = this.#scheduler.scheduleOnce(() => {
         this.#pending.delete(id);
         reject(new ControlRequestError(lostCliReply(writeId, `hub did not answer ${type} in time`)));
-      }, this.#requestTimeoutMs);
+      }, timeoutMs);
 
       this.#pending.set(id, {
         writeId,

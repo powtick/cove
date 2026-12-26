@@ -16,6 +16,7 @@
             let workspaces: [CoveWorkspace]
             let hello: HelloResult
             let tasks: [CoveTask]
+            let plugins: [Plugin]
         }
 
         static func makeCoordinator() -> AppCoordinator? {
@@ -35,7 +36,7 @@
                 var hello = fixture.hello
                 hello.hub.name = name
                 // Push would ask for permission.
-                hello.modules = [.automations]
+                hello.modules = [.automations, .plugins]
                 domain.apply(.connected(hello))
                 domain.apply(.stateChanged(.connected))
                 domain.replaceDevices(fixture.devices, cursor: nil)
@@ -53,6 +54,8 @@
                     return task
                 }
                 domain.replaceTasks(tasks, cursor: nil)
+                // Lab's one is signed out.
+                domain.plugins.replace(fixture.plugins.filter { ($0.state == .loginExpired) == (index == 1) })
                 return domain
             }
             guard !domains.isEmpty else { return nil }

@@ -22,6 +22,7 @@ import file_preview
 import file_layout
 import folder_links
 import pairing
+import plugins
 import projects
 import navigation
 import agent_name
@@ -3152,6 +3153,7 @@ CASES = collect_cases(
     LOCAL_CASES,
     session_list.CASES,
     pairing.CASES,
+    plugins.CASES,
     app_update.CASES,
     files.CASES,
     file_preview.CASES,

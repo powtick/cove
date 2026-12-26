@@ -105,6 +105,25 @@ extension DomainRuntime {
             }
             return cursor
 
+        case .plugins:
+            let (rawItems, cursor) = try await fetchAllPages { after in
+                let res = try await client.call(
+                    CoveOps.pluginList,
+                    PluginListParams(after: after, limit: 200),
+                    timeoutMs: refetchTimeoutMs
+                )
+                return (res.items, res.next, res.cursor)
+            }
+            let items = deduplicatedKeepingLatest(rawItems, idOf: { $0.id })
+            model.plugins.replace(items)
+            if let cursor { model.cursors[key] = cursor }
+            try await persistReplacedItems(items, idOf: { $0.id }, cursor: cursor, for: key)
+            return cursor
+
+        case .pluginEvents:
+            // The detail page reads its events itself, a page at a time.
+            return nil
+
         case .deviceResources:
             await client.watch([(key: key, after: nil, live: nil)])
             return nil

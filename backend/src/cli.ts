@@ -70,6 +70,10 @@ async function main(): Promise<number> {
     if (process.connected) process.disconnect?.();
     return code;
   }
+  if (command === "mcp") {
+    const { runMcp } = await import("./cli/mcp-entry.js");
+    return runMcp({ nodeDir: env.nodeDir, sessionId: env.sessionId, version: VERSION });
+  }
   if (command === "exec") {
     const { runExecCommand } = await import("./cli/exec.js");
     return runExecCommand(rest, env.inheritedEnv);

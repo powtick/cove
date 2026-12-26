@@ -379,7 +379,7 @@ Desktop presence is registered by in-process notification connections. They are 
 
 Letters and agents' operation records are defined separately in M3 per agent-comms.md; "what other agents did" on a session is first read from `audit_log` (`actor.kind = agent` and `session_id` = this session), without a new table.
 
-### 3.4 Scheduled tasks (`0005_tasks.sql`)
+### 3.4 Scheduled tasks (`0005_automations_plugins.sql`)
 
 #### `tasks`: scheduled tasks
 
@@ -486,6 +486,57 @@ Index `(session_id, id desc)` for paging history. On a successful switch, the ga
 
 ---
 
+### 3.10 Plugins (`0005_automations_plugins.sql`)
+
+#### `plugin_libraries`: repositories plugins come from
+
+| Column | Type | Constraint |
+|---|---|---|
+| `id` | `text` | PK |
+| `url` | `text` | not null; unique (`https`, without `.git`) |
+| `name` | `text` | not null |
+| `single` | `boolean` | not null (one plugin instead of a library) |
+| `commit_id` | `text` | not null (the commit the archive in `plugins/libraries/` is of) |
+| `offers`, `skipped` | `jsonb` | not null (`PluginOffer[]`; folders that cannot be used, and why) |
+| `checked_at`, `created_at`, `updated_at` | `timestamptz` | not null |
+
+#### `plugins`: installed plugins
+
+| Column | Type | Constraint |
+|---|---|---|
+| `id` | `text` | PK |
+| `library_id` | `text` | FK → `plugin_libraries(id)` on delete set null |
+| `library_path` | `text` | Nullable (its folder in the library) |
+| `key` | `text` | not null; unique (the short name) |
+| `folder` | `text` | not null (under `plugins/installed/`; another one for each version) |
+| `manifest` | `jsonb` | not null (`PluginManifest` of the installed version) |
+| `icon` | `text` | Nullable (SHA-256; the file is in `plugins/icons/`) |
+| `account` | `jsonb` | Nullable (`{ id, name }`; empty until signed in) |
+| `secrets_ciphertext`, `secrets_nonce` | `bytea` | Both or neither (AES-256-GCM with `master.key`, bound to `id`) |
+| `settings` | `jsonb` | not null |
+| `login_expired`, `enabled` | `boolean` | not null |
+| `cursor` | `text` | Nullable (where the plugin goes on receiving) |
+| `version` | `int` | not null (counts edits, not what the plugin reports) |
+| `created_at`, `updated_at` | `timestamptz` | not null |
+
+- Index: `(library_id) where library_id is not null`.
+
+#### `plugin_events`: events received
+
+| Column | Type | Constraint |
+|---|---|---|
+| `id` | `text` | PK (UUIDv7: the order they were kept in) |
+| `plugin_id` | `text` | not null; FK → `plugins(id)` on delete cascade |
+| `event_id` | `text` | not null (the plugin's own id of the event) |
+| `type`, `title` | `text` | not null |
+| `happened_at`, `received_at` | `timestamptz` | not null |
+| `source`, `link`, `actor` | `jsonb` | Nullable |
+| `key`, `summary`, `body` | `text` | Nullable |
+| `test` | `boolean` | not null |
+
+- unique `(plugin_id, event_id)`: a repeated event is kept once. Indexes `(plugin_id, id desc)`, `(plugin_id, type, id desc)`, `(received_at)`.
+- Kept for 30 days, cleaned by `jobs`' `cleanup_plugin_events`. `check_plugin_libraries` looks for new versions once a day.
+
 ## 4. Lock order
 
 When one transaction locks several tables, **follow the order below**, and within a table by primary key ascending (written in `hub/db/lock-order.ts`, referenced by repository code, with tests checking the order of every multi-table transaction):
@@ -493,6 +544,7 @@ When one transaction locks several tables, **follow the order below**, and withi
 ```
 domain_settings → devices → nodes → clients → credentials → one_time_tokens
 → providers → provider_models → sessions → session_switches → tasks → task_runs → files → domain_profiles → uploads → file_uses
+→ plugin_libraries → plugins → plugin_events
 → updates → update_targets → backups → push_registrations → notifications → notification_deliveries → notification_receipts
 → device_agents → device_workspaces → requests → jobs → audit_log
 ```
@@ -512,6 +564,7 @@ ABP hosted tables are written only in `abp-store/`'s own transactions, never in 
 | Session end archiving | `sessions` (write `archived_at`) → `notifications` (withdraw) → `audit_log` |
 | Task due | `domain_settings` (read) → `tasks` (`for update`, check that the job's time is still `next_at`) → `task_runs` (insert `running`, `queued` or `skipped`) → `tasks` (next time) → `jobs` (delete this one, insert the next) |
 | Task run starts or ends | `tasks` (`for update`) → `task_runs`. The launch itself happens outside the transaction |
+| Plugin event | `plugins` (`for update`: the type exists) → `plugin_events` (insert, nothing when it is there) → `plugins` (cursor) |
 | Remove a node being updated | After device and session wrap-up, the removal transaction locks `updates`, then marks the corresponding `update_targets` failed; when the whole round ends it deletes the corresponding `jobs` |
 | All-updates start | `updates` (insert) → `update_targets` (insert) → `jobs` (`update_round`) → `audit_log` |
 | After restore | `devices` (`for update`) → `nodes` (read) → `clients` → `credentials` → `tasks` → `jobs` (delete task due times) → `audit_log`; device wrap-up |
@@ -533,7 +586,7 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0002_core.sql` | `domain_settings`, `domain_profiles`, `devices`, `nodes`, `clients`, `credentials`, `one_time_tokens`, `providers`, `provider_models`, `sessions`, `session_switches`, `requests`, `audit_log`, `files`, `uploads`, `file_uses`, `device_agents`, `device_workspaces`, `backups`, `jobs`, enabling `pg_trgm` |
 | `0003_updates.sql` | `updates`, `update_targets`. On hub restart, confirm the first step by target version; on node reconnect, continue the round by the reported version and the persisted target. |
 | `0004_push.sql` | `push_registrations`, `notifications`, `notification_deliveries`, `notification_receipts` |
-| `0005_tasks.sql` | `tasks`, `task_runs`, and the changes in §3.4. Not released yet: tables of features that ship with it are added to this file |
+| `0005_automations_plugins.sql` | `tasks`, `task_runs` and the changes in §3.4; `plugin_libraries`, `plugins` and `plugin_events` (§3.10). Not released yet: tables of features that ship with it are added to this file |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade).
 - `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

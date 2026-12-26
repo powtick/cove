@@ -27,7 +27,7 @@ public struct WatchParams: Codable, Hashable, Sendable {
 
     public struct Subscription: Codable, Hashable, Sendable {
         public var topic: WatchParams.Subscription.Topic
-        /// The task of a keyed topic.
+        /// The task or plugin of a keyed topic.
         public var key: String?
         public var after: Cursor?
         /// `device_resources`: samples every 5 s instead of every 60 s while the device screen is
@@ -81,6 +81,8 @@ public struct WatchParams: Codable, Hashable, Sendable {
             case services
             case tasks
             case taskRuns = "task_runs"
+            case plugins
+            case pluginEvents = "plugin_events"
         }
     }
 }

@@ -90,7 +90,8 @@ struct AppCoordinatorTests {
         func reconnected(with modules: [HubModule]) async throws -> Set<String> {
             await server.restart(with: modules)
             await coordinator.retryDomain(id: domain.id)
-            let last = modules.contains(.automations) ? "tasks" : "sessions"
+            // What was subscribed to before comes back first, then what is new.
+            let last = modules.contains(.plugins) ? "plugins" : modules.contains(.automations) ? "tasks" : "sessions"
             while !(await server.watchedTopics.contains(last)) {
                 try Task.checkCancellation()
                 await Task.yield()
@@ -103,6 +104,10 @@ struct AppCoordinatorTests {
         // Switched off, its topic does not take the other subscriptions down with it.
         #expect(try await !reconnected(with: [.push]).contains("tasks"))
         #expect(try await reconnected(with: [.push, .automations]).contains("tasks"))
+        // The plugins come and go the same way.
+        #expect(try await reconnected(with: [.push, .automations, .plugins]).contains("plugins"))
+        #expect(!domain.plugins.items.isEmpty)
+        #expect(try await !reconnected(with: [.push, .automations]).contains("plugins"))
     }
 
     @Test(.timeLimit(.minutes(1)))

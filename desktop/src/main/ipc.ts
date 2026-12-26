@@ -3,6 +3,7 @@ import { PushTimingSchema } from "../shared/presence";
 // reach a hub, each input parsed before it is used, each sender checked to be the app's own page. What goes
 // back is DomainView, HubResult, LinkState and ABP bytes; none of them can hold a credential.
 
+import { PLUGIN_FOLDER_TOO_LARGE, packPluginFolder } from "@cove/backend/plugin-folder";
 import * as z from "zod";
 import { CHANNEL, type FileApps, type HubResult } from "../shared/bridge";
 import type { Hub } from "./hub";
@@ -27,6 +28,7 @@ const HubId = z.string().min(1).max(200);
 const Addrs = z.array(z.string().max(300)).min(1).max(32);
 const NameSchema = z.string().min(1).max(255);
 const UploadSchema = z.object({ hub_id: HubId, upload_id: z.uuid().optional(), name: NameSchema, mime: z.string().min(1).max(200), bytes: z.instanceof(Uint8Array) });
+const PluginFolderSchema = z.object({ hub_id: HubId, folder: z.string().min(1).max(4096).optional() });
 const DownloadSchema = z.object({
   hub_id: HubId,
   ref: z
@@ -65,6 +67,7 @@ export const HUB_CHANNELS = [
   CHANNEL.hubPair,
   CHANNEL.hubLeave,
   CHANNEL.hubUploadFile,
+  CHANNEL.hubUploadPluginFolder,
   CHANNEL.hubDownloadFile,
   CHANNEL.hubPreviewFile,
   CHANNEL.hubSaveFile,
@@ -115,6 +118,7 @@ export interface FileHost {
   preview: (name: string, write: (path: string) => Promise<void>, wanted: () => boolean) => Promise<boolean>;
   chooseFile: (name: string) => Promise<string | undefined>;
   opening?: Opening | undefined;
+  chooseFolder: (start: string | undefined) => Promise<string | undefined>;
 }
 
 /** Quick Look, saving a copy, the apps for a file and opening it in one: each from a download the main process makes. */
@@ -245,6 +249,20 @@ export function handleHubIpc(ipc: IpcHost, hub: Hub, trusted: (url: string) => b
     return hub.uploadFile(file, (offset) => {
       if (upload_id && frame && !frame.detached) frame.send?.(CHANNEL.hubUploadProgress, upload_id, offset);
     });
+  });
+  // Only a folder the person picked in the system panel is read; in the same run it is read again without asking.
+  const picked = new Set<string>();
+  invoke(CHANNEL.hubUploadPluginFolder, async ([input]): Promise<HubResult<{ ref: string; folder: string } | null>> => {
+    const p = PluginFolderSchema.safeParse(input);
+    if (!p.success) return badInput;
+    const known = p.data.folder;
+    const folder = known !== undefined && picked.has(known) ? known : await files.chooseFolder(known);
+    if (folder === undefined) return { ok: true, value: null };
+    picked.add(folder);
+    const packed = await packPluginFolder(folder).catch((error: unknown) => (error instanceof Error && error.message === PLUGIN_FOLDER_TOO_LARGE ? "attachment_too_large" : "folder_unreadable"));
+    if (typeof packed === "string") return { ok: false, error: { name: packed } };
+    const done = await hub.uploadFile({ hub_id: p.data.hub_id, name: "plugin.tar.gz", mime: "application/gzip", bytes: packed });
+    return done.ok ? { ok: true, value: { ref: done.value.ref, folder } } : done;
   });
   invoke(CHANNEL.hubDownloadFile, ([input]) => {
     const p = DownloadSchema.safeParse(input);

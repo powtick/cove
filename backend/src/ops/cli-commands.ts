@@ -1,4 +1,5 @@
 import type { GuideError } from "./cli-errors.js";
+import { PLUGIN_COMMANDS } from "./cli-plugin.js";
 import { TASK_COMMANDS } from "./cli-task.js";
 import { DOMAIN_OPS } from "./domain.js";
 import { PROVIDER_OPS } from "./provider.js";
@@ -441,4 +442,5 @@ export const CLI_SUBCOMMANDS: readonly CommandGuide[] = [
     errors: [],
     diagnostic: "Use the installed absolute path if the shell cannot find cove.",
   },
+  ...PLUGIN_COMMANDS,
 ];

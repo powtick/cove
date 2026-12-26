@@ -142,6 +142,13 @@ export const ERRORS = {
   once_done: cove(C.PreconditionFailed, false),
   run_started: cove(C.PreconditionFailed, false),
   device_not_usable: cove(C.Forbidden, false),
+  // Plugins.
+  library_unreachable: cove(C.Unavailable, true, "reason"),
+  plugin_invalid: cove(C.PreconditionFailed, false, "field", "reason"),
+  plugin_failed: cove(C.PreconditionFailed, false, "reason"),
+  plugin_not_running: cove(C.PreconditionFailed, false, "reason"),
+  plugin_timeout: cove(C.Unavailable, false),
+  invalid_arguments: cove(C.InvalidParams, false, "reason"),
   // Uploads and downloads.
   attachment_too_large: cove(C.PreconditionFailed, false, "max_bytes"),
   offset_mismatch: cove(C.Conflict, false, "offset"),

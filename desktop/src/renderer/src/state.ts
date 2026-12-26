@@ -79,6 +79,8 @@ export interface ActionRecord {
     | "model/create"
     | "model/update"
     | "model/remove"
+    // The plugin pages' (modules §6), named after their hub operation.
+    | `plugin/${string}`
     // The file panel's (design/files.md, flows §20), named after their node operation.
     | "fs/list"
     | "fs/read"
@@ -122,6 +124,8 @@ export interface ActionRecord {
   name?: string;
   /** The model services' (modules §4“Model Services”): which provider, which of its models. */
   provider?: string;
+  /** The plugin pages': which plugin. */
+  plugin?: string;
   model?: string;
   effort?: string;
   service?: string;
@@ -145,9 +149,9 @@ export type SidebarMode = "docked" | "rail" | "overlay";
  * sessions, automations and devices at the top, settings at the bottom. The sidebar's content
  * follows; automations and devices have none (modules §1).
  */
-export type Module = "sessions" | "tasks" | "devices" | "settings";
+export type Module = "sessions" | "tasks" | "plugins" | "devices" | "settings";
 
-/** The automations and the devices take the whole area right of the rail. */
+/** The automations, the plugins and the devices take the whole area right of the rail. */
 export const hasSidebar = (module: Module): boolean => module === "sessions" || module === "settings";
 
 /** Settings: three groups, all about this app (modules §3). */

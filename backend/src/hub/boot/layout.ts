@@ -25,6 +25,8 @@ export interface HubPaths {
   readonly files: string;
   /** APNs signing key. */
   readonly apns: string;
+  /** Installed plugins, plugin libraries and their pictures. */
+  readonly plugins: string;
   /** Default place for backups (the `backup.path` domain setting starts here). */
   readonly backups: string;
   /** Launcher-managed executables and the trial/ candidate. */
@@ -48,6 +50,7 @@ export function hubPaths(root: string): HubPaths {
     recoveryKey: join(root, "recovery.key"),
     files: join(root, "files"),
     apns: join(root, "apns"),
+    plugins: join(root, "plugins"),
     backups: join(root, "backups"),
     bin: join(root, "bin"),
     releases: join(root, "releases"),
@@ -61,7 +64,8 @@ export function backupLayout(paths: HubPaths): DataDirLayout {
   return {
     config: paths.config,
     plain: { "hub-id": paths.hubId, "cert.pem": paths.cert },
-    trees: [{ from: paths.files, into: "files" }],
+    // A library's archive is left out: the hub downloads it again when it needs it.
+    trees: [{ from: paths.files, into: "files" }, ...["installed", "icons"].map((name) => ({ from: join(paths.plugins, name), into: `plugins/${name}` }))],
     secrets: { "key.pem": paths.key, "master.key": paths.masterKey, "apns.p8": join(paths.apns, APNS_KEY_FILE) },
     recoveryKey: paths.recoveryKey,
   };

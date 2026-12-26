@@ -112,10 +112,11 @@ struct PairClientView: View {
     }
 }
 
-/// QR code drawn locally with Core Image; the payload is the one-time pairing link. The image is made once per
-/// link in `task`, not on every body.
-private struct QRCodeView: View {
+/// QR code drawn locally with Core Image: a one-time pairing link, a plugin's sign-in. The image is made once per text
+/// in `task`, not on every body.
+struct QRCodeView: View {
     let text: String
+    var label: LocalizedStringKey = "Pairing QR code"
     @State private var image: UIImage?
     @State private var attempted = false
 
@@ -127,9 +128,9 @@ private struct QRCodeView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: CoveTheme.Size.qr)
-                    .accessibilityLabel(String(localized: "Pairing QR code"))
+                    .accessibilityLabel(label)
             } else if attempted {
-                Text("Pairing code unavailable")
+                Text("QR code unavailable")
                     .font(CoveTheme.Typography.footnote)
                     .foregroundStyle(CoveTheme.Colors.text2)
             } else {

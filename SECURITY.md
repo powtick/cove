@@ -44,6 +44,11 @@ beyond your own network.
 - **Secrets at rest.** API keys you register for third-party model providers are encrypted on the hub with
   a master key in the hub's data directory. They are sent to a node only when a session starts and are
   visible to that agent's process.
+- **Plugins run as the hub.** A plugin you install is a program that runs on the hub's device as the hub's own
+  user (root in the Docker image), without isolation. It can read everything the hub can, `master.key` and the
+  database password included, and reach the network. Any agent can install one with `cove plugin install`. Install
+  only plugins you trust; updates are never installed without being asked for. Credentials you give a plugin are
+  encrypted like provider keys and reach neither nodes nor agents, but every agent in the domain can use its tools.
 - **Backups are not fully encrypted.** Only the key bundle in a backup is encrypted with the recovery key:
   the certificate's private key, `master.key`, the APNs key and the database password. The database dump,
   attachments, `config.json` and the public certificate are stored unencrypted, next to the hub's data by

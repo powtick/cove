@@ -47,6 +47,8 @@ const NO_DOMAINS: HubData = { started: false, order: [], domains: {} };
 export const NO_HUB: StoreApi<HubData> = createStore<HubData>()(() => NO_DOMAINS);
 
 type FilesChanged = (hubId: string, watch: string) => void;
+/** A plugin whose events are watched (`_cove/watch` of `plugin_events`) received something. */
+type PluginEvents = (hubId: string, plugin: string) => void;
 /** A link or a one-time code seen in a sign-in terminal this client started (`_cove/agent/login_hinted`). */
 type LoginHinted = (hubId: string, hint: z.infer<(typeof NOTIFICATIONS)["agent/login_hinted"]["params"]>) => void;
 
@@ -62,6 +64,7 @@ export interface HubDataOptions {
 
 interface DomainOptions extends HubDataOptions {
   readonly filesChanged: FilesChanged;
+  readonly pluginEvents: PluginEvents;
   readonly loginHinted: LoginHinted;
 }
 
@@ -278,6 +281,7 @@ class Domain {
     }
     if (method !== "_cove/changed") return;
     const change = changedOf(params);
+    if (change?.topic === "plugin_events" && change.key !== undefined) return this.#o.pluginEvents(this.#hubId, change.key);
     if (change) return this.#sync.changed(change);
     // A topic this version keeps, in a shape it cannot read: read it again rather than skip it.
     const topic = topicOf(params);
@@ -291,6 +295,7 @@ export interface HubDataRuntime {
   link(hubId: string): DomainLink | undefined;
   refreshDevice(hubId: string, id: string): Promise<void>;
   onFilesChanged(listener: FilesChanged): () => void;
+  onPluginEvents(listener: PluginEvents): () => void;
   onLoginHint(listener: LoginHinted): () => void;
   /** Session outputs of every domain's engine (the session page's feed). */
   onEngine(listener: (hubId: string, output: ClientOutput) => void): () => void;
@@ -316,12 +321,16 @@ export function startHubData(options: HubDataOptions): HubDataRuntime {
   };
   const { bridge } = options;
   const filesListeners = new Set<FilesChanged>();
+  const eventListeners = new Set<PluginEvents>();
   const hintListeners = new Set<LoginHinted>();
   const droppedListeners = new Set<(hubId: string) => void>();
   const domainOptions: DomainOptions = {
     ...options,
     filesChanged: (hub, watch) => {
       for (const listener of filesListeners) listener(hub, watch);
+    },
+    pluginEvents: (hub, plugin) => {
+      for (const listener of eventListeners) listener(hub, plugin);
     },
     loginHinted: (hub, hint) => {
       for (const listener of hintListeners) listener(hub, hint);
@@ -376,6 +385,10 @@ export function startHubData(options: HubDataOptions): HubDataRuntime {
     onFilesChanged: (listener) => {
       filesListeners.add(listener);
       return () => filesListeners.delete(listener);
+    },
+    onPluginEvents: (listener) => {
+      eventListeners.add(listener);
+      return () => eventListeners.delete(listener);
     },
     onLoginHint: (listener) => {
       hintListeners.add(listener);

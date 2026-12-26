@@ -1,6 +1,6 @@
 # Scheduled tasks
 
-Scheduled tasks are the built-in hub module `automations`, not an extension: they can be switched off in the hub configuration, and while off `task/*` returns `module_disabled` and clients do not show the page (see [extensions.md](extensions.md#9-built-in-hub-modules)).
+Scheduled tasks are the built-in hub module `automations`, not an extension: they can be switched off in the hub configuration, and while off `task/*` returns `module_disabled` and clients do not show the page (see [extensions.md](extensions.md#1-built-in-hub-modules)).
 
 - When due, the hub opens a new session per the task's settings, or sends a message to an existing session.
 - It goes through the same operation set the app and the command line use.
@@ -20,7 +20,7 @@ A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
   - Attachments are uploaded files. The hub keeps each one's own file name with the task, whatever name the client sent.
 - **`max_running`**: how many of its runs may go on at once, 1 to 10. With 1, the default, a run waits for the previous one. A task that sends to a session always has 1.
 - **State**: running on its schedule, or paused and why: by the user, a one-time task that is over, or after a restore.
-- **Who created it, who changed it**: which client, which session's agent, or an extension. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
+- **Who created it, who changed it**: which client or which session's agent. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
 - **`version`**: an optimistic lock for edits, see [database.md](database.md#3-writing-performance-transactions-deadlocks). The schedule moving on does not change it.
 
 A **terminal** task has the agent `shell`: its message is a command. The hub creates the session with the `command` launch setting, the shell runs it and ends, and the session keeps the exit code and the last line ([terminals.md](terminals.md)). The node has to know that setting (`command` in ABP's `bridge.lifecycle@1`); a run on an older node fails with `node_outdated`.

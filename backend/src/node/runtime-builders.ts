@@ -18,7 +18,7 @@ import type { FsWatchFactory } from "../platform/watch.js";
 import { AGENT_STARTUP_TIMEOUT_MS, NODE_TERMINAL_REPLAY_BYTES, OUTBOX_CHECKPOINT_EVERY } from "../shared/constants.js";
 import { runDetached } from "../shared/detached.js";
 import { envValue } from "../shared/env.js";
-import type { Logger } from "../shared/log.js";
+import { errorCodeForLog, type Logger } from "../shared/log.js";
 import type { AgentFileStatus } from "../shared/schemas/device.js";
 import { AGENT_CATALOG, type AgentDescriptor } from "./agents/catalog.js";
 import { AgentProber } from "./agents/prober.js";
@@ -31,6 +31,7 @@ import type { LinkManager } from "./hub-link/links.js";
 import { FileOutbox, type FileOutboxFs } from "./hub-link/outbox.js";
 import type { ReconcileMode } from "./integrations/plan.js";
 import { reconcileAgentFiles } from "./integrations/reconcile.js";
+import { reconcileToolFile } from "./integrations/tool-file.js";
 import type { SettingsMerger } from "./launcher/assemble.js";
 import { AttachmentStager } from "./launcher/attachments.js";
 import { NodeLauncher } from "./launcher/launcher.js";
@@ -248,6 +249,12 @@ export function buildLauncher(deps: {
     resolveWorktreePath: (id) => deps.refs.worktrees?.findWorktree(id)?.worktree.path ?? deps.repos.getById(id)?.path,
     ...(deps.options.settingsMerger === undefined ? {} : { settingsMerger: deps.options.settingsMerger }),
     ...(deps.options.selfCommand === undefined ? {} : { selfCommand: deps.options.selfCommand }),
+    addToolServer: async (file, server) => {
+      const { homeDir, clock, platform = process.platform } = deps.options;
+      const failed = (error: unknown) => ({ state: "error", reason: errorCodeForLog(error, "io_error") });
+      const done = await reconcileToolFile({ path: join(homeDir, file), server, mode: "add", clock, platform }).catch(failed);
+      if (done?.reason !== undefined) deps.log.warn("agent_file_failed", { kind: "tools", state: done.state, reason: done.reason });
+    },
     platform: deps.options.platform ?? process.platform,
     ...(deps.onEndedAtStart && { onEndedAtStart: deps.onEndedAtStart }),
     onLaunched: (session, id, subdir) => {

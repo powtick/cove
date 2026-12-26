@@ -453,7 +453,7 @@ public final class AppCoordinator {
         runtime.startRefetch(for: TopicKey(topic: .domain))
         // The hub refuses a whole subscription for one topic it does not have. A module can be switched on later: its
         // topics are new on the connection that says so.
-        let topics = [CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks, .deviceResources]
+        let topics = [CoveTopic.domain, .devices, .worktrees, .sessions, .services, .tasks, .plugins, .deviceResources]
             .filter { $0.module.map(runtime.model.hasModule) ?? true }
         let known = bootstrappedTopics[domainID] ?? []
         bootstrappedTopics[domainID] = Set(topics)

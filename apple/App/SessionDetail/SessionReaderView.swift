@@ -76,7 +76,7 @@ struct SessionReaderView: View {
         case .plan(let title, _):
             return title.isEmpty ? String(localized: "Plan") : title
         case .tool(let step):
-            return step.title
+            return session?.title(of: step) ?? step.title
         }
     }
 

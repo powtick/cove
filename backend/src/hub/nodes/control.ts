@@ -56,6 +56,8 @@ export interface ControlDeps {
   /** Launches the hub has stamped and not yet recorded, for `launch_params`. */
   readonly launches: InFlightLaunches;
   readonly secretBox: SecretBox;
+  /** Whether sessions get the plugins' tools: some plugin has one. */
+  readonly offersTools?: () => Promise<boolean>;
   /** Runs an operation through the same gateway as client requests. */
   readonly callCli: (principal: Principal, op: string, params: JsonValue, isOpen: () => boolean, requestId: string) => Promise<CliCalled>;
   /** Pushes and closes what an operation changed. */

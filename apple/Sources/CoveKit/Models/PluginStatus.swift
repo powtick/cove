@@ -1,0 +1,82 @@
+import AgentBridgeKit
+import Foundation
+
+public struct ScopedPluginID: Hashable, Sendable {
+    public let domainID: String
+    public let pluginID: String
+
+    public init(domainID: String, pluginID: String) {
+        self.domainID = domainID
+        self.pluginID = pluginID
+    }
+}
+
+/// Why a plugin does not work, as its row and page say it (`design/modules.md` §6).
+public enum PluginTrouble: Hashable, Sendable {
+    /// `silentDays`: for how many whole days no event came; zero is not said.
+    case loginExpired(silentDays: Int)
+    case failed
+    case needsLogin
+    case needsSettings
+    case disabled
+    /// The plugin's own words, while it runs.
+    case problem(String)
+
+    public enum Remedy: Sendable { case signIn, restart }
+
+    /// What a phone can do about it. Settings and turning it on are the desktop's.
+    public var remedy: Remedy? {
+        switch self {
+        case .loginExpired, .needsLogin: .signIn
+        case .failed: .restart
+        case .needsSettings, .disabled, .problem: nil
+        }
+    }
+
+    /// Something broke; the others were left unfinished or turned off by a person.
+    public var isError: Bool {
+        switch self {
+        case .loginExpired, .failed, .problem: true
+        case .needsLogin, .needsSettings, .disabled: false
+        }
+    }
+}
+
+extension Plugin {
+    /// Nil while it works or is on its way up.
+    public func trouble(now: Date) -> PluginTrouble? {
+        switch state {
+        case .loginExpired:
+            let last = lastEventAt.flatMap { TimeFormatter.parseISO8601($0.rawValue) }
+            return .loginExpired(silentDays: last.map { max(0, Int(now.timeIntervalSince($0) / 86_400)) } ?? 0)
+        case .failed: return .failed
+        case .needsLogin: return .needsLogin
+        case .needsSettings: return .needsSettings
+        case .disabled: return .disabled
+        default: return problem.map(PluginTrouble.problem)
+        }
+    }
+}
+
+extension DomainPlugins {
+    /// The MCP server agents get the plugins' tools from; a tool there is `<key>__<tool>`.
+    private static let toolServer = "cove"
+
+    /// “Lark · Send a message” for a call of a plugin's tool; nil for any other tool, and once the plugin is gone.
+    public func toolName(for call: MCPToolReference) -> String? {
+        guard call.server == Self.toolServer, let split = call.tool.range(of: "__") else { return nil }
+        let key = call.tool[..<split.lowerBound]
+        let name = call.tool[split.upperBound...]
+        guard let plugin = items.values.first(where: { $0.key == key }),
+            let tool = plugin.tools.first(where: { $0.name == name })
+        else { return nil }
+        return "\(plugin.name) · \(tool.title)"
+    }
+}
+
+extension SessionDetailModel {
+    /// A step's line: a plugin's tool by the names people know, every other tool as the agent titled it.
+    public func title(of step: TimelineToolCall) -> String {
+        step.mcp.flatMap(domainModel.plugins.toolName(for:)) ?? step.title
+    }
+}

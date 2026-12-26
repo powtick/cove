@@ -1,6 +1,7 @@
 import type { HubModule } from "@cove/backend/ops";
 import { useMemo } from "react";
 import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { live } from "../data/live";
 import { domainsWith } from "../data/settings-ops";
 import { useShownDomains } from "./scope";
@@ -10,12 +11,20 @@ export function moduleOn(module: HubModule): boolean {
   return !live || domainsWith(live.store.getState(), module).length > 0;
 }
 
-const everyModule = (_module: HubModule) => true;
+/** The domains whose hub has `module` on; null in the samples, where every domain has every module. */
+export const useModuleDomains: (module: HubModule) => readonly string[] | null = live ? moduleDomains(live) : () => null;
 
-export const useModuleOn: (module: HubModule) => boolean = live ? hubModule(live) : everyModule;
+export function useModuleOn(module: HubModule): boolean {
+  const domains = useModuleDomains(module);
+  return domains === null || domains.length > 0;
+}
 
-function hubModule(runtime: NonNullable<typeof live>) {
-  return (module: HubModule) => useStore(runtime.store, (hub) => domainsWith(hub, module).length > 0);
+function moduleDomains(runtime: NonNullable<typeof live>) {
+  return (module: HubModule) =>
+    useStore(
+      runtime.store,
+      useShallow((hub) => domainsWith(hub, module)),
+    );
 }
 
 /** The shown domains whose hub has `module` on: a domain without it has nothing on that module's page. */

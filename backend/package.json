@@ -11,6 +11,7 @@
   "exports": {
     "./release": "./src/shared/release.ts",
     "./hardware-id": "./src/platform/hardware-id.ts",
+    "./plugin-folder": "./src/shared/plugin-folder.ts",
     "./ops": {
       "source": "./src/ops/index.ts",
       "default": "./src/ops/index.ts"

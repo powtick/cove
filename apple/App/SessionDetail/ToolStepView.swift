@@ -347,7 +347,8 @@ struct ToolStepRowView: View {
     var body: some View {
         // Closures below hold only these values, not `self` with the call's output.
         let label = ToolStepLabel(
-            icon: Self.icon(step.kind), title: step.title, isRunning: isRunning, failed: step.status == .failed,
+            icon: Self.icon(step.kind), title: model?.title(of: step) ?? step.title, isRunning: isRunning,
+            failed: step.status == .failed,
             waiting: step.waitingForAnswer || step.status == .pending, startedAtISO: step.startedAtISO,
             added: step.addedCount, removed: step.removedCount, durationMs: step.durationMs)
         let openTool = onOpenToolReader

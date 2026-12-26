@@ -4,6 +4,7 @@
 
 import { Apns } from "../../platform/apns.js";
 import { loadApnsKey } from "../../platform/apns-key.js";
+import type { SpawnChild } from "../../platform/child.js";
 import type { Scheduler } from "../../platform/clock.js";
 import { SecretBox } from "../../platform/crypto.js";
 import type { SqlDatabase } from "../../platform/db.js";
@@ -30,6 +31,8 @@ import { LocalAttachmentStore } from "../files/store.js";
 import type { HubIdentity } from "../handlers/context.js";
 import { ensureRecurringJobs, jobHandlers } from "../jobs/handlers.js";
 import { JobRunner } from "../jobs/runner.js";
+import { pluginJobHandlers } from "../modules/plugins/jobs.js";
+import type { PluginMachine } from "../modules/plugins/module.js";
 import { pushJobHandlers } from "../modules/push/jobs.js";
 import { refuse } from "../outcome.js";
 import { taskJobHandlers } from "../schedules/jobs.js";
@@ -52,6 +55,10 @@ export interface HubMachine {
   readonly newId: () => string;
   readonly randomBytes: (count: number) => Uint8Array;
   readonly runner: CommandRunner;
+  /** Starts plugins; without it (and `releaseHttp`) the module `plugins` has nothing to run. */
+  readonly spawnChild?: SpawnChild;
+  /** This program: it runs the plugins written in TypeScript. */
+  readonly execPath?: string;
   readonly listen: Listen;
   readonly openDatabase: (url: string) => SqlDatabase;
   readonly readNetworkHosts: () => string[] | Promise<string[]>;
@@ -141,7 +148,30 @@ function makeBackups(
 
 function enabledJobHandlers(app: HubApp, deps: Omit<Parameters<typeof jobHandlers>[0], "uploads">, backup: boolean) {
   const { backup_daily, ...core } = jobHandlers({ ...deps, uploads: app.uploads });
-  return { ...core, ...(backup && { backup_daily }), ...(app.push && pushJobHandlers(app.push)), ...(app.schedules && taskJobHandlers(app.schedules, deps.clock)) };
+  return {
+    ...core,
+    ...(backup && { backup_daily }),
+    ...(app.push && pushJobHandlers(app.push)),
+    ...(app.schedules && taskJobHandlers(app.schedules, deps.clock)),
+    ...(app.plugins && pluginJobHandlers(app.plugins, deps)),
+  };
+}
+
+/** The runner of the background jobs, with the rows of the recurring ones in place. It starts working once it is woken. */
+async function prepareJobs(
+  app: HubApp,
+  deps: Parameters<typeof enabledJobHandlers>[1],
+  { machine, backupEnabled, onError }: { readonly machine: HubMachine; readonly backupEnabled: boolean; readonly onError: (task: string, error: unknown) => void },
+): Promise<JobRunner> {
+  const jobs = new JobRunner({ ...deps, scheduler: machine.scheduler, handlers: enabledJobHandlers(app, deps, backupEnabled), onError });
+  const enabled = { pushEnabled: !!app.push, tasksEnabled: !!app.schedules, pluginsEnabled: !!app.plugins, backupEnabled };
+  await ensureRecurringJobs({ ...enabled, db: deps.db, clock: machine.clock, newId: machine.newId, localOffset: machine.localOffset });
+  return jobs;
+}
+
+function pluginMachine({ options, paths, machine }: Pick<BootContext, "options" | "paths" | "machine">): PluginMachine | undefined {
+  const { spawnChild: spawn, execPath: bun, releaseHttp: http, runner } = machine;
+  return spawn && bun && http ? { root: paths.plugins, bun, env: options.env, runner, spawn, http } : undefined;
 }
 
 async function recoveredBlobs(root: string) {
@@ -219,6 +249,12 @@ async function bootUpdates({ options, paths, hub, machine, db }: BootContext, ke
   };
 }
 
+/** Plugins start last: while an update is on trial, the hub before it may still run the same ones. */
+async function becomeHealthy(app: HubApp): Promise<void> {
+  await app.confirmUpdateHealth();
+  await app.plugins?.plugins.start();
+}
+
 export async function startHub(options: HubStartOptions, machine: HubMachine): Promise<RunningHub> {
   const { config, log } = options;
   const paths = hubPaths(options.dataDir);
@@ -270,22 +306,21 @@ export async function startHub(options: HubStartOptions, machine: HubMachine): P
       attachmentStore: new LocalAttachmentStore(paths.files),
       fsBlobStore,
       dirWritable: machine.dirWritable,
+      plugins: pluginMachine({ options, paths, machine }),
       log,
     });
     const running = app;
     const listener = listenRunning(running, options, identity, machine, release);
     release.push(startAdvertising(listener.port, running, onError));
     const backupEnabled = config.modules.includes("backup");
-    const handlers = enabledJobHandlers(app, { ...deps, backups }, backupEnabled);
-    const jobs = new JobRunner({ ...deps, scheduler: machine.scheduler, handlers, onError });
+    const jobs = await prepareJobs(running, { ...deps, backups }, { machine, backupEnabled, onError });
     worker = jobs;
     release.push(() => jobs.stop());
-    await ensureRecurringJobs({ pushEnabled: !!app.push, tasksEnabled: !!app.schedules, backupEnabled, db, clock: machine.clock, newId: machine.newId, localOffset: machine.localOffset });
     jobs.wake();
     const ticking = machine.scheduler.scheduleEvery(() => runDetached("hub_tick", running.tick(), onError), HUB_TICK_INTERVAL_MS);
     release.push(() => ticking.cancel());
     await options.confirmHealthy?.(hub.version);
-    await running.confirmUpdateHealth();
+    await becomeHealthy(running);
     if (pull) release.push(pull.start(machine.scheduler));
     // An anonymous installer uses the first successful status to wait for the initial check.
     admin = adminDispatch({

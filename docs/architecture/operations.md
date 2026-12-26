@@ -34,7 +34,7 @@ A domain has one user: no members, sharing or per-person visibility. The gateway
    - scheduled tasks, extensions → assigned inside the hub.
 2. **Authorize** once in the gateway using the operation table.
    - The operation’s `callers` must include the caller kind. The device owner and an agent in a session both use `cli`. A session ID supplies attribution, audit identity and context defaults without changing permissions.
-   - The operation’s module must be enabled. Push, scheduled tasks, IM channels and backup return `module_disabled` when disabled (see [extensions.md](extensions.md#9-built-in-hub-modules)).
+   - The operation’s module must be enabled. Push, scheduled tasks, plugins, IM channels and backup return `module_disabled` when disabled (see [extensions.md](extensions.md#1-built-in-hub-modules)).
    - An authenticated caller can operate all sessions and devices in the domain, with no further scoping by session or device. Files pane unwatch carries only the watch number, and it is checked that the watch was created on this connection.
    - `request/get` queries only the caller's own requests. For one-time codes issued to clients, it queries `code_used` within the validity period by authenticated client and issuing request number. After the redemption transaction commits, the gateway sends [`_cove/code/used`](api.md#44-other-notifications) only to the issuing client; shared device subscriptions carry no request number.
    - The gateway audits native ABP methods by category (`read`, `prompt`, `answer`, `interrupt`, `configure`, `lifecycle`, `terminal.write` in `METHOD_CATEGORIES`). Terminal input frames count as `terminal.write`, and `terminal/attach` and `terminal/take_control` go through this step too. The gateway records the authenticated caller for `session/set_meta` under `configure`. `cove rename` changes only the title. The gateway rejects attempts by the app or `cove call session/set_meta` to set `archived` or patch `ext._cove`.
@@ -61,7 +61,6 @@ All operations are registered in one place, the single source of truth.
 **Each operation registers**:
 - name;
 - input and output (zod schemas);
-- the required permission (extension grants are looked up by it later, see [extensions.md](extensions.md#3-permissions));
 - the allowed caller kinds in `callers`. Every current and future CLI command must give the device owner and agents in sessions identical access, including when an App-only operation gains a CLI command.
 - which module it belongs to (none means core, always on);
 - whether to audit;

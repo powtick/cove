@@ -56,11 +56,19 @@ extension DomainModel {
                 key: key,
                 cache: cache
             )
+        case .plugins(let payload):
+            try await persistListDelta(
+                upserts: payload.upserts,
+                idOf: { $0.id },
+                removes: payload.removes,
+                key: key,
+                cache: cache
+            )
         case .domain(let payload):
             if let encoded = try? JSONValue(encoding: payload.value) {
                 try await cache.saveTopicValue(encoded, for: key, hubID: id)
             }
-        case .deviceResources, .taskRuns, .unknown:
+        case .deviceResources, .taskRuns, .pluginEvents, .unknown:
             break
         }
     }

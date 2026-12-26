@@ -216,6 +216,7 @@ export class MockBridge implements HubBridge {
   fileApps = async () => null;
   openFile = async () => ({ ok: true as const, value: true });
   cancelFile = () => undefined;
+  uploadPluginFolder = async () => ({ ok: true as const, value: null });
   downloadFile = async () => ({ ok: true as const, value: { bytes: Uint8Array.from([1, 2, 3]), mime: "application/octet-stream" } });
   open = () => {
     if (this.state.kind !== "connected" && this.state.kind !== "signed_out") this.wire.connect(this.token);

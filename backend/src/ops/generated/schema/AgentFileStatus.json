@@ -9,10 +9,11 @@
     },
     "kind": {
       "type": "string",
-      "description": "The kind of managed agent file. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
+      "description": "The kind of managed agent file; `tools` is the entry for `cove mcp` where an agent reads it from a file. Open enum: unknown values must be accepted and kept. Values starting with `_` are reserved for extensions.",
       "examples": [
         "hooks",
-        "skill"
+        "skill",
+        "tools"
       ]
     },
     "state": {

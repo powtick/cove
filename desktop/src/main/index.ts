@@ -214,10 +214,11 @@ function setMenu(): void {
       {
         label: s.appMenu.view,
         submenu: [
-          // The modules the rail switches (⌘1, ⌘2, ⌘3); settings stay in the app menu (⌘,).
+          // The modules the rail switches (⌘1 to ⌘4); settings stay in the app menu (⌘,).
           command(s.nav.sessions, "sessionsModule"),
           command(s.nav.tasks, "tasksModule"),
           command(s.nav.devices, "devicesModule"),
+          command(s.nav.plugins, "pluginsModule"),
           { type: "separator" },
           command(s.appMenu.toggleSidebar, "toggleSidebar"),
           { ...command(s.detail.back, "back"), id: "back", enabled: false },
@@ -301,6 +302,11 @@ async function handleIpc(): Promise<void> {
       if (!main) return;
       const result = await dialog.showSaveDialog(main, { defaultPath: name });
       return result.canceled ? undefined : result.filePath;
+    },
+    chooseFolder: async (start) => {
+      if (!main) return;
+      const result = await dialog.showOpenDialog(main, { properties: ["openDirectory"], ...(start !== undefined && { defaultPath: start }) });
+      return result.canceled ? undefined : result.filePaths[0];
     },
     opening: openWith && {
       apps: (name) => openWith.apps(name),

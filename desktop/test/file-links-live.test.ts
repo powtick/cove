@@ -53,6 +53,7 @@ function multiBridge(domains: readonly ReturnType<typeof makeDomain>[]): HubBrid
     pair: async () => ({ ok: false as const, error: { name: "unreachable" } }),
     leave: async (hubId) => bridgeOf(hubId).leave(),
     uploadFile: async (input) => bridgeOf(input.hub_id).uploadFile(input),
+    uploadPluginFolder: async (input) => bridgeOf(input.hub_id).uploadPluginFolder(),
     saveFile: async (input) => bridgeOf(input.hub_id).saveFile(),
     previewFile: async (input) => bridgeOf(input.hub_id).previewFile(),
     fileApps: async () => null,

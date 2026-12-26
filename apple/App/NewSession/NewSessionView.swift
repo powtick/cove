@@ -211,26 +211,36 @@ private struct NewSessionHero: View {
 
 /// Keep the reason next to the failed action and reveal raw diagnostics only on request.
 struct FailureLine: View {
-    let failure: SessionFailure
+    let sentence: String
+    let details: String
     @State private var showsDetails = false
+
+    init(sentence: String, details: String) {
+        self.sentence = sentence
+        self.details = details
+    }
+
+    init(failure: SessionFailure) {
+        self.init(sentence: failure.sentence, details: failure.details)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
             HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
                 Image(systemName: "exclamationmark.circle.fill")
                     .foregroundStyle(CoveTheme.Colors.err)
-                Text(failure.sentence)
+                Text(verbatim: sentence)
                     .foregroundStyle(CoveTheme.Colors.text2)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 Spacer(minLength: CoveTheme.Space.s1)
-                if !failure.details.isEmpty {
+                if !details.isEmpty {
                     ErrorDetailsButton(expanded: $showsDetails)
                 }
             }
             .font(CoveTheme.Typography.subheadline)
 
-            if showsDetails { ErrorDetails(details: failure.details) }
+            if showsDetails { ErrorDetails(details: details) }
         }
         .padding(.horizontal, CoveTheme.Space.s1)
         // motion: Error appearing

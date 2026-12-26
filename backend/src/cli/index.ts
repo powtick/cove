@@ -31,6 +31,7 @@ import {
   replyOfNewestTurn,
 } from "./output.js";
 import { parseCliArgs } from "./parse.js";
+import { installPlugin, newPlugin } from "./plugins.js";
 import { explainReceipt } from "./receipt.js";
 import { type CliCaller, readBaseline, type SessionBaseline, type WaitOutcome, waitForSessions } from "./wait.js";
 
@@ -199,6 +200,10 @@ async function runAction(action: Exclude<CliAction, { kind: "events" }>, context
       return runClose(action.calls, context);
     case "wait":
       return runWait(action.sessions, action.any, action.timeoutSeconds, context);
+    case "plugin_new":
+      return finishPlugin("plugin/new", await newPlugin(action), context);
+    case "plugin_install":
+      return finishPlugin("plugin/install", await installPlugin(action, context.call), context);
     case "pause_all":
       return runPauseAll(action.paused, context);
     case "help":
@@ -213,6 +218,12 @@ async function runCall(op: string, params: JsonValue, context: RunContext): Prom
   const response = await context.call.call(op, params);
   if (!response.ok) return context.fail(response.error);
   context.writeOut(formatCliSuccess(op, op === "session/prompt" ? await explainReceipt(context.call, response.result) : response.result, context.mode, params));
+  return 0;
+}
+
+function finishPlugin(op: string, done: Awaited<ReturnType<typeof newPlugin>>, context: RunContext): number {
+  if (!done.ok) return context.fail(done.error);
+  context.writeOut(formatCliSuccess(op, done.result, context.mode));
   return 0;
 }
 

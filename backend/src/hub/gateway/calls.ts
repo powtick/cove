@@ -44,7 +44,7 @@ const KEYED: ReadonlySet<string> = new Set(
 );
 
 /** Fields that name what an operation acted on, for the audit log's `target`. */
-const TARGET_FIELDS = ["device", "client", "task", "run", "workspace", "worktree", "provider", "model", "service"] as const;
+const TARGET_FIELDS = ["device", "client", "task", "run", "workspace", "worktree", "provider", "model", "service", "plugin", "library"] as const;
 
 export class OpCalls {
   readonly #deps: OpDeps;

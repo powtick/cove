@@ -36,6 +36,7 @@ const hub: HubBridge = {
       ipcRenderer.off(CHANNEL.hubUploadProgress, listener);
     }
   },
+  uploadPluginFolder: (input) => ipcRenderer.invoke(CHANNEL.hubUploadPluginFolder, input),
   saveFile: (input, progress) => withProgress(CHANNEL.hubSaveFile, input, progress),
   previewFile: (input, progress) => withProgress(CHANNEL.hubPreviewFile, input, progress),
   fileApps: (name) => ipcRenderer.invoke(CHANNEL.hubFileApps, name),

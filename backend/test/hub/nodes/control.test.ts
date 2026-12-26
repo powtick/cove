@@ -140,12 +140,12 @@ describe("the control connection's lanes", () => {
     const called = h.control.receive(JSON.stringify({ type: "cli_call", id: "cli-1", identity: { kind: "session", session: ids.session }, op: "session/list", params: {} } satisfies NodeToHub));
     await started.promise;
     const asked = h.control.receive(JSON.stringify({ type: "launch_params", id: "launch-1", session: ids.session, launch_id: ids.launch } satisfies NodeToHub));
-    // Both settle: launch_params while the call still waits, then the call once its own work is over.
+    const replies = () => h.frames.filter((f) => f.type === "launch_params_result" || f.type === "cli_call_result").map((f) => f.type);
+    await asked;
+    expect(replies()).toEqual(["launch_params_result"]);
     blocked.resolve();
-    await Promise.all([called, asked]);
-
-    const replies = h.frames.filter((f) => f.type === "launch_params_result" || f.type === "cli_call_result").map((f) => f.type);
-    expect(replies).toEqual(["launch_params_result", "cli_call_result"]);
+    await called;
+    expect(replies()).toEqual(["launch_params_result", "cli_call_result"]);
     expect(h.frames.find((f) => f.type === "launch_params_result")).toMatchObject({ ok: true, result: { env: {} } });
   });
 

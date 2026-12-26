@@ -30,6 +30,7 @@ export const NODE_REQUESTS = {
       scrub: z.array(z.string()).optional(),
       model_catalog: z.object({ models: z.array(z.record(z.string(), JsonValueSchema)) }).optional(),
       args: z.array(z.string()).optional(),
+      tools: z.literal(true).optional().describe("The domain has plugin tools: the agent starts with `cove mcp`."),
     }),
   },
   cli_call: {

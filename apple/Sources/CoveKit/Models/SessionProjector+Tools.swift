@@ -184,7 +184,8 @@ extension SessionProjector {
             addedCount: partial ? 0 : totalAdd,
             removedCount: partial ? 0 : totalDel,
             parts: parts, waitingForAnswer: waiting,
-            location: fileLocation(call)
+            location: fileLocation(call),
+            mcp: call.mcp.map { MCPToolReference(server: $0.server, tool: $0.tool) }
         )
     }
 

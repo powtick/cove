@@ -123,7 +123,7 @@ export class DomainCache {
   note(changes: readonly Change[], hello = false): void {
     if (this.#dropped || this.#stopped) return;
     for (const change of changes) {
-      if (change.topic === "services") continue;
+      if (change.topic === "services" || change.topic === "plugins") continue;
       const dirty = this.#dirty.get(change.topic) ?? { all: false, keys: new Set<string>() };
       if ("replace" in change) dirty.all = true;
       else for (const key of [...change.upserts, ...change.removes]) dirty.keys.add(key);

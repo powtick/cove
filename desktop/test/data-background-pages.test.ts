@@ -11,8 +11,8 @@ type Reply = JsonValue | CoveError | Promise<JsonValue>;
 function reader(replies: Reply[], monitor = false) {
   const requests: Parameters<Requester["request"]>[] = [];
   const link: Requester = {
-    async request(...args) {
-      requests.push(args);
+    async request(method, params) {
+      requests.push([method, params]);
       const reply = replies.shift();
       if (reply instanceof CoveError) throw reply;
       if (reply === undefined) throw new Error("unexpected page");

@@ -11,6 +11,7 @@ import { useGlobalKeys } from "./keys";
 import { Rail } from "./nav/Rail";
 import { FirstLaunch } from "./onboard/FirstLaunch";
 import { inElectron, usePlatform } from "./platform";
+import { PluginsMain } from "./plugins/PluginsPage";
 import { resolveTheme, SYSTEM_DARK } from "./settings/preferences";
 import { SettingsMain } from "./settings/SettingsPage";
 import { useSettings } from "./settings/store";
@@ -30,13 +31,14 @@ const showPanel = !inElectron && new URLSearchParams(location.search).get("panel
  * The window (feedback 6, modules §1): the icon rail | the sidebar, whose content follows the module |
  * the main area. Wide: the sidebar docked, or folded away so only the rail is left; medium: the rail,
  * the sidebar called over the main area; narrow (only in a browser): one page at a time, the rail
- * called over it from the button at the top left. The automations and the devices have no sidebar: their page
- * starts right of the rail.
+ * called over it from the button at the top left. The automations, the devices and the plugins have no
+ * sidebar: their page starts right of the rail.
  */
 function MainPage() {
   const module = useStore((s) => s.module);
   if (module === "settings") return <SettingsMain />;
   if (module === "tasks") return <TasksPage />;
+  if (module === "plugins") return <PluginsMain />;
   return module === "devices" ? <DevicesMain /> : <Detail />;
 }
 

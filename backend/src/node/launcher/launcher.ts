@@ -10,7 +10,6 @@ import type { Launcher } from "@agent-bridge/bridge";
 import type { Ext } from "@agent-bridge/protocol";
 import type { ScreenSnapshot } from "@agent-bridge/term";
 import type * as z from "zod";
-import { TOML_PROFILE } from "../../ops/model-profile.js";
 import type { NODE_REQUESTS } from "../../ops/node-control.js";
 import { programBaseName, resolveLaunchProgram, sameProgramName } from "../../platform/process.js";
 import { NODE_DEFAULT_COLS, NODE_DEFAULT_ROWS, NODE_LOCAL_FORMAT_VERSION } from "../../shared/constants.js";
@@ -19,12 +18,13 @@ import { errorCodeForLog, type Logger, noopLogger } from "../../shared/log.js";
 import { isAbsolutePathFor, isPathWithinFor, samePathFor } from "../../shared/path-forms.js";
 import type { LaunchEnvFile } from "../../shared/schemas/launch.js";
 import { AGENT_CATALOG, type AgentDescriptor } from "../agents/catalog.js";
+import { type ToolWiring, toolArgs } from "../agents/tool-server.js";
 import type { NodePaths } from "../storage/paths.js";
 import type { SessionTerminals, TerminalSessionCallbacks } from "../terminal/sessions.js";
 import type { RepoRegistry } from "../worktrees/repos.js";
 import { assembleLaunchArgs, assembleTerminalCommand, extractLoggableLaunchKeyNames, type SettingsMerger, type TerminalCommandAssembly } from "./assemble.js";
 import type { AttachmentStager } from "./attachments.js";
-import { deriveBaseCwd, externalCredentialsRequired, launchStamp, resolveSafeSubdir, type SessionLaunchContext } from "./launch-helpers.js";
+import { deriveBaseCwd, externalCredentialsRequired, launchStamp, modelCatalogArgs, resolveSafeSubdir, type SessionLaunchContext } from "./launch-helpers.js";
 export type LaunchParamsRequest = z.input<typeof NODE_REQUESTS.launch_params.params>;
 export type LaunchParamsResult = z.output<typeof NODE_REQUESTS.launch_params.result>;
 type LaunchOutcome = { ok: boolean; run?: string; terminal?: { writable: boolean; cols: number; rows: number; screen?: boolean }; reason?: string };
@@ -43,8 +43,10 @@ export interface NodeLauncherOptions {
   readonly lookupSessionWorkspace?: (session: string) => string | undefined;
   readonly resolveWorktreePath?: (worktreeOrWorkspaceId: string) => string | undefined;
   readonly settingsMerger?: SettingsMerger;
-  /** How to invoke this Cove build for the launch wrapper (`cove exec`); absent leaves long-term keys in the terminal env. */
+  /** How to invoke this Cove build, for the launch wrapper (`cove exec`) and the tools (`cove mcp`); absent leaves long-term keys in the terminal env and the tools out. */
   readonly selfCommand?: readonly string[];
+  /** Enters the tools in the file of an agent that has no argument for them. */
+  readonly addToolServer?: ToolWiring["addToFile"];
   readonly onLaunched?: (session: string, workspaceId: string, subdir?: string) => void;
   /** The launched command was over before anyone attached: its exit, which no stream will report. */
   readonly onEndedAtStart?: TerminalSessionCallbacks["onExited"];
@@ -68,6 +70,7 @@ export class NodeLauncher implements Launcher {
   readonly #resolveWorktreePath: ((id: string) => string | undefined) | undefined;
   readonly #settingsMerger: SettingsMerger | undefined;
   readonly #selfCommand: readonly string[] | undefined;
+  readonly #toolWiring: ToolWiring;
   readonly #onLaunched: NodeLauncherOptions["onLaunched"];
   readonly #onEndedAtStart: NonNullable<TerminalSessionCallbacks["onExited"]>;
   readonly #onLiveSessionsChanged: (() => void) | undefined;
@@ -95,6 +98,7 @@ export class NodeLauncher implements Launcher {
     this.#resolveWorktreePath = options.resolveWorktreePath;
     this.#settingsMerger = options.settingsMerger;
     this.#selfCommand = options.selfCommand;
+    this.#toolWiring = { self: options.selfCommand, nodeDir: options.paths.root, addToFile: options.addToolServer };
     this.#onLaunched = options.onLaunched;
     this.#onEndedAtStart = options.onEndedAtStart ?? (() => undefined);
     this.#onLiveSessionsChanged = options.onLiveSessionsChanged;
@@ -247,11 +251,8 @@ export class NodeLauncher implements Launcher {
       });
       if (!prepared.ok) return { ok: false, reason: prepared.reason };
 
-      const catalogPath = this.#paths.launchCatalogFile(session);
-      if (launchParams.model_catalog) {
-        await writeJsonAtomic(catalogPath, launchParams.model_catalog, SECURE_FILE_MODE);
-        prepared.args.push("-c", TOML_PROFILE.catalog + "=" + JSON.stringify(catalogPath));
-      } else await removeIfExists(catalogPath);
+      prepared.args.push(...(await modelCatalogArgs(this.#paths.launchCatalogFile(session), launchParams.model_catalog)));
+      if (launchParams.tools) prepared.args.push(...(await toolArgs(this.#findDescriptor(spec.program)?.tools, session, this.#toolWiring)));
       const command = await this.#terminalCommand({ request, spec, args: prepared.args, launchParams, envPath });
       if (!command.ok) {
         this.#log.error("session_launch_failed", { session, mode: request.mode, code: command.reason });

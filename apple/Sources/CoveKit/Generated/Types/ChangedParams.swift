@@ -14,6 +14,8 @@ public enum ChangedParams: Codable, Hashable, Sendable {
     case services(ChangedParams.Services)
     case tasks(ChangedParams.Tasks)
     case taskRuns(ChangedParams.TaskRuns)
+    case plugins(ChangedParams.Plugins)
+    case pluginEvents(ChangedParams.PluginEvents)
     /// A `topic` this version does not know, kept verbatim.
     case unknown(JSONValue)
 
@@ -28,6 +30,8 @@ public enum ChangedParams: Codable, Hashable, Sendable {
         case .services: return "services"
         case .tasks: return "tasks"
         case .taskRuns: return "task_runs"
+        case .plugins: return "plugins"
+        case .pluginEvents: return "plugin_events"
         case .unknown(let value): return value["topic"]?.stringValue ?? ""
         }
     }
@@ -60,6 +64,10 @@ public enum ChangedParams: Codable, Hashable, Sendable {
             self = .tasks(try ChangedParams.Tasks(from: decoder))
         case "task_runs":
             self = .taskRuns(try ChangedParams.TaskRuns(from: decoder))
+        case "plugins":
+            self = .plugins(try ChangedParams.Plugins(from: decoder))
+        case "plugin_events":
+            self = .pluginEvents(try ChangedParams.PluginEvents(from: decoder))
         default:
             return nil
         }
@@ -82,6 +90,10 @@ public enum ChangedParams: Codable, Hashable, Sendable {
         case .tasks(let value):
             try value.encode(to: encoder)
         case .taskRuns(let value):
+            try value.encode(to: encoder)
+        case .plugins(let value):
+            try value.encode(to: encoder)
+        case .pluginEvents(let value):
             try value.encode(to: encoder)
         case .unknown(let value):
             try value.encode(to: encoder)
@@ -344,7 +356,7 @@ public enum ChangedParams: Codable, Hashable, Sendable {
 
     public struct TaskRuns: Codable, Hashable, Sendable {
         public var cursor: Cursor
-        /// The task of a keyed topic.
+        /// The task or plugin of a keyed topic.
         public var key: String
         public var upserts: [TaskRun]?
         public var removes: [String]?
@@ -381,6 +393,91 @@ public enum ChangedParams: Codable, Hashable, Sendable {
         public func encode(to encoder: any Encoder) throws {
             var c = encoder.container(keyedBy: CodingKeys.self)
             try c.encode("task_runs", forKey: ._tag)
+            try c.encode(self.cursor, forKey: .cursor)
+            try c.encode(self.key, forKey: .key)
+            try c.encodeIfPresent(self.upserts, forKey: .upserts)
+            try c.encodeIfPresent(self.removes, forKey: .removes)
+        }
+    }
+
+    public struct Plugins: Codable, Hashable, Sendable {
+        public var cursor: Cursor
+        public var upserts: [Plugin]?
+        public var removes: [String]?
+
+        public init(cursor: Cursor, upserts: [Plugin]? = nil, removes: [String]? = nil) {
+            self.cursor = cursor
+            self.upserts = upserts
+            self.removes = removes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case cursor
+            case upserts
+            case removes
+            case _tag = "topic"
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.cursor = try c.decode(Cursor.self, forKey: .cursor)
+            self.upserts = try c.decodeIfPresent([Plugin].self, forKey: .upserts)
+            self.removes = try c.decodeIfPresent([String].self, forKey: .removes)
+            if let v = self.removes {
+                for e0 in v {
+                    if e0.utf16.count < 1 { throw schemaViolation("removes elements must have at least 1 characters", at: c.codingPath + [CodingKeys.removes]) }
+                }
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode("plugins", forKey: ._tag)
+            try c.encode(self.cursor, forKey: .cursor)
+            try c.encodeIfPresent(self.upserts, forKey: .upserts)
+            try c.encodeIfPresent(self.removes, forKey: .removes)
+        }
+    }
+
+    public struct PluginEvents: Codable, Hashable, Sendable {
+        public var cursor: Cursor
+        /// The task or plugin of a keyed topic.
+        public var key: String
+        public var upserts: [PluginEvent]?
+        public var removes: [String]?
+
+        public init(cursor: Cursor, key: String, upserts: [PluginEvent]? = nil, removes: [String]? = nil) {
+            self.cursor = cursor
+            self.key = key
+            self.upserts = upserts
+            self.removes = removes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case cursor
+            case key
+            case upserts
+            case removes
+            case _tag = "topic"
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.cursor = try c.decode(Cursor.self, forKey: .cursor)
+            self.key = try c.decode(String.self, forKey: .key)
+            self.upserts = try c.decodeIfPresent([PluginEvent].self, forKey: .upserts)
+            self.removes = try c.decodeIfPresent([String].self, forKey: .removes)
+            if self.key.utf16.count < 1 { throw schemaViolation("key must have at least 1 characters", at: c.codingPath + [CodingKeys.key]) }
+            if let v = self.removes {
+                for e0 in v {
+                    if e0.utf16.count < 1 { throw schemaViolation("removes elements must have at least 1 characters", at: c.codingPath + [CodingKeys.removes]) }
+                }
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode("plugin_events", forKey: ._tag)
             try c.encode(self.cursor, forKey: .cursor)
             try c.encode(self.key, forKey: .key)
             try c.encodeIfPresent(self.upserts, forKey: .upserts)

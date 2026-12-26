@@ -18,6 +18,7 @@ import {
   type TaskRun,
 } from "@cove/backend/ops";
 import { loadPersistedAuth, savePersistedAuth } from "./persist.js";
+import { seedPlugins } from "./plugins.js";
 import { isoAt, TopicLog, toJson } from "./protocol.js";
 import type { MockFsEntry, MockWorkspace } from "./state.js";
 import { DEFAULT_NOTIFY_PREFS, type MockSessionRecord, type MockState, mockAgentConfig, nextId, nodeHost, sessionCapabilities } from "./state.js";
@@ -1102,6 +1103,7 @@ export function createSeedState(options: SeedOptions = {}): MockState {
     removedServices: new Set(),
     models: new Map([[model.id, model]]),
     tasks: new Map([[task1.id, task1]]),
+    plugins: seedPlugins(t0),
     taskRuns: new Map([[task1.id, [task1Run]]]),
     notifyPrefs: { ...DEFAULT_NOTIFY_PREFS },
     notifications: initialNotifications,

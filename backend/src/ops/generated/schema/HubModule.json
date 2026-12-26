@@ -7,6 +7,7 @@
   "examples": [
     "push",
     "automations",
+    "plugins",
     "im",
     "backup"
   ]

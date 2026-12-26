@@ -9,7 +9,8 @@ import { ABP_POLICY, type Caller, CLIENT_ROUTES, isErrorName, NODE_ROUTES, NOTIF
 import { HubToNodeSchema, NodeToHubSchema } from "../../src/ops/node-control.js";
 import { explicitErrors, generalErrors } from "./explicit-errors.js";
 
-const DOC = readFileSync(new URL("../../../docs/architecture/api.md", import.meta.url), "utf8");
+const read = (name: string) => readFileSync(new URL(`../../../docs/architecture/${name}`, import.meta.url), "utf8");
+const DOC = read("api.md");
 const SCOPES: readonly Scope[] = ["self"];
 
 interface Row {
@@ -39,12 +40,13 @@ function tables(doc: string): Row[] {
 }
 
 const spans = (text: string): string[] => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-const ROWS = tables(DOC);
+/** The plugins' operations and topics have their own page; `plugins 5.1` cannot be taken for a section of api.md. */
+const ROWS = [...tables(DOC), ...tables(read("plugins.md")).map((row) => ({ ...row, section: `plugins ${row.section}` }))];
 const rowsIn = (prefix: string) => ROWS.filter((r) => r.section.startsWith(prefix));
 
-/** Operation rows of §1.4 and §3.2–§3.8, one per operation name in the first cell. */
+/** Operation rows of §1.4, §3.2–§3.8 and of plugins.md §5.1, one per operation name in the first cell. */
 function opRows(): [string, Row][] {
-  const sections = ["1.4", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8"];
+  const sections = ["1.4", "3.2", "3.3", "3.4", "3.5", "3.6", "3.7", "3.8", "plugins 5.1"];
   return sections.flatMap((s) => rowsIn(s)).flatMap((row) => spans(row.cells.Operation ?? "").map((name): [string, Row] => [name, row]));
 }
 
@@ -57,6 +59,7 @@ function callersOf(who: string): Caller[] {
 function milestoneOf(row: Row): string {
   if (row.section.startsWith("3.6")) return "M6";
   if (row.section.startsWith("3.7")) return "M4";
+  if (row.section.startsWith("plugins")) return "M5";
   if (row.section.startsWith("3.8")) return row.cells.Operation!.includes("(M1)") ? "M1" : "M2";
   return /M\d[ab]?/.exec(row.cells.M ?? "")![0];
 }
@@ -111,12 +114,8 @@ describe("api.md subscriptions, notifications, HTTP and node messages", () => {
     expect([...listed, "initialize", "ping"].sort()).toEqual(Object.keys(ABP_POLICY).sort());
   });
 
-  test("topics (§4.2)", () => {
-    expect(
-      rowsIn("4.2")
-        .flatMap((r) => spans(r.cells.topic ?? "").slice(0, 1))
-        .sort(),
-    ).toEqual(Object.keys(TOPICS).sort());
+  test("topics (§4.2, plugins.md §5.2)", () => {
+    expect([...rowsIn("4.2"), ...rowsIn("plugins 5.2")].flatMap((r) => spans(r.cells.topic ?? "").slice(0, 1)).sort()).toEqual(Object.keys(TOPICS).sort());
   });
 
   test("notifications (§4.4, plus `_cove/changed` of §4.2)", () => {

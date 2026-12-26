@@ -16,6 +16,7 @@ struct MockHubFixture: Decodable, Sendable {
     let providers: [Provider]
     let modelMenus: [String: [ModelMenuResult]]
     let tasks: [CoveTask]
+    let plugins: [Plugin]
 
     private enum CodingKeys: String, CodingKey {
         case hello
@@ -28,6 +29,7 @@ struct MockHubFixture: Decodable, Sendable {
         case providers
         case modelMenus = "model_menus"
         case tasks
+        case plugins
     }
 
     static func loadDefault(filePath: String = #filePath) throws -> MockHubFixture {

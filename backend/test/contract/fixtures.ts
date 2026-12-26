@@ -52,6 +52,13 @@ export const ids = {
   queuedRun: id(53),
   auditEntry: id(47),
   secondAuditEntry: id(48),
+  plugin: id(60),
+  secondPlugin: id(61),
+  pluginLibrary: id(62),
+  secondPluginLibrary: id(63),
+  pluginEvent: id(64),
+  secondPluginEvent: id(65),
+  pluginLogin: id(66),
   missing: id(99),
 } as const;
 
@@ -90,7 +97,7 @@ export const taskAction = { kind: "send", session: ids.session, prompt: "fixture
 export const modelFields = { name: "fixture-model", context_window: 65536, efforts: [], default_effort: null, image_input: false };
 export const serviceKey = "fixture-secret-4827";
 
-export type Block = "B1" | "B2" | "B3" | "B4" | "B5" | "B6" | "B7" | "B8" | "B9" | "M6";
+export type Block = "B1" | "B2" | "B3" | "B4" | "B5" | "B6" | "B7" | "B8" | "B9" | "B10" | "M6";
 export type Actor = "owner" | "owner_second" | "other" | "recipient" | "phone" | "owner_cli" | "owner_agent" | "owner_task";
 export type Variant =
   | "empty"

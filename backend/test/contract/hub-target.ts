@@ -22,6 +22,7 @@ import { type Actor, type Block, clientRelease, ids, now, type Seed } from "./fi
 import { hello, initialize } from "./gateway.js";
 import { clientSecret, fixtureNodes, HUB_VERSION, seedHub, seedModelService, seedVariant, wireActors } from "./hub-fixture.js";
 import { cliAnswer, clientPeer, FakeNode, taskPeer } from "./hub-peers.js";
+import { contractPlugins, seedPlugins, startPlugins } from "./hub-plugins.js";
 import { connectFixtureNode, pendingFixture } from "./hub-session-node.js";
 import type { ContractRegistration } from "./suite.js";
 import { firstResources, linuxResources } from "./topic-fixtures.js";
@@ -66,13 +67,20 @@ async function startTarget(seed: Seed, block: Block | undefined, resources: Asyn
   let nowMs = Date.parse(now);
   let epoch = 1;
   let nextId = 1;
-  const files = block === "B4" ? await mkdtemp(join(tmpdir(), "cove-contract-files-")) : undefined;
+  const files = block === "B4" || block === "B10" ? await mkdtemp(join(tmpdir(), "cove-contract-files-")) : undefined;
   if (files !== undefined) resources.defer(() => rm(files, { recursive: true, force: true }));
   const attachmentStore = files === undefined ? unusedAttachmentStore : new LocalAttachmentStore(files);
   const scheduler = new FakeScheduler(() => nowMs);
   const forwarded: { method: string; params: RpcParams }[] = [];
   const clock = { now: () => new Date(nowMs) };
-  const newId = () => `0190a8f0-0000-7000-9000-${(nextId++).toString(16).padStart(12, "0")}`;
+  let taken: string | undefined;
+  const newId = () => {
+    const id = taken ?? `0190a8f0-0000-7000-9000-${(nextId++).toString(16).padStart(12, "0")}`;
+    taken = undefined;
+    return id;
+  };
+  const plugins = block === "B10" && files !== undefined ? contractPlugins(join(files, "plugins")) : undefined;
+  if (plugins && files !== undefined) await seedPlugins(db, seed, new SecretBox(testMasterKey, randomBytes), plugins, files);
   const target = new MemoryTarget();
   const backups = new BackupService({
     db,
@@ -101,11 +109,16 @@ async function startTarget(seed: Seed, block: Block | undefined, resources: Asyn
     attachmentStore,
     fsBlobStore: unusedFsBlobStore,
     dirWritable: async () => true,
+    plugins,
     wrapUpstream: tracing(forwarded),
   });
   resources.defer(() => backups.settled());
   let app = await HubApp.start(options());
   resources.defer(() => app.close());
+  if (plugins)
+    await startPlugins(app, (id) => {
+      taken = id;
+    });
   if (seed.kind === "variant" && seed.variant === "in_flight_launch") {
     app.launches.add({ id: ids.launch, device: ids.personalDevice, subdir: "docs", service: null, refs: [] });
   }
@@ -192,6 +205,7 @@ export function hubTarget(openStandard?: () => Promise<TestDatabase>): ContractR
         { block: "B6", milestones: ["M6"] },
         { block: "B8", milestones: ["M4"] },
         { block: "B9", milestones: ["M2"] },
+        { block: "B10", milestones: ["M5"] },
       ],
     },
     async start(seed: Seed, block?: Block): Promise<ContractTarget> {

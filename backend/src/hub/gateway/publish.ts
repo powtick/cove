@@ -3,7 +3,7 @@
 // (`personalize`); everything else is one change for all.
 import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/protocol";
 
-import { opMethod } from "../../ops/index.js";
+import { opMethod, type Plugin, type PluginEvent } from "../../ops/index.js";
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Resources } from "../../shared/schemas/device.js";
 import type { CoveWorkspace } from "../../shared/schemas/workspace.js";
@@ -38,6 +38,8 @@ export class Publisher {
     deps: HandlerDeps,
     watchers: Watchers,
     private readonly peerEvents: PeerEvents,
+    /** The plugins that are left of these; absent while the module is off. */
+    private readonly pluginViews?: (ids: readonly string[]) => Promise<Plugin[]>,
   ) {
     this.#deps = deps;
     this.#watchers = watchers;
@@ -56,6 +58,7 @@ export class Publisher {
     if (effects.sessions !== undefined) await this.sessions(effects.sessions);
     if (effects.tasks !== undefined) await this.tasks(effects.tasks);
     if (effects.task_runs !== undefined) await this.taskRuns(effects.task_runs);
+    if (effects.plugins !== undefined) await this.plugins(effects.plugins);
   }
 
   /** Devices, one that is gone from the list being a remove. */
@@ -89,6 +92,19 @@ export class Publisher {
     const byTask = new Map<string, JsonObject[]>();
     for (const run of (await runsById(this.#db, ids)).map(runView)) byTask.set(run.task, [...(byTask.get(run.task) ?? []), jsonObject(run)]);
     for (const [key, upserts] of byTask) this.#watchers.publish({ topic: "task_runs", key, upserts });
+  }
+
+  /** Plugins, one that is gone being a remove. */
+  async plugins(ids: readonly string[]): Promise<void> {
+    if (ids.length === 0 || this.pluginViews === undefined) return;
+    const views = await this.pluginViews(ids);
+    const removes = [...new Set(ids)].filter((id) => !views.some((plugin) => plugin.id === id));
+    this.#watchers.publish({ topic: "plugins", ...(views.length > 0 ? { upserts: views.map(jsonObject) } : {}), ...(removes.length > 0 ? { removes } : {}) });
+  }
+
+  /** An event, to whoever looks at its plugin. */
+  pluginEvent(event: PluginEvent): void {
+    this.#watchers.publish({ topic: "plugin_events", key: event.plugin, upserts: [jsonObject(event)] });
   }
 
   async domain(): Promise<void> {
