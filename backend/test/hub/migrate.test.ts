@@ -35,6 +35,8 @@ async function run(done: Partial<CommandResult>) {
   return { result, calls, log: lines.join("\n") };
 }
 
+// The next three tests hold the agreement between two versions. Any later version can follow a released one, so a change
+// that needs one of them edited breaks updates from it.
 test("the running hub starts the new program with its data directory and the newest schema it can read, and no password in the arguments", async () => {
   const { result, calls, log } = await run({ stdout: 'something else\n{"ok":true,"applied":[6],"backup":"/data/backups/x","added_later":1}\n' });
   expect(result).toEqual({ ok: true });
@@ -57,6 +59,7 @@ test("a refusal keeps its name, and anything else that goes wrong is a failure w
   expect(crashed.result).toEqual({ ok: false, error: "migration_failed" });
   expect(JSON.parse(crashed.log)).toMatchObject({ error: "migration_failed", exit_code: 1 });
   expect(crashed.log).not.toContain("secret");
+  expect((await run({ exitCode: 1, stdout: `{"ok":false,"error":"cannot reach ${URL}"}` })).result).toEqual({ ok: false, error: "migration_failed" });
   expect((await run({ stdout: '{"ok":true,"applied":[]}' })).log).toBe("");
 });
 
@@ -113,5 +116,7 @@ test("a hub that stops kills the program it is waiting for", async () => {
   const stopping = new AbortController();
   const waiting = createBunCommandRunner().exec("/usr/bin/tail", ["-f", "/dev/null"], { signal: stopping.signal });
   stopping.abort();
-  expect((await waiting).exitCode).not.toBe(0);
+  const killed = await waiting;
+  expect(killed.notFound).toBeUndefined();
+  expect(killed.exitCode).toBe(137);
 });

@@ -100,7 +100,7 @@ DDL is sealed, with `0001`–`0004` as the baseline. A database that records a f
 
 **Beside the running hub**: during an update the new version runs these steps while the hub before it keeps serving (`db/online.ts`, see [deployment.md](deployment.md#install-upgrade-and-uninstall)).
 - It runs only when the running hub's `SCHEMA_RANGE.max` covers the result. Otherwise the migrations wait until that hub has stopped.
-- `pg_dump` holds every table, so a backup already running ends first.
+- The backup, when one is needed, comes before the schema lock is taken and excludes every other backup ([storage.md](storage.md#automatic-backup-and-failure-recovery)). `pg_dump` holds every table, so a backup already running ends first. With nothing to migrate there is no wait.
 - A lock is waited for `SCHEMA_ONLINE_LOCK_TIMEOUT_MS`, shorter than the hub's own `DB_LOCK_TIMEOUT_MS` because the hub's statements queue behind the wait. Then it tries again every few seconds. A table that stays locked for `SCHEMA_ONLINE_BUSY_MS` ends the update with `db_busy`. One backup covers all attempts.
 - The hub's SQL names its columns. PostgreSQL refuses a cached statement whose columns changed inside a transaction, so `select *` would fail once a migration adds a column ([check C14](checks.md)).
 

@@ -231,7 +231,7 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
         effects.push(then);
       });
       expect(effects).toEqual([{ domain: true, devices: ["dev-hub"] }]);
-      expect(errors).toHaveLength(error === "internal" ? 1 : 0);
+      expect(errors).toEqual([error === "internal" ? new Error("unexpected trial I/O") : error]);
       expect(await loadLatestUpdateRound(deps)).toMatchObject({ id: upgrade.round, state: "failed", hub: "failed", total: 3 });
       expect((await getUpdateTargets(db, upgrade.round)).find((t) => t.role === "hub")?.error_name).toBe(error);
     }

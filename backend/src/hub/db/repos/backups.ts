@@ -90,6 +90,11 @@ export async function allBackups(db: SqlRunner): Promise<BackupRow[]> {
   return (await db.query(`select ${COLUMNS} from backups order by started_at desc, id desc`)).rows.map(backup);
 }
 
+/** Ends a migration backup, which leaves no row: it is not among the backups that retention looks after. */
+export async function dropRunning(db: SqlRunner, id: string): Promise<void> {
+  await db.query("delete from backups where id = $1 and state = 'running'", [id]);
+}
+
 export async function deleteBackup(db: SqlRunner, id: string): Promise<void> {
   await db.query("delete from backups where id = $1 and state <> 'running'", [id]);
 }

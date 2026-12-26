@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { SCHEMA_RANGE } from "../../src/hub/db/migrations/load.js";
 import { migrateOnline } from "../../src/hub/db/online.js";
 import { agentsOf } from "../../src/hub/db/repos/agents.js";
-import { finishBackup, startBackup } from "../../src/hub/db/repos/backups.js";
+import { finishBackup, runningBackup, startBackup } from "../../src/hub/db/repos/backups.js";
 import { activeNotices, desktopSnapshot, noticesByKey, recipients, taskNotices } from "../../src/hub/db/repos/notifications.js";
 import { runsOf } from "../../src/hub/db/repos/task-runs.js";
 import { recordedFingerprint } from "../../src/hub/db/schema.js";
@@ -32,6 +32,7 @@ function beside(db: SqlDatabase, sql: string | undefined, onPause: (nth: number)
       readable,
       clock: { now: () => new Date(now) },
       backup: async (fingerprint) => {
+        if (await runningBackup(db)) return undefined;
         backups.push(fingerprint);
         return "/before";
       },
@@ -55,17 +56,37 @@ test("migrations the running hub could not work with are left for when it has st
   expect(backups).toEqual([before]);
 });
 
-test("a backup the hub has running ends first, however long it takes", async () => {
+test.each([undefined, changeRows])("a backup the hub has running ends first, however long it takes, unless there is nothing to do", async (sql) => {
   await using fixture = await openWithSchema();
   const { db } = fixture;
   const enough = SCHEMA_ONLINE_BUSY_MS / SCHEMA_ONLINE_RETRY_MS + 5;
   await startBackup(db, { id: "daily", trigger: "auto", path: "/backups/daily" }, new Date(START));
-  const { run, pauses } = beside(db, undefined, async (nth) => {
+  const { run, pauses, backups } = beside(db, sql, async (nth) => {
     expect((await db.query("select version from schema_migrations where version = $1", [SCHEMA_RANGE.max])).rows).toEqual([]);
     if (nth === enough) await finishBackup(db, "daily", { ok: true, size_bytes: 1 }, new Date(START));
   });
-  expect(await run()).toEqual(applied);
+  expect(await run()).toMatchObject(applied);
   expect(pauses()).toBe(enough);
+  expect(backups).toHaveLength(sql === undefined ? 0 : 1);
+  await startBackup(db, { id: "next", trigger: "manual", path: "/backups/next" }, new Date(START));
+  expect(await run()).toEqual({ ok: true, report: { version: SCHEMA_RANGE.max, applied: [] } });
+  expect(pauses()).toBe(enough);
+});
+
+test("a failed backup ends the update before anything is changed", async () => {
+  await using fixture = await openWithSchema();
+  const before = await recordedFingerprint(fixture.db);
+  const { files, range } = nextBuild(changeRows);
+  const failed = await migrateOnline(fixture.db, {
+    files,
+    range,
+    readable: SCHEMA_RANGE.max,
+    clock: { now: () => new Date(START) },
+    backup: () => Promise.reject(new Error("disk full")),
+    pause: () => Promise.resolve(),
+  });
+  expect(failed).toMatchObject({ ok: false, refusal: { error: "schema_backup_failed" } });
+  expect(await recordedFingerprint(fixture.db)).toBe(before);
 });
 
 test("a column added to every table does not break what the running hub has cached, also inside a transaction", async () => {

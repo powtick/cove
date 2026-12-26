@@ -35,7 +35,7 @@ export interface UpdateHandlerDeps extends HandlerDeps {
   readonly dispatchToNode?: ((deviceId: string, frame: NodeUpdateFrame) => void) | undefined;
   /** Stages the new hub and runs its migrations. It takes effect when this hub stops; `{ ok: false, error }` leaves this one in place. */
   readonly upgradeHub?: ((version: string) => Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }>) | undefined;
-  /** Nobody waits for `upgradeHub`, so what it threw is reported here. */
+  /** Nobody waits for `upgradeHub`: what it threw, or the name it was refused with, is reported here. */
   readonly onUpgradeError?: ((error: unknown) => void) | undefined;
 }
 
@@ -139,18 +139,18 @@ async function beginPlannedRound(
 
 /** After the call was answered: a migration can take minutes, and this hub goes on serving until it restarts. */
 export async function upgradeHubForRound(deps: UpdateHandlerDeps, { round, device, version }: NonNullable<Effects["upgrade_hub"]>, apply: (effects: Effects) => Promise<void>): Promise<void> {
-  const failed = (error: unknown) => {
-    deps.onUpgradeError?.(error);
-    return { ok: false as const, error: "internal" };
-  };
+  if (deps.upgradeHub === undefined) return;
   try {
-    const result = await deps.upgradeHub?.(version).catch(failed);
-    if (result === undefined) return;
-    if (result.ok) return await apply({ restart_hub: true });
-    await failHubAndRound(deps, round, device, result.error, deps.clock.now());
+    const refused: unknown = await deps.upgradeHub(version).then(
+      (result) => (result.ok ? undefined : result.error),
+      (thrown: unknown) => thrown ?? "internal",
+    );
+    if (refused === undefined) return await apply({ restart_hub: true });
+    deps.onUpgradeError?.(refused);
+    await failHubAndRound(deps, round, device, typeof refused === "string" ? refused : "internal", deps.clock.now());
     await apply({ domain: true, devices: [device] });
   } catch (error) {
-    failed(error);
+    deps.onUpgradeError?.(error);
   }
 }
 

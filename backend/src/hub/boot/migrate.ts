@@ -1,6 +1,7 @@
 // `cove hub migrate`: the hub that is about to be replaced runs this on the new program, and goes on serving meanwhile
-// (docs/architecture/deployment.md “Install, upgrade and uninstall”). The two programs are different versions, so what
-// passes between them is this file's contract: two flags in, one JSON line out.
+// (docs/architecture/deployment.md “Install, upgrade and uninstall”). The two programs are different versions, and any
+// later version can follow this one, so what passes between them is fixed: these two flags in, one JSON line out as
+// `ReportSchema` reads it. A later version may only add optional fields to the line.
 import { readFile } from "node:fs/promises";
 import * as z from "zod";
 import type { CommandRunner } from "../../platform/process.js";
@@ -12,7 +13,10 @@ import { makeBackups } from "./backups.js";
 import type { HubPaths } from "./layout.js";
 import type { HubMachine } from "./start.js";
 
-const ReportSchema = z.union([z.object({ ok: z.literal(true), applied: z.array(z.number()), backup: z.string().optional() }), z.object({ ok: z.literal(false), error: z.string() })]);
+const ReportSchema = z.union([
+  z.object({ ok: z.literal(true), applied: z.array(z.number()), backup: z.string().optional() }),
+  z.object({ ok: z.literal(false), error: z.string().regex(/^[a-z_]{1,64}$/) }),
+]);
 type Report = z.infer<typeof ReportSchema>;
 
 /** The new program's side. */
@@ -29,7 +33,7 @@ export async function migrateBesideHub(
       files: loadSchemaFiles(),
       clock: machine.clock,
       readable,
-      backup: (recorded, hasDomain) => backups.backupBeforeMigration(recorded, hasDomain),
+      backup: (recorded, hasDomain) => backups.backupBesideHub(recorded, hasDomain),
       pause: (ms) => new Promise((resolve) => machine.scheduler.scheduleOnce(resolve, ms)),
     });
     if (!result) return { ok: true, applied: [] };

@@ -37,7 +37,9 @@ test.each([
   expect(changesData(sql)).toBe(true);
 });
 
-test("the migrations after the baseline that only add are recognized", () => {
-  const needing = loadSchemaFiles().flatMap(({ name, sql }) => (changesData(sql) ? [name] : []));
-  expect(needing).not.toContain("0005_automations_plugins.sql");
+test("the shipped migrations that only add are recognized", () => {
+  const additive = loadSchemaFiles()
+    .slice(0, 5)
+    .flatMap(({ name, sql }) => (changesData(sql) ? [] : [name]));
+  expect(additive).toEqual(["0003_updates.sql", "0004_push.sql", "0005_automations_plugins.sql"]);
 });

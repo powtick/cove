@@ -2,13 +2,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import { openKeyBundle, randomRecoveryKey } from "../../../src/hub/backup/key-bundle.js";
 import { BACKUP_LAYOUT, backupName } from "../../../src/hub/backup/layout.js";
 import { LocalBackupTarget } from "../../../src/hub/backup/local-target.js";
 import { BackupError, BackupService, type BackupSources, backupErrorName } from "../../../src/hub/backup/service.js";
-import { allBackups, startBackup } from "../../../src/hub/db/repos/backups.js";
+import { allBackups, runningBackup, startBackup } from "../../../src/hub/db/repos/backups.js";
 import { insertSettings, readSettings, updateSetting } from "../../../src/hub/db/repos/settings.js";
 import { recordedFingerprint } from "../../../src/hub/db/schema.js";
 import { initialSettings } from "../../../src/hub/domain/settings.js";
@@ -128,6 +128,67 @@ describe("a backup", () => {
     };
     await expect(backups.backupBeforeMigration("fp", true)).rejects.toThrow("no space left on device");
     expect(await readdir(migrationDir).catch(() => [])).toEqual([]);
+  });
+
+  test("beside a running hub: its own backups and the attachment cleanup wait, and no row stays", async () => {
+    const backups = service();
+    const during: unknown[] = [];
+    dump = async (file) => {
+      const row = await runningBackup(db);
+      during.push(row?.trigger, row?.path === dirname(file), await service().start("auto"));
+      await writeFile(file, "DUMP");
+    };
+    const location = await backups.backupBesideHub("fp", true);
+    if (location === undefined) throw new Error("no backup");
+    expect(during).toEqual(["pre_upgrade", true, "in_progress"]);
+    expect(await readFile(join(location, "data", "files", "att-1"), "utf8")).toBe("attachment");
+    expect(await allBackups(db)).toEqual([]);
+
+    dump = () => Promise.reject(new Error("no space left on device"));
+    await expect(backups.backupBesideHub("fp", true)).rejects.toThrow("no space left on device");
+    expect(await allBackups(db)).toEqual([]);
+    expect(await readdir(migrationDir)).toEqual([basename(location)]);
+
+    await startBackup(db, { id: "daily", trigger: "auto", path: join(backupDir, "daily") }, new Date("2026-12-07T03:00:00.000Z"));
+    expect(await backups.backupBesideHub("fp", true)).toBeUndefined();
+    expect(await readdir(migrationDir)).toEqual([basename(location)]);
+    expect(await allBackups(db)).toMatchObject([{ id: "daily", state: "running" }]);
+  });
+
+  test("beside a running hub: what a crash leaves is cleaned up without touching any other backup", async () => {
+    await setBackup({ keep_daily: 1, keep_weekly: 1 });
+    // Both kinds of backup go into one directory by default.
+    migrationDir = backupDir;
+    try {
+      const earlier = await service().backupBesideHub("fp", true);
+      if (earlier === undefined) throw new Error("no backup");
+      const crashed = Promise.withResolvers<{ id: string; path: string }>();
+      dump = async (file) => {
+        const row = await runningBackup(db);
+        if (row) crashed.resolve(row);
+        await writeFile(file, "PART");
+        await new Promise(() => undefined);
+      };
+      // It never ends: the process is gone.
+      const lost = service().backupBesideHub("fp", true);
+      const row = await Promise.race([crashed.promise, lost.then(() => Promise.reject(new Error("ended")))]);
+
+      dump = async (file) => writeFile(file, "DUMP");
+      const backups = service(fakeClock("2026-12-08T03:00:00.000Z", 86_400_000));
+      await backups.recover();
+      expect(await allBackups(db)).toMatchObject([{ id: row.id, state: "failed", error_name: "interrupted", path: row.path }]);
+      expect(await readdir(row.path).catch(() => "gone")).toBe("gone");
+      for (let day = 0; day < 2; day++) {
+        await backups.start("auto");
+        await backups.settled();
+      }
+      const kept = await allBackups(db);
+      expect(kept.map((b) => b.state)).toEqual(["ok"]);
+      expect((await readdir(backupDir)).sort()).toEqual([earlier, ...kept.map((b) => b.path)].map((path) => basename(path)).sort());
+      expect(await readFile(join(earlier, BACKUP_LAYOUT.dump), "utf8")).toBe("DUMP");
+    } finally {
+      migrationDir = join(root, "migration");
+    }
   });
 
   test("only one at a time", async () => {

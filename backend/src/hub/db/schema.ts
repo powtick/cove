@@ -28,7 +28,7 @@ export interface SchemaReport {
 
 export type EnsureSchemaResult = { readonly ok: true; readonly report: SchemaReport } | { readonly ok: false; readonly refusal: SchemaRefusal };
 
-export interface EnsureSchemaOptions {
+interface EnsureSchemaOptions {
   readonly files: readonly SchemaFile[];
   readonly clock: Clock;
   readonly range?: { readonly min: number; readonly max: number };
@@ -123,13 +123,26 @@ function plan(state: SchemaState, options: EnsureSchemaOptions) {
   return { ok: true as const, transition, baseline, pending, version, recorded };
 }
 
+/** Whether these migrations need a backup before them. Taking over a database from before the baseline always does. */
+function needsBackup({ transition, pending }: Pick<Extract<ReturnType<typeof plan>, { ok: true }>, "transition" | "pending">): boolean {
+  return pending.length > 0 && (transition !== undefined || pending.some((file) => changesData(file.sql)));
+}
+
+/** What `ensureSchema` would do, without a lock and without doing it. */
+export async function pendingMigrations(db: SqlDatabase, options: Pick<EnsureSchemaOptions, "files" | "clock" | "range" | "trial">) {
+  return db.connection(async (connection) => {
+    const next = plan(await inspect(connection), options);
+    return next.ok ? { ok: true as const, count: next.pending.length, backup: needsBackup(next), fingerprint: next.recorded, hasDomain: await hasDomainSettings(connection) } : next;
+  });
+}
+
 async function apply(connection: SqlConnection, options: EnsureSchemaOptions): Promise<EnsureSchemaResult> {
   const state = await inspect(connection);
   const next = plan(state, options);
   if (!next.ok) return next;
   const { transition, baseline, pending, version, recorded } = next;
   let backup: string | undefined;
-  if (state.kind !== "empty" && pending.length && (transition || pending.some((file) => changesData(file.sql)))) {
+  if (state.kind !== "empty" && needsBackup(next)) {
     if (!options.backup) return refusal("schema_backup_failed", "no migration backup configured");
     try {
       backup = await options.backup(recorded, await hasDomainSettings(connection));
