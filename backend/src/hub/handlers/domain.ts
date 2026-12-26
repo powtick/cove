@@ -1,4 +1,4 @@
-// `_cove/domain/get|rename|update_settings` and `_cove/backup/run` (docs/architecture/api.md §3.4, §3.5).
+// `_cove/domain/get|rename|set_logo|update_settings` and `_cove/backup/run` (docs/architecture/api.md §3.4, §3.5).
 import type { Domain, OpParams, OpResult } from "../../ops/index.js";
 import type { SqlRunner } from "../../platform/db.js";
 import { DOMAIN_LOGO_MAX_BYTES } from "../../shared/constants.js";

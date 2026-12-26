@@ -3,7 +3,7 @@
 import struct
 import zlib
 
-from harness import ST, open_desktop, still
+from harness import PAIR_LINK, ST, open_desktop, still
 
 BUTTON = "nav[aria-label='模块'] button[aria-haspopup=menu]"
 MARKS = f"[...document.querySelectorAll(\"{BUTTON} [data-domain-mark]\")].map((e) => [e.dataset.domainMark, Math.round(e.getBoundingClientRect().width)])"
@@ -129,7 +129,7 @@ async def pages(browser, base):
         assert await pg.locator("main h1").first.inner_text() == titles[0], "the page shows a task the list has"
         assert await pg.locator("[data-task-domain]").count() == 0
 
-        # A joined domain is not hidden by the filter; leaving the filtered one shows every domain again.
+        # Leaving the filtered domain shows every domain again.
         await pg.evaluate(f"{ST}.setModule('devices'); {ST}.openDrawer({{ kind: 'card', role: 'hub', id: 'studio' }}, 'lab')")
         await still(pg)
         await pg.get_by_role("button", name="退出实验室").click()
@@ -140,6 +140,25 @@ async def pages(browser, base):
         await pg.evaluate(f"{ST}.setModule('sessions')")
         await still(pg)
         assert not [k for k in await pg.evaluate(KEYS) if k.startswith("d:")], "one domain: no caption"
+        assert not pg.errors, pg.errors
+    finally:
+        await pg.context.close()
+    await joining(browser, base)
+
+
+async def joining(browser, base):
+    """A domain just joined is not hidden by the filter."""
+    pg = await open_desktop(browser, base, "module=devices")
+    try:
+        await choose(pg, "实验室")
+        await pg.evaluate(f"{ST}.openDrawer({{ kind: 'joinDomain' }})")
+        field = pg.locator("[data-direct-connect] input")
+        await field.fill(PAIR_LINK)
+        await field.press("Enter")
+        await pg.wait_for_function(f"{ST}.snap.domains.length === 3")
+        await still(pg)
+        assert await pg.evaluate(f"{ST}.scope") is None
+        assert len(await pg.evaluate(FRAMES)) == 3
         assert not pg.errors, pg.errors
     finally:
         await pg.context.close()
@@ -197,6 +216,6 @@ async def logo(browser, base):
 
 CASES = {
     "D230": ("the domain filter lists one domain's sessions without its caption or fold, directs New Session, survives a restart, and follows in other windows", sessions),
-    "D231": ("the domain filter narrows devices and tasks, closes a hidden domain's drawer, and ends when its domain is left", pages),
+    "D231": ("the domain filter narrows devices and tasks, closes a hidden domain's drawer, and ends when its domain is left or another is joined", pages),
     "D232": ("a domain's logo is cut to a square, shown round and removable, and a name wider than 16 is refused in place", logo),
 }

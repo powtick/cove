@@ -23,7 +23,7 @@ export function domainLabel(name: string): string {
 }
 
 /** How many tints there are for domains without a logo (design/tokens/tokens.json `domain-1` and up). */
-export const DOMAIN_TINTS = 6;
+const DOMAIN_TINTS = 6;
 
 /**
  * Which tint, from 0, a domain has among those joined. It comes from the id, so both clients show the same one and a new
