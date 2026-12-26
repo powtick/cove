@@ -25,8 +25,8 @@ Rules as global:
 ┌──────┬─────────────────────────┬──────
 │ [▣]• │ Sessions             ⌕  │      ← the sidebar's first row is the module name, search at its right end
 │ [⏲]• │ ✎  New Session          │
-│ [▭]• │ 工坊 ─────────────────  │ main area
-│      │ ▭ Mac mini              │
+│ [⊞]• │ 工坊 ─────────────────  │ main area
+│ [▭]• │ ▭ Mac mini              │
 │      │   ⌄ ▢ harbor · main …   │
 │ (◍)  │                         │      ← the domain filter: the shown domain's logo, or every domain's side by side
 │ (⚙)  │ ▣ Archive 5             │      ← at the bottom the gear, tapped to enter settings; “Archive N” on its own row, not scrolling with the list

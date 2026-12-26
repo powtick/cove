@@ -1723,7 +1723,7 @@ async def desktop(browser, base: str) -> None:
         seen,
     )
 
-    # D38 the icon rail switches modules (feedback 6): sessions, scheduled tasks and devices at the top, at the bottom the domain filter (domain_filter.py) and the gear (clicking opens settings); the current module filled sel; the sidebar's content follows, with no “‹ Settings”
+    # D38 the icon rail switches modules (feedback 6): sessions, automations, plugins and devices at the top, at the bottom the domain filter (domain_filter.py) and the gear (clicking opens settings); the current module filled sel; the sidebar's content follows, with no “‹ Settings”
     await fresh()
     sel = await pg.evaluate(COLOR_OF.format("var(--color-sel)"))
     def rail_nav():
@@ -1749,19 +1749,19 @@ async def desktop(browser, base: str) -> None:
     after = await pg.evaluate(f"{st}.detail")
     names = [x["title"] for x in home["items"]]
     ok(
-        "D38 the icon rail is 52 wide at the far left: sessions, automations, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
+        "D38 the icon rail is 52 wide at the far left: sessions, automations, plugins, devices, and at the bottom the domain filter (the one menu) and settings (a gear); 36 square, icons 18, tooltips only names; the current module filled sel; the sidebar follows with sessions / settings' three groups, settings having no “Back”, and the automations take the whole area with every domain's six; the selected session unchanged after switching back",
         home["rail"] == {"left": 0, "width": 52}
         and home["menus"] == 1
-        and names == ["会话", "自动化", "设备", "设置"]
+        and names == ["会话", "自动化", "插件", "设备", "设置"]
         and all(x["w"] == x["h"] == 36 for x in home["items"])
-        and [x["icon"] for x in home["items"]] == [18, 18, 18, 18]
-        and [x["current"] for x in home["items"]] == ["page", None, None, None]
+        and [x["icon"] for x in home["items"]] == [18] * 5
+        and [x["current"] for x in home["items"]] == ["page", None, None, None, None]
         and home["items"][0]["bg"] == sel and home["items"][1]["bg"] == "rgba(0, 0, 0, 0)"
         and home["sidebar"] == ["会话"] and session_side["tree"]
         and "搜索" in session_side["buttons"] and "新会话" in session_side["buttons"]
         and not any(b in session_side["buttons"] for b in ("自动化", "设置"))
-        and tasks_rail["sidebar"] == [] and [x["current"] for x in tasks_rail["items"]] == [None, "page", None, None] and task_rows == 6 and task_main == "自动化"
-        and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
+        and tasks_rail["sidebar"] == [] and [x["current"] for x in tasks_rail["items"]] == [None, "page", None, None, None] and task_rows == 6 and task_main == "自动化"
+        and settings_rail["sidebar"] == ["设置"] and [x["current"] for x in settings_rail["items"]] == [None, None, None, None, "page"] and [g.split("\n")[-1] for g in groups] == ["通用", "通知", "关于"] and backs == 0
         and after == before,
         (home, session_side, tasks_rail["sidebar"], task_rows, task_main, settings_rail["sidebar"], groups, backs, before, after),
     )
