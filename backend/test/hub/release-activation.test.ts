@@ -116,6 +116,44 @@ test("the launcher promotes a ready candidate, and resumes the active binary aft
   }
 });
 
+test("the new program migrates before it becomes the trial, and a failure or a stop in the middle leaves the old one", async () => {
+  await using cleanup = new AsyncDisposableStack();
+  const root = await mkdtemp(join(tmpdir(), "cove-online-"));
+  cleanup.defer(() => rm(root, { recursive: true, force: true }));
+  const bin = join(root, "bin");
+  const trace = join(root, "workers");
+  const active = join(bin, "cove");
+  const source = new FileReleaseStore(join(root, "feed"));
+  const key = generateEd25519KeyPair();
+  const next = worker("1.1.0", "1.1.0", trace);
+  await mkdir(bin);
+  await writeFile(active, worker("1.0.0", "1.0.0", trace), { mode: 0o755 });
+  await source.writeRelease("1.1.0", hubTarget, next, signEd25519(next, key.privateKeyPem));
+  const prepare = (migrate: (program: string) => Promise<{ ok: true } | { ok: false; error: string }>) =>
+    prepareTrial({ bin, store: source, publicKeyPem: key.publicKeyPem, version: "1.1.0", target: hubTarget, runner: createBunCommandRunner(), migrate });
+
+  const seen: string[][] = [];
+  const refused = await prepare(async (program) => {
+    expect(await readFile(program)).toEqual(next);
+    seen.push((await readdir(bin)).sort());
+    return { ok: false, error: "schema_backup_failed" };
+  });
+  expect(refused).toEqual({ ok: false, error: "schema_backup_failed" });
+  expect(seen).toEqual([[expect.stringMatching(/^\.staging-/), "cove"]]);
+  expect(await readdir(bin)).toEqual(["cove"]);
+
+  // Killed while the new program migrated.
+  await mkdir(join(bin, ".staging-left"));
+  await writeFile(join(bin, ".staging-left", "cove"), next);
+  const start = () => superviseHub(root, [active], [], Promise.withResolvers<void>().promise, new FakeScheduler(new FakeClock()));
+  expect(await start()).toBe(0);
+  expect(await readdir(bin)).toEqual(["cove"]);
+
+  expect(await prepare(async () => ({ ok: true }))).toMatchObject({ ok: true });
+  expect(await start()).toBe(0);
+  expect((await readFile(trace, "utf8")).trim().split("\n")).toEqual(["serve 1.0.0 started", "serve 1.0.0 accepted", "trial 1.1.0 started", "trial 1.1.0 accepted"]);
+});
+
 for (const stall of ["preparing", "prepared"] as const) {
   test(`a trial stalled at ${stall} is killed at the phase deadline and the previous executable takes over`, async () => {
     await using cleanup = new AsyncDisposableStack();

@@ -24,6 +24,7 @@ import { ADMIN_USAGE, type AdminCliControl, runHubAdminCommand } from "../admin/
 import { hubExecutable } from "../updates/activation.js";
 import { type HubConfigValues, parseConfigFile, resolveHubConfig } from "./config.js";
 import { hubPaths } from "./layout.js";
+import { migrateBesideHub } from "./migrate.js";
 import { type HubMachine, StartError, startHub } from "./start.js";
 
 /** What the entry point read from the environment for the hub. */
@@ -54,6 +55,7 @@ export async function runHubCommand(args: readonly string[], env: HubEnv, contro
     return 0;
   }
   if (args[0] === "apns") return importKeyCommand(args.slice(1), dataDefault, control);
+  if (args[0] === "migrate") return migrateCommand(args.slice(1), env, control);
   const worker = args[0] === "serve" || args[0] === "trial";
   if (args[0] !== undefined && args[0] !== "run" && !worker && !args[0].startsWith("-")) {
     return runHubAdminCommand(args, { dataDir: dataDefault, nodeDir: env.nodeDir ?? join(env.home, ".cove", "node"), inherited: env.inherited }, control);
@@ -89,13 +91,25 @@ export async function superviseHub(dataDir: string, self: readonly string[], arg
   }
 }
 
-async function serve(dataDir: string, values: HubConfigValues, env: HubEnv, control: HubRunControl, role: string | undefined): Promise<number> {
+async function readConfig(dataDir: string, values: HubConfigValues, env: HubEnv) {
   const file = parseConfigFile(await readFile(hubPaths(dataDir).config, "utf8").catch(() => undefined));
-  if (!file.ok) {
-    control.out(`cove hub: ${file.error}\n`);
-    return 1;
-  }
-  const config = resolveHubConfig([values, env.values, file.file]);
+  return file.ok ? resolveHubConfig([values, env.values, file.file]) : file;
+}
+
+/** Internal: only the hub before an update runs it. See `migrate.ts` for what the two agree on. */
+async function migrateCommand(args: readonly string[], env: HubEnv, control: HubRunControl): Promise<number> {
+  const [data, dataDir, flag, readable] = args;
+  if (args.length !== 4 || data !== "--data" || !dataDir || flag !== "--readable" || !/^\d+$/.test(readable ?? "")) return 2;
+  const config = await readConfig(dataDir, {}, env);
+  const report = config.ok
+    ? await migrateBesideHub({ paths: hubPaths(dataDir), databaseUrl: config.config.database_url, version: control.version, readable: Number(readable), env: env.inherited }, realMachine())
+    : { ok: false as const, error: "invalid_config" };
+  control.out(`${JSON.stringify(report)}\n`);
+  return report.ok ? 0 : 1;
+}
+
+async function serve(dataDir: string, values: HubConfigValues, env: HubEnv, control: HubRunControl, role: string | undefined): Promise<number> {
+  const config = await readConfig(dataDir, values, env);
   if (!config.ok) {
     control.out(`cove hub: ${config.error}\n`);
     return 1;

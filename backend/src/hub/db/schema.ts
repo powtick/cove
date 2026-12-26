@@ -1,8 +1,10 @@
-// One reserved session spans the catalog checks, pre-migration backup and all migrations.
+// One reserved session spans the catalog checks, pre-migration backup and all migrations. `online.ts` runs the same
+// steps while the hub before the update keeps serving.
 import { sha256Hex } from "../../platform/crypto.js";
 import { isLockFailure, type SqlConnection, type SqlDatabase, type SqlRunner } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
 import { SCHEMA_ADVISORY_LOCK_KEY, SCHEMA_LOCK_TIMEOUT_MS } from "../../shared/constants.js";
+import { changesData } from "./migrations/changes.js";
 import { applyConcurrentIndex } from "./migrations/concurrent.js";
 import { BASELINE, migrations, SCHEMA_RANGE, type SchemaFile } from "./migrations/load.js";
 import { hasDomainSettings } from "./repos/settings.js";
@@ -26,11 +28,14 @@ export interface SchemaReport {
 
 export type EnsureSchemaResult = { readonly ok: true; readonly report: SchemaReport } | { readonly ok: false; readonly refusal: SchemaRefusal };
 
-interface EnsureSchemaOptions {
+export interface EnsureSchemaOptions {
   readonly files: readonly SchemaFile[];
   readonly clock: Clock;
   readonly range?: { readonly min: number; readonly max: number };
   readonly trial?: boolean;
+  /** How long to wait for a table lock. */
+  readonly lockMs?: number;
+  /** Called only when a pending migration changes stored data. */
   readonly backup?: (fingerprint: string, hasDomain: boolean) => Promise<string>;
 }
 
@@ -61,7 +66,7 @@ export async function ensureSchema(db: SqlDatabase, options: EnsureSchemaOptions
   try {
     return await db.connection(async (connection) => {
       // Zero clears the pool's normal statement deadline. Only lock waits are bounded.
-      await connection.setTimeouts({ statementMs: 0, lockMs: SCHEMA_LOCK_TIMEOUT_MS });
+      await connection.setTimeouts({ statementMs: 0, lockMs: options.lockMs ?? SCHEMA_LOCK_TIMEOUT_MS });
       const lock = await connection.query<{ held: boolean }>("select pg_try_advisory_lock($1) as held", [SCHEMA_ADVISORY_LOCK_KEY]);
       if (!lock.rows[0]?.held) return refusal("db_busy", "another hub is migrating this database");
       try {
@@ -124,7 +129,7 @@ async function apply(connection: SqlConnection, options: EnsureSchemaOptions): P
   if (!next.ok) return next;
   const { transition, baseline, pending, version, recorded } = next;
   let backup: string | undefined;
-  if (pending.length && state.kind !== "empty") {
+  if (state.kind !== "empty" && pending.length && (transition || pending.some((file) => changesData(file.sql)))) {
     if (!options.backup) return refusal("schema_backup_failed", "no migration backup configured");
     try {
       backup = await options.backup(recorded, await hasDomainSettings(connection));

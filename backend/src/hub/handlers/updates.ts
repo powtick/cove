@@ -33,8 +33,10 @@ export interface UpdateHandlerDeps extends HandlerDeps {
   readonly releasePublicKeyPem?: string | undefined;
   /** Dispatches an `update` control frame to an online node. */
   readonly dispatchToNode?: ((deviceId: string, frame: NodeUpdateFrame) => void) | undefined;
-  /** Runs the hub binary swap + restart (or returns `{ ok: false, error }` immediately on preflight/post-swap rollback). */
+  /** Stages the new hub and runs its migrations. It takes effect when this hub stops; `{ ok: false, error }` leaves this one in place. */
   readonly upgradeHub?: ((version: string) => Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }>) | undefined;
+  /** Nobody waits for `upgradeHub`, so what it threw is reported here. */
+  readonly onUpgradeError?: ((error: unknown) => void) | undefined;
 }
 
 export interface NodeUpdateReportResult {
@@ -120,20 +122,8 @@ async function beginPlannedRound(
   if (!created.ok) return created;
 
   const affectedDevices = new Set<string>(plan.targets.map((t) => t.device_id));
-  let restart = false;
-  if (plan.includeHub) {
-    // Never push nodes while the hub itself has not successfully upgraded and booted at the target version.
-    if (deps.upgradeHub !== undefined) {
-      const result = await deps.upgradeHub(plan.version).catch(async (error: unknown) => {
-        await failHubAndRound(deps, roundId, hubDeviceId, "internal", deps.clock.now());
-        throw error;
-      });
-      restart = result.ok;
-      if (!result.ok) {
-        await failHubAndRound(deps, roundId, hubDeviceId, result.error, deps.clock.now());
-      }
-    }
-  } else {
+  // Never push nodes while the hub itself has not successfully upgraded and booted at the target version.
+  if (!plan.includeHub) {
     const nodeIds = plan.targets.filter((t) => t.role === "node").map((t) => t.device_id);
     await dispatchNodesForRound(deps, roundId, plan.version, nodeIds, onlineNodes);
   }
@@ -141,7 +131,27 @@ async function beginPlannedRound(
   const latest = (await getRunningUpdate(deps.db)) ?? (await getLatestUpdate(deps.db));
   const targets = await getUpdateTargets(deps.db, roundId);
   const round = summarizeRound(latest?.id === roundId ? latest : created.value, targets);
-  return ok({ result: { round }, effects: { domain: true, devices: [...affectedDevices].sort(), ...(restart && { restart_hub: true }) } });
+  return ok({
+    result: { round },
+    effects: { domain: true, devices: [...affectedDevices].sort(), ...(plan.includeHub && { upgrade_hub: { round: roundId, device: hubDeviceId, version: plan.version } }) },
+  });
+}
+
+/** After the call was answered: a migration can take minutes, and this hub goes on serving until it restarts. */
+export async function upgradeHubForRound(deps: UpdateHandlerDeps, { round, device, version }: NonNullable<Effects["upgrade_hub"]>, apply: (effects: Effects) => Promise<void>): Promise<void> {
+  const failed = (error: unknown) => {
+    deps.onUpgradeError?.(error);
+    return { ok: false as const, error: "internal" };
+  };
+  try {
+    const result = await deps.upgradeHub?.(version).catch(failed);
+    if (result === undefined) return;
+    if (result.ok) return await apply({ restart_hub: true });
+    await failHubAndRound(deps, round, device, result.error, deps.clock.now());
+    await apply({ domain: true, devices: [device] });
+  } catch (error) {
+    failed(error);
+  }
 }
 
 async function failHubAndRound(deps: UpdateHandlerDeps, roundId: string, hubDeviceId: string, errorName: string, now: Date): Promise<void> {

@@ -40,6 +40,8 @@ export interface CommandOptions {
   readonly cwd?: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly timeoutMs?: number;
+  /** Kills the command at once. */
+  readonly signal?: AbortSignal;
   /** Stop the command when either pipe exceeds this many bytes. */
   readonly maxOutputBytes?: number;
   readonly platform?: NodeJS.Platform;
@@ -115,6 +117,7 @@ async function execCommand(program: string, args: readonly string[], options?: C
     proc = Bun.spawn([executable, ...args], {
       ...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
       ...(options?.env === undefined ? {} : { env: { ...options.env } }),
+      ...(options?.signal === undefined ? {} : { signal: options.signal, killSignal: "SIGKILL" }),
       stdout: "pipe",
       stderr: "pipe",
       stdin: "ignore",

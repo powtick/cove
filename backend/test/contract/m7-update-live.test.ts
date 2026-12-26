@@ -114,7 +114,7 @@ test("all-device update gates nodes on a healthy hub, reports failure and retry,
   }
 });
 
-test("an unexpected hub upgrade error closes the round and reaches the operation error boundary", async () => {
+test("an unexpected hub upgrade error closes the round after the call was answered, and is logged without its text", async () => {
   const fixture = await RealHubNodeFixture.create();
   try {
     const errors: unknown[] = [];
@@ -131,8 +131,10 @@ test("an unexpected hub upgrade error closes the round and reaches the operation
     );
     const caller = { kind: "client", client: ids.ownerClient, device: ids.personalDevice } as const;
     const started = await fixture.hub.gateway.calls.call(caller, "update/start", { request_id: "broken-trial", version: next });
-    expect(started.outcome).toEqual({ ok: false, error: "internal" });
-    expect(errors).toContainEqual({ event: "op_failed", op: "update/start", code: "internal_error", request_id: "broken-trial" });
+    expect(started.outcome).toMatchObject({ ok: true, value: { round: { state: "running", hub: "updating" } } });
+    await fixture.hub.gateway.applyEffects(started.effects);
+    await fixture.hub.gateway.upgraded();
+    expect(errors).toContainEqual({ event: "hub_upgrade_failed", code: "internal_error" });
     expect(JSON.stringify(errors)).not.toContain("unexpected trial I/O");
     const targets = await fixture.db.query("select t.state, t.error_name, u.state as round_state from update_targets t join updates u on u.id = t.update_id where t.role = 'hub'");
     expect(targets.rows).toEqual([{ state: "failed", error_name: "internal", round_state: "failed" }]);

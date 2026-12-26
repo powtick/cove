@@ -1,5 +1,5 @@
 // The stable launcher owns bin/cove. The worker can only prepare a trial; promotion follows a ready message.
-import { access, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CommandRunner } from "../../platform/process.js";
 import { isReleaseVersion, type ReleaseTarget } from "../../shared/release.js";
@@ -12,12 +12,16 @@ interface TrialOptions {
   readonly version: string;
   readonly target: ReleaseTarget | undefined;
   readonly runner: CommandRunner;
+  /** Runs the new program's migrations while this hub goes on serving. */
+  readonly migrate?: (program: string) => Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }>;
 }
 
-export async function prepareTrial({ bin, store, publicKeyPem, version, target, runner }: TrialOptions) {
+const STAGING = ".staging-";
+
+export async function prepareTrial({ bin, store, publicKeyPem, version, target, runner, migrate }: TrialOptions) {
   if (!isReleaseVersion(version) || !target || !publicKeyPem) return { ok: false as const, error: "release_unavailable" };
   await mkdir(bin, { recursive: true });
-  const staging = await mkdtemp(join(bin, ".staging-"));
+  const staging = await mkdtemp(join(bin, STAGING));
   try {
     const result = await stageHubUpgrade({
       version,
@@ -31,6 +35,9 @@ export async function prepareTrial({ bin, store, publicKeyPem, version, target, 
       },
     });
     if (!result.ok) return result;
+    // Not yet `trial/`: a hub that stops in the middle of this starts again as the version it was.
+    const migrated = await migrate?.(join(staging, "cove"));
+    if (migrated?.ok === false) return migrated;
     await writeFile(join(staging, "version"), version);
     await rename(staging, join(bin, "trial"));
     return result;
@@ -56,6 +63,8 @@ async function exists(file: string): Promise<boolean> {
 
 /** A crash before promotion leaves the previous executable in place. After promotion bin/cove is the healthy build. */
 export async function hubExecutable(bin: string, fallback: readonly string[]) {
+  // No hub runs now: what an update left half-way is of no use.
+  for (const name of await readdir(bin).catch(() => [])) if (name.startsWith(STAGING)) await rm(join(bin, name), { recursive: true, force: true });
   const trial = join(bin, "trial");
   const candidate = join(trial, "cove");
   const active = activeExecutable(bin);

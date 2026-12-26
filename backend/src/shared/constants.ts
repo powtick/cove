@@ -90,6 +90,11 @@ export const TASK_ANSWER_LATE_MS = 10 * MINUTE_MS;
 
 /** The schema check gives up on a table lock after this instead of blocking reads and writes. */
 export const SCHEMA_LOCK_TIMEOUT_MS = 5 * SECOND_MS;
+/** Beside a running hub the wait is shorter than `DB_LOCK_TIMEOUT_MS`: the hub's own statements queue behind it. */
+export const SCHEMA_ONLINE_LOCK_TIMEOUT_MS = SECOND_MS;
+export const SCHEMA_ONLINE_RETRY_MS = 5 * SECOND_MS;
+/** A table that stays locked this long, without a backup running, ends the update. */
+export const SCHEMA_ONLINE_BUSY_MS = 5 * MINUTE_MS;
 
 /** `_cove` API version: one integer, raised only for removals, renames, type or meaning changes. The hub speaks one. */
 export const COVE_API_VERSION = 2;
@@ -299,7 +304,9 @@ export const UPDATE_RESTART_EXIT = 75;
 export const UPDATE_PROBE_MS = 5 * SECOND_MS;
 /** Windows scans a newly downloaded executable on first launch. */
 export const WINDOWS_UPDATE_PROBE_MS = 30 * SECOND_MS;
-/** Maximum time for a trial's pre-migration backup and schema changes together. */
+/** Maximum time for the migration beside the running hub, with its backup and the wait for one already running. */
+export const HUB_UPDATE_MIGRATION_MS = 2 * HOUR_MS;
+/** Maximum time for a trial's pre-migration backup and schema changes together, when the running hub could not do them. */
 export const HUB_UPDATE_PREPARATION_MS = 10 * MINUTE_MS;
 /** Time to hear from a trial, and then to become healthy after preparation. */
 export const HUB_UPDATE_HEALTH_MS = 30 * SECOND_MS;
