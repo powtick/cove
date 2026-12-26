@@ -220,6 +220,8 @@ describe("typing", () => {
     };
     expect(inputPieces(request).map((p) => `${p.type}:${p.text}`)).toEqual(["paste:What is this image?", "type: ", "paste:/path/to/repo/.uploads/u1.png"]);
     expect(inputMatchText(request.text)).toBe(inputMatchText("What is this image? [Image #1]"));
+    expect(inputMatchText("What is this image? C:\\Users\\me\\.cove\\node\\staged\\s1\\u1.png")).toBe(inputMatchText("What is this image? [Image #1]"));
+    expect(inputMatchText("C:\\Users\\me\\u1.png")).toBe("");
     const s = input.prompt!(ctx(), request);
     expect(run(s, [screen("ready"), edited("draft", [/draft text that stays/, "What is this image? "])]).done).toEqual(["paste:What is this image?", "type: ", "paste:/path/to/repo/.uploads/u1.png"]);
     expect(acts(s.step(obs(edited("draft", [/draft text that stays/, "What is this image? [Image #1]"]))))).toEqual(["keys:enter"]);

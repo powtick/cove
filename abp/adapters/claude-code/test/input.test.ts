@@ -119,6 +119,24 @@ describe("typing", () => {
     expect(inputPieces(text("plain")).map((p) => p.text)).toEqual(["plain"]);
   });
 
+  test("a Windows attachment path matches its image marker and source line", () => {
+    const staged = "C:\\Users\\me\\.cove\\node\\staged\\s1\\abc.jpg";
+    const request: TextInputRequest = {
+      input_id: "in-win",
+      parts: [
+        { type: "text", text: "这是什么图？" },
+        { type: "image", ref: "u1", mime: "image/jpeg" },
+      ],
+      text: `这是什么图？ ${staged}`,
+      attachments: { u1: staged },
+    };
+    expect(inputMatchText(request.text)).toBe(recordedMatchText("这是什么图？ [Image #2]"));
+    expect(inputMatchText("D:/photos/cat.png")).toBe("");
+    expect(inputMatchText("\\\\server\\share\\cat.png")).toBe("");
+    expect(inputMatchText("看看 [Image: source: C:\\Users\\me\\cat.png]")).toBe("看看");
+    expect(inputMatchText("see C:\\Users\\me\\cat.png here")).toBe("see here");
+  });
+
   test("ordinary files follow the prompt on Attachment lines without @", () => {
     const params = claudeCode.capabilities?.["input.attachments@1"]?.params as AttachmentParams;
     expect(params).toMatchObject({ images: true, files: true, image_max_bytes: 5 * 1024 * 1024 });

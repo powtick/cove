@@ -14,6 +14,8 @@ const paste = (text: string): Piece => ({ type: "paste", text, bracketed: true }
 
 /** What a record says for a pasted image, in place of its path. */
 export const IMAGE_MARK = /\[Image #\d+\]/g;
+/** A record's line naming where a pasted image came from (`[Image: source: /path]`). */
+const IMAGE_SOURCE_MARK = /\[Image: source: [^\]\r\n]*\]/g;
 
 /** The staged images of an input: pasted as a path of their own, they become `[Image #N]`. */
 export const stagedImages = (request: TextInputRequest) => request.parts.filter((p) => p.type === "image" && request.attachments?.[p.ref] !== undefined);
@@ -76,6 +78,11 @@ function composePieces(parts: readonly InputPart[], attachments: Readonly<Record
   return pieces;
 }
 
+/** Whether a word is an absolute POSIX or Windows path (drive letter or UNC). */
+function isAbsolutePath(word: string): boolean {
+  return /^\/\S*\/\S*$/.test(word) || /^[A-Za-z]:[\\/]\S*$/.test(word) || /^\\\\\S+\\\S+$/.test(word);
+}
+
 /**
  * How the text the agent records for an input compares with what the bridge
  * typed: a pasted image path becomes `[Image #N]` in the record and is an
@@ -84,9 +91,10 @@ function composePieces(parts: readonly InputPart[], attachments: Readonly<Record
  */
 export function inputMatchText(text: string): string {
   return text
+    .replace(IMAGE_SOURCE_MARK, " ")
     .replace(IMAGE_MARK, " ")
     .split(/\s+/)
-    .filter((word) => !/^\/\S*\/\S*$/.test(word))
+    .filter((word) => !isAbsolutePath(word))
     .join(" ")
     .trim();
 }
