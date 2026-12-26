@@ -170,11 +170,7 @@ private struct AutomationRow: View {
         } else if task.paused, run?.state != .running {
             Text("Paused").foregroundStyle(CoveTheme.Colors.text2)
         } else if let run {
-            let layout =
-                textSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoveTheme.Space.tight))
-                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1))
-            layout {
+            textSize.line {
                 HStack(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1) {
                     if task.unseenFailure {
                         // The blank gives the dot the middle of the first line at every text size.

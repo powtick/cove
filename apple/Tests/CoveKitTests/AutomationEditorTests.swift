@@ -215,7 +215,7 @@ struct AutomationEditorTests {
         let model = AutomationEditorModel(
             coordinator: setup.coordinator, domainID: setup.domain.id,
             original: try setup.task())
-        #expect(model.isCommand && model.canSave)
+        #expect(model.isCommand && model.canSave && model.box.unavailableReason == nil)
         model.box.draftText = "bun test --bail"
         model.box.removeAttachment(id: "f1")
         #expect(await model.save())
