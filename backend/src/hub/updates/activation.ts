@@ -39,6 +39,11 @@ export async function prepareTrial({ bin, store, publicKeyPem, version, target, 
   }
 }
 
+/** The promoted executable: a trial moves here once it is healthy. */
+export function activeExecutable(bin: string): string {
+  return join(bin, "cove");
+}
+
 async function exists(file: string): Promise<boolean> {
   return access(file).then(
     () => true,
@@ -53,7 +58,7 @@ async function exists(file: string): Promise<boolean> {
 export async function hubExecutable(bin: string, fallback: readonly string[]) {
   const trial = join(bin, "trial");
   const candidate = join(trial, "cove");
-  const active = join(bin, "cove");
+  const active = activeExecutable(bin);
   if (await exists(candidate)) {
     const expected = await readFile(join(trial, "version"), "utf8");
     return {

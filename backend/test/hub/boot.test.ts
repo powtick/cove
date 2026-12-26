@@ -12,6 +12,7 @@ import { hubPaths } from "../../src/hub/boot/layout.js";
 import { type HubMachine, startHub } from "../../src/hub/boot/start.js";
 import { SCHEMA_RANGE } from "../../src/hub/db/migrations/load.js";
 import { runningBackup, startBackup } from "../../src/hub/db/repos/backups.js";
+import { insertPlugin } from "../../src/hub/db/repos/plugins.js";
 import { insertSettings } from "../../src/hub/db/repos/settings.js";
 import { initialSettings } from "../../src/hub/domain/settings.js";
 import { DEFAULT_MODULES } from "../../src/ops/modules.js";
@@ -21,7 +22,9 @@ import { listenHub } from "../../src/platform/hub-server.js";
 import { type CommandRunner, createBunCommandRunner } from "../../src/platform/process.js";
 import { callUnixRpc } from "../../src/platform/unix-rpc.js";
 import { createLogger, noopLogger } from "../../src/shared/log.js";
+import { otherManifest } from "../contract/plugin-fixture.js";
 import { openSchemaDatabase, openTestDatabase } from "../db/database.js";
+import { FakePlugins } from "./plugins/fake.js";
 import { FakeScheduler } from "./support/fakes.js";
 
 const NOW = Date.parse("2026-12-07T03:00:00.000Z");
@@ -276,6 +279,36 @@ describe("schema migration at start-up", () => {
     cleanup.defer(hub.stop);
     expect(events).toEqual(["preparing", "prepared", hub.hub.version]);
     expect(JSON.parse(await callUnixRpc(hub.paths.adminSocket, { op: "status", params: {} })).ok).toBe(true);
+  });
+
+  test("a trial starts plugins with the program that takes its place", async () => {
+    await using cleanup = new AsyncDisposableStack();
+    const { db } = cleanup.use(await openSchemaDatabase());
+    const dir = await tempDirectory(cleanup, "cove-hub-trial-plugins-");
+    await insertPlugin(db, { id: newId(), library: null, key: "other", folder: "kept", manifest: otherManifest, icon: null }, new Date(NOW));
+    const plugins = new FakePlugins();
+    const started = Promise.withResolvers<string>();
+    let healthy = false;
+    const hub = await startHub(
+      {
+        ...options(dir, noopLogger),
+        trial: true,
+        confirmHealthy: async () => {
+          healthy = true;
+        },
+      },
+      {
+        ...machine(db, real),
+        releaseHttp: async () => new Response(),
+        execPath: join(dir, "bin", "trial", "cove"),
+        spawnChild: (spec, events) => {
+          started.resolve(healthy ? spec.program : "started too early");
+          return plugins.spawn(spec, events);
+        },
+      },
+    );
+    cleanup.defer(hub.stop);
+    expect(await started.promise).toBe(join(dir, "bin", "cove"));
   });
 
   test("a trial refuses a destructive transition and a hub outside its range refuses to start", async () => {

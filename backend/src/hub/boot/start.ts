@@ -2,6 +2,8 @@
 // recovered, the app on its TLS listener, then the job runner and the aggregator's clock. Stopping runs it backwards. Everything that touches the machine is passed in, so a test
 // can start the whole hub on a temporary directory and an in-process database.
 
+import { resolve } from "node:path";
+
 import { Apns } from "../../platform/apns.js";
 import { loadApnsKey } from "../../platform/apns-key.js";
 import type { SpawnChild } from "../../platform/child.js";
@@ -38,7 +40,7 @@ import { refuse } from "../outcome.js";
 import { taskJobHandlers } from "../schedules/jobs.js";
 import type { Listen } from "../server.js";
 import { serveHub } from "../server.js";
-import { prepareTrial } from "../updates/activation.js";
+import { activeExecutable, prepareTrial } from "../updates/activation.js";
 import { ReleaseCatalog } from "../updates/catalog.js";
 import { ReleasePull } from "../updates/pull.js";
 import { type ReleaseHttp, releaseSource } from "../updates/source.js";
@@ -170,7 +172,9 @@ async function prepareJobs(
 }
 
 function pluginMachine({ options, paths, machine }: Pick<BootContext, "options" | "paths" | "machine">): PluginMachine | undefined {
-  const { spawnChild: spawn, execPath: bun, releaseHttp: http, runner } = machine;
+  const { spawnChild: spawn, execPath, releaseHttp: http, runner } = machine;
+  // An update was started from `trial/` and has been moved by the time a plugin starts.
+  const bun = options.trial ? resolve(activeExecutable(paths.bin)) : execPath;
   return spawn && bun && http ? { root: paths.plugins, bun, env: options.env, runner, spawn, http } : undefined;
 }
 
