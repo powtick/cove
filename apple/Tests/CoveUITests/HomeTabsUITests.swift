@@ -8,7 +8,7 @@ final class HomeTabsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ extra: [String] = []) -> XCUIApplication {
+    private func start(_ extra: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
             [
@@ -16,7 +16,20 @@ final class HomeTabsUITests: XCTestCase {
                 "-AppleLocale", "en_US",
             ] + extra
         app.launch()
+        return app
+    }
+
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = start(extra)
         XCTAssertTrue(app.tabBars.buttons["Sessions"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    private func launchWide(_ extra: [String] = []) throws -> XCUIApplication {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only a wide window")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = start(extra)
+        XCTAssertTrue(filter(app).waitForExistence(timeout: 10))
         return app
     }
 
@@ -174,19 +187,87 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 5), "A name that fits closes the field")
     }
 
+    private func automation(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Nightly dependency check")).firstMatch
+    }
+
+    /// Automations follow the filter, their failure shows on Manage, and a run's session goes back to its automation.
+    func testAutomationsUnderManage() {
+        let app = launch()
+        let manage = app.tabBars.buttons["Manage"]
+        XCTAssertEqual(manage.value as? String, "!")
+        manage.tap()
+        let entry = app.buttons["Automations"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertEqual(entry.value as? String, "An automation failed")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "New Automation").count, 2, "One for each domain")
+        keep(app, "1-list")
+
+        automation(app).tap()
+        XCTAssertTrue(app.buttons["Run Now"].waitForExistence(timeout: 5))
+        XCTAssertTrue(manage.isHittable)
+        XCTAssertFalse(app.buttons["Run Now"].frame.intersects(filter(app).frame))
+        keep(app, "2-page")
+        let run = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Two dependencies are outdated"))
+            .firstMatch
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        run.tap()
+        XCTAssertTrue(filter(app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(manage.waitForNonExistence(timeout: 5))
+        keep(app, "3-session")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Run Now"].waitForExistence(timeout: 5), "Back to the automation")
+        XCTAssertTrue(manage.waitForExistence(timeout: 5))
+
+        // Filtering the page's domain away closes it; the list is the shown domain's, and a new one goes there.
+        choose("Lab", in: app)
+        XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Workshop"].exists)
+        XCTAssertFalse(app.staticTexts["Lab"].exists, "The only domain shown has no caption")
+        XCTAssertEqual(app.buttons.matching(identifier: "New Automation").count, 1)
+        keep(app, "4-lab")
+        app.buttons["New Automation"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["New Automation"].waitForExistence(timeout: 5))
+        keep(app, "5-new")
+        app.navigationBars["New Automation"].buttons["Close"].tap()
+        XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Manage"].waitForExistence(timeout: 5))
+    }
+
+    /// A notification of an automation opens its page in Manage over the list, whatever was on screen.
+    func testNotificationOpensItsAutomation() {
+        let app = launch(["-cove-ui-notified"])
+        for start in ["cold", "warm"] {
+            XCTAssertTrue(app.buttons["Run Now"].waitForExistence(timeout: 10), start)
+            XCTAssertTrue(app.tabBars.buttons["Manage"].isSelected)
+            keep(app, "1-\(start)")
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["Manage"].waitForExistence(timeout: 5))
+            guard start == "cold" else { return }
+            // The next one comes while a session is open and only the other domain shows.
+            app.tabBars.buttons["Sessions"].tap()
+            choose("Workshop", in: app)
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Audit webhook signature check"))
+                .firstMatch.tap()
+            XCTAssertTrue(filter(app).waitForNonExistence(timeout: 5))
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+            app.activate()
+            XCTAssertTrue(filter(app).waitForExistence(timeout: 10))
+            XCTAssertEqual(filter(app).value as? String, "Workshop", "A notification leaves the filter alone")
+        }
+    }
+
     /// A wide window has no tab bar: the filter stands beside More, search and New Session stay at the bottom.
     func testWideWindow() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only a wide window")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let app = XCUIApplication()
-        app.launchArguments = [
-            "-cove-ui-fixture", "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)",
-            "-AppleLocale", "en_US",
-        ]
-        app.launch()
-        XCTAssertTrue(filter(app).waitForExistence(timeout: 10))
+        let app = try launchWide()
         XCTAssertFalse(app.tabBars.firstMatch.exists)
-        let more = app.buttons["More"].firstMatch
+        let more = app.buttons["home-more"].firstMatch
         XCTAssertEqual(filter(app).frame.midY, more.frame.midY, accuracy: 2)
         XCTAssertLessThan(filter(app).frame.maxX, more.frame.minX + 1)
         XCTAssertTrue(app.buttons["home-new-session"].exists)
@@ -195,6 +276,32 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Workshop"].waitForNonExistence(timeout: 5))
         app.swipeUp(velocity: .slow)
         keep(app, "2-wide-lab")
+    }
+
+    /// On a wide window a notified automation opens beside the sessions; filtering its domain away shows the list.
+    func testWideAutomations() throws {
+        let app = try launchWide(["-cove-ui-notified"])
+        XCTAssertTrue(app.buttons["Run Now"].waitForExistence(timeout: 10))
+        keep(app, "1-wide-page")
+        choose("Workshop", in: app)
+        XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Run Now"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "New Automation").count, 1)
+        automation(app).tap()
+        XCTAssertTrue(app.buttons["Run Now"].waitForExistence(timeout: 5))
+        choose("All Domains", in: app)
+        XCTAssertTrue(app.buttons["Run Now"].exists, "A shown domain's page stays")
+        app.buttons["home-more"].firstMatch.tap()
+        // The page's own back button has the same name.
+        let entry = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@ AND identifier != %@", "Automations", "BackButton")
+        ).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        keep(app, "2-wide-more")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "New Automation").count, 2)
+        keep(app, "3-wide-list")
     }
 
     /// Settings opens under Manage and About under it.

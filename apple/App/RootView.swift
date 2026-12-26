@@ -163,6 +163,9 @@ struct RootView: View {
             }
         }
         .modifier(NotificationRouting(notifications: notifications, coordinator: coordinator, open: openNotification))
+        #if DEBUG
+            .modifier(DebugNotification(coordinator: coordinator, open: openNotification))
+        #endif
         .onOpenURL(perform: handleOpenURL)
         .onChange(of: coordinator.isBootstrapped) { _, bootstrapped in
             guard bootstrapped, let link = pendingLaunchLink else { return }
