@@ -26,7 +26,7 @@ export async function deleteOldAudit(db: SqlRunner, before: Date, limit: number)
 }
 
 /**
- * Empties ABP's terminal log. Nodes store none (`terminal_log: false`), so what is there comes from versions before that.
+ * Empties ABP's terminal log. Nodes store none (`terminal_log: false`), so what is there comes from older versions of them, which go on sending it until they are updated.
  * Not a migration: nothing reads these rows, so an update need not back the database up for them. `truncate` gives the
  * space back at once, which deleting rows does not.
  */

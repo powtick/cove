@@ -66,8 +66,8 @@ export const DOMAIN_LOGO_MAX_BYTES = 512 * 1024;
 export const DEFAULT_BACKUP_DAILY = true;
 export const DEFAULT_BACKUP_KEEP_DAILY = 7;
 export const DEFAULT_BACKUP_KEEP_WEEKLY = 4;
-/** A backup taken before a migration goes after this many days, or with this many upgrades of the hub since, whichever comes first. */
-export const MIGRATION_BACKUP_KEEP_DAYS = 7;
+/** A backup taken before a migration goes after this long, or with this many upgrades of the hub since, whichever comes first. */
+export const MIGRATION_BACKUP_KEEP_MS = 7 * DAY_MS;
 export const MIGRATION_BACKUP_KEEP_UPGRADES = 3;
 /** A recovery passphrase is at least this long; scrypt turns it into the key (N, r, p; storage.md “Recovery keys”). */
 export const RECOVERY_PASSPHRASE_MIN_LENGTH = 16;

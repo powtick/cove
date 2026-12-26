@@ -1,8 +1,7 @@
 // `updates` and `update_targets` repository (docs/architecture/tables.md §3.2). All SQL for update rounds lives here.
 import { SQL_STATE, type SqlRow, type SqlRunner, sqlStateOf } from "../../../platform/db.js";
 import type { UpdateTargetState } from "../../../shared/schemas/device.js";
-import type { HubUpgrade } from "../../backup/retention.js";
-import type { OnlineNodeTarget, PlannedTarget, UpdateRole, UpdateRoundState, UpdateRow, UpdateTargetRow } from "../../updates/round.js";
+import type { HubUpgrade, OnlineNodeTarget, PlannedTarget, UpdateRole, UpdateRoundState, UpdateRow, UpdateTargetRow } from "../../updates/round.js";
 import { first, IDS, idList, iso, isoOrNull, text, textOrNull } from "./row.js";
 
 const UPDATE_COLUMNS = "id, version, state, started_at, finished_at";

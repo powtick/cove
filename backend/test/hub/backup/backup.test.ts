@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { type BackupEntry, backupsToPrune, type HubUpgrade, migrationBackupsToPrune, weekOf } from "../../../src/hub/backup/retention.js";
+import { type BackupEntry, backupsToPrune, migrationBackupsToPrune, weekOf } from "../../../src/hub/backup/retention.js";
 import { localDayOf, nextDailyBackup } from "../../../src/hub/backup/schedule.js";
+import type { HubUpgrade } from "../../../src/hub/updates/round.js";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;

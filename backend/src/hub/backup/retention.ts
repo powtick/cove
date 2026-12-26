@@ -3,7 +3,8 @@
 // overlap. A failed backup is kept only while it is the newest finished one, so the drawer can show why.
 // A backup taken before a migration has its own rule, `migrationBackupsToPrune`.
 // Pure: the caller says which local day a time falls on.
-import { MIGRATION_BACKUP_KEEP_DAYS, MIGRATION_BACKUP_KEEP_UPGRADES } from "../../shared/constants.js";
+import { MIGRATION_BACKUP_KEEP_MS, MIGRATION_BACKUP_KEEP_UPGRADES } from "../../shared/constants.js";
+import type { HubUpgrade } from "../updates/round.js";
 import type { StoredBackup } from "./layout.js";
 
 export interface BackupEntry {
@@ -52,16 +53,8 @@ function newestPer(newestFirst: readonly BackupEntry[], period: (e: BackupEntry)
   return ids;
 }
 
-export interface HubUpgrade {
-  readonly started_at: string;
-  readonly finished_at: string | null;
-  readonly done: boolean;
-}
-
-const DAY_MS = 86_400_000;
-
 /**
- * Of the backups without a row in `backups`, the locations of those to delete: `MIGRATION_BACKUP_KEEP_DAYS` old, or followed by
+ * Of the backups without a row in `backups`, the locations of those to delete: `MIGRATION_BACKUP_KEEP_MS` old, or followed by
  * `MIGRATION_BACKUP_KEEP_UPGRADES` upgrades of the hub that worked. One whose manifest does not name its trigger is a
  * migration backup when it was made during an upgrade. Anything else is not ours to delete.
  */
@@ -71,6 +64,6 @@ export function migrationBackupsToPrune(backups: readonly StoredBackup[], upgrad
     const at = Date.parse(backup.started_at);
     const migration = backup.trigger === undefined ? rounds.some((r) => r.from <= at && at <= r.to) : backup.trigger === "pre_upgrade";
     const since = rounds.filter((r) => r.done && r.from > at).length;
-    return migration && (nowMs - at >= MIGRATION_BACKUP_KEEP_DAYS * DAY_MS || since >= MIGRATION_BACKUP_KEEP_UPGRADES) ? [backup.location] : [];
+    return migration && (nowMs - at >= MIGRATION_BACKUP_KEEP_MS || since >= MIGRATION_BACKUP_KEEP_UPGRADES) ? [backup.location] : [];
   });
 }

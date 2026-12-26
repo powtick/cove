@@ -200,15 +200,18 @@ describe("a backup", () => {
       ]);
       await db.query("insert into update_targets (update_id, device_id, role, state, created_at, updated_at) values ($1, 'hub-device', 'hub', 'done', $2, $2)", [id, at]);
     };
-    const now = service(fakeClock("2026-12-08T12:00:00.000Z"));
-    for (const at of ["2026-12-07T02:59:00Z", "2026-12-08T01:00:00Z", "2026-12-08T02:00:00Z"]) await upgraded(at);
-    await now.pruneMigrations();
-    expect(await readdir(migrationDir)).toEqual([basename(location)]);
-    await upgraded("2026-12-08T03:00:00Z");
-    await now.pruneMigrations();
-    expect(await readdir(migrationDir)).toEqual([]);
-    await db.query("delete from updates");
-    await db.query("delete from devices where id = 'hub-device'");
+    try {
+      const now = service(fakeClock("2026-12-08T12:00:00.000Z"));
+      for (const at of ["2026-12-07T02:59:00Z", "2026-12-08T01:00:00Z", "2026-12-08T02:00:00Z"]) await upgraded(at);
+      await now.pruneMigrations();
+      expect(await readdir(migrationDir)).toEqual([basename(location)]);
+      await upgraded("2026-12-08T03:00:00Z");
+      await now.pruneMigrations();
+      expect(await readdir(migrationDir)).toEqual([]);
+    } finally {
+      await db.query("delete from updates");
+      await db.query("delete from devices where id = 'hub-device'");
+    }
   });
 
   test("beside a running hub: what a crash leaves is cleaned up without touching any other backup", async () => {
