@@ -21,11 +21,13 @@ function agent(row: SqlRow): DeviceAgent {
   return view;
 }
 
+const COLUMNS = "device_id, agent, name, installed, installable, version, login_state, login_method, login_account, login_expires_at, checked_at, models";
+
 /** Agents on these devices, by device, by agent id. */
 export async function agentsOf(db: SqlRunner, deviceIds: readonly string[]): Promise<Map<string, DeviceAgent[]>> {
   const map = new Map<string, DeviceAgent[]>();
   if (deviceIds.length === 0) return map;
-  const rows = (await db.query(`select * from device_agents where device_id in ${IDS} order by device_id, agent`, [idList(deviceIds)])).rows;
+  const rows = (await db.query(`select ${COLUMNS} from device_agents where device_id in ${IDS} order by device_id, agent`, [idList(deviceIds)])).rows;
   for (const row of rows) {
     const id = text(row, "device_id");
     map.set(id, [...(map.get(id) ?? []), agent(row)]);

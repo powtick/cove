@@ -75,6 +75,8 @@ export interface Caller {
 export interface Effects {
   readonly code_used?: { client: string; params: CodeUsed };
   readonly restart_hub?: boolean;
+  /** A round began that has to replace this hub first. */
+  readonly upgrade_hub?: { readonly round: string; readonly device: string; readonly version: string };
   readonly seen?: { session: string; through: string };
   readonly devices?: readonly string[];
   /** Model services that changed. */

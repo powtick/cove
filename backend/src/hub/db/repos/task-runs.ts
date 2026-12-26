@@ -178,7 +178,9 @@ export async function runsOf(db: SqlRunner, tasks: readonly string[]): Promise<M
   const out = new Map<string, TaskRuns>(tasks.map((id) => [id, { recent: [], last: undefined, queued: 0, failed_at: null }]));
   const picked = (where: string, limit: number) =>
     db.query(
-      `select r.* from tasks t cross join lateral
+      `select ${COLUMNS.split(", ")
+        .map((c) => `r.${c}`)
+        .join(", ")} from tasks t cross join lateral
          (select ${COLUMNS} from task_runs where task_id = t.id and ${where} order by created_at desc, id desc limit ${limit}) r
        where t.id in ${IDS} order by r.created_at desc, r.id desc`,
       [idList(tasks)],

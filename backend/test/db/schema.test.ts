@@ -7,7 +7,7 @@ import type { SqlDatabase } from "../../src/platform/db.js";
 import { SCHEMA_ADVISORY_LOCK_KEY, SCHEMA_LOCK_TIMEOUT_MS } from "../../src/shared/constants.js";
 import { fakeClock } from "../support/clock.js";
 import { createSchemaTemplate, openTestDatabase, useDatabaseTemplate, usesPostgres } from "./database.js";
-import { addColumn, nextBuild } from "./upgrade.js";
+import { addColumn, changeRows, nextBuild } from "./upgrade.js";
 
 const openWithSchema = useDatabaseTemplate(createSchemaTemplate);
 const files = loadSchemaFiles();
@@ -87,23 +87,16 @@ test("a trial without pending migrations never starts a backup", async () => {
   expect(beforeMigration).not.toHaveBeenCalled();
 });
 
-test("an additive trial backs up the old schema once, preserves data and lets the previous release read and write", async () => {
+test("an additive trial takes no backup, preserves data and lets the previous release read and write", async () => {
   await using fixture = await openWithSchema();
   const { db } = fixture;
   await sample(db);
   const previous = await recordedFingerprint(db);
-  const backups: string[] = [];
-  const build = {
-    ...nextBuild(),
-    trial: true,
-    backup: async (fp: string) => {
-      backups.push(fp);
-      return "/before";
-    },
-  };
-  expect(report(await ensureSchema(db, build))).toEqual({ version: SCHEMA_RANGE.max, applied: [SCHEMA_RANGE.max], backup: "/before" });
+  const beforeMigration = mock(backup);
+  const build = { ...nextBuild(), trial: true, backup: beforeMigration };
+  expect(report(await ensureSchema(db, build))).toEqual({ version: SCHEMA_RANGE.max, applied: [SCHEMA_RANGE.max] });
   expect(report(await ensureSchema(db, build)).applied).toEqual([]);
-  expect(backups).toEqual([previous]);
+  expect(beforeMigration).not.toHaveBeenCalled();
   const after = await recordedFingerprint(db);
   expect(after).not.toBe(previous);
   expect((await db.query("select name, migration_probe from devices")).rows).toEqual([{ name: "original", migration_probe: null }]);
@@ -197,19 +190,33 @@ test("only a mismatched schema_state permits a one-time rebuild, and only after 
   expect((await db.query("select count(*)::int as n from abp_meta")).rows).toEqual([{ n: 1 }]);
 });
 
-test("backup failure leaves the ledger and data untouched", async () => {
+test("a migration that changes data backs up the old schema first, and a failed backup leaves the ledger and data untouched", async () => {
   await using fixture = await openWithSchema();
   const { db } = fixture;
+  await sample(db);
   const before = await recordedFingerprint(db);
+  const names = async () => (await db.query("select name from devices")).rows;
   const result = await ensureSchema(db, {
-    ...nextBuild(),
+    ...nextBuild(changeRows),
     backup: async () => {
       throw new Error("disk full");
     },
   });
   expect(result).toMatchObject({ ok: false, refusal: { error: "schema_backup_failed" } });
   expect(await recordedFingerprint(db)).toBe(before);
-  expect(report(await ensureSchema(db, { ...nextBuild(), backup })).applied).toEqual([SCHEMA_RANGE.max]);
+  expect(await names()).toEqual([{ name: "original" }]);
+  expect(await ensureSchema(db, nextBuild(changeRows))).toMatchObject({ ok: false, refusal: { error: "schema_backup_failed" } });
+  const saved: string[] = [];
+  const build = {
+    ...nextBuild(changeRows),
+    backup: async (fingerprint: string) => {
+      saved.push(fingerprint);
+      return "/before";
+    },
+  };
+  expect(report(await ensureSchema(db, build))).toEqual({ version: SCHEMA_RANGE.max, applied: [SCHEMA_RANGE.max], backup: "/before" });
+  expect(saved).toEqual([before]);
+  expect(await names()).toEqual([{ name: "changed" }]);
 });
 
 test("only the failing transaction rolls back, including its ledger entry, and startup can resume", async () => {

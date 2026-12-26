@@ -5,6 +5,7 @@ import type { SqlDatabase } from "../../src/platform/db.js";
 import { fakeClock } from "../support/clock.js";
 
 export const addColumn = "alter table devices add column migration_probe text";
+export const changeRows = "update devices set name = 'changed'";
 
 export function nextBuild(sql = addColumn) {
   const version = SCHEMA_RANGE.max;

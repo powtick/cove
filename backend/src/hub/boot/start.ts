@@ -21,13 +21,10 @@ import type { Logger } from "../../shared/log.js";
 import { releasePlatform, releaseTarget } from "../../shared/release.js";
 import { adminDispatch } from "../admin/dispatch.js";
 import { HubApp } from "../app.js";
-import { LocalBackupTarget } from "../backup/local-target.js";
-import { BackupService } from "../backup/service.js";
-import { DataDirSources } from "../backup/sources.js";
 import { loadSchemaFiles } from "../db/migrations/load.js";
 import { readSettings } from "../db/repos/settings.js";
 import { hasMacDesktop, listActiveNodesWithDevice } from "../db/repos/updates.js";
-import { ensureSchema, recordedFingerprint, type SchemaRefusal } from "../db/schema.js";
+import { ensureSchema, type SchemaRefusal } from "../db/schema.js";
 import { LocalFsBlobStore } from "../files/fs-blob-store.js";
 import { LocalAttachmentStore } from "../files/store.js";
 import type { HubIdentity } from "../handlers/context.js";
@@ -45,9 +42,11 @@ import { ReleaseCatalog } from "../updates/catalog.js";
 import { ReleasePull } from "../updates/pull.js";
 import { type ReleaseHttp, releaseSource } from "../updates/source.js";
 import { prepareAddresses } from "./addresses.js";
+import { makeBackups } from "./backups.js";
 import { type HubConfig, localAddress, ReleaseSourceSchema } from "./config.js";
 import { ensureIdentity, recoveryKeyFile } from "./identity.js";
-import { backupLayout, type HubPaths, hubPaths } from "./layout.js";
+import { type HubPaths, hubPaths } from "./layout.js";
+import { runMigration } from "./migrate.js";
 
 /** What the hub uses of the machine it runs on. */
 export interface HubMachine {
@@ -126,28 +125,6 @@ interface BootContext {
   readonly hub: HubIdentity;
 }
 
-function makeBackups(
-  on: BootContext & {
-    readonly onChanged: () => void;
-    readonly onError: (task: string, error: unknown) => void;
-  },
-): BackupService {
-  const { options, paths, machine, db, hub, onChanged, onError } = on;
-  return new BackupService({
-    db,
-    clock: machine.clock,
-    newId: machine.newId,
-    randomBytes: machine.randomBytes,
-    sources: new DataDirSources({ layout: backupLayout(paths), databaseUrl: options.config.database_url, runner: machine.runner, env: options.env }),
-    targetFor: (path) => new LocalBackupTarget(path),
-    localOffset: machine.localOffset,
-    identity: async (recorded) => ({ hub_id: hub.id, hub_version: hub.version, schema_fingerprint: recorded ?? (await recordedFingerprint(db)) }),
-    migrationBackupPath: paths.backups,
-    onChanged,
-    onError,
-  });
-}
-
 function enabledJobHandlers(app: HubApp, deps: Omit<Parameters<typeof jobHandlers>[0], "uploads">, backup: boolean) {
   const { backup_daily, ...core } = jobHandlers({ ...deps, uploads: app.uploads });
   return {
@@ -199,8 +176,8 @@ function listenRunning(app: HubApp, options: HubStartOptions, identity: { cert: 
   return listener;
 }
 
-async function prepareDomain(on: Parameters<typeof makeBackups>[0]) {
-  const backups = makeBackups(on);
+async function prepareDomain(on: BootContext & Pick<Parameters<typeof makeBackups>[0], "onChanged" | "onError">) {
+  const backups = makeBackups({ ...on, databaseUrl: on.options.config.database_url, env: on.options.env });
   on.options.reportPreparation?.("preparing");
   const schema = await ensureSchema(on.db, {
     files: loadSchemaFiles(),
@@ -215,7 +192,7 @@ async function prepareDomain(on: Parameters<typeof makeBackups>[0]) {
   return backups;
 }
 
-async function bootUpdates({ options, paths, hub, machine, db }: BootContext, key: Uint8Array, publish: () => Promise<void>) {
+async function bootUpdates({ options, paths, hub, machine, db }: BootContext, key: Uint8Array, publish: () => Promise<void>, signal: AbortSignal) {
   const target = releaseTarget(releasePlatform(process.platform), process.arch);
   const catalog = new ReleaseCatalog(paths.releases, RELEASE_PUBLIC_KEY, target, hub.version, (version) => options.log.warn("desktop_cache_invalid", { version }));
   await catalog.load();
@@ -246,7 +223,16 @@ async function bootUpdates({ options, paths, hub, machine, db }: BootContext, ke
         releases: pull?.downloads(machine.scheduler) ?? catalog.store,
         releasePublicKeyPem: RELEASE_PUBLIC_KEY,
         availableUpdate: () => catalog.available(hub.version),
-        upgradeHub: (version: string) => prepareTrial({ bin: paths.bin, store: catalog.store, publicKeyPem: RELEASE_PUBLIC_KEY, version, target, runner: machine.runner }),
+        upgradeHub: (version: string) =>
+          prepareTrial({
+            bin: paths.bin,
+            store: catalog.store,
+            publicKeyPem: RELEASE_PUBLIC_KEY,
+            version,
+            target,
+            runner: machine.runner,
+            migrate: (program) => runMigration(program, { dataDir: paths.root, databaseUrl: options.config.database_url, env: options.env, runner: machine.runner, log: options.log, signal }),
+          }),
         restartHub: options.restartHub,
       },
     },
@@ -292,7 +278,8 @@ export async function startHub(options: HubStartOptions, machine: HubMachine): P
     if (mobilePush) release.push(() => mobilePush.close());
     let worker: JobRunner | undefined;
     const fsBlobStore = await recoveredBlobs(paths.root);
-    const { catalog, update, pull } = await bootUpdates({ options, paths, hub, machine, db }, identity.masterKey, async () => app?.gateway.publisher.domain());
+    const stopping = new AbortController();
+    const { catalog, update, pull } = await bootUpdates({ options, paths, hub, machine, db }, identity.masterKey, async () => app?.gateway.publisher.domain(), stopping.signal);
     app = await HubApp.start({
       ...update,
       ...deps,
@@ -315,6 +302,8 @@ export async function startHub(options: HubStartOptions, machine: HubMachine): P
     });
     const running = app;
     const listener = listenRunning(running, options, identity, machine, release);
+    // Before the app closes: it waits for an update in preparation to end.
+    release.push(() => stopping.abort());
     release.push(startAdvertising(listener.port, running, onError));
     const backupEnabled = config.modules.includes("backup");
     const jobs = await prepareJobs(running, { ...deps, backups }, { machine, backupEnabled, onError });

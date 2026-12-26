@@ -14,7 +14,7 @@ import { DEFAULT_AGENT_ADAPTERS } from "../shared/agent-adapters.js";
 import type { Clock } from "../shared/clock.js";
 import { LIMITER_PRUNE_INTERVAL_MS } from "../shared/constants.js";
 import { runDetached } from "../shared/detached.js";
-import { type Logger, noopLogger } from "../shared/log.js";
+import { errorCodeForLog, type Logger, noopLogger } from "../shared/log.js";
 import { AddressLimiter } from "./auth/limiter.js";
 import { WatchedStore } from "./db/abp-store/watched.js";
 import { nodeHosts } from "./db/repos/nodes.js";
@@ -169,6 +169,7 @@ export class HubApp {
         plugins: this.plugins,
         schedules: this.schedules,
         ...options.update,
+        onUpgradeError: (error) => this.#log.error("hub_upgrade_failed", { code: errorCodeForLog(error) }),
         dispatchToNode: (device, frame) => this.registry.get(device)?.send(frame),
         db,
         clock,
@@ -325,6 +326,7 @@ export class HubApp {
     await this.schedules?.idle();
     await this.pushTimeline.idle();
     await this.#fileCleanup;
+    await this.gateway.upgraded();
   }
 
   /** Tells every client the hub is going, then closes the nodes' connections. */

@@ -5,7 +5,7 @@
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
 import { runDetached } from "../../shared/detached.js";
-import { allBackups, type BackupOutcome, deleteBackup, failInterrupted, finishBackup, latestGood, startBackup } from "../db/repos/backups.js";
+import { allBackups, type BackupOutcome, deleteBackup, dropRunning, failInterrupted, finishBackup, latestGood, startBackup } from "../db/repos/backups.js";
 import { readSettings } from "../db/repos/settings.js";
 import type { BackupStarter } from "../handlers/context.js";
 import { type RecoveryKey, sealKeyBundle } from "./key-bundle.js";
@@ -115,14 +115,37 @@ export class BackupService implements BackupStarter {
   }
 
   /** The caller supplies the pre-migration fingerprint while holding the only connection. */
-  async backupBeforeMigration(recorded: string, hasDomain: boolean): Promise<string> {
+  backupBeforeMigration(recorded: string, hasDomain: boolean): Promise<string> {
+    return this.#backupMigration(this.#migrationRun(), recorded, hasDomain);
+  }
+
+  /**
+   * The same while the hub before an update keeps serving: until it ends, a row in `backups` keeps that hub from starting
+   * its own backup and from cleaning up attachments. `undefined` when one is already running.
+   */
+  async backupBesideHub(recorded: string, hasDomain: boolean): Promise<string | undefined> {
+    const run = this.#migrationRun();
+    // The row names this backup's own directory: one left behind by a crash is pruned like any failed backup.
+    if (!(await startBackup(this.#deps.db, { id: run.id, trigger: "pre_upgrade", path: run.location }, run.startedAt))) return undefined;
+    try {
+      return await this.#backupMigration(run, recorded, hasDomain);
+    } finally {
+      await dropRunning(this.#deps.db, run.id);
+    }
+  }
+
+  #migrationRun(): BackupRun {
     const startedAt = this.#deps.clock.now();
     const id = this.#deps.newId();
     const target = this.#deps.targetFor(this.#deps.migrationBackupPath);
-    const location = target.locate(backupName(startedAt, id));
+    return { id, startedAt, target, location: target.locate(backupName(startedAt, id)) };
+  }
+
+  async #backupMigration(run: BackupRun, recorded: string, hasDomain: boolean): Promise<string> {
+    const { target, location } = run;
     await target.create(location);
     try {
-      await this.#write({ id, location, startedAt, target }, undefined, { recorded, hasDomain });
+      await this.#write(run, undefined, { recorded, hasDomain });
     } catch (error) {
       await target.remove(location).catch(() => undefined);
       throw error;

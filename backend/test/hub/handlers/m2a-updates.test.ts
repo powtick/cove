@@ -16,7 +16,17 @@ import { initialSettings } from "../../../src/hub/domain/settings.js";
 import type { Commit } from "../../../src/hub/handlers/context.js";
 import { domainGet } from "../../../src/hub/handlers/domain.js";
 import { nodeRemove } from "../../../src/hub/handlers/nodes.js";
-import { type NodeUpdateFrame, onHubStartedUpdates, onNodeConnectedUpdates, onNodeUpdateStatus, type UpdateHandlerDeps, updateRetry, updateStart } from "../../../src/hub/handlers/updates.js";
+import {
+  loadLatestUpdateRound,
+  type NodeUpdateFrame,
+  onHubStartedUpdates,
+  onNodeConnectedUpdates,
+  onNodeUpdateStatus,
+  type UpdateHandlerDeps,
+  updateRetry,
+  updateStart,
+  upgradeHubForRound,
+} from "../../../src/hub/handlers/updates.js";
 import { FileReleaseStore, serveRelease, stageHubUpgrade, verifyStoredRelease } from "../../../src/hub/updates/releases.js";
 import { DomainSchema, UpdateRoundSchema } from "../../../src/ops/index.js";
 import { generateEd25519KeyPair, sha256Hex, signEd25519 } from "../../../src/platform/crypto.js";
@@ -205,11 +215,26 @@ describe("all-device update rounds, hub rollback, retry, and standalone offline 
         .sort(),
     ).toEqual(["hub", "node"]);
 
-    // In-process upgradeHub rollback fails hub & round immediately and pushes ZERO nodes.
-    const immediateFail = unwrap(await updateStart({ ...deps, upgradeHub: async () => ({ ok: false, error: "rollback_start_failed" }) }, { request_id: "u3b", version: "0.3.0" }));
-    expect(immediateFail.result.round.state).toBe("failed");
-    expect(immediateFail.result.round.hub).toBe("failed");
-    expect(immediateFail.result.round.total).toBe(3);
+    // The call answers before the new hub is prepared. A refusal then fails hub & round and pushes ZERO nodes.
+    for (const { error, upgradeHub } of [
+      { error: "schema_backup_failed", upgradeHub: async () => ({ ok: false as const, error: "schema_backup_failed" }) },
+      { error: "internal", upgradeHub: () => Promise.reject(new Error("unexpected trial I/O")) },
+    ]) {
+      const begun = unwrap(await updateStart(deps, { request_id: `u3-${error}`, version: "0.3.0" }));
+      expect(begun.result.round).toMatchObject({ state: "running", hub: "updating", total: 3 });
+      const upgrade = begun.effects?.upgrade_hub;
+      if (!upgrade) throw new Error("the round does not replace the hub");
+      expect(upgrade).toEqual({ round: begun.result.round.id, device: "dev-hub", version: "0.3.0" });
+      const errors: unknown[] = [];
+      const effects: unknown[] = [];
+      await upgradeHubForRound({ ...deps, upgradeHub, onUpgradeError: (cause) => errors.push(cause) }, upgrade, async (then) => {
+        effects.push(then);
+      });
+      expect(effects).toEqual([{ domain: true, devices: ["dev-hub"] }]);
+      expect(errors).toEqual([error === "internal" ? new Error("unexpected trial I/O") : error]);
+      expect(await loadLatestUpdateRound(deps)).toMatchObject({ id: upgrade.round, state: "failed", hub: "failed", total: 3 });
+      expect((await getUpdateTargets(db, upgrade.round)).find((t) => t.role === "hub")?.error_name).toBe(error);
+    }
     expect(pushed).toHaveLength(0);
   });
 

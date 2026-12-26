@@ -18,6 +18,7 @@ import type { LoginHintSink } from "../handlers/agent-setup.js";
 import { type Effects, jsonObject } from "../handlers/context.js";
 import type { FsChangedSink } from "../handlers/fs-watch.js";
 import { resourcesChange } from "../handlers/topics.js";
+import { upgradeHubForRound } from "../handlers/updates.js";
 import type { Outcome } from "../outcome.js";
 import { Watchers } from "../watch/watchers.js";
 import { AbpCalls, type ForwardedAbp } from "./abp-calls.js";
@@ -72,6 +73,7 @@ export class Gateway {
   readonly #retireNodes: GatewayOptions["retireNodes"];
   readonly #log: Logger;
   readonly #conns = new Map<string, Connection>();
+  #upgrading: Promise<void> = Promise.resolve();
 
   constructor(options: GatewayOptions) {
     const live = options.deps.live;
@@ -203,7 +205,13 @@ export class Gateway {
     if (effects?.remove_nodes !== undefined) await this.#retireNodes(effects.remove_nodes);
     await this.publisher.effects(effects);
     if (effects?.automations) await this.deps.schedules?.drainAll();
+    if (effects?.upgrade_hub) this.#upgrading = upgradeHubForRound(this.deps, effects.upgrade_hub, (then) => this.applyEffects(then));
     if (effects?.restart_hub) this.deps.restartHub?.();
+  }
+
+  /** Resolves once an update of this hub that was started has been prepared or has failed. */
+  upgraded(): Promise<void> {
+    return this.#upgrading;
   }
 
   /** Resolves once everything queued for this connection so far has been taken by its transport. */

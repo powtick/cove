@@ -34,6 +34,8 @@ Rules:
       keychain (SecItem*); these go into CoveKit.
   C12 Swift doesn't output with print, debugPrint, dump or NSLog: use os Logger (except in tests).
   C13 CoveKit and its tests use localization APIs available on Linux and explicitly import Observation.
+  C14 The hub's SQL names its columns, never `select *`, `<table>.*` or `returning *`: a migration adds columns while a hub
+      runs, and a cached statement whose columns change fails inside a transaction.
   C0  Exception markers: the name in `check-code: allow-<name> <reason>` must be registered and the reason must not be
       empty; markers without a reason don't count.
 
@@ -509,6 +511,22 @@ def check_void_promises(root: Path, rep: Report) -> None:
                 rep.error("C9", f"{r}:{n}", "don't drop promises with `void <expression>`: hand them to runDetached and log failures")
 
 
+SQL_NAME = r"(?:[\w\"]+|\$\{[^}]*\})\."
+SQL_STAR_RE = re.compile(rf"(?i)\b(?:select|returning)\b\s*(?:(?:distinct(?:\s+on\s*\([^)]*\))?|all)\b\s*|distinct\s+on\s*\([^)]*\)\s*)?(?:{SQL_NAME})*\*|,\s*(?:{SQL_NAME})+\*|,\s*\*\s*(?=from\b|,)")
+
+
+def check_named_columns(root: Path, rep: Report) -> None:
+    for path in product_files(root):
+        r = rel(root, path)
+        if not r.startswith("backend/src/hub/") or path.suffix not in TS_JS_SUFFIXES or is_test_file(r):
+            continue
+        # A statement often spans lines, so comments are blanked and the whole text is read.
+        text = "\n".join(strip_line_comment(line, path.suffix) for line in path.read_text(encoding="utf-8", errors="replace").splitlines())
+        text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group().count("\n"), text, flags=re.S)
+        for m in SQL_STAR_RE.finditer(text):
+            rep.error("C14", f"{r}:{text.count(chr(10), 0, m.end()) + 1}", "name the columns: a migration may add one while this hub runs, and the cached statement then fails inside a transaction")
+
+
 def check_swift_filenames(root: Path, rep: Report) -> None:
     for path in walk(root / "apple"):
         if path.suffix == ".swift" and path.name != "Package.swift" and not SWIFT_FILENAME_RE.match(path.name):
@@ -608,6 +626,7 @@ def run_checks(root: Path) -> Report:
     check_dependencies(root, rep)
     check_config_reads(root, rep)
     check_void_promises(root, rep)
+    check_named_columns(root, rep)
     check_swift_filenames(root, rep)
     check_app_layer(root, rep)
     check_swift_print(root, rep)
@@ -800,6 +819,31 @@ def self_test() -> bool:
             p,
             "backend/src/hub/ok.ts",
             "export function f(): void {}\nexport type H = () => void;\nexport type P = Promise<void> | void;\nexport const g = (cb: (x: void) => void, y: Array<void>): void => cb(undefined);\nexport const s = \"void x\"; // void here\n",
+        ),
+        set(),
+    )
+    for name, sql in (
+        ("select", "select * from clients"),
+        ("alias", "select a.id, r.* from runs r"),
+        ("returning", "update clients set name = $1 returning *"),
+        ("two-lines", "select\n  * from clients"),
+        ("alias-on-next-line", "select a.id,\n  r.* from runs r"),
+        ("distinct", "select distinct * from clients"),
+        ("distinct-on", "select distinct on (a.id) a.* from clients a"),
+        ("all", "select all * from clients"),
+        ("no-space", "select*from clients"),
+        ("schema", "select public.clients.* from public.clients"),
+        ("quoted", 'select "c".* from clients "c"'),
+        ("last", "select id, * from clients"),
+        ("template", "select ${alias}.* from clients c"),
+    ):
+        case(f"C14-{name}", lambda p: write(p, "backend/src/hub/bad.ts", f"export const q = `{sql}`;\n"), {"C14"})
+    case(
+        "C14-named-ok",
+        lambda p: write(
+            p,
+            "backend/src/hub/ok.ts",
+            "/** Never select *\n * from a table. */\nexport const q = `select count(*), a.id * 2, 3 * a.n from runs a`; // not select *\nexport const r = [/x.*y/, /,.*/];\n/* select * from runs */\n",
         ),
         set(),
     )
