@@ -190,6 +190,8 @@ public final class NewSessionModel: AttachmentComposer {
 
     private func saved(_ id: String, on device: NewSessionDeviceOption?) -> NewSessionAgentOption? {
         guard let device, id == savedAgent else { return nil }
+        // Every device has a terminal; it is just not an agent to pick.
+        if id == AutomationText.terminalAgent { return NewSessionAgentOption(id: id, name: id, isTerminalOnly: true) }
         return NewSessionRules.chatAgents(on: device).first { $0.id == id }
             ?? NewSessionAgentOption(id: id, name: id, installed: false)
     }

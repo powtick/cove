@@ -1,6 +1,15 @@
 import CoveKit
 import SwiftUI
 
+extension DynamicTypeSize {
+    /// What stands in one line, each under the other at accessibility sizes.
+    var line: AnyLayout {
+        isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoveTheme.Space.tight))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1))
+    }
+}
+
 /// A time next to now; it reads again as the minutes pass.
 struct NearTime: View {
     let date: Date

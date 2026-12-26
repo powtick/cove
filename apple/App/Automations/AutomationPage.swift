@@ -130,11 +130,7 @@ struct AutomationPage: View {
                 if task.paused {
                     Text("Paused")
                 } else if !held, !times.isEmpty {
-                    let layout =
-                        textSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CoveTheme.Space.tight))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CoveTheme.Space.s1))
-                    layout {
+                    textSize.line {
                         Text("Next runs").fixedSize()
                         TimelineView(.everyMinute) { context in
                             Text(
@@ -273,11 +269,12 @@ private struct RunRow: View {
     let run: TaskRun
     let waiting: Bool
     let opens: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         HStack(spacing: CoveTheme.Space.s1) {
             VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-                HStack(spacing: CoveTheme.Space.s1) {
+                textSize.line {
                     if let at = run.plannedAt.date { NearTime(date: at) }
                     if run.trigger == .manual { Text("Manual").foregroundStyle(CoveTheme.Colors.text3) }
                     if let took { Text(verbatim: took).foregroundStyle(CoveTheme.Colors.text3) }
