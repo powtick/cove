@@ -1,6 +1,6 @@
 import XCTest
 
-/// The tab bar and the domain filter at its end (design/modules.md §1).
+/// The tab bar and the domain filter at the top left of its pages (design/modules.md §1).
 @MainActor
 final class HomeTabsUITests: XCTestCase {
     override func setUp() {
@@ -51,6 +51,31 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(filter(app).waitForExistence(timeout: 5))
     }
 
+    /// Chooses in the Sessions tab while Manage has a page open, and comes back to it.
+    private func chooseUnderSessions(_ name: String, in app: XCUIApplication) {
+        XCTAssertFalse(filter(app).exists, "A pushed page has ‹ there")
+        app.tabBars.buttons["Sessions"].tap()
+        choose(name, in: app)
+        app.tabBars.buttons["Manage"].tap()
+    }
+
+    /// The filter is at the top left, level with the page's own buttons, and the bar is in the middle of the window.
+    func testPlaces() {
+        let app = launch()
+        let window = app.windows.firstMatch.frame
+        XCTAssertTrue(filter(app).waitForExistence(timeout: 5))
+        let place = filter(app).frame
+        XCTAssertLessThan(place.maxX, window.midX / 2)
+        XCTAssertEqual(place.midY, app.buttons["home-new-session"].firstMatch.frame.midY, accuracy: 2)
+        let tabs = app.tabBars.buttons.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
+        XCTAssertEqual(app.tabBars.buttons.count, 2)
+        let bar = tabs.reduce(CGRect.null) { $0.union($1) }
+        XCTAssertEqual(bar.midX, window.midX, accuracy: 2)
+        app.tabBars.buttons["Manage"].tap()
+        XCTAssertTrue(app.buttons["Devices"].waitForExistence(timeout: 5))
+        XCTAssertEqual(filter(app).frame, place, "The same place in both tabs")
+    }
+
     /// One choice narrows the sessions and the devices; the shown domain has no caption, and nothing else moves.
     func testFilterNarrowsEveryPage() {
         let app = launch()
@@ -77,19 +102,21 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Lab"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Workshop"].exists)
         keep(app, "5-devices")
-        choose("Workshop", in: app)
+
+        // The other tab chooses for both, and this one kept its page.
+        chooseUnderSessions("Workshop", in: app)
+        XCTAssertTrue(app.navigationBars["Devices"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Workshop"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Lab"].exists)
-
-        // The other tab kept its page, and follows the same choice.
-        app.tabBars.buttons["Sessions"].tap()
-        XCTAssertTrue(app.navigationBars["Sessions"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(filter(app).waitForExistence(timeout: 5))
         XCTAssertEqual(filter(app).value as? String, "Workshop")
-        app.tabBars.buttons["Manage"].tap()
-        XCTAssertTrue(app.navigationBars["Devices"].waitForExistence(timeout: 5))
+        choose("All Domains", in: app)
+        app.tabBars.buttons["Sessions"].tap()
+        XCTAssertTrue(app.buttons["Workshop"].waitForExistence(timeout: 5), "Two domains shown have captions again")
     }
 
-    /// A session's page has neither bar nor filter, so its bottom right is its own; going back brings both.
+    /// A session's page has neither bar nor filter, so its bars are its own; going back brings both.
     func testSessionPageHasNoBar() {
         let app = launch()
         let session = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Audit webhook signature check"))
@@ -125,6 +152,33 @@ final class HomeTabsUITests: XCTestCase {
         keep(app, "4-new-session")
     }
 
+    /// Swiping right anywhere on a session goes back; swiping left, up or down doesn't.
+    func testSwipingBackFromASession() {
+        let app = launch()
+        let session = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Audit webhook signature check"))
+            .firstMatch
+        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        // The sample has no hub to read a conversation from.
+        let page = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Unable to reach the hub"))
+            .firstMatch
+        let swipe = { (from: CGVector, to: CGVector) in
+            app.coordinate(withNormalizedOffset: from).press(
+                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to), withVelocity: .fast,
+                thenHoldForDuration: 0)
+        }
+        // From the edge and from well inside; both far enough for the system to go back however the finger lifts.
+        for from in [0.001, 0.15] {
+            session.tap()
+            XCTAssertTrue(page.waitForExistence(timeout: 5))
+            swipe(CGVector(dx: 0.5, dy: 0.3), CGVector(dx: 0.55, dy: 0.6))
+            swipe(CGVector(dx: 0.8, dy: 0.4), CGVector(dx: 0.2, dy: 0.4))
+            XCTAssertTrue(page.isHittable)
+            swipe(CGVector(dx: from, dy: 0.4), CGVector(dx: 0.98, dy: 0.4))
+            XCTAssertTrue(page.waitForNonExistence(timeout: 5), "Swiping from \(from)")
+            XCTAssertTrue(app.tabBars.buttons["Manage"].waitForExistence(timeout: 5))
+        }
+    }
+
     /// Switching tabs leaves the list where it was scrolled to.
     func testTabsKeepTheListInPlace() {
         let app = launch()
@@ -132,6 +186,7 @@ final class HomeTabsUITests: XCTestCase {
         let bar = app.tabBars.buttons["Manage"].frame
         let place = filter(app).frame
         app.swipeUp(velocity: .slow)
+        keep(app, "0-scrolled")
         XCTAssertEqual(app.tabBars.buttons["Manage"].frame, bar, "The bar doesn't shrink on scrolling")
         XCTAssertEqual(filter(app).frame, place)
         let anchor = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " · ")).allElementsBoundByIndex
@@ -149,7 +204,7 @@ final class HomeTabsUITests: XCTestCase {
         keep(app, "1-scrolled")
     }
 
-    /// Search opens from the top right, says what the hidden domain has, and closes back to the list.
+    /// Search opens from the top right and says what the hidden domain has.
     func testSearchFromTheTop() {
         let app = launch()
         choose("Lab", in: app)
@@ -208,13 +263,12 @@ final class HomeTabsUITests: XCTestCase {
         automation(app).tap()
         XCTAssertTrue(app.buttons["Run Now"].waitForExistence(timeout: 5))
         XCTAssertTrue(manage.isHittable)
-        XCTAssertFalse(app.buttons["Run Now"].frame.intersects(filter(app).frame))
+        XCTAssertLessThan(app.buttons["Run Now"].frame.maxY, manage.frame.minY)
         keep(app, "2-page")
         let run = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Two dependencies are outdated"))
             .firstMatch
         XCTAssertTrue(run.waitForExistence(timeout: 5))
         run.tap()
-        XCTAssertTrue(filter(app).waitForNonExistence(timeout: 5))
         XCTAssertTrue(manage.waitForNonExistence(timeout: 5))
         keep(app, "3-session")
         app.navigationBars.buttons.firstMatch.tap()
@@ -222,7 +276,7 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(manage.waitForExistence(timeout: 5))
 
         // Filtering the page's domain away closes it; the list is the shown domain's, and a new one goes there.
-        choose("Lab", in: app)
+        chooseUnderSessions("Lab", in: app)
         XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Workshop"].exists)
         XCTAssertFalse(app.staticTexts["Lab"].exists, "The only domain shown has no caption")
@@ -252,7 +306,7 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(github.waitForExistence(timeout: 5))
         XCTAssertFalse(linear.exists)
         XCTAssertFalse(app.staticTexts["Workshop"].exists, "The only domain shown has no caption")
-        choose("All Domains", in: app)
+        chooseUnderSessions("All Domains", in: app)
         XCTAssertTrue(linear.waitForExistence(timeout: 5))
         XCTAssertTrue(linear.label.contains("Sign-in expired"))
         XCTAssertTrue(app.staticTexts["Workshop"].exists)
@@ -263,9 +317,9 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Sign In Again"].exists)
         XCTAssertTrue(app.tabBars.buttons["Manage"].isHittable)
         keep(app, "2-page")
-        choose("Lab", in: app)
-        XCTAssertTrue(app.navigationBars["Linear"].exists, "A shown domain's page stays")
-        choose("Workshop", in: app)
+        chooseUnderSessions("Lab", in: app)
+        XCTAssertTrue(app.navigationBars["Linear"].waitForExistence(timeout: 5), "A shown domain's page stays")
+        chooseUnderSessions("Workshop", in: app)
         XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: 5))
         XCTAssertTrue(linear.waitForNonExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
@@ -283,7 +337,10 @@ final class HomeTabsUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Automations"].waitForExistence(timeout: 5))
             app.navigationBars.buttons.firstMatch.tap()
             XCTAssertTrue(app.navigationBars["Manage"].waitForExistence(timeout: 5))
-            guard start == "cold" else { return }
+            guard start == "cold" else {
+                XCTAssertEqual(filter(app).value as? String, "Workshop", "A notification leaves the filter alone")
+                return
+            }
             // The next one comes while a session is open and only the other domain shows.
             app.tabBars.buttons["Sessions"].tap()
             choose("Workshop", in: app)
@@ -293,8 +350,6 @@ final class HomeTabsUITests: XCTestCase {
             XCUIDevice.shared.press(.home)
             XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
             app.activate()
-            XCTAssertTrue(filter(app).waitForExistence(timeout: 10))
-            XCTAssertEqual(filter(app).value as? String, "Workshop", "A notification leaves the filter alone")
         }
     }
 

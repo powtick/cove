@@ -3,12 +3,12 @@ import SwiftUI
 
 /// A narrow window's bars (modules §1): the system's large title, with search and New Session at the top right.
 struct NarrowHomeBars: ViewModifier {
+    let coordinator: AppCoordinator
     @Binding var search: SessionListSearch
     let onNewSession: () -> Void
 
     func body(content: Content) -> some View {
         content
-            .fadesUnderTabBar()
             .navigationTitle("Sessions")
             .navigationBarTitleDisplayMode(.large)
             .searchable(text: $search.query, isPresented: $search.isSearching, prompt: Text("Search"))
@@ -16,6 +16,7 @@ struct NarrowHomeBars: ViewModifier {
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .toolbar {
+                DomainFilterItem(coordinator: coordinator)
                 DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {

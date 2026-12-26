@@ -4,7 +4,6 @@ import SwiftUI
 /// The events of one kind, newest first; reading on as the list is scrolled.
 struct PluginEventsView: View {
     let title: String
-    let overTabBar: Bool
     @State var feed: PluginEventFeed
 
     var body: some View {
@@ -12,7 +11,7 @@ struct PluginEventsView: View {
             Group {
                 ForEach(feed.items, id: \.id) { event in
                     NavigationLink {
-                        PluginEventView(title: title, event: event, overTabBar: overTabBar)
+                        PluginEventView(title: title, event: event)
                     } label: {
                         PluginEventRow(event: event)
                     }
@@ -30,7 +29,6 @@ struct PluginEventsView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(CoveTheme.Colors.win)
-        .fadesUnderTabBar(overTabBar)
         .overlay {
             if !feed.isLoaded, feed.failure == nil { ProgressView() }
         }
@@ -92,7 +90,6 @@ struct PluginEventLine {
 private struct PluginEventView: View {
     let title: String
     let event: PluginEvent
-    let overTabBar: Bool
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -122,7 +119,6 @@ private struct PluginEventView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .fadesUnderTabBar(overTabBar, ground: Color(uiColor: .systemGroupedBackground))
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

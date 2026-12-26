@@ -2,8 +2,8 @@ import CoveKit
 import SwiftUI
 
 /// The home screen: one session list across the shown domains (components §1, modules §1). A narrow window has the
-/// system's large title with search and New Session at the top right; a wide one “Sessions”, the domain filter and More
-/// (…) at the top, search and New Session at the bottom. The order and pins are this device's own (`NavigationLayout`,
+/// system's large title with the domain filter at the top left, search and New Session at the top right; a wide one
+/// “Sessions”, the filter and More (…) at the top, search and New Session at the bottom. The order and pins are this device's own (`NavigationLayout`,
 /// kept by the coordinator); folds are kept per scene.
 struct SessionListView: View {
     @Bindable var coordinator: AppCoordinator
@@ -11,13 +11,13 @@ struct SessionListView: View {
     let wide: Bool
     let selectedSession: ScopedSessionID?
     @Binding var revealSession: ScopedSessionID?
+    @Binding var foldData: Data
     let onOpenSession: (ScopedSessionID) -> Void
     let onOpenNewSession: (NewSessionEntry) -> Void
     let onOpenModule: (HomeModuleDestination) -> Void
 
     @State private var search = SessionListSearch()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @SceneStorage("home.folds") private var foldData = Data()
     @State private var reorder = ListReorder()
     @State private var actions = ProjectActions()
     @State private var place: PlaceDetails?
@@ -55,7 +55,9 @@ struct SessionListView: View {
                         VStack(spacing: 0) { HomeBanners(coordinator: coordinator, onOpenSession: onOpenSession) }
                             .background(CoveTheme.Colors.win)
                     }
-                    .modifier(NarrowHomeBars(search: $search, onNewSession: { onOpenNewSession(.home) }))
+                    .modifier(
+                        NarrowHomeBars(
+                            coordinator: coordinator, search: $search, onNewSession: { onOpenNewSession(.home) }))
             }
         }
         .sheet(item: $place) { details in

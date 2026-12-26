@@ -5,7 +5,6 @@ import SwiftUI
 struct PluginDetailView: View {
     let coordinator: AppCoordinator
     let id: ScopedPluginID
-    let overTabBar: Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var types: [PluginEventType] = []
@@ -36,7 +35,7 @@ struct PluginDetailView: View {
                         ForEach(types, id: \.type) { type in
                             NavigationLink(type.name) {
                                 PluginEventsView(
-                                    title: type.name, overTabBar: overTabBar,
+                                    title: type.name,
                                     feed: PluginEventFeed(
                                         coordinator: coordinator, domain: domain, plugin: plugin.id, type: type.type))
                             }
@@ -48,11 +47,9 @@ struct PluginDetailView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(plugin?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .fadesUnderTabBar(overTabBar, ground: Color(uiColor: .systemGroupedBackground))
         .navigationDestination(isPresented: $signingIn) {
             if let domain {
-                PluginSignInPage(
-                    coordinator: coordinator, domain: domain, pluginID: id.pluginID, overTabBar: overTabBar)
+                PluginSignInPage(coordinator: coordinator, domain: domain, pluginID: id.pluginID)
             }
         }
         .onChange(of: plugin == nil) { _, gone in

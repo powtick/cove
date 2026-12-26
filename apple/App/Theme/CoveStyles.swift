@@ -185,18 +185,15 @@ struct RunningSpinner: View {
 
 /// Keeps scrolling text clear of the bottom controls while fading out their upper edge.
 struct CoveBottomFade: View {
-    /// The page's own ground.
-    var ground = CoveTheme.Colors.win
-
     var body: some View {
         VStack(spacing: 0) {
             LinearGradient(
-                colors: [ground.opacity(0), ground],
+                colors: [CoveTheme.Colors.win.opacity(0), CoveTheme.Colors.win],
                 startPoint: .top,
                 endPoint: .bottom
             )
             .frame(height: CoveTheme.Size.fade)
-            ground
+            CoveTheme.Colors.win
         }
         .padding(.top, -CoveTheme.Size.fade)
         .ignoresSafeArea(edges: .bottom)

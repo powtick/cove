@@ -8,7 +8,6 @@ struct PluginSignInPage: View {
     let coordinator: AppCoordinator
     let domain: DomainModel
     let pluginID: String
-    let overTabBar: Bool
 
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
@@ -50,7 +49,6 @@ struct PluginSignInPage: View {
                 waiting
             }
         }
-        .fadesUnderTabBar(overTabBar, ground: Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Sign In to \(plugin?.name ?? "")")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

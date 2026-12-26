@@ -112,7 +112,7 @@ final class HomeListTests: XCTestCase {
         let target = ScopedSessionID(domainID: domain.id, sessionID: session.summary.id)
         let root = SessionListView(
             coordinator: coordinator, wide: false, selectedSession: nil, revealSession: .constant(target),
-            onOpenSession: { _ in }, onOpenNewSession: { _ in }, onOpenModule: { _ in }
+            foldData: .constant(Data()), onOpenSession: { _ in }, onOpenNewSession: { _ in }, onOpenModule: { _ in }
         ).dynamicTypeSize(typeSize)
         let host = UIHostingController(rootView: root)
         let window = try testWindow()
