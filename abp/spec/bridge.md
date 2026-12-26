@@ -79,7 +79,7 @@ Each launch starts with unknown activity. The session decoder keeps the transcri
 | `read_raw` | `raw_read` | Read raw records with `seq` in `[from, to]`. |
 | `read_events` | `events_read` | Read events of an epoch with `seq` in `[from, to]`. |
 | `read_turns` | `turns_read` | Read a page of the timeline projection. |
-| `store_raw`, `store_event`, `store_term` | | Append a raw record, an event envelope, a terminal log entry. |
+| `store_raw`, `store_event`, `store_term` | | Append a raw record, an event envelope, a terminal log entry (none with `terminal_log: false`). |
 | `store_turn`, `store_item`, `store_interaction` | | Write the latest version of a turn, item or interaction into the projection of an epoch. |
 | `begin_epoch` | | A new epoch starts, decoded by `<name>@<version>`: store its events and projection from now on. |
 | `store_cursor` | | Remember where reading a session record file stands (`FileCursor`). |
@@ -131,7 +131,7 @@ A store MUST guarantee:
 
 1. **Verbatim.** What is appended is read back unchanged.
 2. **Ordered.** Per session and stream (events: per epoch), `seq` strictly increases. An append that does not increase it is rejected.
-3. **Append-only.** Raw records and the terminal log are never rewritten or deleted. Events and the projection of an older epoch MAY be deleted once a newer epoch began.
+3. **Append-only.** Raw records and the terminal log are never rewritten, and raw records are never deleted. The terminal log MAY be deleted, for example by a product that sets `terminal_log` to `false`: nothing is decoded from it, and only `readTerm` and the `term.cast` export lose what it held. Events and the projection of an older epoch MAY be deleted once a newer epoch began.
 4. **Range reads.** Any `seq` range can be read back, in order. Ranges (`SeqRange`) are inclusive; an open end is unbounded.
 5. **Projection.** `putTurn`, `putItem` and `putInteraction` overwrite by (session, epoch, id). `readTurns` returns the latest `limit` turns with `pos` below `before_pos`, oldest first, with their items and interactions, and says whether there are more before them.
 6. **Summaries.** `putSummary` overwrites by session id. `listSummaries` filters by host, workspace and archived state (`archived` absent means both) and pages newest `last_activity_at` first, with a page token. The token is the store's own; the bridge passes it on as it is.
@@ -388,6 +388,7 @@ What ABP gives is a classification: every method a client may call has exactly o
 | `max_frame_payload` | 16 MiB | Largest frame payload sent or accepted. |
 | `terminal_high_water` | 1 MiB | Terminal bytes in flight to one client above which it skips output until it drains. |
 | `terminal_replay_bytes` | 64 KiB | Recent terminal output kept for a picture replayed from output ([Terminal pictures](#terminal-pictures)). |
+| `terminal_log` | `true` | Store each session's terminal output and sizes (`store_term`). With `false` nothing is stored and new raw records have no `term_seq`; clients see the terminal as before ([Storage](#storage)). |
 | `local_input_hold_ms` | 1500 | How long a local keystroke holds the terminal for remote input and step machines. |
 | `local_input_max_wait_ms` | 10 000 | How long a step machine waits for the local user before giving up with `local_input`. |
 | `exit_timeout_ms` | 10 000 | How long a normal exit may take before the product is told to stop the process. |

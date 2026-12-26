@@ -296,6 +296,10 @@
       "minimum": 0,
       "maximum": 9007199254740991
     },
+    "terminal_log": {
+      "description": "Store each session's terminal output and sizes (`store_term`). Default true. With false nothing is stored, and new raw records have no `term_seq`.",
+      "type": "boolean"
+    },
     "local_input_hold_ms": {
       "description": "How long a local keystroke holds the terminal. Default 1500.",
       "type": "integer",

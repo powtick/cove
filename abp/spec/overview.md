@@ -79,7 +79,7 @@ ABP does the logic; the product does the I/O. No package starts a process, opens
 
 ## The three planes
 
-- **Terminal plane**: the bytes between a terminal program and its terminal. Many clients may attach at once, each on a channel of its own; the rules for the picture on attach, the size and remote input are in [terminal.md](protocol/terminal.md). The product stores the output with its arrival time; asciicast v2 (`term.cast`) is the export format. The wire never interprets these bytes.
+- **Terminal plane**: the bytes between a terminal program and its terminal. Many clients may attach at once, each on a channel of its own; the rules for the picture on attach, the size and remote input are in [terminal.md](protocol/terminal.md). The product stores the output with its arrival time, unless it keeps no terminal log (`terminal_log` in [bridge.md](bridge.md)); asciicast v2 (`term.cast`) is the export format. The wire never interprets these bytes.
 - **Raw record plane**: everything the agent produced and everything the bridge did for clients, stored verbatim and append-only, numbered by a per-session `seq`. Channels: `transcript` (a record of the agent's own session file), `hook`, `osc` (OSC 7501 reports), `screen` (a parsed dialog or state), `input` (inputs and answers the bridge carried out, with their `ext`), and `sdk` and `rpc` for structured sources. `raw.jsonl` is the export format.
 - **Semantic plane**: turns, items and interactions derived from raw records by the adapter's decoder. Decoders are deterministic, so the semantic plane can be recomputed: a new decoder version re-decodes the raw records into a new epoch ([sync.md](protocol/sync.md)).
 

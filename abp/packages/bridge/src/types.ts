@@ -92,6 +92,7 @@ export const BridgeConfigSchema = z
     max_frame_payload: positive("Largest frame payload sent or accepted. Default 16 MiB."),
     terminal_high_water: positive("Terminal bytes in flight to one client above which it skips output until it drains. Default 1 MiB."),
     terminal_replay_bytes: nonnegative("Recent terminal output kept for an initial picture without a screen snapshot. Default 64 KiB."),
+    terminal_log: z.boolean().optional().describe("Store each session's terminal output and sizes (`store_term`). Default true. With false nothing is stored, and new raw records have no `term_seq`."),
     local_input_hold_ms: nonnegative("How long a local keystroke holds the terminal. Default 1500."),
     local_input_max_wait_ms: positive("How long a step machine waits for the local user before giving up. Default 10 000."),
     exit_timeout_ms: positive("How long a normal exit may take before the product is told to stop the process. Default 10 000."),

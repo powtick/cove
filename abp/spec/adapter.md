@@ -173,7 +173,7 @@ A child can return while its own background tasks still run. Resolve those tasks
 
 ## Raw records
 
-`RawRecord` ([`protocol/src/raw.ts`](../packages/protocol/src/raw.ts)) is one entry of the raw record plane: `seq` (strictly increasing per session), `channel`, `observed_at` (the product's clock), `label`, `data` (`text` when the bytes are valid UTF-8, else `base64`), `term_seq` (where the terminal log stood, to line the record up with the terminal picture) and `file` (for `transcript` records: the path and the byte offset the record starts at). Records are append-only and never rewritten.
+`RawRecord` ([`protocol/src/raw.ts`](../packages/protocol/src/raw.ts)) is one entry of the raw record plane: `seq` (strictly increasing per session), `channel`, `observed_at` (the product's clock), `label`, `data` (`text` when the bytes are valid UTF-8, else `base64`), `term_seq` (where the terminal log stood, to line the record up with the terminal picture; absent when the bridge keeps no terminal log) and `file` (for `transcript` records: the path and the byte offset the record starts at). Records are append-only and never rewritten.
 
 | Channel | One record is | Label |
 | --- | --- | --- |
