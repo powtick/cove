@@ -37,7 +37,7 @@ Background, text, and separators are one slightly cool grey scale (hue in blue-g
 | `knob` | The switch knob (white in both themes) |
 | `markFg` | The glyphs of monochrome marks and the terminal mark |
 | `domain1`–`domain6` / `onDomain1`–`onDomain6` | A domain without a logo: the soft round ground and the first character of its name on it. Which one comes from the domain's id (`design/usecases/domain-name.json`), so it is the same on both clients and joined domains differ (up to six); none is green, and they say nothing about state |
-| `scrim` / `glass` / `glassEdge` / `menuGlass` | Dimming behind dialogs; the glass of the bottom area and the iPhone bottom capsule, and its top inner highlight; the menu's frosted glass (see §Materials) |
+| `scrim` / `glass` / `glassEdge` / `menuGlass` | Dimming behind dialogs; the glass of the bottom area and the iPad bottom capsule, and its top inner highlight; the menu's frosted glass (see §Materials) |
 | `synKeyword` / `synString` / `synConstant` / `synComment` / `synFunction` | Code highlighting (the desktop uses shiki's CSS variable theme, the iPhone's highlighter colors by the same set of names, one set for both ends; a content palette, used only inside code blocks) |
 | `diffAdd` / `diffAddBg` / `diffDel` / `diffDelBg` | The diff in tool rows and the file panel's “view a comparison”: added, removed (a content palette, used only inside diff blocks) |
 | `term` | The terminal surface's background, pure white `#ffffff` in light, `#17191d` in dark. The ANSI palette and selection colors are under `terminal` in `tokens.json`, used only on the terminal surface |

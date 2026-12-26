@@ -11,7 +11,16 @@ struct DomainMark: View {
     var body: some View {
         DomainFace(look: DomainLook(coordinator: coordinator, domain: domain), size: size)
             .accessibilityHidden(true)
-            .task(id: domain.domainInfo?.logo) { await coordinator.loadDomainLogo(domainID: domain.id) }
+            .loadsLogos(of: [domain], coordinator)
+    }
+}
+
+extension View {
+    /// Brings these domains' logos here: when one changes, and again once a hub that could not be asked is back.
+    func loadsLogos(of domains: [DomainModel], _ coordinator: AppCoordinator) -> some View {
+        task(id: domains.map { "\($0.domainInfo?.logo ?? "") \($0.isReachable)" }) {
+            for domain in domains { await coordinator.loadDomainLogo(domainID: domain.id) }
+        }
     }
 }
 

@@ -34,6 +34,7 @@ public final class AppCoordinator {
     public var notifyPrefsByDomain: [String: NotifyPrefs] = [:]
     /// The logos on hand, by domain (`AppCoordinator+Logos`).
     internal var domainLogos: [String: DomainLogo] = [:]
+    @ObservationIgnored internal var loadingLogos: Set<String> = []
     internal let logoStore: DomainLogoStore
     @ObservationIgnored public var isAppActive = true
     @ObservationIgnored public var onLocalSendNotice: (@MainActor (LocalSendNotice) -> Void)?

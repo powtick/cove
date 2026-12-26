@@ -42,6 +42,7 @@ struct HomeTabs<Sessions: View, Manage: View>: View {
             }
         }
         .tabViewSearchActivation(.searchTabSelection)
+        .tabBarMinimizeBehavior(.never)
         // The bar's own selection is neutral; the pages keep the system's tint.
         .tint(CoveTheme.Colors.text)
         .background { FilterPlace(shown: filters && showsBar, place: $place) }
@@ -113,19 +114,20 @@ private struct FilterPlace: UIViewRepresentable {
             looking?.cancel()
             guard shown, window != nil else { return }
             looking = Task { [weak self] in
-                var seen = false
+                var placed = false
                 for wait in [0, 0.1, 0.3, 0.6] {
                     try? await Task.sleep(for: .seconds(wait))
                     guard !Task.isCancelled, let self, let window else { return }
                     guard let bar = Self.tabBar(in: window), let button = Self.roundButton(in: bar, of: bar) else {
                         continue
                     }
-                    seen = true
                     button.alpha = 0
                     let frame = button.convert(button.bounds, to: window)
-                    if window.bounds.contains(frame) { found(frame) }
+                    guard window.bounds.contains(frame) else { continue }
+                    placed = true
+                    found(frame)
                 }
-                guard !seen, let self, let window else { return }
+                guard !placed, let self, let window else { return }
                 let (side, margin) = Self.usual
                 let leftToRight = effectiveUserInterfaceLayoutDirection == .leftToRight
                 found(

@@ -18,6 +18,10 @@ extension AppCoordinator {
         guard let ref = appStore.domain(id: domainID)?.domainInfo?.logo, domainLogos[domainID]?.ref != ref else {
             return
         }
+        // Several marks of one domain ask at once.
+        let loading = "\(domainID)/\(ref)"
+        guard loadingLogos.insert(loading).inserted else { return }
+        defer { loadingLogos.remove(loading) }
         if let kept = await logoStore.load(domainID: domainID, ref: ref) {
             domainLogos[domainID] = DomainLogo(ref: ref, data: kept)
             return

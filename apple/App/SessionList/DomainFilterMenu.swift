@@ -43,6 +43,8 @@ struct DomainFilterMenu: View {
             .contentShape(.circle)
         }
         .menuOrder(.fixed)
+        // The button shows four at most, the menu all of them.
+        .loadsLogos(of: store.domains, coordinator)
         .buttonStyle(.plain)
         .accessibilityLabel("Domain")
         .accessibilityValue(only.map { Text(verbatim: $0.record.name) } ?? Text("All Domains"))

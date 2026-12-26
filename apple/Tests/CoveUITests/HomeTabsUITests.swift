@@ -116,7 +116,11 @@ final class HomeTabsUITests: XCTestCase {
     func testTabsKeepTheListInPlace() {
         let app = launch()
         XCTAssertTrue(app.buttons["Workshop"].waitForExistence(timeout: 5))
+        let bar = app.tabBars.buttons["Manage"].frame
+        let place = filter(app).frame
         app.swipeUp(velocity: .slow)
+        XCTAssertEqual(app.tabBars.buttons["Manage"].frame, bar, "The bar doesn't shrink on scrolling")
+        XCTAssertEqual(filter(app).frame, place)
         let anchor = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " · ")).allElementsBoundByIndex
             .first { $0.isHittable && $0.frame.minY > 250 }
         guard let anchor else { return XCTFail("No row to compare") }
@@ -166,6 +170,8 @@ final class HomeTabsUITests: XCTestCase {
         XCTAssertTrue(field.exists, "Return keeps the field open")
         field.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(app.staticTexts["Name too long"].waitForNonExistence(timeout: 5))
+        field.typeText("\n")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "A name that fits closes the field")
     }
 
     /// A wide window has no tab bar: the filter stands beside More, search and New Session stay at the bottom.

@@ -49,9 +49,9 @@ struct DeviceNameRow: View {
         }
     }
 
-    /// A domain's name has a longest width; a device's has none.
+    /// A domain's name has a longest width; a device's has none. A longer one from before may stay as it is.
     private func accepts(_ text: String) -> Bool {
-        let fits = device != nil || DomainName.fits(text)
+        let fits = device != nil || text == name || DomainName.fits(text)
         if tooLong == fits { tooLong = !fits }
         return fits
     }

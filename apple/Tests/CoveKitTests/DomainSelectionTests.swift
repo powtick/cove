@@ -158,6 +158,26 @@ struct DomainSelectionTests {
         #expect(app.scopeID == nil, "with one domain there is nothing to filter")
     }
 
+    @Test func joiningADomainShowsEveryDomainAgain() async throws {
+        let fixture = try MockHubFixture.loadDefault()
+        let record = try fixture.makeDomainRecord()
+        let coordinator = AppCoordinator(
+            credentialStore: InMemoryCredentialStore(), configStore: .inMemory(),
+            wsTransport: CoordinatorMockTransport(server: CoordinatorMockServer(fixture: fixture)),
+            httpTransport: PairingHTTPTransport(hello: fixture.hello, domainName: "Workshop", credential: "paired"))
+        for id in ["first", "second"] {
+            coordinator.appStore.upsert(
+                DomainModel(
+                    record: DomainRecord(id: id, name: id, addresses: [], fingerprint: record.fingerprint),
+                    now: { Date(timeIntervalSince1970: 10) }))
+        }
+        coordinator.setDomainFilter("second")
+        let link = ConnectTarget(
+            hubID: record.id, addrs: record.addresses, fingerprint: record.fingerprint.base64, code: "cvt_one_time")
+        #expect(try await coordinator.pairDomain(connectLink: ConnectLink.format(link)) == .joined(domainID: record.id))
+        #expect(coordinator.appStore.scopeID == nil && coordinator.appStore.shownDomains.count == 3)
+    }
+
     @Test func aSearchCountsWhatTheFilterHides() async throws {
         let (h, other) = try await twoDomains()
         let app = h.coordinator.appStore
