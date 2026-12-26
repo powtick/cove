@@ -74,10 +74,14 @@ export class Schedules {
     this.#closed = true;
   }
 
-  /** Resolves once the launches and events taken up so far are done. */
+  /** Resolves once launches and events are done, with the launches those events led to. */
   async idle(): Promise<void> {
-    while (this.#work.size > 0) await Promise.all(this.#work);
-    await this.#events;
+    let events: Promise<void>;
+    do {
+      events = this.#events;
+      await events;
+      await Promise.all(this.#work);
+    } while (events !== this.#events || this.#work.size > 0);
   }
 
   /** Tasks have new due times: the job runner looks at them. */
