@@ -394,8 +394,8 @@ export function runTask(snap, tasks, id, runId) {
   if (!task) return { snap, tasks };
   /** @param {Partial<Run>} run @param {Snapshot} [next] */
   const ran = (run, next = snap) => ({ snap: next, tasks: tasks.map((x) => (x.id === id ? withRun(x, { id: runId, at: snap.now, state: "failed", by: "manual", ...run }) : x)) });
-  if (task.runs.filter((r) => r.state === "running").length >= task.parallel) return ran({ state: "queued" });
   const { action } = task;
+  if (task.runs.filter((r) => r.state === "running").length >= task.parallel) return ran({ state: "queued", ...(action.kind === "send" && { session: action.session }) });
   if (action.kind === "send") {
     const target = snap.sessions.find((x) => x.id === action.session);
     if (!target) return ran({ reason: "session_closed" });

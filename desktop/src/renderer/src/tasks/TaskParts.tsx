@@ -39,13 +39,17 @@ export function Who({ task }: { task: Task }) {
   );
 }
 
+/** Whether the session of a run under way needs an answer. */
+export const useWaiting = (run: Run | undefined): boolean =>
+  useStore((s) => {
+    const session = run?.state === "running" ? s.snap.sessions.find((x) => x.id === run.session) : undefined;
+    return session !== undefined && attentionOf(session) === "needs_you";
+  });
+
 /** What a run came to: the running mark, a failure in red, else what it said. */
 export function Outcome({ run, wrap = false }: { run: Run; wrap?: boolean }) {
   const t = useT();
-  const waiting = useStore((s) => {
-    const session = run.state === "running" ? s.snap.sessions.find((x) => x.id === run.session) : undefined;
-    return session !== undefined && attentionOf(session) === "needs_you";
-  });
+  const waiting = useWaiting(run);
   const { state } = run;
   const tone = state === "failed" ? "text-err" : state === "skipped" || state === "queued" || state === "stopped" ? "text-text3" : "text-text";
   return (

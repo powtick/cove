@@ -56,7 +56,9 @@ struct AutomationPage: View {
             // Deleted here or elsewhere.
             if gone { dismiss() }
         }
-        .task(id: Reading(runs: task?.recentRuns, reachable: domain?.isReachable == true)) { await readRuns() }
+        .task(id: Reading(runs: task?.recentRuns, queued: task?.queued, reachable: domain?.isReachable == true)) {
+            await readRuns()
+        }
         .task(id: Asking(schedule: task?.schedule, next: task?.nextAt?.date, reachable: domain?.isReachable == true)) {
             await readTimes(task)
         }
@@ -68,6 +70,7 @@ struct AutomationPage: View {
 
     private struct Reading: Equatable {
         let runs: [TaskRun]?
+        let queued: Int?
         let reachable: Bool
     }
 
@@ -152,20 +155,21 @@ struct AutomationPage: View {
                 Text("Not run yet").foregroundStyle(CoveTheme.Colors.text3)
             }
             ForEach(runs, id: \.id) { run in
-                if let session = run.session {
-                    Button {
-                        onOpenSession(ScopedSessionID(domainID: domain.id, sessionID: session))
-                    } label: {
-                        RunRow(run: run, waiting: domain.runWaits(run), opens: true)
+                HStack(spacing: CoveTheme.Space.s1) {
+                    if let session = run.session {
+                        Button {
+                            onOpenSession(ScopedSessionID(domainID: domain.id, sessionID: session))
+                        } label: {
+                            RunRow(run: run, waiting: domain.runWaits(run), opens: run.state != .queued)
+                        }
+                        .buttonStyle(.coveListRow)
+                    } else {
+                        RunRow(run: run, waiting: false, opens: false)
                     }
-                    .buttonStyle(.coveListRow)
-                } else if run.state == .queued {
-                    RunRow(run: run, waiting: false) {
-                        Task { await coordinator.cancelRun(run.id, of: id) }
+                    if run.state == .queued {
+                        CancelRun { Task { await coordinator.cancelRun(run.id, of: id) } }
+                            .disabled(!domain.isReachable)
                     }
-                    .disabled(!domain.isReachable)
-                } else {
-                    RunRow(run: run, waiting: false)
                 }
             }
             if let next = read?.next {
@@ -261,12 +265,11 @@ private struct AutomationAction: View {
     }
 }
 
-/// One run: when, how long it took and what came of it; one with a session opens it, a queued one can leave the queue.
+/// One run: when, how long it took and what came of it.
 private struct RunRow: View {
     let run: TaskRun
     let waiting: Bool
-    var opens = false
-    var cancel: (() -> Void)?
+    let opens: Bool
 
     var body: some View {
         HStack(spacing: CoveTheme.Space.s1) {
@@ -287,15 +290,6 @@ private struct RunRow: View {
                     .foregroundStyle(CoveTheme.Colors.text3)
                     .accessibilityHidden(true)
             }
-            if let cancel {
-                Button(action: cancel) {
-                    Image(systemName: "xmark")
-                        .foregroundStyle(CoveTheme.Colors.text2)
-                        .coveIconFrame(CoveTheme.Size.hit)
-                }
-                .buttonStyle(.coveCircle)
-                .accessibilityLabel("Remove from Queue")
-            }
         }
         .contentShape(Rectangle())
     }
@@ -303,5 +297,19 @@ private struct RunRow: View {
     private var took: String? {
         guard let start = run.startedAt?.date, let end = run.finishedAt?.date else { return nil }
         return CoveCopy.duration(seconds: end.timeIntervalSince(start))
+    }
+}
+
+private struct CancelRun: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .foregroundStyle(CoveTheme.Colors.text2)
+                .coveIconFrame(CoveTheme.Size.hit)
+        }
+        .buttonStyle(.coveCircle)
+        .accessibilityLabel("Remove from Queue")
     }
 }

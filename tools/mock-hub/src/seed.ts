@@ -25,7 +25,7 @@ import { DEFAULT_NOTIFY_PREFS, type MockSessionRecord, type MockState, mockAgent
 import { runFields } from "./tasks.js";
 
 /** The mock answers the operations of every module but the IM channel. */
-export const MOCK_MODULES: readonly HubModule[] = [...DEFAULT_MODULES, "automations"];
+export const MOCK_MODULES: readonly HubModule[] = DEFAULT_MODULES;
 
 export const MOCK_DEFAULTS = {
   host: "127.0.0.1",

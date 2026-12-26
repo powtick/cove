@@ -28,6 +28,8 @@ public final class NewSessionModel: AttachmentComposer {
     private var picks: [String: String] = [:]
     /// The model a saved automation runs with, until another is picked.
     private var savedModel: ModelSelection?
+    /// The agent it was saved with, until another is picked: it stays although the device no longer has it.
+    private var savedAgent: String?
     public var draftText = ""
     public var attachments: [DraftAttachmentItem] = []
     public private(set) var creatingSince: Date?
@@ -102,6 +104,7 @@ public final class NewSessionModel: AttachmentComposer {
     private func resetSettings() {
         modelMenu.clearSelection()
         savedModel = nil
+        savedAgent = nil
         picks = [:]
     }
 
@@ -181,8 +184,14 @@ public final class NewSessionModel: AttachmentComposer {
         case .device:
             return NewSessionRules.deviceAgent(on: device)
         case .chosen(let id):
-            return agents.first { $0.id == id } ?? NewSessionRules.deviceAgent(on: device)
+            return agents.first { $0.id == id } ?? saved(id, on: device) ?? NewSessionRules.deviceAgent(on: device)
         }
+    }
+
+    private func saved(_ id: String, on device: NewSessionDeviceOption?) -> NewSessionAgentOption? {
+        guard let device, id == savedAgent else { return nil }
+        return NewSessionRules.chatAgents(on: device).first { $0.id == id }
+            ?? NewSessionAgentOption(id: id, name: id, installed: false)
     }
 
     public var config: ComposerConfig {
@@ -355,6 +364,7 @@ public final class NewSessionModel: AttachmentComposer {
             launch.worktree.map { .checkout(projectID: launch.workspace, worktreeID: $0) }
             ?? .directory(projectID: launch.workspace)
         agentPick = .chosen(launch.agent)
+        savedAgent = launch.agent
         picks = launch.config
         savedModel = launch.config["model"].map {
             ModelSelection(service: launch.service, model: $0, effort: launch.config["effort"])
@@ -396,11 +406,6 @@ public final class NewSessionModel: AttachmentComposer {
                 config: model?.applying(to: settings) ?? settings, prompt: draftText,
                 attachments: taskFiles.map(\.launched)),
             own: own)
-    }
-
-    private var savedAgent: String? {
-        guard savedModel != nil, case .chosen(let id) = agentPick else { return nil }
-        return id
     }
 
     // MARK: Creating

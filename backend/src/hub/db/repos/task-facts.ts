@@ -7,7 +7,7 @@ import { downloadName, getFile } from "./files.js";
 import { first, int, text } from "./row.js";
 import type { RunRow } from "./task-runs.js";
 
-/** Turns looked through for the one a message started. */
+/** Turns looked through, the one that names the run before the others. */
 const RECENT_TURNS = 20;
 
 export interface RunTurn {
@@ -21,8 +21,8 @@ export interface RunTurn {
 export async function runTurn(db: SqlRunner, run: Pick<RunRow, "id" | "session_id" | "turn_id">, created: boolean): Promise<RunTurn | undefined> {
   const { rows } = await db.query(
     `select t.turn, t.epoch from abp_turns t join abp_sessions s on s.session = t.session and s.epoch = t.epoch
-     where t.session = $1 order by t.pos ${created ? "asc" : "desc"}, t.seq_id ${created ? "asc" : "desc"} limit $2`,
-    [run.session_id, RECENT_TURNS],
+     where t.session = $1 order by (t.id = $2 or strpos(t.turn, $3) > 0) desc, t.pos ${created ? "asc" : "desc"}, t.seq_id ${created ? "asc" : "desc"} limit $4`,
+    [run.session_id, run.turn_id ?? "", run.id, RECENT_TURNS],
   );
   const turns = rows.map((row) => ({ turn: decodeTurn(text(row, "turn")), epoch: int(row, "epoch") }));
   const own = turns.find(({ turn }) => turn.id === run.turn_id) ?? turns.find(({ turn }) => turn.input === run.id);

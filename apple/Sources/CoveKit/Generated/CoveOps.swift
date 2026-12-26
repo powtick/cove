@@ -190,7 +190,7 @@ public enum CoveOps {
     public static let taskResume = CoveMethod<TaskResumeParams, TaskCreateResult>(name: "_cove/task/resume")
     /// Runs a task now, paused or not. Over `max_running` it is queued.
     public static let taskRun = CoveMethod<TaskRunParams, TaskRunResult>(name: "_cove/task/run")
-    /// Takes a queued run out of the queue: it is recorded as skipped (`cancelled`). A run that started is stopped in its session instead.
+    /// Takes a queued run out of the queue: it is recorded as skipped (`cancelled`). A run that started cannot be cancelled (`run_started`): interrupt or close its session.
     public static let taskCancelRun = CoveMethod<TaskCancelRunParams, TaskCancelRunResult>(name: "_cove/task/cancel_run")
     /// Runs of a task, newest first.
     public static let taskRuns = CoveMethod<TaskRunsParams, TaskRunsResult>(name: "_cove/task/runs")

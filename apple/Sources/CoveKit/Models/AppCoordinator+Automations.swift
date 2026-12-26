@@ -66,7 +66,9 @@ extension AppCoordinator {
         automationFailures[domainID] = nil
         do {
             guard let runtime = runtimes[domainID] else { throw CoveCallError.notConnected }
-            guard let current = runtime.model.domainInfo?.settings.automations else { return }
+            guard let current = runtime.model.domainInfo?.settings.automations else {
+                throw CoveCallError.notConnected
+            }
             let result = try await runtime.client.call(
                 CoveOps.domainUpdateSettings,
                 .automations(.init(value: AutomationsSettings(paused: paused), version: current.version)))

@@ -2,6 +2,7 @@
 // changed goes to the watchers and the notifications.
 import { isJsonObject, type JsonObject, LifecycleParamsSchema } from "@agent-bridge/protocol";
 
+import { TERMINAL_AGENT } from "../../ops/index.js";
 import type { Scheduler } from "../../platform/clock.js";
 import type { SqlDatabase } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
@@ -10,7 +11,7 @@ import type { Gateway } from "../gateway/gateway.js";
 import type { Principal } from "../gateway/policy/index.js";
 import { jsonObject } from "../handlers/context.js";
 import type { PushCoordinator } from "../modules/push/coordinator.js";
-import { type Answer, TERMINAL_AGENT } from "./launch.js";
+import type { Answer } from "./launch.js";
 import { type RunNotice, Schedules } from "./service.js";
 
 export interface ScheduleWiring {

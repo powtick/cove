@@ -97,7 +97,7 @@
 
 /* On a filled row the faint text goes up a step, as in the session list: it stays readable. */
 .task-row:hover,
-button.run-row:hover,
+.run-row[data-opens]:hover,
 .task-part:enabled:hover {
   --color-text3: var(--color-text2);
 }
@@ -211,7 +211,9 @@ button.run-row:hover,
 }
 
 /* A run: when, what came of it, by hand or not and how long it took, › or ×. */
+/* As in the list: a button under the words opens the session, and only the end takes the pointer itself. */
 .run-row {
+  position: relative;
   display: grid;
   grid-template-columns: calc(var(--spacing) * 14) minmax(0, 1fr) max-content var(--spacing-act);
   column-gap: calc(var(--spacing) * 2);
@@ -220,12 +222,25 @@ button.run-row:hover,
   padding: var(--spacing-tight) calc(var(--spacing) * 2);
 }
 
+.run-row[data-opens]:hover {
+  background: var(--color-fill);
+}
+
+.run-row > span {
+  position: relative;
+  pointer-events: none;
+}
+
+.run-row > .run-end:has(button) {
+  pointer-events: auto;
+}
+
 @container task-page (max-width: 560px) {
   .run-row {
     grid-template-columns: max-content minmax(0, 1fr) var(--spacing-act);
   }
 
-  .run-row > :nth-child(3) {
+  .run-row > .run-more {
     display: none;
   }
 }

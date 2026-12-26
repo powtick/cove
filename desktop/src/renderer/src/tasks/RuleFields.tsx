@@ -1,36 +1,13 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useT } from "../i18n";
-import { describeRule, EVERY, localTime, nextRuns, parseCron, type Rule, type Translate } from "../shared";
+import { describeRule, EVERY, type Rule, type Translate } from "../shared";
 import { useStore } from "../store";
 import { Select, TextField } from "../ui/Form";
 
-export const KINDS = ["daily", "weekdays", "weekly", "every", "once", "cron"] as const;
 const ZONES = ["Asia/Shanghai", "UTC", "Europe/London", "America/New_York", "America/Los_Angeles"];
 /** Monday first, as the week reads in both languages here. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
-
-const time = (rule: Rule) => ("time" in rule ? rule.time : "09:00");
-
-/** A rule of another kind that keeps what it can (the clock time) from the one before; a single time starts tomorrow. */
-export function switchKind(rule: Rule, kind: Rule["kind"], tz: string, now: string): Rule {
-  switch (kind) {
-    case "daily":
-    case "weekdays":
-      return { kind, time: time(rule) };
-    case "weekly":
-      return { kind, days: [1], time: time(rule) };
-    case "every":
-      return { kind, minutes: 60 };
-    case "once":
-      return { kind, at: localTime(nextRuns({ kind: "daily", time: time(rule) }, tz, now, 2)[1] ?? now, tz) };
-    case "cron":
-      return { kind, expr: "0 9 * * 1-5" };
-  }
-}
-
-/** Whether the rule can be asked about at all; whether its time ever comes is the hub's to say. */
-export const isRule = (rule: Rule) => (rule.kind === "cron" ? parseCron(rule.expr) !== null : rule.kind !== "weekly" || rule.days.length > 0);
 
 const everyName = (t: Translate) => (minutes: number) => describeRule({ kind: "every", minutes }, "UTC", t);
 

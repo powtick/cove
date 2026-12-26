@@ -1,6 +1,6 @@
 // `cove task` subcommands.
 import { CliTaskCreateParamsSchema, CliTaskUpdateParamsSchema, TASK_CREATE_USAGE, TASK_EDIT_USAGE } from "../ops/cli-task.js";
-import { type Rule, resolveAgentAlias } from "../ops/index.js";
+import { type Rule, resolveAgentAlias, TERMINAL_AGENT } from "../ops/index.js";
 import { type CliAction, errorAction, type ParseCliOptions } from "./actions.js";
 import { type CliGlobalMeta, type ParsedFlags, parseFlags, parsePositiveInt } from "./flags.js";
 import { buildCreatePlace, buildLaunchConfig } from "./parse-sessions.js";
@@ -71,7 +71,7 @@ function actionOf(f: ParsedFlags, opts: ParseCliOptions): Parsed<object | undefi
     value: {
       kind: "create",
       ...(device !== undefined && { device }),
-      ...(terminal ? { agent: "shell", form: "terminal" } : agent !== undefined && { agent: resolveAgentAlias(agent) }),
+      ...(terminal ? { agent: TERMINAL_AGENT, form: "terminal" } : agent !== undefined && { agent: resolveAgentAlias(agent) }),
       place: place.place,
       ...(service !== undefined && { service }),
       config: buildLaunchConfig(f.values) ?? {},

@@ -1,4 +1,6 @@
 // `_cove/task/*` (docs/architecture/api.md §3.7): checking and storing what the user sets. Running it is `service.ts`.
+import { jsonEqual } from "@agent-bridge/protocol";
+
 import { type CoveActor, type OpName, type OpParams, type OpResult, type Rule, scheduleOf, type TaskAction } from "../../ops/index.js";
 import { pageToken, readPageToken } from "../../ops/page-token.js";
 import type { SqlRunner } from "../../platform/db.js";
@@ -57,7 +59,9 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
     const before = await getTask(deps.db, p.task);
     if (!before) return refuse("not_found");
     const definition = await redefined(deps.db, before, p.changes);
-    const next = p.changes.triggers ? checkedNext(definition, now) : upcoming(definition, now);
+    // Clients send the triggers with every edit. The same ones leave the schedule alone, a time that has just come included.
+    const retimed = !jsonEqual(jsonObject(definition).triggers, jsonObject(before).triggers);
+    const next = retimed ? checkedNext(definition, now) : undefined;
     if (p.changes.action || p.changes.max_running !== undefined) await checkAction(deps, definition, now);
     const stale = await commitTx(deps)(async (tx) => {
       const task = await lockTask(tx, p.task);
@@ -65,8 +69,8 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
       await defineTask(tx, task.id, { ...definition, by }, now);
       if (p.changes.action) await keepForTask(tx, { task: task.id, refs: refsOf(definition.action), newId: deps.newId }, now);
       // A one-time task that is over is armed again by a new time; what the user paused stays paused.
-      const armed = task.paused_reason === null || (task.paused_reason === "once_done" && p.changes.triggers !== undefined);
-      if (armed) await setNext(deps, tx, task.id, next, now);
+      const armed = task.paused_reason === null || task.paused_reason === "once_done";
+      if (next && armed) await setNext(deps, tx, task.id, next, now);
       return false;
     });
     if (stale) {

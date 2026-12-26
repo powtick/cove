@@ -5711,6 +5711,16 @@
         }
       }
     },
+    "Run a command": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行命令"
+          }
+        }
+      }
+    },
     "No projects on %@ yet": {
       "localizations": {
         "zh-Hans": {

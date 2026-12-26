@@ -16,7 +16,9 @@
                 : String(format: NSLocalizedString("%@ · %@", comment: "Notification"), content.title, content.device)
             if let task = content.task {
                 let said = content.preview.flatMap { $0.isEmpty ? nil : $0 }
-                self = .show(title: title, body: said ?? AutomationText.notification(kind, reason: task.reason))
+                self = .show(
+                    title: title, body: said ?? AutomationText.notification(kind, reason: task.reason),
+                    agent: content.agent)
                 return
             }
             self = .show(

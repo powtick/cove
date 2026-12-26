@@ -3,11 +3,11 @@
 // about a task is taken in a transaction that holds its row; nothing here keeps state a restart would lose.
 import { type EventEnvelope, knownEvent, type PendingInput } from "@agent-bridge/protocol";
 
-import { scheduleOf, type TaskAction } from "../../ops/index.js";
+import { scheduleOf, type TaskAction, TERMINAL_AGENT } from "../../ops/index.js";
 import type { Scheduler } from "../../platform/clock.js";
 import type { SqlRunner } from "../../platform/db.js";
 import type { Clock } from "../../shared/clock.js";
-import { TASK_DEVICE_GRACE_MS, TASK_DEVICE_RETRY_MS, TASK_LAUNCH_LOST_MS, TASK_RUNS_KEPT } from "../../shared/constants.js";
+import { TASK_ANSWER_LATE_MS, TASK_DEVICE_GRACE_MS, TASK_DEVICE_RETRY_MS, TASK_LAUNCH_LOST_MS, TASK_RUNS_KEPT } from "../../shared/constants.js";
 import { errorCodeForLog, type Logger } from "../../shared/log.js";
 import { deleteJobByKey, insertJob, type JobRow } from "../db/repos/jobs.js";
 import { turnReplies } from "../db/repos/notifications.js";
@@ -21,7 +21,7 @@ import { type Outcome, ok, refuse } from "../outcome.js";
 import { sessionSummary } from "../sessions/model.js";
 import { firstSentence, replyTurn } from "../sessions/reply.js";
 import { Awake, admitted, isHeld, startable } from "./admission.js";
-import { failureReason, type LaunchPorts, launch, TERMINAL_AGENT } from "./launch.js";
+import { failureReason, type LaunchPorts, launch } from "./launch.js";
 import { exitResult, inputResult, type Settled, turnResult } from "./outcome.js";
 import { nextRun } from "./rule.js";
 
@@ -53,7 +53,7 @@ export class Schedules {
   /** The runs going on in a session: its events are only looked at while there are any. */
   readonly #following = new Map<string, Set<string>>();
   /** The last run that ended well in a session, and its turn: the answer can still change. */
-  readonly #answered = new Map<string, { readonly run: string; readonly turn: string }>();
+  readonly #answered = new Map<string, { readonly run: string; readonly turn: string; readonly until: number }>();
   readonly #work = new Set<Promise<void>>();
   #events: Promise<void> = Promise.resolve();
   #closed = false;
@@ -247,6 +247,7 @@ export class Schedules {
   async sweep(): Promise<void> {
     const { db, clock } = this.#deps;
     const now = clock.now().getTime();
+    for (const [session, { until }] of this.#answered) if (until < now) this.#answered.delete(session);
     for (const run of await runs.runningRuns(db)) {
       if (this.#launching.has(run.id)) continue;
       const session = run.session_id ?? (await runs.sessionMadeFor(db, run.id));
@@ -278,7 +279,7 @@ export class Schedules {
 
   /** Reads how the run stands from its session, and ends it when that says so. */
   async #observe(id: string): Promise<void> {
-    const { db } = this.#deps;
+    const { db, clock } = this.#deps;
     const run = await runs.getRun(db, id);
     if (run?.state !== "running" || run.session_id === null) return;
     const session = await sessionSummary(db, run.session_id);
@@ -290,7 +291,7 @@ export class Schedules {
     if (!result) return;
     if (!found || result.state !== "ok") return this.#settle(run, result);
     const summary = await this.#answer(run.session_id, found.epoch, found.turn.id);
-    this.#answered.set(run.session_id, { run: id, turn: found.turn.id });
+    this.#answered.set(run.session_id, { run: id, turn: found.turn.id, until: clock.now().getTime() + TASK_ANSWER_LATE_MS });
     await this.#settle(run, { ...result, summary });
   }
 

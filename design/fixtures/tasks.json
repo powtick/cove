@@ -154,7 +154,8 @@
           "id": "t2-r3",
           "at": "2026-12-05T10:15:00Z",
           "state": "queued",
-          "by": "manual"
+          "by": "manual",
+          "session": "s03"
         },
         {
           "id": "t2-r2",
