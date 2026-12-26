@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { type AttachmentParams, AttachmentParamsSchema, type SessionState, SessionStateSchema } from "@agent-bridge/protocol";
-import { type Device, DeviceSchema, type Resources, ResourcesSchema, SHARED_CONSTANTS } from "@cove/backend/ops";
+import { type Device, DeviceSchema, domainLabel, domainNameFits, domainTint, type Resources, ResourcesSchema, SHARED_CONSTANTS } from "@cove/backend/ops";
 
 const USECASES_DIR = resolve(import.meta.dir, "../../../design/usecases");
 
@@ -362,5 +362,26 @@ describe("design/usecases/attachments.json", () => {
 
       expect(actual, c.id).toEqual(c.expected);
     }
+  });
+});
+
+describe("design/usecases/domain-name.json", () => {
+  const suite = loadJson<{ version: number; cases: { id: string; input: string; expected: { fits: boolean; label: string } }[]; tints: { id: string; joined: string[]; expected: number[] }[] }>(
+    USECASES_DIR,
+    "domain-name.json",
+  );
+
+  test("every name fits or not, and has its label", () => {
+    expect(suite.version).toBe(1);
+    expect(suite.cases.length).toBeGreaterThanOrEqual(10);
+    for (const c of suite.cases) expect({ fits: domainNameFits(c.input), label: domainLabel(c.input) }, c.id).toEqual(c.expected);
+  });
+
+  test("every joined domain has its tint, whatever the order", () => {
+    for (const c of suite.tints)
+      expect(
+        c.joined.map((id) => domainTint(id, c.joined)),
+        c.id,
+      ).toEqual(c.expected);
   });
 });

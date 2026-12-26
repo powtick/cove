@@ -56,6 +56,7 @@ export const OP_USAGE = {
   "agent/login": "When an installed agent needs credentials.",
   "domain/get": "To inspect hub identity, backups and upgrade state.",
   "domain/rename": "To change the display name across the domain.",
+  "domain/set_logo": "To give the domain a logo from an uploaded picture, or take it away.",
   "domain/update_settings": "To replace the domain's backup or connection settings with the supplied values.",
   "backup/run": "When an immediate recovery point is required.",
   "update/start": "To roll out an advertised release.",

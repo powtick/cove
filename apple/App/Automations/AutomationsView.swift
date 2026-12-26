@@ -16,7 +16,8 @@ struct AutomationsView: View {
         // With one domain on the page, what is done to a whole domain stands with the page's name.
         let only = domains.count == 1 ? domains.first : nil
         List {
-            if domains.allSatisfy(\.automations.isEmpty) {
+            // The filter can leave only a domain whose hub has them off: nothing there.
+            if !domains.isEmpty, domains.allSatisfy(\.automations.isEmpty) {
                 let start = domains.first { $0.id == coordinator.appStore.selectedDomainID } ?? domains.first
                 AutomationExamples(disabled: start?.isReachable != true) { example in
                     if let start { write(in: start, example) }

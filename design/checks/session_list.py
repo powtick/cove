@@ -868,10 +868,9 @@ async def desktop_empty(browser, base):
 
 
 async def domains(browser, base):
-    """D60: every joined domain in one list, in join order; no domain mark or switching; the rail's dot counts all of them."""
+    """D60: every joined domain in one list, in join order; no switching by keyboard, no caption with a single domain; the rail's dot counts all of them. The domain filter is domain_filter.py's."""
     pg = await tall(browser, base)
     assert await keys(pg, "d:") == ["d:studio", "d:lab"]
-    assert await pg.locator("nav[aria-label='模块'] [data-domain-mark], nav[aria-label='模块'] [aria-haspopup='menu']").count() == 0
     await pg.evaluate(f"{ST}.openSession('s10')")
     await still(pg)
     assert await pg.evaluate(f"[{ST}.domain, {ST}.detail.id]") == ["lab", "s10"], "the window now works in the session's domain"
@@ -892,7 +891,7 @@ async def domains(browser, base):
     await pg.close()
 
     pg = await tall(browser, base, "domains=1")
-    assert await keys(pg, "d:") == ["d:studio"]
+    assert await keys(pg, "d:") == [] and await keys(pg, "n:"), "one domain needs no caption"
     assert not pg.errors, pg.errors
     await pg.close()
 
@@ -914,7 +913,7 @@ async def domains(browser, base):
 
 CASES = {
     "D33": ("one list: domain caption with a thin rule, hardware-marked devices and repositories share size, weight and height, the primary checkout merged as “harbor · main”, worktrees with a branch glyph in the folder's column, every session one deeper", outline),
-    "D60": ("every joined domain in one list in join order, no domain mark or ⌃⌘ switching, opening a session from another domain keeps the list whole, the rail's dot counts every domain", domains),
+    "D60": ("every joined domain in one list in join order, no ⌃⌘ switching, no caption with one domain, opening a session from another domain keeps the list whole, the rail's dot counts every domain", domains),
     "D111": ("same-name clones on one device split into two repositories, the second's New Session pointing at the second project", desktop_identity),
     "D112": ("the imported empty folder notes sits among its device's repositories, starts a session from its row and is found by name", desktop_empty),
     "D114": ("dragging a repository lifts its whole visible block, siblings of the same device slide by it, Esc and the device's bounds hold it, folded stays folded, saved on this client only", desktop_order),

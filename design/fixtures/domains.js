@@ -27,6 +27,29 @@ export function currentDomain(snap, chosen) {
 }
 
 /**
+ * The domain every page is narrowed to (modules §1 “Domain filter”), or null for all of them. The choice counts only
+ * while its domain is joined beside another one: with one domain there is nothing to filter.
+ * @param {readonly Domain[]} domains
+ * @param {string | null | undefined} chosen
+ * @returns {string | null}
+ */
+export function scopeOf(domains, chosen) {
+  return chosen && domains.length > 1 && domains.some((d) => d.id === chosen) ? chosen : null;
+}
+
+/**
+ * The domains the pages list under a filter, in the order they were joined.
+ * @template {Domain} T
+ * @param {readonly T[]} domains
+ * @param {string | null | undefined} chosen
+ * @returns {readonly T[]}
+ */
+export function shownDomains(domains, chosen) {
+  const only = scopeOf(domains, chosen);
+  return only === null ? domains : domains.filter((d) => d.id === only);
+}
+
+/**
  * Whether a domain can be used: its hub is reachable and speaks this App's version
  * (modules §5 “When a domain is unavailable”: 无法连接, 需要更新 App, 中枢需要更新).
  * @param {Snapshot} snap
@@ -51,20 +74,24 @@ export function domainOfSession(snap, sessionId) {
 
 /**
  * The snapshot as one domain sees it: only its machines, their worktrees, sessions and projects (the new-session
- * page's devices, the first session to open in a domain).
+ * page's devices, the first session to open in a domain, the list under the domain filter). `domainOf` names the domain
+ * of a device that is no longer there: its archived sessions stay with the domain they ran in.
  * @param {Snapshot} snap
  * @param {string} id
+ * @param {(machine: string) => string | undefined} [domainOf]
  * @returns {Snapshot}
  */
-export function onlyDomain(snap, id) {
+export function onlyDomain(snap, id, domainOf) {
   const machines = snap.machines.filter((m) => m.domain === id);
   const keep = new Set(machines.map((m) => m.id));
+  /** @param {{ machine: string }} x */
+  const here = (x) => keep.has(x.machine) || domainOf?.(x.machine) === id;
   return {
     ...snap,
     machines,
-    worktrees: snap.worktrees.filter((w) => keep.has(w.machine)),
-    sessions: snap.sessions.filter((s) => keep.has(s.machine)),
-    archived: snap.archived.filter((s) => keep.has(s.machine)),
-    ...(snap.projects ? { projects: snap.projects.filter((p) => keep.has(p.machine)) } : {}),
+    worktrees: snap.worktrees.filter(here),
+    sessions: snap.sessions.filter(here),
+    archived: snap.archived.filter(here),
+    ...(snap.projects ? { projects: snap.projects.filter(here) } : {}),
   };
 }

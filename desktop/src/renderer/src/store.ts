@@ -10,7 +10,7 @@ import { domainFrom, entryBranch } from "./new-from";
 import { activeJump, afterOpen, opening, unfolded } from "./opening";
 import { registerForRestore, reimport } from "./sample-projects";
 import { connected, freshState, initial, liveState, machineOf } from "./scenarios";
-import { readPreferences, resolveLanguage, resolveTheme, SYSTEM_DARK } from "./settings/preferences";
+import { readPreferences, readScope, resolveLanguage, resolveTheme, SCOPE_KEY, SYSTEM_DARK, saveScope } from "./settings/preferences";
 import {
   branchKey,
   closeSession,
@@ -25,6 +25,7 @@ import {
   restoreSession,
   SIZE,
   STRINGS,
+  scopeOf,
   setPhase,
   withWorktree,
 } from "./shared";
@@ -54,6 +55,12 @@ function withoutClosing(closing: State["closing"], id: string): State["closing"]
 /** The detail is on screen (in the narrow tier only while the session page shows). */
 export const showing = (s: State, id: string) => s.detail.kind === "session" && s.detail.id === id && (s.tier !== "narrow" || s.page === "detail");
 
+/** The domain filter's choice, and the device drawer of a domain it hides closed. */
+function narrowed(s: State, scope: string | null): Partial<State> {
+  const hidden = scope !== null && s.domain !== scope && s.drawer !== null && s.drawer.kind !== "joinDomain";
+  return { scope, ...(hidden ? { drawer: null } : {}) };
+}
+
 /** The chrome: the rail and the sidebar, which module shows, the settings navigation, the domain. */
 const chrome: Part<
   Pick<
@@ -75,6 +82,7 @@ const chrome: Part<
     | "openDrawer"
     | "openTask"
     | "setDomain"
+    | "setScope"
     | "setFirst"
     | "setConnection"
   >
@@ -131,6 +139,10 @@ const chrome: Part<
     if (domain === s.domain || !s.snap.domains.some((d) => d.id === domain)) return;
     // A device drawer belongs to the domain it was opened in.
     set({ domain, drawer: null });
+  },
+  setScope: (scope) => {
+    saveScope(localStorage, scope);
+    set((s) => narrowed(s, scope));
   },
   setFirst: (first) => set({ first }),
   setConnection: (connection) => set((s) => ({ connection, snap: connected(s.snap, s.dataset, s.lang, connection) })),
@@ -242,8 +254,8 @@ const starting: Part<Pick<Actions, "newSession" | "create" | "importProject">> =
   return {
     newSession: (from) => {
       const branch = entryBranch(get().snap, from);
-      // From a row the page starts in that row's domain; from “New Session”, in the one the window works in.
-      const domain = domainFrom(get().snap, from);
+      // From a row the page starts in that row's domain; from “New Session”, in the filtered one, else the one the window works in.
+      const domain = from ? domainFrom(get().snap, from) : scopeOf(get().snap.domains, get().scope);
       newSeq += 1;
       set((s) => ({ ...afterOpen(s), module: "sessions", detail: { kind: "new", from, seq: newSeq }, ...(domain && domain !== s.domain ? { domain, drawer: null } : {}) }));
       record({ action: "new", ...(branch ? { branch } : {}) });
@@ -420,12 +432,18 @@ export const useStore = create<Store>()((set, get, api) => {
     settingsGroup: (SETTINGS_GROUPS as readonly string[]).includes(group ?? "") ? (group as SettingsGroup) : "general",
     settingsPage: q.has("group") ? "group" : "nav",
     log: [],
+    scope: readScope(localStorage),
     ...chrome(set, get, api),
     ...prefs(set, get, api),
     ...sessions(set, get, api),
     ...starting(set, get, api),
     ...lifecycle(set, get, api),
   };
+});
+
+// Another window of this app changed the domain filter: follow it.
+window.addEventListener("storage", (e) => {
+  if (e.key === SCOPE_KEY) useStore.setState((s) => narrowed(s, readScope(localStorage)));
 });
 
 /** One request a module outside this store would send to the hub, into the same log (the device module's). */

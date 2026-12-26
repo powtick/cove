@@ -1,18 +1,26 @@
 import CoveKit
 import Foundation
 
-/// Flat list item for `SessionListView` so `List` diffs one level without nested `ForEach` churn: the large title,
-/// the empty state, or a row of the session list across every domain (`NavigationRow`, components §1).
+/// Flat list item for `SessionListView` so `List` diffs one level without nested `ForEach` churn: the large title of a
+/// wide window, the empty state, a row of the session list across the shown domains (`NavigationRow`, components §1),
+/// or what a search finds in a domain the filter hides.
 enum HomeListRow: Identifiable {
     case header
     case empty
     case row(NavigationRow)
+    case elsewhere(DomainHits)
+
+    struct DomainHits: Hashable {
+        let id, name: String
+        let count: Int
+    }
 
     var id: String {
         switch self {
         case .header: "home-header"
         case .empty: "home-empty"
         case .row(let row): row.id
+        case .elsewhere(let hits): "elsewhere:\(hits.id)"
         }
     }
 
@@ -21,15 +29,19 @@ enum HomeListRow: Identifiable {
         return nil
     }
 
-    static func build(_ nav: SessionNavigation, expanded: [String: Bool], archiveOpen: Bool, searching: Bool)
-        -> [HomeListRow]
-    {
-        let rows = NavigationRow.rows(nav, expanded: expanded, archiveOpen: archiveOpen, searching: searching)
-        return [.header] + (rows.isEmpty ? [.empty] : rows.map { .row($0) })
+    /// `titled`: the list draws its own title, on a wide window. `single`: one domain is shown, so without its caption.
+    static func build(
+        _ nav: SessionNavigation, expanded: [String: Bool], archiveOpen: Bool, searching: Bool, single: Bool,
+        titled: Bool, elsewhere: [DomainHits] = []
+    ) -> [HomeListRow] {
+        let rows = NavigationRow.rows(
+            nav, expanded: expanded, archiveOpen: archiveOpen, searching: searching, single: single)
+        return (titled ? [.header] : []) + (rows.isEmpty ? [.empty] : rows.map { .row($0) })
+            + elsewhere.map { .elsewhere($0) }
     }
 }
 
-/// Secondary module destinations reached from the home screen's More menu.
+/// Secondary module destinations, reached from the Manage tab or a wide window's More menu.
 enum HomeModuleDestination: Hashable {
     case tasks
     case devices

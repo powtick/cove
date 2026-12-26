@@ -7,7 +7,7 @@ import { live } from "../data/live";
 import { edgeFades } from "../detail/scroll";
 import { useT } from "../i18n";
 import { rowDomId, useRows } from "../rows";
-import { hasChat, type NavRow, SIZE, sortableOf, TOUCH } from "../shared";
+import { hasChat, type NavRow, SIZE, scopeOf, sortableOf, TOUCH } from "../shared";
 import type { NewFrom } from "../state";
 import { useStore } from "../store";
 import { ContextMenu } from "../ui/ContextMenu";
@@ -28,7 +28,8 @@ export const TREE_ID = "session-tree";
  */
 export function SessionTree() {
   const t = useT();
-  const { nav, rows, searching, searchLoading } = useRows();
+  const { nav, rows, searching, searchLoading, elsewhere } = useRows();
+  const scope = useStore((s) => scopeOf(s.snap.domains, s.scope));
   const layout = useLayout((s) => s.layout);
   const narrow = useStore((s) => s.tier === "narrow");
   const cursor = useStore((s) => s.cursor);
@@ -37,7 +38,7 @@ export function SessionTree() {
   const archiveOpen = useStore((s) => s.archiveOpen);
   const renaming = useStore((s) => s.renaming !== null);
   const archiveState = useListsState((s) => s.archive);
-  const moreArchive = live !== null && archiveOpen && !searching && hasMoreArchive(archiveState);
+  const moreArchive = live !== null && archiveOpen && !searching && hasMoreArchive(archiveState, scope);
   const archiveLoading = Object.values(archiveState).some((e) => e.loading);
   const { setCursor, setExpanded, setArchiveOpen, openSession, newSession } = useStore.getState();
 
@@ -48,6 +49,14 @@ export function SessionTree() {
   const [drag, setDrag] = useState<DragView | null>(null);
   const { virtualizer, heightOf } = useTreeScroll(rows, narrow, openId, scrollRef, drag);
   useEffect(() => edgeFades(scrollRef.current), []);
+
+  // Another domain filter is another list: it starts at its top.
+  const listed = useRef(scope);
+  useLayoutEffect(() => {
+    if (listed.current === scope) return;
+    listed.current = scope;
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [scope]);
 
   // Where the cursor is; if its row went away (closed, filtered out), the row now at the same place.
   const lastIndex = useRef(0);
@@ -164,7 +173,7 @@ export function SessionTree() {
                   <button
                     type="button"
                     disabled={archiveLoading}
-                    onClick={() => runDetached("archive.more", loadArchiveForReadyDomains(true))}
+                    onClick={() => runDetached("archive.more", loadArchiveForReadyDomains(true, scope))}
                     className="flex h-hit w-full items-center justify-center rounded-row text-small text-text2 outline-none hover:bg-fill hover:text-text focus-visible:inset-ring focus-visible:inset-ring-ring disabled:opacity-40"
                   >
                     {t(archiveLoading ? "sidebar.loading" : "sidebar.loadMore")}
@@ -173,6 +182,12 @@ export function SessionTree() {
               )}
             </>
           )}
+          {!searchLoading &&
+            elsewhere.map((d) => (
+              <p key={d.id} data-hits-elsewhere={d.id} className="m-0 px-2 py-1 text-base text-text3">
+                {t("sidebar.moreIn", { name: d.name, n: d.count })}
+              </p>
+            ))}
         </div>
       </ContextMenu>
       <span role="status" className="sr-only">

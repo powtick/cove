@@ -44,8 +44,9 @@ export const UI_AGENTS = /** @type {const} */ (["claude", "codex", "agy", "shell
  */
 
 /**
- * A domain. `hub`: why it cannot be used (modules §5 “When a domain is unavailable”), absent while it can.
- * @typedef {{ id: string, name: string, hub?: "unreachable" | "client_outdated" | "hub_outdated" }} Domain
+ * A domain. `hub`: why it cannot be used (modules §5 “When a domain is unavailable”), absent while it can. `logo`: its
+ * picture (on a hub the file's ref, in the samples its address), absent while it has none.
+ * @typedef {{ id: string, name: string, logo?: string, hub?: "unreachable" | "client_outdated" | "hub_outdated" }} Domain
  */
 /**
  * A device that runs sessions. `platform` and `model` (as its node reports them) pick its hardware mark.

@@ -6,6 +6,7 @@ import { retryDomainConnectionOnHub, useDomainNotice } from "../data/settings-we
 import { OpsBanner } from "../detail/OpsBanner";
 import { useT } from "../i18n";
 import { PageBar } from "../nav/PageBar";
+import { useShownDomains } from "../nav/scope";
 import { DomainNoticeView } from "../settings/DomainNoticeBanner";
 import { devicesFrameWords, shouldShowDevicesBanner } from "../settings/domain-notice";
 import { hasAppUpdate, useAppUpdate } from "../settings/update";
@@ -17,8 +18,8 @@ import { useDeviceData } from "./model";
 import { Topology } from "./Topology";
 
 /*
- * The device module (modules §4“desktop”): no sidebar; right of the rail the canvas holds every joined domain's
- * graph, one under another in the order joined, under the window controls' row (where “+ Join Domain” sits on the
+ * The device module (modules §4“desktop”): no sidebar; right of the rail the canvas holds every shown domain's
+ * graph (all of them, or the filtered one), one under another in the order joined, under the window controls' row (where “+ Join Domain” sits on the
  * right). Opening a card's drawer makes the window work in that card's domain. The drawer opens at the right edge and pushes the canvas narrower; in the one-column layout it
  * takes the canvas's place. A click on the canvas's blank closes it.
  */
@@ -102,6 +103,7 @@ export function DevicesMain() {
   const drawer = useStore((s) => s.drawer);
   const openDrawer = useStore((s) => s.openDrawer);
   const current = useStore((s) => s.domain);
+  const shown = useShownDomains();
   const data = useDeviceData();
   const canvas = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -137,7 +139,7 @@ export function DevicesMain() {
           </PageBar>
           <div className="flex min-h-0 flex-1 flex-col overflow-auto px-3 pb-3">
             <div ref={canvas} className="my-auto flex w-full flex-col gap-4">
-              {snap.domains.map((d) => (
+              {shown.map((d) => (
                 <div key={d.id} className="mx-auto flex max-w-full flex-col gap-1" data-domain-frame={d.id}>
                   <DomainFrame domain={d.id} name={d.name} state={d.hub} />
                   <Topology domain={d.id} graph={connectionsOf(snap, data, d.id)} out={d.hub !== undefined} width={width} />
@@ -155,10 +157,12 @@ export function DevicesMain() {
 /** One domain's head over its topology: its name, whether its hub can be reached, and what went wrong there. */
 function DomainFrame({ domain, name, state }: { domain: string; name: string; state: string | undefined }) {
   const notice = useDomainNotice(domain);
+  // The hub's drawer says what went wrong itself, next to the control that failed.
+  const inDrawer = useStore((s) => s.domain === domain && s.drawer?.kind === "card" && s.drawer.role === "hub" && s.drawer.page !== "models");
   return (
     <>
       <DevicesStatus domain={domain} name={name} state={state} notice={notice} showBanner={live !== null} onRetry={() => retryDomainConnectionOnHub(domain)} />
-      <OpsBanner opKey={`domain:${domain}`} />
+      {!inDrawer && <OpsBanner opKey={`domain:${domain}`} />}
     </>
   );
 }

@@ -129,6 +129,7 @@ export const ERRORS = {
   login_not_supported: cove(C.PreconditionFailed, false),
   setup_in_progress: cove(C.PreconditionFailed, false, "session"),
   // Domain, backups and updates.
+  name_too_long: cove(C.InvalidParams, false),
   invalid_settings: cove(C.PreconditionFailed, false, "field"),
   dir_unwritable: cove(C.PreconditionFailed, false, "field"),
   backup_in_progress: cove(C.Conflict, false),

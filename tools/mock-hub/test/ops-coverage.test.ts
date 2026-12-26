@@ -178,6 +178,9 @@ describe("mock-hub complete OPS coverage", () => {
     // 1. Domain & connection settings
     const domRes = callOk<{ domain: { hub_id: string; addrs: string[]; fingerprint: string; settings: { connection: { version: number; value: Record<string, unknown> } } } }>("domain/get", {});
     callOk("domain/rename", { name: "Harbor Lab" });
+    callErr("domain/rename", { name: "Harbor Laboratories" }, "name_too_long");
+    expect(callOk<{ domain: { logo?: string } }>("domain/set_logo", { logo: "a".repeat(64) }).domain.logo).toBe("a".repeat(64));
+    expect(callOk<{ domain: { logo?: string } }>("domain/set_logo", {}).domain.logo).toBeUndefined();
     callOk("domain/update_settings", {
       key: "connection",
       value: { ...domRes.domain.settings.connection.value, attachment_max_bytes: 250 * 1024 * 1024 },

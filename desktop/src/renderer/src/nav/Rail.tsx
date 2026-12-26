@@ -11,21 +11,22 @@ import { useTasks } from "../tasks/store";
 import { Icon } from "../ui/Icon";
 import { useRailGround } from "./lights";
 import { useModuleOn } from "./modules";
+import { ScopeButton } from "./ScopeButton";
 
 /** How many sessions the folded rail shows as marks before it says “+N”. */
 const MARKS = 4;
 
 /**
  * The icon rail at the far left (feedback 6, after the ChatGPT app; modules §1): it switches modules: sessions,
- * automations and devices; the gear at the bottom opens settings. The current module sits on a rounded `sel`
- * ground. Every dot covers every joined domain: Sessions carries the most urgent session (amber waiting on you before
- * red error, the same rule as a folded row); Automations a red dot while one's latest failure has not been
- * looked at; Devices a red dot while a domain's devices are in error (modules §4“status”). A domain that cannot be
- * used lights none (its states are not known). With the sidebar folded away and
- * the sessions module on screen, the sessions waiting on you or in error follow under a hairline as their
- * own logos, each with its dot at the top right (one click opens one), so nothing that needs you hides. The window controls' row is above it:
- * the rail starts under that row, and a hairline down its right edge parts it from the sidebar. With no sidebar beside it the row
- * runs into the main area's bar, and the rail takes the main area's ground (useRailGround).
+ * automations and devices; the gear at the bottom opens settings, the domain filter sits above it. The current module
+ * sits on a rounded `sel` ground. Every dot covers every joined domain, whatever the filter shows: Sessions carries the
+ * most urgent session (amber waiting on you before red error, the same rule as a folded row); Automations a red dot
+ * while one's latest failure has not been looked at; Devices a red dot while a domain's devices are in error (modules
+ * §4“status”). A domain that cannot be used lights none (its states are not known). With the sidebar folded away and
+ * the sessions module on screen, the sessions waiting on you or in error follow under a hairline as their own logos,
+ * each with its dot at the top right (one click opens one), so nothing that needs you hides. The window controls' row
+ * is above it: the rail starts under that row, and a hairline down its right edge parts it from the sidebar. With no
+ * sidebar beside it the row runs into the main area's bar, and the rail takes the main area's ground (useRailGround).
  */
 export function Rail({ onPick }: { onPick?: () => void }) {
   const t = useT();
@@ -96,6 +97,7 @@ export function Rail({ onPick }: { onPick?: () => void }) {
         </section>
       )}
       <span className="flex-1" />
+      <ScopeButton onPick={onPick} />
       <RailButton
         name={t("nav.settings")}
         state={settingsDot ? t("conn.clientOutdated") : null}

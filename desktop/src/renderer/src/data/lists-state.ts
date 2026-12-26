@@ -115,16 +115,16 @@ export async function loadArchiveForHub(hubId: string, more = false): Promise<vo
 }
 
 /** Ensures the first archive page (or, `more`, the next one) is loaded for every ready domain. */
-export async function loadArchiveForReadyDomains(more = false): Promise<void> {
+export async function loadArchiveForReadyDomains(more = false, only: string | null = null): Promise<void> {
   if (!live) return;
   const hub = live.store.getState();
-  const targets = hub.order.filter((id) => hub.domains[id]?.ready);
+  const targets = hub.order.filter((id) => hub.domains[id]?.ready && (only === null || id === only));
   await Promise.all(targets.map((id) => loadArchiveForHub(id, more)));
 }
 
-/** Whether any domain still has another page of archived sessions to fetch. */
-export function hasMoreArchive(archive: Readonly<Record<string, DomainArchive>>): boolean {
-  return Object.values(archive).some((entry) => entry.next !== undefined);
+/** Whether any domain (or the `only` one shown) still has another page of archived sessions to fetch. */
+export function hasMoreArchive(archive: Readonly<Record<string, DomainArchive>>, only: string | null = null): boolean {
+  return Object.entries(archive).some(([hubId, entry]) => entry.next !== undefined && (only === null || hubId === only));
 }
 
 /**

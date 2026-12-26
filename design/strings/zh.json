@@ -20,6 +20,7 @@
     "archive": "归档",
     "sessions": "会话",
     "noResults": "没有「{q}」",
+    "moreIn": "{name}还有 {n} 条",
     "showSidebar": "显示侧栏",
     "hideSidebar": "隐藏侧栏",
     "moveUp": "上移",
@@ -61,6 +62,7 @@
     "start": "从一台设备开始"
   },
   "errors": {
+    "picture": "无法读取这张图片",
     "host_unreachable": "无法连接设备，文件未保存",
     "file_too_large": "文件过大，无法保存",
     "read_only_path": "这个位置只读，无法保存文件",
@@ -450,6 +452,7 @@
     "labelWith": "{name}，{state}",
     "taskFailed": "有自动化运行失败",
     "modules": "模块",
+    "allDomains": "所有域",
     "devices": "设备"
   },
   "tasks": {
@@ -678,6 +681,10 @@
   "devices": {
     "title": "设备",
     "joinDomain": "加入域",
+    "changeLogo": "更换 logo",
+    "chooseLogo": "选取图片",
+    "removeLogo": "移除 logo",
+    "nameTooLong": "名称过长",
     "roles": {
       "hub": "中枢",
       "node": "节点",

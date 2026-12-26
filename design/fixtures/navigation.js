@@ -292,9 +292,10 @@ function shown(nodes) {
 
 /**
  * The rows the list shows, top to bottom. `expanded` holds only the user's choices (a missing key is expanded);
- * searching expands everything. The archive's rows follow its own row only while it is open or searching.
+ * searching expands everything. The archive's rows follow its own row only while it is open or searching. `single`: only
+ * one domain is shown (one joined, or the domain filter): its caption goes, and with it that domain's fold.
  * @param {Navigation} nav
- * @param {{ expanded: Record<string, boolean>, archiveOpen: boolean, searching: boolean }} state
+ * @param {{ expanded: Record<string, boolean>, archiveOpen: boolean, searching: boolean, single?: boolean }} state
  * @returns {NavRow[]}
  */
 export function navRows(nav, state) {
@@ -330,8 +331,8 @@ export function navRows(nav, state) {
   }
   for (const d of nav.domains) {
     const key = `d:${d.key}`;
-    const expanded = open(key);
-    rows.push({ kind: "domain", key, node: d, expanded, lead: expanded ? null : shown(d.devices.flatMap(deviceSessions)) });
+    const expanded = state.single || open(key);
+    if (!state.single) rows.push({ kind: "domain", key, node: d, expanded, lead: expanded ? null : shown(d.devices.flatMap(deviceSessions)) });
     if (!expanded) continue;
     for (const device of d.devices) {
       const nkey = `n:${device.key}`;

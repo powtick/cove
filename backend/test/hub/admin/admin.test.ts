@@ -67,6 +67,7 @@ afterAll(async () => {
 describe("setup", () => {
   test("bad input changes nothing, not even the recovery key file", async () => {
     expect(await setupDomain(setupDeps(), request({ domain_name: "  " }))).toEqual({ ok: false, error: "invalid_params" });
+    expect(await setupDomain(setupDeps(), request({ domain_name: "My Company Clouds" }))).toEqual({ ok: false, error: "name_too_long" });
     expect(await setupDomain(setupDeps(), request({ recovery: { method: "passphrase", passphrase: "too short" } }))).toEqual({
       ok: false,
       error: "invalid_params",

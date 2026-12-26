@@ -20,6 +20,7 @@
     "archive": "Archive",
     "sessions": "Sessions",
     "noResults": "No results for “{q}”",
+    "moreIn": "{n} more in {name}",
     "showSidebar": "Show sidebar",
     "hideSidebar": "Hide sidebar",
     "moveUp": "Move up",
@@ -61,6 +62,7 @@
     "start": "Start on a device"
   },
   "errors": {
+    "picture": "Couldn’t read this picture",
     "host_unreachable": "Can't save while the device is unreachable",
     "file_too_large": "This file is too large to save",
     "read_only_path": "Can't save in a read-only location",
@@ -450,6 +452,7 @@
     "labelWith": "{name}, {state}",
     "taskFailed": "An automation failed",
     "modules": "Modules",
+    "allDomains": "All Domains",
     "devices": "Devices"
   },
   "tasks": {
@@ -678,6 +681,10 @@
   "devices": {
     "title": "Devices",
     "joinDomain": "Join Domain",
+    "changeLogo": "Change Logo",
+    "chooseLogo": "Choose Picture",
+    "removeLogo": "Remove Logo",
+    "nameTooLong": "Name too long",
     "roles": {
       "hub": "Hub",
       "node": "Node",

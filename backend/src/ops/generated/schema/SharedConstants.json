@@ -73,6 +73,12 @@
       "type": "integer",
       "exclusiveMinimum": 0,
       "maximum": 9007199254740991
+    },
+    "domain_logo_max_bytes": {
+      "description": "The largest domain logo. A hub without `domain/set_logo` leaves it out.",
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 9007199254740991
     }
   },
   "required": [

@@ -52,6 +52,26 @@ export function readDomain(storage: Pick<Storage, "getItem">) {
   }
 }
 
+export const SCOPE_KEY = "cove.desktop.domain-filter";
+
+/** The domain filter's choice on this computer; null shows every domain. */
+export function readScope(storage: Pick<Storage, "getItem">): string | null {
+  try {
+    return storage.getItem(SCOPE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveScope(storage: Pick<Storage, "setItem" | "removeItem">, scope: string | null): void {
+  try {
+    if (scope) storage.setItem(SCOPE_KEY, scope);
+    else storage.removeItem(SCOPE_KEY);
+  } catch {
+    // The filter still works in this window.
+  }
+}
+
 export function saveDomain(storage: Pick<Storage, "setItem" | "removeItem">, domain: string | null) {
   try {
     if (domain) storage.setItem(DOMAIN_KEY, domain);

@@ -26,6 +26,7 @@ export interface DomainFacts {
   readonly addrs: readonly string[];
   readonly fingerprint: string;
   readonly name: string;
+  readonly logo?: string | undefined;
   readonly backup: SettingRow<Domain["settings"]["backup"]["value"]>;
   readonly connection: SettingRow<Domain["settings"]["connection"]["value"]>;
   readonly automations: SettingRow<AutomationsSettings>;
@@ -48,6 +49,7 @@ export function domainView(facts: DomainFacts): Domain {
   return {
     hub_id: facts.hub_id,
     name: facts.name,
+    ...(facts.logo !== undefined && { logo: facts.logo }),
     hub_version: facts.hub_version,
     install: facts.install,
     addrs: [...facts.addrs],

@@ -1,7 +1,45 @@
 import CoveKit
 import SwiftUI
 
-/// The home screen's bottom (modules §1): a round search button on the left and the New Session capsule on the right;
+/// A narrow window's bars (modules §1): the system's large title, with search and New Session at the top right.
+struct NarrowHomeBars: ViewModifier {
+    @Binding var search: SessionListSearch
+    let onNewSession: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .fadesUnderTabBar()
+            .navigationTitle("Sessions")
+            .navigationBarTitleDisplayMode(.large)
+            .searchable(text: $search.query, isPresented: $search.isSearching, prompt: Text("Search"))
+            .searchToolbarBehavior(.minimize)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .toolbar {
+                DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("New Session", systemImage: "square.and.pencil", action: onNewSession)
+                        .accessibilityIdentifier("home-new-session")
+                }
+            }
+    }
+}
+
+/// A wide window's bottom, over the sidebar's list.
+struct WideHomeBars: ViewModifier {
+    @Binding var search: SessionListSearch
+    let onNewSession: () -> Void
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            SessionListBottomDock(search: $search, onNewSession: onNewSession)
+                .background { CoveBottomFade() }
+        }
+    }
+}
+
+/// A wide window's bottom (modules §1): a round search button on the left and the New Session capsule on the right;
 /// searching, a search field and “Cancel”.
 struct SessionListBottomDock: View {
     @Binding var search: SessionListSearch

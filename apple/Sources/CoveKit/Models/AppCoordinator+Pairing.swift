@@ -126,6 +126,8 @@ extension AppCoordinator {
             }
         } else {
             await attachDomain(record, credential: credential)
+            // The filter would hide the domain just joined.
+            setDomainFilter(nil)
         }
         appUpdate.observe(
             domainID: record.id,

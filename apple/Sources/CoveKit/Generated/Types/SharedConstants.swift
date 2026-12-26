@@ -20,6 +20,8 @@ public struct SharedConstants: Codable, Hashable, Sendable {
     public var notifyHeartbeatMs: Int?
     public var presenceReportIntervalMs: Int?
     public var pushEscalateMs: Int?
+    /// The largest domain logo. A hub without `domain/set_logo` leaves it out.
+    public var domainLogoMaxBytes: Int?
 
     public init(
         resourceWarnPercent: Int,
@@ -35,7 +37,8 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         fsSearchDefaultLimit: Int? = nil,
         notifyHeartbeatMs: Int? = nil,
         presenceReportIntervalMs: Int? = nil,
-        pushEscalateMs: Int? = nil
+        pushEscalateMs: Int? = nil,
+        domainLogoMaxBytes: Int? = nil
     ) {
         self.resourceWarnPercent = resourceWarnPercent
         self.resourceCriticalPercent = resourceCriticalPercent
@@ -51,6 +54,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         self.notifyHeartbeatMs = notifyHeartbeatMs
         self.presenceReportIntervalMs = presenceReportIntervalMs
         self.pushEscalateMs = pushEscalateMs
+        self.domainLogoMaxBytes = domainLogoMaxBytes
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -68,6 +72,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         case notifyHeartbeatMs = "notify_heartbeat_ms"
         case presenceReportIntervalMs = "presence_report_interval_ms"
         case pushEscalateMs = "push_escalate_ms"
+        case domainLogoMaxBytes = "domain_logo_max_bytes"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -86,6 +91,7 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         self.notifyHeartbeatMs = try c.decodeIfPresent(Int.self, forKey: .notifyHeartbeatMs)
         self.presenceReportIntervalMs = try c.decodeIfPresent(Int.self, forKey: .presenceReportIntervalMs)
         self.pushEscalateMs = try c.decodeIfPresent(Int.self, forKey: .pushEscalateMs)
+        self.domainLogoMaxBytes = try c.decodeIfPresent(Int.self, forKey: .domainLogoMaxBytes)
         if self.resourceWarnPercent < -9007199254740991 { throw schemaViolation("resource_warn_percent must be at least -9007199254740991", at: c.codingPath + [CodingKeys.resourceWarnPercent]) }
         if self.resourceWarnPercent > 9007199254740991 { throw schemaViolation("resource_warn_percent must be at most 9007199254740991", at: c.codingPath + [CodingKeys.resourceWarnPercent]) }
         if self.resourceCriticalPercent < -9007199254740991 { throw schemaViolation("resource_critical_percent must be at least -9007199254740991", at: c.codingPath + [CodingKeys.resourceCriticalPercent]) }
@@ -126,6 +132,10 @@ public struct SharedConstants: Codable, Hashable, Sendable {
             if v <= 0 { throw schemaViolation("push_escalate_ms must be more than 0", at: c.codingPath + [CodingKeys.pushEscalateMs]) }
             if v > 9007199254740991 { throw schemaViolation("push_escalate_ms must be at most 9007199254740991", at: c.codingPath + [CodingKeys.pushEscalateMs]) }
         }
+        if let v = self.domainLogoMaxBytes {
+            if v <= 0 { throw schemaViolation("domain_logo_max_bytes must be more than 0", at: c.codingPath + [CodingKeys.domainLogoMaxBytes]) }
+            if v > 9007199254740991 { throw schemaViolation("domain_logo_max_bytes must be at most 9007199254740991", at: c.codingPath + [CodingKeys.domainLogoMaxBytes]) }
+        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -144,5 +154,6 @@ public struct SharedConstants: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.notifyHeartbeatMs, forKey: .notifyHeartbeatMs)
         try c.encodeIfPresent(self.presenceReportIntervalMs, forKey: .presenceReportIntervalMs)
         try c.encodeIfPresent(self.pushEscalateMs, forKey: .pushEscalateMs)
+        try c.encodeIfPresent(self.domainLogoMaxBytes, forKey: .domainLogoMaxBytes)
     }
 }

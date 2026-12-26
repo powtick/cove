@@ -1,4 +1,5 @@
 // HTTPS endpoints of the mock hub (docs/architecture/api.md §5): `/healthz`, `/auth/*`, `/presence`, `/files/*`, `/fs/downloads/*`.
+import { createHash } from "node:crypto";
 import { CLIENT_ROUTES, CODE_BACKOFF_BASE_MS, CODE_BACKOFF_MAX_MS, CODE_FAILURE_WINDOW_MS, CODE_FREE_FAILURES_PER_ADDRESS, type Device, NODE_ROUTES, UploadDoneSchema } from "@cove/backend/ops";
 import type * as z from "zod";
 
@@ -334,7 +335,8 @@ export async function handleHttpRequest(state: MockState, listeners: HubListener
           return new Response(null, { status: 204, headers: { "upload-offset": String(upload.offset) } });
         }
         const all = concatChunks(upload.chunks, upload.offset);
-        const ref = nextId(state, "0190a8f8");
+        // A ref is the hash of the content, as on a real hub: a domain logo is accepted by its form.
+        const ref = createHash("sha256").update(all).digest("hex");
         const kind = sniffFileKind(all, upload.mime);
         upload.done = true;
         upload.ref = ref;

@@ -20,6 +20,8 @@ public struct LocalPreferences: Hashable, Sendable, Codable {
     public var language: LanguagePreference
     /// Last domain shown on the home screen. Use the first paired domain when the selection is missing.
     public var selectedDomainID: String?
+    /// The domain filter's choice (`design/modules.md` §1 “Domain filter”); nil shows every domain.
+    public var domainFilter: String?
     /// The agent the last session made on this device started with (the new-session page's default agent).
     public var lastAgent: String?
     /// Keyed by the raw agent id, shared across all launch devices on this client.
@@ -38,12 +40,14 @@ public struct LocalPreferences: Hashable, Sendable, Codable {
         appearance: AppearancePreference = .system,
         language: LanguagePreference = .system,
         selectedDomainID: String? = nil,
+        domainFilter: String? = nil,
         lastAgent: String? = nil,
         drafts: [String: String] = [:]
     ) {
         self.appearance = appearance
         self.language = language
         self.selectedDomainID = selectedDomainID
+        self.domainFilter = domainFilter
         self.lastAgent = lastAgent
         self.drafts = drafts
     }
@@ -158,6 +162,8 @@ public actor LocalConfigStore {
             if prefs.selectedDomainID == domainID {
                 prefs.selectedDomainID = nil
             }
+            // The filtered domain is gone: every domain shows, also if it is joined again.
+            if prefs.domainFilter == domainID { prefs.domainFilter = nil }
         }
     }
 

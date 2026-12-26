@@ -13,7 +13,7 @@ import { clientCreatePairing, clientNotifyPrefs, clientRevoke } from "../handler
 import { type Caller, type CallRequest, type Effects, type Handled, jsonObject, type NodeDeps } from "../handlers/context.js";
 import { deviceGet, deviceList, deviceRename } from "../handlers/devices.js";
 import { doctorRun } from "../handlers/doctor.js";
-import { backupRun, domainGet, domainRename, domainUpdateSettings } from "../handlers/domain.js";
+import { backupRun, domainGet, domainRename, domainSetLogo, domainUpdateSettings } from "../handlers/domain.js";
 import { fsBrowse, fsGitDiff, fsGitStatus, fsList, fsRead, fsTrash, fsWrite, fsWriteChunk, repoAdd } from "../handlers/fs.js";
 import type { FsDownloadRegistry } from "../handlers/fs-downloads.js";
 import type { FsWatchCaller, FsWatchHub } from "../handlers/fs-watch.js";
@@ -221,6 +221,7 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("update/retry", OPS["update/retry"].params, (c, p) => updateRetry(c.deps, p)),
   entry("domain/get", OPS["domain/get"].params, (c) => domainGet(c.deps)),
   entry("domain/rename", OPS["domain/rename"].params, (c, p) => domainRename(c.deps, p)),
+  entry("domain/set_logo", OPS["domain/set_logo"].params, (c, p) => domainSetLogo(c.deps, p)),
   entry("domain/update_settings", OPS["domain/update_settings"].params, (c, p) => domainUpdateSettings(c.deps, p)),
   entry("task/list", OPS["task/list"].params, (c, p) => onTasks(c, (deps) => taskList(deps, p))),
   entry("task/get", OPS["task/get"].params, (c, p) => onTasks(c, (deps) => taskGet(deps, p))),
