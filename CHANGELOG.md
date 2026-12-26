@@ -14,6 +14,13 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 - Automations, on desktop, iPhone and iPad: have an agent work at a time you set. Each run opens a new session, runs a command in a terminal, or writes to a session you already have, daily, on weekdays, weekly, at an interval, once, or by a cron rule. While one run goes on the next one queues, or up to ten run at once. The page shows how the last runs went and lists every run, and you get a notification for each run that succeeds or fails. Pause one or all of them, run one now, or start from an example. The hub and the device need this version of Cove.
 - `cove task` lists, adds, edits, pauses, runs and removes automations from the command line.
+- Filter by domain: with more than one domain joined, one button narrows sessions, search, automations and devices to a single domain, on desktop, iPhone and iPad. Notifications, dots and counts still cover every domain, and only you change the filter.
+- Give each domain a logo from its page in Devices. It is the same on all your devices; without one, the domain shows the first character of its name. The hub needs this version of Cove.
+
+### Changed
+
+- iPhone has a tab bar: Sessions, and Manage for automations, devices and settings. Search and New Session are at the top right.
+- A domain name can be up to 8 Chinese characters or 16 letters. A longer name you already have stays until you rename it.
 
 ## [0.1.17] - 2026-12-25
 
