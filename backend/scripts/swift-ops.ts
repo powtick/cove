@@ -6,6 +6,8 @@ import * as ops from "../src/ops/index.js";
 
 export interface Method {
   readonly swift: string;
+  /** Its name in the operation table. */
+  readonly op: string;
   readonly method: string;
   readonly description: string;
   readonly params: string;
@@ -40,7 +42,14 @@ function doc(text: string, indent: string): string {
 }
 
 function methods(collected: Collected): string {
-  return collected.methods.map((m) => `${doc(m.description, "    ")}    public static let ${ident(m.swift)} = CoveMethod<${m.params}, ${m.result}>(name: ${JSON.stringify(m.method)})\n`).join("");
+  const ordinary = ops.callTimeoutMs("");
+  return collected.methods
+    .map((m) => {
+      const timeout = ops.callTimeoutMs(m.op);
+      const wait = timeout === ordinary ? "" : `, timeoutMs: ${timeout.toLocaleString("en-US").replaceAll(",", "_")}`;
+      return `${doc(m.description, "    ")}    public static let ${ident(m.swift)} = CoveMethod<${m.params}, ${m.result}>(name: ${JSON.stringify(m.method)}${wait})\n`;
+    })
+    .join("");
 }
 
 function notifications(collected: Collected): string {
@@ -75,6 +84,20 @@ public enum WorktreeNames {
     public static let first: [String] = ${stringList(first)}
     /// The second word (\`WORKTREE_NAME_WORDS.second\`).
     public static let second: [String] = ${stringList(second)}
+}
+`;
+}
+
+function pluginRules(): string {
+  const { pattern, maxLength } = ops.PluginKey.toJSONSchema();
+  if (!pattern || maxLength === undefined) throw new Error("Expected a pattern and a length for a plugin's short name");
+  return `/// What a plugin's short name may be, checked as it is typed (\`PluginKey\`).
+public enum PluginRules {
+    public static let keyMaxLength = ${maxLength}
+
+    public static func validKey(_ key: String) -> Bool {
+        key.count <= keyMaxLength && key.wholeMatch(of: #/${pattern}/#) != nil
+    }
 }
 `;
 }
@@ -138,6 +161,13 @@ import Foundation
 public struct CoveMethod<Params: Encodable & Sendable, Result: Decodable & Sendable>: Sendable {
     /// The wire method.
     public let name: String
+    /// How long to wait for the answer, longer where the hub itself waits for a download or a plugin.
+    public let timeoutMs: Int
+
+    init(name: String, timeoutMs: Int = ${ops.callTimeoutMs("").toLocaleString("en-US").replaceAll(",", "_")}) {
+        self.name = name
+        self.timeoutMs = timeoutMs
+    }
 
     /// Encodes the params for \`ClientEngine.request(method:params:)\`.
     public func encode(_ params: Params) throws -> JSONValue {
@@ -198,6 +228,7 @@ public enum AgentCatalog {
     public static let pickerOrder: [String] = ${stringList(ops.AGENT_ALIASES.map(({ id }) => id))}
 }
 
+${pluginRules()}
 ${providerForms()}
 ${providerExamples()}`;
 }

@@ -8,6 +8,13 @@ import Foundation
 public struct CoveMethod<Params: Encodable & Sendable, Result: Decodable & Sendable>: Sendable {
     /// The wire method.
     public let name: String
+    /// How long to wait for the answer, longer where the hub itself waits for a download or a plugin.
+    public let timeoutMs: Int
+
+    init(name: String, timeoutMs: Int = 30_000) {
+        self.name = name
+        self.timeoutMs = timeoutMs
+    }
 
     /// Encodes the params for `ClientEngine.request(method:params:)`.
     public func encode(_ params: Params) throws -> JSONValue {
@@ -209,17 +216,17 @@ public enum CoveOps {
     /// The plugin libraries added to the domain, with the plugins each has.
     public static let pluginLibraryList = CoveMethod<PluginLibraryListParams, PluginLibraryListResult>(name: "_cove/plugin/library_list")
     /// Adds a public repository by its address: a plugin library, or one plugin. Adding it again reads it again.
-    public static let pluginLibraryAdd = CoveMethod<PluginLibraryAddParams, PluginLibraryAddResult>(name: "_cove/plugin/library_add")
+    public static let pluginLibraryAdd = CoveMethod<PluginLibraryAddParams, PluginLibraryAddResult>(name: "_cove/plugin/library_add", timeoutMs: 210_000)
     /// Reads a library's repository again.
-    public static let pluginLibraryRefresh = CoveMethod<PluginLibraryRefreshParams, PluginLibraryRefreshResult>(name: "_cove/plugin/library_refresh")
+    public static let pluginLibraryRefresh = CoveMethod<PluginLibraryRefreshParams, PluginLibraryRefreshResult>(name: "_cove/plugin/library_refresh", timeoutMs: 210_000)
     /// Forgets a library. Its installed plugins stay, without updates.
     public static let pluginLibraryRemove = CoveMethod<PluginLibraryRemoveParams, Empty>(name: "_cove/plugin/library_remove")
     /// Reads an uploaded folder: the plugins in it, before anything is installed.
     public static let pluginPreview = CoveMethod<PluginPreviewParams, PluginPreviewResult>(name: "_cove/plugin/preview")
     /// Installs a plugin and starts it. It runs on the hub as the hub's own user.
-    public static let pluginInstall = CoveMethod<PluginInstallParams, PluginInstallResult>(name: "_cove/plugin/install")
+    public static let pluginInstall = CoveMethod<PluginInstallParams, PluginInstallResult>(name: "_cove/plugin/install", timeoutMs: 330_000)
     /// Installs another version of a plugin, by default its library's. If that does not start, the one before goes on.
-    public static let pluginUpgrade = CoveMethod<PluginUpgradeParams, PluginInstallResult>(name: "_cove/plugin/upgrade")
+    public static let pluginUpgrade = CoveMethod<PluginUpgradeParams, PluginInstallResult>(name: "_cove/plugin/upgrade", timeoutMs: 330_000)
     /// Changes a plugin's settings, or turns it off and on. It restarts with the new settings.
     public static let pluginUpdate = CoveMethod<PluginUpdateParams, PluginInstallResult>(name: "_cove/plugin/update")
     /// The choices of one setting, asked of the plugin. Empty when it has none to offer.
@@ -245,7 +252,7 @@ public enum CoveOps {
     /// The tools agents can call now. `revision` changes whenever they do.
     public static let pluginTools = CoveMethod<PluginToolsParams, PluginToolsResult>(name: "_cove/plugin/tools")
     /// Calls a plugin's tool.
-    public static let pluginCallTool = CoveMethod<PluginCallToolParams, PluginToolResult>(name: "_cove/plugin/call_tool")
+    public static let pluginCallTool = CoveMethod<PluginCallToolParams, PluginToolResult>(name: "_cove/plugin/call_tool", timeoutMs: 75_000)
     /// What a plugin wrote since the hub started, oldest first: the last 500 lines.
     public static let pluginLogs = CoveMethod<PluginLogsParams, PluginLogsResult>(name: "_cove/plugin/logs")
     /// Registers this iOS client for push. Payloads are encrypted with X25519 + HKDF-SHA256 + AES-256-GCM; `key_id` goes into the payload so the notification extension finds the private key, and shows a notification without text when it cannot.
@@ -393,6 +400,15 @@ public enum WorktreeNames {
 /// Built-in agents in picker order, including agents without provider forms.
 public enum AgentCatalog {
     public static let pickerOrder: [String] = ["claude-code", "codex", "agy", "shell"]
+}
+
+/// What a plugin's short name may be, checked as it is typed (`PluginKey`).
+public enum PluginRules {
+    public static let keyMaxLength = 20
+
+    public static func validKey(_ key: String) -> Bool {
+        key.count <= keyMaxLength && key.wholeMatch(of: #/^[a-z][a-z0-9-]*$/#) != nil
+    }
 }
 
 /// Provider-capable agents in picker order, with their native forms and effort levels.
