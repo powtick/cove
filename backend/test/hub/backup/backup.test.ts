@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { type BackupEntry, backupsToPrune, weekOf } from "../../../src/hub/backup/retention.js";
+import { type BackupEntry, backupsToPrune, type HubUpgrade, migrationBackupsToPrune, weekOf } from "../../../src/hub/backup/retention.js";
 import { localDayOf, nextDailyBackup } from "../../../src/hub/backup/schedule.js";
 
 const DAY = 86_400_000;
@@ -38,6 +38,35 @@ describe("backupsToPrune", () => {
   test("weeks start on Monday", () => {
     expect(weekOf(utcDay(MONDAY))).toBe(weekOf(utcDay(MONDAY + 6 * DAY)));
     expect(weekOf(utcDay(MONDAY))).toBe(weekOf(utcDay(MONDAY - DAY)) + 1);
+  });
+});
+
+describe("migrationBackupsToPrune", () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const upgrade = (from: number, done = true): HubUpgrade => ({ started_at: iso(from), finished_at: iso(from + HOUR), done });
+  /** Taken a minute into the upgrade that starts on `MONDAY`. */
+  const taken = MONDAY + 60_000;
+  const backup = (trigger?: string, at = taken) => ({ location: "b", started_at: iso(at), ...(trigger && { trigger }) });
+  const pruned = (b: ReturnType<typeof backup>, upgrades: readonly HubUpgrade[], now: number) => migrationBackupsToPrune([b], upgrades, now).length === 1;
+
+  test("goes after seven days, or with the third upgrade that worked after it", () => {
+    const own = upgrade(MONDAY);
+    expect(pruned(backup("pre_upgrade"), [own], taken + 7 * DAY - 1)).toBe(false);
+    expect(pruned(backup("pre_upgrade"), [own], taken + 7 * DAY)).toBe(true);
+    const two = [own, upgrade(MONDAY + DAY), upgrade(MONDAY + 2 * DAY)];
+    expect(pruned(backup("pre_upgrade"), two, MONDAY + 3 * DAY)).toBe(false);
+    expect(pruned(backup("pre_upgrade"), [...two, upgrade(MONDAY + 2.5 * DAY, false)], MONDAY + 3 * DAY)).toBe(false);
+    expect(pruned(backup("pre_upgrade"), [...two, upgrade(MONDAY + 2.5 * DAY)], MONDAY + 3 * DAY)).toBe(true);
+  });
+
+  test("a manifest without a trigger counts only when it was written during an upgrade", () => {
+    const later = MONDAY + 30 * DAY;
+    expect(pruned(backup(), [upgrade(MONDAY)], later)).toBe(true);
+    expect(pruned(backup(), [{ ...upgrade(MONDAY), finished_at: null }], later)).toBe(true);
+    expect(pruned(backup(undefined, MONDAY + 2 * HOUR), [upgrade(MONDAY)], later)).toBe(false);
+    expect(pruned(backup(undefined, MONDAY - 1), [upgrade(MONDAY)], later)).toBe(false);
+    expect(pruned(backup("auto"), [upgrade(MONDAY)], later)).toBe(false);
+    expect(pruned(backup("manual"), [upgrade(MONDAY)], later)).toBe(false);
   });
 });
 

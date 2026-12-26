@@ -321,7 +321,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 | `finished_at` | `timestamptz` | Nullable |
 
 - partial unique `(state) where state = 'running'` (only one at a time); index `(started_at desc)`.
-- How many to keep is decided by domain settings `backup.keep_*`; deleting backup files deletes the row too.
+- How many to keep is decided by domain settings `backup.keep_*`; deleting backup files deletes the row too. A backup taken before a migration has a row only while it runs beside the hub; [storage.md](storage.md#automatic-backup-and-failure-recovery) says how long it is kept.
 
 #### `jobs`: to-do items
 
@@ -339,7 +339,7 @@ Domains have no user profile any more, and no operation reads or writes this tab
 
 - unique `(kind, dedupe_key)`; index `(state, run_at)`.
 - Kinds (names written in `hub/jobs/kinds.ts`):
-  - M1: `backup_daily`, `cleanup_uploads`, `cleanup_requests`, `cleanup_tokens`, `cleanup_audit`, `cleanup_terminal_log`, `backfill_<n>`;
+  - M1: `backup_daily`, `cleanup_uploads`, `cleanup_requests`, `cleanup_tokens`, `cleanup_audit`, `cleanup_terminal_log`, `cleanup_migration_backups`, `backfill_<n>`;
   - M2: `push_send`, `push_withdraw`, `push_escalate`, `cleanup_notifications`;
   - scheduled tasks: `task_due` (one row per task that has a next time, `dedupe_key` = the task id, replaced with a new row whenever that time changes), `cleanup_task_runs`;
   - M7: `update_round`.

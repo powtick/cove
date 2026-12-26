@@ -1,9 +1,9 @@
 // Where backups go (docs/architecture/storage.md “How long kept”): a directory on the hub's device, one subdirectory per
 // backup. A destination is an interface so others (object storage) can come later without touching the rest.
 // Attachments are immutable, so a migration backup can link to the live store even on the first upgrade.
-import { copyFile, link, lstat, mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { BACKUP_LAYOUT, BACKUP_NAME } from "./layout.js";
+import { BACKUP_LAYOUT, BACKUP_NAME, ManifestSchema, type StoredBackup } from "./layout.js";
 
 type LinkSource = "live" | { readonly previous: string };
 
@@ -20,6 +20,8 @@ export interface BackupTarget {
   copyTree(backup: string, from: string, into: string, links?: LinkSource): Promise<string[]>;
   /** Remove backup directories that never published a manifest. */
   removeIncomplete(): Promise<void>;
+  /** The complete backups; one whose manifest cannot be read is left out. */
+  complete(): Promise<StoredBackup[]>;
   /** Bytes the backup takes, counting hard-linked files too. */
   size(backup: string): Promise<number>;
   /** Removes a backup; nothing to remove is not an error. */
@@ -72,9 +74,7 @@ export class LocalBackupTarget implements BackupTarget {
   }
 
   async removeIncomplete(): Promise<void> {
-    for (const entry of await entriesUnder(this.#root)) {
-      if (!entry.isDirectory() || !BACKUP_NAME.test(entry.name)) continue;
-      const location = this.locate(entry.name);
+    for (const location of await this.#backups()) {
       try {
         await lstat(this.pathOf(location, BACKUP_LAYOUT.manifest));
       } catch (error) {
@@ -82,6 +82,20 @@ export class LocalBackupTarget implements BackupTarget {
         await this.remove(location);
       }
     }
+  }
+
+  async complete(): Promise<StoredBackup[]> {
+    const found: StoredBackup[] = [];
+    for (const location of await this.#backups()) {
+      const manifest = await readManifest(this.pathOf(location, BACKUP_LAYOUT.manifest));
+      if (manifest) found.push({ location, ...manifest });
+    }
+    return found;
+  }
+
+  async #backups(): Promise<string[]> {
+    const entries = await entriesUnder(this.#root);
+    return entries.filter((entry) => entry.isDirectory() && BACKUP_NAME.test(entry.name)).map((entry) => this.locate(entry.name));
   }
 
   async size(backup: string): Promise<number> {
@@ -105,6 +119,15 @@ async function linkOrCopy(source: string | undefined, file: string, target: stri
     }
   }
   await copyFile(file, target);
+}
+
+async function readManifest(path: string) {
+  try {
+    return ManifestSchema.safeParse(JSON.parse(await readFile(path, "utf8"))).data;
+  } catch (error) {
+    if (error instanceof SyntaxError || codeOf(error) === "ENOENT") return undefined;
+    throw error;
+  }
 }
 
 async function isFile(path: string): Promise<boolean> {

@@ -18,8 +18,11 @@ const DAY_MS = 86_400_000;
 export interface JobHandlerDeps {
   readonly db: SqlDatabase;
   readonly clock: Clock;
-  /** Backs up when the domain says so; returns when to run next. */
-  readonly backups: { daily(): Promise<Date> };
+  readonly backups: {
+    /** Backs up when the domain says so; returns when to run next. */
+    daily(): Promise<Date>;
+    pruneMigrations(): Promise<void>;
+  };
   readonly uploads: { cleanup(): Promise<Cleaned> };
 }
 
@@ -45,6 +48,10 @@ export function jobHandlers(deps: JobHandlerDeps): JobHandlers {
     // A database dump holds every table until it ends.
     cleanup_terminal_log: async () => {
       if ((await runningBackup(db)) === undefined) await clearTerminalLog(db, TERMINAL_LOG_LOCK_TIMEOUT_MS);
+      return after(0);
+    },
+    cleanup_migration_backups: async () => {
+      await deps.backups.pruneMigrations();
       return after(0);
     },
   };

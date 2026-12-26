@@ -1,6 +1,7 @@
 // `updates` and `update_targets` repository (docs/architecture/tables.md §3.2). All SQL for update rounds lives here.
 import { SQL_STATE, type SqlRow, type SqlRunner, sqlStateOf } from "../../../platform/db.js";
 import type { UpdateTargetState } from "../../../shared/schemas/device.js";
+import type { HubUpgrade } from "../../backup/retention.js";
 import type { OnlineNodeTarget, PlannedTarget, UpdateRole, UpdateRoundState, UpdateRow, UpdateTargetRow } from "../../updates/round.js";
 import { first, IDS, idList, iso, isoOrNull, text, textOrNull } from "./row.js";
 
@@ -51,6 +52,12 @@ export async function getRunningUpdate(db: SqlRunner, lock = false): Promise<Upd
 export async function getLatestUpdate(db: SqlRunner): Promise<UpdateRow | undefined> {
   const row = first((await db.query(`select ${UPDATE_COLUMNS} from updates order by started_at desc, id desc limit 1`)).rows);
   return row === undefined ? undefined : updateRow(row);
+}
+
+/** Every round that upgraded the hub, or tried to. */
+export async function hubUpgrades(db: SqlRunner): Promise<HubUpgrade[]> {
+  const { rows } = await db.query("select u.started_at, u.finished_at, t.state from updates u join update_targets t on t.update_id = u.id where t.role = 'hub' order by u.started_at, u.id");
+  return rows.map((row) => ({ started_at: iso(row, "started_at"), finished_at: isoOrNull(row, "finished_at"), done: text(row, "state") === "done" }));
 }
 
 /** One update round by id. */

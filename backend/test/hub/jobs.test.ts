@@ -56,6 +56,7 @@ function recording(overrides: Partial<Record<JobKind, JobHandler>> = {}): { read
     cleanup_tokens: overrides.cleanup_tokens ?? later,
     cleanup_audit: overrides.cleanup_audit ?? later,
     cleanup_terminal_log: overrides.cleanup_terminal_log ?? later,
+    cleanup_migration_backups: overrides.cleanup_migration_backups ?? later,
   };
   return { handlers, ran };
 }
@@ -189,11 +190,11 @@ describe("the M1 jobs", () => {
     await seedHub(harness.db, standard);
   });
 
-  const real = (overrides: { daily?: () => Promise<Date>; cleanup?: () => Promise<{ uploads: number; files: number }> } = {}) =>
+  const real = (overrides: { daily?: () => Promise<Date>; pruneMigrations?: () => Promise<void>; cleanup?: () => Promise<{ uploads: number; files: number }> } = {}) =>
     jobHandlers({
       db: harness.db,
       clock,
-      backups: { daily: overrides.daily ?? (async () => new Date(clockMs + DAY_MS)) },
+      backups: { daily: overrides.daily ?? (async () => new Date(clockMs + DAY_MS)), pruneMigrations: overrides.pruneMigrations ?? (async () => undefined) },
       uploads: { cleanup: overrides.cleanup ?? (async () => ({ uploads: 0, files: 0 })) },
     });
   const row = (kind: JobKind): JobRow => ({
@@ -214,7 +215,7 @@ describe("the M1 jobs", () => {
     await harness.db.query("delete from jobs");
     await ensureRecurringJobs({ db: harness.db, clock, newId, localOffset: () => 0 });
     const kinds = (await harness.db.query("select kind from jobs order by kind")).rows.map((r) => r.kind);
-    expect(kinds).toEqual(["backup_daily", "cleanup_audit", "cleanup_requests", "cleanup_terminal_log", "cleanup_tokens", "cleanup_uploads"]);
+    expect(kinds).toEqual(["backup_daily", "cleanup_audit", "cleanup_migration_backups", "cleanup_requests", "cleanup_terminal_log", "cleanup_tokens", "cleanup_uploads"]);
     const daily = await job("backup_daily");
     expect(new Date(daily?.run_at ?? "").getUTCHours()).toBe(3);
     expect(await ensureDailyBackup({ db: harness.db, clock, newId, localOffset: () => 0 })).toBe(false);
@@ -262,6 +263,17 @@ describe("the M1 jobs", () => {
     expect((await store.head(session)).term_seq).toBe(2);
     expect(await run()).toEqual(later);
     expect((await store.head(session)).term_seq).toBe(0);
+  });
+
+  test("cleanup_migration_backups looks again after the interval", async () => {
+    let pruned = 0;
+    const handlers = real({
+      pruneMigrations: async () => {
+        pruned++;
+      },
+    });
+    expect(await handlers.cleanup_migration_backups(row("cleanup_migration_backups"))).toEqual({ kind: "again", at: new Date(clockMs + CLEANUP_INTERVAL_MS) });
+    expect(pruned).toBe(1);
   });
 
   test("cleanup_requests, cleanup_tokens and cleanup_audit delete only what is past its time", async () => {
