@@ -6,6 +6,7 @@ import SwiftUI
 struct AutomationPage: View {
     @Bindable var coordinator: AppCoordinator
     let id: ScopedTaskID
+    let overTabBar: Bool
     let onOpenSession: (ScopedSessionID) -> Void
     let onOpen: (ScopedTaskID) -> Void
 
@@ -39,6 +40,8 @@ struct AutomationPage: View {
         .navigationTitle(task?.name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if let domain, let task { toolbar(task, reachable: domain.isReachable) } }
+        // Under the button, not over it.
+        .fadesUnderTabBar(overTabBar, ground: Color(uiColor: .systemGroupedBackground))
         .safeAreaInset(edge: .bottom, alignment: .trailing) {
             if let domain, task != nil {
                 FloatingCapsuleButton(title: "Run Now", systemImage: "play") {

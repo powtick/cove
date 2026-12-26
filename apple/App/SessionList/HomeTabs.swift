@@ -61,9 +61,9 @@ struct HomeTabs<Sessions: View, Manage: View>: View {
 extension View {
     /// Fades a list out under the tab bar: the filter's logo has no ground of its own, and a row's mark passing beside
     /// it would read as its badge.
-    func fadesUnderTabBar(_ on: Bool = true) -> some View {
+    func fadesUnderTabBar(_ on: Bool = true, ground: Color = CoveTheme.Colors.win) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
-            if on { Color.clear.frame(height: 0).background { CoveBottomFade() } }
+            if on { Color.clear.frame(height: 0).background { CoveBottomFade(ground: ground) } }
         }
     }
 }

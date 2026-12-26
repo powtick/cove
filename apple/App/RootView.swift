@@ -332,19 +332,19 @@ struct RootView: View {
                 SettingsView(coordinator: coordinator)
             case .tasks:
                 AutomationsView(coordinator: coordinator) { openRoute(.automation($0)) }
-                    .fadesUnderTabBar(sizeClass != .regular)
+                    .fadesUnderTabBar(sizeClass != .regular, ground: Color(uiColor: .systemGroupedBackground))
             }
 
         case .about:
             AboutSettingsView(coordinator: coordinator)
         case .automation(let id):
-            automation(id).fadesUnderTabBar(sizeClass != .regular && !takesTabBar(route) && tab == .manage)
+            automation(id, overTabBar: sizeClass != .regular && tab == .manage && !takesTabBar(route))
         }
     }
 
-    private func automation(_ id: ScopedTaskID) -> some View {
+    private func automation(_ id: ScopedTaskID, overTabBar: Bool) -> some View {
         AutomationPage(
-            coordinator: coordinator, id: id,
+            coordinator: coordinator, id: id, overTabBar: overTabBar,
             onOpenSession: { session in openRoute(.session(session)) },
             onOpen: { copy in openRoute(.automation(copy)) })
     }
