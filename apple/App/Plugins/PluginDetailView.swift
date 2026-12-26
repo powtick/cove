@@ -22,7 +22,12 @@ struct PluginDetailView: View {
             if let domain, let plugin {
                 Section {
                     head(plugin, in: domain)
-                    if let trouble = plugin.trouble(now: .now) { state(trouble, of: plugin) }
+                    // Asked outside too: a timeline with nothing in it would still take a row.
+                    if plugin.trouble(now: .now) != nil {
+                        TimelineView(.everyMinute) { context in
+                            if let trouble = plugin.trouble(now: context.date) { state(trouble, of: plugin) }
+                        }
+                    }
                 }
                 actions(plugin, in: domain)
                 if let failure { Section { FailureLine(sentence: failure, details: details) } }

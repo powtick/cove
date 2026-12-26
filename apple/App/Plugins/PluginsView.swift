@@ -47,8 +47,8 @@ private struct PluginRow: View {
                 Text(verbatim: plugin.name)
                     .font(CoveTheme.Typography.body)
                     .foregroundStyle(CoveTheme.Colors.text)
-                Group {
-                    if let trouble = plugin.trouble(now: .now) {
+                TimelineView(.everyMinute) { context in
+                    if let trouble = plugin.trouble(now: context.date) {
                         Text(verbatim: trouble.sentence).foregroundStyle(trouble.color)
                     } else if let account = plugin.account {
                         Text(verbatim: account.name).foregroundStyle(CoveTheme.Colors.text2)
