@@ -25,6 +25,10 @@ afterEach(() => {
 test("Windows hook commands double-quote the executable and belong only to Cove's exact forms", () => {
   const bin = "C:\\Program Files\\Cove\\cove.exe";
   expect(hookCommand({ source: AGENT_HOOKS.get("codex")!, target: { scope: "user", format: "json" }, agent: "codex", bin }, "win32")).toBe(`"${bin}" hook codex`);
+  // Codex rejects a leading quoted word from its cmd wrapper, so a plain path stays unquoted for it only.
+  const plain = "C:\\Users\\me\\.cove\\bin\\cove.exe";
+  expect(hookCommand({ source: AGENT_HOOKS.get("codex")!, target: { scope: "user", format: "json" }, agent: "codex", bin: plain }, "win32")).toBe(`${plain} hook codex`);
+  expect(hookCommand({ source: AGENT_HOOKS.get("claude-code")!, target: { scope: "user", format: "json" }, agent: "claude-code", bin: plain }, "win32")).toBe(`"${plain}" hook claude-code`);
   const source = hookCommand(
     {
       source: AGENT_HOOKS.get("codex")!,
@@ -35,7 +39,7 @@ test("Windows hook commands double-quote the executable and belong only to Cove'
     },
     "win32",
   );
-  expect(source).toBe('"C:\\tools\\bun.exe" --conditions=source "C:\\src dir\\cli.ts" hook codex');
+  expect(source).toBe('C:\\tools\\bun.exe --conditions=source "C:\\src dir\\cli.ts" hook codex');
   for (const command of [`"${bin}" hook agy`, source, `"${bin}" "hook" codex`, "C:\\cove.exe hook codex", '"C:\\old disk\\cove.exe" hook retired-agent']) {
     expect(ownsHookCommand(command, "win32")).toBe(true);
   }

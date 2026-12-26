@@ -76,11 +76,18 @@ export interface HookFile {
   readonly args?: readonly string[] | undefined;
 }
 
+/** A word cmd.exe runs as written: no whitespace, quotes or operators. */
+const PLAIN_CMD_WORD = /^[^\s\x00-\x1f"&|<>^%!();,`'*?]+$/;
+
 export function hookCommand({ bin, args = [], agent }: HookFile, platform: NodeJS.Platform = process.platform): string {
   // The fixed Bun flag is safe unquoted as an argument. In command position, name=value can be a shell assignment.
   const prefixArgs = args.map((word) => (word === BUN_SOURCE_FLAG ? word : commandWord(word, platform)));
-  const program = platform === "win32" ? windowsShellWord(bin) : shellWord(bin);
-  return [program, ...prefixArgs, "hook", agent].join(" ");
+  // Codex runs a hook through `cmd /c "<command>"` on Windows, and its argument escaping breaks a command
+  // that contains a double quote; a plain path needs none.
+  const plain = platform === "win32" && agent === "codex"; // check-code: allow-agent-name Codex's cmd hook wrapper cannot run quoted words
+  const plainArgs = plain ? args.map((word) => (PLAIN_CMD_WORD.test(word) ? word : commandWord(word, platform))) : prefixArgs;
+  const program = platform === "win32" ? (plain && PLAIN_CMD_WORD.test(bin) ? bin : windowsShellWord(bin)) : shellWord(bin);
+  return [program, ...plainArgs, "hook", agent].join(" ");
 }
 
 export function planHooks(file: HookFile, existing: string | undefined, mode: ReconcileMode, platform: NodeJS.Platform = process.platform) {
