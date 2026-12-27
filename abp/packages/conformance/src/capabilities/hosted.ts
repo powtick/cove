@@ -144,6 +144,29 @@ export const hostedCases: readonly HostedCase[] = [
     check(seqs.length > 0 && seqs.every((seq, i) => i === 0 || seq === seqs[i - 1]! + 1), `consecutive: ${seqs.join(",")}`);
   }),
 
+  define("a hosted session whose latest turns are larger than a frame still opens: the snapshot holds the newest that fit half a frame, and history the rest", async (env) => {
+    const max = 64 * 1024;
+    const hub = await hosted(env, { aggregator: { maxFramePayload: max } });
+    const s = await hub.start("h1");
+    const world = hub.world("h1");
+    const texts = Array.from({ length: 10 }, (_, i) => `question ${i + 1}`);
+    for (const question of texts) {
+      await echoScript.deliver!(world, s, question);
+      // Three bytes each in UTF-8: the limit counts bytes, not characters.
+      for (let i = 0; i < 4; i++) await echoScript.reply!(world, s, `${i} ${"记".repeat(400)}`);
+      await echoScript.endTurn!(world, s);
+    }
+    await hub.settle();
+    await shipped(hub);
+    const c = await hub.connect("c1");
+    const snapshot = await c.subscribe(s);
+    check(utf8Encode(JSON.stringify(snapshot)).length < max, "the snapshot fits a frame");
+    check(snapshot.turns.length > 1 && snapshot.turns.length < 10, `the newest turns: ${snapshot.turns.length}`);
+    for (let at = c.snapshot(s); at.has_more_before; at = c.snapshot(s)) await c.call("session/history", { session: s, before: at.before!, epoch: at.cursor.epoch });
+    equal(userTexts(c.snapshot(s)), texts, "every turn after paging back");
+    equal(c.snapshot(s).items.filter((i) => i.body.type === "agent_message").length, 40, "every answer once");
+  }),
+
   define("a subscription made before the first shipment receives the session's events from the start of epoch one", async (env) => {
     const hub = await hosted(env);
     const client = await hub.connect("reader");

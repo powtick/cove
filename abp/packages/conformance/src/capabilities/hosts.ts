@@ -407,6 +407,28 @@ export const hostsCases: readonly HubCase[] = [
     }
   }),
 
+  define("a mirror whose snapshot held only part of a long turn copies the rest and answers for all of its items while the host is away", async ({ start }) => {
+    const hub = await start({ hosts: [{ id: "h1", mirror: true, config: { max_frame_payload: 16 * 1024 } }] });
+    await hub.down("h1");
+    const session = await hub.start("h1");
+    const world = hub.world("h1");
+    await echoScript.deliver!(world, session, "a long one");
+    for (let i = 0; i < 40; i++) await echoScript.reply!(world, session, `${i} ${"x".repeat(600)}`);
+    await echoScript.endTurn!(world, session);
+    hub.up("h1");
+    const c = await hub.connect("c1");
+    await hub.advance(10_000);
+    await hub.down("h1");
+    const { cursor } = await c.subscribe(session);
+    for (let at = c.snapshot(session); at.has_more_before; at = c.snapshot(session)) await c.call("session/history", { session, before: at.before!, epoch: cursor.epoch });
+    const answers = c.snapshot(session).items.filter((i) => i.body.type === "agent_message");
+    equal(answers.length, 40, "every answer was copied");
+    for (const item of [answers[0]!, answers.at(-1)!]) {
+      const content = await ask(c, "item/content", { session, item: item.id, field: "text" });
+      check(content.ok, `the original text from the copy: ${JSON.stringify(content).slice(0, 200)}`);
+    }
+  }),
+
   define("a mirror outlives the aggregator: restarted while the host is away, it still lists and answers from its store", async ({ start }) => {
     const first = await start({ hosts: [{ id: "h1", mirror: true }, { id: "h2" }] });
     const a = await first.start("h1");

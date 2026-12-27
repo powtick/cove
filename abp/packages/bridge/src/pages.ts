@@ -259,27 +259,53 @@ export interface SnapshotParts {
   readonly fold?: boolean;
   /** With an empty page: the `pos` older turns start below (all of them, when the window held none). */
   readonly emptyBefore?: number;
+  /** Most bytes of JSON for the turns, items and interactions, the open ones included. */
+  readonly maxBytes: number;
 }
 
 /**
  * A snapshot from the latest turns of the projection (5.2): filtered and
- * folded as asked, with every open interaction and pending input, and the
- * token for the turns before it.
+ * folded as asked, cut to `maxBytes` as a history page is, with every open
+ * interaction and pending input, and the token for what comes before it.
  */
 export function snapshotFromPage(page: TurnPage, parts: SnapshotParts): SessionSnapshot {
-  const shaped = shapePage(page, { ...(parts.filter ? { filter: parts.filter } : {}), fold: parts.fold === true });
-  const oldest = page.turns.reduce((min, t) => Math.min(min, t.pos), parts.emptyBefore ?? Number.POSITIVE_INFINITY);
+  const { interactions, ...window } = fitShaped(shapePage(page, { ...(parts.filter ? { filter: parts.filter } : {}), fold: parts.fold === true }), {
+    epoch: parts.cursor.epoch,
+    // Every open interaction is in the snapshot, also of a turn that is cut away: its room is kept first.
+    maxBytes: parts.maxBytes - jsonBytes(parts.open),
+    older: page.has_more_before,
+    ...(parts.emptyBefore === undefined ? {} : { emptyBefore: parts.emptyBefore }),
+  });
   return {
     session: parts.session,
     cursor: parts.cursor,
-    turns: shaped.turns,
-    items: shaped.items,
-    interactions: snapshotInteractions(shaped.interactions, parts.open),
+    ...window,
+    interactions: snapshotInteractions(interactions, parts.open),
     inputs: [...parts.inputs],
-    has_more_before: page.has_more_before,
-    ...(page.has_more_before && Number.isFinite(oldest) ? { before: pageToken(parts.cursor.epoch, oldest) } : {}),
     ...(parts.status ? { status: parts.status } : {}),
-    ...(shaped.folds ? { folds: shaped.folds } : {}),
+  };
+}
+
+/**
+ * A shaped page cut to `maxBytes` of JSON, its folds included, with the token
+ * for what comes before it. `older`: the store has older turns, which start
+ * below `emptyBefore` when the page holds none.
+ */
+function fitShaped(shaped: ReturnType<typeof shapePage>, options: { readonly epoch: number; readonly maxBytes: number; readonly older: boolean; readonly emptyBefore?: number }): HistoryResult {
+  const folds = shaped.folds ? jsonBytes(shaped.folds) : 0;
+  const fitted = fitPage(shaped, Math.max(1, options.maxBytes - folds - 256));
+  const oldest = fitted.turns.reduce((min, t) => Math.min(min, t.pos), options.emptyBefore ?? Number.POSITIVE_INFINITY);
+  const more = fitted.cut || options.older;
+  const next = fitted.next ?? (more && Number.isFinite(oldest) ? { beforePos: oldest } : undefined);
+  const kept = new Set(fitted.turns.map((t) => t.id));
+  const keptFolds = shaped.folds?.filter((f) => kept.has(f.turn));
+  return {
+    turns: fitted.turns,
+    items: fitted.items,
+    interactions: fitted.interactions,
+    has_more_before: more,
+    ...(more && next ? { before: pageToken(options.epoch, next.beforePos, next.itemBefore) } : {}),
+    ...(keptFolds && keptFolds.length > 0 ? { folds: keptFolds } : {}),
   };
 }
 
@@ -301,21 +327,7 @@ export function historyFromPage(
     source = cut ? { ...page, items: page.items.filter((i) => i.turn !== cut.id || i.pos < itemBefore), interactions: page.interactions.filter((i) => i.turn !== cut.id) } : page;
   }
   const shaped = shapePage(source, { ...(options.filter ? { filter: options.filter } : {}), fold: options.fold === true });
-  const folds = shaped.folds ? jsonBytes(shaped.folds) : 0;
-  const fitted = fitPage(shaped, Math.max(1, options.maxBytes - folds - 256));
-  const oldest = fitted.turns.reduce((min, t) => Math.min(min, t.pos), Number.POSITIVE_INFINITY);
-  const more = fitted.cut || page.has_more_before;
-  const next = fitted.next ?? (more && Number.isFinite(oldest) ? { beforePos: oldest } : undefined);
-  const kept = new Set(fitted.turns.map((t) => t.id));
-  const keptFolds = shaped.folds?.filter((f) => kept.has(f.turn));
-  return {
-    turns: fitted.turns,
-    items: fitted.items,
-    interactions: fitted.interactions,
-    has_more_before: more,
-    ...(more && next ? { before: pageToken(options.epoch, next.beforePos, next.itemBefore) } : {}),
-    ...(keptFolds && keptFolds.length > 0 ? { folds: keptFolds } : {}),
-  };
+  return fitShaped(shaped, { epoch: options.epoch, maxBytes: options.maxBytes, older: page.has_more_before });
 }
 
 /** One turn in full from a projection page read at its position (`session/turn`); `undefined` when the page lacks it. */

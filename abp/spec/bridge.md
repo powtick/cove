@@ -366,7 +366,7 @@ What ABP gives is a classification: every method a client may call has exactly o
 | `strict_tested_only` | `false` | Refuse sessions of agent versions that are not tested, instead of bridging them read-only. |
 | `ping_interval_ms` | 25 000 | Idle time after which the bridge pings a client. |
 | `ping_timeout_ms` | 60 000 | Silence after which a client is closed. |
-| `tail_turns` | 20 | Turns in a snapshot by default. |
+| `tail_turns` | 20 | Most turns in a snapshot by default. |
 | `history_page_turns` | 20 | Turns per `session/history` page by default. |
 | `max_item_text` | 64 KiB | Longest text of one bounded field, in bytes; a longer one keeps its start and its end. |
 | `stale_after_ms` | 30 minutes | Evidence older than this marks the session state as possibly out of date. |
