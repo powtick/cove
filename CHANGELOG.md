@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-28
+
 ### Added
 
 - iPhone and iPad: add a plugin repository, install, set up, update, turn off and remove plugins. Adding a folder, trying a tool and the log stay on the desktop.
@@ -25,6 +27,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 ### Fixed
 
 - iPhone: the tab bar and the buttons at the top move with their page when you open a session or go back. The tab bar no longer appears late.
+- Windows: a message with an image is marked as delivered. Before, it stayed unconfirmed and held back the messages after it.
+- Windows: Cove's hooks for Codex run again. Every one of them used to fail.
 
 ## [0.1.18] - 2026-12-26
 
@@ -400,7 +404,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.18...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.19...HEAD
+[0.1.19]: https://github.com/powtick/cove/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/powtick/cove/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/powtick/cove/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/powtick/cove/compare/v0.1.15...v0.1.16
