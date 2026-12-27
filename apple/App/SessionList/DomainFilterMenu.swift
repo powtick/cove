@@ -2,8 +2,8 @@ import CoveKit
 import SwiftUI
 
 /// The domain filter (modules §1 “Domain filter”): the filtered domain's logo, or every domain's together. Its menu
-/// picks one domain or all of them, for every page at once. On a narrow window it is the tab bar's last place; on a
-/// wide one it stands beside More.
+/// picks one domain or all of them, for every page at once. On a narrow window it is at the top left of both tabs
+/// (`DomainFilterItem`); on a wide one it stands beside More.
 struct DomainFilterMenu: View {
     let coordinator: AppCoordinator
 
@@ -49,5 +49,20 @@ struct DomainFilterMenu: View {
         .accessibilityLabel("Domain")
         .accessibilityValue(only.map { Text(verbatim: $0.record.name) } ?? Text("All Domains"))
         .accessibilityIdentifier("domain-filter")
+    }
+}
+
+/// The filter at the top left of a tab's own page, with no glass behind the logo.
+struct DomainFilterItem: ToolbarContent {
+    let coordinator: AppCoordinator
+
+    var body: some ToolbarContent {
+        if coordinator.appStore.hasDomainFilter {
+            ToolbarItem(placement: .topBarLeading) {
+                DomainFilterMenu(coordinator: coordinator)
+                    .frame(width: CoveTheme.Size.domainGroup, height: CoveTheme.Size.domainGroup)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
     }
 }

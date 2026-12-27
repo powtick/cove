@@ -31,6 +31,7 @@ struct ManageView: View {
             }
         }
         .navigationTitle("Manage")
+        .toolbar { DomainFilterItem(coordinator: coordinator) }
     }
 
     private func row(

@@ -15,6 +15,11 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - Updating the hub no longer keeps it away while the database is changed: that happens before the restart, and the hub serves meanwhile. A backup is taken first only when stored data is changed or removed. This starts with the update after this version.
 - The hub no longer stores what terminals drew on the screen, which could take up half of its database without being shown anywhere, and frees the space after the update. Conversations, live terminals and their scrollback stay as they are.
 - A backup taken before an update is deleted after seven days, or after three more updates.
+- iPhone: the domain filter is at the top left of Sessions and Manage, and the tab bar is in the middle.
+
+### Fixed
+
+- iPhone: the tab bar and the buttons at the top move with their page when you open a session or go back. The tab bar no longer appears late.
 
 ## [0.1.18] - 2026-12-26
 

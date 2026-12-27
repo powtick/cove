@@ -51,7 +51,7 @@ Rules as global:
 **Domains** (every joined domain in one window, never mixed)
 
 - **One list**: the session list, automations, plugins, devices and search show every domain together, in join order, each under its name (components §1, §3), unless the domain filter is on. No ⌃⌘ shortcuts. With only one domain joined the list doesn't name it.
-- **Domain filter**: one choice for the whole app, one domain or all of them, with one entry per client; it isn't there with a single domain. On desktop it sits right above the gear in the icon rail, on iPhone at the end of the tab bar, on iPad at the top right of the session list. The button shows the chosen domain's round logo (`domain`), or for all domains the first four together (`domain-group`: two and three overlap, four stand two to a row), with no frame around them; a domain without a logo is the first character of its name on its own tint (foundations §Icons and marks). Its menu lists “All Domains” (on desktop with a separator under it), then each domain with its logo (`domain-item`) and name, in join order, a check on the current one.
+- **Domain filter**: one choice for the whole app, one domain or all of them, with one entry per client; it isn't there with a single domain. On desktop it sits right above the gear in the icon rail, on iPhone at the top left of “Sessions” and of “Manage”, on iPad at the top right of the session list. The button shows the chosen domain's round logo (`domain`), or for all domains the first four together (`domain-group`: two and three overlap, four stand two to a row), with no frame around them; a domain without a logo is the first character of its name on its own tint (foundations §Icons and marks). Its menu lists “All Domains” (on desktop with a separator under it), then each domain with its logo (`domain-item`) and name, in join order, a check on the current one.
   - It narrows lists only: sessions (Pinned, archive and search included), automations, plugins, devices. With one domain shown its caption goes, a fold on that caption is ignored, and rows don't write the domain. Dots, counts, notifications and the iPhone's connection banners still cover every domain (on desktop a domain's connection notice is part of its card on Devices and goes with it), and nothing on the page says that another domain needs you.
   - A search under the filter ends with one `text3` row per other domain that has hits: “3 more in Laboratory”.
   - Only the user changes it. Opening a notification's session or automation, a domain going out of reach or a session opened from another page leaves it alone, and going back shows the same list. Two exceptions, so that nothing is hidden by accident: leaving the filtered domain, and joining a new one, show every domain again.
@@ -66,18 +66,19 @@ Rules as global:
 **iPhone, iPad split screen** (the home screen is the session list)
 
 ```
- Sessions                 (⌕) (✎)    ← large title; search and New Session at the top right
+ (◐)                      (⌕) (✎)    ← the domain filter; search and New Session
+ Sessions                            ← large title
  工坊 ───────────────────────
  ▭ Mac mini ⌄
    ⌄ ▢ harbor · main
          ✳ Contract v0          •
- ( Sessions   Manage ! )        (◐)  ← the system tab bar, and the domain filter at its end
+       ( Sessions   Manage ! )       ← the system tab bar
 ```
 
-- **Tabs**: the system tab bar (`TabView`), “Sessions” and “Manage”. Every tab keeps its own pages and place, and what a page opens lies over it in the same tab (a run's session over its automation), so ‹ goes back to it; switching neither scrolls nor refolds the list. The bar doesn't shrink on scrolling. A session's page and the new session page, and whatever they open, have no tab bar, and the filter goes with it.
+- **Tabs**: the system tab bar (`TabView`), “Sessions” and “Manage”. Every tab keeps its own pages and place, and what a page opens lies over it in the same tab (a run's session over its automation), so ‹ goes back to it; switching neither scrolls nor refolds the list. The bar is in the middle and doesn't shrink on scrolling. A session's page and the new session page, and whatever they open, have no tab bar: they lie over the tabs, which are one page with their bars and buttons, and slide off and back under them as a whole, in step with the finger.
 - **The home screen** is the session list across the shown domains (components §1) under the system's large title “Sessions”. At the top right “Search” and “New Session”, system toolbar buttons. Search is the system's field: the list filters in place, × clears and restores.
 - **Manage** (large title): “Automations”, “Plugins” and “Devices” in the first group, “Settings” in the second, each pushing its page. The tab carries the system's red “!” when a domain has a device error, an automation's unseen failure or a plugin that stopped or was signed out, or when a hub requires a newer app version and this build can update; inside, the row concerned has a dot at its end (red, amber for the update), and the page itself says what is wrong.
-- **The domain filter** (above) is the round place the system keeps apart at the bar's end: the logo `domain` 44, all of them `domain-group` 44, the hit area as large as the system's own button (62), no glass behind it. It opens a system menu.
+- **The domain filter** (above) is at the top left of the two tabs' own pages, level with the buttons on the right: the logo `domain` 44, all of them `domain-group` 44, no glass behind it, its touch area the one the system's bar gives every button. It opens a system menu. A pushed page has ‹ there, and follows the filter without showing it.
 - **Pushed pages** (session page, automations, an automation's page, plugins and theirs, pages inside devices, settings and its next level): a round ‹ at the top-left (44 square, without the previous page's name), the title centered (headline), the top-right holding this page's actions (round buttons or pills); no large title. **Sheets** (a repository's or worktree's details) have a round × or a grabber.
 - **iPad with its sidebar** has no tab bar: at the top right of the list the filter stands beside a round “…” (More, 44) with “Devices”, “Automations”, “Plugins”, a separator, “Settings” (a red or amber dot on it as on “Manage”, the item concerned giving the reason as its subtitle); at the bottom float a round “Search” button on the left and the “New Session” capsule on the right (`toolbar` 48 high, 16 from the edges), search turning them into a field and “Cancel”.
 

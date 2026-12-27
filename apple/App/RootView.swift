@@ -22,8 +22,8 @@ enum AppRoute: Hashable {
         }
     }
 
-    /// A session and the new session page have the whole screen, without the tab bar.
-    var takesTabBar: Bool {
+    /// A session and the new session page have the whole screen: they lie over the tabs, bars and all.
+    var coversTabs: Bool {
         switch self {
         case .session, .newSession: true
         case .automation, .plugin, .join, .module, .about: false
@@ -38,9 +38,10 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var tab = HomeTab.sessions
-    /// The pages over the session list, and those over Manage: each tab goes back its own way.
+    /// The pages over the tabs, and those inside Manage, which keep the tab bar.
     @State private var path: [AppRoute] = []
     @State private var managePath: [AppRoute] = []
+    @SceneStorage("home.folds") private var folds = Data()
     @State private var splitRoute: AppRoute?
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     @State private var revealSession: ScopedSessionID?
@@ -51,15 +52,10 @@ struct RootView: View {
     @State private var splitDetailPath: [AppRoute] = []
     @State private var visibleDetails: Set<ScopedSessionID> = []
 
-    /// The pages of the tab on screen (compact). What a page opens lies over it, in the same tab.
-    private var stack: [AppRoute] {
-        get { tab == .manage ? managePath : path }
-        nonmutating set { if tab == .manage { managePath = newValue } else { path = newValue } }
-    }
-
     /// The page on screen; nil for a tab's own page.
     private var shownRoute: AppRoute? {
-        sizeClass == .regular ? splitRoute : stack.last
+        if sizeClass == .regular { return splitRoute }
+        return path.last ?? (tab == .manage ? managePath.last : nil)
     }
 
     private var selectedSessionID: ScopedSessionID? {
@@ -67,7 +63,7 @@ struct RootView: View {
             if case .session(let id) = splitRoute { return id }
             return nil
         }
-        for route in stack.reversed() {
+        for route in path.reversed() {
             if case .session(let id) = route { return id }
         }
         return nil
@@ -79,7 +75,7 @@ struct RootView: View {
             return []
         }
         return Set(
-            (path + managePath).compactMap { route in
+            path.compactMap { route in
                 if case .session(let id) = route { return id }
                 return nil
             }
@@ -217,36 +213,27 @@ struct RootView: View {
                     }
                 }
             } else {
-                HomeTabs(coordinator: coordinator, tab: $tab, showsBar: !stack.contains(where: \.takesTabBar)) {
-                    NavigationStack(path: $path) {
-                        sessionListScreen
-                            .navigationDestination(for: AppRoute.self) { route in
-                                routeDestinationView(route).toolbarVisibility(.hidden, for: .tabBar)
-                            }
+                CoverStack(path: $path) {
+                    HomeTabs(coordinator: coordinator, tab: $tab) {
+                        NavigationStack { sessionListScreen }
+                    } manage: {
+                        NavigationStack(path: $managePath) {
+                            ManageView(coordinator: coordinator)
+                                .navigationDestination(for: AppRoute.self) { routeDestinationView($0) }
+                        }
                     }
-                } manage: {
-                    NavigationStack(path: $managePath) {
-                        ManageView(coordinator: coordinator)
-                            .navigationDestination(for: AppRoute.self) { route in
-                                routeDestinationView(route)
-                                    .toolbarVisibility(takesTabBar(route) ? .hidden : .automatic, for: .tabBar)
-                            }
-                    }
+                } page: {
+                    routeDestinationView($0)
                 }
+                .ignoresSafeArea()
             }
         }
-    }
-
-    /// Whether the page, or one under it, takes Manage's tab bar away.
-    private func takesTabBar(_ route: AppRoute) -> Bool {
-        let under = managePath.firstIndex(of: route).map { managePath[..<$0] } ?? []
-        return route.takesTabBar || under.contains(where: \.takesTabBar)
     }
 
     private var sessionListScreen: some View {
         SessionListView(
             coordinator: coordinator, wide: sizeClass == .regular,
-            selectedSession: selectedSessionID, revealSession: $revealSession,
+            selectedSession: selectedSessionID, revealSession: $revealSession, foldData: $folds,
             onOpenSession: { id in
                 // The app now works in the session's domain; the list stays as it is.
                 Task { await coordinator.selectDomain(id.domainID) }
@@ -321,8 +308,8 @@ struct RootView: View {
                 if sizeClass == .regular {
                     splitRoute = .session(createdID)
                 } else {
-                    stack.removeLast()
-                    stack.append(.session(createdID))
+                    path.removeLast()
+                    path.append(.session(createdID))
                 }
             }
 
@@ -333,29 +320,26 @@ struct RootView: View {
                     coordinator: coordinator,
                     onJoinDomain: sizeClass == .regular ? nil : { openJoin(keepStack: true) }
                 )
-                .fadesUnderTabBar(sizeClass != .regular)
             case .settings:
                 SettingsView(coordinator: coordinator)
             case .tasks:
                 AutomationsView(coordinator: coordinator) { openRoute(.automation($0)) }
-                    .fadesUnderTabBar(sizeClass != .regular, ground: Color(uiColor: .systemGroupedBackground))
             case .plugins:
                 PluginsView(coordinator: coordinator)
-                    .fadesUnderTabBar(sizeClass != .regular, ground: Color(uiColor: .systemGroupedBackground))
             }
 
         case .about:
             AboutSettingsView(coordinator: coordinator)
         case .automation(let id):
-            automation(id, overTabBar: sizeClass != .regular && tab == .manage && !takesTabBar(route))
+            automation(id)
         case .plugin(let id):
-            PluginDetailView(coordinator: coordinator, id: id, overTabBar: sizeClass != .regular)
+            PluginDetailView(coordinator: coordinator, id: id)
         }
     }
 
-    private func automation(_ id: ScopedTaskID, overTabBar: Bool) -> some View {
+    private func automation(_ id: ScopedTaskID) -> some View {
         AutomationPage(
-            coordinator: coordinator, id: id, overTabBar: overTabBar,
+            coordinator: coordinator, id: id,
             onOpenSession: { session in openRoute(.session(session)) },
             onOpen: { copy in openRoute(.automation(copy)) })
     }
@@ -374,8 +358,7 @@ struct RootView: View {
         } else if keepStack {
             managePath.append(.join)
         } else {
-            tab = .manage
-            managePath = [.module(.devices), .join]
+            showManage([.module(.devices), .join])
         }
     }
 
@@ -427,8 +410,7 @@ struct RootView: View {
         if sizeClass == .regular {
             openRoute(route)
         } else if case .automation = route {
-            tab = .manage
-            managePath = [.module(.tasks), route]
+            showManage([.module(.tasks), route])
         } else {
             tab = .sessions
             path = [route]
@@ -441,14 +423,21 @@ struct RootView: View {
             splitRoute = .module(.settings)
             splitDetailPath = [.about]
         } else {
-            tab = .manage
-            managePath = [.module(.settings), .about]
+            showManage([.module(.settings), .about])
         }
     }
 
+    /// Manage with these pages open, and nothing over the tabs.
+    private func showManage(_ pages: [AppRoute]) {
+        tab = .manage
+        managePath = pages
+        path = []
+    }
+
+    /// What a page opens lies over it: over the tabs, or in Manage under the tab bar.
     private func openRoute(_ route: AppRoute) {
         guard sizeClass == .regular else {
-            stack.append(route)
+            if route.coversTabs || !path.isEmpty { path.append(route) } else { managePath.append(route) }
             return
         }
         if case .automation = route {
