@@ -46,6 +46,23 @@ describe("LocalBackupTarget", () => {
     expect(await target.size(second)).toBe("first attachment".length + "second".length + "new since".length);
   });
 
+  test("files that change under the same name are copied anew, without what is still being written", async () => {
+    const data = join(root, "data");
+    await mkdir(join(data, "memory"), { recursive: true });
+    await writeFile(join(data, "memory", "page.md"), "before");
+    await writeFile(join(data, "memory", ".draft"), "half");
+    const copy = async (name: string) => {
+      const backup = target.locate(name);
+      await target.create(backup);
+      expect(await target.copyTree(backup, data, "data/plugins/data", "changing")).toEqual(["memory/page.md"]);
+      return join(backup, "data", "plugins", "data", "memory", "page.md");
+    };
+    const first = await copy("changing-1");
+    await writeFile(join(data, "memory", "page.md"), "after");
+    const second = await copy("changing-2");
+    expect([await readFile(first, "utf8"), await readFile(second, "utf8")]).toEqual(["before", "after"]);
+  });
+
   test("a missing tree copies nothing; removing twice is fine", async () => {
     const backup = target.locate("b3");
     await target.create(backup);

@@ -8,6 +8,7 @@ import { isJsonObject, type JsonObject, type JsonValue } from "@agent-bridge/pro
 import { addressCliSession, sessionOfLetter } from "../ops/cli-session.js";
 import { OPS } from "../ops/index.js";
 import { type Clock, type Scheduler, systemClock, systemScheduler } from "../platform/clock.js";
+import { createBunCommandRunner } from "../platform/process.js";
 import type { UnixSocketTransport } from "../platform/socket.js";
 import { SECOND_MS } from "../shared/constants.js";
 import { cliSocketPath } from "../shared/node-socket.js";
@@ -41,6 +42,8 @@ export interface ThinCliEnv {
   readonly nodeDir: string;
   readonly sessionId?: string;
   readonly isTTY: boolean;
+  /** What git runs with. */
+  readonly inheritedEnv?: Readonly<Record<string, string>>;
 }
 
 export interface ThinCliDeps {
@@ -169,7 +172,7 @@ export async function runThinCli(argv: readonly string[], env: ThinCliEnv, deps:
   const now = () => clock.now();
 
   if (action.kind === "events") return streamEvents(action.sessions, { call, writeOut, scheduler, signal: deps.signal, fail });
-  return runAction(action, { call, mode, writeOut, scheduler, now, fail });
+  return runAction(action, { call, mode, writeOut, scheduler, now, fail, env: env.inheritedEnv ?? {} });
 }
 
 interface RunContext {
@@ -179,6 +182,7 @@ interface RunContext {
   readonly scheduler: Scheduler;
   readonly now: () => number;
   readonly fail: (error: Parameters<typeof formatCliError>[0]) => number;
+  readonly env: Readonly<Record<string, string>>;
 }
 
 /** Fails the command when the wait could not report a settled turn; `undefined` when it did. */
@@ -203,7 +207,7 @@ async function runAction(action: Exclude<CliAction, { kind: "events" }>, context
     case "plugin_new":
       return finishPlugin("plugin/new", await newPlugin(action), context);
     case "plugin_install":
-      return finishPlugin("plugin/install", await installPlugin(action, context.call), context);
+      return finishPlugin("plugin/install", await installPlugin(action, context.call, { runner: createBunCommandRunner(), env: context.env }), context);
     case "pause_all":
       return runPauseAll(action.paused, context);
     case "help":

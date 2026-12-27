@@ -37,7 +37,30 @@ export async function workspacePath(db: SqlRunner, device: string, id: string): 
   return row === undefined ? undefined : text(row, "path");
 }
 
-/** A hub launch records its project before the summary arrives. Adopted sessions arrive with their summary. */
+/**
+ * Whether a session `s` with its summary `su` runs in the workspace `w` of its device. A hub launch records its
+ * project before the summary arrives. Adopted sessions arrive with their summary.
+ */
+const RUNS_IN = `(s.workspace_id = w.id
+          or su.summary::jsonb #>> '{workspace,id}' = w.id
+          or su.summary::jsonb #>> '{ext,${COVE_EXT},checkout,workspace}' = w.id
+          or (s.workspace_id is null and w.data -> 'worktrees' @> jsonb_build_array(jsonb_build_object('id', s.worktree_id))))`;
+
+/** The repository or directory a session runs in, as its device last reported it. */
+export async function sessionWorkspace(db: SqlRunner, session: string): Promise<CoveWorkspace | undefined> {
+  const { rows } = await db.query(
+    `select w.data, w.position
+       from sessions s
+       join device_workspaces w on w.device_id = s.node_device_id
+       left join abp_summaries su on s.workspace_id is null and su.session = s.id
+      where s.id = $1 and ${RUNS_IN}
+      order by w.position limit 1`,
+    [session],
+  );
+  const row = first(rows);
+  return row === undefined ? undefined : workspace(row);
+}
+
 export async function workspaceSessions(db: SqlRunner, device: string, id: string): Promise<number> {
   const { rows } = await db.query(
     `select count(*)::int as sessions
@@ -45,10 +68,7 @@ export async function workspaceSessions(db: SqlRunner, device: string, id: strin
        join device_workspaces w on w.device_id = s.node_device_id and w.id = $2
        left join abp_summaries su on s.workspace_id is null and su.session = s.id
       where s.node_device_id = $1 and s.archived_at is null and s.purpose is null
-        and (s.workspace_id = w.id
-          or su.summary::jsonb #>> '{workspace,id}' = w.id
-          or su.summary::jsonb #>> '{ext,${COVE_EXT},checkout,workspace}' = w.id
-          or (s.workspace_id is null and w.data -> 'worktrees' @> jsonb_build_array(jsonb_build_object('id', s.worktree_id))))`,
+        and ${RUNS_IN}`,
     [device, id],
   );
   return int(rows[0] ?? {}, "sessions");

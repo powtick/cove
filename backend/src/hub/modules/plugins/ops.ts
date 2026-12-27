@@ -1,7 +1,7 @@
 // The `plugin/*` operations (docs/architecture/plugins.md §5).
 import type * as z from "zod";
 
-import { type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema, type PluginManifest, type PluginSettings } from "../../../ops/index.js";
+import { type CoveActor, type OpParams, type OpResult, type PluginEvent, PluginEventInputSchema, type PluginManifest, type PluginSettings } from "../../../ops/index.js";
 import type { PLUGIN_OPS } from "../../../ops/plugin.js";
 import { PluginSettingsSchema } from "../../../ops/types/plugin-settings.js";
 import { SQL_STATE, sqlStateOf } from "../../../platform/db.js";
@@ -12,7 +12,7 @@ import { type Handled, type HandlerDeps, jsonObject } from "../../handlers/conte
 import { type Outcome, ok, refuse } from "../../outcome.js";
 import { openPackage, pick, type Unpacked } from "./libraries.js";
 import type { PluginModule } from "./module.js";
-import { argumentProblem, toolResult } from "./tools.js";
+import { argumentProblem, toolCaller, toolResult } from "./tools.js";
 import { pluginState } from "./view.js";
 
 export type PluginOpDeps = Pick<HandlerDeps, "db" | "clock" | "newId" | "cursor" | "hub"> & { readonly module: PluginModule };
@@ -54,7 +54,8 @@ export async function pluginList(deps: PluginOpDeps, p: OpParams<"plugin/list">)
 export function pluginGet(deps: PluginOpDeps, p: OpParams<"plugin/get">): Reply<"plugin/get"> {
   return onPlugin(deps, p.plugin, async (row) => {
     const [plugin] = await deps.module.plugins.viewsOf([row]);
-    return plugin === undefined ? refuse("not_found") : ok({ result: { plugin, manifest: row.manifest, settings: row.settings } });
+    if (plugin === undefined) return refuse("not_found");
+    return ok({ result: { plugin, manifest: row.manifest, settings: row.settings, has_data: await deps.module.files.hasData(row.key) } });
   });
 }
 
@@ -194,7 +195,7 @@ export function pluginSignOut(deps: PluginOpDeps, p: OpParams<"plugin/sign_out">
 
 export function pluginRemove(deps: PluginOpDeps, p: OpParams<"plugin/remove">): Reply<"plugin/remove"> {
   return onPlugin(deps, p.plugin, async (row) => {
-    await deps.module.plugins.remove(row);
+    await deps.module.plugins.remove(row, p.delete_data === true);
     return ok({ result: {}, effects: { plugins: [row.id] } });
   });
 }
@@ -254,7 +255,7 @@ export async function pluginTools(deps: PluginOpDeps): Reply<"plugin/tools"> {
   return ok({ result: await deps.module.plugins.tools() });
 }
 
-export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>): Reply<"plugin/call_tool"> {
+export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OPS)["plugin/call_tool"]["params"]>, actor: CoveActor): Reply<"plugin/call_tool"> {
   return onPlugin(deps, p.plugin, async (row) => {
     const tool = row.manifest.tools.find((one) => one.name === p.tool);
     if (tool === undefined) return refuse("not_found");
@@ -262,7 +263,8 @@ export function pluginCallTool(deps: PluginOpDeps, p: z.output<(typeof PLUGIN_OP
     if (stopped !== undefined) return stopped;
     const problem = argumentProblem(tool, p.arguments);
     if (problem !== undefined) return refuse("invalid_arguments", { reason: problem });
-    const result = toolResult(await deps.module.plugins.call(row.id, "tools/call", { name: tool.name, arguments: p.arguments }, PLUGIN_TOOL_TIMEOUT_MS));
+    const params = { name: tool.name, arguments: p.arguments, caller: await toolCaller(deps.db, actor) };
+    const result = toolResult(await deps.module.plugins.call(row.id, "tools/call", params, PLUGIN_TOOL_TIMEOUT_MS));
     return result.ok ? ok({ result: result.value }) : result;
   });
 }

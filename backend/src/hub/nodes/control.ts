@@ -33,7 +33,7 @@ import type { LoginHintPayload } from "../handlers/agent-setup.js";
 import { type Effects, type HubIdentity, jsonObject } from "../handlers/context.js";
 import type { UpdateHandlerDeps } from "../handlers/updates.js";
 import { onNodeConnectedUpdates, onNodeUpdateStatus } from "../handlers/updates.js";
-import { launchParams } from "../sessions/launch-params.js";
+import { type LaunchParamsDeps, launchParams } from "../sessions/launch-params.js";
 import type { InFlightLaunches } from "../sessions/launches.js";
 import type { NodeIdentity } from "./authenticate.js";
 import { cliPrincipal } from "./cli.js";
@@ -57,7 +57,7 @@ export interface ControlDeps {
   readonly launches: InFlightLaunches;
   readonly secretBox: SecretBox;
   /** Whether sessions get the plugins' tools: some plugin has one. */
-  readonly offersTools?: () => Promise<boolean>;
+  readonly pluginParams?: LaunchParamsDeps["pluginParams"];
   /** Runs an operation through the same gateway as client requests. */
   readonly callCli: (principal: Principal, op: string, params: JsonValue, isOpen: () => boolean, requestId: string) => Promise<CliCalled>;
   /** Pushes and closes what an operation changed. */

@@ -104,6 +104,7 @@ async function main(): Promise<number> {
     nodeDir: env.nodeDir,
     ...(env.sessionId === undefined ? {} : { sessionId: env.sessionId }),
     isTTY: Boolean(process.stdout.isTTY),
+    inheritedEnv: env.inheritedEnv,
   });
 }
 

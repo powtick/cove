@@ -13,7 +13,7 @@ export interface DataDirLayout {
   readonly config: string;
   /** Other non-secret files, by their name in the backup (the hub id, the certificate). */
   readonly plain: Readonly<Record<string, string>>;
-  /** Trees copied with hard links (attachments). */
+  /** Attachments and what plugins consist of and keep. */
   readonly trees: readonly BackupTree[];
   /** Files for the key bundle, by their name in it (certificate key, APNs key, database password, `master.key`). */
   readonly secrets: Readonly<Record<string, string>>;

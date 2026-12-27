@@ -13,6 +13,10 @@
     "settings": {
       "description": "By field key: a string (`text`, `select`), a boolean (`switch`) or a list of strings (`list`).",
       "$ref": "JsonObject.json"
+    },
+    "has_data": {
+      "description": "It has something in its data folder.",
+      "type": "boolean"
     }
   },
   "required": [

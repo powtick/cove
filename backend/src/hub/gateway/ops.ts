@@ -294,6 +294,6 @@ export const OP_HANDLERS: ReadonlyMap<OpName, OpRun> = new Map([
   entry("plugin/events", OPS["plugin/events"].params, (c, p) => onPlugins(c, (deps) => pluginEvents(deps, p))),
   entry("plugin/send_test", OPS["plugin/send_test"].params, (c, p) => onPlugins(c, (deps) => pluginSendTest(deps, p))),
   entry("plugin/tools", OPS["plugin/tools"].params, (c) => onPlugins(c, pluginTools)),
-  entry("plugin/call_tool", OPS["plugin/call_tool"].params, (c, p) => onPlugins(c, (deps) => pluginCallTool(deps, p))),
+  entry("plugin/call_tool", OPS["plugin/call_tool"].params, (c, p) => onPlugins(c, (deps) => pluginCallTool(deps, p, c.actor))),
   entry("plugin/logs", OPS["plugin/logs"].params, (c, p) => onPlugins(c, (deps) => pluginLogs(deps, p))),
 ]);

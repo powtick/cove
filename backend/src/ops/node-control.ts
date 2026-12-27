@@ -8,6 +8,7 @@ import { NetworkHostsSchema } from "../shared/schemas/network.js";
 import { NodeErrorSchema, NodeFactsSchema } from "../shared/schemas/node.js";
 import { ReportedWorkspaceSchema } from "./types/checkout.js";
 import { Id } from "./types/common.js";
+import { PluginSkillSchema } from "./types/plugin-manifest.js";
 
 const Version = NodeFactsSchema.shape.node_version;
 
@@ -31,6 +32,7 @@ export const NODE_REQUESTS = {
       model_catalog: z.object({ models: z.array(z.record(z.string(), JsonValueSchema)) }).optional(),
       args: z.array(z.string()).optional(),
       tools: z.literal(true).optional().describe("The domain has plugin tools: the agent starts with `cove mcp`."),
+      skills: z.array(PluginSkillSchema).optional().describe("The skills of the domain's plugins: the agent gets these and loses those of other plugins."),
     }),
   },
   cli_call: {

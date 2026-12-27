@@ -16,12 +16,13 @@ export interface LaunchParamsDeps {
   readonly db: SqlDatabase;
   readonly launches: InFlightLaunches;
   readonly secretBox: SecretBox;
-  readonly offersTools?: (() => Promise<boolean>) | undefined;
+  /** What the domain's plugins give every session. */
+  readonly pluginParams?: (() => Promise<Pick<LaunchParams, "tools" | "skills">>) | undefined;
 }
 
 export async function launchParams(deps: LaunchParamsDeps, device: string, req: LaunchParamsRequest): Promise<Outcome<LaunchParams>> {
   const params = await paramsOf(deps, device, req);
-  return params.ok && (await deps.offersTools?.()) ? ok({ ...params.value, tools: true }) : params;
+  return params.ok ? ok({ ...params.value, ...(await deps.pluginParams?.()) }) : params;
 }
 
 async function paramsOf(deps: LaunchParamsDeps, device: string, req: LaunchParamsRequest): Promise<Outcome<LaunchParams>> {

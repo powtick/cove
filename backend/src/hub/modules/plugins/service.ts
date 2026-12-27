@@ -3,7 +3,7 @@
 import type { JsonObject, JsonValue } from "@agent-bridge/protocol";
 import * as z from "zod";
 
-import { type Plugin, type PluginAccount, type PluginEvent, PluginEventInputSchema, type PluginOption, PluginOptionSchema, type PluginToolEntry } from "../../../ops/index.js";
+import { type Plugin, type PluginAccount, type PluginEvent, PluginEventInputSchema, type PluginOption, PluginOptionSchema, type PluginSkill, type PluginToolEntry } from "../../../ops/index.js";
 import type { SpawnChild } from "../../../platform/child.js";
 import type { Scheduler } from "../../../platform/clock.js";
 import { type SecretBox, sha256Hex } from "../../../platform/crypto.js";
@@ -35,6 +35,7 @@ import type { PluginFiles } from "./files.js";
 import type { Unpacked } from "./libraries.js";
 import { PluginLog } from "./log.js";
 import { Logins } from "./login.js";
+import { skillUse } from "./package.js";
 import { RPC_ERROR, type RpcAnswer, type RpcReply } from "./rpc.js";
 import { PluginRunner, type RunSpec, type Started } from "./runner.js";
 import { toolEntries } from "./tools.js";
@@ -133,7 +134,8 @@ export class Plugins {
    * just starting again keeps its tools: a call says why it cannot answer, and the agent's list stays as it is.
    */
   async tools(): Promise<{ readonly revision: string; readonly tools: PluginToolEntry[] }> {
-    const tools = (await pluginsToRun(this.#deps.db)).filter(canWork).flatMap(toolEntries);
+    const rows = (await pluginsToRun(this.#deps.db)).filter(canWork);
+    const tools = (await Promise.all(rows.map(async (row) => toolEntries(row, skillUse(await this.#skill(row)))))).flat();
     return { revision: sha256Hex(JSON.stringify(tools)), tools };
   }
 
@@ -158,9 +160,23 @@ export class Plugins {
     return ok({ result: { events } });
   }
 
-  /** Whether sessions get the tool server at all: some enabled plugin has a tool, if only once it is signed in to. */
-  async hasTools(): Promise<boolean> {
-    return (await pluginsToRun(this.#deps.db)).some((row) => row.manifest.tools.length > 0);
+  /**
+   * What a session starts with: the tool server when some enabled plugin has a tool, if only once it is signed in to,
+   * and the skills of those that can work now.
+   */
+  async launchParams(): Promise<{ readonly tools?: true; readonly skills: PluginSkill[] }> {
+    const rows = await pluginsToRun(this.#deps.db);
+    const skills = await Promise.all(
+      rows.filter(canWork).map(async (row) => {
+        const text = await this.#skill(row);
+        return text === undefined ? [] : [{ plugin: row.key, text }];
+      }),
+    );
+    return { ...(rows.some((row) => row.manifest.tools.length > 0) && { tools: true }), skills: skills.flat() };
+  }
+
+  async #skill({ folder, manifest }: PluginRow): Promise<string | undefined> {
+    return manifest.skill === undefined ? undefined : this.#deps.files.skill(folder, manifest.skill);
   }
 
   // ------------------------------------------------------------------ changing them
@@ -177,7 +193,7 @@ export class Plugins {
       await db.transaction((tx) => insertPlugin(tx, row, clock.now()));
       const started = await (await this.#order(row.id)).started;
       if (started.ok) return ok(row.id);
-      await this.#delete(row.id, folder.value);
+      await this.#delete(row, false);
       this.#changed(row.id);
       return refuse("plugin_failed", { reason: started.reason });
     });
@@ -224,17 +240,18 @@ export class Plugins {
     await this.#inTurn(id, () => this.#rerun(id));
   }
 
-  async remove(row: PluginRow): Promise<void> {
-    await this.#inTurn(row.id, () => this.#delete(row.id, row.folder));
+  async remove(row: PluginRow, withData: boolean): Promise<void> {
+    await this.#inTurn(row.id, () => this.#delete(row, withData));
   }
 
-  async #delete(id: string, folder: string): Promise<void> {
+  async #delete({ id, key, folder }: Pick<PluginRow, "id" | "key" | "folder">, withData: boolean): Promise<void> {
     const entry = this.#entries.get(id);
     this.logins.drop(id);
     await entry?.runner.stop();
     this.#entries.delete(id);
     await this.#deps.db.transaction((tx) => deletePlugin(tx, id));
     await this.#deps.files.remove(folder);
+    await this.#deps.files.closeData(key, withData);
   }
 
   async #change(id: string, change: PluginChange): Promise<PrivatePluginRow | undefined>;
@@ -269,6 +286,7 @@ export class Plugins {
   async #order(id: string): Promise<{ readonly started: Promise<Started> }> {
     const row = await this.#deps.db.transaction((tx) => lockPlugin(tx, id));
     if (row === undefined) return { started: Promise.resolve({ ok: false, reason: "the plugin was removed" }) };
+    if (row.enabled) await this.#deps.files.openData(row.key);
     return { started: row.enabled ? this.#run(row) : this.#halt(id) };
   }
 
@@ -301,7 +319,7 @@ export class Plugins {
   #spec(row: PrivatePluginRow, secrets: Secrets): RunSpec {
     return {
       child: this.#deps.files.child(row.folder, row.manifest),
-      initialize: { protocol: PLUGIN_PROTOCOL_VERSION, key: row.key, account: row.account, secrets, settings: row.settings },
+      initialize: { protocol: PLUGIN_PROTOCOL_VERSION, key: row.key, account: row.account, secrets, settings: row.settings, data_dir: this.#deps.files.dataOf(row.key) },
       ...(canWork(row) && row.manifest.events.length > 0 && { events: { cursor: row.cursor } }),
     };
   }

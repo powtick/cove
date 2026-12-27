@@ -39,10 +39,15 @@ function describe(tool: PluginToolEntry): JsonObject {
   };
 }
 
+/**
+ * What an agent reads about the server before anything else. When to use a plugin comes first and on the first line:
+ * Codex shows no more than that, and names skills without what they say once there are many of them.
+ */
 function instructions(tools: Tools): string {
-  const plugins = new Map(tools.entries.map((tool) => [tool.plugin_key, tool.account === undefined ? tool.plugin_name : `${tool.plugin_name}, account ${tool.account}`]));
-  const lines = [...plugins].map(([key, about]) => `- ${key}__*: ${about}`);
-  return ["Tools of the services connected to this Cove domain. The part before the two underscores names the service.", ...lines].join("\n");
+  const plugins = new Map(tools.entries.map((tool) => [tool.plugin_key, tool]));
+  const uses = [...plugins].flatMap(([key, { plugin_use: use }]) => (use === undefined ? [] : [`${key}__*: ${use}`]));
+  const lines = [...plugins].map(([key, tool]) => `- ${key}__*: ${tool.account === undefined ? tool.plugin_name : `${tool.plugin_name}, account ${tool.account}`}`);
+  return [[...uses, "Tools of the services connected to this Cove domain. The part before the two underscores names the service."].join(" "), ...lines].join("\n");
 }
 
 /** What the agent reads when a call did not get to an answer, with what to do about it. */

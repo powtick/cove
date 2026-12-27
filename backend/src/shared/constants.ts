@@ -327,7 +327,10 @@ export const PLUGIN_TOOL_NAME_MAX_CHARS = 30;
 export const PLUGIN_TEXT_MAX_CHARS = 200;
 /** The most settings, event types or tools one manifest lists. */
 export const PLUGIN_FIELDS_MAX = 100;
+/** Cloning a repository the hub cannot read, on the device of whoever installs from it. */
+export const PLUGIN_CLONE_TIMEOUT_MS = 2 * MINUTE_MS;
 export const PLUGIN_ICON_MAX_BYTES = 64 * 1024;
+export const PLUGIN_SKILL_MAX_BYTES = 32 * 1024;
 export const PLUGIN_EVENT_TITLE_MAX_CHARS = 200;
 export const PLUGIN_EVENT_SUMMARY_MAX_CHARS = 500;
 export const PLUGIN_EVENT_BODY_MAX_CHARS = 64 * 1024;

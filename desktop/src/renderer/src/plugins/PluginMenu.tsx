@@ -22,18 +22,23 @@ export function applyRemedy(domain: string, plugin: Plugin, remedy: Remedy): voi
   else usePluginPages.getState().ask({ kind: remedy, domain, id: plugin.id });
 }
 
-/** Removing takes everything of it along: asked once (states.md §6). */
+/** Asked once (states.md §6). What the plugin saved for itself stays, unless the person has it go too. */
 function askRemove(t: Translate, domain: string, plugin: Plugin): void {
-  useConfirm.getState().open({
-    title: t("plugins.removeAsk", { name: plugin.name }),
-    body: t("plugins.removeBody"),
-    action: t("plugins.remove"),
-    run: () =>
-      start(plugin, async () => {
-        await ask(domain, "plugin/remove", { plugin: plugin.id });
-        const { page, show } = usePluginPages.getState();
-        if (page?.kind === "plugin" && page.id === plugin.id) show(null);
-      }),
+  const remove = (withData: boolean) =>
+    start(plugin, async () => {
+      await ask(domain, "plugin/remove", { plugin: plugin.id, ...(withData && { delete_data: true }) });
+      const { page, show } = usePluginPages.getState();
+      if (page?.kind === "plugin" && page.id === plugin.id) show(null);
+    });
+  start(plugin, async () => {
+    const { has_data: hasData } = await ask(domain, "plugin/get", { plugin: plugin.id });
+    useConfirm.getState().open({
+      title: t("plugins.removeAsk", { name: plugin.name }),
+      body: t(hasData ? "plugins.removeKeepsData" : "plugins.removeBody"),
+      action: t("plugins.remove"),
+      run: () => remove(false),
+      ...(hasData && { otherLabel: t("plugins.removeWithData"), runOther: () => remove(true) }),
+    });
   });
 }
 

@@ -17,6 +17,7 @@ The schema is `PluginManifestSchema` in `ops/types/plugin-manifest.ts`.
 | `version` | Three numbers. A higher one in the library is an update |
 | `cove` | The oldest hub it runs on |
 | `server` | The command, run in the plugin's folder. `bun` means the one inside Cove, so TypeScript needs nothing installed. The Docker image has no Python or Node.js: anything else has to be a program for the hub's platform |
+| `skill` | A `SKILL.md` in the folder, at most 32 KB: when and how agents use the tools. Its header needs a `description` on one line, which every session reads, in Codex only its first 200 characters or so; Cove sets the `name` |
 | `hosts` | The addresses it uses, shown before installing. Not enforced |
 | `login` | Whether it needs an account |
 | `config[]` | `key`, `label`, `type` (`text`, `list`, `switch`, `select`), `required`, fixed `options` |
@@ -40,12 +41,12 @@ JSON-RPC 2.0 over standard input and output, one message per line, at most 2 MB.
 
 | From | Method | |
 |---|---|---|
-| hub | `initialize` | `{ protocol: 1, key, account, secrets, settings }`; answered within 30 seconds |
+| hub | `initialize` | `{ protocol: 1, key, account, secrets, settings, data_dir }`; answered within 30 seconds |
 | hub | `events/start` | `{ cursor }`: go on after it; `null` the first time, from now on, without history. Sent only when the plugin is signed in and its required settings are there |
 | hub | `events/recent` | Optional: the latest few events, read only, shown once after signing in |
 | hub | `login/start`, `login/next { values? }` | The next step, or `done` ([§3](#3-signing-in)); `login/cancel` is a notification |
 | hub | `config/options { key }` | Optional: the choices of a setting, `{ options: { value, label }[] }`. Without it the person types |
-| hub | `tools/call { name, arguments }` | An MCP tool result; 60 seconds |
+| hub | `tools/call { name, arguments, caller }` | An MCP tool result; 60 seconds. `caller` is `{ session?, device?, repo?: { id, name } }`: `device` is a name, `repo.id` the remote address without scheme (`github.com/owner/repo`) or, without a remote, an id of this device's |
 | hub | `ping` | Every 30 seconds; two unanswered in a row restart the plugin |
 | plugin | `event` | One event. **Answered once it is stored**; the plugin sends the next one after that |
 | plugin | `secrets/update { secrets }` | A refreshed token |
@@ -53,6 +54,14 @@ JSON-RPC 2.0 over standard input and output, one message per line, at most 2 MB.
 | plugin | `problem { message }` (notification) | The service cannot be reached; `null` when it works again |
 
 Nothing is lost and nothing comes twice because of two rules: the event and its cursor are stored in one transaction, and `(plugin, event id)` is unique. A repeated event is answered like a new one.
+
+### The data folder
+
+`data_dir` is an absolute path, the same for every version of the plugin. The plugin's own folder is replaced with each update, so nothing is kept there.
+
+- A backup copies the folder while the plugin runs. Write a file under another name and rename it, and keep no open database file without a copy that is whole.
+- Names that start with a dot are left out of backups.
+- Hubs before this field name none.
 
 ## 3. Signing in
 

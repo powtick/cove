@@ -82,6 +82,7 @@ The composer in principle has no placeholder (foundations §Copy). Only in the f
 - **iPhone**: the centered system dialog `.alert`, not `.confirmationDialog` (on iOS 26 it becomes a bubble pointing at the trigger, and popped from a list row or menu it lands on the capsule at the bottom of the screen without showing whose it is). The title asks what will happen as in the desktop's first row, the body is the consequence sentence, with a red destructive button and “Cancel”.
 - **Update All**: on both ends the confirmation title asks “Update all to 0.1.1?”, the body states the scope “The hub and 2 nodes will update to 0.1.1”. When only the hub needs updating write “The hub will update to 0.1.1”. The action is “Update”, a normal button.
 - **Remove Project**: “Remove project “harbor”?” “The folder stays on disk. You can import it again.”, a red “Remove”, same on both ends.
+- **Remove Plugin**: one that saved something keeps it: the body adds “The data it saved stays.”, and “Remove with Data” (red) is a second way out, at the lower left on desktop, below “Remove” on iPhone.
 - **Leaving without saving** (file panel): the dialog has “Save”, “Don't Save” (red), “Cancel”. When offline, already conflicted, content over the limit, or the path read-only, only “Don't Save” and “Cancel” remain.
 - The permission card's “write to config” scopes are still confirmed in place inside the card (components §9), not in this dialog.
 
