@@ -10,6 +10,8 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-28
+
 ### Fixed
 
 - Opening a session whose latest turns are very long no longer cuts the connection, again and again. The newest part opens first and older turns load as you scroll up. This needs the hub of this version.
@@ -408,7 +410,8 @@ This first public release has no Mac app. [Build it from source](README.md#build
   password are encrypted with a recovery key; the database dump and attachments are not. Restoring is not
   available yet.
 
-[Unreleased]: https://github.com/powtick/cove/compare/v0.1.19...HEAD
+[Unreleased]: https://github.com/powtick/cove/compare/v0.1.20...HEAD
+[0.1.20]: https://github.com/powtick/cove/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/powtick/cove/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/powtick/cove/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/powtick/cove/compare/v0.1.16...v0.1.17
