@@ -16,6 +16,7 @@ See [docs/releasing.md](docs/releasing.md#version-numbers) for versioning and re
 - The hub no longer stores what terminals drew on the screen, which could take up half of its database without being shown anywhere, and frees the space after the update. Conversations, live terminals and their scrollback stay as they are.
 - A backup taken before an update is deleted after seven days, or after three more updates.
 - iPhone: the domain filter is at the top left of Sessions and Manage, and the tab bar is in the middle.
+- iPhone and iPad: Automations no longer shows examples while there are none.
 
 ### Fixed
 

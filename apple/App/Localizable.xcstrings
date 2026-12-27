@@ -7677,66 +7677,6 @@
         }
       }
     },
-    "Daily %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每天 %@"
-          }
-        }
-      }
-    },
-    "Weekdays %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "工作日 %@"
-          }
-        }
-      }
-    },
-    "Every %lldm": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每 %lld 分钟"
-          }
-        }
-      }
-    },
-    "Every %lldh": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每 %lld 小时"
-          }
-        }
-      }
-    },
-    "Hourly": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每小时"
-          }
-        }
-      }
-    },
-    "Every min": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每分钟"
-          }
-        }
-      }
-    },
     "Cron": {
       "localizations": {
         "zh-Hans": {
@@ -8497,22 +8437,12 @@
         }
       }
     },
-    "Start from Scratch": {
+    "No automations yet": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从空白新建"
-          }
-        }
-      }
-    },
-    "Examples": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "示例"
+            "value": "还没有自动化"
           }
         }
       }
@@ -8553,126 +8483,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "固定间隔"
-          }
-        }
-      }
-    },
-    "Morning brief": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "早间整理"
-          }
-        }
-      }
-    },
-    "Look at yesterday’s merged changes and the unfinished branches, and list the three things to do first today.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "看昨天合并的改动和没做完的分支，列出今天先做的三件事。"
-          }
-        }
-      }
-    },
-    "Dependency check": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "依赖巡检"
-          }
-        }
-      }
-    },
-    "Bump dependencies to their latest minor versions and commit if the tests pass. List major versions and ask me.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把依赖升到最新小版本，测试通过就提交，大版本列出来问我。"
-          }
-        }
-      }
-    },
-    "Nightly tests": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "夜间测试"
-          }
-        }
-      }
-    },
-    "Run all the tests. Find out why any of them fail, fix what you can and write up the rest.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "跑全部测试。失败的查明原因，能修就修，不能修写清楚。"
-          }
-        }
-      }
-    },
-    "Changelog draft": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "变更日志草稿"
-          }
-        }
-      }
-    },
-    "Turn the pull requests merged this week into a changelog for users, breaking changes first.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把这周合并的 PR 写成变更日志，写给用户看，有破坏性改动的放最前面。"
-          }
-        }
-      }
-    },
-    "Docs link check": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文档链接检查"
-          }
-        }
-      }
-    },
-    "Check the links and code samples in the docs. Fix the broken ones and list what you can’t fix.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "检查文档里的链接和示例代码，坏的修好，修不了的列出来。"
-          }
-        }
-      }
-    },
-    "Clean up worktrees": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "清理 worktree"
-          }
-        }
-      }
-    },
-    "Find merged worktrees nobody touched for a week, and delete them once I agree.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "找出一周没动、已经合并的 worktree，我同意了再删。"
           }
         }
       }

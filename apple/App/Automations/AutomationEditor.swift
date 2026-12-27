@@ -1,7 +1,7 @@
 import CoveKit
 import SwiftUI
 
-/// The dialog every way in opens (`design/modules.md` §2): New, an example, a part of an automation's page.
+/// The dialog every way in opens (`design/modules.md` §2): New, a part of an automation's page.
 struct AutomationEditor: View {
     @Bindable var model: AutomationEditorModel
 

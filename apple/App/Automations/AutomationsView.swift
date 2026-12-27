@@ -1,8 +1,7 @@
 import CoveKit
 import SwiftUI
 
-/// Automations (`design/modules.md` §2): each domain's under its name, one row each. While there is nothing yet,
-/// examples to begin from.
+/// Automations (`design/modules.md` §2): each domain's under its name, one row each.
 struct AutomationsView: View {
     @Bindable var coordinator: AppCoordinator
     let onOpen: (ScopedTaskID) -> Void
@@ -15,20 +14,14 @@ struct AutomationsView: View {
         let domains = coordinator.appStore.shownDomains.filter { $0.hasModule(.automations) }
         // With one domain on the page, what is done to a whole domain stands with the page's name.
         let only = domains.count == 1 ? domains.first : nil
+        let none = domains.allSatisfy(\.automations.isEmpty)
         List {
-            // The filter can leave only a domain whose hub has them off: nothing there.
-            if !domains.isEmpty, domains.allSatisfy(\.automations.isEmpty) {
-                let start = domains.first { $0.id == coordinator.appStore.selectedDomainID } ?? domains.first
-                AutomationExamples(disabled: start?.isReachable != true) { example in
-                    if let start { write(in: start, example) }
-                }
-            } else {
-                ForEach(domains, id: \.id) { domain in
-                    Section {
-                        rows(domain)
-                    } header: {
-                        if only == nil { header(domain) }
-                    }
+            ForEach(domains, id: \.id) { domain in
+                Section {
+                    rows(domain)
+                    if none { Text("No automations yet").foregroundStyle(CoveTheme.Colors.text3) }
+                } header: {
+                    if only == nil { header(domain) }
                 }
             }
         }
@@ -62,10 +55,6 @@ struct AutomationsView: View {
             : Text("Pause all automations in “\(holding?.record.name ?? "")”?")
     }
 
-    private func write(in domain: DomainModel, _ example: AutomationEditorModel.Example? = nil) {
-        editor = AutomationEditorModel(coordinator: coordinator, domainID: domain.id, example: example)
-    }
-
     private func header(_ domain: DomainModel) -> some View {
         HStack(spacing: 0) {
             Text(verbatim: domain.record.name)
@@ -91,7 +80,7 @@ struct AutomationsView: View {
 
     private func add(_ domain: DomainModel) -> some View {
         Button {
-            write(in: domain)
+            editor = AutomationEditorModel(coordinator: coordinator, domainID: domain.id)
         } label: {
             Image(systemName: "plus").coveIconFrame(CoveTheme.Size.hit)
         }
@@ -201,80 +190,5 @@ private struct NextTime: View {
 
     var body: some View {
         TimelineView(.everyMinute) { Text("Next \(AutomationText.near(date, now: $0.date))") }
-    }
-}
-
-/// Something to begin from: the ordinary dialog opens with it filled in.
-private struct AutomationExamples: View {
-    let disabled: Bool
-    let start: (AutomationEditorModel.Example?) -> Void
-
-    var body: some View {
-        Section("Examples") {
-            ForEach(Self.all) { example in
-                Button {
-                    start(example)
-                } label: {
-                    VStack(alignment: .leading, spacing: CoveTheme.Space.tight) {
-                        Text(verbatim: example.name)
-                            .font(CoveTheme.Typography.bodyMedium)
-                            .foregroundStyle(CoveTheme.Colors.text)
-                        Text(verbatim: AutomationText.shortRule(example.rule))
-                        Text(verbatim: example.prompt)
-                            .lineLimit(2)
-                    }
-                    .font(CoveTheme.Typography.subheadline)
-                    .foregroundStyle(CoveTheme.Colors.text2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, CoveTheme.Space.s1)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.coveListRow)
-            }
-        }
-        .disabled(disabled)
-        Section {
-            Button("Start from Scratch", systemImage: "plus") { start(nil) }
-                .foregroundStyle(CoveTheme.Colors.text)
-        }
-        .disabled(disabled)
-    }
-
-    private static var all: [AutomationEditorModel.Example] {
-        [
-            .init(
-                name: String(localized: "Morning brief"), rule: .weekdays(time: "09:00"),
-                prompt: String(
-                    localized:
-                        "Look at yesterday’s merged changes and the unfinished branches, and list the three things to do first today."
-                )),
-            .init(
-                name: String(localized: "Dependency check"), rule: .weekly(.init(days: [1], time: "09:00")),
-                prompt: String(
-                    localized:
-                        "Bump dependencies to their latest minor versions and commit if the tests pass. List major versions and ask me."
-                )),
-            .init(
-                name: String(localized: "Nightly tests"), rule: .daily(time: "02:00"),
-                prompt: String(
-                    localized:
-                        "Run all the tests. Find out why any of them fail, fix what you can and write up the rest."
-                )),
-            .init(
-                name: String(localized: "Changelog draft"), rule: .weekly(.init(days: [5], time: "17:00")),
-                prompt: String(
-                    localized:
-                        "Turn the pull requests merged this week into a changelog for users, breaking changes first.")),
-            .init(
-                name: String(localized: "Docs link check"), rule: .weekly(.init(days: [0], time: "10:00")),
-                prompt: String(
-                    localized:
-                        "Check the links and code samples in the docs. Fix the broken ones and list what you can’t fix."
-                )),
-            .init(
-                name: String(localized: "Clean up worktrees"), rule: .weekly(.init(days: [0], time: "20:00")),
-                prompt: String(
-                    localized: "Find merged worktrees nobody touched for a week, and delete them once I agree.")),
-        ]
     }
 }

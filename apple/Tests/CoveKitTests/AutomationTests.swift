@@ -33,7 +33,6 @@ struct AutomationTests {
             }
             struct Expected: Decodable {
                 let detail: [String: String]
-                let compact: [String: String]
             }
             let id: String
             let input: Input
@@ -53,7 +52,6 @@ struct AutomationTests {
             #expect(
                 AutomationText.rule(input.rule, zone: input.timezone, local: input.localTimezone)
                     == item.expected.detail["en"], "\(item.id)")
-            #expect(AutomationText.shortRule(input.rule) == item.expected.compact["en"], "\(item.id)")
         }
     }
 

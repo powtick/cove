@@ -101,7 +101,7 @@ Both ends list every shown domain whose hub has the feature, each automation und
 
 **Pause All** holds a whole domain (a hub setting, so every client sees it) and leaves each automation's own pause as it was. It is asked once: the rows look as before, so the dialog says what stops (“Nothing will run on time. Runs under way will finish”). While it holds, one line over the domain's rows says “All paused” with “Resume”.
 
-**Nothing yet**: six examples (a name, its time, the first two lines of what it says), each opening the ordinary dialog filled in, and “Start from Scratch”. With automations in another domain a domain without any is only its name.
+**Nothing yet**: on desktop six examples (a name, its time, the first two lines of what it says), each opening the ordinary dialog filled in, and “Start from Scratch”; on iPhone and iPad no examples, only “No automations yet”, and + makes one. With automations in another domain a domain without any is only its name.
 
 **Desktop**
 

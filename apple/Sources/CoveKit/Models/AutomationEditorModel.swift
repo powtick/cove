@@ -6,20 +6,6 @@ import Observation
 @MainActor
 @Observable
 public final class AutomationEditorModel: Identifiable {
-    /// What a new one starts from, picked among the examples.
-    public struct Example: Hashable, Identifiable, Sendable {
-        public let name: String
-        public let rule: Rule
-        public let prompt: String
-        public var id: String { name }
-
-        public init(name: String, rule: Rule, prompt: String) {
-            self.name = name
-            self.rule = rule
-            self.prompt = prompt
-        }
-    }
-
     public let domainID: String
     /// The one being changed, as it was read: a run that starts meanwhile doesn't touch what is being written.
     public let original: CoveTask?
@@ -53,7 +39,7 @@ public final class AutomationEditorModel: Identifiable {
         let box: NewSessionModel.Written
     }
 
-    public init(coordinator: AppCoordinator, domainID: String, original: CoveTask? = nil, example: Example? = nil) {
+    public init(coordinator: AppCoordinator, domainID: String, original: CoveTask? = nil) {
         let box = NewSessionModel(store: coordinator.appStore, coordinator: coordinator, pickNameIndex: { _ in 0 })
         var (session, own): (String?, Bool) = (nil, false)
         switch original?.action {
@@ -64,11 +50,11 @@ public final class AutomationEditorModel: Identifiable {
             session = action.session
             box.start(in: domainID, prompt: action.prompt, files: action.files)
         case .unknown, nil:
-            box.start(in: domainID, prompt: example?.prompt ?? "", files: [])
+            box.start(in: domainID, prompt: "", files: [])
         }
         let opened = Written(
-            name: original?.name ?? example?.name ?? "",
-            rule: original?.schedule?.rule ?? example?.rule ?? .weekdays(time: "09:00"),
+            name: original?.name ?? "",
+            rule: original?.schedule?.rule ?? .weekdays(time: "09:00"),
             zone: original?.schedule?.timezone ?? TimeZone.current.identifier, parallel: original?.maxRunning ?? 1,
             sessionID: session, ownWorktree: own, box: box.written)
         self.coordinator = coordinator
