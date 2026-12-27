@@ -17,10 +17,10 @@ public struct TaskRun: Codable, Hashable, Sendable {
     /// interrupted it, `skipped` when it never started. Open enum: unknown values must be accepted
     /// and kept. Values starting with `_` are reserved for extensions.
     public var state: TaskRun.State
-    /// Why it failed, stopped or was skipped: `hub_offline`, `hub_restarted`, `cancelled`,
-    /// `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`,
-    /// `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`,
-    /// `command_failed`, or the name of the error the launch met.
+    /// Why it failed, stopped or was skipped: `hub_offline`, `still_running`, `hub_restarted`,
+    /// `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`,
+    /// `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`,
+    /// `session_error`, `command_failed`, or the name of the error the launch met.
     public var reason: String?
     /// The session it opened or wrote to.
     public var session: String?

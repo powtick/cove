@@ -125,6 +125,7 @@ function When({ task, disabled }: { task: Task; disabled: boolean }) {
         </span>
       )}
       {task.parallel > 1 && <span className="text-text2">{t("tasks.atOnce", { n: task.parallel })}</span>}
+      {task.full === "skip" && <span className="text-text2">{t("tasks.skips")}</span>}
     </Part>
   );
 }

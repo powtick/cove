@@ -379,7 +379,7 @@ Desktop presence is registered by in-process notification connections. They are 
 
 Letters and agents' operation records are defined separately in M3 per agent-comms.md; "what other agents did" on a session is first read from `audit_log` (`actor.kind = agent` and `session_id` = this session), without a new table.
 
-### 3.4 Scheduled tasks (`0005_automations_plugins.sql`)
+### 3.4 Scheduled tasks (`0005_automations_plugins.sql`, `0006_task_options.sql`)
 
 #### `tasks`: scheduled tasks
 
@@ -389,7 +389,8 @@ Letters and agents' operation records are defined separately in M3 per agent-com
 | `name` | `text` | not null |
 | `triggers` | `jsonb` | not null (`TaskTrigger[]`) |
 | `action` | `jsonb` | not null (`TaskAction`; the model stores the real model id, not the level) |
-| `max_running` | `int` | not null; check 1 to 10. 1 queues every run behind the previous one |
+| `max_running` | `int` | not null; check 1 to 10 |
+| `when_full` | `text` | not null, default `queue`; check `in ('queue', 'skip')`. What becomes of a due time while `max_running` runs go on |
 | `paused_reason` | `text` | Nullable; check `in ('user', 'once_done', 'restored')`. A task is paused when it has one |
 | `next_at` | `timestamptz` | Nullable. The `task_due` job with another time is not this task's any more |
 | `failure_seen_at` | `timestamptz` | Nullable ("unseen failure" = the last failure's `finished_at` later than it, with no success after that failure) |
@@ -586,7 +587,8 @@ Baseline migrations are in `hub/db/migrations/`, executed by sequence number.
 | `0002_core.sql` | `domain_settings`, `domain_profiles`, `devices`, `nodes`, `clients`, `credentials`, `one_time_tokens`, `providers`, `provider_models`, `sessions`, `session_switches`, `requests`, `audit_log`, `files`, `uploads`, `file_uses`, `device_agents`, `device_workspaces`, `backups`, `jobs`, enabling `pg_trgm` |
 | `0003_updates.sql` | `updates`, `update_targets`. On hub restart, confirm the first step by target version; on node reconnect, continue the round by the reported version and the persisted target. |
 | `0004_push.sql` | `push_registrations`, `notifications`, `notification_deliveries`, `notification_receipts` |
-| `0005_automations_plugins.sql` | `tasks`, `task_runs` and the changes in §3.4; `plugin_libraries`, `plugins` and `plugin_events` (§3.10). Not released yet: tables of features that ship with it are added to this file |
+| `0005_automations_plugins.sql` | `tasks`, `task_runs` and the changes in §3.4; `plugin_libraries`, `plugins` and `plugin_events` (§3.10) |
+| `0006_task_options.sql` | The options of a task added after its first release (§3.4). Not released yet: columns that ship with it are added to this file |
 
 - Change tables in a new migration; shipped files are append-only, see [database.md §4](database.md#4-migrations-on-upgrade).
 - `schema_migrations` is maintained by the migration program, with `version integer` as the positive integer primary key, and required `checksum text` and `applied_at timestamptz`.

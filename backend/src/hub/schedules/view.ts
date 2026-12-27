@@ -30,6 +30,7 @@ function taskView(task: TaskRow, runs: TaskRuns | undefined): CoveTask {
     ...(task.paused_reason !== null && { paused_reason: task.paused_reason }),
     action: task.action,
     max_running: task.max_running,
+    when_full: task.when_full,
     created_at: task.created_at,
     updated_at: task.updated_at,
     created_by: task.created_by,

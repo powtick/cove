@@ -91,6 +91,7 @@ public enum AutomationText {
     static func reason(_ name: String?) -> String {
         switch name {
         case "hub_offline": NSLocalizedString("hub offline", comment: "Why a run was skipped")
+        case "still_running": NSLocalizedString("the last one was still running", comment: "Why a run was skipped")
         case "hub_restarted": NSLocalizedString("Cut off when the hub restarted", comment: "Why a run failed")
         case "cancelled": NSLocalizedString("cancelled", comment: "Why a run was skipped")
         case "interrupted": NSLocalizedString("Interrupted", comment: "Why a run stopped")

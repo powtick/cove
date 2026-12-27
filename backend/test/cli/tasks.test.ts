@@ -14,7 +14,7 @@ const meta = { json: false };
 
 describe("cove task create", () => {
   test("schedules a session in the current directory, in this device's zone", () => {
-    expect(parse("create", "Check the build", "--name", "Morning check", "--weekdays", "09:00", "--agent", "claude", "--model", "opus", "--max-running", "2")).toEqual({
+    expect(parse("create", "Check the build", "--name", "Morning check", "--weekdays", "09:00", "--agent", "claude", "--model", "opus", "--max-running", "2", "--when-full", "skip")).toEqual({
       kind: "call",
       op: "task/create",
       meta,
@@ -24,6 +24,7 @@ describe("cove task create", () => {
         triggers: [{ kind: "schedule", rule: { kind: "weekdays", time: "09:00" }, timezone: "Asia/Shanghai" }],
         action: { kind: "create", agent: "claude-code", place: { cwd: "/project" }, config: { model: "opus" }, prompt: "Check the build", attachments: [] },
         max_running: 2,
+        when_full: "skip",
       },
     });
   });
@@ -55,6 +56,7 @@ describe("cove task create", () => {
     ["no time", ["create", "Go", "--name", "n"]],
     ["no text", ["create", "--name", "n", "--daily", "09:00"]],
     ["two times", ["create", "Go", "--name", "n", "--daily", "09:00", "--every", "5m"]],
+    ["another way to wait", ["create", "Go", "--name", "n", "--daily", "09:00", "--when-full", "drop"]],
     ["a time that is none", ["create", "Go", "--name", "n", "--daily", "25:00"]],
     ["an unknown weekday", ["create", "Go", "--name", "n", "--weekly", "foo@09:00"]],
     ["a terminal with an agent", ["create", "Go", "--name", "n", "--daily", "09:00", "--terminal", "--agent", "claude"]],

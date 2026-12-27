@@ -49,11 +49,11 @@ struct AutomationEditorTests {
         await model.box.loadModelMenu()
         #expect(model.canSave && model.hasChanges && model.canHaveWorktree)
         model.ownWorktree = true
-        model.parallel = 3
+        model.whileRunning = .atOnce(3)
         #expect(await model.save())
 
         let sent = try await setup.sent(CoveOps.taskCreate.name, as: TaskCreateParams.self)
-        #expect(sent.name == "Run the tests" && sent.maxRunning == 3)
+        #expect(sent.name == "Run the tests" && sent.maxRunning == 3 && sent.whenFull == .queue)
         #expect(sent.triggers == [.schedule(.init(rule: model.rule, timezone: TimeZone.current.identifier))])
         guard case .create(let action) = sent.action else {
             Issue.record("opens a session of its own")
@@ -95,6 +95,20 @@ struct AutomationEditorTests {
         // The file's name is the hub's to fill in.
         action.attachments = was.attachments
         #expect(action == was)
+    }
+
+    @Test func aTimeThatComesWhileOneRunsIsLeftOutWhenItSaysSo() async throws {
+        let setup = try await Self.connected { $0.whenFull = .skip }
+        let original = try setup.task()
+        let model = AutomationEditorModel(
+            coordinator: setup.coordinator, domainID: setup.domain.id, original: original)
+        await model.box.loadModelMenu()
+        #expect(model.whileRunning == .skip)
+        #expect(await model.save())
+        let sent = try await setup.sent(CoveOps.taskUpdate.name, as: TaskUpdateParams.self)
+        #expect(sent.changes.maxRunning == 1 && sent.changes.whenFull == .skip)
+        model.whileRunning = .queue
+        #expect(model.hasChanges)
     }
 
     /// Renaming one never changes what it runs with, whatever the device has lost since.
@@ -186,7 +200,7 @@ struct AutomationEditorTests {
         let setup = try await Self.connected()
         let model = AutomationEditorModel(coordinator: setup.coordinator, domainID: setup.domain.id)
         model.box.draftText = "Anything new?"
-        model.parallel = 5
+        model.whileRunning = .atOnce(5)
         #expect(setup.domain.sessions.values.contains { $0.archivedAt != nil })
         #expect(model.sessions.allSatisfy { $0.archivedAt == nil })
         let session = try #require(model.sessions.first)
@@ -195,7 +209,7 @@ struct AutomationEditorTests {
         #expect(await model.save())
         let sent = try await setup.sent(CoveOps.taskCreate.name, as: TaskCreateParams.self)
         #expect(sent.action == .send(.init(session: session.summary.id, prompt: "Anything new?", attachments: [])))
-        #expect(sent.maxRunning == 1)
+        #expect(sent.maxRunning == 1 && model.whileRunning == .queue)
 
         model.sessionID = setup.domain.sessions.values.first { $0.archivedAt != nil }?.summary.id
         #expect(model.sessionID != nil && model.session == nil && !model.canSave)

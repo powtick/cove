@@ -39,7 +39,7 @@ test.each([
 
 test("the shipped migrations that only add are recognized", () => {
   const additive = loadSchemaFiles()
-    .slice(0, 5)
+    .slice(0, 6)
     .flatMap(({ name, sql }) => (changesData(sql) ? [] : [name]));
-  expect(additive).toEqual(["0003_updates.sql", "0004_push.sql", "0005_automations_plugins.sql"]);
+  expect(additive).toEqual(["0003_updates.sql", "0004_push.sql", "0005_automations_plugins.sql", "0006_task_options.sql"]);
 });

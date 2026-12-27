@@ -128,7 +128,7 @@ async function start(options: { readonly at?: number; readonly db?: SqlDatabase 
     answer: (reply: typeof answer) => {
       answer = reply;
     },
-    create: async (rule: Rule, action: TaskAction = inWorkspace, more: { readonly max_running?: number } = {}) => {
+    create: async (rule: Rule, action: TaskAction = inWorkspace, more: Partial<Pick<OpParams<"task/create">, "max_running" | "when_full">> = {}) => {
       const made = await taskCreate(deps, by, { request_id: newId(), name: "Fixture", triggers: [{ kind: "schedule", rule, timezone: "UTC" }], action, ...more });
       if (!made.ok) throw new Error(made.error);
       await settle();
@@ -379,6 +379,36 @@ describe("runs that meet", () => {
     // A higher limit takes effect at once.
     await hub.update(task.id, { max_running: 3 });
     expect(states(await hub.runs(task.id))).toEqual(["running", "running", "running", "queued"]);
+  });
+
+  test("a task that skips leaves out what comes due meanwhile, with one record for each run in the way", async () => {
+    const hub = await start();
+    const task = await hub.create(every(1), inWorkspace, { when_full: "skip" });
+    await hub.advance(4);
+    expect(states(await hub.runs(task.id))).toEqual(["running", "skipped:still_running"]);
+    expect((await hub.view(task.id)).task).toMatchObject({ when_full: "skip", queued: 0, unseen_failure: false, last_run: { state: "running" } });
+    const [first] = await hub.runs(task.id);
+    await hub.turn(first!.session_id!, first!.id);
+    expect(states(await hub.runs(task.id))).toEqual(["ok", "skipped:still_running"]);
+    await hub.advance(3);
+    expect(states(await hub.runs(task.id))).toEqual(["ok", "skipped:still_running", "running", "skipped:still_running"]);
+    expect([hub.launched.length, hub.told]).toEqual([2, []]);
+  });
+
+  test("a task that skips still queues what is started by hand, and skips only over its limit", async () => {
+    const hub = await start();
+    const task = await hub.create(every(10), inWorkspace, { max_running: 2, when_full: "skip" });
+    await hub.advance(20);
+    expect((await hub.run(task.id)).state).toBe("queued");
+    await hub.advance(10);
+    expect(states(await hub.runs(task.id))).toEqual(["running", "running", "queued", "skipped:still_running"]);
+    const [first] = await hub.runs(task.id);
+    await hub.turn(first!.session_id!, first!.id);
+    expect(states(await hub.runs(task.id))).toEqual(["ok", "running", "running", "skipped:still_running"]);
+    // Changed back, the next one waits.
+    expect(await hub.update(task.id, { when_full: "queue" })).toMatchObject({ value: { result: { task: { when_full: "queue", max_running: 2 } } } });
+    await hub.advance(10);
+    expect(states(await hub.runs(task.id)).at(-1)).toBe("queued");
   });
 
   test("a queued run can be taken out, one that started cannot", async () => {

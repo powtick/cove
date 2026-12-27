@@ -11,15 +11,20 @@ import type { Draft } from "./TaskEditor";
 import { useNearTime } from "./TaskParts";
 import type { Times } from "./use-times";
 
-/** 1: the next run queues. Above it, that many go on at once and the rest queue. */
-const AT_ONCE = Array.from({ length: TASK_RUNNING_MAX }, (_, i) => i + 1);
+/** What becomes of a time that comes while a run goes on: it waits, is left out, or runs next to it, up to that many. */
+type WhileRunning = Draft["full"] | number;
+const WHILE_RUNNING: readonly WhileRunning[] = ["queue", "skip", ...Array.from({ length: TASK_RUNNING_MAX - 1 }, (_, i) => i + 2)];
+/** A session takes one message at a time. */
+const ONE_AT_A_TIME = WHILE_RUNNING.filter((to) => typeof to === "string");
+const chosen = ({ parallel, full }: Pick<Draft, "parallel" | "full">): WhileRunning => (parallel > 1 ? parallel : full);
+const choose = (to: WhileRunning): Pick<Draft, "parallel" | "full"> => (typeof to === "number" ? { parallel: to, full: "queue" } : { parallel: 1, full: to });
 
 /** When it runs: the rule in words, its fields, the next times, and what happens when a run is still under way. */
 export function TriggerFields({ draft, times, onChange }: { draft: Draft; times: Times; onChange: (to: Partial<Draft>) => void }) {
   const t = useT();
   const near = useNearTime();
   const { now, time_zone: local } = useStore((s) => s.snap);
-  const { rule, tz, parallel, action } = draft;
+  const { rule, tz, action } = draft;
   const valid = isRule(rule) && !times.invalid;
   return (
     <div className="flex flex-col divide-y divide-hair2 overflow-hidden rounded-card bg-surface shadow-raised">
@@ -37,12 +42,15 @@ export function TriggerFields({ draft, times, onChange }: { draft: Draft; times:
           ))}
         </div>
       )}
-      {/* A session takes one message at a time: there is nothing to choose. */}
-      {action.kind === "new" && (
-        <Field label={t("tasks.busy")}>
-          <Select label={t("tasks.busy")} value={parallel} options={AT_ONCE} name={(n) => (n === 1 ? t("detail.queue") : t("tasks.atOnce", { n }))} onChange={(n) => onChange({ parallel: n })} />
-        </Field>
-      )}
+      <Field label={t("tasks.busy")}>
+        <Select
+          label={t("tasks.busy")}
+          value={action.kind === "new" ? chosen(draft) : draft.full}
+          options={action.kind === "new" ? WHILE_RUNNING : ONE_AT_A_TIME}
+          name={(to) => (typeof to === "number" ? t("tasks.atOnce", { n: to }) : t(to === "skip" ? "detail.skip" : "detail.queue"))}
+          onChange={(to) => onChange(choose(to))}
+        />
+      </Field>
     </div>
   );
 }

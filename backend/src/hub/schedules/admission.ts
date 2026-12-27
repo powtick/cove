@@ -1,7 +1,7 @@
 // Which runs may go on (docs/architecture/schedules.md §2, §3), and since when the hub has been awake. Pure.
 import { HUB_ASLEEP_AFTER_MS } from "../../shared/constants.js";
 import type { OpenRuns } from "../db/repos/task-runs.js";
-import type { PausedReason } from "../db/repos/tasks.js";
+import type { PausedReason, TaskRow } from "../db/repos/tasks.js";
 
 /** Whether a task's scheduled runs in the queue have to wait for the user to resume. A one-time task that is over still finishes its queue. */
 export function isHeld(task: { readonly paused_reason: PausedReason | null }, domainPaused: boolean): boolean {
@@ -18,6 +18,12 @@ export function startable(open: OpenRuns, maxRunning: number, held: boolean): st
 export function admitted(open: OpenRuns, maxRunning: number, held: boolean): "running" | "queued" {
   const ahead = open.queued.some((run) => !held || run.trigger === "manual");
   return open.running < maxRunning && !ahead ? "running" : "queued";
+}
+
+/** What becomes of a due time: it starts, waits, or is left out by a task that skips while its runs go on. */
+export function whenDue(open: OpenRuns, task: Pick<TaskRow, "max_running" | "when_full">): "running" | "queued" | "skipped" {
+  const state = admitted(open, task.max_running, false);
+  return state === "queued" && task.when_full === "skip" ? "skipped" : state;
 }
 
 /**

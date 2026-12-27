@@ -23,12 +23,13 @@ struct AutomationTriggerFields: View {
             }
         }
         .task(id: Asked(rule: model.rule, zone: model.zone)) { await model.loadTimes() }
-        // A session takes one message at a time: there is nothing to choose.
-        if model.sessionID == nil {
-            Section {
-                Picker("While one is running", selection: $model.parallel) {
-                    Text("Queue").tag(1)
-                    ForEach(2...max(10, model.parallel), id: \.self) { Text("Up to \($0) at once").tag($0) }
+        Section {
+            Picker("While one is running", selection: $model.whileRunning) {
+                Text("Queue").tag(WhileRunning.queue)
+                Text("Skip").tag(WhileRunning.skip)
+                // A session takes one message at a time.
+                if model.sessionID == nil {
+                    ForEach(2...10, id: \.self) { Text("Up to \($0) at once").tag(WhileRunning.atOnce($0)) }
                 }
             }
         }

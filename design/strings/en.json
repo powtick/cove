@@ -496,6 +496,7 @@
     "folderGone": "The folder is gone",
     "busy": "While one is running",
     "atOnce": "Up to {n} at once",
+    "skips": "Skips while one is running",
     "name": "Name",
     "untitled": "Untitled",
     "repeat": "Repeat",
@@ -535,6 +536,7 @@
     },
     "reason": {
       "hub_offline": "hub offline",
+      "still_running": "the last one was still running",
       "hub_restarted": "Cut off when the hub restarted",
       "cancelled": "cancelled",
       "interrupted": "Interrupted",

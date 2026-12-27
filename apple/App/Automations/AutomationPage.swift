@@ -137,6 +137,7 @@ struct AutomationPage: View {
                     }
                 }
                 if task.maxRunning > 1 { Text("Up to \(task.maxRunning) at once") }
+                if task.whenFull == .skip { Text("Skips while one is running") }
             }
             .font(CoveTheme.Typography.subheadline)
             .foregroundStyle(CoveTheme.Colors.text2)

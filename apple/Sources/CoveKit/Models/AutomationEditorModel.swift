@@ -12,10 +12,12 @@ public final class AutomationEditorModel: Identifiable {
     public var name: String
     public var rule: Rule { didSet { failure = nil } }
     public var zone: String { didSet { failure = nil } }
-    /// 1: the next run queues. Above it, that many go on at once and the rest queue.
-    public var parallel: Int
+    public var whileRunning: WhileRunning
     /// The session it writes to; nil: a new one each time.
-    public var sessionID: String?
+    public var sessionID: String? {
+        // A session takes one message at a time.
+        didSet { if sessionID != nil, whileRunning.count > 1 { whileRunning = .queue } }
+    }
     /// A worktree of its own for each run.
     public var ownWorktree: Bool
     public let box: NewSessionModel
@@ -33,7 +35,7 @@ public final class AutomationEditorModel: Identifiable {
         let name: String
         let rule: Rule
         let zone: String
-        let parallel: Int
+        let whileRunning: WhileRunning
         let sessionID: String?
         let ownWorktree: Bool
         let box: NewSessionModel.Written
@@ -55,7 +57,7 @@ public final class AutomationEditorModel: Identifiable {
         let opened = Written(
             name: original?.name ?? "",
             rule: original?.schedule?.rule ?? .weekdays(time: "09:00"),
-            zone: original?.schedule?.timezone ?? TimeZone.current.identifier, parallel: original?.maxRunning ?? 1,
+            zone: original?.schedule?.timezone ?? TimeZone.current.identifier, whileRunning: WhileRunning(original),
             sessionID: session, ownWorktree: own, box: box.written)
         self.coordinator = coordinator
         self.domainID = domainID
@@ -65,7 +67,7 @@ public final class AutomationEditorModel: Identifiable {
         name = opened.name
         rule = opened.rule
         zone = opened.zone
-        parallel = opened.parallel
+        whileRunning = opened.whileRunning
         sessionID = opened.sessionID
         ownWorktree = opened.ownWorktree
     }
@@ -73,8 +75,8 @@ public final class AutomationEditorModel: Identifiable {
     public var hasChanges: Bool {
         opened
             != Written(
-                name: name, rule: rule, zone: zone, parallel: parallel, sessionID: sessionID,
-                ownWorktree: ownWorktree, box: box.written)
+                name: name, rule: rule, zone: zone, whileRunning: whileRunning,
+                sessionID: sessionID, ownWorktree: ownWorktree, box: box.written)
     }
 
     public var timeZone: TimeZone { TimeZone(identifier: zone) ?? .current }
@@ -152,12 +154,13 @@ public final class AutomationEditorModel: Identifiable {
         let name =
             [written, defaultName].first { !$0.isEmpty } ?? NSLocalizedString("Untitled", comment: "An automation")
         let triggers: TaskTriggers = [.schedule(.init(rule: rule, timezone: zone))]
-        let parallel = sessionID == nil ? parallel : 1
+        let running = sessionID == nil ? whileRunning.count : 1
         do {
             guard let client = coordinator.client(for: domainID) else { throw CoveCallError.notConnected }
             if let original {
                 let changes = TaskUpdateParams.Changes(
-                    name: name, triggers: triggers, action: action, maxRunning: parallel)
+                    name: name, triggers: triggers, action: action, maxRunning: running,
+                    whenFull: .init(rawValue: whileRunning.full))
                 _ = try await client.call(
                     CoveOps.taskUpdate, .init(task: original.id, changes: changes, version: original.version))
             } else {
@@ -165,7 +168,7 @@ public final class AutomationEditorModel: Identifiable {
                     CoveOps.taskCreate,
                     .init(
                         requestID: UUIDv7.generate(), name: name, triggers: triggers, action: action,
-                        maxRunning: parallel))
+                        maxRunning: running, whenFull: .init(rawValue: whileRunning.full)))
             }
             return true
         } catch {
@@ -173,6 +176,21 @@ public final class AutomationEditorModel: Identifiable {
             return false
         }
     }
+}
+
+/// What becomes of a time that comes while a run goes on: it waits, is left out, or runs next to it, up to that many.
+public enum WhileRunning: Hashable, Sendable {
+    case queue
+    case skip
+    case atOnce(Int)
+
+    init(_ task: CoveTask?) {
+        let count = task?.maxRunning ?? 1
+        self = count > 1 ? .atOnce(count) : task?.whenFull == .skip ? .skip : .queue
+    }
+
+    var count: Int { if case .atOnce(let count) = self { count } else { 1 } }
+    var full: String { self == .skip ? "skip" : "queue" }
 }
 
 extension AutomationText {

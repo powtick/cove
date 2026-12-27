@@ -59,6 +59,7 @@ function taskOf(hubId: string, task: CoveTask): Task {
     paused: task.paused,
     action: actionOf(hubId, task.action),
     parallel: task.max_running,
+    full: task.when_full === "skip" ? "skip" : "queue",
     runs: runs.map((run) => runOf(hubId, run)),
     queued: task.queued,
     failed: task.unseen_failure,

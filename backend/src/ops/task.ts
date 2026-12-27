@@ -4,7 +4,22 @@ import * as z from "zod";
 
 import { TASK_PREVIEW_MAX } from "../shared/constants.js";
 import { defineOp } from "./define.js";
-import { CoveTaskSchema, Empty, Id, MaxRunning, pageParams, RequestId, RuleSchema, TaskActionSchema, TaskRunSchema, TaskTriggersSchema, Timezone, Version, watchedPage } from "./types/index.js";
+import {
+  CoveTaskSchema,
+  Empty,
+  Id,
+  MaxRunning,
+  pageParams,
+  RequestId,
+  RuleSchema,
+  TaskActionSchema,
+  TaskRunSchema,
+  TaskTriggersSchema,
+  Timezone,
+  Version,
+  WhenFull,
+  watchedPage,
+} from "./types/index.js";
 
 const own = { module: "automations", callers: ["client", "cli"], milestone: "M4" } as const;
 const TaskResult = z.object({ task: CoveTaskSchema });
@@ -28,7 +43,15 @@ export const TASK_OPS = {
   }),
   "task/create": defineOp({
     description: "Makes a task. The target device must be in the domain and the target session open. A task that writes to a session has `max_running` 1.",
-    params: z.object({ request_id: RequestId, name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema, max_running: MaxRunning.optional(), paused: z.boolean().optional() }),
+    params: z.object({
+      request_id: RequestId,
+      name: z.string().min(1),
+      triggers: TaskTriggersSchema,
+      action: TaskActionSchema,
+      max_running: MaxRunning.optional(),
+      when_full: WhenFull.optional(),
+      paused: z.boolean().optional(),
+    }),
     result: TaskResult,
     errors: ["invalid_rule", "device_not_usable", "archived", "attachment_unavailable"],
     ...own,
@@ -38,7 +61,7 @@ export const TASK_OPS = {
     description: "Changes a task. Queued runs start with the changed task. A new time for a one-time task that already ran arms it again.",
     params: z.object({
       task: Id,
-      changes: z.object({ name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema, max_running: MaxRunning }).partial(),
+      changes: z.object({ name: z.string().min(1), triggers: TaskTriggersSchema, action: TaskActionSchema, max_running: MaxRunning, when_full: WhenFull }).partial(),
       version: Version,
     }),
     result: TaskResult,

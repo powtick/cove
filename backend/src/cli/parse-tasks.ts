@@ -40,6 +40,7 @@ const TASK_VALUES = [
   "--model",
   "--service",
   "--max-running",
+  "--when-full",
   "--request-id",
   "--version",
 ] as const;
@@ -88,12 +89,13 @@ function parseDefinition(args: readonly string[], opts: ParseCliOptions): Parsed
   const action = actionOf(f, opts);
   const running = parsePositiveInt("--max-running", f.values["--max-running"]);
   for (const part of [triggers, action, running]) if (!part.ok) return part;
-  const name = f.values["--name"];
+  const { "--name": name, "--when-full": whenFull } = f.values;
   const fields = {
     ...(name !== undefined && { name }),
     ...(triggers.ok && triggers.value && { triggers: triggers.value }),
     ...(action.ok && action.value && { action: action.value }),
     ...(running.ok && running.value !== undefined && { max_running: running.value }),
+    ...(whenFull !== undefined && { when_full: whenFull }),
   };
   return { ok: true, value: { f, fields } };
 }

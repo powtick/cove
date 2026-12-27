@@ -44,7 +44,13 @@ export async function taskGet(deps: TaskDeps, p: OpParams<"task/get">): Reply<"t
 export function taskCreate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/create">): Reply<"task/create"> {
   return refusal(async () => {
     const now = deps.clock.now();
-    const definition: TaskDefinition = { name: named(p.name), triggers: p.triggers, action: await withFileNames(deps.db, p.action), max_running: p.max_running ?? 1 };
+    const definition: TaskDefinition = {
+      name: named(p.name),
+      triggers: p.triggers,
+      action: await withFileNames(deps.db, p.action),
+      max_running: p.max_running ?? 1,
+      when_full: p.when_full ?? "queue",
+    };
     const next = checkedNext(definition, now);
     await checkAction(deps, definition, now);
     const id = deps.newId();
@@ -83,12 +89,13 @@ export function taskUpdate(deps: TaskDeps, by: CoveActor, p: OpParams<"task/upda
   });
 }
 
-async function redefined(db: SqlRunner, before: TaskRow, { name, triggers, action, max_running }: OpParams<"task/update">["changes"]): Promise<TaskDefinition> {
+async function redefined(db: SqlRunner, before: TaskRow, { name, triggers, action, max_running, when_full }: OpParams<"task/update">["changes"]): Promise<TaskDefinition> {
   return {
     name: name === undefined ? before.name : named(name),
     triggers: triggers ?? before.triggers,
     action: action ? await withFileNames(db, action) : before.action,
     max_running: max_running ?? (action?.kind === "send" ? 1 : before.max_running),
+    when_full: when_full ?? before.when_full,
   };
 }
 
@@ -107,8 +114,8 @@ export async function taskDuplicate(deps: TaskDeps, by: CoveActor, p: OpParams<"
   const from = await getTask(deps.db, p.task);
   if (!from) return refuse("not_found");
   const id = deps.newId();
-  const { name, triggers, action, max_running } = from;
-  await store(deps, { definition: { name, triggers, action, max_running }, id, by, paused: true, next: undefined }, deps.clock.now());
+  const { name, triggers, action, max_running, when_full } = from;
+  await store(deps, { definition: { name, triggers, action, max_running, when_full }, id, by, paused: true, next: undefined }, deps.clock.now());
   return changed(deps, id);
 }
 

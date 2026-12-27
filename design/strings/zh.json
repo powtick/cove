@@ -496,6 +496,7 @@
     "folderGone": "目录已不在",
     "busy": "上一次运行未结束时",
     "atOnce": "并发 {n} 个",
+    "skips": "上一次运行未结束时跳过",
     "name": "名称",
     "untitled": "未命名",
     "repeat": "重复",
@@ -535,6 +536,7 @@
     },
     "reason": {
       "hub_offline": "中枢离线",
+      "still_running": "上一次还没跑完",
       "hub_restarted": "中枢重启时中断",
       "cancelled": "已取消",
       "interrupted": "已中断",

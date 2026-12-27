@@ -32,6 +32,7 @@ export interface Draft {
   readonly rule: Rule;
   readonly tz: string;
   readonly parallel: number;
+  readonly full: Task["full"];
   readonly action: TaskAction;
 }
 
@@ -47,7 +48,7 @@ function newAction(snap: Snapshot, domain: string): NewAction {
 function startWith({ domain, example }: Editing, task: Task | undefined, snap: Snapshot): Draft {
   if (task) return task;
   const { name = "", rule = { kind: "weekdays", time: "09:00" }, prompt = "" } = example ?? {};
-  return { name, rule, tz: snap.time_zone, parallel: 1, action: { ...newAction(snap, domain), prompt } };
+  return { name, rule, tz: snap.time_zone, parallel: 1, full: "queue", action: { ...newAction(snap, domain), prompt } };
 }
 
 /** The dialog every way in opens (modules §2): “New”, an example, a part of an automation's page. */
@@ -165,11 +166,11 @@ function filesOf(action: TaskAction, hubId: string): Picked[] {
 }
 
 function toSave({ draft, was, domain, files, launch, unnamed }: { draft: Draft; was: Task | undefined; domain: string; files: readonly Picked[]; launch: TaskLaunch; unnamed: string }): TaskDraft {
-  const { action, rule, tz, parallel } = draft;
+  const { action, rule, tz, parallel, full } = draft;
   const name = draft.name.trim() || nameFrom(action.prompt) || unnamed;
-  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, action, files };
+  if (action.kind === "send") return { was, domain, name, rule, tz, parallel: 1, full, action, files };
   const { service: _service, ...rest } = action;
   const { service } = launch.ready ? launch.choice : action;
   const set: NewAction = { ...rest, ...(service ? { service } : {}), config: { ...(launch.ready ? launch.config : action.config) } };
-  return { was, domain, name, rule, tz, parallel, action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
+  return { was, domain, name, rule, tz, parallel, full, action: set, files: canAttachFiles(action.agent) ? forModel(files, launch.image) : [] };
 }

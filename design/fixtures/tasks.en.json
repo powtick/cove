@@ -31,6 +31,7 @@
         ]
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "t1-r12",
@@ -149,6 +150,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "t2-r3",
@@ -199,6 +201,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [],
       "queued": 0
     },
@@ -228,6 +231,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "t6-r1",
@@ -270,6 +274,7 @@
         "attachments": []
       },
       "parallel": 3,
+      "full": "queue",
       "runs": [
         {
           "id": "t3-r1",
@@ -305,6 +310,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "t4-r3",
@@ -374,6 +380,7 @@
         ]
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt01-r42",
@@ -707,6 +714,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt02-r1",
@@ -748,6 +756,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt03-r1",
@@ -782,6 +791,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt04-r1",
@@ -810,6 +820,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt05-r1",
@@ -847,6 +858,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt06-r1",
@@ -887,6 +899,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt07-r1",
@@ -920,6 +933,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt08-r1",
@@ -957,6 +971,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [],
       "queued": 0
     },
@@ -977,6 +992,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt10-r1",
@@ -1017,6 +1033,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt11-r1",
@@ -1050,6 +1067,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt12-r1",
@@ -1088,6 +1106,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [
         {
           "id": "wt13-r1",
@@ -1126,6 +1145,7 @@
         "attachments": []
       },
       "parallel": 1,
+      "full": "queue",
       "runs": [],
       "queued": 0
     }

@@ -79,6 +79,7 @@ export type TaskAction = z.infer<typeof TaskActionSchema>;
 /** Why a run did not end well. A launch can also fail with the name of an error (`ops/errors.ts`). */
 export const TASK_RUN_REASONS = [
   "hub_offline",
+  "still_running",
   "hub_restarted",
   "cancelled",
   "interrupted",
@@ -118,11 +119,14 @@ export const TaskRunSchema = z
 export type TaskRun = z.infer<typeof TaskRunSchema>;
 
 /** How many runs of a task may go on at once; the rest wait their turn. */
-export const MaxRunning = z
-  .int()
-  .min(1)
-  .max(TASK_RUNNING_MAX)
-  .describe("Runs that may go on at the same time. With 1, a run waits for the previous one. Runs over the limit are queued, never dropped.");
+export const MaxRunning = z.int().min(1).max(TASK_RUNNING_MAX).describe("Runs that may go on at the same time. With 1, a run waits for the previous one.");
+
+/** What becomes of a due time while `max_running` runs go on. */
+export const TASK_WHEN_FULL = ["queue", "skip"] as const;
+export type TaskWhenFull = (typeof TASK_WHEN_FULL)[number];
+export const WhenFull = z
+  .enum(TASK_WHEN_FULL)
+  .describe("What becomes of a due time while `max_running` runs go on: `queue` starts it once there is room, `skip` leaves it out. A run started by hand is always queued.");
 
 export const CoveTaskSchema = z
   .object({
@@ -133,6 +137,7 @@ export const CoveTaskSchema = z
     paused_reason: openEnum(["user", "once_done", "restored"], "Why it is paused.").optional(),
     action: TaskActionSchema,
     max_running: MaxRunning,
+    when_full: openEnum(TASK_WHEN_FULL, "What becomes of a due time while `max_running` runs go on. Absent: `queue`.").optional(),
     created_at: TimestampSchema,
     updated_at: TimestampSchema,
     created_by: CoveActorSchema,

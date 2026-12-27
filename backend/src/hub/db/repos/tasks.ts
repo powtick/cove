@@ -1,7 +1,7 @@
 // `tasks` (docs/architecture/tables.md §3.4): the scheduled tasks as stored. Their runs are in `task-runs.ts`.
 import * as z from "zod";
 
-import { CoveActorSchema, type TaskAction, TaskActionSchema, type TaskTrigger, TaskTriggerSchema } from "../../../ops/index.js";
+import { CoveActorSchema, TASK_WHEN_FULL, type TaskAction, TaskActionSchema, type TaskTrigger, TaskTriggerSchema, type TaskWhenFull } from "../../../ops/index.js";
 import type { CoveActor } from "../../../ops/types/actor.js";
 import type { SqlRow, SqlRunner } from "../../../platform/db.js";
 import { first, IDS, idList, int, iso, isoOrNull, json, text, textOrNull } from "./row.js";
@@ -15,6 +15,7 @@ export interface TaskDefinition {
   readonly triggers: readonly TaskTrigger[];
   readonly action: TaskAction;
   readonly max_running: number;
+  readonly when_full: TaskWhenFull;
 }
 
 export interface TaskRow extends TaskDefinition {
@@ -29,9 +30,10 @@ export interface TaskRow extends TaskDefinition {
   readonly updated_at: string;
 }
 
-const COLUMNS = "id, name, triggers, action, max_running, paused_reason, next_at, failure_seen_at, created_by, updated_by, version, created_at, updated_at";
+const COLUMNS = "id, name, triggers, action, max_running, when_full, paused_reason, next_at, failure_seen_at, created_by, updated_by, version, created_at, updated_at";
 const Triggers = z.array(TaskTriggerSchema);
 const PausedReasonSchema = z.enum(["user", "once_done", "restored"]);
+const WhenFullSchema = z.enum(TASK_WHEN_FULL);
 
 function taskRow(row: SqlRow): TaskRow {
   const paused = textOrNull(row, "paused_reason");
@@ -41,6 +43,7 @@ function taskRow(row: SqlRow): TaskRow {
     triggers: Triggers.parse(json(row, "triggers")),
     action: TaskActionSchema.parse(json(row, "action")),
     max_running: int(row, "max_running"),
+    when_full: WhenFullSchema.parse(text(row, "when_full")),
     paused_reason: paused === null ? null : PausedReasonSchema.parse(paused),
     next_at: isoOrNull(row, "next_at"),
     failure_seen_at: isoOrNull(row, "failure_seen_at"),
@@ -77,14 +80,15 @@ export async function insertTask(
   now: Date,
 ): Promise<TaskRow> {
   const { rows } = await tx.query(
-    `insert into tasks (id, name, triggers, action, max_running, paused_reason, next_at, created_by, updated_by, version, created_at, updated_at)
-     values ($1, $2, $3::text::jsonb, $4::text::jsonb, $5, $6, $7, $8::text::jsonb, $8::text::jsonb, 1, $9, $9) returning ${COLUMNS}`,
+    `insert into tasks (id, name, triggers, action, max_running, when_full, paused_reason, next_at, created_by, updated_by, version, created_at, updated_at)
+     values ($1, $2, $3::text::jsonb, $4::text::jsonb, $5, $6, $7, $8, $9::text::jsonb, $9::text::jsonb, 1, $10, $10) returning ${COLUMNS}`,
     [
       task.id,
       task.name,
       JSON.stringify(task.triggers),
       JSON.stringify(task.action),
       task.max_running,
+      task.when_full,
       task.paused ? "user" : null,
       task.next_at?.toISOString() ?? null,
       JSON.stringify(task.by),
@@ -97,8 +101,8 @@ export async function insertTask(
 /** Writes the definition of a task its caller has locked; clients edit against `version`. */
 export async function defineTask(tx: SqlRunner, id: string, task: TaskDefinition & { readonly by: CoveActor }, now: Date): Promise<void> {
   await tx.query(
-    `update tasks set name = $2, triggers = $3::text::jsonb, action = $4::text::jsonb, max_running = $5, updated_by = $6::text::jsonb, version = version + 1, updated_at = $7 where id = $1`,
-    [id, task.name, JSON.stringify(task.triggers), JSON.stringify(task.action), task.max_running, JSON.stringify(task.by), now.toISOString()],
+    `update tasks set name = $2, triggers = $3::text::jsonb, action = $4::text::jsonb, max_running = $5, when_full = $6, updated_by = $7::text::jsonb, version = version + 1, updated_at = $8 where id = $1`,
+    [id, task.name, JSON.stringify(task.triggers), JSON.stringify(task.action), task.max_running, task.when_full, JSON.stringify(task.by), now.toISOString()],
   );
 }
 

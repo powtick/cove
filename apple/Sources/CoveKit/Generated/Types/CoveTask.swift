@@ -14,9 +14,12 @@ public struct CoveTask: Codable, Hashable, Sendable {
     /// `_` are reserved for extensions.
     public var pausedReason: CoveTask.PausedReason?
     public var action: TaskAction
-    /// Runs that may go on at the same time. With 1, a run waits for the previous one. Runs over
-    /// the limit are queued, never dropped.
+    /// Runs that may go on at the same time. With 1, a run waits for the previous one.
     public var maxRunning: Int
+    /// What becomes of a due time while `max_running` runs go on. Absent: `queue`. Open enum:
+    /// unknown values must be accepted and kept. Values starting with `_` are reserved for
+    /// extensions.
+    public var whenFull: CoveTask.WhenFull?
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
     public var createdAt: Timestamp
     /// RFC 3339 UTC timestamp ending in `Z`, at most millisecond precision.
@@ -43,6 +46,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         pausedReason: CoveTask.PausedReason? = nil,
         action: TaskAction,
         maxRunning: Int,
+        whenFull: CoveTask.WhenFull? = nil,
         createdAt: Timestamp,
         updatedAt: Timestamp,
         createdBy: CoveActor,
@@ -61,6 +65,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         self.pausedReason = pausedReason
         self.action = action
         self.maxRunning = maxRunning
+        self.whenFull = whenFull
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.createdBy = createdBy
@@ -81,6 +86,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         case pausedReason = "paused_reason"
         case action
         case maxRunning = "max_running"
+        case whenFull = "when_full"
         case createdAt = "created_at"
         case updatedAt = "updated_at"
         case createdBy = "created_by"
@@ -102,6 +108,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         self.pausedReason = try c.decodeIfPresent(CoveTask.PausedReason.self, forKey: .pausedReason)
         self.action = try c.decode(TaskAction.self, forKey: .action)
         self.maxRunning = try c.decode(Int.self, forKey: .maxRunning)
+        self.whenFull = try c.decodeIfPresent(CoveTask.WhenFull.self, forKey: .whenFull)
         self.createdAt = try c.decode(Timestamp.self, forKey: .createdAt)
         self.updatedAt = try c.decode(Timestamp.self, forKey: .updatedAt)
         self.createdBy = try c.decode(CoveActor.self, forKey: .createdBy)
@@ -130,6 +137,7 @@ public struct CoveTask: Codable, Hashable, Sendable {
         try c.encodeIfPresent(self.pausedReason, forKey: .pausedReason)
         try c.encode(self.action, forKey: .action)
         try c.encode(self.maxRunning, forKey: .maxRunning)
+        try c.encodeIfPresent(self.whenFull, forKey: .whenFull)
         try c.encode(self.createdAt, forKey: .createdAt)
         try c.encode(self.updatedAt, forKey: .updatedAt)
         try c.encode(self.createdBy, forKey: .createdBy)
@@ -175,6 +183,43 @@ public struct CoveTask: Codable, Hashable, Sendable {
 
         /// The values this version knows.
         public static let knownValues: [PausedReason] = [.user, .onceDone, .restored]
+
+        /// Whether this version knows the value.
+        public var isKnown: Bool { Self.knownValues.contains(self) }
+    }
+
+    /// What becomes of a due time while `max_running` runs go on. Absent: `queue`. Open enum:
+    /// unknown values must be accepted and kept. Values starting with `_` are reserved for
+    /// extensions.
+    public struct WhenFull: RawRepresentable, Codable, Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
+        public var rawValue: String
+
+        public init(rawValue: String) {
+            self.rawValue = rawValue
+        }
+
+        public init(stringLiteral value: String) {
+            self.rawValue = value
+        }
+
+        public init(from decoder: any Decoder) throws {
+            self.rawValue = try decoder.singleValueContainer().decode(String.self)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var c = encoder.singleValueContainer()
+            try c.encode(rawValue)
+        }
+
+        public var description: String { rawValue }
+
+        /// `queue`
+        public static let queue = WhenFull(rawValue: "queue")
+        /// `skip`
+        public static let skip = WhenFull(rawValue: "skip")
+
+        /// The values this version knows.
+        public static let knownValues: [WhenFull] = [.queue, .skip]
 
         /// Whether this version knows the value.
         public var isKnown: Bool { Self.knownValues.contains(self) }

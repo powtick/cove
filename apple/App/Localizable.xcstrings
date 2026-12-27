@@ -8475,6 +8475,16 @@
         }
       }
     },
+    "the last one was still running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一次还没跑完"
+          }
+        }
+      }
+    },
     "Cut off when the hub restarted": {
       "localizations": {
         "zh-Hans": {
@@ -8881,6 +8891,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "并发 %lld 个"
+          }
+        }
+      }
+    },
+    "Skips while one is running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一次运行未结束时跳过"
           }
         }
       }

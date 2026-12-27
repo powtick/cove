@@ -19,6 +19,7 @@ A **task** is stored in the hub's Postgres, table `tasks`, with these fields:
   - **Send to an existing session**: session, message, attachments.
   - Attachments are uploaded files. The hub keeps each one's own file name with the task, whatever name the client sent.
 - **`max_running`**: how many of its runs may go on at once, 1 to 10. With 1, the default, a run waits for the previous one. A task that sends to a session always has 1.
+- **`when_full`**: what becomes of a due time while that many go on: `queue`, the default, or `skip`.
 - **State**: running on its schedule, or paused and why: by the user, a one-time task that is over, or after a restore.
 - **Who created it, who changed it**: which client or which session's agent. Used only for display and bookkeeping: a domain has one user, and all tasks are visible and editable on every client.
 - **`version`**: an optimistic lock for edits, see [database.md](database.md#3-writing-performance-transactions-deadlocks). The schedule moving on does not change it.
@@ -43,7 +44,7 @@ A **terminal** task has the agent `shell`: its message is a command. The hub cre
 
 States: `queued`, `running`, `ok`, `failed`, `stopped` (the user interrupted or closed it: no failure), `skipped` (it never started).
 
-- **The previous run has not finished**: with room under `max_running` the run starts next to it, otherwise it is queued. The queue has no limit and nothing is dropped; runs start in order as earlier ones end. A run started by hand follows the same rule. A queued run can be cancelled (`task/cancel_run`), and starts with the task as it is by then.
+- **The previous run has not finished**: with room under `max_running` the run starts next to it, otherwise it is queued. The queue has no limit and nothing is dropped; runs start in order as earlier ones end. A task with `when_full: skip` leaves the due time out instead, as `skipped` with `still_running`: one record, however many times pass before the next run starts. A run started by hand is queued in both cases. A queued run can be cancelled (`task/cancel_run`), and starts with the task as it is by then.
 - **The hub was down at the due time**: never run, however short the gap. After the hub starts, a task gets one `skipped` record with `hub_offline`, however many times it missed. The hub's machine having slept counts the same: its clock jumped by more than a minute.
 - **The device is offline at the due time**: the run fails at once with `host_unreachable`; the hub does not queue it, wait for the device or run it later (see [boundary.md](boundary.md#where-the-gateway-sits-what-it-does)). Only in the 30 seconds after the hub itself started or woke does it ask again, because its devices are still connecting.
 - **Paused**: no runs and no records. Scheduled runs already in the queue wait until the task resumes, which starts from its next time.
@@ -52,7 +53,7 @@ States: `queued`, `running`, `ok`, `failed`, `stopped` (the user interrupted or 
 - **One-time tasks** are paused (`once_done`) once their time has passed, run or missed. A new time arms them again.
 - **Editing the target session or device away**: a closed session is not resumed, the run fails with `session_closed`.
 
-Reasons (`TASK_RUN_REASONS`): `hub_offline`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`. A launch can also fail with the name of another error from `ops/errors.ts`; clients show those as a failed launch.
+Reasons (`TASK_RUN_REASONS`): `hub_offline`, `still_running`, `hub_restarted`, `cancelled`, `interrupted`, `host_unreachable`, `device_removed`, `node_outdated`, `workspace_gone`, `service_removed`, `agent_unavailable`, `launch_failed`, `session_closed`, `session_error`, `command_failed`. A launch can also fail with the name of another error from `ops/errors.ts`; clients show those as a failed launch.
 
 **Notifications**: every success and every failure is told about, not merged, under each client's own switches for completed and error. A run that ends with a turn is told about by the session's ordinary notification. A command, and a run that failed without a turn, is told about by the task itself ([push.md](push.md#triggers-and-filtering)). Stopped and skipped runs are silent.
 

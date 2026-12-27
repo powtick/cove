@@ -20,7 +20,7 @@ import type { JobOutcome } from "../jobs/runner.js";
 import { type Outcome, ok, refuse } from "../outcome.js";
 import { sessionSummary } from "../sessions/model.js";
 import { firstSentence, replyTurn } from "../sessions/reply.js";
-import { Awake, admitted, isHeld, startable } from "./admission.js";
+import { Awake, admitted, isHeld, startable, whenDue } from "./admission.js";
 import { failureReason, type LaunchPorts, launch } from "./launch.js";
 import { exitResult, inputResult, type Settled, turnResult } from "./outcome.js";
 import { nextRun } from "./rule.js";
@@ -43,6 +43,7 @@ export interface SchedulesDeps extends LaunchPorts {
 }
 
 const DONE: JobOutcome = { kind: "done" };
+const STILL_RUNNING = "still_running";
 
 export class Schedules {
   readonly #deps: SchedulesDeps;
@@ -101,8 +102,7 @@ export class Schedules {
       const task = await lockTask(tx, job.dedupe_key);
       if (task?.next_at !== job.run_at) return undefined;
       const missed = Date.parse(job.run_at) < awakeSince;
-      const state = missed ? "skipped" : admitted(await runs.openRuns(tx, task.id), task.max_running, false);
-      const made = paused ? undefined : await this.#insert(tx, task, { trigger: "schedule", planned_at: job.run_at, state, ...(missed && { reason: "hub_offline" }) }, now);
+      const made = paused ? undefined : await this.#insertDue(tx, task, job.run_at, missed, now);
       const next = upcoming(task, now);
       await setSchedule(tx, task.id, { next_at: next, paused_reason: next === undefined ? "once_done" : null }, now);
       await this.schedule(tx, task.id, next, now);
@@ -171,6 +171,16 @@ export class Schedules {
 
   async drainAll(): Promise<void> {
     for (const task of await runs.tasksWithQueue(this.#deps.db)) await this.drain(task);
+  }
+
+  async #insertDue(tx: SqlRunner, task: TaskRow, at: string, missed: boolean, now: Date): Promise<runs.RunRow | undefined> {
+    const run = { trigger: "schedule", planned_at: at } as const;
+    if (missed) return this.#insert(tx, task, { ...run, state: "skipped", reason: "hub_offline" }, now);
+    const state = whenDue(await runs.openRuns(tx, task.id), task);
+    if (state !== "skipped") return this.#insert(tx, task, { ...run, state }, now);
+    // However many times pass while one run goes on, they leave one record.
+    const [latest] = await runs.pageRuns(tx, task.id, undefined, 1);
+    return latest?.reason === STILL_RUNNING ? undefined : this.#insert(tx, task, { ...run, state, reason: STILL_RUNNING }, now);
   }
 
   #insert(
