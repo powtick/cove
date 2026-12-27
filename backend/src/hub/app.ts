@@ -278,7 +278,8 @@ export class HubApp {
         publisher: this.gateway.publisher,
         launches: this.launches,
         secretBox: this.#secretBox,
-        pluginParams: () => this.plugins?.plugins.launchParams() ?? Promise.resolve({}),
+        // With the module off there are no plugin skills, and agents lose those they have.
+        pluginParams: () => this.plugins?.plugins.launchParams() ?? Promise.resolve({ skills: [] }),
         callCli: (principal, op, params, isOpen, requestId) => this.gateway.callCli(principal, op, params, isOpen, requestId),
         applyEffects: (effects) => this.gateway.applyEffects(effects),
         updateDeps: this.gateway.deps,
